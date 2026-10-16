@@ -113,6 +113,9 @@ void sceneryTests(const World& world,const Scenery& scene){
  check(*reinterpret_cast<uint32_t*>(output.data()+pitch+4)==world.palette[9],"Masked opaque color is retained");
  fixture[48]=2;bool badMask=false;try{decodeScenery(fixture,world.w,world.h);}catch(const std::runtime_error&){badMask=true;}check(badMask,"Reject nonbinary mesh coverage");
  fixture[48]=1;fixture.pop_back();bool truncatedMask=false;try{decodeScenery(fixture,world.w,world.h);}catch(const std::runtime_error&){truncatedMask=true;}check(truncatedMask,"Reject truncated mesh coverage");
+ check(switchBlinkFrame(0)==0&&switchBlinkFrame(146)==0,"Switch holds red for three nominal updates");
+ check(switchBlinkFrame(147)==1&&switchBlinkFrame(293)==1,"Switch orange phase and boundary");
+ check(switchBlinkFrame(294)==0&&switchBlinkFrame(1470000)==0,"Switch loops without phase drift");
  std::cout<<checks<<" native scenery checks passed\n";
 }
 }
@@ -121,7 +124,7 @@ int main(int argc,char** argv){
  bool automated=argc>1&&!waterTest&&!sceneryTest&&!inspectAt;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
  try{
   if(!automated){const std::string log=std::string(SDL_GetBasePath())+"../tanktics-world.log";std::freopen(log.c_str(),"w",stdout);std::freopen(log.c_str(),"a",stderr);}
-  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back");Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0;
+  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back"),idleBlink=loadIdle(world,"blink");Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0;
   if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);waterTests(world,water);sceneryTests(world,scenery);return 0;}
   const bool smoke=argc==2&&std::strcmp(argv[1],"--smoke")==0;
   const bool waterCapture=argc==5&&std::strcmp(argv[1],"--capture-water")==0;
@@ -155,7 +158,7 @@ int main(int argc,char** argv){
    SDL_Event event;while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_QUIT)running=false;if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.key==SDLK_ESCAPE)running=false;if(event.key.key==SDLK_HOME)camera.reset(world);if(event.key.key==SDLK_N&&!event.key.repeat){waterFocus(world,water,camera,focus);focus=(focus+1)%int(water.focus.size());}if(event.key.key==SDLK_I&&!event.key.repeat){std::vector<SceneryInstance> targets=idleBack.instances;for(const auto& o:idleFront.instances)if(size_t(o.sprite)>=scenery.sprites.size())targets.push_back(o);const auto& o=targets.at(idleView%targets.size());const auto& sprite=idleFront.sprites[o.sprite];camera.x=o.x+sprite.width/2-W/2;camera.y=o.y+sprite.height/2-H/2;camera.move(world,0,0);idleView++;}if(event.key.key==SDLK_B&&!event.key.repeat){sceneryFocus(world,scenery,camera,sceneryView);sceneryView=(sceneryView+1)%int(scenery.sprites.size());}}}
    const Uint64 now=SDL_GetTicks();const double dt=std::min((now-previous)/1000.0,0.1);previous=now;
    if(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
-   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showIdle){sceneryFrame(idleBack,world.palette,int(camera.x),int(camera.y),pixels,pitch);sceneryFrame(idleFront,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
+   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showIdle){sceneryFrame(switchBlinkFrame(capture?Uint64(captureTick)*33:now-started)?idleBlink:idleBack,world.palette,int(camera.x),int(camera.y),pixels,pitch);sceneryFrame(idleFront,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
    require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());require(SDL_RenderClear(renderer),SDL_GetError());require(SDL_RenderTexture(renderer,texture,nullptr,nullptr),SDL_GetError());
    if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 scenery + idle gates/switches - gameplay pending");SDL_RenderDebugText(renderer,8,16,"WASD/arrows: pan   I: idle objects   B: trees   N: water   Home: start   Esc: close");}
    if(capture){SDL_Surface* surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());const bool saved=SDL_SaveBMP(surface,argv[2]);SDL_DestroySurface(surface);require(saved,SDL_GetError());running=false;}

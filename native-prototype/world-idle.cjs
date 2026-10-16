@@ -25,4 +25,7 @@ function meshImage(model,textures,position,yaw,dimension=64){
  const coverage=Buffer.from(Array.from(depth,d=>Number.isFinite(d)?1:0));
  return {x,y,width,height,pixels,coverage,depth:project(position,dimension).depth};
 }
-module.exports={project,rotate,meshImage};
+// 0x47f000: descriptor83 holds each of two frames for three updates.
+// 0x446ed0: nominal minimum game-update interval is 49ms.
+function switchBlinkFrame(elapsedMs){assert(Number.isFinite(elapsedMs)&&elapsedMs>=0,'Invalid switch animation time');return Math.floor(elapsedMs/(3*49))%2;}
+module.exports={project,rotate,meshImage,switchBlinkFrame};

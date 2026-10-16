@@ -21,6 +21,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-scenery.bin -Destination .\bin\world-assets\training1-scenery.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-front.bin -Destination .\bin\world-assets\training1-idle-front.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-back.bin -Destination .\bin\world-assets\training1-idle-back.bin
+ Copy-Item -LiteralPath .\world-assets\training1-idle-blink.bin -Destination .\bin\world-assets\training1-idle-blink.bin
  Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
  $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
  foreach($runtime in @('libc++.dll','libunwind.dll')){

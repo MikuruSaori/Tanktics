@@ -3,6 +3,7 @@
 struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};};
 struct SceneryInstance {int x,y,sprite;};
 struct Scenery {std::vector<ScenerySprite> sprites;std::vector<SceneryInstance> instances;};
+int switchBlinkFrame(Uint64 elapsedMs){return int((elapsedMs/(3*49))%2);}
 Scenery decodeScenery(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
  if(b.size()<16||std::memcmp(b.data(),"TNSC",4))throw std::runtime_error("Invalid scenery header");
  const uint32_t version=le32(b.data()+4);if(version!=1&&version!=2)throw std::runtime_error("Invalid scenery version");

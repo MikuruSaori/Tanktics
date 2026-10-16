@@ -39,4 +39,19 @@ function extractSprite(texture,sprite){
  for(let row=0;row<height;row++)texture.copy(pixels,row*width,(y+row)*256+x,(y+row)*256+x+width);
  return {width,height,pixels};
 }
-module.exports={EXE_SHA,parseSpriteTable,spriteAliases,spriteTexture,extractSprite};
+function switchIdleFrames(data,manifest){
+ // The named Stoneage off-state sequence in the owner's animation table.
+ const bytes=selector=>{const e=manifest.entries.find(e=>e.selector===selector);assert(e,'Missing switch resource');return data.subarray(e.offset,e.offset+e.size);};
+ const row=bytes('20:0').toString('ascii').split(/\r?\n/).find(s=>/^stoneswoff\s/.test(s));assert(row,'Missing Stoneage switch animation');
+ const fields=row.split(',').map(s=>s.trim());assert(/^stoneswoff\s+fr=2\s+tb=4\s+opac stoneage$/.test(fields.shift()),'Unsupported switch animation descriptor');
+ assert.equal(fields.length,10,'Unsupported switch frame count');
+ return [0,5].map(i=>{assert.equal(fields[i],'O');const [x,y,width,height]=fields.slice(i+1,i+5).map(Number);assert([x,y,width,height].every(Number.isInteger)&&y===0&&width===63&&height===33&&x===(i?126:63),'Unsupported switch frame bounds');return {...extractSprite(bytes('11:25'),{x,y,width,height}),atlasX:x,atlasY:y};});
+}
+function switchIdleTiming(exe){
+ assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');const p=offset(exe,0x686000+83*3),word=exe.readUInt16LE(p),flags=exe[p+2];
+ const first=word&2047,frames=(word>>>11)+1,frameTicks=flags&31,loop=!!(flags&128);
+ assert(first===606&&frames===2&&frameTicks===3&&loop,'Unsupported switch timing');
+ // 0x446ed0 waits until 0x31 milliseconds have elapsed per game update.
+ return {sequence:83,first,frames,frameTicks,loop,nominalTickMs:49};
+}
+module.exports={EXE_SHA,parseSpriteTable,spriteAliases,spriteTexture,extractSprite,switchIdleFrames,switchIdleTiming};

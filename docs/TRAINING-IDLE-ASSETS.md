@@ -22,7 +22,17 @@ Panel/switch records hold flags at +0, three signed 16.16 position values at +4/
 
 Switches use queue1; wooden meshes use queue3 (`0x4737f0`). Frame drain `0x46abf0` visits queues1/2, sorts queue3, then visits queue4. The accepted 200-tree cache is retained byte-for-byte. The added cache has a queue1 switch layer and a queue3 composite containing those same trees and twenty wooden meshes.
 
-## Portable rendering limits
+## Switch idle animation continuation
+
+Current work is on `research/switch-idle-animation`, pending visual acceptance after the user's report of red/orange blinking. Original setup `0x486af0` selects sequence83 for Stoneage switches. Its three-byte descriptor at executable `0x686000+83*3` holds frame base606, two frames, three updates per frame and loop flag128. Animation loader `0x470150` enumerates individual frame rectangles in resource `20:0`; the named `stoneswoff` row starts after 606 preceding rectangles. Frames606/607 are atlas `11:25`, `(63,0,63,33)` and `(126,0,63,33)`. They differ in 108 pixels but have identical zero/transparency masks. The new `training1-idle-blink.bin` supplies the original orange frame; accepted red/front caches retain their data.
+
+`0x47f000` advances the packed frame/countdown state and loops via `0x47f0d0`. `0x425bf0` updates it for renderable objects, through `0x425bb0` → `0x447080`. The game loop `0x446ed0` waits until at least 49ms has elapsed per update. Thus each color lasts nominally 147ms and the cycle 294ms. The viewer uses elapsed time at this nominal cadence, beginning red. Original slowdown, pause history and exact first displayed phase remain unverified. All nine start from the same idle sequence. This is recovered animation with a nominal preview clock, not a user-designated modernization; gate/switch gameplay still does not operate.
+
+Interactive viewing includes the animation. Existing idle capture TICK values retain their 33ms water-clock meaning; switch phase uses `TICK*33` milliseconds. Ticks4/5 and8/9 straddle phase transitions, and the native self-test checks exact 146/147 and 293/294ms boundaries. New validation: 363 idle checks and 10,752,000 pixels across 35 captures passed; red startup is byte-identical to the accepted opaque-black grove control. Earlier acceptance and check counts describe the static milestone.
+
+Evidence/snapshot: excluded `switch-animation-evidence.json` / `switch-animation-snapshot.json`. Setup/state selection: `ev_eae5f90047676fdc4679bc614d107dc0e3d7ab43c06e4d70d9f3c277faf96164`; advancement: `ev_2ed6b43014f56537db05c78cbf74044af50c5a3b7e3afe421fe500ae08b7d912`; atlas frame loading: `ev_8842cf2ba16643550ebb9e5a01495c78c3e16a627de01b7b99ea7d280a9a78d9`; object update: `ev_78fcb421d2c80b7f0cbe49ec41a3b1797665cb32550775791c70a66f5e6a75df`; loop timing: `ev_488ea7ee9fdda3f28aa533881c4c9653374554cba256ed4de53cf6678034f292`.
+
+## Portable mesh rendering limits
 
 Opacity follow-up (2026-10-16): user verified placement/general appearance and reported black areas appearing transparent. Mesh rasterization now retains binary face coverage independently from palette indices. Version2 idle caches carry both pixel bytes and coverage bytes; covered palette index0 draws opaque black, while uncovered bounds remain transparent. Trees and switch sprites derive coverage from their existing zero transparency key. Version1 tree-only caches remain unchanged. This corrects a reconstruction defect; it introduces no modernization. The grove comparison restores 10,401 black pixels with all other pixels identical; corrected opacity awaits user verification.
 
