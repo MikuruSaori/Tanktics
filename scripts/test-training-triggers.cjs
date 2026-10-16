@@ -1,0 +1,48 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const {inspect,TriggerReplay,verifyHandlers,CONDITIONS,ACTIONS}=require('./training-triggers.cjs');
+let checks=0;const check=f=>{f();checks++;},data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),p=inspect(data),handlers=verifyHandlers(exe);
+check(()=>assert.equal(p.records.length,356));check(()=>assert.equal(p.named.length,19));
+for(const table of [CONDITIONS,ACTIONS])for(const [op,[,address]] of Object.entries(table))check(()=>assert.equal(handlers[op],parseInt(address,16)));
+check(()=>assert.throws(()=>verifyHandlers(Buffer.alloc(16))));check(()=>assert.throws(()=>inspect(data.subarray(0,data.length-1))));
+const observations={tankCount:()=>0,occupied:()=>false,gone:()=>false,gateNotClosed:()=>false,switchActive:()=>false,inputFlags:0};
+const vm=new TriggerReplay(p.records);let events=vm.step(observations);
+check(()=>assert(!vm.enabled[61]&&!vm.enabled[83]&&!vm.enabled[250]&&!vm.enabled[335],'Boot disables later tutorial phases in the same sweep'));
+check(()=>assert.equal(vm.timers[1],1599,'80 seconds becomes1600 updates, decremented after the sweep'));
+check(()=>assert.deepEqual(events.filter(e=>e.opcode===51).map(e=>e.args[0]),[6,4,5,3,10]));
+check(()=>assert.equal(vm.integers[62],1));check(()=>assert.equal(vm.integers[63],0));check(()=>assert.equal(vm.levelClock,0,'Level clock initially stopped independently of tutorial timers'));
+events=vm.step({...observations,occupied:()=>true});check(()=>assert(!events.some(e=>e.opcode===50),'Presence cannot bypass a disabled phase before a tank is built'));
+events=vm.step({...observations,tankCount:()=>1});
+check(()=>assert(vm.flags[1]&&vm.enabled[83]&&vm.enabled[84],'Owned unit count reaches construction milestone'));
+check(()=>assert(events.some(e=>e.trigger===62&&e.opcode===52&&e.args[0]===10),'Construction releases first switch wrapper'));
+check(()=>assert(!vm.enabled[25]&&!vm.enabled[60],'Construction disables the initial briefing range'));
+check(()=>assert(events.some(e=>e.trigger===61&&e.opcode===73),'Later records observe flags enabled earlier in the same sweep'));
+events=vm.step({...observations,tankCount:()=>1,occupied:(_player,x,z)=>x===1&&z===24});
+check(()=>assert(events.some(e=>e.trigger===83&&e.opcode===50&&e.args[0]===10)));
+check(()=>assert(vm.flags[2]&&!vm.enabled[83]&&vm.enabled[101],'First switch advances to the second lesson'));
+check(()=>assert(!vm.enabled[61]&&!vm.enabled[84],'Second lesson disables the preceding phase'));
+function isolated(indices){const v=new TriggerReplay(p.records);v.enabled.fill(false);for(const i of indices)v.enabled[i]=true;return v;}
+for(const [flag,record,x,z,success] of [[4,130,15,16,5],[7,171,1,1,8]]){
+ let v=isolated([record]);check(()=>assert(!v.step({...observations,occupied:(_p,a,b)=>a===x&&b===z}).some(e=>e.opcode===50),'Target switch alone does not satisfy approach prerequisite'));
+ v=isolated([record]);v.flags[flag]=1;const e=v.step({...observations,occupied:(_p,a,b)=>a===x&&b===z});check(()=>assert(v.flags[success]&&e.some(e=>e.opcode===50),'Approach prerequisite enables switch success'));
+}
+let v=isolated([129,130]);events=v.step({...observations,occupied:(_p,x,z)=>x===11&&z===15});check(()=>assert(v.flags[4]&&!v.flags[5]));events=v.step({...observations,occupied:(_p,x,z)=>x===15&&z===16});check(()=>assert(v.flags[5]));
+v=isolated([253]);events=v.step({...observations,occupied:(_p,x,z)=>x===28&&z===16});check(()=>assert(v.flags[21],'Mode2 gate corridor predicate is OR'));
+v=isolated([254,256]);events=v.step({...observations,occupied:(_p,x,z)=>x===29&&z===18});check(()=>assert(!v.flags[13]&&events.some(e=>e.trigger===256&&e.opcode===14&&e.args[0]===23),'Arriving beyond gate without corridor observation takes warning branch; later records can clear its flag in the same sweep'));
+v=isolated([253,254,270,271]);v.step({...observations,occupied:(_p,x,z)=>x===29&&z===16});events=v.step({...observations,occupied:(_p,x,z)=>x===29&&z===18});
+check(()=>assert(v.flags[13]));check(()=>assert.deepEqual(events.filter(e=>e.trigger===270).map(e=>[e.opcode,...e.args]),[[50,16],[49,7],[48,8],[18,270]]));
+v=isolated([251,252]);events=v.step({...observations,switchActive:()=>true});check(()=>assert(events.some(e=>e.opcode===48)&&!events.some(e=>e.opcode===49)));
+events=v.step({...observations,gateNotClosed:()=>true});check(()=>assert(events.some(e=>e.opcode===49)));
+v=isolated([330,331,332,333,334,335]);
+for(const z of [25,26,27,28])v.step({...observations,occupied:(_p,x,b)=>x===16&&b===z});
+check(()=>assert([15,16,17,18,19].every(i=>v.flags[i]),'Final route uses OR within rows and AND across the first three row flags'));
+events=v.step({...observations,occupied:(_p,x,z)=>x===17&&z===29});check(()=>assert(events.some(e=>e.opcode===38&&e.args[0]===0),'Final completion declares player0 winner'));
+v=isolated([335,337]);v.flags[18]=1;events=v.step({...observations,occupied:()=>true});check(()=>assert(!events.some(e=>e.opcode===38||e.trigger===337),'Preserve source partial-route gap instead of inventing a warning'));
+v=isolated([247]);v.step(observations);check(()=>assert(v.enabled[247]&&!v.enabled[261],'Preserve authored disable261 at record247'));
+v=isolated([346]);v.step(observations);check(()=>assert(v.enabled[346]&&!v.enabled[328],'Preserve authored disable328 at record346'));
+v=isolated([355]);events=v.step(observations);check(()=>assert(events.some(e=>e.opcode===38&&e.args[0]===1),'Failure record tests timer1, not timer14'));
+v=isolated([27]);v.flags[31]=1;v.timers[1]=1500;v.running[1]=1;v.step({...observations,inputFlags:2});check(()=>assert.equal(v.timers[1],1479,'Input skip resets/restarts tutorial timer with end-of-sweep decrement'));
+v=isolated([251]);check(()=>assert.throws(()=>v.step({}),/Missing original switch/,'Do not treat absent world observations as false'));
+v=isolated([27]);v.flags[31]=1;check(()=>assert.throws(()=>v.step({}),/Missing original input/));
+check(()=>assert.equal(p.records[351].yes[0].args[0].value,66,'Retain the source out-of-table text request for runtime-bound review'));
+console.log(`${checks} Training trigger checks passed; 356 records, 8 condition handlers and 30 action handlers verified.`);

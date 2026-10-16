@@ -105,6 +105,9 @@
     "docs/SWITCH-GATE-INTERACTION.md",
     "native-prototype/prepare-interactions.cjs",
     "native-prototype/world-interactions.h",
-    "native-prototype/test-world-interactions.cjs"
+    "native-prototype/test-world-interactions.cjs",
+    "scripts/training-triggers.cjs",
+    "scripts/test-training-triggers.cjs",
+    "docs/TRAINING-PROGRESSION.md"
   ]
 }

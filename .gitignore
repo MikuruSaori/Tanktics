@@ -28,6 +28,7 @@
 !/docs/TANK-COMPONENTS.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/TRAINING-IDLE-ASSETS.md
+!/docs/TRAINING-PROGRESSION.md
 !/docs/VERSION-CONTROL.md
 !/docs/WATER-RENDERING.md
 !/docs/WORLD-RENDERING.md
@@ -106,8 +107,10 @@
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
+!/scripts/test-training-triggers.cjs
 !/scripts/test-world-terrain.cjs
 !/scripts/training-idle-assets.cjs
+!/scripts/training-triggers.cjs
 !/scripts/verify-source-build.cjs
 !/test_archive_fallback.cjs
 !/test_extract_tankdata.py

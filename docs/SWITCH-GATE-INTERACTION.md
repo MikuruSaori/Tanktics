@@ -1,5 +1,7 @@
 # Training switch and gate inspection
 
+Step1 continuation: [Training progression recovery](TRAINING-PROGRESSION.md) maps all switch prerequisites, flags, timers and actions and provides an offline script replay. That research does not change this viewer's tutorial bypass; native integration is Step2.
+
 Working branch: `research/switch-gate-interaction`, based on accepted `main` / annotated `v0.3.8` (accepted application `f9e883e`, acceptance record `679ecbf`). This adds an isolated, testable slice of Training switch scripts and gate motion. Visual/interaction acceptance is pending. It is not the complete Training tutorial or original tank movement.
 
 ## Recovered activation path
