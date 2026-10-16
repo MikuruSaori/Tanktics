@@ -27,6 +27,7 @@
 !/docs/STATIC-SCENE-MODELS.md
 !/docs/SWITCH-GATE-INTERACTION.md
 !/docs/TANK-COMPONENTS.md
+!/docs/TERRAIN-ALIGNMENT.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/TRAINING-IDLE-ASSETS.md
 !/docs/TRAINING-PROGRESSION.md
@@ -67,6 +68,7 @@
 !/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
+!/native-prototype/prepare-part-meshes.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-training.cjs
@@ -79,6 +81,7 @@
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-contact-terrain.cjs
 !/native-prototype/test-terrain-materials.cjs
+!/native-prototype/test-world-alignment.cjs
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-crane.cjs
@@ -92,6 +95,7 @@
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
+!/native-prototype/world-alignment.h
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
 !/native-prototype/world-contact-tests.h
@@ -99,6 +103,7 @@
 !/native-prototype/world-crane.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
+!/native-prototype/world-part-meshes.h
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h

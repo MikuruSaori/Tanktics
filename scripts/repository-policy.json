@@ -121,6 +121,11 @@
     "native-prototype/prepare-contact.cjs",
     "native-prototype/world-contact.h",
     "native-prototype/world-contact-tests.h",
-    "docs/WORLD-CONTACT-PHYSICS.md"
+    "docs/WORLD-CONTACT-PHYSICS.md",
+    "native-prototype/prepare-part-meshes.cjs",
+    "native-prototype/world-part-meshes.h",
+    "native-prototype/world-alignment.h",
+    "native-prototype/test-world-alignment.cjs",
+    "docs/TERRAIN-ALIGNMENT.md"
   ]
 }

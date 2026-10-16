@@ -21,6 +21,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Training preparation failed'}
  node .\prepare-crane.cjs
  if($LASTEXITCODE -ne 0){throw 'Crane preparation failed'}
+ node .\prepare-part-meshes.cjs
+ if($LASTEXITCODE -ne 0){throw 'Part mesh preparation failed'}
  node .\prepare-contact.cjs
  if($LASTEXITCODE -ne 0){throw 'Contact preparation failed'}
  New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null
@@ -36,6 +38,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-interactions.bin -Destination .\bin\world-assets\training1-interactions.bin
  Copy-Item -LiteralPath .\world-assets\training1-triggers.bin -Destination .\bin\world-assets\training1-triggers.bin
  Copy-Item -LiteralPath .\world-assets\training1-crane.bin -Destination .\bin\world-assets\training1-crane.bin
+ Copy-Item -LiteralPath .\world-assets\training1-part-meshes.bin -Destination .\bin\world-assets\training1-part-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-contact.bin -Destination .\bin\world-assets\training1-contact.bin
  Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
  $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)

@@ -1,0 +1,38 @@
+#pragma once
+#include <limits>
+// Runtime affine/Z-buffer rasterization extends the accepted idle renderer to tilted parts.
+struct PartVector {double x,y,z;};
+// Original mode2 matrix Rz*Rx*Ry (0x483bd0 / 0x484590 / 0x483a30).
+std::array<double,3> transformPartVector(double x,double y,double z,int pitch,int yaw,int roll){
+ const double unit=3.14159265358979323846/2048,px=(pitch&4095)*unit,py=(yaw&4095)*unit,pz=(roll&4095)*unit;
+ const double cz=std::cos(pz),sz=std::sin(pz),cx=std::cos(px),sx=std::sin(px),cy=std::cos(py),sy=std::sin(py);
+ const double yx=x*cy+z*sy,yz=z*cy-x*sy,xy=y*cx-yz*sx,xz=y*sx+yz*cx;
+ return {yx*cz-xy*sz,yx*sz+xy*cz,xz};
+}
+struct PartMeshFace {int flags,color,texture,count;std::array<int,4> indices;std::array<std::array<int,2>,4> uv;};
+struct PartMesh {int model;std::vector<PartVector> vertices;std::vector<PartMeshFace> faces;};
+struct PartMeshes {std::array<uint16_t,512> atan{};std::array<uint16_t,128> terrainAtan{};std::vector<std::vector<uint8_t>> textures;std::vector<PartMesh> parts;};
+PartMeshes decodePartMeshes(const std::vector<uint8_t>& b){
+ if(b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=7||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
+ size_t pos=20;auto integer=[&](){if(pos>b.size()||b.size()-pos<4)throw std::runtime_error("Truncated part mesh");int32_t n=int32_t(le32(b.data()+pos));pos+=4;return n;};PartMeshes out;
+ if(b.size()-pos<1024)throw std::runtime_error("Truncated part angle table");for(auto& v:out.atan){v=uint16_t(b[pos]|(uint16_t(b[pos+1])<<8));pos+=2;if(v>4095)throw std::runtime_error("Invalid part angle table");}std::copy(out.atan.begin()+256,out.atan.begin()+384,out.terrainAtan.begin());
+ for(uint32_t i=0;i<le32(b.data()+12);i++){if(b.size()-pos<65536)throw std::runtime_error("Truncated part texture");out.textures.emplace_back(b.begin()+pos,b.begin()+pos+65536);pos+=65536;}
+ for(int k=0;k<7;k++){PartMesh m;m.model=integer();const int vc=integer(),fc=integer(),reserved=integer();if(m.model<0||m.model>=980||vc<=0||vc>4096||fc<0||fc>8192||reserved)throw std::runtime_error("Invalid part mesh counts");
+  for(int i=0;i<vc;i++){const int x=integer(),y=integer(),z=integer();if(std::abs(int64_t(x))>8192||std::abs(int64_t(y))>8192||std::abs(int64_t(z))>8192)throw std::runtime_error("Invalid part mesh vertex");m.vertices.push_back({x/256.0,y/256.0,z/256.0});}
+  for(int i=0;i<fc;i++){PartMeshFace f;f.flags=integer();f.color=integer();f.texture=integer();f.count=integer();if(f.color<0||f.color>255||(f.count!=3&&f.count!=4)||((f.flags&2)?(f.texture<0||size_t(f.texture)>=out.textures.size()):f.texture!=-1))throw std::runtime_error("Invalid part mesh face");for(int j=0;j<4;j++){f.indices[j]=integer();f.uv[j][0]=integer();f.uv[j][1]=integer();if(f.indices[j]<0||f.indices[j]>=vc||f.uv[j][0]<0||f.uv[j][0]>255||f.uv[j][1]<0||f.uv[j][1]>255)throw std::runtime_error("Invalid part mesh face coordinates");}m.faces.push_back(f);}
+  out.parts.push_back(std::move(m));
+ }if(pos!=b.size())throw std::runtime_error("Trailing part mesh data");return out;
+}
+PartMeshes loadPartMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-part-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing part mesh cache; run build-world.ps1");return decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+struct PartMeshImage {ScenerySprite sprite;int x,y;};
+PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll){
+ const auto& mesh=meshes.parts.at(id);struct Vertex {double x,y,depth,u=0,v=0;};std::vector<Vertex> vertices;double minX=1e30,minY=1e30,maxX=-1e30,maxY=-1e30;
+ for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x,v.y,v.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
+ const int x=int(std::floor(minX)),y=int(std::floor(minY)),width=int(std::ceil(maxX))-x+1,height=int(std::ceil(maxY))-y+1;if(width<=0||width>256||height<=0||height>256)throw std::runtime_error("Unsupported projected part mesh bounds");
+ PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());
+ const auto edge=[](const Vertex& a,const Vertex& b,double px,double py){return (b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);};
+ auto triangle=[&](Vertex a,Vertex b,Vertex c,const PartMeshFace& face){double area=edge(a,b,c.x,c.y);if(area==0)return;if(area<0){std::swap(b,c);area=-area;}for(int py=std::max(y,int(std::floor(std::min({a.y,b.y,c.y}))));py<=std::min(y+height-1,int(std::ceil(std::max({a.y,b.y,c.y}))));py++)for(int px=std::max(x,int(std::floor(std::min({a.x,b.x,c.x}))));px<=std::min(x+width-1,int(std::ceil(std::max({a.x,b.x,c.x}))));px++){
+   const double wa=edge(b,c,px+.5,py+.5),wb=edge(c,a,px+.5,py+.5),wc=edge(a,b,px+.5,py+.5);if(wa<0||wb<0||wc<0)continue;const size_t at=size_t(py-y)*width+px-x;const double depth=(wa*a.depth+wb*b.depth+wc*c.depth)/area;if(depth<depths[at])continue;uint8_t color=uint8_t(face.color);if(face.flags&2){const int u=int(std::floor((wa*a.u+wb*b.u+wc*c.u)/area))&255,v=int(std::floor((wa*a.v+wb*b.v+wc*c.v)/area))&255;color=meshes.textures[face.texture][size_t(v)*256+u];}out.sprite.pixels[at]=color;out.sprite.coverage[at]=1;depths[at]=depth;
+  }};
+ for(const auto& face:mesh.faces){std::array<Vertex,4> v;for(int i=0;i<face.count;i++){v[i]=vertices[face.indices[i]];v[i].u=face.uv[i][0];v[i].v=face.uv[i][1];}triangle(v[0],v[1],v[2],face);if(face.count==4)triangle(v[0],v[2],v[3],face);}return out;
+}
