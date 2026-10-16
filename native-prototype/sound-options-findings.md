@@ -2,6 +2,8 @@
 
 ## Outcome and preservation
 
+**Native usability update (2026-10-15):** the working branch `feature/slider-drag-capture` deliberately extends the reconstructed held-input behavior. Pressing either knob captures that slider until release, focus loss or screen change. Dragging now follows horizontal pointer position even above/below the original hitbox or across the other control; release cannot activate the underlying track or return button. The original center alignment, clamping, percentage formulas, arrow actions and track clicks remain. The original executable evidence below describes the earlier hover-dependent implementation and is retained as provenance.
+
 Main Menu → Sound Options → Main Menu is implemented using original resource **28:11**, `data\fe\soundopt.iff`. FX volume adjusts the existing SDL stream immediately. Music volume retains its original control geometry and stored value, but no CD music is available in this reconstruction. No other screen or gameplay was added.
 
 Before changes, **114 files** were copied into `known-good-before-sound-options/`, including source, executable, DLLs, assets, prior reports and captures. Its `manifest-backup.json` hashes all copied files and was rechecked. Dependencies remain local and unchanged. Existing REA evidence and original game files were not edited. Integrity checks confirm all 26 original files and 26 working copies, plus 97 earlier project files, retain their hashes. Native source/build files and progress documents were updated as requested; earlier evidence is supplemented by new files.

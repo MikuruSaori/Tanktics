@@ -2,16 +2,22 @@
 
 Last updated: 2026-10-15. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
 
+The user has verified this file locally. When asked about progress, direct them here; File Explorer and Notepad are their confirmed access method.
+
 ## Current state
 
-The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options. Main-menu hover/press/release audio and rare hover variations use original samples. Sound Options uses recovered artwork, slider geometry and formulas; FX gain updates live, returning preserves menu state, and settings persist locally.
+The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options. Main-menu hover/press/release audio and rare hover variations use original samples. Sound Options uses recovered artwork, slider geometry and formulas; FX gain updates live, returning preserves menu state, and settings persist locally. The current working branch adds captured knob dragging so vertical drift and fast pointer motion no longer interrupt either slider.
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private, branch `main`.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`; active working branch: `feature/slider-drag-capture`, pending user interaction acceptance before promotion.
 Known-good milestone: **`v0.1.0`**, annotated tag at `b7950a65af1ab72afb221665574a8be0dfe4d87c`. It covers Main Menu, audio, Sound Options and verified workspace migration. Later documentation commits do not change this tested application baseline.
 
 ## Latest application validation
+
+Slider working-version validation (2026-10-15): rebuilt successfully; 34 Sound Options checks passed, including 18 new checks covering both sliders above/below their hitboxes, fast horizontal movement, crossing the other slider, final release position, release over Return, stopping after release, focus-loss cancellation, screen changes and hover without pressing. The full Sound Options, audio and audio-integrity runners passed: 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures remain byte-identical to the historical baseline; Sound Options initial composition still matches 307,200 pixels. Original game/backup hashes passed. Manual interaction acceptance is pending; no new release tag has been created.
+
+The table below records the preceding stable milestone's migration validation.
 
 The migration run on 2026-10-15 built from the permanent workspace using retained LLVM-MinGW 20261006 / Clang 23.1.3, SDL3 3.4.18 and Node.js 24.22.0. Standalone application launch succeeded. Git 2.55.0 is installed but absent from this session's PATH; its existing executable can be invoked explicitly. REA reported Ghidra 12.1.4 and Java available. No dependency reinstall was needed.
 
@@ -38,9 +44,11 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-No new feature has been selected. Confirm the next reconstruction target with the user, then develop it on a feature branch from the current baseline. Keep this record current with decisions, validation and any unfinished work before handing off a session.
+Try both sliders in the working build: hold a knob and move horizontally while drifting above/below it, then release. After user acceptance, merge the feature branch into `main` and create the next verified milestone tag (a patch release such as `v0.1.1` is appropriate). Until then, keep `v0.1.0` unchanged as the recovery point. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 — Slider working version:** user authorized improving vertical drag tolerance. Added explicit knob capture and cancellation plus 18 regression checks on `feature/slider-drag-capture`; all automated suites passed. Existing formulas/artwork retained. Manual acceptance and promotion to a new stable milestone remain pending. Saved the user's version-workflow preference in project instructions.
 
 - **2026-10-15 — Initial source baseline:** `741c9ef` established the reviewed 52-file source/documentation repository, excluding proprietary payloads and generated output.
 - **2026-10-15 — Migration verified:** `b7950a6` made the remaining active audio-integrity path portable and documented relocation/build procedures. Native regression, visual and asset-integrity checks passed; the application launched from the permanent workspace. Original Downloads project untouched.
