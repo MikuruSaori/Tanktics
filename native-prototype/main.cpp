@@ -80,12 +80,22 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  }
  auto config=home/"tests/settings-roundtrip.ini";m.saveSettings(config);Menu reread(home/"assets");reread.loadSettings(config);check(reread.fxVolume==0&&reread.musicVolume==47,"Local configuration roundtrip");{std::ofstream f(home/"tests/settings-invalid.ini");f<<"FXVOL=-1\nAUDIOVOL=101\n";}Menu invalid(home/"assets");invalid.loadSettings(home/"tests/settings-invalid.ini");check(invalid.fxVolume==75&&invalid.musicVolume==75,"Reject invalid persisted ranges");
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
-int main(int argc,char**argv){try{
- fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";bool verify=false,test=false,verifySound=false;for(int i=1;i<argc;i++){if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
+// Interactive launches log locally; test/capture modes retain their piped output.
+struct RuntimeLog {
+ std::ofstream file;std::streambuf*out=nullptr,*err=nullptr;
+ void open(const fs::path&p){file.open(p,std::ios::trunc);if(!file)throw std::runtime_error("Cannot open runtime log: "+p.string());out=std::cout.rdbuf(file.rdbuf());err=std::cerr.rdbuf(file.rdbuf());std::cout<<"Tanktics native menu startup\n"<<std::flush;}
+ ~RuntimeLog(){if(out){std::cout.flush();std::cerr.flush();std::cout.rdbuf(out);std::cerr.rdbuf(err);}}
+};
+static void SDLCALL runtimeSDLLog(void*,int,SDL_LogPriority,const char*message){std::cerr<<message<<'\n';}
+int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--verify"||arg=="--verify-sound"||arg=="--self-test"||arg=="--sound-options-test"||arg=="--audio-test")interactive=false;}try{
+ fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";bool verify=false,test=false,verifySound=false;if(interactive){log.open(home/"tanktics.log");SDL_SetLogOutputFunction(runtimeSDLLog,nullptr);}for(int i=1;i<argc;i++){if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
  Menu menu(home/"assets");if(test){selftest(menu);return soundEventTests(home/"assets");}if(!verify&&!verifySound)menu.loadSettings(home/"native-settings.ini");
  require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());SDL_Window*window=nullptr;SDL_Renderer*renderer=nullptr;
  MenuAudio audio;audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);menu.sound=[&audio](int id){audio.event(id);};menu.volumeChanged=[&audio](int value){audio.setVolume(value);};
- require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",640,480,SDL_WINDOW_RESIZABLE,&window,&renderer),SDL_GetError());
+ int windowWidth=640,windowHeight=480;
+ if(interactive){double scale=2.0;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable))scale=std::min({scale,std::max(1,usable.w-64)/640.0,std::max(1,usable.h-64)/480.0});windowWidth=int(640*scale);windowHeight=int(480*scale);}
+ require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",windowWidth,windowHeight,SDL_WINDOW_RESIZABLE,&window,&renderer),SDL_GetError());
+ if(interactive){SDL_SetWindowPosition(window,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED);int width=0,height=0;require(SDL_GetWindowSize(window,&width,&height),SDL_GetError());std::cout<<"Window started: "<<width<<" x "<<height<<"; logical canvas: 640 x 480\n"<<std::flush;}
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());SDL_HideCursor();
  auto*texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,640,480);require(texture,SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
  auto*cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,36,36);require(cursorTexture,SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
@@ -106,4 +116,4 @@ int main(int argc,char**argv){try{
  SDL_RenderPresent(renderer);if((verify||verifySound)&&++verifyStep==(verifySound?8:5))menu.quit=true;SDL_Delay(10);
  }
  SDL_ShowCursor();SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();if(!verify&&!verifySound)menu.saveSettings(home/"native-settings.ini");return 0;
- }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;return 1;}}
+ }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;if(interactive)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics startup error",e.what(),nullptr);return 1;}}

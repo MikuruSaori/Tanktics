@@ -1,5 +1,7 @@
 # Tanktics native main-menu prototype
 
+Working launch update: the Windows executable opens without a separate console and targets a 1280 x 960 window (reduced to fit smaller displays). The logical canvas remains 640 x 480 with nearest-neighbor scaling. Interactive diagnostics are saved in `tanktics.log` here; native test modes retain piped output. See `../docs/BUILD.md` for commands.
+
 Working-version slider improvement: pressing a Music or FX knob keeps that slider selected until release, focus loss or screen change, even when the pointer moves above/below the knob. Arrow and track formulas remain as recovered. See `../docs/PROGRESS.md` for branch, validation and milestone status.
 
 Sound Options milestone: the main-menu music-note button now opens original screen28:11. Its cross button returns to Main Menu. Original sliders, arrows, track-click behavior, animation and help labels are integrated; FX gain updates live and settings persist only in `native-settings.ini` here. Music/CD playback remains unavailable. See `sound-options-findings.md` for original formulas, evidence, tests and manual checks. The prior working build is in `known-good-before-sound-options/`. Run `node validate-sound-options.cjs` for the new screen and artwork tests; existing audio regressions remain available. Earlier notes calling screen28:11 unreconstructed are superseded.

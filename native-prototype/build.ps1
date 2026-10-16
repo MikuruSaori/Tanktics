@@ -10,7 +10,7 @@ if($LASTEXITCODE -ne 0){throw 'Audio preparation failed'}
 node .\prepare-sound-options.cjs
 if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
 New-Item -ItemType Directory -Force -Path .\bin | Out-Null
-& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' 'main.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-menu.exe'
+& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'main.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-menu.exe'
 if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
 Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
 # LLVM-MinGW dynamically links these C++/exception runtimes by default.
@@ -25,7 +25,8 @@ if($triple -match '^x86_64-.*(mingw|windows-gnu)'){
         if(Test-Path -LiteralPath $runtimePath){Copy-Item -LiteralPath $runtimePath -Destination (Join-Path "$PSScriptRoot\bin" $runtime)}
     }
 }
-& .\bin\tanktics-menu.exe --self-test
+# Piping waits for GUI-subsystem executables too, preserving the actual exit code.
+& .\bin\tanktics-menu.exe --self-test | Out-Host
 $testExit=$LASTEXITCODE
 if($testExit -ne 0){
     $hex=[BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$testExit),0).ToString('X8')

@@ -6,16 +6,18 @@ The user has verified this file locally. When asked about progress, direct them 
 
 ## Current state
 
-The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options. Main-menu hover/press/release audio and rare hover variations use original samples. Sound Options uses recovered artwork, slider geometry and formulas; FX gain updates live, returning preserves menu state, and settings persist locally. The current working branch adds captured knob dragging so vertical drift and fast pointer motion no longer interrupt either slider.
+The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options. Main-menu hover/press/release audio and rare hover variations use original samples. Sound Options uses recovered artwork, slider geometry and formulas; FX gain updates live, returning preserves menu state, and settings persist locally. Captured knob dragging is accepted and preserved in `v0.1.1`: vertical drift and fast pointer motion no longer interrupt either slider. The current working version opens a larger game window without a separate console and writes interactive diagnostics to a local log.
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`; active working branch: `feature/slider-drag-capture`, user interaction accepted; ready for stable promotion.
-Known-good milestone: **`v0.1.0`**, annotated tag at `b7950a65af1ab72afb221665574a8be0dfe4d87c`. It covers Main Menu, audio, Sound Options and verified workspace migration. Later documentation commits do not change this tested application baseline.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`; active working branch: `feature/window-launch`, awaiting user acceptance of startup presentation.
+Known-good milestone: **`v0.1.1`**, annotated tag at `7088d7d`, covering tested and user-accepted slider drag capture. Earlier milestone `v0.1.0` at `b7950a6` remains intact. New window/logging changes are isolated on the working branch.
 
 ## Latest application validation
 
-Slider working-version validation (2026-10-15): rebuilt successfully; 34 Sound Options checks passed, including 18 new checks covering both sliders above/below their hitboxes, fast horizontal movement, crossing the other slider, final release position, release over Return, stopping after release, focus-loss cancellation, screen changes and hover without pressing. The full Sound Options, audio and audio-integrity runners passed: 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures remain byte-identical to the historical baseline; Sound Options initial composition still matches 307,200 pixels. Original game/backup hashes passed. The user manually tested and accepted both sliders. This accepted build is ready to become milestone `v0.1.1`.
+Window-launch working version (2026-10-15): GUI-subsystem build and build-script self-test passed. A normal launch logged an actual 1280 x 960 client size while retaining the 640 x 480 logical canvas; PE inspection confirmed Windows GUI subsystem 2. The Sound Options, audio and audio-integrity runners passed again: 34 Sound Options, 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures matched baselines; Sound Options composition matched all 307,200 pixels. Game and backup integrity checks passed. Interactive diagnostics go to `native-prototype/tanktics.log`; test outputs remain available to automation. The CMake configuration was updated consistently but not built on this host. User acceptance of the larger window is pending.
+
+Slider working-version validation (2026-10-15): rebuilt successfully; 34 Sound Options checks passed, including 18 new checks covering both sliders above/below their hitboxes, fast horizontal movement, crossing the other slider, final release position, release over Return, stopping after release, focus-loss cancellation, screen changes and hover without pressing. The full Sound Options, audio and audio-integrity runners passed: 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures remain byte-identical to the historical baseline; Sound Options initial composition still matches 307,200 pixels. Original game/backup hashes passed. The user manually tested and accepted both sliders. This accepted build is preserved as milestone `v0.1.1`.
 
 The table below records the preceding stable milestone's migration validation.
 
@@ -44,9 +46,12 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-Slider interaction was accepted. Promote it to `main` as `v0.1.1` before developing the next working version: a larger startup window with file diagnostics and no console. Keep `v0.1.0` unchanged as the earlier recovery point. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
+Try the rebuilt `native-prototype/bin/tanktics-menu.exe`: verify the larger window, slider alignment and absence of a separate console. After user acceptance, promote `feature/window-launch` to `main` and tag the next verified patch milestone. Keep `v0.1.1` and `v0.1.0` unchanged as recovery points. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 ? Window launch working version:** on `feature/window-launch`, enabled the Windows GUI subsystem in PowerShell/CMake, added interactive file diagnostics and error dialogs, and enlarged startup presentation with display-fit sizing. Native capture dimensions preserved. Build, regressions, GUI-subsystem inspection and enlarged startup/logging checks passed; user presentation review remains pending.
+- **2026-10-15 ? Stable slider milestone:** merged the accepted slider feature into `main` and created annotated `v0.1.1` at `7088d7d` before starting the window work.
 
 - **2026-10-15 ? Slider acceptance:** user confirmed the optimization works and passed manual testing. Next authorized improvement is a larger startup window and diagnostics written to a log instead of a separate console.
 

@@ -25,13 +25,17 @@ If using CMake instead, first run the three preparation scripts (`prepare-assets
 ## Run and test
 
 ```powershell
-.\native-prototype\bin\tanktics-menu.exe --self-test
-.\native-prototype\bin\tanktics-menu.exe --sound-options-test
-.\native-prototype\bin\tanktics-menu.exe --audio-test
+.\native-prototype\bin\tanktics-menu.exe --self-test | Out-Host
+.\native-prototype\bin\tanktics-menu.exe --sound-options-test | Out-Host
+.\native-prototype\bin\tanktics-menu.exe --audio-test | Out-Host
 .\native-prototype\bin\tanktics-menu.exe
 ```
 
 Audio tests require a working SDL playback device. The deliberate malformed-audio fixture is ordinary authored text in `native-prototype/tests/invalid-wave.txt`, not game audio. Settings persist only under `native-prototype/native-settings.ini`.
+
+Normal Windows launches use the GUI subsystem and open only the game window. The initial client size targets 1280 x 960, reduced proportionally when necessary to leave room on the primary display. Rendering remains a 640 x 480 logical canvas with nearest-neighbor scaling and letterboxing; the window remains resizable. Capture modes retain 640 x 480 for comparable regression images.
+
+Interactive stdout, stderr and SDL diagnostics are saved to `native-prototype/tanktics.log`, replaced on each normal launch and excluded from Git. Fatal errors also display a message box. Native test/capture modes preserve their stdout/stderr for automation; piping to `Out-Host` makes PowerShell wait for the GUI executable and expose its exit code. The PowerShell build script uses this waiting behavior for its self-test. The CMake target also requests the Windows GUI subsystem, but the CMake build route has not been executed on this host.
 
 ## Relocate an existing working copy
 
