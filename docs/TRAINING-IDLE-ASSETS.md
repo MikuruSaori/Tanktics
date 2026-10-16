@@ -1,5 +1,7 @@
 # Training 1 idle objects
 
+Accepted on 2026-10-16 as **v0.3.6**, application source `9566e0f`: the user confirmed placement/general appearance and then successful opaque-black correction. Main preserves this milestone; all earlier tags remain intact. Acceptance changes documentation only, with no new build/tests. Pending-acceptance wording below is historical and superseded. Rendering approximations and idle-only interaction limits remain.
+
 Working branch: `research/training-idle-assets`, based on accepted annotated `v0.3.5`. Visual acceptance is pending. The viewer adds idle appearances of wooden panels, compound wooden gates and switches. These objects have gameplay roles in the original; this pass does not implement operation, collision, scripts, gate movement or switch interaction.
 
 ## Recovered records and assets

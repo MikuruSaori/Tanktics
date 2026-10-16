@@ -1,5 +1,7 @@
 # Tanktics native main-menu prototype
 
+Accepted on 2026-10-16 as **v0.3.6**, application source `9566e0f`: the user confirmed placement/general appearance and then successful opaque-black correction. Main preserves this milestone; all earlier tags remain intact. Acceptance changes documentation only, with no new build/tests. Pending-acceptance wording below is historical and superseded. Rendering approximations and idle-only interaction limits remain.
+
 Current world-viewer work on `research/training-idle-assets` adds 29 idle gate/panel/switch objects, pending visual acceptance. Build with `native-prototype/build-world.ps1`, then run `native-prototype/bin/tanktics-world.exe --inspect-at 1800 1040` from the repository root to inspect the wooden gates beside the grove. I cycles new objects. Run `node native-prototype/test-world-idle.cjs` for native/data checks. Geometry and transforms come from the original, while mesh rasterization/shading remain temporary approximations; gates and switches do not operate. See [idle asset details](../docs/TRAINING-IDLE-ASSETS.md). Accepted main/v0.3.5 remain preserved; older descriptions below retain historical scope.
 
 The separate terrain/water/scenery viewer is accepted as **v0.3.4** after the user's original-game comparison and grove inspection. Application source is `e405f08`; previous milestone tags are preserved. Pending-acceptance wording in the older working-build description below is superseded. No new application changes or automated tests during acceptance.
