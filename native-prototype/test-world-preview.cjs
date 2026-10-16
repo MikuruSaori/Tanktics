@@ -14,7 +14,7 @@ for(let i=0;i<36;i++){
 check(()=>{const changed=Buffer.from(exe);changed[p.offset(exe,p.routines[0])+11]=0xff;assert.throws(()=>p.decodeBlitter(changed,p.routines[0]),/Unsupported/);});
 check(()=>assert.equal(world.report.cells,62*62));
 check(()=>assert.equal(world.report.coveredPixels,world.report.writes,'Training cells tile without overwrites'));
-check(()=>assert.equal(world.report.imageSha256,'4124c8c4ef733842e0a0e47ea2485e012a12f1d9ef3e4165f68a9d7a126fda65','Local preview regression, not an original screenshot'));
+check(()=>assert.equal(world.report.imageSha256,'1dd481c6f4f291e0288144bef96ff13f62f85a4a9dcebef5e85cf0b331156630','Local blended preview regression, not an original screenshot'));
 // The known first Training scene exercises 17 slope/seam codes.
 check(()=>assert.equal(Object.keys(world.report.shapeCounts).length,17));
 const app=path.join(__dirname,'bin/tanktics-world.exe'),capture=path.join(__dirname,'world-assets/native-center.bmp');

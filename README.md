@@ -6,6 +6,7 @@ Private development repository for the C++17/SDL3 Windows prototype and the tool
 - [Current progress and session handoff](docs/PROGRESS.md)
 - [Mission-briefing research](docs/MISSION-BRIEFING.md)
 - [World-rendering findings and separate Training terrain preview](docs/WORLD-RENDERING.md#first-training-terrain-preview)
+- [Terrain transition blending working version](docs/TERRAIN-BLENDING.md)
 - [Intentional modernizations](docs/MODERNIZATIONS.md)
 - [Move an existing working copy](docs/BUILD.md#relocate-an-existing-working-copy)
 - [Project map](docs/PROJECT-MAP.md)

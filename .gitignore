@@ -22,6 +22,7 @@
 !/docs/MODERNIZATIONS.md
 !/docs/PROGRESS.md
 !/docs/PROJECT-MAP.md
+!/docs/TERRAIN-BLENDING.md
 !/docs/VERSION-CONTROL.md
 !/docs/WORLD-RENDERING.md
 !/docs/tested-dependencies.json
@@ -56,7 +57,9 @@
 !/native-prototype/run-audio-validation.cjs
 !/native-prototype/runtime-fix-report.md
 !/native-prototype/sound-options-findings.md
+!/native-prototype/terrain-materials.cjs
 !/native-prototype/test-audio-assets.cjs
+!/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/tests/invalid-wave.txt
 !/native-prototype/validate-campaign-credits.cjs

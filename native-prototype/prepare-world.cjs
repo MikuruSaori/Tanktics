@@ -3,6 +3,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
 const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
+const {buildMaterials,tileSelection}=require('./terrain-materials.cjs');
 const root=path.dirname(__dirname),EXE_SHA='efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10';
 // The nine fragments in each quadrant, identified by 0x4bd500 dispatch.
 const routines=[0x42adb0,0x42ae80,0x42af10,0x42af60,0x42b020,0x42b0e0,0x42b190,0x42b220,0x42b290,
@@ -82,7 +83,7 @@ function terrainShapes(t){
  }
  return out;
 }
-function prepare(){
+function prepare({blend=true,write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(root,'game/data/tankdata.bin')),exe=fs.readFileSync(path.join(root,'game/tanktics.exe'));
  assert.equal(g.sha(data),ARCHIVE_SHA);assert.equal(g.sha(exe),EXE_SHA);
  const manifest=a.parse(data),entry=manifest.entries.find(e=>e.selector==='L:24'),b=data.subarray(entry.offset,entry.offset+entry.size),t=parseTerrain(b),codes=terrainShapes(t);
@@ -94,28 +95,27 @@ function prepare(){
  const width=t.outer*48+96,height=(t.outer+t.inner)*12+31*6+96,pixels=Buffer.alloc(width*height),coverage=new Uint8Array(width*height);
  // 0x4310c0 reads eight bytes after the grid; threshold slots 1/2 swap.
  assert(t.end+8<=b.length,'Truncated terrain thresholds');
- const thresholds=[b[t.end],b[t.end+2],b[t.end+1],b[t.end+3],b[t.end+4]];let writes=0,cells=0;
+ const thresholds=[b[t.end],b[t.end+2],b[t.end+1],b[t.end+3],b[t.end+4]],materials=buildMaterials(t,thresholds,{blend});let writes=0,cells=0;
  for(let sum=0;sum<t.outer+t.inner-2;sum++)for(let x=0;x<t.outer-1;x++){
   const y=sum-x;if(y<0||y>=t.inner-1)continue;
   const q=x*t.inner+y,px=(x-y-1)*24+(t.inner-1)*24+48,py=sum*12+(31-t.heights[q])*6+48;
-  // Base material selection recovered at 0x4aaf80. Transition seams are pending.
-  const avg=(t.heights[q]+t.heights[q+1]+t.heights[q+t.inner]+t.heights[q+t.inner+1])>>2;
-  let material=0;for(let i=0;i<5;i++)if(avg>=thresholds[i])material=i;
-  const source=tiles[material*3];assert(source);
-  for(const [fragment,dy] of shapes[codes[q]])for(const point of blitters[fragment].points){
-   const dx=px+point.x,yy=py+dy+point.y,index=yy*width+dx,si=sourceOffsets[fragment]+point.source;
+  for(let quadrant=0;quadrant<4;quadrant++){
+   const [fragment,dy]=shapes[codes[q]][quadrant],selection=tileSelection(materials.material(x,y,quadrant),materials.edge(x,y,quadrant));assert(selection);
+   const source=tiles[selection.tile];assert(source);
+   for(const point of blitters[fragment].points){
+   const dx=px+point.x,yy=py+dy+point.y,index=yy*width+dx,si=selection.variant*5184+sourceOffsets[fragment]+point.source;
    assert(dx>=0&&dx<width&&yy>=0&&yy<height,'Terrain write outside image');assert(si<source.length,'Tile read outside source');
    pixels[index]=source[si];coverage[index]=1;writes++;
+   }
   }
   cells++;
  }
- const palette=g.enginePalette(data,manifest).rgb,out=path.join(__dirname,'world-assets');fs.mkdirSync(out,{recursive:true});
+ const palette=g.enginePalette(data,manifest).rgb,out=path.join(__dirname,'world-assets');if(write)fs.mkdirSync(out,{recursive:true});
  const header=Buffer.alloc(16);header.write('TNKW');header.writeUInt32LE(1,4);header.writeUInt32LE(width,8);header.writeUInt32LE(height,12);
- fs.writeFileSync(path.join(out,'training1.bin'),Buffer.concat([header,palette,pixels]));
- const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),limitations:['Terrain-only research preview; water, entities, material transition seams and original starting camera are pending.','Base height materials are recovered; random variants and terrain edits are not applied.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
- fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
- fs.writeFileSync(path.join(out,'training1.png'),g.png(width,height,g.indexedRGB(pixels,palette)));
- console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles};
+ if(write)fs.writeFileSync(path.join(out,'training1.bin'),Buffer.concat([header,palette,pixels]));
+ const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:['Terrain-only research preview; water, entities and original starting camera are pending.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
+ if(write){fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'training1.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
+ if(!quiet)console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles,materials};
 }
 if(require.main===module)prepare();
 module.exports={prepare,decodeBlitter,terrainShapes,shapes,routines,sourceOffsets,offset};
