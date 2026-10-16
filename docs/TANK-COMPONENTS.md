@@ -1,6 +1,6 @@
 # Training tank components
 
-Working branch: `research/tank-components`; accepted recovery point: `main` / `v0.3.7`. This reconstructs seven loose assets in the first Training map, with temporary movement/rotation/stack inspection. It does not yet reconstruct playable tanks or the crane. User visual acceptance is pending.
+Accepted on 2026-10-16 as `v0.3.8`, application source `f9e883e`, including the radar correction and demo assembly. This reconstructs seven loose assets in the first Training map with temporary movement/rotation/stack inspection; playable tanks and the crane remain unported. The subsequent switch/gate working slice is documented in [switch/gate findings](SWITCH-GATE-INTERACTION.md).
 
 ## Recovered source data
 

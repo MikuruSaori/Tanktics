@@ -24,6 +24,7 @@
 !/docs/PROJECT-MAP.md
 !/docs/STARTING-CAMERA.md
 !/docs/STATIC-SCENE-MODELS.md
+!/docs/SWITCH-GATE-INTERACTION.md
 !/docs/TANK-COMPONENTS.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/TRAINING-IDLE-ASSETS.md
@@ -59,6 +60,7 @@
 !/native-prototype/prepare-campaign-credits.cjs
 !/native-prototype/prepare-components.cjs
 !/native-prototype/prepare-idle.cjs
+!/native-prototype/prepare-interactions.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-world.cjs
@@ -72,6 +74,7 @@
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-idle.cjs
+!/native-prototype/test-world-interactions.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/test-world-scenery.cjs
 !/native-prototype/test-world-water.cjs
@@ -82,6 +85,7 @@
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
 !/native-prototype/world-idle.cjs
+!/native-prototype/world-interactions.h
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h

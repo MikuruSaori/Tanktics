@@ -101,6 +101,10 @@
     "native-prototype/prepare-components.cjs",
     "native-prototype/world-components.h",
     "native-prototype/test-world-components.cjs",
-    "docs/TANK-COMPONENTS.md"
+    "docs/TANK-COMPONENTS.md",
+    "docs/SWITCH-GATE-INTERACTION.md",
+    "native-prototype/prepare-interactions.cjs",
+    "native-prototype/world-interactions.h",
+    "native-prototype/test-world-interactions.cjs"
   ]
 }
