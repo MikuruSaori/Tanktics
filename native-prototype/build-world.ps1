@@ -25,6 +25,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Part mesh preparation failed'}
  node .\prepare-contact.cjs
  if($LASTEXITCODE -ne 0){throw 'Contact preparation failed'}
+ node .\prepare-world-drive.cjs
+ if($LASTEXITCODE -ne 0){throw 'Driving preparation failed'}
  node .\prepare-world-audio.cjs
  if($LASTEXITCODE -ne 0){throw 'World audio preparation failed'}
  New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null

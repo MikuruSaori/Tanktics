@@ -27,6 +27,7 @@
 !/docs/STATIC-SCENE-MODELS.md
 !/docs/SWITCH-GATE-INTERACTION.md
 !/docs/TANK-COMPONENTS.md
+!/docs/TANK-MOVEMENT.md
 !/docs/TERRAIN-ALIGNMENT.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/TRAINING-IDLE-ASSETS.md
@@ -74,6 +75,7 @@
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-training.cjs
 !/native-prototype/prepare-world-audio.cjs
+!/native-prototype/prepare-world-drive.cjs
 !/native-prototype/prepare-world.cjs
 !/native-prototype/progress-report.md
 !/native-prototype/run-audio-validation.cjs
@@ -105,6 +107,9 @@
 !/native-prototype/world-contact-tests.h
 !/native-prototype/world-contact.h
 !/native-prototype/world-crane.h
+!/native-prototype/world-drive-tests.h
+!/native-prototype/world-drive.cjs
+!/native-prototype/world-drive.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
 !/native-prototype/world-part-meshes.h

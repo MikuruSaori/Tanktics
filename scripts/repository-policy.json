@@ -132,6 +132,11 @@
     "native-prototype/world-sound-events.h",
     "native-prototype/world-sound-tests.h",
     "native-prototype/test-world-audio.cjs",
-    "docs/WORLD-ACTION-AUDIO.md"
+    "docs/WORLD-ACTION-AUDIO.md",
+    "docs/TANK-MOVEMENT.md",
+    "native-prototype/world-drive.h",
+    "native-prototype/world-drive-tests.h",
+    "native-prototype/world-drive.cjs",
+    "native-prototype/prepare-world-drive.cjs"
   ]
 }

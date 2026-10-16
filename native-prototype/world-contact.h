@@ -35,9 +35,9 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
 struct ContactPhysics {
- WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};std::array<bool,7> angularVisible{{true,true,true,true,true,true,true}};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};std::array<bool,7> driven{};std::array<ContactVector,7> driveVelocity{};std::array<bool,7> angularVisible{{true,true,true,true,true,true,true}};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){}
- void reset(){states={};angularVisible.fill(true);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
+ void reset(){states={};driven={};driveVelocity={};angularVisible.fill(true);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
  ContactVector position(int id)const{const auto& p=c.pieces.at(id);return {p.x+p.offsetX,p.y,p.z+p.offsetZ};}
@@ -132,11 +132,11 @@ struct ContactPhysics {
   if(!c.meshes||c.stacks[group].empty())return;const int id=c.stacks[group].front();auto& root=c.pieces[id];
   if(!partAngularEligible(world.parts[id].flags,active,angularVisible[id]))return;
   int radius=0;for(int value:world.parts[id].bounds)radius=std::max(radius,std::abs(value));
-  const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);
-  for(int member:c.stacks[group]){auto& part=c.pieces[member];part.pitch=angles.pitch;part.roll=angles.roll;part.spinYaw=(angles.yaw-part.yaw-part.turn*256)&4095;}
+  const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw+root.localYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);
+  for(int member:c.stacks[group]){auto& part=c.pieces[member];part.localYaw=0;part.pitch=angles.pitch;part.roll=angles.roll;part.spinYaw=(angles.yaw-part.yaw-part.turn*256)&4095;}
  }
  void step(int held=-1){
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();if(held>=0&&c.pieces[held].group==int(group))continue;water(int(group));if(!state.moving){align(int(group));continue;}auto old=position(id);if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);translate(int(group),state.velocity);bool collided=false,joined=false;
+  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();if(held>=0&&c.pieces[held].group==int(group))continue;water(int(group));if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}auto old=position(id);if(!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}translate(int(group),state.velocity);bool collided=false,joined=false;
    for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(contactOverlap(box(a),box(b))){contacts++;if(attach(a,int(other))){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-states[other].velocity).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)continue;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
