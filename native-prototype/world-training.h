@@ -63,7 +63,7 @@ struct TrainingSession {
  }
  void reset(){components.reset();interactions.reset();vm.reset();protectedObjects={};highlighted={};pulses={};open={};close={};message=-1;winner=-1;cameraMode=0;soundEvents=0;control=true;}
  bool editable(int id)const{if(!components.pieces.at(id).active)return false;for(int part:components.stacks.at(components.pieces.at(id).group))if(protectedObjects.at(part))return false;return true;}
- bool stack(int id){if(!editable(id))return false;const auto& p=components.pieces.at(id);for(size_t i=0;i<components.pieces.size();i++){const auto& target=components.pieces[i];if(target.active&&target.x==p.x&&target.z==p.z&&protectedObjects[i])return false;}return components.stack(id);}
+ bool stack(int id,int targetGroup=-1){if(!editable(id))return false;const auto& p=components.pieces.at(id);for(size_t i=0;i<components.pieces.size();i++){const auto& target=components.pieces[i];if(target.active&&target.x==p.x&&target.z==p.z&&protectedObjects[i])return false;}return components.stack(id,targetGroup);}
  void step(int input=0){pulses={};open={};close={};vm.step(input);for(size_t i=0;i<pulses.size();i++)interactions.switches[i].step(pulses[i]);for(int i=0;i<2;i++)interactions.gates[i].step(open[i],close[i]);}
  bool assemble(){reset();for(int id:{1,2}){const auto base=components.pieces[0],part=components.pieces[id];if(!components.move(id,base.x-part.x,base.z-part.z)||!components.stack(id))return false;}return true;}
 };

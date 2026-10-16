@@ -98,3 +98,7 @@ Tank component rendering/assembly inspection is accepted as `v0.3.8` (applicatio
 ## Training progression test
 
 On `feature/training-progression`, launch `native-prototype/bin/tanktics-world.exe --training-test` from the repository root. G builds the initial three-part tank; Shift+arrows moves it, Space skips narration, U splits a group for track replacement, T selects parts and F stacks at the same cell. R resets the lesson. The recovered scheduler now controls lesson transitions, part releases and both gates. `--components-test` retains the older bypass demo. See [controls, validation and limits](TRAINING-PROGRESSION.md). Original controls/physics, audio and material effects remain unfinished; this build awaits user verification.
+
+## Crane grabbing test
+
+Build with `native-prototype/build-world.ps1`, then launch `native-prototype/bin/tanktics-world.exe --crane-test` from the repository root. Right-click a part to grab, move the mouse, then right-click to drop. Compatible parts attach automatically; grabbing a tank takes its top part. WASD pans while carrying; T focuses another part; R resets. `--training-test` also supports grabbing, with tutorial narration/control locks and protected parts enforced. Right-click and motion/falling behavior are temporary inspection approximations. Run `node native-prototype/test-world-crane.cjs`. See [crane findings and limits](CRANE-GRABBING.md). The previous tutorial build is preserved at `checkpoint/training-progression`; its later validation is deferred while this feature is tested.

@@ -18,6 +18,7 @@
 !/archive-index.csv
 !/decode_graphics.cjs
 !/docs/BUILD.md
+!/docs/CRANE-GRABBING.md
 !/docs/MISSION-BRIEFING.md
 !/docs/MODERNIZATIONS.md
 !/docs/PROGRESS.md
@@ -60,6 +61,7 @@
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
 !/native-prototype/prepare-components.cjs
+!/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
 !/native-prototype/prepare-scenery.cjs
@@ -75,6 +77,7 @@
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-components.cjs
+!/native-prototype/test-world-crane.cjs
 !/native-prototype/test-world-idle.cjs
 !/native-prototype/test-world-interactions.cjs
 !/native-prototype/test-world-preview.cjs
@@ -87,6 +90,7 @@
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
+!/native-prototype/world-crane.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
 !/native-prototype/world-preview.cpp

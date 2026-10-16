@@ -13,3 +13,5 @@ Original progression locks are a reconstruction requirement, not an unlock moder
 A standalone pre-mission briefing screen is not currently established by original-build evidence and has not been approved or implemented as a modernization. See [mission-briefing research](MISSION-BRIEFING.md).
 
 Training script test controls (G three-part fixture, U disassembly, keyboard movement and Space narration-skip signal) and SDL message presentation are temporary inspection approximations. They have not been classified or approved as modernizations; see [Training integration limits](TRAINING-PROGRESSION.md).
+
+The first crane grabbing slice uses a temporary right-click toggle, pixel targeting, pointer carry, integer landing and simplified falling. These are inspection approximations, not recovered original controls/physics or approved modernizations. Original top-member detachment, protection/control gating and release offsets are documented separately in [crane findings](CRANE-GRABBING.md).

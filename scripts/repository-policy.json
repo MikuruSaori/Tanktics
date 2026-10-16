@@ -111,6 +111,10 @@
     "docs/TRAINING-PROGRESSION.md",
     "native-prototype/prepare-training.cjs",
     "native-prototype/world-training.h",
-    "native-prototype/test-world-training.cjs"
+    "native-prototype/test-world-training.cjs",
+    "docs/CRANE-GRABBING.md",
+    "native-prototype/prepare-crane.cjs",
+    "native-prototype/world-crane.h",
+    "native-prototype/test-world-crane.cjs"
   ]
 }

@@ -1,0 +1,85 @@
+#pragma once
+// Recovered carrier/top-part rules with temporary mouse targeting and simple falling.
+struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0;};
+CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
+ if(b.size()<32||std::memcmp(b.data(),"TNCR",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=b.size()-32||le32(b.data()+28)!=71)throw std::runtime_error("Invalid crane cache");
+ CraneArt out;out.x=int32_t(le32(b.data()+12));out.y=int32_t(le32(b.data()+16));out.minY=int32_t(le32(b.data()+20));out.maxY=int32_t(le32(b.data()+24));
+ if(std::abs(int64_t(out.x))>256||std::abs(int64_t(out.y))>256||out.minY>out.maxY||out.minY< -8*65536||out.maxY>8*65536)throw std::runtime_error("Invalid crane bounds");
+ out.scene=decodeScenery(std::vector<uint8_t>(b.begin()+32,b.end()),world.w,world.h);if(out.scene.sprites.size()!=1||!out.scene.instances.empty())throw std::runtime_error("Invalid crane artwork");return out;
+}
+CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
+struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
+struct Crane {
+ Components& c;TrainingSession& training;CraneArt art;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
+ Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
+ void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
+ void reset(){for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&!c.pieces[id].airborne&&(!tutorial||training.editable(id));}
+ int pick(double px,double py,int exclude=-1)const{
+  int found=-1;double depth=-1e20;
+  for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||p.airborne)continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.z)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
+  return found;
+ }
+ CraneTarget locate(double px,double py)const{
+  CraneTarget t;int hit=pick(px,py,held);if(hit>=0){const auto& group=c.stacks.at(c.pieces[hit].group);int top=group.back();const auto& p=c.pieces[top];return {p.x,p.z,top,double(p.x),double(p.z),p.y+p.maxY/65536.0,true};}
+  double distance=1e20;for(int gx=0;gx<c.dimension-1;gx++)for(int gz=0;gz<c.dimension-1;gz++){double ground=c.ground.at(gx*c.dimension+gz)/65536.0;double sx=(gx-gz)*24+(c.dimension-1)*24+48,sy=(gx+gz)*12+234-ground*(6*7.9289566e-05*65536);double d=(px-sx)*(px-sx)+(py-sy)*(py-sy);if(d<distance){distance=d;t={gx,gz,-1,double(gx),double(gz),ground,true};}}
+  t.valid=distance<=40*40;
+  if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
+  return t;
+ }
+ void sync(){if(held>=0&&!c.pieces[held].active){held=-1;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
+  if(held>=0){auto& p=c.pieces[held];p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}
+  else y=target.top-art.minY/65536.0+0.1;
+ }
+ bool grab(int id){sync();if(held>=0||falling>=0){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+  if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
+  const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
+  // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
+ }
+ bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];p.offsetX=p.offsetZ=0;p.y-=0.25;falling=held;held=-1;velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
+ void step(){sync();if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
+  for(size_t i=0;i<c.pieces.size();i++){const auto& q=c.pieces[i];if(int(i)==falling||!q.active||q.airborne||q.x!=p.x||q.z!=p.z)continue;double top=q.y+(q.maxY-p.minY)/65536.0;if(top>landing){landing=top;base=int(i);}}
+  velocity-=0.035;p.y+=velocity;if(p.y>landing)return;p.y=landing;p.airborne=false;bool attached=false;if(base>=0)attached=tutorial?training.stack(falling,c.pieces[base].group):c.stack(falling,c.pieces[base].group);status=attached?"Part attached to tank":"Part landed";falling=-1;velocity=0;
+ }
+ std::vector<std::pair<double,SceneryInstance>> instances()const{if(!visible&&held<0)return {};const double scale=6*7.9289566e-05*65536;int px=int(std::lround((x-z)*24+(c.dimension-1)*24+48)),py=int(std::lround((x+z)*12+234-y*scale));return {{(x+z)*156+y*128,{px+art.x,py+art.y,art.sprite}}};}
+};
+bool craneMouseEvent(Crane& crane,SDL_Renderer* renderer,SDL_Event& event,double cameraX,double cameraY,int messageTop,float& mouseX,float& mouseY,bool& present){
+ if(event.type!=SDL_EVENT_MOUSE_MOTION&&event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return false;
+ if(!SDL_ConvertEventToRenderCoordinates(renderer,&event))throw std::runtime_error(SDL_GetError());
+ mouseX=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.x:event.button.x;mouseY=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.y:event.button.y;present=true;
+ if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_RIGHT||mouseX<0||mouseX>=W||mouseY<90||mouseY>=messageTop)return false;
+ return crane.click(mouseX+cameraX,mouseY+cameraY);
+}
+std::array<int,2> cranePixel(const Components& c,int id){const auto pose=c.pose(id);const auto& s=c.artwork.sprites.at(pose.sprite);int best=-1;double score=1e20;for(int y=0;y<s.height;y++)for(int x=0;x<s.width;x++){size_t q=size_t(y)*s.width+x;if(s.coverage.empty()?!s.pixels[q]:!s.coverage[q])continue;double d=(x-s.width/2.0)*(x-s.width/2.0)+(y-s.height/2.0)*(y-s.height/2.0);if(d<score){score=d;best=int(q);}}if(best<0)throw std::runtime_error("Empty component sprite");return {pose.x+best%s.width,pose.y+best/s.width};}
+void craneTests(const World& world,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* label){checks++;if(!ok)throw std::runtime_error(label);};auto& c=crane.c;auto& training=crane.training;auto reset=[&](){training.reset();crane.reset();crane.tutorial=false;};auto clickPart=[&](int id){auto p=cranePixel(c,id);return crane.click(p[0],p[1]);};auto settle=[&](){for(int i=0;i<80&&crane.falling>=0;i++)crane.step();check(crane.falling<0,"Crane release settles in bounded time");};
+ reset();check(!crane.grab(-1)&&!crane.grab(7),"Reject invalid crane candidate");
+ for(int id=0;id<7;id++){const auto p=cranePixel(c,id);check(crane.pick(p[0],p[1])==id,"Covered-pixel picking identifies each source part");}
+ const auto initial=c.pieces[1];check(clickPart(1)&&crane.held==1&&c.pieces[1].airborne,"Mouse pickup attaches engine to carrier");check(!crane.grab(2),"Carrier accepts one part only");check(c.pieces[1].y==initial.y,"Loose pickup preserves world position before carrier motion");check(!c.move(1,1,0),"Legacy move cannot mutate a carried part");
+ auto track=cranePixel(c,0);crane.pointer(track[0],track[1]);check(crane.target.part==0&&c.pieces[1].x==3&&c.pieces[1].z==53,"Pointer targets track landing cell");double before=c.pieces[1].y;check(crane.release()&&crane.held<0&&crane.falling==1,"Release clears carrier and enables falling");check(c.pieces[1].y==before-0.25,"Recovered release Y offset");settle();check(c.stacks[0]==std::vector<int>({0,1}),"Dropping engine onto tracks assembles automatically");
+ check(clickPart(2),"Radar pickup");auto engine=cranePixel(c,1);crane.pointer(engine[0],engine[1]);check(crane.release(),"Radar drop");settle();check(c.stacks[0]==std::vector<int>({0,1,2}),"Mouse construction creates original initial tank");training.step();check(training.vm.flags[1]&&!training.protectedObjects[10],"Crane-built tank satisfies tutorial construction");
+ const double radarBefore=c.pieces[2].y;check(crane.grab(0)&&crane.held==2,"Grabbing tank peels its top radar");check(c.pieces[2].y==radarBefore+0.5,"Recovered top-member lift offset");check(c.stacks[0]==std::vector<int>({0,1})&&c.stacks[2]==std::vector<int>({2}),"Top removal preserves lower assembly");check(training.vm.tankCount(0)==0,"Removing radar relinquishes approximate unit ownership");
+ const auto ground=c.focus(4);crane.pointer(ground[0]+160,ground[1]+120);if(!crane.target.valid){auto p=c.focus(0);crane.pointer(p[0]+90,p[1]+30);}check(crane.target.valid,"Terrain drop target");check(crane.release(),"Terrain release");settle();check(c.stacks[2].size()==1&&!c.pieces[2].airborne,"Terrain drop remains loose");
+ reset();crane.tutorial=true;training.step();check(!crane.grab(1),"Original tutorial control mask blocks pickup during narration");training.control=true;check(!crane.grab(3)&&!crane.grab(5),"Protected wrapper blocks pickup");training.protectedObjects[3]=false;check(crane.grab(3),"Released wrapper permits pickup");const auto lockedPose=c.pieces[3];training.control=false;auto lockedTarget=cranePixel(c,0);crane.pointer(lockedTarget[0],lockedTarget[1]);check(c.pieces[3].x==lockedPose.x&&c.pieces[3].z==lockedPose.z&&c.pieces[3].y==lockedPose.y,"Tutorial mask also blocks carry motion");training.control=true;c.remove(3);crane.sync();check(crane.held<0&&!c.pieces[3].active,"Script removal invalidates carried reference");
+ reset();check(crane.grab(2),"Ground reset fixture");crane.reset();check(!c.pieces[2].airborne&&crane.held<0&&crane.falling<0,"Reset clears carry and fall state");
+ reset();check(clickPart(2),"Invalid order fixture");track=cranePixel(c,0);crane.pointer(track[0],track[1]);crane.release();settle();check(c.stacks[0].size()==1&&c.stacks[2].size()==1,"Radar directly on tracks does not attach");
+ // Masked black is pickable; uncovered pixels in the same sprite are not.
+ reset();auto pose=c.pose(1);auto& sprite=c.artwork.sprites.at(pose.sprite);bool black=false,hole=false;for(size_t i=0;i<sprite.pixels.size();i++){int px=pose.x+int(i%sprite.width),py=pose.y+int(i/sprite.width);if(sprite.coverage[i]&&!sprite.pixels[i]){check(crane.pick(px,py)==1,"Opaque black participates in picking");black=true;break;}}check(black,"Engine includes covered black");for(size_t i=0;i<sprite.coverage.size();i++)if(!sprite.coverage[i]){check(crane.pick(pose.x+int(i%sprite.width),pose.y+int(i/sprite.width))<0,"Transparent sprite hole rejects picking");hole=true;break;}check(hole,"Engine has transparent outside pixels");
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<6;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[4]=2;if(mode==2)b[28]=72;if(mode==3)b[15]=127;if(mode==4)b[23]=127;if(mode==5)b.push_back(0);bool rejected=false;try{decodeCrane(b,world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed crane cache");}
+ reset();std::cout<<checks<<" native crane grabbing checks passed\n";
+}
+void craneInputTests(SDL_Window* window,SDL_Renderer* renderer,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* message){checks++;if(!ok)throw std::runtime_error(message);};
+ for(auto size:{std::array<int,2>{1280,960},{1400,700},{700,1100}}){
+  check(SDL_SetWindowSize(window,size[0],size[1]),"Resize crane input test");SDL_SyncWindow(window);SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);
+  crane.training.reset();crane.reset();crane.tutorial=false;const auto source=cranePixel(crane.c,1);double cameraX=source[0]-320,cameraY=source[1]-240;float mx=-1,my=-1;bool present=false;
+  auto button=[&](float logicalX,float logicalY,int which=SDL_BUTTON_RIGHT){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=Uint8(which);check(SDL_RenderCoordinatesToWindow(renderer,logicalX,logicalY,&event.button.x,&event.button.y),"Convert test mouse to resized window");return craneMouseEvent(crane,renderer,event,cameraX,cameraY,430,mx,my,present);};
+  check(!button(320,240,SDL_BUTTON_LEFT)&&crane.held<0,"Left-click does not grab parts");check(button(320,240)&&crane.held==1,"Right-click picks engine through actual SDL event conversion");
+  check(!button(320,20)&&crane.held==1,"HUD click does not release carried part");check(!button(320,450)&&crane.held==1,"Message click does not release carried part");check(!button(-20,240)&&crane.held==1,"Letterbox click does not release carried part");
+  const auto lower=cranePixel(crane.c,0);cameraX=lower[0]-320;cameraY=lower[1]-240;check(button(320,240)&&crane.falling==1&&crane.held<0,"Panned-camera right-click releases over intended track");for(int i=0;i<80;i++)crane.step();check(crane.c.stacks[0]==std::vector<int>({0,1}),"Resized mouse pickup/drop builds correct assembly");
+ }
+ crane.training.reset();crane.reset();std::cout<<checks<<" native SDL crane input checks passed\n";
+}

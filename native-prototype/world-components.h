@@ -3,30 +3,33 @@
 struct PartPose {int sprite,x,y;};
 struct TankPiece {
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
- bool active=true;int x=0,z=0,turn=0,group=0;double y=0;std::vector<PartPose> frames;
+ bool active=true,airborne=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0;double y=0;std::vector<PartPose> frames;
 };
 struct Components {
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
- void reset(){stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];p.active=true;p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
+ void reset(){stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];p.active=true;p.airborne=false;p.offsetX=p.offsetZ=0;p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
  void remove(int id){auto& p=pieces.at(id);auto& g=stacks.at(p.group);g.erase(std::remove(g.begin(),g.end(),id),g.end());p.active=false;}
- void unstack(int selected){const auto group=stacks.at(pieces.at(selected).group);stacks.at(pieces.at(selected).group).clear();for(int id:group){auto& p=pieces[id];p.group=id;stacks[id]={id};p.y=(ground.at(p.x*dimension+p.z)-p.collisionMinY)/65536.0;}}
- bool move(int selected,int dx,int dz){auto& group=stacks.at(pieces.at(selected).group);auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
- void turn(int selected,int step){for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
+ void unstack(int selected){if(!pieces.at(selected).active||pieces.at(selected).airborne)return;const auto group=stacks.at(pieces.at(selected).group);stacks.at(pieces.at(selected).group).clear();for(int id:group){auto& p=pieces[id];p.group=id;stacks[id]={id};p.y=(ground.at(p.x*dimension+p.z)-p.collisionMinY)/65536.0;}}
+ bool detachTop(int selected){auto& p=pieces.at(selected);auto& group=stacks.at(p.group);if(!p.active||group.empty()||group.back()!=selected)return false;group.pop_back();stacks.at(selected)={selected};p.group=selected;return true;}
+ bool move(int selected,int dx,int dz){if(!pieces.at(selected).active||pieces.at(selected).airborne)return false;auto& group=stacks.at(pieces.at(selected).group);if(group.empty())return false;auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
+ void turn(int selected,int step){if(!pieces.at(selected).active||pieces.at(selected).airborne)return;for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
  bool demo(){reset();for(int id:{1,5,2}){const auto base=pieces[0],part=pieces[id];if(!move(id,base.x-part.x,base.z-part.z)||!stack(id))return false;}return true;}
- bool stack(int selected){auto& upper=pieces.at(selected);if(stacks.at(upper.group).size()!=1)return false;
-  for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if(lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(base.x!=upper.x||base.z!=upper.z)continue;
+ bool stack(int selected,int targetGroup=-1){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne)return false;if(stacks.at(upper.group).size()!=1)return false;
+  for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if((targetGroup>=0&&int(i)!=targetGroup)||lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(base.x!=upper.x||base.z!=upper.z)continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
    if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
    stacks[upper.group].clear();upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.turn=base.turn;upper.group=int(i);lower.push_back(selected);return true;
   }return false;
  }
- std::vector<SceneryInstance> instances()const{
+ SceneryInstance pose(int id)const{const auto& p=pieces.at(id);const auto f=p.frames.at(p.turn);const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}
+ std::vector<SceneryInstance> instances(const std::vector<std::pair<double,SceneryInstance>>& extra={})const{
   std::vector<std::pair<double,SceneryInstance>> order;for(size_t i=0;i<artwork.instances.size();i++)order.push_back({staticDepths[i],artwork.instances[i]});
-  for(const auto& p:pieces){if(!p.active)continue;const auto f=p.frames.at(p.turn);const double dx=p.x-p.sourceX/65536.0,dz=p.z-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;const int x=f.x+int(std::lround((dx-dz)*24)),y=f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536)));order.push_back({(p.x+p.z)*156+p.y*128,{x,y,f.sprite}});}
+  for(size_t i=0;i<pieces.size();i++){const auto& p=pieces[i];if(p.active)order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,pose(int(i))});}
+  order.insert(order.end(),extra.begin(),extra.end());
   std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});std::vector<SceneryInstance> out;for(const auto& o:order)out.push_back(o.second);return out;
  }
- std::array<int,2> focus(int selected)const{const auto& p=pieces.at(selected);return {int((p.x-p.z)*24+(dimension-1)*24+48),int((p.x+p.z)*12+234-p.y*(6*7.9289566e-05*65536))};}
+ std::array<int,2> focus(int selected)const{const auto& p=pieces.at(selected);return {int((p.x+p.offsetX-p.z-p.offsetZ)*24+(dimension-1)*24+48),int((p.x+p.offsetX+p.z+p.offsetZ)*12+234-p.y*(6*7.9289566e-05*65536))};}
 };
 Components decodeComponents(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
  if(b.size()<32||std::memcmp(b.data(),"TNPC",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid component header");
