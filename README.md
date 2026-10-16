@@ -4,6 +4,8 @@ Private development repository for the C++17/SDL3 Windows menu prototype and the
 
 - [Build from source and an owned game copy](docs/BUILD.md)
 - [Current progress and session handoff](docs/PROGRESS.md)
+- [Mission-briefing research](docs/MISSION-BRIEFING.md)
+- [Intentional modernizations](docs/MODERNIZATIONS.md)
 - [Move an existing working copy](docs/BUILD.md#relocate-an-existing-working-copy)
 - [Project map](docs/PROJECT-MAP.md)
 - [Version-control and asset policy](docs/VERSION-CONTROL.md)

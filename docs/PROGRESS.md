@@ -12,8 +12,16 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable and active branch: `main`, milestone `v0.2.0`. The user accepted Campaign/Credits with the credits fix retained and the attempted button correction reverted. No feature is awaiting acceptance.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.2.0`; active research branch: `research/mission-briefing`. The user accepted Campaign/Credits with the credits fix retained and the attempted button correction reverted. No application feature is awaiting acceptance. Mission-briefing investigation is authorized; no native briefing implementation was added.
 Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selection layouts, scrolling Credits and original progression locks. The accepted application source is `d472ec6`; promotion adds acceptance documentation only. Prior milestones `v0.1.2`, `v0.1.1` and `v0.1.0` remain intact.
+
+## Latest research
+
+Mission briefing investigation (2026-10-15): static REA/Ghidra analysis and a reproducible inspector found that candidate screen28:7 is a two-byte CRLF placeholder. None of the25 front-end resource slots contains briefing widgets81-90, and the observed action initializer registers no handlers for the four briefing controls. A working standalone briefing screen has not been established in this build; the removed/unfinished interpretation is an inference, not a claim about other releases.
+
+Recovered the confirmed level-validation -> scenario-setup -> mission-text-loading path and all40 mission text tables (601 strings). First Training uses33:24 with66 strings. The new inspector/tests passed60 checks, including byte-exact texts, full mapping, corruption rejection and unchanged hashes for all26 game files. Raw text/evidence remains excluded under `native-prototype/briefing-research/`. Native source/assets/executable were unchanged and native regressions were not rerun for this research. See `docs/MISSION-BRIEFING.md`.
+
+The user explicitly identified captured slider dragging as a modernization. That classification and the policy for future user-designated changes are recorded in `docs/MODERNIZATIONS.md` and `AGENTS.md`.
 
 ## Latest application validation
 
@@ -52,9 +60,11 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-No new feature is selected. Start the next authorized change on a feature branch from `main` at `v0.2.0`. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
+Mission-briefing research is complete. Recommended next faithful scope: first Training scenario setup and the trigger-driven mission-message system, with original runtime comparison before claiming timing/layout fidelity. A separate pre-mission briefing screen would need an explicit design decision as a modernization; it has not been implemented. Continue implementation only within the next authorized scope. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 - Briefing research and modernization distinction:** user classified captured slider dragging as modernization and authorized mission-briefing REA. Added build-specific findings, read-only inspection tooling and60 passing research checks. Found placeholder briefing slot and confirmed mission-text loading during scenario setup. No application behavior changed; v0.2.0 remains stable.
 
 - **2026-10-15 - Campaign/Credits accepted:** user confirmed the build at `d472ec6` is the new version. Promoted it to `main` as annotated `v0.2.0`, retaining fixed credits spacing and earlier button behavior. Documentation updated; no application changes or new test claims.
 
@@ -79,6 +89,7 @@ No new feature is selected. Start the next authorized change on a feature branch
 
 ## Supporting records
 
+- [Mission-briefing findings](MISSION-BRIEFING.md) and [modernization record](MODERNIZATIONS.md)
 - [Build, relocation and test commands](BUILD.md)
 - [Project map](PROJECT-MAP.md) and [version-control policy](VERSION-CONTROL.md)
 - [Campaign/Credits findings](../native-prototype/campaign-credits-findings.md)

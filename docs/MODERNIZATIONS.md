@@ -1,0 +1,13 @@
+# Intentional modernizations
+
+Keep recovered original behavior separate from requested changes and temporary approximations. The user will identify which category they intend for future requests; record that explicitly instead of silently treating a change as original behavior.
+
+| Change | Classification | Status |
+|---|---|---|
+| Music/FX knob dragging remains active when the pointer leaves the knob's vertical hitbox; ends on release, focus loss or screen change | **Modernization, explicitly confirmed by the user** | Accepted in v0.1.1; retained in v0.2.0 |
+
+The slider change retains recovered value formulas, endpoint clamps, artwork and arrow/track behavior. Original held-input evidence did not establish independent knob capture; the extended drag tolerance is intentional.
+
+Original progression locks are a reconstruction requirement, not an unlock modernization. The temporary SDL help/credits font is an approximation, not a recovered font. Credits spacing and larger-window/file-logging choices are documented in their feature records; this table does not invent a user classification for them.
+
+A standalone pre-mission briefing screen is not currently established by original-build evidence and has not been approved or implemented as a modernization. See [mission-briefing research](MISSION-BRIEFING.md).

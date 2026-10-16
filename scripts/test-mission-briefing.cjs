@@ -1,0 +1,23 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const p=require('./inspect-mission-briefing.cjs'),a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
+const root=path.dirname(__dirname),data=fs.readFileSync(path.join(root,'game/data/tankdata.bin')),exe=fs.readFileSync(path.join(root,'game/tanktics.exe')),manifest=a.parse(data);let checks=0;
+function check(name,fn){fn();checks++;}
+const report=p.inspect(data,exe);
+check('Forty unique mapped mission resources',()=>{assert.equal(report.missions.length,40);assert.equal(new Set(report.missions.map(m=>m.index)).size,40);assert.deepEqual(report.missions.map(m=>m.index),Array.from({length:40},(_,i)=>i));});
+for(const mission of report.missions)check('Byte-exact text table '+mission.resource,()=>{const e=manifest.entries.find(e=>e.selector===mission.resource);assert.equal(mission.sha256,e.sha256);for(const s of mission.strings){const bytes=data.subarray(e.offset+s.relativeOffset,e.offset+s.relativeOffset+s.units*2);assert.equal(g.sha(bytes),s.sha256);assert.equal(bytes.toString('utf16le').replace(/\0+$/,''),s.text);}});
+check('Briefing screen is a placeholder',()=>{const s=report.screens.find(s=>s.resource==='28:7');assert.equal(s.bytes,2);assert.equal(s.kind,'CRLF placeholder');});
+check('No briefing widgets in supplied screen resources',()=>assert.deepEqual(report.briefingWidgets,[]));
+check('First Training maps to 33:24 and has 66 messages',()=>{assert.equal(p.missionIndex(4,0),24);const m=report.missions.find(m=>m.index===24);assert.equal(m.count,66);assert(m.strings.every(s=>s.relativeOffset+s.units*2<=m.bytes));});
+for(const args of [[-1,0],[6,0],[0,-1],[0,6],[4,8],[5,8],[0,0.5]])check('Reject invalid mapping '+args,()=>assert.throws(()=>p.missionIndex(...args)));
+const e=manifest.entries.find(e=>e.selector==='33:24'),sample=data.subarray(e.offset,e.offset+e.size);
+check('Reject truncated header',()=>assert.throws(()=>p.parseTextTable(sample.subarray(0,7))));
+check('Reject mismatched byte count',()=>{const b=Buffer.from(sample);b.writeUInt32LE(0,4);assert.throws(()=>p.parseTextTable(b));});
+check('Reject oversized count',()=>{const b=Buffer.from(sample);b.writeUInt32LE(1025,0);assert.throws(()=>p.parseTextTable(b));});
+check('Reject out-of-range string',()=>{const b=Buffer.from(sample);b.writeUInt32LE(0xffffffff,8);assert.throws(()=>p.parseTextTable(b));});
+check('Reject truncated string length',()=>{const b=Buffer.alloc(8);b.writeUInt32LE(1,0);assert.throws(()=>p.parseTextTable(b));});
+check('Reject unconsumed text',()=>{const b=Buffer.from(sample);b.writeUInt32LE(0,0);assert.throws(()=>p.parseTextTable(b));});
+check('Reject unsupported archive',()=>{const b=Buffer.from(data);b[0]^=1;assert.throws(()=>p.inspect(b,exe));});
+check('Reject unsupported executable',()=>{const b=Buffer.from(exe);b[0]^=1;assert.throws(()=>p.inspect(data,b));});
+check('Owned game files retain manifest hashes',()=>{for(const entry of JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))))assert.equal(g.sha(fs.readFileSync(path.join(root,'game',entry.path))),entry.sha256.toLowerCase());});
+console.log(checks+' mission-briefing research checks passed; original files unchanged.');
