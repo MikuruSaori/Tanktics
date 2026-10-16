@@ -13,6 +13,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Scenery asset preparation failed'}
  node .\prepare-idle.cjs
  if($LASTEXITCODE -ne 0){throw 'Idle asset preparation failed'}
+ node .\prepare-components.cjs
+ if($LASTEXITCODE -ne 0){throw 'Component asset preparation failed'}
  New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-world.exe'
  if($LASTEXITCODE -ne 0){throw 'World compilation failed'}
@@ -22,6 +24,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-idle-front.bin -Destination .\bin\world-assets\training1-idle-front.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-back.bin -Destination .\bin\world-assets\training1-idle-back.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-blink.bin -Destination .\bin\world-assets\training1-idle-blink.bin
+ Copy-Item -LiteralPath .\world-assets\training1-components.bin -Destination .\bin\world-assets\training1-components.bin
  Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
  $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
  foreach($runtime in @('libc++.dll','libunwind.dll')){

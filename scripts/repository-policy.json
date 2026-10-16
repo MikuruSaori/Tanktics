@@ -96,6 +96,11 @@
     "scripts/training-idle-assets.cjs",
     "native-prototype/world-idle.cjs",
     "native-prototype/prepare-idle.cjs",
-    "native-prototype/test-world-idle.cjs"
+    "native-prototype/test-world-idle.cjs",
+    "scripts/tank-components.cjs",
+    "native-prototype/prepare-components.cjs",
+    "native-prototype/world-components.h",
+    "native-prototype/test-world-components.cjs",
+    "docs/TANK-COMPONENTS.md"
   ]
 }

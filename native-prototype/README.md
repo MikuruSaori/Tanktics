@@ -52,3 +52,7 @@ No sound, palette fades, unreconstructed destination screens, gameplay or 3D eng
 After building, inspect the five captures, then test resizing to wide/tall windows, pointer alignment through letterboxing, every hover border and pressed state, Standard/Tough in both directions, dragging off a pressed button, destination notices, cursor/emblem animation, exit N cancellation and Y exit. The recovered right/bottom hitbox edge is intentionally one pixel beyond the image span.
 
 Behavior provenance: `../main-menu-findings.md`, `../main-menu-structure.json`, `../main-menu-function-evidence.json`, and saved REA snapshots. No additional original-executable analysis or execution was needed to prepare this prototype.
+
+## Tank component inspection working build
+
+Branch `research/tank-components` adds the seven loose Training pieces, pending visual acceptance. Build with `native-prototype/build-world.ps1`, test with `node native-prototype/test-world-components.cjs`, and launch `native-prototype/bin/tanktics-world.exe --components-test` from the repository root. T cycles pieces; Shift+arrows moves in world X/Z; Q/E turns; F stacks a compatible loose part on another at the same grid cell; R resets. These are temporary inspection controls; original crane/physics, powered tank behavior and gameplay remain unported. See [component evidence and limits](../docs/TANK-COMPONENTS.md). Main/v0.3.7 remain the accepted recovery point.

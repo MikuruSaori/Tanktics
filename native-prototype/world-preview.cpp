@@ -32,6 +32,7 @@ World decode(const std::vector<uint8_t>& b){
 World load(){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/training1.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world-assets/training1.bin; run build-world.ps1");return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-water.h"
 #include "world-scenery.h"
+#include "world-components.h"
 Water loadWater(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-water.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing water asset; run build-world.ps1");return decodeWater(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);}
 struct Camera {
  double x=0,y=0;
@@ -118,23 +119,50 @@ void sceneryTests(const World& world,const Scenery& scene){
  check(switchBlinkFrame(294)==0&&switchBlinkFrame(1470000)==0,"Switch loops without phase drift");
  std::cout<<checks<<" native scenery checks passed\n";
 }
+void componentTests(const World& world,Components c){
+ int checks=0;auto check=[&](bool v,const char* msg){require(v,msg);checks++;};
+ check(c.pieces.size()==7&&c.instances().size()==227,"Seven independent Training components");
+ const int models[]={0,8,60,2,4,37,6};
+ for(int i=0;i<7;i++){const auto p=c.pieces[i];check(p.model==models[i],"Original component model mapping");check(p.sourceY+p.collisionMinY==c.ground[p.x*c.dimension+p.z],"Saved component ground anchor");check(c.move(i,1,0)&&c.move(i,-1,0)&&c.pieces[i].y==p.y,"Move and return preserves original height");c.turn(i,15);c.turn(i,1);check(c.pieces[i].turn==0,"Rotation wraps through sixteen inspection poses");}
+ check(!c.move(0,-128,0)&&c.pieces[0].x==3,"Reject off-map movement without mutation");
+ auto place=[&](int id){const auto p=c.pieces[id],base=c.pieces[0];return c.move(id,base.x-p.x,base.z-p.z);};
+ check(place(5)&&!c.stack(5),"Weapon cannot start a stack on tracks");
+ check(place(1)&&c.stack(1),"Engine attaches above tracks");
+ check(c.stack(5),"Weapon attaches above engine");
+ check(place(2)&&c.stack(2),"Radar completes stack");
+ check(c.stacks[c.pieces[0].group].size()==4,"Four-part assembly retains component identities");
+ const double spacing=c.pieces[2].y-c.pieces[0].y;
+ check(c.move(2,1,0)&&c.pieces[0].x==4&&c.pieces[2].y-c.pieces[0].y==spacing,"Moving any assembled part preserves group and vertical offsets");
+ check(!c.stack(0),"An assembled group cannot be attached as a loose part");
+ c.reset();check(c.pieces[1].x==13&&c.pieces[2].x==7&&c.stacks[0].size()==1,"Reset restores separate source records");
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-components.bin",std::ios::binary);const std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});
+ const size_t record=32+c.staticDepths.size()*8+c.ground.size()*4;
+ for(int mode=0;mode<9;mode++){auto bad=valid;auto set=[&](size_t p,uint32_t v){for(int j=0;j<4;j++)bad[p+j]=uint8_t(v>>(j*8));};
+  if(mode==0)bad.pop_back();if(mode==1)set(4,2);if(mode==2)set(12,8);if(mode==3)set(20,17);if(mode==4)set(28,0);if(mode==5)set(record,1);if(mode==6)set(record+16,4);if(mode==7)set(record+40,999);if(mode==8)set(32+8*c.staticDepths.size(),0x7fffffff);
+  bool rejected=false;try{decodeComponents(bad,world.w,world.h);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject malformed component cache");
+ }
+ std::cout<<checks<<" native component checks passed\n";
+}
 }
 int main(int argc,char** argv){
- const bool waterTest=argc==2&&std::strcmp(argv[1],"--water-test")==0,sceneryTest=argc==2&&std::strcmp(argv[1],"--scenery-test")==0,inspectAt=argc==4&&std::strcmp(argv[1],"--inspect-at")==0;
- bool automated=argc>1&&!waterTest&&!sceneryTest&&!inspectAt;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
+ const bool waterTest=argc==2&&std::strcmp(argv[1],"--water-test")==0,sceneryTest=argc==2&&std::strcmp(argv[1],"--scenery-test")==0,inspectAt=argc==4&&std::strcmp(argv[1],"--inspect-at")==0,componentTest=argc==2&&std::strcmp(argv[1],"--components-test")==0;
+ bool automated=argc>1&&!waterTest&&!sceneryTest&&!inspectAt&&!componentTest;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
  try{
   if(!automated){const std::string log=std::string(SDL_GetBasePath())+"../tanktics-world.log";std::freopen(log.c_str(),"w",stdout);std::freopen(log.c_str(),"a",stderr);}
-  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back"),idleBlink=loadIdle(world,"blink");Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0;
-  if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);waterTests(world,water);sceneryTests(world,scenery);return 0;}
+  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back"),idleBlink=loadIdle(world,"blink");Components components=loadComponents(world);Scenery componentScene=components.artwork;Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0,selectedPart=0;auto partFocus=[&](){auto p=components.focus(selectedPart);camera.x=p[0]-W/2;camera.y=p[1]-H/2;camera.move(world,0,0);};
+  if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);waterTests(world,water);sceneryTests(world,scenery);componentTests(world,components);return 0;}
   const bool smoke=argc==2&&std::strcmp(argv[1],"--smoke")==0;
   const bool waterCapture=argc==5&&std::strcmp(argv[1],"--capture-water")==0;
   const bool sceneryCapture=argc==5&&std::strcmp(argv[1],"--capture-scenery")==0,sceneCapture=argc==3&&std::strcmp(argv[1],"--capture-scene")==0;
+  const bool componentCapture=argc==8&&std::strcmp(argv[1],"--capture-components")==0,assemblyCapture=argc==4&&std::strcmp(argv[1],"--capture-assembly")==0;
   const bool idleCapture=argc==6&&std::strcmp(argv[1],"--capture-idle")==0;
   const bool captureAt=argc==6&&(std::strcmp(argv[1],"--capture-at")==0||idleCapture);
-  const bool capture=(argc==3&&std::strcmp(argv[1],"--capture")==0)||waterCapture||sceneryCapture||sceneCapture||captureAt;
+  const bool capture=(argc==3&&std::strcmp(argv[1],"--capture")==0)||waterCapture||sceneryCapture||sceneCapture||captureAt||componentCapture||assemblyCapture;
   // Legacy capture modes preserve the accepted terrain/water control images.
   const bool showScenery=!capture||sceneryCapture||sceneCapture||captureAt;
-  const bool showIdle=!capture||idleCapture;
+  const bool showIdle=!capture||idleCapture||componentCapture||assemblyCapture;
+  const bool showComponents=!capture||componentCapture||assemblyCapture;
+  if(componentTest)partFocus();
   int captureTick=0;if(waterCapture){focus=std::stoi(argv[3]);captureTick=std::stoi(argv[4]);if(focus<0||size_t(focus)>=water.focus.size()||captureTick<0||captureTick>10000)throw std::runtime_error("Invalid water capture region/tick");}
   if(waterTest||waterCapture)waterFocus(world,water,camera,focus);
   if(waterTest)focus=1;
@@ -143,11 +171,13 @@ int main(int argc,char** argv){
   if(sceneryTest)sceneryView=1;
   if(inspectAt||captureAt){const int first=captureAt?3:2;const int x=std::stoi(argv[first]),y=std::stoi(argv[first+1]);if(x<0||x>world.w-W||y<0||y>world.h-H)throw std::runtime_error("Inspection camera outside world bounds");camera.x=x;camera.y=y;}
   if(captureAt){captureTick=std::stoi(argv[5]);if(captureTick<0||captureTick>10000)throw std::runtime_error("Invalid inspection water tick");}
-  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--water-test | --scenery-test | --inspect-at X Y | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK | --capture-at FILE.bmp X Y TICK | --capture-idle FILE.bmp X Y TICK]");
+  if(componentCapture){selectedPart=std::stoi(argv[3]);const int dx=std::stoi(argv[4]),dz=std::stoi(argv[5]),turn=std::stoi(argv[6]);captureTick=std::stoi(argv[7]);if(selectedPart<0||selectedPart>=7||dx< -128||dx>128||dz< -128||dz>128||turn<0||turn>=16||captureTick<0||captureTick>10000)throw std::runtime_error("Invalid component capture parameters");if(dx||dz){if(!components.move(selectedPart,dx,dz))throw std::runtime_error("Component move outside terrain");}components.turn(selectedPart,turn);partFocus();}
+  if(assemblyCapture){captureTick=std::stoi(argv[3]);if(captureTick<0||captureTick>10000)throw std::runtime_error("Invalid assembly tick");for(int id:{1,5,2}){auto target=components.pieces[0];auto from=components.pieces[id];require(components.move(id,target.x-from.x,target.z-from.z)&&components.stack(id),"Assembly fixture failed");}selectedPart=0;partFocus();}
+  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--components-test | --water-test | --scenery-test | --inspect-at X Y | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK | --capture-at FILE.bmp X Y TICK | --capture-idle FILE.bmp X Y TICK | --capture-components FILE.bmp ID DX DZ TURN TICK | --capture-assembly FILE.bmp TICK]");
   require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
   int width=1280,height=960;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable)){const double scale=std::min({2.0,(usable.w-64)/double(W),(usable.h-64)/double(H)});width=std::max(W,int(W*scale));height=std::max(H,int(H*scale));}
   if(capture){width=W;height=H;}
-  window=SDL_CreateWindow("Tanktics - Training 1 terrain, water and idle objects preview",width,height,SDL_WINDOW_RESIZABLE|((smoke||capture)?SDL_WINDOW_HIDDEN:0));require(window,SDL_GetError());
+  window=SDL_CreateWindow("Tanktics - Training 1 tank pieces, terrain and scenery preview",width,height,SDL_WINDOW_RESIZABLE|((smoke||capture)?SDL_WINDOW_HIDDEN:0));require(window,SDL_GetError());
   require(SDL_GetWindowSize(window,&width,&height),SDL_GetError());
   renderer=SDL_CreateRenderer(window,nullptr);require(renderer,SDL_GetError());
   require(SDL_SetRenderLogicalPresentation(renderer,W,H,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
@@ -155,12 +185,12 @@ int main(int argc,char** argv){
   require(SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST),SDL_GetError());
   bool running=true;const Uint64 started=SDL_GetTicks();Uint64 previous=started;int frames=0;
   while(running){
-   SDL_Event event;while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_QUIT)running=false;if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.key==SDLK_ESCAPE)running=false;if(event.key.key==SDLK_HOME)camera.reset(world);if(event.key.key==SDLK_N&&!event.key.repeat){waterFocus(world,water,camera,focus);focus=(focus+1)%int(water.focus.size());}if(event.key.key==SDLK_I&&!event.key.repeat){std::vector<SceneryInstance> targets=idleBack.instances;for(const auto& o:idleFront.instances)if(size_t(o.sprite)>=scenery.sprites.size())targets.push_back(o);const auto& o=targets.at(idleView%targets.size());const auto& sprite=idleFront.sprites[o.sprite];camera.x=o.x+sprite.width/2-W/2;camera.y=o.y+sprite.height/2-H/2;camera.move(world,0,0);idleView++;}if(event.key.key==SDLK_B&&!event.key.repeat){sceneryFocus(world,scenery,camera,sceneryView);sceneryView=(sceneryView+1)%int(scenery.sprites.size());}}}
+   SDL_Event event;while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_QUIT)running=false;if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.key==SDLK_ESCAPE)running=false;if(event.key.key==SDLK_HOME)camera.reset(world);if(event.key.key==SDLK_T&&!event.key.repeat){selectedPart=(selectedPart+1)%7;partFocus();}if(event.key.key==SDLK_R&&!event.key.repeat){components.reset();partFocus();}if(event.key.key==SDLK_Q||event.key.key==SDLK_E)components.turn(selectedPart,event.key.key==SDLK_Q?-1:1);if(event.key.key==SDLK_F&&!event.key.repeat)components.stack(selectedPart);if(event.key.mod&SDL_KMOD_SHIFT){int dx=event.key.key==SDLK_RIGHT?1:event.key.key==SDLK_LEFT?-1:0,dz=event.key.key==SDLK_DOWN?1:event.key.key==SDLK_UP?-1:0;if(dx||dz){components.move(selectedPart,dx,dz);partFocus();}}if(event.key.key==SDLK_N&&!event.key.repeat){waterFocus(world,water,camera,focus);focus=(focus+1)%int(water.focus.size());}if(event.key.key==SDLK_I&&!event.key.repeat){std::vector<SceneryInstance> targets=idleBack.instances;for(const auto& o:idleFront.instances)if(size_t(o.sprite)>=scenery.sprites.size())targets.push_back(o);const auto& o=targets.at(idleView%targets.size());const auto& sprite=idleFront.sprites[o.sprite];camera.x=o.x+sprite.width/2-W/2;camera.y=o.y+sprite.height/2-H/2;camera.move(world,0,0);idleView++;}if(event.key.key==SDLK_B&&!event.key.repeat){sceneryFocus(world,scenery,camera,sceneryView);sceneryView=(sceneryView+1)%int(scenery.sprites.size());}}}
    const Uint64 now=SDL_GetTicks();const double dt=std::min((now-previous)/1000.0,0.1);previous=now;
-   if(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
-   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showIdle){sceneryFrame(switchBlinkFrame(capture?Uint64(captureTick)*33:now-started)?idleBlink:idleBack,world.palette,int(camera.x),int(camera.y),pixels,pitch);sceneryFrame(idleFront,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
+   if((SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&!(SDL_GetModState()&SDL_KMOD_SHIFT)){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
+   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showIdle){sceneryFrame(switchBlinkFrame(capture?Uint64(captureTick)*33:now-started)?idleBlink:idleBack,world.palette,int(camera.x),int(camera.y),pixels,pitch);if(showComponents){componentScene.instances=components.instances();sceneryFrame(componentScene,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else sceneryFrame(idleFront,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
    require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());require(SDL_RenderClear(renderer),SDL_GetError());require(SDL_RenderTexture(renderer,texture,nullptr,nullptr),SDL_GetError());
-   if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 scenery + idle gates/switches - gameplay pending");SDL_RenderDebugText(renderer,8,16,"WASD/arrows: pan   I: idle objects   B: trees   N: water   Home: start   Esc: close");}
+   if(!capture){SDL_FRect strip{0,0,640,54};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Tank-piece inspection controls are temporary - gameplay pending");SDL_RenderDebugText(renderer,8,16,"WASD/arrows: camera  I: props  B: trees  N: water  Home: start  Esc: quit");SDL_RenderDebugText(renderer,8,28,"T: next piece  Shift+arrows: move X/Z  Q/E: turn  F: stack  R: reset");const auto& p=components.pieces[selectedPart];const char* names[]={"tracks","engine","weapon","radar"};char label[100];std::snprintf(label,sizeof(label),"Selected %d/7: %s  grid X%d Z%d  group: %zu parts",selectedPart+1,names[p.kind],p.x,p.z,components.stacks[p.group].size());SDL_RenderDebugText(renderer,8,40,label);}
    if(capture){SDL_Surface* surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());const bool saved=SDL_SaveBMP(surface,argv[2]);SDL_DestroySurface(surface);require(saved,SDL_GetError());running=false;}
    require(SDL_RenderPresent(renderer),SDL_GetError());frames++;
    if(smoke&&frames==3){std::cout<<"World window/streaming-texture smoke passed; "<<width<<" x "<<height<<"\n";running=false;}

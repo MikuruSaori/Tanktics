@@ -1,0 +1,49 @@
+# Training tank components
+
+Working branch: `research/tank-components`; accepted recovery point: `main` / `v0.3.7`. This reconstructs seven loose assets in the first Training map, with temporary movement/rotation/stack inspection. It does not yet reconstruct playable tanks or the crane. User visual acceptance is pending.
+
+## Recovered source data
+
+The first serialized object group of `L:24` has seven 36-byte records. Loader `0x42fe60` dispatches kinds 0/1/2/3 to constructors `0x487b90`, `0x487d30`, `0x487e90`, `0x488090`. These are independent blocks, not scenery or preassembled tanks. Flags are at +0, state at +4, signed 16.16 XYZ at +8, orientation at +20 and kind/subtype at +32/+33. All seven use order2, zero Euler rotation and state0.
+
+| Record | Kind/subtype | Grid X,Z | Source Y (16.16 integer) | Model |
+|---|---|---|---|---|
+| 0 | Tracks 0/0 | 3,53 | 114140 | 0 |
+| 1 | Engine 1/0 | 13,59 | 103900 | 8 |
+| 2 | Radar 3/0 | 7,49 | 116188 | 60 |
+| 3 | Tracks 0/1 | 9,27 | 114140 | 2 |
+| 4 | Tracks 0/2 | 35,31 | 91220 | 4 |
+| 5 | Weapon 2/4 | 51,47 | 106716 | 37 |
+| 6 | Tracks 0/3 | 57,5 | 117724 | 6 |
+
+Model dispatcher `0x4801a0` calls `0x480460/480480/4804a0` for kinds0/1/2. Their 16-bit executable tables are at `0x687000/687038/687070`, with 25/14/80 entries; 0xffff means unassigned. Radar `0x480500` maps player era to models60/199/337/475/566; Training player0 is Stoneage. These seven models reside in bank `12:1`; texture page relocation is +21 in group11. The inspector pins the owned executable SHA and the existing archive inspector validates the archive.
+
+Visual bounds are signed model shorts times256 in world fixed point (`0x476240`). Collision bounds clamp X/Z to +/-55705 (`0x486f70`); weapon bounds additionally scale Y by0.75. Consequently weapon37's visual minimum Y=-96 shorts differs from collision minimum=-72. Its slight ground penetration is preserved rather than changing the saved position. Every saved source Y plus collision minimum equals the recovered integer-coordinate terrain height. `0x4ae290` selects sector3 at integer X/Z; `0x4ab1f0` samples the eight height tables at `0x68c018 + i*512`. The integer-grid helper covers all47 terrain codes; continuous sampling is not implemented.
+
+## Pickup, release and assembly research
+
+Shared entity allocator `0x487b30` creates type0 blocks with a 64-byte private payload, including kind at +0x3d, subtype at +0xe and state at +0x3e. Player crane setup `0x477000` creates flying body (`0x488b40`), claw (`0x488250`) and carrier wrapper (`0x489550`). Pickup contact `0x48ac80` requires an open claw, valid empty carrier and neutral/same faction candidate. `0x48ad10` attaches through `0x4833b0`, computes relative transforms, transfers mass/velocity and aligns carried visual top with carrier visual bottom. This is recovered behavior, not currently interactive crane code.
+
+Claw toggle `0x477750` changes open/closed mode and calls `0x48b060` when releasing a carried item. That delegates to `0x48b0a0`: carrier mass/bounds are restored, world transform is recovered, release Y is offset by -0x4000, parent linkage is detached through `0x483670`, carried slot becomes 0xffff, physics is enabled through `0x484fa0`, and velocity/transform state is restored. Full input, contact integration and falling remain unported; no claim of original runtime equivalence is made.
+
+Stack collision `0x49cc60` uses `0x49cef0` to determine the upper/lower object. A new assembly accepts tracks below engine, or engine below weapon. Appending rejects tracks, engine above weapon, locked state bit1, incompatible eras, and stacks already containing radar. Era5 is the compatibility wildcard. Attachment `0x4897e0` has a ten-part ceiling, centers X/Z, resets relative rotation and offsets the new part by the previous visual maximum Y minus its own visual minimum Y. `0x48a180` updates mesh parenting; `0x49c2e0` updates compound collision. Successful assembly plays sample4:0x1b. The research helper recovers type/era/state/order constraints; the native preview only handles these seven unlocked Stoneage records and uses explicit same-grid-cell stacking in place of original collision contact detection.
+
+Radar sets player ownership via `0x48a0a0`. Radar update `0x4429a0` advances yaw by stored speed, initially zero while loose. Powered assembly sets speed0 when engine slack is negative, 0x38 for slack0..3, or0x177 for slack>=4 per update. Engine callback `0x441340` and weapon callback `0x441ae0` depend on assembled tank state. Weapon subtype4 also calls particle path `0x442870` while loose. Engine power, aiming/firing, radar motion, smoke/particles, collision, audio and driving are not implemented by this inspection build.
+
+## Test viewer
+
+From the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File native-prototype/build-world.ps1
+node native-prototype/test-world-components.cjs
+& native-prototype/bin/tanktics-world.exe --components-test
+```
+
+The launch focuses the first track assembly. T cycles all seven pieces and the overlay identifies the selected piece and grid position. Shift+Left/Right changes world X; Shift+Up/Down changes world Z by one cell. Q/E rotates the selected piece or assembly through16 sampled poses. Move a compatible loose piece onto a target's grid cell and press F to stack. R restores all source poses. WASD/unmodified arrows pan; I/B/N inspect props/trees/water, Home restores accepted setup framing and Esc exits.
+
+These are temporary research controls, not recovered original controls or an intentional modernization. Assembly moves as a group; this is not powered tank driving. The ground helper anchors moved pieces at integer positions; baked cutout translation/16 sampled yaw angles replace continuous transforms. Mesh lighting/shadows, rasterization and depth ordering retain the previously documented idle renderer approximations. There is no general terrain/asset collision, picking crane or gameplay scripting.
+
+`--capture-components FILE.bmp ID DX DZ TURN TICK` captures a source/moved/turned piece (ID0..6, TURN0..15, water TICK0..10000). `--capture-assembly FILE.bmp TICK` builds a deterministic tracks0+engine1+weapon5+radar2 fixture. These modes include all accepted scenery/idle assets. Older capture modes retain their accepted baselines, intentionally excluding tank components. Local `TNPC` v1 cache contains bounded metadata, integer ground heights and a nested covered scenery cache. Generated cache, meshes, screenshots and REA evidence/snapshot remain excluded from Git.
+
+Validation compares native capture pixels with the source-derived portable reference, not an original-game frame. Native self-tests cover movement/reset/turn wrap, valid/invalid stacking, group offsets and malformed caches. The component runner covers all seven source/moved/quarter-turn views, a full16-pose track turn and the four-piece stack. Next work is user comparison of these assets and recovery/integration of crane movement, pickup/release and falling/contact physics before gate-trigger gameplay.

@@ -1,0 +1,43 @@
+#pragma once
+// Bounded Training component inspection, not the original crane/physics loop.
+struct PartPose {int sprite,x,y;};
+struct TankPiece {
+ int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
+ int x=0,z=0,turn=0,group=0;double y=0;std::vector<PartPose> frames;
+};
+struct Components {
+ int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<int32_t> ground;
+ std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
+ void reset(){stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
+ bool move(int selected,int dx,int dz){auto& group=stacks.at(pieces.at(selected).group);auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
+ void turn(int selected,int step){for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
+ bool stack(int selected){auto& upper=pieces.at(selected);if(stacks.at(upper.group).size()!=1)return false;
+  for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if(lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(base.x!=upper.x||base.z!=upper.z)continue;
+   if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
+   if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
+   stacks[upper.group].clear();upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.turn=base.turn;upper.group=int(i);lower.push_back(selected);return true;
+  }return false;
+ }
+ std::vector<SceneryInstance> instances()const{
+  std::vector<std::pair<double,SceneryInstance>> order;for(size_t i=0;i<artwork.instances.size();i++)order.push_back({staticDepths[i],artwork.instances[i]});
+  for(const auto& p:pieces){const auto f=p.frames.at(p.turn);const double dx=p.x-p.sourceX/65536.0,dz=p.z-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;const int x=f.x+int(std::lround((dx-dz)*24)),y=f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536)));order.push_back({(p.x+p.z)*156+p.y*128,{x,y,f.sprite}});}
+  std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});std::vector<SceneryInstance> out;for(const auto& o:order)out.push_back(o.second);return out;
+ }
+ std::array<int,2> focus(int selected)const{const auto& p=pieces.at(selected);return {int((p.x-p.z)*24+(dimension-1)*24+48),int((p.x+p.z)*12+234-p.y*(6*7.9289566e-05*65536))};}
+};
+Components decodeComponents(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
+ if(b.size()<32||std::memcmp(b.data(),"TNPC",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid component header");
+ const uint32_t sceneBytes=le32(b.data()+8),count=le32(b.data()+12),baseCount=le32(b.data()+16),turns=le32(b.data()+20),dimension=le32(b.data()+24),groundCount=le32(b.data()+28);
+ if(count!=7||turns!=16||baseCount!=220||dimension<2||dimension>128||groundCount!=dimension*dimension||b.size()!=32+size_t(baseCount)*8+size_t(groundCount)*4+size_t(count)*(40+turns*12)+sceneBytes)throw std::runtime_error("Invalid component counts/length");
+ Components out;out.dimension=int(dimension);size_t p=32;
+ for(uint32_t i=0;i<baseCount;i++,p+=8){double depth;std::memcpy(&depth,b.data()+p,8);if(!std::isfinite(depth))throw std::runtime_error("Invalid component depth");out.staticDepths.push_back(depth);}
+ for(uint32_t i=0;i<groundCount;i++,p+=4){int32_t height=int32_t(le32(b.data()+p));if(std::abs(int64_t(height))>32*65536)throw std::runtime_error("Invalid component ground");out.ground.push_back(height);}
+ for(uint32_t i=0;i<count;i++){
+  TankPiece part{};int values[10];for(int j=0;j<10;j++,p+=4)values[j]=int32_t(le32(b.data()+p));part.sourceX=values[0];part.sourceY=values[1];part.sourceZ=values[2];part.yaw=values[3];part.kind=values[4];part.variant=values[5];part.model=values[6];part.minY=values[7];part.maxY=values[8];part.collisionMinY=values[9];
+  if(part.sourceX<0||part.sourceZ<0||part.sourceX%65536||part.sourceZ%65536||part.sourceX/65536>=int(dimension)-1||part.sourceZ/65536>=int(dimension)-1||part.sourceY< -32*65536||part.sourceY>32*65536||part.yaw!=0||part.kind<0||part.kind>3||part.variant<0||part.variant>79||part.model<0||part.model>=980||part.minY>part.maxY||part.minY< -8*65536||part.maxY>8*65536||part.collisionMinY<part.minY||part.collisionMinY>part.maxY)throw std::runtime_error("Invalid component source pose");
+  for(uint32_t j=0;j<turns;j++,p+=12)part.frames.push_back({int(le32(b.data()+p)),int32_t(le32(b.data()+p+4)),int32_t(le32(b.data()+p+8))});out.pieces.push_back(part);
+ }
+ out.artwork=decodeScenery(std::vector<uint8_t>(b.begin()+p,b.end()),worldWidth,worldHeight);if(out.artwork.instances.size()!=baseCount)throw std::runtime_error("Component static scene mismatch");
+ for(const auto& part:out.pieces)for(const auto& f:part.frames)if(f.sprite<0||size_t(f.sprite)>=out.artwork.sprites.size()||f.x< -256||f.y< -256||f.x>=worldWidth||f.y>=worldHeight)throw std::runtime_error("Invalid component frame");out.reset();return out;
+}
+Components loadComponents(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-components.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing component cache; run build-world.ps1");return decodeComponents(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);}
