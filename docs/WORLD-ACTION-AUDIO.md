@@ -1,6 +1,6 @@
 # Training action sounds
 
-2026-10-16. Working branch: `feature/world-action-audio`. The accepted preceding build is preserved by annotated `checkpoint/carrier-inspection` (acceptance record e0a2843, application352c3f9). Main/v0.3.8 and existing checkpoints remain intact. Audio is pending user listening/acceptance.
+2026-10-16. Working branch: `feature/world-action-audio`. The accepted preceding build is preserved by annotated `checkpoint/carrier-inspection` (acceptance record e0a2843, application352c3f9). Main/v0.3.8 and existing checkpoints remain intact. The user accepted the sound-enabled build as the newest version, promoted to main as v0.3.9 (applicationf43cdb4).
 
 ## Recovered actions
 

@@ -1,6 +1,6 @@
 # Version-control and binary asset policy
 
-Remote requested by the owner: `https://github.com/MikuruSaori/Tanktics.git`. The owner approved the initial 52-file source-only commit and push. GitHub repository metadata confirmed private visibility on 2026-10-15. Verify visibility and authentication again before uploading if publication is delayed.
+Remote requested by the owner: `https://github.com/MikuruSaori/Tanktics.git`. The owner approved the initial 52-file source-only commit and push. GitHub repository metadata reconfirmed private visibility and the main default branch on 2026-10-16 before publishing v0.3.9. Verify visibility and authentication again before uploading if publication is delayed.
 
 ## Storage strategy
 
