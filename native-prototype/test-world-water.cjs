@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),path=require('path');
+const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
+const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
+const {parseWater,buildPolygons,animationProfiles,vertices,renderWater}=require('./world-water.cjs');
+let checks=0;const check=f=>{f();checks++;};
+const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));assert.equal(g.sha(data),ARCHIVE_SHA);
+const levels=archive.parse(data).entries.filter(e=>e.kind==='level');let regions=0,outlines=0,cells=0;
+for(const e of levels){const b=data.subarray(e.offset,e.offset+e.size),t=parseTerrain(b),w=parseWater(b,t);check(()=>assert(w.end<=b.length&&w.start===t.end+8));regions+=w.regions.length;outlines+=w.outlineCount;cells+=w.cellCount;}
+check(()=>assert.deepEqual([levels.length,regions,outlines,cells],[40,766,31006,74039]));
+const e=levels.find(e=>e.selector==='L:24'),b=data.subarray(e.offset,e.offset+e.size),t=parseTerrain(b),w=parseWater(b,t);
+check(()=>assert.deepEqual([w.start,w.end,w.groups,w.outlineCount,w.cellCount],[4084,5388,3,114,179]));
+check(()=>assert.deepEqual(w.regions.map(r=>[r.height,r.type,r.outline.length,r.cells.length]),[[5,1,25,33],[6,1,30,44],[6,1,59,102]]));
+for(const len of [4084,4119,4128,4300,5387])check(()=>assert.throws(()=>parseWater(b.subarray(0,len),t),/Truncated/));
+for(const [offset,value,pattern] of [[4084,256,/counts/],[4116,13,/version/],[4126,32,/height/],[4136,65535,/outside terrain/]])check(()=>{const copy=Buffer.from(b);if(offset===4084)copy.writeUInt32LE(value,offset);else if(offset===4136)copy.writeUInt16LE(value,offset);else copy[offset]=value;assert.throws(()=>parseWater(copy,t),pattern);});
+const manifest=archive.parse(data),anim=manifest.entries.find(e=>e.selector==='22:0'),tex=manifest.entries.find(e=>e.selector==='10:1'),texture=data.subarray(tex.offset,tex.offset+tex.size),profiles=animationProfiles(data.subarray(anim.offset,anim.offset+anim.size)),polygons=buildPolygons(w,t);
+check(()=>assert.equal(polygons.length,b.readUInt32LE(w.start+16),'Independent serialized polygon count'));
+check(()=>assert.deepEqual(w.regions.map((r,i)=>polygons.filter(p=>p.region===i).length),[48,60,167]));
+check(()=>assert.deepEqual(polygons.reduce((a,p)=>(a[p.shape]=(a[p.shape]||0)+1,a),{}),{1:39,2:36,3:4,4:5,5:191}));
+check(()=>assert(profiles.length===12&&profiles[11][6]===5&&profiles[7][6]===3.5));
+for(const p of polygons)for(let tick=0;tick<168;tick+=7){const v=vertices(p,t.outer,profiles,tick),base=vertices(p,t.outer,profiles,200);for(let i=0;i<4;i++)if(p.pins&(16<<i))assert.equal(v[i].y,base[i].y,'Shoreline must not wave away from bank');}checks++;
+const world=require('./prepare-world.cjs').prepare({quiet:true,write:false}),cp=require('child_process'),dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});let rendered=0,waterPixels=0;
+for(let region=0;region<3;region++)for(const tick of [0,7,200]){
+ const focus=world.waterAsset.focus[region],camera=[Math.max(0,Math.min(world.report.width-640,focus[0]-320)),Math.max(0,Math.min(world.report.height-480,focus[1]-240))];
+ const r=renderWater({pixels:world.pixels,width:world.report.width,camera,polygons,dimension:t.outer,profiles,texture,tick}),file=path.join(dir,`water-${region}-${tick}.bmp`);
+ const run=cp.spawnSync(path.join(__dirname,'bin/tanktics-world.exe'),['--capture-water',file,String(region),String(tick)],{encoding:'utf8',timeout:30000,windowsHide:true});check(()=>assert.equal(run.status,0,run.stderr||run.error?.message));
+ const bmp=fs.readFileSync(file),start=bmp.readUInt32LE(10),width=bmp.readInt32LE(18),height=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(width*bpp/32)*4;assert(width===640&&Math.abs(height)===480&&[24,32].includes(bpp));
+ for(let y=0;y<480;y++)for(let x=0;x<640;x++){const i=y*640+x,q=start+(height>0?479-y:y)*stride+x*bpp/8,index=r.view[i];for(let c=0;c<3;c++)assert.equal(bmp[q+2-c],world.palette[index*3+c],`Water region ${region}, tick ${tick}, pixel ${x},${y}, channel ${c}`);rendered++;waterPixels+=r.changed[i];}
+ check(()=>assert(r.changed.some(v=>v),'Water visible in test crop'));
+ check(()=>assert(!r.view.some((v,i)=>r.changed[i]&&v===0),'Original Training water samples contain no black holes'));
+}
+fs.writeFileSync(path.join(dir,'water-validation.json'),JSON.stringify({checks,renderedPixels:rendered,waterPixels,mismatches:0,originalRuntimeComparison:false},null,2)+'\n');
+console.log(`${checks} water checks passed; ${rendered} SDL pixels matched across nine water captures`);

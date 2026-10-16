@@ -13,6 +13,7 @@ try {
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-world.exe'
  if($LASTEXITCODE -ne 0){throw 'World compilation failed'}
  Copy-Item -LiteralPath .\world-assets\training1.bin -Destination .\bin\world-assets\training1.bin
+ Copy-Item -LiteralPath .\world-assets\training1-water.bin -Destination .\bin\world-assets\training1-water.bin
  Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
  $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
  foreach($runtime in @('libc++.dll','libunwind.dll')){

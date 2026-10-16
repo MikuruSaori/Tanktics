@@ -25,6 +25,7 @@
 !/docs/STARTING-CAMERA.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/VERSION-CONTROL.md
+!/docs/WATER-RENDERING.md
 !/docs/WORLD-RENDERING.md
 !/docs/tested-dependencies.json
 !/extract_tankdata.py
@@ -63,12 +64,15 @@
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-preview.cjs
+!/native-prototype/test-world-water.cjs
 !/native-prototype/tests/invalid-wave.txt
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-preview.cpp
+!/native-prototype/world-water.cjs
+!/native-prototype/world-water.h
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
 !/scripts/configure-git.ps1
