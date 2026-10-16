@@ -22,6 +22,7 @@
 !/docs/MODERNIZATIONS.md
 !/docs/PROGRESS.md
 !/docs/PROJECT-MAP.md
+!/docs/STARTING-CAMERA.md
 !/docs/TERRAIN-BLENDING.md
 !/docs/VERSION-CONTROL.md
 !/docs/WORLD-RENDERING.md
@@ -60,16 +61,19 @@
 !/native-prototype/terrain-materials.cjs
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-terrain-materials.cjs
+!/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/tests/invalid-wave.txt
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
+!/native-prototype/world-camera.cjs
 !/native-prototype/world-preview.cpp
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
 !/scripts/configure-git.ps1
 !/scripts/inspect-mission-briefing.cjs
+!/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
 !/scripts/repository-policy.json
 !/scripts/repository-review.cjs

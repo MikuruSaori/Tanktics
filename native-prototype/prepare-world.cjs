@@ -4,6 +4,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
 const a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
 const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
 const {buildMaterials,tileSelection}=require('./terrain-materials.cjs');
+const {initialView}=require('./world-camera.cjs');
 const root=path.dirname(__dirname),EXE_SHA='efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10';
 // The nine fragments in each quadrant, identified by 0x4bd500 dispatch.
 const routines=[0x42adb0,0x42ae80,0x42af10,0x42af60,0x42b020,0x42b0e0,0x42b190,0x42b220,0x42b290,
@@ -111,9 +112,12 @@ function prepare({blend=true,write=true,quiet=false}={}){
   cells++;
  }
  const palette=g.enginePalette(data,manifest).rgb,out=path.join(__dirname,'world-assets');if(write)fs.mkdirSync(out,{recursive:true});
- const header=Buffer.alloc(16);header.write('TNKW');header.writeUInt32LE(1,4);header.writeUInt32LE(width,8);header.writeUInt32LE(height,12);
+ assert.equal(t.outer,t.inner,'Original setup expects a square map');
+ const camera=initialView(t.outer);
+ assert(camera.startX>=0&&camera.startX<=width-640&&camera.startY>=0&&camera.startY<=height-480,'Startup viewport exceeds raster');
+ const header=Buffer.alloc(24);header.write('TNKW');header.writeUInt32LE(2,4);header.writeUInt32LE(width,8);header.writeUInt32LE(height,12);header.writeUInt32LE(camera.startX,16);header.writeUInt32LE(camera.startY,20);
  if(write)fs.writeFileSync(path.join(out,'training1.bin'),Buffer.concat([header,palette,pixels]));
- const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:['Terrain-only research preview; water, entities and original starting camera are pending.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
+ const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),camera,shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:['Terrain-only research preview; water, entities and player/script camera tracking are pending.','Startup framing is recovered from setup; the original sidebar is not drawn.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
  if(write){fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'training1.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
  if(!quiet)console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles,materials};
 }

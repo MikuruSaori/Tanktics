@@ -1,6 +1,6 @@
 # Tanktics native reconstruction and research
 
-Private development repository for the C++17/SDL3 Windows prototype and the tools used to understand a locally owned copy of Tanktics. Stable milestone: `v0.3.1`, adding a separately launched first Training terrain preview to the accepted Main Menu, Sound Options, Campaign Select, six level-selection layouts and scrolling Credits. Original graphics/audio are extracted locally at build time, and progression locks are preserved. The terrain preview and original transition blending are accepted; water, objects, original starting camera, briefing and gameplay remain incomplete.
+Private development repository for the C++17/SDL3 Windows prototype and the tools used to understand a locally owned copy of Tanktics. Stable milestone: `v0.3.1`, adding a separately launched first Training terrain preview to the accepted Main Menu, Sound Options, Campaign Select, six level-selection layouts and scrolling Credits. Original graphics/audio are extracted locally at build time, and progression locks are preserved. The terrain preview and original transition blending are accepted; water, objects, dynamic camera following, briefing and gameplay remain incomplete. The current camera working version restores original setup framing; see [camera findings](docs/STARTING-CAMERA.md).
 
 - [Build from source and an owned game copy](docs/BUILD.md)
 - [Current progress and session handoff](docs/PROGRESS.md)

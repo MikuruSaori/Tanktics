@@ -24,7 +24,7 @@ for(const args of [['--self-test'],['--smoke'],['--capture',capture]]){
 }
 const bmp=fs.readFileSync(capture),start=bmp.readUInt32LE(10),width=bmp.readInt32LE(18),height=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(width*bpp/32)*4;
 check(()=>assert.equal(width,640));check(()=>assert.equal(Math.abs(height),480));check(()=>assert([24,32].includes(bpp)));
-const x=Math.floor((world.report.width-640)/2),y=Math.floor((world.report.height-480)/2);
+const x=world.report.camera.startX,y=world.report.camera.startY;
 let compared=0;
 for(let row=0;row<480;row++)for(let col=0;col<640;col++){
  const pixel=world.pixels[(y+row)*world.report.width+x+col],q=start+(height>0?479-row:row)*stride+col*bpp/8;
@@ -32,5 +32,5 @@ for(let row=0;row<480;row++)for(let col=0;col<640;col++){
  compared++;
 }
 check(()=>assert.equal(compared,307200));
-fs.writeFileSync(path.join(__dirname,'world-assets/validation.json'),JSON.stringify({checks,nativeChecks:14,renderedPixels:compared,mismatches:0,previewSha256:g.sha(world.pixels),originalRuntimeComparison:false},null,2)+'\n');
+fs.writeFileSync(path.join(__dirname,'world-assets/validation.json'),JSON.stringify({checks,nativeChecks:20,renderedPixels:compared,mismatches:0,previewSha256:g.sha(world.pixels),originalRuntimeComparison:false},null,2)+'\n');
 console.log(`${checks} world-preview checks passed; ${compared} SDL readback pixels match decoded terrain`);

@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),path=require('path');
+const {initialView}=require('./world-camera.cjs'),{inspect,parseTriggers,TRIGGERS}=require('../scripts/inspect-starting-camera.cjs');
+const archive=require('../extract_tankdata_fallback.cjs'),{prepare}=require('./prepare-world.cjs');
+let checks=0;function check(fn){fn();checks++;}
+const hi=initialView(63),lo=initialView(63,{highResolution:false});
+check(()=>assert.deepEqual([hi.viewX,hi.viewY,hi.viewWidth,hi.viewHeight],[168,8,464,464]));
+check(()=>assert.deepEqual([hi.scrollX,hi.scrollY,hi.startX,hi.startY],[1260,609,1308,657]));
+check(()=>assert.deepEqual([lo.viewX,lo.viewY,lo.viewWidth,lo.viewHeight],[84,4,232,232]));
+check(()=>assert.deepEqual([lo.scrollX,lo.scrollY],[630,304],'Preserve original integer rounding'));
+check(()=>assert.deepEqual([initialView(63,{panel:false}).scrollX,initialView(63,{panel:false}).scrollY],[1180,609]));
+check(()=>assert.deepEqual([initialView(1).scrollX,initialView(1).scrollY],[0,0]));
+for(const n of [0,129,-1,3.5,NaN])check(()=>assert.throws(()=>initialView(n),/Invalid original map/));
+const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),r=inspect(data),e=archive.parse(data).entries.find(e=>e.selector==='L:24'),level=data.subarray(e.offset,e.offset+e.size);
+check(()=>assert.equal(r.triggers.count,356));check(()=>assert.equal(r.triggers.bytes,53228));
+check(()=>assert.equal(r.triggers.records.at(-1).offset+r.triggers.records.at(-1).bytes,level.length));
+check(()=>assert(r.cameraCommands.every(c=>c.conditions.length>0),'Camera switches are conditional, not the setup initializer'));
+check(()=>assert.deepEqual([r.cameraCommands[0].trigger,r.cameraCommands[0].opcode,r.cameraCommands[0].args[0].value],[34,25,0]));
+check(()=>assert.throws(()=>parseTriggers(level.subarray(0,-1),TRIGGERS),/extent mismatch/));
+check(()=>{const b=Buffer.from(level);b.writeUInt32LE(1025,TRIGGERS);assert.throws(()=>parseTriggers(b,TRIGGERS),/trigger count/);});
+check(()=>{const b=Buffer.from(level);b.writeUInt32LE(999,TRIGGERS+8+4);assert.throws(()=>parseTriggers(b,TRIGGERS),/record extent/);});
+const world=prepare({write:false,quiet:true});check(()=>assert.deepEqual(world.report.camera,r.setup));
+check(()=>assert.equal(world.report.imageSha256,'1dd481c6f4f291e0288144bef96ff13f62f85a4a9dcebef5e85cf0b331156630','Camera metadata does not change terrain pixels'));
+console.log(`${checks} starting-camera research checks passed`);

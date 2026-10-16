@@ -12,20 +12,25 @@
 
 namespace {
 constexpr int W=640,H=480;
-struct World {int w=0,h=0;std::vector<uint32_t> rgb;};
+struct World {int w=0,h=0,startX=0,startY=0;std::vector<uint32_t> rgb;};
 uint32_t le32(const uint8_t* p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
 World decode(const std::vector<uint8_t>& b){
- if(b.size()<784||std::memcmp(b.data(),"TNKW",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid terrain header");
+ if(b.size()<784||std::memcmp(b.data(),"TNKW",4))throw std::runtime_error("Invalid terrain header");
+ const uint32_t version=le32(b.data()+4);if(version!=1&&version!=2)throw std::runtime_error("Unsupported terrain version; rebuild world assets");
+ const size_t paletteOffset=version==2?24:16,pixelOffset=paletteOffset+768;
  const uint32_t w=le32(b.data()+8),h=le32(b.data()+12);
- if(w<W||h<H||w>8192||h>8192||b.size()!=784+size_t(w)*h)throw std::runtime_error("Invalid terrain dimensions or length");
+ if(w<W||h<H||w>8192||h>8192||b.size()!=pixelOffset+size_t(w)*h)throw std::runtime_error("Invalid terrain dimensions or length");
  World v;v.w=int(w);v.h=int(h);v.rgb.resize(size_t(w)*h);
- for(size_t i=0;i<v.rgb.size();i++){const size_t p=16+size_t(b[784+i])*3;v.rgb[i]=0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2];}
+ const uint32_t startX=version==2?le32(b.data()+16):(w-W)/2,startY=version==2?le32(b.data()+20):(h-H)/2;
+ if(startX>w-W||startY>h-H)throw std::runtime_error("Invalid starting camera position");
+ v.startX=int(startX);v.startY=int(startY);
+ for(size_t i=0;i<v.rgb.size();i++){const size_t p=paletteOffset+size_t(b[pixelOffset+i])*3;v.rgb[i]=0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2];}
  return v;
 }
 World load(){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/training1.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world-assets/training1.bin; run build-world.ps1");return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct Camera {
  double x=0,y=0;
- void reset(const World& w){x=(w.w-W)/2.0;y=(w.h-H)/2.0;}
+ void reset(const World& w){x=w.startX;y=w.startY;}
  void move(const World& w,double dx,double dy){x=std::clamp(x+dx,0.0,double(w.w-W));y=std::clamp(y+dy,0.0,double(w.h-H));}
 };
 void frame(const World& world,const Camera& camera,void* pixels,int pitch){
@@ -45,7 +50,15 @@ void tests(const World& world){
   check(exact,"Viewport source pixels");check(padding,"Streaming texture pitch padding");
  }
  c.x=500;c.y=500;c.move(world,1,2);check(c.x==501&&c.y==502,"Camera movement");
- c.reset(world);check(c.x==(world.w-W)/2.0&&c.y==(world.h-H)/2.0,"Camera reset");
+ c.reset(world);check(c.x==world.startX&&c.y==world.startY,"Camera reset to original setup framing");
+ check(world.startX==1308&&world.startY==657,"Recovered high-resolution Training setup");
+ // Validate new camera metadata and legacy-cache decoding independently of game art.
+ std::vector<uint8_t> fixture(24+768+size_t(W)*H,0);std::memcpy(fixture.data(),"TNKW",4);
+ auto set32=[&](size_t p,uint32_t v){for(int i=0;i<4;i++)fixture[p+i]=uint8_t(v>>(8*i));};
+ set32(4,2);set32(8,W);set32(12,H);fixture[24]=0x12;fixture[25]=0x34;fixture[26]=0x56;
+ auto sample=decode(fixture);check(sample.startX==0&&sample.startY==0&&sample.rgb.front()==0xff123456&&sample.rgb.back()==0xff123456,"Version 2 metadata and palette offsets");
+ const auto version2=fixture;fixture.erase(fixture.begin()+16,fixture.begin()+24);set32(4,1);sample=decode(fixture);check(sample.startX==0&&sample.startY==0&&sample.rgb.front()==0xff123456,"Legacy version 1 cache");
+ for(int mode=0;mode<3;mode++){fixture=version2;if(mode==0)set32(4,3);if(mode==1)set32(16,1);if(mode==2)fixture.pop_back();bool rejected=false;try{decode(fixture);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject invalid camera/cache metadata");}
  for(const auto& input:std::vector<std::vector<uint8_t>>{{},{'T','N','K','W'},std::vector<uint8_t>(784)}){bool rejected=false;try{decode(input);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject malformed asset");}
  std::cout<<checks<<" native world-preview checks passed\n";
 }
@@ -75,7 +88,7 @@ int main(int argc,char** argv){
    if(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
    void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);SDL_UnlockTexture(texture);
    require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());require(SDL_RenderClear(renderer),SDL_GetError());require(SDL_RenderTexture(renderer,texture,nullptr,nullptr),SDL_GetError());
-   if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 terrain - water and objects pending");SDL_RenderDebugText(renderer,8,16,"WASD / arrows: pan   Home: center   Esc: close");}
+   if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 terrain - water and objects pending");SDL_RenderDebugText(renderer,8,16,"WASD / arrows: pan   Home: starting view   Esc: close");}
    if(capture){SDL_Surface* surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());const bool saved=SDL_SaveBMP(surface,argv[2]);SDL_DestroySurface(surface);require(saved,SDL_GetError());running=false;}
    require(SDL_RenderPresent(renderer),SDL_GetError());frames++;
    if(smoke&&frames==3){std::cout<<"World window/streaming-texture smoke passed; "<<width<<" x "<<height<<"\n";running=false;}
