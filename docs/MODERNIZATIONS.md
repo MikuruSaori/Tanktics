@@ -11,3 +11,5 @@ The slider change retains recovered value formulas, endpoint clamps, artwork and
 Original progression locks are a reconstruction requirement, not an unlock modernization. The temporary SDL help/credits font is an approximation, not a recovered font. Credits spacing and larger-window/file-logging choices are documented in their feature records; this table does not invent a user classification for them.
 
 A standalone pre-mission briefing screen is not currently established by original-build evidence and has not been approved or implemented as a modernization. See [mission-briefing research](MISSION-BRIEFING.md).
+
+Training script test controls (G three-part fixture, U disassembly, keyboard movement and Space narration-skip signal) and SDL message presentation are temporary inspection approximations. They have not been classified or approved as modernizations; see [Training integration limits](TRAINING-PROGRESSION.md).

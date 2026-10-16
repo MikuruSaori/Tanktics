@@ -1,0 +1,101 @@
+#pragma once
+// Original script ordering; world observations are supplied by the inspection adapter.
+struct TrainingCommand {int opcode=0;bool inverted=false;std::vector<int> args;};
+struct TrainingRecord {int mode=1;std::vector<TrainingCommand> conditions,yes,no;};
+struct TrainingProgram {std::vector<TrainingRecord> records;std::vector<std::string> text;};
+int trainingArity(int op,bool condition){
+ if(condition){switch(op){case 0:case 1:case 45:case 46:return 1;case 2:return 3;case 35:case 85:return 2;case 36:return 0;default:return -1;}}
+ switch(op){case 24:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
+ case 10:case 14:case 15:case 16:case 18:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:return 1;default:return -1;}
+}
+void validateTrainingOperands(const TrainingCommand& c,bool condition){
+ const auto& a=c.args;auto below=[&](size_t i,int bound){if(a.at(i)>=bound)throw std::runtime_error("Training operand out of range");};
+ if(condition){switch(c.opcode){case 0:below(0,19);break;case 1:below(0,32);break;case 2:below(0,2);below(1,32);below(2,32);break;case 35:below(0,64);below(1,64);break;case 45:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 46:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;case 85:below(0,15);break;}return;}
+ switch(c.opcode){case 13:below(0,64);break;case 14:case 15:below(0,32);break;case 18:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
+ case 48:case 49:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 50:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;
+ case 10:case 25:case 51:case 52:case 63:case 64:below(0,19);break;case 53:case 55:case 56:below(0,15);break;case 59:below(0,2);below(1,64);break;case 26:below(0,63);below(1,63);break;case 27:case 38:below(0,2);break;
+ }
+}
+TrainingProgram decodeTraining(const std::vector<uint8_t>& b){
+ if(b.size()<16||b.size()>1024*1024||std::memcmp(b.data(),"TNTR",4))throw std::runtime_error("Invalid Training cache");
+ size_t p=4;auto read=[&](){if(p+4>b.size())throw std::runtime_error("Truncated Training cache");int v=int32_t(le32(b.data()+p));p+=4;return v;};
+ if(read()!=1||read()!=356||read()!=66)throw std::runtime_error("Invalid Training counts");TrainingProgram out;
+ for(int i=0;i<356;i++){TrainingRecord r;r.mode=read();if(r.mode!=1&&r.mode!=2)throw std::runtime_error("Invalid Training mode");
+  for(auto* list:{&r.conditions,&r.yes,&r.no}){int count=read();if(count<0||count>64)throw std::runtime_error("Invalid Training command count");for(int j=0;j<count;j++){TrainingCommand c;c.opcode=read();int inverted=read(),n=read();const bool condition=list==&r.conditions;if(inverted<0||inverted>1||(!condition&&inverted)||n!=trainingArity(c.opcode,condition)||n<0)throw std::runtime_error("Invalid Training instruction");c.inverted=inverted;for(int k=0;k<n;k++){int v=read();if(v<0||v>65535)throw std::runtime_error("Invalid Training operand");c.args.push_back(v);}validateTrainingOperands(c,condition);list->push_back(c);}}
+  out.records.push_back(r);
+ }
+ for(int i=0;i<66;i++){int n=read();if(n<0||n>16384||size_t(n)>b.size()-p)throw std::runtime_error("Invalid Training text");out.text.emplace_back(reinterpret_cast<const char*>(b.data()+p),n);p+=n;}
+ if(p!=b.size())throw std::runtime_error("Trailing Training bytes");return out;
+}
+TrainingProgram loadTraining(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-triggers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing Training cache; run build-world.ps1");return decodeTraining(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+struct TrainingVM {
+ const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
+ int32_t clock=0;bool clockRunning=false;int tick=0;
+ std::function<bool(int)> gone,gateNotClosed,switchActive;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
+ std::function<void(int,const std::vector<int>&,int)> effect;
+ explicit TrainingVM(const TrainingProgram& p):program(p){reset();}
+ void reset(){flags={};integers={};timers={};running={};enabled.assign(program.records.size(),true);clock=0;clockRunning=false;tick=0;}
+ bool condition(const TrainingCommand& c,int input){const auto& a=c.args;bool v=false;switch(c.opcode){
+ case 0:v=gone(a.at(0));break;case 1:v=flags.at(a.at(0));break;case 2:v=occupied(a.at(0),a.at(1),a.at(2));break;case 35:v=integers.at(a.at(0))==integers.at(a.at(1));break;
+ case 36:v=input&6;break;case 45:v=gateNotClosed(a.at(0));break;case 46:v=switchActive(a.at(0));break;case 85:v=timers.at(a.at(0))==a.at(1)*20;break;default:throw std::runtime_error("Unknown Training condition");}return c.inverted?!v:v;}
+ void action(const TrainingCommand& c,int trigger){const auto& a=c.args;switch(c.opcode){
+ case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 18:enabled.at(a.at(0))=false;break;
+ case 23:if(clockRunning)clock=int32_t(uint32_t(clock)+uint32_t(a.at(0)));break;case 37:clock=a.at(0)*20;break;
+ case 40:case 41:for(int i=a.at(0);i<=a.at(1);i++)enabled.at(i)=c.opcode==40;break;case 42:clockRunning=false;break;case 43:clockRunning=true;break;
+ case 53:timers.at(a.at(0))=a.at(1)*20;break;case 55:running.at(a.at(0))=true;break;case 56:running.at(a.at(0))=false;break;
+ case 59:integers.at(a.at(1))=tankCount(a.at(0));break;default:effect(c.opcode,a,trigger);break;
+ }}
+ void step(int input=0){for(size_t i=0;i<program.records.size();i++){if(!enabled[i])continue;const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,int(i));}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
+};
+struct TrainingSession {
+ Components& components;Interactions& interactions;TrainingVM vm;std::array<bool,19> protectedObjects{},highlighted{};
+ std::array<bool,9> pulses{};std::array<bool,2> open{},close{};int message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,soundEvents=0;bool control=true;
+ TrainingSession(const TrainingProgram& p,Components& c,Interactions& i):components(c),interactions(i),vm(p){
+  vm.gone=[&](int ref){return ref<7?!components.pieces.at(ref).active:false;};
+  vm.gateNotClosed=[&](int ref){return !(interactions.gates.at(ref-7).flags&16);};vm.switchActive=[&](int ref){return interactions.switches.at(ref-10).on;};
+  vm.occupied=[&](int player,int x,int z){return player==0&&interactions.occupiedBucket(components,x,z);};
+  vm.tankCount=[&](int player){int n=0;if(player==0)for(const auto& group:components.stacks)if(group.size()>=2&&std::any_of(group.begin(),group.end(),[&](int id){return components.pieces[id].active&&components.pieces[id].kind==3;}))n++;return n;};
+  vm.effect=[&](int op,const std::vector<int>& a,int){switch(op){
+   case 10:if(a.at(0)<7)components.remove(a[0]);break;case 16:case 73:message=a.at(0);break;case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;
+   case 27:control=a.at(0)!=0;break;case 38:winner=a.at(0);break;case 48:open.at(a.at(0)-7)=true;break;case 49:close.at(a.at(0)-7)=true;break;case 50:pulses.at(a.at(0)-10)=true;break;
+   case 51:protectedObjects.at(a.at(0))=true;break;case 52:protectedObjects.at(a.at(0))=false;break;case 63:highlighted.at(a.at(0))=true;break;case 64:highlighted.at(a.at(0))=false;break;case 84:soundEvents++;break;default:throw std::runtime_error("Unhandled Training effect");}
+  };
+ }
+ void reset(){components.reset();interactions.reset();vm.reset();protectedObjects={};highlighted={};pulses={};open={};close={};message=-1;winner=-1;cameraMode=0;soundEvents=0;control=true;}
+ bool editable(int id)const{if(!components.pieces.at(id).active)return false;for(int part:components.stacks.at(components.pieces.at(id).group))if(protectedObjects.at(part))return false;return true;}
+ bool stack(int id){if(!editable(id))return false;const auto& p=components.pieces.at(id);for(size_t i=0;i<components.pieces.size();i++){const auto& target=components.pieces[i];if(target.active&&target.x==p.x&&target.z==p.z&&protectedObjects[i])return false;}return components.stack(id);}
+ void step(int input=0){pulses={};open={};close={};vm.step(input);for(size_t i=0;i<pulses.size();i++)interactions.switches[i].step(pulses[i]);for(int i=0;i<2;i++)interactions.gates[i].step(open[i],close[i]);}
+ bool assemble(){reset();for(int id:{1,2}){const auto base=components.pieces[0],part=components.pieces[id];if(!components.move(id,base.x-part.x,base.z-part.z)||!components.stack(id))return false;}return true;}
+};
+void trainingTests(const TrainingProgram& program,Components& components,Interactions& interactions){
+ int checks=0;auto check=[&](bool ok,const char* name){checks++;if(!ok)throw std::runtime_error(name);};TrainingSession s(program,components,interactions);
+ s.step();check(s.vm.timers[1]==1599&&!s.vm.enabled[83],"Training boot and timer order");check(s.protectedObjects[6]&&s.protectedObjects[10],"Training protected objects");
+ const auto sw=interactions.switches[0];components.move(0,sw.x-components.pieces[0].x,sw.z-components.pieces[0].z);s.step();check(!interactions.switches[0].on&&!s.vm.flags[2],"Treads cannot advance Training");
+ check(s.assemble(),"Three-part Training assembly");s.step();check(s.vm.flags[1]&&!s.protectedObjects[10]&&s.vm.enabled[83],"Construction enables first switch");
+ auto move=[&](int x,int z){check(components.move(0,x-components.pieces[0].x,z-components.pieces[0].z),"Training route placement");s.step();};
+ move(3,49);check(s.vm.flags[2]&&interactions.switches[0].on&&s.vm.enabled[101],"First switch advances actual scheduler");
+ move(5,29);check(s.vm.flags[3]&&!s.protectedObjects[3],"Second switch releases halftracks");
+ move(31,33);check(!s.vm.flags[5],"Sand approach cannot be bypassed");move(23,31);move(31,33);check(s.vm.flags[5]&&interactions.switches[2].on&&!s.protectedObjects[4],"Sand prerequisite advances");
+ move(9,7);move(3,3);check(s.vm.flags[8]&&interactions.switches[3].on,"Snow prerequisite advances");
+ move(51,3);check(s.vm.flags[10]&&!s.protectedObjects[6]&&interactions.switches[5].on,"Amphibious lesson unlock");
+ move(59,19);check(s.vm.flags[11]&&interactions.switches[8].on,"Timed lesson entry");
+ for(int i=0;i<740;i++)s.step();check(s.vm.flags[12]&&s.vm.enabled[250]&&interactions.gates[0].position==18,"Timed lesson enables repeatable gate");
+ move(59,33);check(s.vm.flags[21],"Gate corridor observed");move(59,37);check(s.vm.flags[13],"Corridor permits second gate action");for(int i=0;i<20;i++)s.step();check(interactions.gates[1].position==18&&interactions.gates[0].position<18,"Gate2 opens and gate1 closes by original actions");
+ move(57,57);check(s.vm.flags[14]&&!s.protectedObjects[5]&&interactions.switches[4].on,"Weapon lesson unlock");for(int i=0;i<2141;i++)s.step();check(s.vm.enabled[335],"Final route enabled after narration");
+ for(int z:{51,53,55,57})move(35,z);move(35,59);check(s.winner==0&&interactions.switches[7].on,"Full route produces original winner action");
+ s.reset();check(s.winner==-1&&components.pieces[0].active&&!interactions.switches[0].on,"Training reset");
+ s.step();check(!s.editable(3)&&!s.editable(6),"Protected tracks reject inspection edits");check(s.assemble(),"Timed handoff fixture");s.vm.enabled.assign(356,false);for(int i=250;i<=252;i++)s.vm.enabled[i]=true;
+ move(59,19);for(int i=0;i<20;i++)s.step();check(interactions.gates[0].position==18,"Script pulses open occupied timed gate");move(55,19);for(int i=0;i<261;i++)s.step();check(!interactions.switches[8].on&&interactions.gates[0].position==0&&interactions.gates[0].solid,"Scripted timer expiry closes gate");
+ components.demo();components.unstack(0);check(components.stacks[0].size()==1&&components.stacks[1].size()==1&&components.stacks[2].size()==1,"Inspection disassembly");components.remove(0);check(!components.pieces[0].active&&components.stacks[0].empty(),"Named component removal");
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-triggers.bin",std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});
+ for(int mode=0;mode<7;mode++){auto b=bytes;auto set=[&](int p,int n){for(int j=0;j<4;j++)b[p+j]=uint8_t(uint32_t(n)>>(8*j));};if(mode==0)b.pop_back();if(mode==1)set(4,2);if(mode==2)set(8,357);if(mode==3)set(16,3);if(mode==4)set(20,1000000);if(mode==5)b.push_back(0);if(mode==6)set(28,999);bool rejected=false;try{decodeTraining(b);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed Training cache");}
+ s.reset();std::cout<<checks<<" native Training progression checks passed\n";
+}
+void trainingTrace(const TrainingProgram& program,const char* source,const char* target){
+ std::ifstream input(source);std::ofstream output(target);if(!input||!output)throw std::runtime_error("Cannot open Training trace paths");TrainingVM vm(program);int count=0,x=0,z=0,keys=0,gate=0,sw=0,goneMask=0;
+ vm.tankCount=[&](int player){return player==0?count:0;};vm.occupied=[&](int player,int bx,int bz){return player==0&&count>0&&bx==x&&bz==z;};vm.gateNotClosed=[&](int){return bool(gate);};vm.switchActive=[&](int){return bool(sw);};vm.gone=[&](int ref){return bool(goneMask&(1<<ref));};
+ std::vector<std::vector<int>> effects;vm.effect=[&](int op,const std::vector<int>& a,int trigger){std::vector<int> e{trigger,op};e.insert(e.end(),a.begin(),a.end());effects.push_back(e);};
+ auto array=[&](const auto& values){output<<'[';bool first=true;for(auto v:values){if(!first)output<<',';first=false;output<<int(v);}output<<']';};
+ while(input>>count>>x>>z>>keys>>gate>>sw>>goneMask){effects.clear();vm.step(keys);output<<"{\"flags\":";array(vm.flags);output<<",\"integers\":";array(vm.integers);output<<",\"timers\":";array(vm.timers);output<<",\"running\":";array(vm.running);output<<",\"enabled\":";array(vm.enabled);output<<",\"clock\":"<<vm.clock<<",\"clockRunning\":"<<int(vm.clockRunning)<<",\"effects\":[";bool first=true;for(const auto& e:effects){if(!first)output<<',';first=false;array(e);}output<<"]}\n";}
+ if(!input.eof())throw std::runtime_error("Malformed Training trace input");
+}

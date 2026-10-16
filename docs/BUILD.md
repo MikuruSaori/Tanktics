@@ -94,3 +94,7 @@ Tank inspection follow-up: radar dish runtime recoloring is restored to black. P
 ## Switch and timed gate inspection
 
 Tank component rendering/assembly inspection is accepted as `v0.3.8` (application `f9e883e`). The new `research/switch-gate-interaction` build adds switch activation and the original timed switch/gate1 connection, pending acceptance. Launch `native-prototype/bin/tanktics-world.exe --components-test` from the repository root, then press **P** for a reset-and-place gate demonstration. Shift+arrows moves the sample away; wait for the remaining timer and gate closing. G/R reset the sample/all pieces and interactions. Tutorial prerequisites are bypassed explicitly; gate2 progression, physical gate blocking, original input, audio and full simulation remain unported. Run `node native-prototype/test-world-interactions.cjs`; see [evidence and limitations](SWITCH-GATE-INTERACTION.md).
+
+## Training progression test
+
+On `feature/training-progression`, launch `native-prototype/bin/tanktics-world.exe --training-test` from the repository root. G builds the initial three-part tank; Shift+arrows moves it, Space skips narration, U splits a group for track replacement, T selects parts and F stacks at the same cell. R resets the lesson. The recovered scheduler now controls lesson transitions, part releases and both gates. `--components-test` retains the older bypass demo. See [controls, validation and limits](TRAINING-PROGRESSION.md). Original controls/physics, audio and material effects remain unfinished; this build awaits user verification.

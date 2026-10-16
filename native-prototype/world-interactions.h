@@ -24,7 +24,9 @@ struct Interactions {
  void reset(){for(auto& s:switches){s.remaining=0;s.on=false;s.consumed=false;}gates={};}
  void install(Scenery& front,Scenery& back,Scenery& blink){frontOffset=int(front.sprites.size());front.sprites.insert(front.sprites.end(),artwork.sprites.begin(),artwork.sprites.end());backGreen=int(back.sprites.size());back.sprites.push_back(artwork.sprites[0]);blink.sprites.push_back(artwork.sprites[0]);}
  bool occupied(const Components& c,int index)const{
-  const auto& sw=switches.at(index);const int bucketX=sw.x/2,bucketZ=sw.z/2;
+  const auto& sw=switches.at(index);return occupiedBucket(c,sw.x/2,sw.z/2);
+ }
+ bool occupiedBucket(const Components& c,int bucketX,int bucketZ)const{
   for(const auto& group:c.stacks){if(group.size()<2||!std::any_of(group.begin(),group.end(),[&](int id){return c.pieces[id].kind==3;}))continue;
    double minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
    for(int id:group){const auto& p=c.pieces[id];const auto& b=bounds[id];const double angle=p.turn*3.14159265358979323846/8,cs=std::cos(angle),sn=std::sin(angle);

@@ -108,6 +108,9 @@
     "native-prototype/test-world-interactions.cjs",
     "scripts/training-triggers.cjs",
     "scripts/test-training-triggers.cjs",
-    "docs/TRAINING-PROGRESSION.md"
+    "docs/TRAINING-PROGRESSION.md",
+    "native-prototype/prepare-training.cjs",
+    "native-prototype/world-training.h",
+    "native-prototype/test-world-training.cjs"
   ]
 }

@@ -64,6 +64,7 @@
 !/native-prototype/prepare-interactions.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
+!/native-prototype/prepare-training.cjs
 !/native-prototype/prepare-world.cjs
 !/native-prototype/progress-report.md
 !/native-prototype/run-audio-validation.cjs
@@ -78,6 +79,7 @@
 !/native-prototype/test-world-interactions.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/test-world-scenery.cjs
+!/native-prototype/test-world-training.cjs
 !/native-prototype/test-world-water.cjs
 !/native-prototype/tests/invalid-wave.txt
 !/native-prototype/validate-campaign-credits.cjs
@@ -90,6 +92,7 @@
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
+!/native-prototype/world-training.h
 !/native-prototype/world-water.cjs
 !/native-prototype/world-water.h
 !/pe-sections.csv
