@@ -1,6 +1,6 @@
 # World rendering investigation
 
-2026-10-15. Research branch: `research/world-rendering`, continuing the briefing research. Accepted application recovery point: `v0.2.0`. A separate native first-Training terrain preview now builds; it is awaiting user inspection. The menu executable and gameplay remain unchanged.
+Research completed 2026-10-15 on `research/world-rendering`, continuing the briefing research. User visually tested and accepted the separate first-Training terrain preview on 2026-10-16 with no issues. It is preserved as milestone `v0.3.0`; the earlier menu milestone `v0.2.0` remains intact. The menu executable and gameplay remain unchanged.
 
 ## What the shipped program establishes
 
@@ -73,7 +73,7 @@ The build script accepts `-Compiler` and `-SDLRoot` overrides. It produces `tank
 
 New validation: build passed without compiler warnings; 14 native camera/pitch/asset checks and 156 preview checks passed. The viewer's actual SDL render readback matched all 307,200 expected viewport RGB pixels. A hidden-window smoke test confirmed a 1280 x 960 client/render setup. The 130 terrain-prefix and 60 briefing/original-file checks passed again. Established Campaign/Credits, Sound Options, audio and asset suites passed: 81 menus, 34 Sound Options, 28 main-menu, 6 sound events, 115 audio, 20 audio integrity, 15 archive, 20 graphics and 46 menu-asset checks. All 10 historical main-menu captures matched, Sound Options matched 307,200 pixels, and Campaign/Credits matched 2,393,804 art pixels across eight layouts. No accepted menu source or menu binary was rebuilt or changed.
 
-Run the new verification with `node native-prototype/test-world-preview.cjs`. Its expected image hash is a local preview regression baseline, not an original screenshot. Generated raster, screenshots, validation reports, raw REA records and analysis snapshots remain excluded. No user acceptance or stable promotion yet.
+Run the new verification with `node native-prototype/test-world-preview.cjs`. Its expected image hash is a local preview regression baseline, not an original screenshot. Generated raster, screenshots, validation reports, raw REA records and analysis snapshots remain excluded. User acceptance and stable promotion occurred on 2026-10-16; this documentation-only acceptance did not rerun automated checks or change the application.
 
 Next: original material-transition blending, original camera start from scenario setup, then water and static scene objects/models. Original draw ordering, complete object projection/shading, general terrain edits and in-world briefing scripting remain open. Original-runtime visual comparison is still needed before describing the scene as faithful in full.
 

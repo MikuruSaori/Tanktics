@@ -1,6 +1,6 @@
 # Tanktics project record
 
-Last updated: 2026-10-15. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
+Last updated: 2026-10-16. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
 
 The user has verified this file locally. When asked about progress, direct them here; File Explorer and Notepad are their confirmed access method.
 
@@ -12,14 +12,14 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.2.0`; active development/research branch: `research/world-rendering`, continuing the briefing research. The user accepted Campaign/Credits with the credits fix retained and the attempted button correction reverted. A separate native first Training terrain preview now awaits user inspection; mission briefing remains unimplemented. The accepted menu application is unchanged.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.3.0`, adding the separately launched first Training terrain preview. The user visually tested the preview and reported that it rendered beautifully with no issues on 2026-10-16. No feature is awaiting acceptance. Mission briefing remains unimplemented. The accepted menu application is unchanged.
 Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selection layouts, scrolling Credits and original progression locks. The accepted application source is `d472ec6`; promotion adds acceptance documentation only. Prior milestones `v0.1.2`, `v0.1.1` and `v0.1.0` remain intact.
 
 ## Latest research
 
 First Training terrain preview (2026-10-15 continuation): recovered a hybrid rendering design: ground uses pre-rendered tile fragments in an isometric compositor; objects/water have software polygon paths. Corrected the earlier broad polygon-renderer description. Reconstructed 47 ground-shape dispatches, neighbor-based slope selection, the 48/24/6 projection and height-based base materials. The build generates a local raster cache from the owned archive/executable. A separate SDL3 native viewer presents and pans it; this is a terrain inspection tool, not live 3D simulation. No water, objects, transition blending or original starting-camera reconstruction yet. See [WORLD-RENDERING.md](WORLD-RENDERING.md).
 
-Preview executable: `native-prototype/bin/tanktics-world.exe`. Build with `native-prototype/build-world.ps1`; WASD/arrows pan, Home centers, Esc exits. The original menu executable remains `native-prototype/bin/tanktics-menu.exe`. The new preview has not been manually accepted, merged into main or tagged as a stable version.
+Preview executable: `native-prototype/bin/tanktics-world.exe`. Build with `native-prototype/build-world.ps1`; WASD/arrows pan, Home centers, Esc exits. The original menu executable remains `native-prototype/bin/tanktics-menu.exe`. Preview source `35716fb` passed user visual testing and is preserved in milestone `v0.3.0`. Acceptance adds documentation only; no application changes or new automated test runs.
 
 New checks: build and 14 native checks passed; 156 preview checks passed, including actual SDL readback matching all 307,200 viewport pixels. Hidden-window smoke confirmed 1280 x 960 startup. Re-ran 130 terrain-prefix and 60 briefing/integrity checks successfully. Re-ran established Campaign/Credits, Sound Options, audio, archive, graphics and asset checks successfully, including all 10 historical menu images, 307,200 Sound Options pixels and 2,393,804 Campaign/Credits art pixels. Original files and retained backups passed integrity checks. No menu source/binary changes. Raw evidence/cache/images stay excluded under `native-prototype/world-research/`, `world-assets/` and `bin/`.
 
@@ -68,11 +68,13 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-Inspect the separate first Training terrain preview before stable promotion. Continue the world foundation in [WORLD-RENDERING.md](WORLD-RENDERING.md): recover material-transition blending and the original starting camera, then add water and static scene objects/models. Validate original object projection and draw order alongside those additions. Keep the read-only viewer separate from the accepted menu until integration is appropriate. This environment work is the prerequisite for the in-world briefing below.
+Continue the world foundation from accepted milestone `v0.3.0` in [WORLD-RENDERING.md](WORLD-RENDERING.md): recover material-transition blending and the original starting camera, then add water and static scene objects/models. Validate original object projection and draw order alongside those additions. Keep the read-only viewer separate from the accepted menu until integration is appropriate. This environment work is the prerequisite for the in-world briefing below.
 
 Continue the original mission-briefing investigation in the 3D scenario path: identify camera-input suppression, scripted objective views, overlay-message sequencing, and return of camera control. Distinguish campaign briefings from Training instructions and verify pause/skip/restart rules. Use the recovered scenario/text mapping as the starting point; do not build a separate front-end briefing screen. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-16 - Terrain preview accepted:** user tested the launched preview and reported beautiful rendering with no issues. Promoted the reviewed development branch to main as `v0.3.0`, preserving earlier tags. Application source remains `35716fb`; no code changes or new automated test runs during acceptance. Material blending, original starting camera, water and objects remain pending.
 
 - **2026-10-15 - First terrain preview:** added a separate native viewer of the original first Training ground, reconstructed from slope shapes and packed tile pixels. Corrected the renderer description to ground tiles plus polygon objects/water. Build, 14 native checks, 156 preview checks and all established regressions passed; 307,200 SDL readback pixels matched. Terrain blending/water/objects/start camera remain pending; manual acceptance pending. Stable menu remains `v0.2.0`.
 
