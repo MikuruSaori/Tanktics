@@ -32,11 +32,11 @@ struct Crane {
   if(held>=0){auto& p=c.pieces[held];p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+(physics?3.2:0.8);y=p.y+p.maxY/65536.0-art.minY/65536.0;}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
- bool grab(int id){sync();if(held>=0||falling>=0){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+ bool grab(int id){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;if(physics)physics->forget(id);x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;if(physics){physics->forget(id);falling=-1;}x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
  }
  bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);falling=held;held=-1;velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}

@@ -40,7 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File native-prototype/build-world
 Start-Process native-prototype/bin/tanktics-world.exe -ArgumentList '--physics-test'
 ```
 
-Right-click to grab/drop, move the mouse to carry, WASD to pan, N to cycle water views, I to cycle props, T to select/focus a part, and R to reset. Shift+arrows attempts inspection movement against scene contacts. `--physics-test` bypasses tutorial progression; `--training-test` retains tutorial controls/protection. The contact HUD reports contacts and submerged groups. Only one part can be carried, and another pickup waits for the released part to settle.
+Right-click to grab/drop, move the mouse to carry, WASD to pan, N to cycle water views, I to cycle props, T to select/focus a part, and R to reset. Shift+arrows attempts inspection movement against scene contacts. `--physics-test` bypasses tutorial progression; `--training-test` retains tutorial controls/protection. The contact HUD reports contacts and submerged groups. Only one part can be carried. In physical modes, other settled parts remain pickable while released parts continue falling independently.
 
 ## Validation and next work
 
@@ -59,3 +59,11 @@ Retained evidence: grounded force/drag `ev_fd27e672eba61803e525ece0dbda1a3fb8c35
 Interactive crane hover and carried-part clearance are now3.2 world units (formerly0.1 idle/0.8 carry). This is the user-requested temporary inspection adjustment; original crane flight height is still unresolved, and no modernization classification is inferred. Legacy visual fixtures retain their earlier heights.
 
 New native suite:243 contact checks, including all188 shape/sector bases, stronger grounded drag, sensor-only switches, treads remaining over a button without activation, terrain/water recovery and raised carry height. Flat-fixture radar separation settles2.98923 world units from release; the isolated Training slope fixture settles1.41965 units. That slope fixture disables water/props to test ground behavior independently: with the neighboring pond active it traveled4.7078 units into water before settling. These are adapter measurements, not original trajectory matches. Separate water recovery tests remain enabled. Manual retest remains required for the reported feel and crane visibility.
+
+## Radar/tree crane lock (2026-10-16)
+
+User reported a radar stuck after a tree drop, blocking all further crane interaction. Reproduced: restoring the entire old position at each tree collision prevented descent/settling; the single-falling-part inspection restriction magnified this into a global pickup lock. A vertical tree drop now bounces/settles on a canopy support plane; side contacts move the portable collision bound out of the tree footprint before damped reflection. These are temporary support/depenetration approximations. Retained original0x49e590 calls0x49e7b0 for a three-dimensional normal from the instance transform origin; the adapter still does not reconstruct that complete original contact geometry/response or damage. No original tree landing behavior is claimed from this repair.
+
+Physical crane pickup no longer waits for all falling motion: one settled part may be held while previous releases continue in the existing per-group simulation. A moving/held part is still excluded from picking, and tutorial locks/protection remain. Legacy automated fixtures keep their earlier single-fall model.
+
+New suite1047 contact checks includes the previously failing centered-tree reproduction,400 centered/offset drops at the200 original tree placements (with original terrain/water and neighboring trees retained, unrelated props filtered), radar re-grab at each fixture, and independent settling while carrying another piece. All pass. Existing physical SDL input, legacy crane render/input and tutorial trace regressions also pass; see PROGRESS.md for actual counts. User comparison remains pending.
