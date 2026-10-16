@@ -43,6 +43,7 @@
 !/native-prototype/CMakeLists.txt
 !/native-prototype/README.md
 !/native-prototype/audio-tests.h
+!/native-prototype/audit-scenery-locations.cjs
 !/native-prototype/build-world.ps1
 !/native-prototype/build.ps1
 !/native-prototype/campaign-credits-findings.md

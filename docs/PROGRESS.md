@@ -17,6 +17,10 @@ Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selectio
 
 ## Latest research
 
+The rebuilt viewer was successfully opened directly at the candidate grove, camera `(1560,1000)`, for the user's comparison. Home still returns to the accepted startup framing.
+
+Scenery location audit (2026-10-16): the user compared with the original and reported generally correct trees but an apparently missing lower-right regular-tree block. Do not treat scenery as accepted or the discrepancy as resolved. Found an existing candidate grove of 31 type-62 trees at grid X 50..54, Y 34..40, below startup; B's representative view for that type visits a different area. Added bounded `--inspect-at X Y` / `--capture-at FILE X Y TICK` diagnostics. Source/installed cache are byte-identical; twenty full-map sweep views plus a grove capture account for all 200 records and match 6,451,200 native pixels. Six invalid camera/tick cases rejected. Local full-map/grove PNGs and audit JSON remain excluded; [details and reproduction](STATIC-SCENE-MODELS.md). Awaiting same-area original-game comparison; no trees were added or moved. Build and native 20/12/14 passed, 61 scenery checks matched 7,065,600 pixels, and 156 preview checks passed with accepted startup control unchanged. Existing TANKTICS.RPT mismatch persists; menu/audio checks remain the preceding integration run. Branch remains research/static-scene-models; main/v0.3.3 unchanged.
+
 The rebuilt scenery-enabled `native-prototype/bin/tanktics-world.exe` was launched successfully from the permanent workspace for user inspection on 2026-10-16. Normal startup preserves the accepted camera and now shows the scenery layer. Awaiting the user's scene verification; no merge or new milestone tag yet.
 
 Scenery working version (2026-10-16), `research/static-scene-models`: integrated all 200 first Training grid-scenery instances and eleven verified sprite types into the native viewer. REA recovered slope lookup, sprite bounds/projection, native pixel size, reverse scanlines and water-before-scenery queue ordering. Normal launch includes scenery; B cycles scenery views, N water views, Home restores accepted framing. Visual acceptance of placement/size/overlap is pending; main/tag v0.3.3 remain preserved. Dynamic entities/other meshes remain absent. Exact x87 anchoring, integer depth quantization and equal-key sorting remain disclosed portable approximations, not modernizations. See [scenery implementation/evidence](STATIC-SCENE-MODELS.md).
@@ -169,3 +173,7 @@ Recovered all object-array boundaries, grid scenery and runtime sprite substitut
 ### 2026-10-16 - Native scenery working version
 
 Integrated 200 Training scenery instances with original sprite dimensions, cell-center anchors and recovered queue order. Build, native/data/pixel and established menu regressions passed; visual scene acceptance remains pending. See Latest research for exact checks and fidelity limits.
+
+### 2026-10-16 - Original-game scenery feedback and map-wide audit
+
+Recorded the user-reported missing-tree discrepancy as unresolved. Native full-map audit accounts for all 200 existing records and shows a candidate 31-tree lower-right grove; added camera inspection controls and excluded comparison images. Awaiting same-area verification; no placement or asset changes.

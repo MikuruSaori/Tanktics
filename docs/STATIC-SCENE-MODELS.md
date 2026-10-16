@@ -1,5 +1,23 @@
 # Static scene objects and models
 
+## Location audit after original-game feedback
+
+2026-10-16: the user compared with the original game and reported generally correct trees but an apparently missing block of regular trees toward the lower right. This is an unresolved original-runtime comparison, not acceptance of scenery completeness. The earlier intuition-based feedback only supported natural-looking ground anchoring.
+
+The current source contains a candidate grove: 31 type-62 regular trees in grid X 50..54, Y 34..40. Their zero-based source indices are 84..92, 99..106, 113..116 and 125..134 (not every record between the endpoints). All lie below the startup viewport's bottom edge. The B shortcut's representative view for their sprite type is at camera `(904,263)`, a different area; B visits one instance per type and cannot establish map-wide coverage. The candidate grove is already in the original 200-instance cache; no additional trees were invented, added or moved during this audit.
+
+Added `--inspect-at X Y` for interactive inspection and `--capture-at FILE.bmp X Y TICK` for bounded, fixed-tick native captures. Launch the candidate grove from the repository root with:
+
+```powershell
+& .\native-prototype\bin\tanktics-world.exe --inspect-at 1560 1000
+```
+
+`node native-prototype/audit-scenery-locations.cjs` reproduces the audit. It compares the installed native scenery cache byte-for-byte with source-derived data, sweeps twenty overlapping native captures covering the entire 3120 x 1794 raster, and adds a grove capture. All **200 source records** have final visible pixels in the reference ownership map; all **6,451,200 native capture pixels** agree with the compositor. Six invalid camera/tick inputs were rejected. The script writes excluded `world-research/scenery-location-audit.json`, `scenery-lower-right-grove.png`, `scenery-full-map.png` and `scenery-full-map-marked.png` under `native-prototype/`. Yellow marks startup, cyan marks the grove viewport. These outputs show what the native viewer actually renders; they are not an independent original-game screenshot comparison.
+
+Reused REA evidence for `0x4b60b0`, `0x47ac20` and `0x4b6230` identifies the scenery loader chain as their only analyzed direct callers (retained in `scenery-rendering-evidence.json`). This supports the serialized group as the examined initialization source, but incomplete indirect/runtime coverage does not establish that the original can never add scenery. The user's same-area comparison remains needed before concluding this explains the report.
+
+New validation: rebuild and 20 preview / 12 water / 14 scenery native checks passed; 61 scenery checks matched 7,065,600 pixels, and 156 preview checks passed with the accepted 307,200-pixel terrain/water startup control unchanged. The map audit passed as above. Scenery cache SHA-256 remains `0e2d2c06718840f077f8c90eb21a92b9965c556e7b21d550f2eb1a7262036b5d`; placement/rendering and accepted ground/water data are unchanged. Fresh manifest comparison still finds only the previously reported `TANKTICS.RPT` mismatch. Menu/audio regressions remain the preceding integration run; they were not rerun for these camera-only diagnostic additions. Main and v0.3.3 remain preserved.
+
 ## Native scenery working version
 
 2026-10-16: the separate Training viewer now draws all 200 grid-scenery instances using the eleven verified sprites. Integration awaits user visual acceptance on `research/static-scene-models`; main/tag `v0.3.3` remain preserved. Dynamic entities, other mesh objects and gameplay are absent. The remainder of this document retains historical research; this section supersedes its integration-pending descriptions.

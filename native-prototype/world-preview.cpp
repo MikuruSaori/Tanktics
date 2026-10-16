@@ -110,8 +110,8 @@ void sceneryTests(const World& world,const Scenery& scene){
 }
 }
 int main(int argc,char** argv){
- const bool waterTest=argc==2&&std::strcmp(argv[1],"--water-test")==0,sceneryTest=argc==2&&std::strcmp(argv[1],"--scenery-test")==0;
- bool automated=argc>1&&!waterTest&&!sceneryTest;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
+ const bool waterTest=argc==2&&std::strcmp(argv[1],"--water-test")==0,sceneryTest=argc==2&&std::strcmp(argv[1],"--scenery-test")==0,inspectAt=argc==4&&std::strcmp(argv[1],"--inspect-at")==0;
+ bool automated=argc>1&&!waterTest&&!sceneryTest&&!inspectAt;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
  try{
   if(!automated){const std::string log=std::string(SDL_GetBasePath())+"../tanktics-world.log";std::freopen(log.c_str(),"w",stdout);std::freopen(log.c_str(),"a",stderr);}
   World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world);Camera camera;camera.reset(world);int focus=0,sceneryView=0;
@@ -119,16 +119,19 @@ int main(int argc,char** argv){
   const bool smoke=argc==2&&std::strcmp(argv[1],"--smoke")==0;
   const bool waterCapture=argc==5&&std::strcmp(argv[1],"--capture-water")==0;
   const bool sceneryCapture=argc==5&&std::strcmp(argv[1],"--capture-scenery")==0,sceneCapture=argc==3&&std::strcmp(argv[1],"--capture-scene")==0;
-  const bool capture=(argc==3&&std::strcmp(argv[1],"--capture")==0)||waterCapture||sceneryCapture||sceneCapture;
+  const bool captureAt=argc==6&&std::strcmp(argv[1],"--capture-at")==0;
+  const bool capture=(argc==3&&std::strcmp(argv[1],"--capture")==0)||waterCapture||sceneryCapture||sceneCapture||captureAt;
   // Legacy capture modes preserve the accepted terrain/water control images.
-  const bool showScenery=!capture||sceneryCapture||sceneCapture;
+  const bool showScenery=!capture||sceneryCapture||sceneCapture||captureAt;
   int captureTick=0;if(waterCapture){focus=std::stoi(argv[3]);captureTick=std::stoi(argv[4]);if(focus<0||size_t(focus)>=water.focus.size()||captureTick<0||captureTick>10000)throw std::runtime_error("Invalid water capture region/tick");}
   if(waterTest||waterCapture)waterFocus(world,water,camera,focus);
   if(waterTest)focus=1;
   if(sceneryCapture){sceneryView=std::stoi(argv[3]);captureTick=std::stoi(argv[4]);if(sceneryView<0||size_t(sceneryView)>=scenery.sprites.size()||captureTick<0||captureTick>10000)throw std::runtime_error("Invalid scenery capture type/tick");}
   if(sceneryTest||sceneryCapture)sceneryFocus(world,scenery,camera,sceneryView);
   if(sceneryTest)sceneryView=1;
-  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--water-test | --scenery-test | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK]");
+  if(inspectAt||captureAt){const int first=captureAt?3:2;const int x=std::stoi(argv[first]),y=std::stoi(argv[first+1]);if(x<0||x>world.w-W||y<0||y>world.h-H)throw std::runtime_error("Inspection camera outside world bounds");camera.x=x;camera.y=y;}
+  if(captureAt){captureTick=std::stoi(argv[5]);if(captureTick<0||captureTick>10000)throw std::runtime_error("Invalid inspection water tick");}
+  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--water-test | --scenery-test | --inspect-at X Y | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK | --capture-at FILE.bmp X Y TICK]");
   require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
   int width=1280,height=960;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable)){const double scale=std::min({2.0,(usable.w-64)/double(W),(usable.h-64)/double(H)});width=std::max(W,int(W*scale));height=std::max(H,int(H*scale));}
   if(capture){width=W;height=H;}
