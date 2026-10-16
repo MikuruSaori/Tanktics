@@ -35,14 +35,14 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
 struct ContactPhysics {
- const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};std::array<bool,7> angularVisible{{true,true,true,true,true,true,true}};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){}
- void reset(){states={};randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
+ void reset(){states={};angularVisible.fill(true);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
  ContactVector position(int id)const{const auto& p=c.pieces.at(id);return {p.x+p.offsetX,p.y,p.z+p.offsetZ};}
  void translate(int group,ContactVector delta){for(int id:c.stacks.at(group)){auto& p=c.pieces[id];auto n=position(id)+delta;p.x=int(std::floor(n.x));p.z=int(std::floor(n.z));p.offsetX=quant(n.x-p.x);p.offsetZ=quant(n.z-p.z);p.y=quant(n.y);}}
- ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);const auto& bounds=world.parts.at(id).bounds;double angle=p.turn*3.14159265358979323846/8,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position(id)+delta+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
+ ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);const auto& bounds=world.parts.at(id).bounds;double angle=(p.turn*256+p.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position(id)+delta+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
  ContactBox box(const ContactObstacle& o)const{double angle=o.yaw*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {ContactVector{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0}+ax*((o.bounds[0]+o.bounds[1])/131072.0)+ContactVector{0,(o.bounds[2]+o.bounds[3])/131072.0,0}+az*((o.bounds[4]+o.bounds[5])/131072.0),{(o.bounds[1]-o.bounds[0])/131072.0,(o.bounds[3]-o.bounds[2])/131072.0,(o.bounds[5]-o.bounds[4])/131072.0},ax,az};}
  bool solid(const ContactObstacle& o)const{return o.kind==2?interactions.gates.at(o.gate).solid:(o.flags&4)!=0;}
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
@@ -52,7 +52,7 @@ struct ContactPhysics {
  bool moving(int id)const{return c.pieces.at(id).active&&states.at(c.pieces.at(id).group).moving;}
  int submergedCount()const{int n=0;for(size_t i=0;i<states.size();i++)if(!c.stacks[i].empty()&&states[i].submerged)n++;return n;}
  void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;}
- ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?0x1999:material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};if(v.length()<6553/65536.0)v={};return v;}
+ ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?0x1999:material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};if(snap&&v.length()<6553/65536.0)v={};return v;}
  void impulse(int a,int b,ContactVector normal,int targetMass){normal=normal.unit();auto& v=states[a].velocity;ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(mass(a),int(std::trunc(v.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);v=v+normal*(result[0]/65536.0-v.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
  void repel(int group,ContactVector toward){auto& v=states[group].velocity;v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
  bool attach(int upper,int lowerGroup){auto& p=c.pieces[upper];if(c.stacks[p.group].size()!=1||c.stacks[lowerGroup].empty())return false;const int top=c.stacks[lowerGroup].back();auto a=box(upper),b=box(top);if(a.center.y<=b.center.y)return false;int oldGroup=p.group;bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity={};states[lowerGroup].moving=false;for(int id:c.stacks[lowerGroup])c.pieces[id].airborne=false;status="Compatible contact assembled tank";}return ok;}
@@ -89,6 +89,10 @@ struct ContactPhysics {
   const double k=world.slopeK/65536.0;const std::array<ContactVector,9> directions{{{0,0,0},{1,-2*k,1},{1,-2*k,-1},{-1,-2*k,-1},{-1,-2*k,1},{1,-k,0},{0,-k,-1},{-1,-k,0},{0,-k,1}}};
   const int id=world.slope(x,z);if(!id)return {};auto d=directions.at(id).unit();return {quant(d.x),quant(d.y),quant(d.z)};
  }
+ // Adapter correction: preserve continuous slope force below the original speed snap.
+ // Do not sleep on an open bank. A valley crease or map edge can oppose the local force.
+ bool openDownhill(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return false;const double nx=x+d.x*.14,nz=z+d.z*.14;if(nx<0||nz<0||nx>=world.dimension-1||nz>=world.dimension-1)return false;return world.height(nx,nz)<world.height(x,z);}
+ bool freeDownhill(int group)const{const auto pos=position(c.stacks[group].front());if(!openDownhill(pos.x,pos.z))return false;auto delta=downhill(pos.x,pos.z)*.14;delta.y=(world.height(pos.x+delta.x,pos.z+delta.z)-world.height(pos.x,pos.z))/65536.0;return !treeContact(group,delta)&&solidFree(group,delta);}
  ContactVector groundNormal(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return {0,1,0};return (ContactVector{0,d.dot(d),0}-d*d.y).unit();}
  void ground(int group){
   int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;
@@ -98,18 +102,26 @@ struct ContactPhysics {
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
   const double rebound=state.velocity.dot(normal);state.grounded=rebound<0.125;
   if(state.grounded)state.velocity=state.velocity-normal*rebound;
-  if(state.velocity.length()<6553/65536.0){state.velocity={};state.moving=false;state.grounded=true;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
+  if(state.velocity.length()<6553/65536.0&&!freeDownhill(group)){state.velocity={};state.moving=false;state.grounded=true;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
   status="Terrain contact";
  }
  void align(int group){
   if(!alignmentAtan||c.stacks[group].empty())return;const int root=c.stacks[group].front();auto& base=c.pieces[root];auto pos=position(root);
   if(std::abs(pos.y+world.parts[root].bounds[2]/65536.0-world.height(pos.x,pos.z)/65536.0)>0.25)return;
   const auto orientation=terrainAlignment(world,base,world.parts[root].bounds,*alignmentAtan);pos.y=orientation.height/65536.0;
-  for(int id:c.stacks[group]){auto& member=c.pieces[id];member.pitch=orientation.pitch;member.roll=orientation.roll;auto offset=transformPartVector(0,member.stackOffsetY,0,member.pitch,base.turn*256,member.roll);auto target=ContactVector{pos.x+offset[0],pos.y+offset[1],pos.z+offset[2]};member.x=int(std::floor(target.x));member.z=int(std::floor(target.z));member.offsetX=quant(target.x-member.x);member.offsetZ=quant(target.z-member.z);member.y=quant(target.y);}
+  for(int id:c.stacks[group]){auto& member=c.pieces[id];member.pitch=orientation.pitch;member.roll=orientation.roll;member.spinYaw=base.spinYaw;auto offset=transformPartVector(0,member.stackOffsetY,0,member.pitch,base.turn*256+base.spinYaw,member.roll);auto target=ContactVector{pos.x+offset[0],pos.y+offset[1],pos.z+offset[2]};member.x=int(std::floor(target.x));member.z=int(std::floor(target.z));member.offsetX=quant(target.x-member.x);member.offsetZ=quant(target.z-member.z);member.y=quant(target.y);}
+ }
+ // Recovered velocity-driven airborne rolling. Visibility is supplied by the viewer.
+ void angular(int group,ContactVector velocity,bool active=true){
+  if(!c.meshes||c.stacks[group].empty())return;const int id=c.stacks[group].front();auto& root=c.pieces[id];
+  if(!partAngularEligible(world.parts[id].flags,active,angularVisible[id]))return;
+  int radius=0;for(int value:world.parts[id].bounds)radius=std::max(radius,std::abs(value));
+  const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);
+  for(int member:c.stacks[group]){auto& part=c.pieces[member];part.pitch=angles.pitch;part.roll=angles.roll;part.spinYaw=(angles.yaw-part.yaw-part.turn*256)&4095;}
  }
  void step(int held=-1){
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();if(held>=0&&c.pieces[held].group==int(group))continue;water(int(group));if(!state.moving){align(int(group));continue;}auto old=position(id);if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1);translate(int(group),state.velocity);bool collided=false,joined=false;
-   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(contactOverlap(box(a),box(b))){contacts++;if(attach(a,int(other))){joined=true;collided=true;break;}translate(int(group),old-position(id));impulse(int(group),int(other),(position(c.stacks[other].front())-position(id)),mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
+  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();if(held>=0&&c.pieces[held].group==int(group))continue;water(int(group));if(!state.moving){align(int(group));continue;}auto old=position(id);if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);translate(int(group),state.velocity);bool collided=false,joined=false;
+   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(contactOverlap(box(a),box(b))){contacts++;if(attach(a,int(other))){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)continue;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto& o:world.obstacles){if(o.kind==4||!solid(o))continue;for(int a:c.stacks[group])if(contactOverlap(box(a),box(o))){
@@ -134,7 +146,7 @@ struct ContactPhysics {
      }else{
       auto body=box(id);double dx=body.center.x-tree->position[0]/65536.0,dz=body.center.z-tree->position[2]/65536.0,distance=std::hypot(dx,dz);
       treeNormal=distance>0.0001?ContactVector{dx/distance,0,dz/distance}:ContactVector{1,0,0};double radius=std::sqrt(body.half.dot(body.half))+0.5;
-      translate(int(group),treeNormal*std::max(0.0,radius-distance+1.0/65536));state.velocity=(state.velocity-treeNormal*(2*state.velocity.dot(treeNormal)))*0.5;
+      translate(int(group),treeNormal*std::max(0.0,radius-distance+1.0/65536));state.velocity=(state.velocity-treeNormal*(2*state.velocity.dot(treeNormal)))*0.5;if(state.grounded&&state.velocity.length()<6553/65536.0&&!freeDownhill(int(group))){state.velocity={};state.moving=false;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
      }
     }
     status="Grid scenery contact";

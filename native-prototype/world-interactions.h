@@ -29,7 +29,7 @@ struct Interactions {
  bool occupiedBucket(const Components& c,int bucketX,int bucketZ)const{
   for(const auto& group:c.stacks){if(group.size()<2||!std::any_of(group.begin(),group.end(),[&](int id){return c.pieces[id].kind==3;}))continue;
    double minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
-   for(int id:group){const auto& p=c.pieces[id];const auto& b=bounds[id];const double angle=p.turn*3.14159265358979323846/8,cs=std::cos(angle),sn=std::sin(angle);
+   for(int id:group){const auto& p=c.pieces[id];const auto& b=bounds[id];const double angle=(p.turn*256+p.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);
     for(int x:{b[0],b[1]})for(int z:{b[2],b[3]}){double px=p.x+p.offsetX+(x*cs+z*sn)/65536,pz=p.z+p.offsetZ+(z*cs-x*sn)/65536;minX=std::min(minX,px);maxX=std::max(maxX,px);minZ=std::min(minZ,pz);maxZ=std::max(maxZ,pz);}
    }
    if(int(std::floor(minX/2))<=bucketX&&int(std::floor(maxX/2))>=bucketX&&int(std::floor(minZ/2))<=bucketZ&&int(std::floor(maxZ/2))>=bucketZ)return true;

@@ -1,8 +1,8 @@
 # Terrain orientation and adjacent-prop contacts
 
-2026-10-16. Active branch: `feature/terrain-alignment`. Annotated `checkpoint/contact-inspection` preserves `f01d5e4`, with user-confirmed improved slopes/independent pickup and known unresolved mixed-prop stalls. It does not claim complete physics acceptance. Main/v0.3.8 and previous checkpoints remain unchanged.
+2026-10-16. Active branch: `feature/part-motion-dynamics`; preceding terrain build1e7495e is preserved by `checkpoint/terrain-alignment`. Annotated `checkpoint/contact-inspection` preserves `f01d5e4`, with user-confirmed improved slopes/independent pickup and known unresolved mixed-prop stalls. It does not claim complete physics acceptance. Main/v0.3.8 and previous checkpoints remain unchanged.
 
-The user clarified that the original game changes part orientation on slopes and the reconstruction should match it. Grounded parts now acquire pitch and roll while retaining yaw. Pickup retains that world orientation initially; this slice does not add an arbitrary pickup rotation or original airborne tumbling.
+The user clarified that the original game changes part orientation on slopes and the reconstruction should match it. Grounded parts now acquire pitch and roll while retaining yaw. Pickup retains that world orientation initially; lateral carrier motion and airborne/tree slide velocity now drive recovered angular updates.
 
 ## Recovered original behavior
 
@@ -24,9 +24,9 @@ Retained evidence IDs: grounded/airborne dispatch `ev_f55437def1fdc24c83bdae8b16
 
 `prepare-part-meshes.cjs` derives a local TNPMv1 cache: seven source models, two texture pages, original angle lookup bytes, 163,088 bytes total. Generated commercial-derived data stays excluded. The C++ mesh renderer rotates vertices in the original order and produces a coverage-masked, affine-textured cutout with a per-object Z buffer. Black remains opaque. Seven reusable dynamic slots avoid accumulating images; rasterization repeats only when angles change. Flat parts use their accepted pre-rendered yaw frames. Rendering and mouse picking share the same tilted cutout.
 
-`world-alignment.h` reproduces footprint sampling and table-based angle conversion. `ContactPhysics` aligns terrain-supported parts, carries stack members along the base's rotated up axis, and leaves angles unchanged while held. Diagnostic turn controls still change yaw explicitly; compatible assembly inherits its base orientation. Reset restores original poses.
+`world-alignment.h` reproduces footprint sampling and table-based angle conversion. `ContactPhysics` aligns terrain-supported parts, carries stack members along the base's rotated up axis, and updates held angles from sampled carrier motion through the recovered airborne angular helper. Diagnostic turn controls still change yaw explicitly; compatible assembly inherits its base orientation. Reset restores original poses.
 
-This is partial reconstruction, not original-runtime pixel/trajectory equivalence. The wrapper derives footprint bounds from yaw; original transforms can include pitch/roll bounds. Collision boxes remain yaw-oriented. Full tilted collision-bound propagation, original matrix rounding, face clipping/lighting, rolling/tumbling, detailed carrier animation and dynamic parenting remain unfinished. Synthetic angle ratios beyond the table domain are defensively saturated. Stack tilt propagation is an adapter for the existing approximate grouped tank representation.
+This is partial reconstruction, not original-runtime pixel/trajectory equivalence. The wrapper derives footprint bounds from yaw; original transforms can include pitch/roll bounds. Collision boxes remain yaw-oriented. Full tilted collision-bound propagation, original matrix rounding, face clipping/lighting, fully equivalent angular integration, detailed carrier animation and dynamic parenting remain unfinished. Synthetic angle ratios beyond the table domain are defensively saturated. Stack tilt propagation is an adapter for the existing approximate grouped tank representation.
 
 ## Adjacent objects
 
@@ -41,7 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File native-prototype/build-world
 Start-Process native-prototype/bin/tanktics-world.exe -ArgumentList '--alignment-test'
 ```
 
-This starts the treads on a known Training slope and bypasses tutorial scripts. Right-click to lift/drop, WASD to pan and Shift+arrows to attempt inspection movement. Watch pitch/roll change on terrain and remain initially unchanged during pickup. R restores original source positions. `--physics-test` retains the usual source layout; `--training-test` retains tutorial controls/protection. These remain temporary inspection controls, not reconstructed original input.
+This starts the treads on a known Training slope and bypasses tutorial scripts. Right-click to lift/drop, WASD to pan and Shift+arrows to attempt inspection movement. Watch pitch/roll change on terrain, roll while moving a carried part, and rotate during tree slide-off. A stationary carrier preserves its current orientation. R restores original source positions. `--physics-test` retains the usual source layout; `--training-test` retains tutorial controls/protection. These remain temporary inspection controls, not reconstructed original input.
 
 Reproducible example capture:
 
@@ -58,3 +58,13 @@ The complete build and native contact/alignment results are recorded in PROGRESS
 The persistent alignment runner passed 2,385 checks across 168 captures: seven parts, four yaws, three signed/diagonal slopes, grounded and carried. Pitch/roll, projected bounds, coverage and opaque-black counts match the portable reference; 289,730 visible reference pixels match. Scene occlusion is allowed, so this is not an exact whole-frame comparison. Grounded and carried tread captures were visually inspected.
 
 Additional development harnesses passed 1,008 tilted raster checks and 11 component-cache integration assertions. A 112-view zero-tilt raster comparison matched bounds/coverage across 310,763 pixels but had 23 palette differences from floating arithmetic; accepted zero-tilt images remain in use. These standalone harnesses are excluded local diagnostics. Existing component, crane, physical SDL input and Training regressions passed after integration; see the central record for counts. Manual comparison is still pending.
+
+## Airborne rotation and slope reversal follow-up
+
+Original0x49a3c0 derives pitch from signed Z velocity and roll from negative signed X velocity, normalized by the entity radius at+0x18a. Original0x483270 derives radius as max(abs(min/max X/Y/Z)), not a diagonal or speed limit. The seven cached radii are55705/39168/27904/55705/55705/49664/55705 in16.16. Angular helper uses original float32 scaling745654, mode2 delta*current matrix composition, arithmetic shift8 of input coefficients and original asin lookup for Euler extraction. Original sine/cosine-table rounding remains approximated by generated trig. Eligibility preserves entity0x80,0x20,0x800 and visible-node gates. Original0x402000 updates render visibility; the viewer approximates that using projected cutout/viewport bounds. Fine composed yaw is separate from diagnostic16-step turn and resets with the original pose.
+
+Pickup0x477d50 writes velocity=(target-position)>>1. The pointer adapter uses half the displacement since the previous49ms sample for angular motion; it still teleports positions and releases with zero launch velocity. This is not full original pursuit, carry parenting, swing or throw momentum. Tree0x49e590 changes velocity only; original0x49e7b0 uses a3D normal from the visual tree origin. That full response remains unported: current canopy escape/side depenetration feeds recovered rolling while retaining anti-stall guards. The exact tree originY is derivable from cached height as groundY+ceil(3*collisionHeight/5), for future recovery.
+
+Original low-speed snap occurs after downhill force and friction; original activation is separate (0x499f80). The adapter's permanent speed-only sleep was stronger than this. Unblocked active slopes now integrate through low-speed reversal; a0.14-unit sampled downhill route permits rest when terrain creases/edges or solid scenery oppose descent. Snap exemption on a continuously forced slope is an explicit adapter correction, not a recovered original exception. Static unlaunched original props are not automatically awakened. Incompatible dynamic part overlaps now use the existing portable separating-face correction; no original narrow-phase equivalence is claimed.
+
+Evidence reused: forces/angular ev_fd27e672eba61803e525ece0dbda1a3fb8c350396c0207e4a7491a7f595ca6a0; activation ev_4834bdb9b8b5884b39b2b9b450994cb1c9a9e38f54eb388989394ffe6e6a97e2; matrix ev_a29cd4b04730bc7682bfb004524b065b0cef00534a52b2126493a57f6642cdc2; pickup ev_78033ba0adf81a56e44d134362df18dd784e8eda5dde53baad7c94cf95a4e07c. Radius, culling and tree-normal details were traced in retained disassembly; no new evidence IDs are invented.

@@ -10,7 +10,7 @@ CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
 CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
 struct Crane {
- Components& c;TrainingSession& training;CraneArt art;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
+ Components& c;TrainingSession& training;CraneArt art;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector heldSample;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
  void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
@@ -36,11 +36,11 @@ struct Crane {
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;if(physics){physics->forget(id);falling=-1;}x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;if(physics){physics->forget(id);heldSample=physics->position(id);falling=-1;}x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
  }
  bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);falling=held;held=-1;velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
- void step(){sync();if(physics){physics->tutorial=tutorial;physics->step(held);if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
+ void step(){sync();if(physics){physics->tutorial=tutorial;if(held>=0){const auto now=physics->position(held);physics->angular(c.pieces[held].group,(now-heldSample)*0.5);heldSample=now;}physics->step(held);if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
   for(size_t i=0;i<c.pieces.size();i++){const auto& q=c.pieces[i];if(int(i)==falling||!q.active||q.airborne||q.x!=p.x||q.z!=p.z)continue;double top=q.y+(q.maxY-p.minY)/65536.0;if(top>landing){landing=top;base=int(i);}}
   velocity-=0.035;p.y+=velocity;if(p.y>landing)return;p.y=landing;p.airborne=false;bool attached=false;if(base>=0)attached=tutorial?training.stack(falling,c.pieces[base].group):c.stack(falling,c.pieces[base].group);status=attached?"Part attached to tank":"Part landed";falling=-1;velocity=0;
  }

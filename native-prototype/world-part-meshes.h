@@ -12,6 +12,35 @@ std::array<double,3> transformPartVector(double x,double y,double z,int pitch,in
 struct PartMeshFace {int flags,color,texture,count;std::array<int,4> indices;std::array<std::array<int,2>,4> uv;};
 struct PartMesh {int model;std::vector<PartVector> vertices;std::vector<PartMeshFace> faces;};
 struct PartMeshes {std::array<uint16_t,512> atan{};std::array<uint16_t,128> terrainAtan{};std::vector<std::vector<uint8_t>> textures;std::vector<PartMesh> parts;};
+// FUN_0049a3c0 angular tail: rolling scales with horizontal speed / maxabs bound
+// radius (+0x18a, initialized by 0x483270), not an invented angular velocity.
+struct PartAngularAngles {int pitch,yaw,roll;};
+inline bool partAngularEligible(uint32_t flags,bool airborne,bool nodeVisible){return nodeVisible&&(flags&0x80)&&(airborne||!(flags&0x800))&&!(flags&0x20);}
+inline int partAngularMagnitude(int velocity,int radius){
+ if(radius<=0)return 0;const int64_t speed=velocity<0?-int64_t(velocity):int64_t(velocity);if(speed>INT32_MAX/64)return 0;
+ const float ratio=float(float(int(speed*64))/float(radius))*65536.0f;if(!std::isfinite(ratio)||ratio>=2147483648.0f)return 0;
+ const int fixed=int(std::trunc(ratio));const float scaled=float(float(745654)*float(fixed))*1.52587890625e-5f;if(!std::isfinite(scaled)||scaled>=2147483648.0f)return 0;
+ return (int(std::trunc(scaled))/65536)&4095;
+}
+inline int partAngularSigned(int a){a&=4095;return a>=2048?a-4096:a;}
+inline int partAngularMul(int a,int b){return int(std::trunc(float(float(a)*float(b))*1.52587890625e-5f));}
+inline int partAngularLookup(int cosine,int sine,int magnitude,const PartMeshes& meshes){
+ if(!magnitude)return 0;const float ratio=float(float(sine)/float(magnitude))*65536.0f;const int fixed=int(std::trunc(std::clamp(ratio,-65536.0f,65536.0f)));const int scaled=int(std::trunc(float(fixed)*127.0f));const int index=std::min(127,int(std::abs(int64_t(scaled))/65536));int a=meshes.atan.at(size_t(index));if(sine<0)a=-a;if(cosine<0)a=2048-a;return a&4095;
+}
+inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,int yaw,int roll,int velocityX,int velocityZ,int radius){
+ const int dp=partAngularMagnitude(velocityZ,radius)*(velocityZ<0?-1:1),dr=partAngularMagnitude(velocityX,radius)*(velocityX>0?-1:1);if(!dp&&!dr)return {pitch,yaw,roll};
+ // 0x47e110 multiplies delta * current, after arithmetic right shift of EACH
+ // input coefficient by8. Trig generation retains the viewer's double-trig
+ // approximation; original sine/cosine table rounding is not yet cached.
+ using Matrix=std::array<std::array<int,3>,3>;auto matrix=[](int p,int y,int r){Matrix out{};for(int column=0;column<3;column++){const auto v=transformPartVector(column==0,column==1,column==2,p,y,r);for(int row=0;row<3;row++)out[row][column]=int(std::trunc(v[row]*65536));}return out;};
+ const auto delta=matrix(dp,0,dr),current=matrix(pitch,yaw,roll);Matrix result{};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int i=0;i<3;i++)result[row][column]+=shift(delta[row][i])*shift(current[i][column]);
+ // 0x483090 mode2: derive roll/pitch, undo them on columnZ, derive yaw.
+ const int sq=partAngularMul(result[0][1],result[0][1])+partAngularMul(result[1][1],result[1][1]);const int norm=int(std::sqrt(double(std::max(0,sq))))*256;
+ const int nextRoll=partAngularLookup(result[1][1],-result[0][1],norm,meshes),nextPitch=partAngularLookup(norm,result[2][1],65536,meshes);
+ const double unit=3.14159265358979323846/2048;auto trig=[&](int a){return std::array<int,2>{int(std::trunc(std::cos(a*unit)*65536)),int(std::trunc(std::sin(a*unit)*65536))};};
+ const auto rz=trig(-nextRoll),rx=trig(-nextPitch);const int x=partAngularMul(rz[0],result[0][2])-partAngularMul(rz[1],result[1][2]),y=partAngularMul(rz[0],result[1][2])+partAngularMul(rz[1],result[0][2]);const int z=partAngularMul(rx[0],result[2][2])+partAngularMul(rx[1],y);const int nextYaw=partAngularLookup(z,x,65536,meshes);
+ return {partAngularSigned(nextPitch),nextYaw,partAngularSigned(nextRoll)};
+}
 PartMeshes decodePartMeshes(const std::vector<uint8_t>& b){
  if(b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=7||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
  size_t pos=20;auto integer=[&](){if(pos>b.size()||b.size()-pos<4)throw std::runtime_error("Truncated part mesh");int32_t n=int32_t(le32(b.data()+pos));pos+=4;return n;};PartMeshes out;

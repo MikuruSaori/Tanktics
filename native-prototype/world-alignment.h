@@ -34,7 +34,7 @@ inline TerrainAlignment terrainAlignmentFootprint(Height height,int x,int z,cons
 inline TerrainAlignment terrainAlignment(const ContactWorld& world,const TankPiece& piece,const std::array<int,6>& localBounds,const std::array<uint16_t,128>& atan){
  // The original helper receives transformed world-axis bounds. This adapter
  // derives their yaw extent; pitch/roll collision-bound propagation is separate.
- const double angle=piece.turn*3.14159265358979323846/8.0,cs=std::cos(angle),sn=std::sin(angle);
+ const double angle=(piece.turn*256+piece.spinYaw)*3.14159265358979323846/2048.0,cs=std::cos(angle),sn=std::sin(angle);
  std::array<int,6> bounds=localBounds;
  bounds[0]=bounds[4]=INT_MAX;bounds[1]=bounds[5]=INT_MIN;
  for(int ix:{0,1})for(int iz:{4,5}){
