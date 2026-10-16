@@ -9,6 +9,9 @@ test('reject out of bounds sample',()=>{const corrupt=Buffer.from(data);corrupt.
 test('reject invalid front-end rate',()=>{const corrupt=Buffer.from(data);corrupt.writeUInt32LE(0,inventory.banks[5].indexOffset+8);assert.throws(()=>bank(corrupt,m,5));});
 const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const backup=JSON.parse(fs.readFileSync(path.join(proto,'known-good-before-audio/manifest.json')));test('known-good backup hashes',()=>{for(const r of backup)assert.equal(hash(path.join(proto,'known-good-before-audio',r.path)),r.sha256);});
-const originals=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));test('all original game files and copies unchanged',()=>{for(const r of originals)for(const dir of [path.join(root,'game'),'C:/Users/chadf/Downloads/Tanktics - RIP'])assert.equal(hash(path.join(dir,r.path)),r.sha256.toLowerCase());});
+const originalDirs=[path.join(root,'game')];
+// Optionally verify a separately retained source without binding tests to one machine.
+if(process.env.TANKTICS_ORIGINAL_ROOT)originalDirs.push(path.resolve(process.env.TANKTICS_ORIGINAL_ROOT));
+const originals=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));test('all original game files and copies unchanged',()=>{for(const r of originals)for(const dir of originalDirs)assert.equal(hash(path.join(dir,r.path)),r.sha256.toLowerCase());});
 test('all previous graphical assets unchanged',()=>{for(const r of backup.filter(r=>r.path.startsWith('assets\\')||r.path.startsWith('assets/')))assert.equal(hash(path.join(proto,r.path)),r.sha256);});
-fs.writeFileSync(path.join(proto,'audio-asset-test-results.json'),JSON.stringify({checks,passed:true,originalPcmBytesCompared:103924,backupFilesVerified:backup.length,originalGameFilesAndCopies:originals.length*2},null,2));console.log(checks+' audio source/integrity checks passed');
+fs.writeFileSync(path.join(proto,'audio-asset-test-results.json'),JSON.stringify({checks,passed:true,originalPcmBytesCompared:103924,backupFilesVerified:backup.length,originalGameFilesAndCopies:originals.length*originalDirs.length},null,2));console.log(checks+' audio source/integrity checks passed');

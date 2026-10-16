@@ -14,8 +14,8 @@
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build.ps1 `
-  -Compiler 'C:\absolute\path\to\llvm-mingw\bin\clang++.exe' `
-  -SDLRoot 'C:\absolute\path\to\SDL3\x86_64-w64-mingw32'
+  -Compiler '.\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe' `
+  -SDLRoot '.\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32'
 ```
 
 The process-scoped execution-policy argument does not change system policy. The script derives graphics, PCM WAV wrappers, widget metadata and the few required localized strings directly from the owned archive, generates the two excluded headers, compiles the native executable, deploys SDL/C++ runtime DLLs, and runs the menu tests. No previously exported asset, saved localization JSON, REA/Ghidra, Python or running original game is required for this build.
@@ -32,6 +32,22 @@ If using CMake instead, first run the three preparation scripts (`prepare-assets
 ```
 
 Audio tests require a working SDL playback device. The deliberate malformed-audio fixture is ordinary authored text in `native-prototype/tests/invalid-wave.txt`, not game audio. Settings persist only under `native-prototype/native-settings.ini`.
+
+## Relocate an existing working copy
+
+The permanent workspace uses a `OneDrive\Documents\Projects\Tanktics` layout under the operator's profile; any writable checkout location is supported. Copy the entire working directory, including hidden `.git`, local `game/`, dependency folders, research and known-good backups. Keep the original copy until verification is complete. Do not reinstall existing dependencies or merge generated build directories from different locations.
+
+Open PowerShell at the new repository root and run the relative build command above. Dependency arguments resolve against the calling directory before the build script changes directories. Runtime assets resolve relative to the executable. Optional CMake build trees must be freshly configured in a new directory because CMake caches absolute paths.
+
+Verify Git with `git status --short`, `git branch -vv`, `git remote -v` and `git fsck --full`. The existing origin is `https://github.com/MikuruSaori/Tanktics.git`; retain its history. If Git is not on PATH, invoke the existing installation, for example `& "$env:ProgramFiles\Git\cmd\git.exe" status --short`.
+
+Run the native modes and established-checkout suites listed here. `test-audio-assets.cjs` always verifies `game/` against `manifest.json`; set `$env:TANKTICS_ORIGINAL_ROOT` to a separately retained source directory to verify that copy too. Its report counts only the copies actually checked.
+
+Historical evidence, logs, packaged dependency debug strings and known-good backups can contain former absolute paths. Preserve these as provenance; they are not active build inputs. Project-local Codex instructions should use repository-relative paths. REA/Ghidra are research tools and are not needed to build; their external installation and MCP configuration remain outside this repository. Keep commercial assets, dependencies, generated reports, settings and binaries excluded by the source allowlist.
+
+Relocation verified on 2026-10-15 using the retained LLVM-MinGW/Clang 23.1.3 and SDL3 3.4.18 packages, Node.js 24.22.0 and the existing Git installation. REA reported Ghidra 12.1.4 and its Java runtime available. The relative build and a standalone application launch succeeded at the new location.
+
+Regression results: 28 native menu checks, 6 sound-event checks, 16 Sound Options checks, 115 audio checks, 20 audio source/integrity checks, 15 archive checks, 20 graphics checks, 46 menu-asset checks and localization validation passed. Ten menu captures matched retained baselines byte for byte; Sound Options matched all 307,200 rendered pixels. All 26 local game files matched their manifest, and retained backup hashes passed. No gameplay or slider implementation changed. The separately retained source copy is optional and was not part of this relocation run.
 
 The established checkout additionally supports `node native-prototype/validate-sound-options.cjs`, `node native-prototype/run-audio-validation.cjs` and `node native-prototype/test-audio-assets.cjs`. These compare with historical local snapshots, captured BMPs, extracted manifests and known-good backups that are deliberately excluded from Git. A fresh checkout can run the three native test modes above; baseline/integrity suites need the corresponding retained local evidence or a separately reviewed new baseline. They must not be described as passing on a fresh clone without those inputs.
 

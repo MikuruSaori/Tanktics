@@ -1,8 +1,8 @@
 # Tanktics initial inspection
 
-Source: C:\Users\chadf\Downloads\Tanktics - RIP
-Second copy: C:\Users\chadf\Downloads\Tanktics_Win_EN_RIP-Version\Tanktics - RIP
-Working copy: C:\Users\chadf\Downloads\Tanktics-REA-20261015\game
+Source: locally owned `Tanktics - RIP` directory (outside this repository).
+Second copy: locally retained `Tanktics_Win_EN_RIP-Version/Tanktics - RIP` directory.
+Working copy: `game/`, relative to the repository root.
 
 All 26 copied files (95,724,737 bytes) were SHA-256 verified against the source. The second source tree matches every corresponding file except TANKTICS.RPT. Originals were read only; the game was not executed.
 
