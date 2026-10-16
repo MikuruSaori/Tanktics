@@ -1,0 +1,53 @@
+#pragma once
+// Original Stoneage mesh sequence and parent offsets, under the existing pointer carrier.
+PartMeshes loadBirdMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run build-world.ps1");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),14);for(int i=0;i<14;i++)if(out.parts[i].model!=71+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
+struct BirdMagnet {
+ Crane& crane;PartMeshes meshes;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
+ std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
+ BirdMagnet(Crane& c,PartMeshes source):crane(c),meshes(std::move(source)){}
+ void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}enabled=true;reset();}
+ void reset(){known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};}
+ static PartVector magnetScale(int frame){constexpr int coefficients[7][3]={{65536,65536,65536},{72089,65536,52428},{65536,65536,65536},{58982,65536,78643},{65536,65536,65536},{63897,67174,63897},{62259,68812,62259}};return {coefficients[frame%7][0]/65536.0,coefficients[frame%7][1]/65536.0,coefficients[frame%7][2]/65536.0};}
+ static int rate(double speed){return speed<0x6666/65536.0?1:speed<=0xb332/65536.0?2:3;}
+ static int approach(int current,int target){return (current+int(std::floor(partAngularSigned(target-current)/4.0)))&4095;}
+ void step(){
+  if(!enabled)return;if(!crane.visible&&crane.held<0){known=false;return;}
+  const double dx=known?crane.x-previousX:0,dz=known?crane.z-previousZ:0,speed=std::hypot(dx,dz);previousX=crane.x;previousZ=crane.z;known=true;
+  // 41e450: thirteen looping poses, dwell1, with one/two/three advances per tick.
+  frame=(frame+rate(speed))%13;const bool on=crane.held>=0;if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;
+  if(speed>1.0/65536){const int target=int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;const int error=partAngularSigned(target-yaw);roll=partAngularSigned(approach(roll,-error/2));yaw=approach(yaw,target);}
+  else roll=partAngularSigned(approach(roll,0));
+  // 49b780 banks the bird, not its parent carrier/load. Pointer displacement is
+  // only a visual velocity estimate until the original crane drive is ported.
+  pitch=partAngularSigned(approach(pitch,int(std::min(speed,1.0)*64*4096/360)));
+ }
+ double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
+ void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.held>=0?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.held>=0?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
+ std::vector<std::pair<double,SceneryInstance>> instances()const{
+  if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
+  for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}return out;
+ }
+};
+void birdTests(BirdMagnet& bird){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=bird.crane;const auto saved=c;Scenery scene;bird.install(scene);c.visible=true;c.held=-1;c.x=20;c.z=20;c.y=8;
+ check(BirdMagnet::rate(0)==1&&BirdMagnet::rate(0x6666/65536.0)==2&&BirdMagnet::rate(0xb332/65536.0)==2&&BirdMagnet::rate(.71)==3,"Original bird speed thresholds");
+ for(int i=0;i<13;i++){bird.step();check(bird.frame==(i+1)%13,"Original thirteen-pose looping sequence");}
+ check(bird.bodyY()==c.y+c.art.maxY/65536.0,"Bird feet align to magnet top");
+ for(int pose=0;pose<13;pose++)for(int yaw:{0,1024,2048,3072}){bird.frame=pose;bird.yaw=yaw;bird.update(scene);const auto& im=bird.images[1].sprite;check(im.width>1&&im.height>1&&std::count(im.coverage.begin(),im.coverage.end(),1)>100,"Every bird pose renders at four headings");check(bird.instances().size()==2&&bird.instances()[1].first>=bird.instances()[0].first,"Bird and magnet retain separate depth roots");}
+ c.held=1;bird.step();check(bird.magnetFrame==0&&bird.magnetOn,"Magnet enable starts transform frame zero");for(int i=1;i<=14;i++){bird.step();bird.update(scene);check(bird.magnetFrame==i%7,"Seven-frame magnet transform loops");const auto im=rasterPartMesh(bird.meshes,0,0,(bird.yaw+2048)&4095,0,BirdMagnet::magnetScale(i%7));check(bird.images[0].sprite.pixels==im.sprite.pixels&&bird.images[0].sprite.coverage==im.sprite.coverage,"Magnet rendering applies original transform");}c.held=-1;bird.step();bird.update(scene);check(!bird.magnetOn&&bird.magnetFrame==0,"Release clears magnet transform animation");
+ const double y=c.y;const int held=c.held;for(int i=0;i<40;i++){c.x+=.2;c.z-=.1;bird.step();}check(c.y==y&&c.held==held,"Bird banking cannot move carrier or load");
+ bird.pitch=700;bird.roll=-500;bird.yaw=3900;bird.update(scene);check(bird.images[1].sprite.width<=256&&bird.images[1].sprite.height<=256,"Combined bird banking stays within raster bounds");
+ c.visible=false;check(bird.instances().empty(),"Hidden pointer suppresses bird and magnet");bird.step();check(!bird.known,"Hidden pointer invalidates visual velocity");bird.reset();check(bird.frame==0&&bird.yaw==0&&!bird.known,"Bird reset clears animation and banking");
+ c.visible=saved.visible;c.held=saved.held;c.x=saved.x;c.y=saved.y;c.z=saved.z;bird.enabled=false;bird.reset();std::cout<<checks<<" bird/magnet checks passed\n";
+}
+void birdInputTests(SDL_Window* window,SDL_Renderer* renderer,BirdMagnet& bird,Scenery& scene){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=bird.crane;
+ for(auto size:{std::array<int,2>{1280,960},{1400,700},{700,1100}}){
+  check(SDL_SetWindowSize(window,size[0],size[1]),"Resize bird input fixture");SDL_SyncWindow(window);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);c.training.reset();c.reset();bird.reset();c.tutorial=false;
+  c.c.updateMeshImages(scene);auto p=cranePixel(c.c,1);double cameraX=p[0]-320,cameraY=p[1]-260;float mx=-1,my=-1;bool present=false;
+  auto button=[&](float x,float y){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=SDL_BUTTON_RIGHT;check(SDL_RenderCoordinatesToWindow(renderer,x,y,&event.button.x,&event.button.y),"Convert bird fixture coordinates");return craneMouseEvent(c,renderer,event,cameraX,cameraY,430,mx,my,present);};
+  check(button(320,260)&&c.held==1,"Bird-enabled right-click picks engine");for(int i=0;i<12;i++){c.step();bird.step();}bird.update(scene);check(bird.instances().size()==2&&bird.magnetOn,"Captured load retains bird and active magnet");check(!button(320,20)&&c.held==1,"Bird-enabled HUD excludes release");
+  c.c.updateMeshImages(scene);p=cranePixel(c.c,0);cameraX=p[0]-320;cameraY=p[1]-260;check(button(320,260)&&c.held<0,"Bird-enabled right-click releases load");for(int i=0;i<100;i++){c.step();bird.step();}bird.update(scene);check(c.c.stacks[0]==std::vector<int>({0,1})&&!bird.magnetOn,"Bird-enabled drop assembles and clears active pulse");
+ }
+ c.training.reset();c.reset();bird.reset();std::cout<<checks<<" SDL bird/magnet input checks passed at three window shapes\n";
+}

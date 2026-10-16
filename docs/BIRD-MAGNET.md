@@ -1,0 +1,42 @@
+# Stoneage bird and magnet
+
+2026-10-16. Development branch: `feature/bird-magnet`, based on accepted `main`/`v0.3.10` (application `d242407`). The animated visual rig is implemented for inspection; user acceptance is pending. Existing pointer pickup, carrier height, contact physics and tank driving remain in place.
+
+The original stores these as polygon models in archive resource `12:1`, rather than an animated image or a skeleton. Model71 is the red magnet; models72–84 are thirteen complete blue-bird poses, with different wing geometry and sometimes different topology. Their textured faces use `11:21`. Positions are signed8.8 coordinates. `prepare-crane.cjs` preserves the existing static TNCR cache and also writes a local TNPM companion with14 meshes, original texture and angle table. Commercial geometry/textures and generated caches remain excluded from Git.
+
+The original setup creates a bird (entity type10), an invisible carrier (type11) and a child magnet (type3). The bird follows the carrier's position; its lower bound meets the carrier's upper bound. Carrier yaw follows bird yaw+1024, while the magnet has another relative yaw+1024: net magnet yaw is bird yaw+2048. The bird banks independently; its pitch/roll do not bank the carrier or held part.
+
+The executable's animation descriptor0 at `625230` has value27: thirteen frames and a loop flag. The table at `6246d0` contains `(model72, dwell1)` through `(model84, dwell1)`. Constructor `488b40` selects nominal model73, then animation initialization selects the first pose72. `49b740` advances one/two/three animation steps according to speed thresholds `0x6666` and `0xb332`; `41e450` advances frame/dwell state. The viewer applies this policy on its existing49ms simulation update.
+
+Magnet activation requests transform animation4. Earlier notes called this a material animation; the transform consumer disproves that interpretation. Descriptor `[0,7,129]` selects seven looping frames with one update each. Matrices at `684040` have no translation or off-diagonal values: they stretch/squash the magnet along its local axes. Disabling bypasses the transform. No claw geometry swap or open/close joint was established.
+
+| Matrix frame | X scale (16.16) | Y scale | Z scale |
+|---|---:|---:|---:|
+| 0 | 65536 | 65536 | 65536 |
+| 1 | 72089 | 65536 | 52428 |
+| 2 | 65536 | 65536 | 65536 |
+| 3 | 58982 | 65536 | 78643 |
+| 4 | 65536 | 65536 | 65536 |
+| 5 | 63897 | 67174 | 63897 |
+| 6 | 62259 | 68812 | 62259 |
+
+These are static findings in the pinned executable SHA256 `efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10`, not observations of original runtime execution.
+
+| Finding | Retained REA evidence |
+|---|---|
+| Era-specific bird model selector `480650` | `ev_86d1be33a7be88272b1c58642db8c6b4ef665209b9b96c987aa35bc3c1daf1e9` |
+| Animation initialization `41e360`, table binding `41e230` | `ev_fe15ef48ec62c02139e7929ca0e0c36d7fcce617b90047e03d367eed418379c2`, `ev_5cfa2f5552c36ae08e62cca161b6493317d0bf4f9d8406785f928828bda58b42` |
+| Pose table bytes and frame update `41e450` | `ev_6bcb2558e3c1171625e1a2d1564c167f7e5a853af157a5d8f0e7272048ba366f`, `ev_8a2848c44665310b81176cda24b702b256d203ea7fd653dce1ff745f7aef43a0` |
+| Speed policy `49b740`, banking `49b780` | `ev_f85eeb5d120472f9da1bf657785c6b023b7d0384f4decca85698137c8f8a1697`, `ev_43d7d942e09f6fb048eb8c416564d208a7e00ba45e959701bbbbca4b52945a19` |
+| Bird positioning `49b650`, carrier heading `49be40` | `ev_2ce346511a7d9613734e71e038ff2f9e9b18f89b0c917adf1a56dc6bcbb844cf`, `ev_1b7e7297725615a4e3631304d521712639e6c6a418d15f63de0be57ef168034f` |
+| Magnet parent/relative yaw `48b200` | `ev_251656f9eedec775732fa467f1fe535c36cb03970178774b63cd355cb7e11712` |
+| Magnet transform setup/update | `ev_74c0b8cfc44ceb4f227bffcc91575ea4a74b932b26ee5e6491ab079926c88130`, `ev_39cf8156860660cfbc639c85b488c41df9573ffe10538f83fca9aa26fa4ee8c4` |
+| Matrix consumer `49a240` and seven matrices | `ev_7bf776ceb95aabff1f023cdac87b93a614485f1b972d1e43ad576a0c5b94f737`, `ev_3a1158cd9f01128c09dbfb0277a8f85d588b19a7c14201ab738d42f715374423` |
+
+The Ghidra pseudocode for speed helper `41fc20` omits the x87 vector-square sum; retained disassembly confirms vector magnitude before integer square root. No banking claim relies on its shortened pseudocode.
+
+Run `native-prototype/bin/tanktics-world.exe --tank-test`. Moving the pointer over the scene shows the complete bird/magnet rig. Right-click pickup/drop retains existing controls. Wing flapping continues at rest, with visual turning/banking during pointer movement; the magnet pulses while seeking/carrying. R/G/P reset its visual state alongside the fixture. `--capture-bird FILE.bmp TICK YAW [1]` creates a deterministic rig capture; optional1 carries the engine. Legacy captures intentionally retain their original static-claw fixture.
+
+The original carrier terrain clearance is7.69775390625 units. This visual slice retains the accepted inspection carrier's3.2-unit clearance and attachment targeting rather than changing pickup physics. Pointer-derived displacement substitutes for original flight velocity; visual pitch/roll/yaw use the recovered quarter-error pattern with floating-point angle conversion and a capped estimated speed. Pointer visibility, flight acceleration, full original controls, persistent off-pointer flight, shadow/lighting, flight audio and exact fixed-point transforms remain incomplete. Magnet state follows this adapter's selected held/seeking part, rather than the complete original independent toggle/search state. These are explicit reconstruction approximations, not approved modernizations or a claim of final original-runtime equivalence.
+
+Validation results and pending comparison are maintained in [PROGRESS.md](PROGRESS.md).

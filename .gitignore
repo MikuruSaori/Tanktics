@@ -17,6 +17,7 @@
 !/archive-findings.md
 !/archive-index.csv
 !/decode_graphics.cjs
+!/docs/BIRD-MAGNET.md
 !/docs/BUILD.md
 !/docs/CRANE-GRABBING.md
 !/docs/MISSION-BRIEFING.md
@@ -103,6 +104,7 @@
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-alignment.h
 !/native-prototype/world-audio.h
+!/native-prototype/world-bird.h
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
 !/native-prototype/world-contact-tests.h

@@ -6,11 +6,26 @@ function prepareCrane({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
  assert.equal(sha(exe),EXE_SHA); // 0x488250 -> 0x4801a0(3,era,0) -> 0x4804c0.
  const branch=exe.readUInt32LE(offset(exe,0x4804f0));assert.equal(branch,0x4804d0);const modelId=exe.readUInt32LE(offset(exe,branch)+1);assert.equal(modelId,71);
- const model=inspect(data).banks.find(b=>b.selector==='12:1').models[modelId],entries=archive.parse(data).entries,textures={};
+ const birdDescriptor=exe[offset(exe,0x625230)],birdFrames=Array.from({length:13},(_,i)=>{const p=offset(exe,0x6246d0+i*3);return {model:exe.readUInt16LE(p),dwell:exe[p+2]};});
+ assert.equal(birdDescriptor,27);assert.deepEqual(birdFrames,Array.from({length:13},(_,i)=>({model:72+i,dwell:1})));
+ const magnetDescriptor=Array.from(exe.subarray(offset(exe,0x68400c),offset(exe,0x68400c)+3)),magnetMatrices=Array.from({length:7},(_,i)=>Array.from({length:12},(_,j)=>exe.readInt32LE(offset(exe,0x684040+i*48)+j*4)));
+ assert.deepEqual(magnetDescriptor,[0,7,129]);assert(magnetMatrices.every(m=>m.every((n,j)=>[0,5,10].includes(j)||n===0)));
+ const animation={birdDescriptor,birdFrames,magnetDescriptor,magnetMatrices};
+ const bank=inspect(data).banks.find(b=>b.selector==='12:1'),model=bank.models[modelId],entries=archive.parse(data).entries,textures={};
  for(const f of model.faces)if(f.flags&2){const e=entries.find(e=>e.selector==='11:'+(21+f.texturePage));assert(e);textures[f.texturePage]=data.subarray(e.offset,e.offset+e.size);}
  // 0x48b200 installs claw with relative yaw 0x400. No authored replacement art.
  const image=meshImage(model,textures,[0,0,0],1024,63),origin=project([0,0,0],63),scene=encodeScenery([image],[]),header=Buffer.alloc(32);header.write('TNCR');
  [1,scene.length,image.x-origin.x,image.y-origin.y,Math.min(...model.vertices.map(v=>v[1]))*256,Math.max(...model.vertices.map(v=>v[1]))*256,modelId].forEach((n,i)=>header.writeInt32LE(n,4+i*4));
- const bytes=Buffer.concat([header,scene]);if(write)fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length}));return {bytes,image,model};
+ // The flying bird is thirteen discrete mesh poses, not a skeleton or bitmap.
+ // Keep TNCR v1 byte-identical for legacy fixtures; the companion uses the
+ // established TNPM mesh layout so runtime yaw/banking needs no sprite atlas.
+ const birdModels=bank.models.slice(71,85),pages=[0];
+ assert.equal(birdModels.length,14);assert(birdModels.slice(1).every(m=>m.faces.some(f=>f.flags&2)&&m.faces.filter(f=>f.flags&2).every(f=>f.texturePage===0)));
+ const integers=values=>{const b=Buffer.alloc(values.length*4);values.forEach((n,i)=>{assert(Number.isInteger(n));b.writeInt32LE(n,i*4);});return b;};
+ const meshHeader=Buffer.alloc(20);meshHeader.write('TNPM');[1,birdModels.length,pages.length,512].forEach((n,i)=>meshHeader.writeUInt32LE(n,4+i*4));const chunks=[meshHeader];
+ const angles=entries.find(e=>e.selector==='1:0');assert(angles&&angles.size>=0x5400);chunks.push(data.subarray(angles.offset+0x5000,angles.offset+0x5400));
+ for(const page of pages){const e=entries.find(e=>e.selector==='11:'+(21+page));assert(e&&e.size===65536);chunks.push(data.subarray(e.offset,e.offset+e.size));}
+ for(const m of birdModels){chunks.push(integers([m.index,m.vertices.length,m.faces.length,0]));for(const v of m.vertices)chunks.push(integers(v));for(const f of m.faces){chunks.push(integers([f.flags,f.color,f.flags&2?pages.indexOf(f.texturePage):-1,f.indices.length]));for(let i=0;i<4;i++)chunks.push(integers(i<f.indices.length?[f.indices[i],...f.uv[i]]:[0,0,0]));}}
+ const birdBytes=Buffer.concat(chunks),bytes=Buffer.concat([header,scene]);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-bird-meshes.bin'),birdBytes);}if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length,birdModels:birdModels.map(m=>m.index),birdMeshBytes:birdBytes.length}));return {bytes,image,model,birdBytes,birdModels,pages,animation};
 }
 if(require.main===module)prepareCrane();module.exports={prepareCrane};

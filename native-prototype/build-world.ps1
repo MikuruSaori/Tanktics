@@ -42,6 +42,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-interactions.bin -Destination .\bin\world-assets\training1-interactions.bin
  Copy-Item -LiteralPath .\world-assets\training1-triggers.bin -Destination .\bin\world-assets\training1-triggers.bin
  Copy-Item -LiteralPath .\world-assets\training1-crane.bin -Destination .\bin\world-assets\training1-crane.bin
+ Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-part-meshes.bin -Destination .\bin\world-assets\training1-part-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-audio.bin -Destination .\bin\world-assets\training1-audio.bin
  Copy-Item -LiteralPath .\world-assets\training1-contact.bin -Destination .\bin\world-assets\training1-contact.bin

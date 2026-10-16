@@ -41,12 +41,12 @@ inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,in
  const auto rz=trig(-nextRoll),rx=trig(-nextPitch);const int x=partAngularMul(rz[0],result[0][2])-partAngularMul(rz[1],result[1][2]),y=partAngularMul(rz[0],result[1][2])+partAngularMul(rz[1],result[0][2]);const int z=partAngularMul(rx[0],result[2][2])+partAngularMul(rx[1],y);const int nextYaw=partAngularLookup(z,x,65536,meshes);
  return {partAngularSigned(nextPitch),nextYaw,partAngularSigned(nextRoll)};
 }
-PartMeshes decodePartMeshes(const std::vector<uint8_t>& b){
- if(b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=7||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
+PartMeshes decodePartMeshes(const std::vector<uint8_t>& b,int expectedCount=7){
+ if(expectedCount<=0||expectedCount>980||b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(expectedCount)||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
  size_t pos=20;auto integer=[&](){if(pos>b.size()||b.size()-pos<4)throw std::runtime_error("Truncated part mesh");int32_t n=int32_t(le32(b.data()+pos));pos+=4;return n;};PartMeshes out;
  if(b.size()-pos<1024)throw std::runtime_error("Truncated part angle table");for(auto& v:out.atan){v=uint16_t(b[pos]|(uint16_t(b[pos+1])<<8));pos+=2;if(v>4095)throw std::runtime_error("Invalid part angle table");}std::copy(out.atan.begin()+256,out.atan.begin()+384,out.terrainAtan.begin());
  for(uint32_t i=0;i<le32(b.data()+12);i++){if(b.size()-pos<65536)throw std::runtime_error("Truncated part texture");out.textures.emplace_back(b.begin()+pos,b.begin()+pos+65536);pos+=65536;}
- for(int k=0;k<7;k++){PartMesh m;m.model=integer();const int vc=integer(),fc=integer(),reserved=integer();if(m.model<0||m.model>=980||vc<=0||vc>4096||fc<0||fc>8192||reserved)throw std::runtime_error("Invalid part mesh counts");
+ for(int k=0;k<expectedCount;k++){PartMesh m;m.model=integer();const int vc=integer(),fc=integer(),reserved=integer();if(m.model<0||m.model>=980||vc<=0||vc>4096||fc<0||fc>8192||reserved)throw std::runtime_error("Invalid part mesh counts");
   for(int i=0;i<vc;i++){const int x=integer(),y=integer(),z=integer();if(std::abs(int64_t(x))>8192||std::abs(int64_t(y))>8192||std::abs(int64_t(z))>8192)throw std::runtime_error("Invalid part mesh vertex");m.vertices.push_back({x/256.0,y/256.0,z/256.0});}
   for(int i=0;i<fc;i++){PartMeshFace f;f.flags=integer();f.color=integer();f.texture=integer();f.count=integer();if(f.color<0||f.color>255||(f.count!=3&&f.count!=4)||((f.flags&2)?(f.texture<0||size_t(f.texture)>=out.textures.size()):f.texture!=-1))throw std::runtime_error("Invalid part mesh face");for(int j=0;j<4;j++){f.indices[j]=integer();f.uv[j][0]=integer();f.uv[j][1]=integer();if(f.indices[j]<0||f.indices[j]>=vc||f.uv[j][0]<0||f.uv[j][0]>255||f.uv[j][1]<0||f.uv[j][1]>255)throw std::runtime_error("Invalid part mesh face coordinates");}m.faces.push_back(f);}
   out.parts.push_back(std::move(m));
@@ -54,9 +54,9 @@ PartMeshes decodePartMeshes(const std::vector<uint8_t>& b){
 }
 PartMeshes loadPartMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-part-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing part mesh cache; run build-world.ps1");return decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct PartMeshImage {ScenerySprite sprite;int x,y;};
-PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll){
+PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1}){
  const auto& mesh=meshes.parts.at(id);struct Vertex {double x,y,depth,u=0,v=0;};std::vector<Vertex> vertices;double minX=1e30,minY=1e30,maxX=-1e30,maxY=-1e30;
- for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x,v.y,v.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
+ for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x*scale.x,v.y*scale.y,v.z*scale.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
  const int x=int(std::floor(minX)),y=int(std::floor(minY)),width=int(std::ceil(maxX))-x+1,height=int(std::ceil(maxY))-y+1;if(width<=0||width>256||height<=0||height>256)throw std::runtime_error("Unsupported projected part mesh bounds");
  PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());
  const auto edge=[](const Vertex& a,const Vertex& b,double px,double py){return (b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);};

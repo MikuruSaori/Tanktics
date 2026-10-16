@@ -18,7 +18,7 @@ These mappings come from the pinned original executable and archive, not replace
 | Stone gate starts opening/closing | 0:8 | Motion begins; no terminal clunk |
 | Training script action84 | Supplied bank/sample | Camera-centered source, as recovered from4bc830/448710 |
 
-Original477750 releases the load before the off sound.48ad10/48b0a0 contain no additional pickup/release sound request.47d2e0/47d330 control material animation rather than a looping magnet sound. All implemented sounds are one-shots. Continuous crane-flight sample4:92 belongs to the unimplemented flying-body effect path and is not fabricated for this static inspection claw. Diagnostic G/R/P builds and resets are silent; real resulting switch/gate transitions still sound.
+Original477750 releases the load before the off sound.48ad10/48b0a0 contain no additional pickup/release sound request.47d2e0/47d330 control matrix transform animation (corrected by the bird/magnet investigation) rather than a looping magnet sound. All implemented sounds are one-shots. Continuous crane-flight sample4:92 belongs to the unimplemented flying-body effect path and is not fabricated for this static inspection claw. Diagnostic G/R/P builds and resets are silent; real resulting switch/gate transitions still sound.
 
 ## Playback and resources
 
