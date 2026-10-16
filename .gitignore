@@ -11,12 +11,14 @@
 /scripts/*
 !/.gitattributes
 !/.gitignore
+!/AGENTS.md
 !/README.md
 !/architectural-overview.md
 !/archive-findings.md
 !/archive-index.csv
 !/decode_graphics.cjs
 !/docs/BUILD.md
+!/docs/PROGRESS.md
 !/docs/PROJECT-MAP.md
 !/docs/VERSION-CONTROL.md
 !/docs/tested-dependencies.json

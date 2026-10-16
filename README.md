@@ -3,6 +3,7 @@
 Private development repository for the C++17/SDL3 Windows menu prototype and the tools used to understand a locally owned copy of Tanktics. Current reconstructed screens: Main Menu and Sound Options, with original graphics/audio extracted locally at build time. Gameplay and the 3D engine are not reconstructed.
 
 - [Build from source and an owned game copy](docs/BUILD.md)
+- [Current progress and session handoff](docs/PROGRESS.md)
 - [Move an existing working copy](docs/BUILD.md#relocate-an-existing-working-copy)
 - [Project map](docs/PROJECT-MAP.md)
 - [Version-control and asset policy](docs/VERSION-CONTROL.md)

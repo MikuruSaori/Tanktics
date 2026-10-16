@@ -3,6 +3,7 @@
   "files": [
     ".gitattributes",
     ".gitignore",
+    "AGENTS.md",
     "README.md",
     "architectural-overview.md",
     "archive-findings.md",
@@ -10,6 +11,7 @@
     "decode_graphics.cjs",
     "docs/BUILD.md",
     "docs/PROJECT-MAP.md",
+    "docs/PROGRESS.md",
     "docs/VERSION-CONTROL.md",
     "docs/tested-dependencies.json",
     "extract_tankdata.py",
