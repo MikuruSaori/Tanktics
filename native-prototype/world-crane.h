@@ -14,10 +14,10 @@ struct Crane {
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
  void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&!c.pieces[id].airborne&&(!tutorial||training.editable(id));}
+ bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
-  for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||p.airborne)continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
+  for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||int(i)==held||(p.airborne&&!physics))continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
   return found;
  }
  CraneTarget locate(double px,double py)const{
@@ -81,7 +81,7 @@ void craneInputTests(SDL_Window* window,SDL_Renderer* renderer,Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* message){checks++;if(!ok)throw std::runtime_error(message);};
  for(auto size:{std::array<int,2>{1280,960},{1400,700},{700,1100}}){
   check(SDL_SetWindowSize(window,size[0],size[1]),"Resize crane input test");SDL_SyncWindow(window);SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);
-  crane.training.reset();crane.reset();crane.tutorial=false;const auto source=cranePixel(crane.c,1);double cameraX=source[0]-320,cameraY=source[1]-240;float mx=-1,my=-1;bool present=false;
+  crane.training.reset();crane.reset();crane.tutorial=false;if(crane.physics){crane.physics->launch(1,{.5,0,0});crane.physics->states[1].grounded=true;crane.step();if(!crane.physics->moving(1))throw std::runtime_error("SDL pickup fixture must still be sliding");}const auto source=cranePixel(crane.c,1);double cameraX=source[0]-320,cameraY=source[1]-240;float mx=-1,my=-1;bool present=false;
   auto button=[&](float logicalX,float logicalY,int which=SDL_BUTTON_RIGHT){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=Uint8(which);check(SDL_RenderCoordinatesToWindow(renderer,logicalX,logicalY,&event.button.x,&event.button.y),"Convert test mouse to resized window");return craneMouseEvent(crane,renderer,event,cameraX,cameraY,430,mx,my,present);};
   check(!button(320,240,SDL_BUTTON_LEFT)&&crane.held<0,"Left-click does not grab parts");check(button(320,240)&&crane.held==1,"Right-click picks engine through actual SDL event conversion");if(crane.physics)for(int tick=0;tick<12;tick++)crane.step();
   check(!button(320,20)&&crane.held==1,"HUD click does not release carried part");check(!button(320,450)&&crane.held==1,"Message click does not release carried part");check(!button(-20,240)&&crane.held==1,"Letterbox click does not release carried part");

@@ -122,3 +122,27 @@ void alignmentTests(ContactPhysics& p,Crane& crane,PartMeshes& meshes,Scenery& s
  for(int mode=0;mode<10;mode++){auto b=meshBytes;size_t first=20+1024+size_t(le32(b.data()+12))*65536;if(mode==0)b.pop_back();if(mode==1)b[4]=2;if(mode==2)b[8]=8;if(mode==3)b[12]=33;if(mode==4)b[16]=1;if(mode==5)b[20]=b[21]=255;if(mode==6)b.push_back(0);if(mode==7)b[first+12]=1;if(mode==8)for(int j=0;j<4;j++)b[first+4+j]=0;if(mode==9)b[first+18]=127;bool rejected=false;try{decodePartMeshes(b);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed runtime mesh cache rejected");}
  crane.training.reset();crane.reset();p.reset();p.alignmentAtan=nullptr;std::cout<<checks<<" native terrain alignment checks passed\n";
 }
+
+void movingPickupTests(ContactPhysics& p,Crane& crane,PartMeshes& meshes,Scenery& scene){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.tutorial=false;p.alignmentAtan=&meshes.terrainAtan;};
+ auto place=[&](int id,double lift=0){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=-p.world.parts[id].bounds[2]/65536.0+lift;c.stacks[id]={id};};
+ for(int id=0;id<7;id++)for(bool falling:{false,true}){
+  reset();place(id,falling?6:0);p.launch(id,falling?ContactVector{.1,-.2,0}:ContactVector{.5,0,0});p.states[id].grounded=!falling;p.step();
+  check(p.moving(id)&&c.pieces[id].airborne,"Pickup fixture remains physically in motion");c.updateMeshImages(scene);auto pixel=cranePixel(c,id);
+  check(crane.pick(pixel[0],pixel[1])==id,"Moving part remains covered-pixel pickable");check(crane.click(pixel[0],pixel[1])&&crane.held==id,"Click catches sliding or falling part");
+  check(!p.moving(id)&&p.states[id].velocity.length()==0,"Crane cancels the captured part's old trajectory");
+  for(int tick=0;tick<12;tick++)crane.step();check(crane.attached,"Moving pickup reaches attached carrier state");c.updateMeshImages(scene);pixel=cranePixel(c,id);check(crane.pick(pixel[0],pixel[1])<0,"Held part is excluded from picking");
+  check(crane.release(),"Caught moving part can be released again");crane.step();check(p.moving(id),"Released part resumes independent physics");
+ }
+ reset();p.world=original;auto& slopePart=c.pieces[0];place(0);slopePart.x=9;slopePart.z=40;slopePart.offsetX=.4;slopePart.offsetZ=.6;slopePart.y=(p.world.height(9.4,40.6)-p.world.parts[0].bounds[2])/65536.0;p.launch(0);p.states[0].grounded=true;p.step();
+ check(p.moving(0)&&(slopePart.pitch||slopePart.roll),"Original hill fixture is still sliding and tilted");c.updateMeshImages(scene);auto hillPixel=cranePixel(c,0);check(crane.click(hillPixel[0],hillPixel[1])&&crane.held==0,"Tilted sliding part uses its current mesh for pickup");
+ reset();place(2,7);ContactObstacle tree{};tree.kind=4;tree.gate=-1;tree.position={int(20.5*65536),0,int(20.5*65536)};tree.bounds={-32768,32768,0,4*65536,-32768,32768};tree.flags=1;tree.mass=65536;p.world.obstacles={tree};p.launch(2);for(int tick=0;tick<100&&!p.states[2].treeSliding;tick++)p.step();
+ check(p.states[2].treeSliding&&p.moving(2),"Tree fixture is actively sliding off the canopy");c.updateMeshImages(scene);auto treePixel=cranePixel(c,2);check(crane.click(treePixel[0],treePixel[1])&&crane.held==2&&!p.states[2].treeSliding,"Canopy slide can be interrupted by pickup");
+ reset();place(0);place(1);place(2);check(c.stack(1,0)&&c.stack(2,0),"Moving assembly pickup fixture");p.launch(0,{.5,0,0});p.states[0].grounded=true;p.step();const auto baseVelocity=p.states[0].velocity;c.updateMeshImages(scene);auto top=cranePixel(c,2);
+ check(crane.click(top[0],top[1])&&crane.held==2,"Moving tank pickup selects its top part");check(c.stacks[0]==std::vector<int>({0,1})&&p.states[0].moving&&(p.states[0].velocity-baseVelocity).length()==0,"Lower assembly retains its own motion after top pickup");
+ reset();place(1,6);place(2);p.launch(1,{0,-.2,0});crane.tutorial=true;crane.training.control=true;crane.training.protectedObjects[1]=true;
+ check(!crane.grab(1)&&p.moving(1),"Tutorial protection still rejects moving pickups");crane.training.protectedObjects[1]=false;crane.training.control=false;check(!crane.grab(1)&&p.moving(1),"Tutorial control lock still applies to moving parts");crane.training.control=true;
+ check(crane.grab(1)&&!crane.grab(2),"Moving pickup retains one-item carrier limit");
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.alignmentAtan=nullptr;std::cout<<checks<<" native moving-part pickup checks passed\n";
+}
