@@ -10,12 +10,12 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`; active working branch: `feature/slider-drag-capture`, pending user interaction acceptance before promotion.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`; active working branch: `feature/slider-drag-capture`, user interaction accepted; ready for stable promotion.
 Known-good milestone: **`v0.1.0`**, annotated tag at `b7950a65af1ab72afb221665574a8be0dfe4d87c`. It covers Main Menu, audio, Sound Options and verified workspace migration. Later documentation commits do not change this tested application baseline.
 
 ## Latest application validation
 
-Slider working-version validation (2026-10-15): rebuilt successfully; 34 Sound Options checks passed, including 18 new checks covering both sliders above/below their hitboxes, fast horizontal movement, crossing the other slider, final release position, release over Return, stopping after release, focus-loss cancellation, screen changes and hover without pressing. The full Sound Options, audio and audio-integrity runners passed: 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures remain byte-identical to the historical baseline; Sound Options initial composition still matches 307,200 pixels. Original game/backup hashes passed. Manual interaction acceptance is pending; no new release tag has been created.
+Slider working-version validation (2026-10-15): rebuilt successfully; 34 Sound Options checks passed, including 18 new checks covering both sliders above/below their hitboxes, fast horizontal movement, crossing the other slider, final release position, release over Return, stopping after release, focus-loss cancellation, screen changes and hover without pressing. The full Sound Options, audio and audio-integrity runners passed: 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures remain byte-identical to the historical baseline; Sound Options initial composition still matches 307,200 pixels. Original game/backup hashes passed. The user manually tested and accepted both sliders. This accepted build is ready to become milestone `v0.1.1`.
 
 The table below records the preceding stable milestone's migration validation.
 
@@ -44,11 +44,13 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-Try both sliders in the working build: hold a knob and move horizontally while drifting above/below it, then release. After user acceptance, merge the feature branch into `main` and create the next verified milestone tag (a patch release such as `v0.1.1` is appropriate). Until then, keep `v0.1.0` unchanged as the recovery point. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
+Slider interaction was accepted. Promote it to `main` as `v0.1.1` before developing the next working version: a larger startup window with file diagnostics and no console. Keep `v0.1.0` unchanged as the earlier recovery point. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
 
-- **2026-10-15 — Slider working version:** user authorized improving vertical drag tolerance. Added explicit knob capture and cancellation plus 18 regression checks on `feature/slider-drag-capture`; all automated suites passed. Existing formulas/artwork retained. Manual acceptance and promotion to a new stable milestone remain pending. Saved the user's version-workflow preference in project instructions.
+- **2026-10-15 ? Slider acceptance:** user confirmed the optimization works and passed manual testing. Next authorized improvement is a larger startup window and diagnostics written to a log instead of a separate console.
+
+- **2026-10-15 — Slider working version:** user authorized improving vertical drag tolerance. Added explicit knob capture and cancellation plus 18 regression checks on `feature/slider-drag-capture`; all automated suites passed. Existing formulas/artwork retained. The user subsequently tested and accepted the change; stable promotion is now authorized. Saved the user's version-workflow preference in project instructions.
 
 - **2026-10-15 — Initial source baseline:** `741c9ef` established the reviewed 52-file source/documentation repository, excluding proprietary payloads and generated output.
 - **2026-10-15 — Migration verified:** `b7950a6` made the remaining active audio-integrity path portable and documented relocation/build procedures. Native regression, visual and asset-integrity checks passed; the application launched from the permanent workspace. Original Downloads project untouched.
