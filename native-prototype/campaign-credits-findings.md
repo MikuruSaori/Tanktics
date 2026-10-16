@@ -1,4 +1,4 @@
-# Campaign Select and Credits working version
+# Campaign Select and Credits - v0.2.0
 
 ## Implemented screens
 
@@ -44,4 +44,4 @@ The new validator runs headless SDL software rendering and saves nine captures: 
 
 Results after the requested button rollback: **81** native Campaign/Credits checks passed; **487** widget images and **4,930,686** source pixel bytes matched; **2,393,804** rendered pixels matched with zero differences. Credits scroll/loop/reentry, fixed line spacing, original locks, all return paths and retained settings are covered. Existing **28** menu, **6** sound-event, **34** Sound Options, **115** audio, **20** audio-integrity, **15** archive, **20** graphics and **46** menu-asset checks, plus localization, passed. Ten menu captures remain byte-identical; Sound Options matches307,200 pixels. Original game files and known-good backups passed integrity checks.
 
-The user confirmed Credits is fixed. The rejected button correction has been rolled back; revised overall menu acceptance remains pending. All images, raw evidence, screenshots, reports, original text, generated headers, binaries, dependencies and runtime state remain local-only. The stable `v0.1.2` milestone is unchanged.
+The user confirmed Credits is fixed and accepted the complete build after the button rollback. The accepted application source at `d472ec6` is promoted to stable milestone `v0.2.0`; this promotion only updates documentation. All images, raw evidence, screenshots, reports, original text, generated headers, binaries, dependencies and runtime state remain local-only. The earlier `v0.1.2` milestone remains unchanged as a recovery point.
