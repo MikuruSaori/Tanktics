@@ -93,6 +93,19 @@ struct ContactPhysics {
  // Do not sleep on an open bank. A valley crease or map edge can oppose the local force.
  bool openDownhill(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return false;const double nx=x+d.x*.14,nz=z+d.z*.14;if(nx<0||nz<0||nx>=world.dimension-1||nz>=world.dimension-1)return false;return world.height(nx,nz)<world.height(x,z);}
  bool freeDownhill(int group)const{const auto pos=position(c.stacks[group].front());if(!openDownhill(pos.x,pos.z))return false;auto delta=downhill(pos.x,pos.z)*.14;delta.y=(world.height(pos.x+delta.x,pos.z+delta.z)-world.height(pos.x,pos.z))/65536.0;return !treeContact(group,delta)&&solidFree(group,delta);}
+ // Portable crease support: opposing banks can contact the footprint together.
+ // This bounded sampling replaces the missing original multi-contact geometry;
+ // the damping coefficient remains the recovered surface restitution. The
+ // 0.14 support span and 0.25 low-speed gate are adapter bounds, not recovered.
+ ContactVector creaseAxis(double x,double z)const{
+  auto axis=downhill(x,z);axis.y=0;if(!axis.length())return {};axis=axis.unit();
+  const double ax=x-axis.x*.14,az=z-axis.z*.14,bx=x+axis.x*.14,bz=z+axis.z*.14;
+  if(ax<0||az<0||bx<0||bz<0||ax>=world.dimension-1||az>=world.dimension-1||bx>=world.dimension-1||bz>=world.dimension-1)return {};
+  const int h=world.height(x,z);if(world.height(ax,az)<h||world.height(bx,bz)<h)return {};
+  auto a=downhill(ax,az),b=downhill(bx,bz);a.y=b.y=0;
+  if(!a.length()||!b.length()||a.unit().dot(b.unit())>-.5)return {};
+  return (a-b).unit();
+ }
  ContactVector groundNormal(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return {0,1,0};return (ContactVector{0,d.dot(d),0}-d*d.y).unit();}
  void ground(int group){
   int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;
@@ -102,6 +115,7 @@ struct ContactPhysics {
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
   const double rebound=state.velocity.dot(normal);state.grounded=rebound<0.125;
   if(state.grounded)state.velocity=state.velocity-normal*rebound;
+  if(state.grounded){auto crease=creaseAxis(p.x,p.z);if(crease.length()){crease=(crease-normal*crease.dot(normal)).unit();const double speed=state.velocity.dot(crease);if(std::abs(speed)<.25)state.velocity=state.velocity-crease*((1-restitution)*speed);}}
   if(state.velocity.length()<6553/65536.0&&!freeDownhill(group)){state.velocity={};state.moving=false;state.grounded=true;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
   status="Terrain contact";
  }

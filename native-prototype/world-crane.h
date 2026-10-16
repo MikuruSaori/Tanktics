@@ -10,10 +10,10 @@ CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
 CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
 struct Crane {
- Components& c;TrainingSession& training;CraneArt art;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector heldSample;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
+ Components& c;TrainingSession& training;CraneArt art;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
  bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&!c.pieces[id].airborne&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
@@ -27,20 +27,26 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
- void sync(){if(held>=0&&!c.pieces[held].active){held=-1;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
- void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
-  if(held>=0){auto& p=c.pieces[held];p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+(physics?3.2:0.8);y=p.y+p.maxY/65536.0-art.minY/65536.0;}
+ void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
+  if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
  bool grab(int id){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;if(physics){physics->forget(id);heldSample=physics->position(id);falling=-1;}x=p.x;z=p.z;y=p.y+p.maxY/65536.0-art.minY/65536.0;visible=true;status="Carrying top part - right-click to release";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;x=p.x+p.offsetX;z=p.z+p.offsetZ;if(physics){physics->forget(id);attachmentPoint=physics->position(id)+ContactVector{0,3.2,0};falling=-1;}y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);falling=held;held=-1;velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);falling=held;held=-1;attached=false;velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
- void step(){sync();if(physics){physics->tutorial=tutorial;if(held>=0){const auto now=physics->position(held);physics->angular(c.pieces[held].group,(now-heldSample)*0.5);heldSample=now;}physics->step(held);if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
+ void step(){sync();if(physics){physics->tutorial=tutorial;if(held>=0&&!attached&&(!tutorial||training.control)){
+   // 0x477d50 attracts a free part at half the remaining distance. Once
+   // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
+   const int group=c.pieces[held].group;const auto difference=attachmentPoint-physics->position(held);
+   if(difference.length()<=1.0/32){physics->translate(group,difference);attached=true;physics->states[group].velocity={};status="Carrying attached part - right-click to release";}
+   else{auto half=[](double n){return std::floor(ContactPhysics::quant(n)*65536/2)/65536.0;};const ContactVector seek{half(difference.x),half(difference.y),half(difference.z)};physics->angular(group,seek);physics->translate(group,seek);}
+  }physics->step(held);if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
   for(size_t i=0;i<c.pieces.size();i++){const auto& q=c.pieces[i];if(int(i)==falling||!q.active||q.airborne||q.x!=p.x||q.z!=p.z)continue;double top=q.y+(q.maxY-p.minY)/65536.0;if(top>landing){landing=top;base=int(i);}}
   velocity-=0.035;p.y+=velocity;if(p.y>landing)return;p.y=landing;p.airborne=false;bool attached=false;if(base>=0)attached=tutorial?training.stack(falling,c.pieces[base].group):c.stack(falling,c.pieces[base].group);status=attached?"Part attached to tank":"Part landed";falling=-1;velocity=0;
  }
@@ -77,7 +83,7 @@ void craneInputTests(SDL_Window* window,SDL_Renderer* renderer,Crane& crane){
   check(SDL_SetWindowSize(window,size[0],size[1]),"Resize crane input test");SDL_SyncWindow(window);SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);
   crane.training.reset();crane.reset();crane.tutorial=false;const auto source=cranePixel(crane.c,1);double cameraX=source[0]-320,cameraY=source[1]-240;float mx=-1,my=-1;bool present=false;
   auto button=[&](float logicalX,float logicalY,int which=SDL_BUTTON_RIGHT){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=Uint8(which);check(SDL_RenderCoordinatesToWindow(renderer,logicalX,logicalY,&event.button.x,&event.button.y),"Convert test mouse to resized window");return craneMouseEvent(crane,renderer,event,cameraX,cameraY,430,mx,my,present);};
-  check(!button(320,240,SDL_BUTTON_LEFT)&&crane.held<0,"Left-click does not grab parts");check(button(320,240)&&crane.held==1,"Right-click picks engine through actual SDL event conversion");
+  check(!button(320,240,SDL_BUTTON_LEFT)&&crane.held<0,"Left-click does not grab parts");check(button(320,240)&&crane.held==1,"Right-click picks engine through actual SDL event conversion");if(crane.physics)for(int tick=0;tick<12;tick++)crane.step();
   check(!button(320,20)&&crane.held==1,"HUD click does not release carried part");check(!button(320,450)&&crane.held==1,"Message click does not release carried part");check(!button(-20,240)&&crane.held==1,"Letterbox click does not release carried part");
   const auto lower=cranePixel(crane.c,0);cameraX=lower[0]-320;cameraY=lower[1]-240;check(button(320,240)&&crane.falling==1&&crane.held<0,"Panned-camera right-click releases over intended track");for(int i=0;i<80;i++)crane.step();check(crane.c.stacks[0]==std::vector<int>({0,1}),"Resized mouse pickup/drop builds correct assembly");
  }
