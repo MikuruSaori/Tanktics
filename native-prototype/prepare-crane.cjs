@@ -2,6 +2,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert'),archive=require('../extract_tankdata_fallback.cjs');
 const {inspect}=require('../scripts/inspect-scene-models.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs'),{sha}=require('../decode_graphics.cjs');
 const {offset}=require('./prepare-world.cjs'),{meshImage,project}=require('./world-idle.cjs'),{encodeScenery}=require('./world-scenery.cjs');
+const {instanceColors}=require('../scripts/tank-components.cjs');
 function prepareCrane({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
  assert.equal(sha(exe),EXE_SHA); // 0x488250 -> 0x4801a0(3,era,0) -> 0x4804c0.
@@ -19,13 +20,16 @@ function prepareCrane({write=true,quiet=false}={}){
  // The flying bird is thirteen discrete mesh poses, not a skeleton or bitmap.
  // Keep TNCR v1 byte-identical for legacy fixtures; the companion uses the
  // established TNPM mesh layout so runtime yaw/banking needs no sprite atlas.
- const birdModels=bank.models.slice(71,85),pages=[0];
+ // 488b40 -> 4a0450 -> 46ac60 installs the player's color. 4a03b0
+ // requests RGB(255,32,32) for player color0; Training palette red is66.
+ // Only the leading flat102 marker faces are replaced, as for the radar.
+ const playerColor=66,birdModels=[model,...bank.models.slice(72,85).map(m=>instanceColors(m,playerColor))],pages=[0];
  assert.equal(birdModels.length,14);assert(birdModels.slice(1).every(m=>m.faces.some(f=>f.flags&2)&&m.faces.filter(f=>f.flags&2).every(f=>f.texturePage===0)));
  const integers=values=>{const b=Buffer.alloc(values.length*4);values.forEach((n,i)=>{assert(Number.isInteger(n));b.writeInt32LE(n,i*4);});return b;};
  const meshHeader=Buffer.alloc(20);meshHeader.write('TNPM');[1,birdModels.length,pages.length,512].forEach((n,i)=>meshHeader.writeUInt32LE(n,4+i*4));const chunks=[meshHeader];
  const angles=entries.find(e=>e.selector==='1:0');assert(angles&&angles.size>=0x5400);chunks.push(data.subarray(angles.offset+0x5000,angles.offset+0x5400));
  for(const page of pages){const e=entries.find(e=>e.selector==='11:'+(21+page));assert(e&&e.size===65536);chunks.push(data.subarray(e.offset,e.offset+e.size));}
  for(const m of birdModels){chunks.push(integers([m.index,m.vertices.length,m.faces.length,0]));for(const v of m.vertices)chunks.push(integers(v));for(const f of m.faces){chunks.push(integers([f.flags,f.color,f.flags&2?pages.indexOf(f.texturePage):-1,f.indices.length]));for(let i=0;i<4;i++)chunks.push(integers(i<f.indices.length?[f.indices[i],...f.uv[i]]:[0,0,0]));}}
- const birdBytes=Buffer.concat(chunks),bytes=Buffer.concat([header,scene]);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-bird-meshes.bin'),birdBytes);}if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length,birdModels:birdModels.map(m=>m.index),birdMeshBytes:birdBytes.length}));return {bytes,image,model,birdBytes,birdModels,pages,animation};
+ const birdBytes=Buffer.concat(chunks),bytes=Buffer.concat([header,scene]);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-bird-meshes.bin'),birdBytes);}if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length,birdModels:birdModels.map(m=>m.index),birdMeshBytes:birdBytes.length,playerColor}));return {bytes,image,model,birdBytes,birdModels,pages,animation,playerColor};
 }
 if(require.main===module)prepareCrane();module.exports={prepareCrane};

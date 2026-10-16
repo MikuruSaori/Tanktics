@@ -12,6 +12,9 @@ function localMesh(model,texture,yaw){
  for(const face of model.faces){const v=face.indices.map((n,i)=>({...vertices[n],u:face.uv[i][0],v:face.uv[i][1]}));triangle(v[0],v[1],v[2],face);if(v.length===4)triangle(v[0],v[2],v[3],face);}return {x,y,width,height,pixels,coverage};
 }
 let checks=0,pixels=0;const check=f=>{f();checks++;},v=prepareCrane({write:false,quiet:true}),c=prepareComponents({write:false,quiet:true}),idle=prepareIdle({write:false,quiet:true}),world=prepare({write:false,quiet:true});
+check(()=>{assert.equal(v.playerColor,66);assert.deepEqual([...world.palette.subarray(66*3,66*3+3)],[252,0,0]);});
+const rawBirds=require('../scripts/inspect-scene-models.cjs').inspect(fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'))).banks.find(b=>b.selector==='12:1').models;
+for(const model of v.birdModels.slice(1))check(()=>{const source=rawBirds[model.index];let prefix=0;while(prefix<source.faces.length&&source.faces[prefix].color===102&&!(source.faces[prefix].flags&2))prefix++;assert.equal(prefix,3);assert.deepEqual(model.vertices,source.vertices);for(let i=0;i<source.faces.length;i++)assert.deepEqual(model.faces[i],i<prefix?{...source.faces[i],color:66}:source.faces[i]);});
 check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-crane.bin')).equals(v.bytes)));
 check(()=>assert.equal(v.model.index,71));check(()=>assert(v.image.coverage.includes(0)&&v.image.coverage.includes(1)));
 // Companion meshes preserve every source position, polygon and UV. Different
