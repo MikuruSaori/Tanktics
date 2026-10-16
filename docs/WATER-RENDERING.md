@@ -47,4 +47,3 @@ Raw records and a reusable snapshot stay excluded under `native-prototype/world-
 | Texture packing `0x40a360` | `ev_818be6d790b348af354b69ff45665322f99c5724d217a53a4c8b5c2a2573853a` |
 | Animation updates `0x40b6e0` | `ev_6b35a69c5c6810adf7304260a2100ad8019cc17ef7a789020e4a8362a2b59696` |
 | Wave evaluation `0x40b820` | `ev_eaf72223e09e2a95d7652b5e1a729eb5e76c668cd2d393ae2bee6e10769e68a6` |
-
