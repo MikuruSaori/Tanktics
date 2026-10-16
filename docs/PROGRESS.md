@@ -12,10 +12,12 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.2.0`; active research branch: `research/mission-briefing`. The user accepted Campaign/Credits with the credits fix retained and the attempted button correction reverted. No application feature is awaiting acceptance. Mission-briefing investigation is authorized; no native briefing implementation was added.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.2.0`; active research branch: `research/world-rendering`, continuing the briefing research. The user accepted Campaign/Credits with the credits fix retained and the attempted button correction reverted. No application feature is awaiting acceptance. World-rendering and mission-briefing investigation are authorized; neither has a native implementation yet.
 Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selection layouts, scrolling Credits and original progression locks. The accepted application source is `d472ec6`; promotion adds acceptance documentation only. Prior milestones `v0.1.2`, `v0.1.1` and `v0.1.0` remain intact.
 
 ## Latest research
+
+World-rendering investigation (2026-10-15): traced software polygon queues and DirectDraw pixel presentation. Added a hash-pinned version-14 terrain-prefix decoder for all 40 levels; first Training has 63 x 63 samples. 130 terrain checks and 60 briefing checks passed; the latter verified original-file integrity. Recommended a portable CPU reference renderer presented with existing SDL3 streaming textures. No native code/build changes, native regression reruns or working 3D scene in this pass. Terrain slope templates, materials, camera and depth ordering remain to recover. See [world-rendering findings](WORLD-RENDERING.md).
 
 Mission briefing investigation (2026-10-15): static REA/Ghidra analysis and a reproducible inspector found that candidate screen28:7 is a two-byte CRLF placeholder. None of the25 front-end resource slots contains briefing widgets81-90, and the observed action initializer registers no handlers for the four briefing controls. The user clarified that original briefing takes place inside the 3D environment: overlaid text accompanies a scripted camera tour of objectives, with player camera control temporarily disabled. The earlier removed/unfinished-briefing inference is withdrawn; the empty front-end slot does not mean the in-world briefing is absent. This gameplay observation is user-provided and still needs independent camera/trigger verification.
 
@@ -60,9 +62,13 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
+Prioritize the 3D world foundation in [WORLD-RENDERING.md](WORLD-RENDERING.md): recover terrain geometry/templates, materials, camera transforms and draw order, then implement a read-only first Training environment. That environment is the prerequisite for the in-world briefing work below.
+
 Continue the original mission-briefing investigation in the 3D scenario path: identify camera-input suppression, scripted objective views, overlay-message sequencing, and return of camera control. Distinguish campaign briefings from Training instructions and verify pause/skip/restart rules. Use the recovered scenario/text mapping as the starting point; do not build a separate front-end briefing screen. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 - World-rendering research:** recovered the terrain prefix for all 40 levels and traced scene polygon queues/display copy. Added decoder, 130 passing checks and rendering findings on `research/world-rendering`. Existing 60 briefing/integrity checks passed. Stable application remains `v0.2.0`; no 3D implementation yet.
 
 - **2026-10-15 - Briefing behavior clarification:** user explained that briefing runs inside the 3D world, overlays text and takes camera control to show objectives. Corrected the earlier standalone-menu framing and withdrew the removed/unfinished inference. Next research targets are camera ownership, tour cues, overlay sequencing and restoration of player control. No application changes or new test runs.
 
