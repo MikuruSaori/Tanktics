@@ -50,6 +50,7 @@ struct TrainingVM {
 struct TrainingSession {
  Components& components;Interactions& interactions;TrainingVM vm;std::array<bool,19> protectedObjects{},highlighted{};
  std::array<bool,9> pulses{};std::array<bool,2> open{},close{};int message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,soundEvents=0;bool control=true;
+ WorldSoundSink sound;std::function<std::array<double,3>()> soundPoint;
  TrainingSession(const TrainingProgram& p,Components& c,Interactions& i):components(c),interactions(i),vm(p){
   vm.gone=[&](int ref){return ref<7?!components.pieces.at(ref).active:false;};
   vm.gateNotClosed=[&](int ref){return !(interactions.gates.at(ref-7).flags&16);};vm.switchActive=[&](int ref){return interactions.switches.at(ref-10).on;};
@@ -58,14 +59,14 @@ struct TrainingSession {
   vm.effect=[&](int op,const std::vector<int>& a,int){switch(op){
    case 10:if(a.at(0)<7)components.remove(a[0]);break;case 16:case 73:message=a.at(0);break;case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;
    case 27:control=a.at(0)!=0;break;case 38:winner=a.at(0);break;case 48:open.at(a.at(0)-7)=true;break;case 49:close.at(a.at(0)-7)=true;break;case 50:pulses.at(a.at(0)-10)=true;break;
-   case 51:protectedObjects.at(a.at(0))=true;break;case 52:protectedObjects.at(a.at(0))=false;break;case 63:highlighted.at(a.at(0))=true;break;case 64:highlighted.at(a.at(0))=false;break;case 84:soundEvents++;break;default:throw std::runtime_error("Unhandled Training effect");}
+   case 51:protectedObjects.at(a.at(0))=true;break;case 52:protectedObjects.at(a.at(0))=false;break;case 63:highlighted.at(a.at(0))=true;break;case 64:highlighted.at(a.at(0))=false;break;case 84:{soundEvents++;if(sound&&soundPoint){const auto point=soundPoint();worldSound(sound,a.at(3),a.at(4),point[0],point[1],point[2]);}break;}default:throw std::runtime_error("Unhandled Training effect");}
   };
  }
  void reset(){components.reset();interactions.reset();vm.reset();protectedObjects={};highlighted={};pulses={};open={};close={};message=-1;winner=-1;cameraMode=0;soundEvents=0;control=true;}
  bool editable(int id)const{if(!components.pieces.at(id).active)return false;for(int part:components.stacks.at(components.pieces.at(id).group))if(protectedObjects.at(part))return false;return true;}
  bool stack(int id,int targetGroup=-1){if(!editable(id))return false;const auto& p=components.pieces.at(id);for(size_t i=0;i<components.pieces.size();i++){const auto& target=components.pieces[i];if(target.active&&target.x==p.x&&target.z==p.z&&protectedObjects[i])return false;}return components.stack(id,targetGroup);}
  bool stackContact(int id,int group){if(!editable(id)||group<0||size_t(group)>=components.stacks.size()||components.stacks[group].empty()||!editable(components.stacks[group].back()))return false;return components.stack(id,group,true);}
- void step(int input=0){pulses={};open={};close={};vm.step(input);for(size_t i=0;i<pulses.size();i++)interactions.switches[i].step(pulses[i]);for(int i=0;i<2;i++)interactions.gates[i].step(open[i],close[i]);}
+ void step(int input=0){pulses={};open={};close={};vm.step(input);for(size_t i=0;i<pulses.size();i++)interactions.stepSwitch(int(i),pulses[i]);for(int i=0;i<2;i++)interactions.stepGate(i,open[i],close[i]);}
  bool assemble(){reset();for(int id:{1,2}){const auto base=components.pieces[0],part=components.pieces[id];if(!components.move(id,base.x-part.x,base.z-part.z)||!components.stack(id))return false;}return true;}
 };
 void trainingTests(const TrainingProgram& program,Components& components,Interactions& interactions){

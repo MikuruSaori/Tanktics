@@ -126,6 +126,12 @@
     "native-prototype/world-part-meshes.h",
     "native-prototype/world-alignment.h",
     "native-prototype/test-world-alignment.cjs",
-    "docs/TERRAIN-ALIGNMENT.md"
+    "docs/TERRAIN-ALIGNMENT.md",
+    "native-prototype/prepare-world-audio.cjs",
+    "native-prototype/world-audio.h",
+    "native-prototype/world-sound-events.h",
+    "native-prototype/world-sound-tests.h",
+    "native-prototype/test-world-audio.cjs",
+    "docs/WORLD-ACTION-AUDIO.md"
   ]
 }

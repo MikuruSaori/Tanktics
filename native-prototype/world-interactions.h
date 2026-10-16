@@ -9,11 +9,11 @@ struct FloorSwitch {
 };
 struct GateState {
  int flags=16,position=0;bool solid=true;
- void step(bool open,bool close){
+ void step(bool open,bool close,const std::function<void()>& started={}){
   if(open)flags|=1;if(close)flags|=4;
-  if(flags&1){flags&=~1;if(!(flags&2)){flags=(flags&~12)|2;}}
+  if(flags&1){flags&=~1;if(!(flags&2)){flags=(flags&~12)|2;if(started)started();}}
   if(flags&2){if(position>17)flags&=~18;else{position++;if(position>9)solid=false;}}
-  if(flags&4){flags&=~4;if(!(flags&24))flags=(flags&~3)|8;}
+  if(flags&4){flags&=~4;if(!(flags&24)){flags=(flags&~3)|8;if(started)started();}}
   if(flags&8){if(position==0){flags=(flags&~8)|16;solid=true;}else{position--;if(position<9)solid=true;}}
  }
 };
@@ -21,6 +21,10 @@ struct GateLeaf {int sourceSprite,gate;std::vector<PartPose> frames;};
 struct Interactions {
  Scenery artwork;std::vector<FloorSwitch> switches;std::vector<GateLeaf> leaves;std::vector<std::array<int,4>> bounds;
  std::array<GateState,2> gates{};int frontOffset=0,backGreen=0;
+ WorldSoundSink sound;std::array<std::array<double,3>,2> gateSoundPoints{};
+ std::function<double(double,double)> soundHeight;
+ void stepSwitch(int index,bool pulse){auto& sw=switches.at(index);const bool before=sw.on;sw.step(pulse);if(!before&&sw.on)worldSound(sound,4,64,sw.x,soundHeight?soundHeight(sw.x,sw.z):0,sw.z);}
+ void stepGate(int index,bool open,bool close){gates.at(index).step(open,close,[&](){const auto& point=gateSoundPoints.at(index);worldSound(sound,0,8,point[0],point[1],point[2]);});}
  void reset(){for(auto& s:switches){s.remaining=0;s.on=false;s.consumed=false;}gates={};}
  void install(Scenery& front,Scenery& back,Scenery& blink){frontOffset=int(front.sprites.size());front.sprites.insert(front.sprites.end(),artwork.sprites.begin(),artwork.sprites.end());backGreen=int(back.sprites.size());back.sprites.push_back(artwork.sprites[0]);blink.sprites.push_back(artwork.sprites[0]);}
  bool occupied(const Components& c,int index)const{
@@ -36,9 +40,9 @@ struct Interactions {
   }return false;
  }
  void step(const Components& c){
-  for(size_t i=0;i<switches.size();i++){auto& s=switches[i];const bool contact=occupied(c,int(i));const bool pulse=contact&&(s.variant==2||!s.consumed);if(pulse&&s.variant!=2)s.consumed=true;s.step(pulse);}
+  for(size_t i=0;i<switches.size();i++){auto& s=switches[i];const bool contact=occupied(c,int(i));const bool pulse=contact&&(s.variant==2||!s.consumed);if(pulse&&s.variant!=2)s.consumed=true;stepSwitch(int(i),pulse);}
   // Isolated repeatable Training triggers251/252, independent of tutorial messages.
-  const bool on=switches[8].on;gates[0].step(on&&(gates[0].flags&16),!on&&!(gates[0].flags&16));
+  const bool on=switches[8].on;stepGate(0,on&&(gates[0].flags&16),!on&&!(gates[0].flags&16));
  }
  void visuals(Scenery& front,Scenery& back,Scenery& blink)const{
   for(size_t i=0;i<switches.size();i++){const auto& s=switches[i];back.instances[i].sprite=blink.instances[i].sprite=s.on?backGreen:s.sprite;}

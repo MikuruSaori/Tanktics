@@ -33,6 +33,7 @@
 !/docs/TRAINING-PROGRESSION.md
 !/docs/VERSION-CONTROL.md
 !/docs/WATER-RENDERING.md
+!/docs/WORLD-ACTION-AUDIO.md
 !/docs/WORLD-CONTACT-PHYSICS.md
 !/docs/WORLD-RENDERING.md
 !/docs/tested-dependencies.json
@@ -72,6 +73,7 @@
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-training.cjs
+!/native-prototype/prepare-world-audio.cjs
 !/native-prototype/prepare-world.cjs
 !/native-prototype/progress-report.md
 !/native-prototype/run-audio-validation.cjs
@@ -82,6 +84,7 @@
 !/native-prototype/test-contact-terrain.cjs
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-alignment.cjs
+!/native-prototype/test-world-audio.cjs
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-crane.cjs
@@ -96,6 +99,7 @@
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-alignment.h
+!/native-prototype/world-audio.h
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
 !/native-prototype/world-contact-tests.h
@@ -107,6 +111,8 @@
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
+!/native-prototype/world-sound-events.h
+!/native-prototype/world-sound-tests.h
 !/native-prototype/world-training.h
 !/native-prototype/world-water.cjs
 !/native-prototype/world-water.h
