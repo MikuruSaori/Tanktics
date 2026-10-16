@@ -2,7 +2,7 @@
 
 Research completed 2026-10-15 on `research/world-rendering`, continuing the briefing research. User visually tested and accepted the separate first-Training terrain preview on 2026-10-16 with no issues. It is preserved as milestone `v0.3.0`; the earlier menu milestone `v0.2.0` remains intact. The menu executable and gameplay remain unchanged.
 
-Current working update (2026-10-16): `feature/terrain-blending` adds the recovered terrain transition rules and original edge artwork to the first Training preview. Manual acceptance is pending. The base-only material descriptions below record the earlier `v0.3.0` milestone; see [TERRAIN-BLENDING.md](TERRAIN-BLENDING.md) for the new implementation, evidence and checks. Water, objects and the original starting camera remain unfinished.
+Accepted update (2026-10-16): the terrain-blending feature adds recovered terrain transition rules and original edge artwork to the first Training preview. The user tested it successfully; it is preserved on main as milestone `v0.3.1`. The base-only material descriptions below record the earlier `v0.3.0` milestone; see [TERRAIN-BLENDING.md](TERRAIN-BLENDING.md) for the new implementation, evidence and checks. Water, objects and the original starting camera remain unfinished.
 
 ## What the shipped program establishes
 

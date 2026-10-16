@@ -1,6 +1,6 @@
 # Original terrain transition reconstruction
 
-2026-10-16. Working branch: `feature/terrain-blending`; recovery point: accepted `v0.3.0`. User clarified that terrain blending should come before the original starting camera. This change restores the original type of terrain transition using recovered rules and artwork. It is not a newly designed smoothing filter or a user-designated modernization.
+2026-10-16. Implemented on `feature/terrain-blending`, successfully tested and accepted by the user, and promoted to `main` as milestone `v0.3.1`. The preceding `v0.3.0` remains a recovery point. User clarified that terrain blending should come before the original starting camera. This change restores the original type of terrain transition using recovered rules and artwork. It is not a newly designed smoothing filter or a user-designated modernization.
 
 ## Recovered behavior
 
@@ -24,7 +24,7 @@ All game art is still read from the owner's excluded archive at build time. The 
 
 On first Training, all 384 eligible edge operations succeed. Material variant bytes change in 180 quadrants; edge selectors also change where required. Exactly 25,001 raster indices differ from the preceding terrain preview, out of 2,225,808 covered terrain pixels. Heights, slope codes, palette, coverage and write count remain identical. The new index-raster SHA-256 is `1dd481c6f4f291e0288144bef96ff13f62f85a4a9dcebef5e85cf0b331156630`; the disabled-pass hash remains `4124c8c4ef733842e0a0e47ea2485e012a12f1d9ef3e4165f68a9d7a126fda65`. These are reconstruction regression baselines, not hashes of an original-game screenshot.
 
-The implementation includes both orientation policies, but validation is bounded to the first Training scene plus synthetic rule checks. Other missions, live terrain edits, initial scenario RNG state and original-runtime visual parity remain unverified. Original starting camera, water and scene objects remain separate unfinished work. Manual acceptance of this blending update is pending; do not move `v0.3.0` or promote the feature yet.
+The implementation includes both orientation policies, but validation is bounded to the first Training scene plus synthetic rule checks. Other missions, live terrain edits, initial scenario RNG state and original-runtime visual parity remain unverified. Original starting camera, water and scene objects remain separate unfinished work. The user successfully tested this blending update on 2026-10-16. Acceptance and promotion add documentation only; application source remains `8ad66ec`, with no new automated test run or code changes. Milestone `v0.3.0` remains unchanged.
 
 ## Validation
 

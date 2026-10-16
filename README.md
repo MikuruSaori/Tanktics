@@ -1,12 +1,12 @@
 # Tanktics native reconstruction and research
 
-Private development repository for the C++17/SDL3 Windows prototype and the tools used to understand a locally owned copy of Tanktics. Stable milestone: `v0.3.0`, adding a separately launched first Training terrain preview to the accepted Main Menu, Sound Options, Campaign Select, six level-selection layouts and scrolling Credits. Original graphics/audio are extracted locally at build time, and progression locks are preserved. The terrain preview is accepted; water, objects, material-transition blending, briefing and gameplay remain incomplete.
+Private development repository for the C++17/SDL3 Windows prototype and the tools used to understand a locally owned copy of Tanktics. Stable milestone: `v0.3.1`, adding a separately launched first Training terrain preview to the accepted Main Menu, Sound Options, Campaign Select, six level-selection layouts and scrolling Credits. Original graphics/audio are extracted locally at build time, and progression locks are preserved. The terrain preview and original transition blending are accepted; water, objects, original starting camera, briefing and gameplay remain incomplete.
 
 - [Build from source and an owned game copy](docs/BUILD.md)
 - [Current progress and session handoff](docs/PROGRESS.md)
 - [Mission-briefing research](docs/MISSION-BRIEFING.md)
 - [World-rendering findings and separate Training terrain preview](docs/WORLD-RENDERING.md#first-training-terrain-preview)
-- [Terrain transition blending working version](docs/TERRAIN-BLENDING.md)
+- [Accepted terrain transition blending](docs/TERRAIN-BLENDING.md)
 - [Intentional modernizations](docs/MODERNIZATIONS.md)
 - [Move an existing working copy](docs/BUILD.md#relocate-an-existing-working-copy)
 - [Project map](docs/PROJECT-MAP.md)
