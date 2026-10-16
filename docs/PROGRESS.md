@@ -6,14 +6,20 @@ The user has verified this file locally. When asked about progress, direct them 
 
 ## Current state
 
+The working version adds Campaign Select, Training/Stoneage/Medieval/Modern/Future/Time Trial level layouts and scrolling Credits. The user requested original progression locks: fresh state allows Training, Stoneage and Time Trial, with later eras and era levels locked. No progress is awarded by menu selection. Briefing/gameplay and native save/load remain unavailable. Original artwork/text are generated locally.
+
 The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options. Main-menu hover/press/release audio and rare hover variations use original samples. Sound Options uses recovered artwork, slider geometry and formulas; FX gain updates live, returning preserves menu state, and settings persist locally. Captured knob dragging is accepted and preserved in `v0.1.1`: vertical drift and fast pointer motion no longer interrupt either slider. The accepted stable version opens a larger game window without a separate console and writes interactive diagnostics to a local log.
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable and active branch: `main`. The user accepted the larger-window, console-free build after launching it; no feature is awaiting acceptance.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main` at `v0.1.2`; active working branch: `feature/campaign-credits`. Initial user testing found minor button-release and credits-spacing issues; corrections passed automated tests and await revised manual acceptance.
 Known-good milestone: **`v0.1.2`**, covering the tested and user-accepted larger window, GUI-only startup and local file diagnostics. Application source was validated at `93835a4`; the milestone also records user acceptance. Earlier milestones `v0.1.1` at `7088d7d` (slider capture) and `v0.1.0` at `b7950a6` remain intact.
 
 ## Latest application validation
+
+Campaign/Credits working version (2026-10-15): build passed, with 93 new native checks after the user reported sticky-looking icons and uneven credits spacing. Released/nonhovered buttons now cannot retain a stale pressed render, and the scrolling queue maintains fixed 16px line spacing with the temporary font. Verified 487 widget images / 4,930,686 original pixel bytes and 2,393,804 rendered pixels across eight layouts with zero mismatches (credits text/help excluded). All prior menu/audio/Sound Options/archive/graphics/integrity suites and localization passed again. Ten main-menu captures remain byte-identical; Sound Options matches all307,200 pixels. Source original files/backups remain intact.
+
+Music investigation confirmed original CD/Redbook playback (`0x40e3c0`, `_AIL_redbook_play@12`) and era/menu track selection (`0x406840`). No soundtrack tracks or disc image exist in this owned project copy, so authentic music integration is blocked on those assets. Effects and movie audio were not substituted. Evidence and screenshots stay local under `native-prototype/menu-research/` and `campaign-credits-screenshots/`.
 
 Window-launch working version (2026-10-15): GUI-subsystem build and build-script self-test passed. A normal launch logged an actual 1280 x 960 client size while retaining the 640 x 480 logical canvas; PE inspection confirmed Windows GUI subsystem 2. The Sound Options, audio and audio-integrity runners passed again: 34 Sound Options, 28 menu, 6 sound-event, 115 audio, 20 audio-integrity, 15 archive, 20 graphics and 46 menu-asset checks. Ten menu captures matched baselines; Sound Options composition matched all 307,200 pixels. Game and backup integrity checks passed. Interactive diagnostics go to `native-prototype/tanktics.log`; test outputs remain available to automation. The CMake configuration was updated consistently but not built on this host. The user launched the latest build and confirmed it works. No application code changed during acceptance/promotion; automated results are from the preceding implementation run.
 
@@ -40,15 +46,17 @@ These are recorded application results, not a claim that every later documentati
 
 ## Known limitations and safeguards
 
-Gameplay, the 3D engine, campaign and credits screens remain unreconstructed. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
+Gameplay, the 3D engine, briefing and save/load remain unreconstructed. Campaign/Credits layouts are implemented on the working branch, pending revised acceptance. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
 
 Commercial game data and extracted assets must stay excluded from Git. Historical evidence and backups may retain old absolute paths as provenance. Do not rewrite them merely to remove those paths. Do not change gameplay or slider behavior as part of maintenance work. Preserve a verified milestone before expanding scope; use a feature branch for larger changes.
 
 ## Next steps
 
-No new feature is selected. Start the next authorized change on a feature branch from `main`; preserve `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
+Retest the revised Campaign/Credits working build: button release/leave behavior on levels and subscreens, uniform credits scrolling, return navigation and progression locks. Preserve `v0.1.2`, `v0.1.1` and `v0.1.0`; promote the new feature only after user acceptance. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 - Campaign/Credits working version:** restored eight original layouts and navigation with original progression locks as requested. User tested the first build and reported minor depressed-icon/credits-spacing issues; applied narrow corrections and passed93 native tests plus all established regressions. Confirmed CD soundtrack support in original code, but audio tracks are absent locally. Revised manual acceptance pending.
 
 - **2026-10-15 - Window launch accepted:** user confirmed the latest launched build works. Promoted the reviewed window-launch feature to `main` as annotated milestone `v0.1.2`. This promotion only updates acceptance documentation; no application changes or new test-run claims.
 
@@ -69,6 +77,7 @@ No new feature is selected. Start the next authorized change on a feature branch
 
 - [Build, relocation and test commands](BUILD.md)
 - [Project map](PROJECT-MAP.md) and [version-control policy](VERSION-CONTROL.md)
+- [Campaign/Credits findings](../native-prototype/campaign-credits-findings.md)
 - [Main Menu findings](../main-menu-findings.md)
 - [Audio findings](../native-prototype/menu-audio-findings.md)
 - [Sound Options findings](../native-prototype/sound-options-findings.md)

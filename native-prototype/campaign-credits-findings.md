@@ -1,0 +1,47 @@
+# Campaign Select and Credits working version
+
+## Implemented screens
+
+Main Menu now opens original Campaign Select (`28:1`) and Credits (`28:21`). Campaign choices lead to Training (`28:2`), Stoneage (`28:3`), Medieval (`28:4`), Modern (`28:5`), Future (`28:6`) and Time Trial (`28:24`) level layouts. Return controls preserve difficulty and sound settings. Briefing/gameplay and save/load workflows are not reconstructed; selecting those actions reports the limitation without launching or saving a game.
+
+The user requested original progression locks. Fresh native state allows Stoneage, Training and Time Trial; later eras are locked. Only the first Stoneage level is unlocked; Training and Time Trial use their separate completion-mask behavior. Clicking a level does not award progress. Original saves/configuration are neither imported nor modified. Later era layouts are prepared/tested but remain locked until the appropriate progress exists. There is no new unlock cheat or artificial advancement.
+
+## Original code evidence
+
+Static REA/Ghidra analysis used the original executable SHA256 `efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10`. It was not executed. Full raw evidence is local-only under `menu-research/`.
+
+- Campaign setup `0x4129e0` derives era availability through `0x437d50`. Normal/locked image selection is in `0x412b00`/`0x412bf0`. Fresh progression is initialized by `0x437980`.
+- Release handler `0x4140c0` maps IDs10-15 to campaign values; `0x413300` loads screens3/4/5/6/2/24. Level setup `0x4118e0` distinguishes sequential era progression from Training/Time Trial masks. BODY3 is locked artwork; extra grayscale frames represent available, uncompleted levels.
+- Campaign return ID18 (`0x4130e0`) reloads Main Menu. Level-screen return routes reload Campaign Select. Load/save enters separate original workflows outside this update.
+- Credits setup `0x412eb0` clears fifteen line slots, calls `0x411670`, `0x4116b0` and `0x411380`, then starts a 25ms timer. `0x4112d0` scrolls one pixel per two timer ticks, feeds localized lines through ID545, then repeats. `0x411670` initially places IDs352-359 in the latter eight slots. The prototype retains the fifteen-slot queue, string range, nominal 50ms scroll step, repeat and reset-on-entry behavior.
+- Credits return ID302 (`0x413500`) stops the original timer and reloads Main Menu. Display-only widget303 defines the text region `(55,191,284,159)`; widget301 is the ten-frame emblem. Help ID332 remains display-only.
+
+Credits uses the existing temporary 8px SDL debug font, not the original fonts. After user feedback, it uses a fixed 16px line pitch, retaining the source's intentional blank lines and heading breaks. Newly inserted rows are positioned relative to the previous row, preventing overlap. This is a native readability adjustment; exact original typography, initial text positions and special `*0` font effects are not claimed. Original strings are generated locally and excluded from Git.
+
+## Music verification
+
+The original has a CD soundtrack: `0x406840` selects tracks2/3/4/5 for the four eras and tracks1/11 for general menu contexts. Playback `0x40e3c0` calls Miles `_AIL_redbook_play@12`; volume `0x40e390` calls `_AIL_redbook_set_volume@8`. Existing Sound Options research separately established this CD channel.
+
+The owned project copy contains nine loose WAV effects/win/lose clips and movie AVIs, but no soundtrack files, CD tracks or disc image. These effects/movies are not substituted for the OST. Music integration is blocked on obtaining the authentic tracks from the owner's game media; no soundtrack was downloaded or fabricated. Music volume state remains stored, while FX audio remains functional.
+
+## Assets, input and validation
+
+`prepare-campaign-credits.cjs` verifies the archive identity, parses CDAT chunks, validates original coordinates and padded BODY lengths, and skips empty terminators. It regenerates assets for eight screens, the excluded `generated-campaign-credits.h`, and a local structure report. Conflicting existing asset bytes are refused. The build runs this fourth preparation script.
+
+After initial manual feedback, button rendering was narrowly guarded so a released/nonhovered control cannot keep a stale pressed frame. Level controls now show the original pressed frame only while held; normal, locked and uncompleted artwork remain distinct. Existing sliders and main-menu rendering are preserved.
+
+Run from the repository root:
+
+```powershell
+.\native-prototype\bin\tanktics-menu.exe --menus-test | Out-Host
+node native-prototype/validate-campaign-credits.cjs
+node native-prototype/run-audio-validation.cjs
+node native-prototype/validate-sound-options.cjs
+node native-prototype/test-audio-assets.cjs
+```
+
+The new validator runs headless SDL software rendering and saves nine captures: eight layouts and scrolled Credits. Original artwork is compared independently from archive bytes. Credits text/help regions are excluded because their font is temporary. Test modes do not write native settings.
+
+Results after feedback fixes: **93** native Campaign/Credits checks passed; **487** widget images and **4,930,686** source pixel bytes matched; **2,393,804** rendered pixels matched with zero differences. Credits scroll/loop/reentry, fixed line spacing, release/leave restoration, original locks, all return paths and retained settings are covered. Existing **28** menu, **6** sound-event, **34** Sound Options, **115** audio, **20** audio-integrity, **15** archive, **20** graphics and **46** menu-asset checks, plus localization, passed. Ten menu captures remain byte-identical; Sound Options matches307,200 pixels. Original game files and known-good backups passed integrity checks.
+
+The initial manual test found the button/spacing issues above; revised manual acceptance is pending. All images, raw evidence, screenshots, reports, original text, generated headers, binaries, dependencies and runtime state remain local-only. The stable `v0.1.2` milestone is unchanged.

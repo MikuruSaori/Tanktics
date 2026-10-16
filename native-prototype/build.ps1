@@ -9,6 +9,8 @@ node .\prepare-audio.cjs | Out-Null
 if($LASTEXITCODE -ne 0){throw 'Audio preparation failed'}
 node .\prepare-sound-options.cjs
 if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
+node .\prepare-campaign-credits.cjs
+if($LASTEXITCODE -ne 0){throw 'Campaign/Credits preparation failed'}
 New-Item -ItemType Directory -Force -Path .\bin | Out-Null
 & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'main.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-menu.exe'
 if($LASTEXITCODE -ne 0){throw 'Compilation failed'}

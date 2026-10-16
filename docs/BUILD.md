@@ -18,9 +18,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build
   -SDLRoot '.\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32'
 ```
 
-The process-scoped execution-policy argument does not change system policy. The script derives graphics, PCM WAV wrappers, widget metadata and the few required localized strings directly from the owned archive, generates the two excluded headers, compiles the native executable, deploys SDL/C++ runtime DLLs, and runs the menu tests. No previously exported asset, saved localization JSON, REA/Ghidra, Python or running original game is required for this build.
+The process-scoped execution-policy argument does not change system policy. The script derives graphics, PCM WAV wrappers, widget metadata and the few required localized strings directly from the owned archive, generates the excluded headers, compiles the native executable, deploys SDL/C++ runtime DLLs, and runs the menu tests. No previously exported asset, saved localization JSON, REA/Ghidra, Python or running original game is required for this build.
 
-If using CMake instead, first run the three preparation scripts (`prepare-assets.cjs`, `prepare-audio.cjs`, `prepare-sound-options.cjs`), then configure with a suitable SDL3_DIR and C++ toolchain. CMake is optional and was not installed for this project. Keep the executable in `native-prototype/bin/` with its SDL and C++ runtime DLLs so executable-relative asset paths work. The tested/recommended Windows route is build.ps1.
+If using CMake instead, first run the four preparation scripts (`prepare-assets.cjs`, `prepare-audio.cjs`, `prepare-sound-options.cjs`, `prepare-campaign-credits.cjs`), then configure with a suitable SDL3_DIR and C++ toolchain. CMake is optional and was not installed for this project. Keep the executable in `native-prototype/bin/` with its SDL and C++ runtime DLLs so executable-relative asset paths work. The tested/recommended Windows route is build.ps1.
 
 ## Run and test
 
@@ -55,4 +55,6 @@ Regression results: 28 native menu checks, 6 sound-event checks, 16 Sound Option
 
 The established checkout additionally supports `node native-prototype/validate-sound-options.cjs`, `node native-prototype/run-audio-validation.cjs` and `node native-prototype/test-audio-assets.cjs`. These compare with historical local snapshots, captured BMPs, extracted manifests and known-good backups that are deliberately excluded from Git. A fresh checkout can run the three native test modes above; baseline/integrity suites need the corresponding retained local evidence or a separately reviewed new baseline. They must not be described as passing on a fresh clone without those inputs.
 
-Current limits: temporary help font, missing CD soundtrack, unreconstructed additional screens and gameplay. Source copying does not grant permission to distribute the commercial game data. See authored research notes for the evidence behind reconstructed behavior.
+The Campaign/Credits working version also supports `--menus-test | Out-Host` and `node native-prototype/validate-campaign-credits.cjs`. This prepares and validates eight original layouts with original progression locks. Briefing/gameplay and save/load remain unavailable. See `native-prototype/campaign-credits-findings.md`.
+
+Current limits: temporary help/credits font, missing CD soundtrack, unreconstructed additional screens and gameplay. Source copying does not grant permission to distribute the commercial game data. See authored research notes for the evidence behind reconstructed behavior.

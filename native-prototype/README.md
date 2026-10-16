@@ -1,5 +1,7 @@
 # Tanktics native main-menu prototype
 
+Campaign/Credits working version: Main Menu opens Campaign Select and scrolling Credits. Campaign choices preserve original progression locks and lead to the corresponding level-selection layouts. Fresh state allows Training, Stoneage and Time Trial; later eras/levels remain locked. Briefing/gameplay and save/load remain unavailable. Credits uses locally recovered text with a temporary SDL font and fixed line spacing. See `campaign-credits-findings.md`; run `node validate-campaign-credits.cjs` for navigation, source-byte and rendering checks.
+
 Working launch update: the Windows executable opens without a separate console and targets a 1280 x 960 window (reduced to fit smaller displays). The logical canvas remains 640 x 480 with nearest-neighbor scaling. Interactive diagnostics are saved in `tanktics.log` here; native test modes retain piped output. See `../docs/BUILD.md` for commands.
 
 Working-version slider improvement: pressing a Music or FX knob keeps that slider selected until release, focus loss or screen change, even when the pointer moves above/below the knob. Arrow and track formulas remain as recovered. See `../docs/PROGRESS.md` for branch, validation and milestone status.
