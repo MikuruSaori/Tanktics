@@ -31,7 +31,8 @@ int waterWave(const Water& w,int x,int y,int tick){
 }
 std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int tick){
  const int cycle[]={2,3,4,5,6,7,10,11,12,13,14,15};const int band=cycle[tick%12];
- const int u=(p.x&1)*16+band*32+tick%14,v=(p.y&1)*16+(band>=8?32:0);
+ // 0x40a820 normal path: the 14-step counter is used only for rotated UVs.
+ const int u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
  const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;
  const int dx[]={0,1,1,0},dy[]={0,0,1,1},px[]={0,24,0,-24},py[]={-12,0,12,0},tu[]={u,u+15,u+15,u},tv[]={v,v,v+15,v+15};
  std::array<WaterVertex,4> out{};

@@ -63,7 +63,8 @@ function encodeWater(w,t,texture,profiles){
  return {bytes:Buffer.concat([header,focus,records,waves,texture]),polygons,focus:Array.from({length:w.regions.length},(_,i)=>[focus.readUInt32LE(i*8),focus.readUInt32LE(i*8+4)])};
 }
 function vertices(p,dimension,profiles,tick){
- const band=[2,3,4,5,6,7,10,11,12,13,14,15][tick%12],u=(p.x&1)*16+band*32+tick%14,v=(p.y&1)*16+(band>=8?32:0);
+ // The separate 14-step rotation counter is absent from this ordinary UV path.
+ const band=[2,3,4,5,6,7,10,11,12,13,14,15][tick%12],u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
  const a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/21)):11],nx=a[4],ny=a[5];
  const sine=degrees=>Math.sin((Math.trunc(degrees*4096/360)&4095)*2*Math.PI/4096);
  const wave=(x,y)=>(Math.trunc(sine(a[0]+a[2]*tick+(nx-1-x%nx)*Math.trunc(360/ny))*a[6])+Math.trunc(sine(a[1]+a[3]*tick+(ny-1-y%ny)*Math.trunc(360/nx))*a[7]))>>1;

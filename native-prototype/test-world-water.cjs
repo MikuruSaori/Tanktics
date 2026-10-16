@@ -18,9 +18,16 @@ check(()=>assert.equal(polygons.length,b.readUInt32LE(w.start+16),'Independent s
 check(()=>assert.deepEqual(w.regions.map((r,i)=>polygons.filter(p=>p.region===i).length),[48,60,167]));
 check(()=>assert.deepEqual(polygons.reduce((a,p)=>(a[p.shape]=(a[p.shape]||0)+1,a),{}),{1:39,2:36,3:4,4:5,5:191}));
 check(()=>assert(profiles.length===12&&profiles[11][6]===5&&profiles[7][6]===3.5));
+// Exhaust the combined 12-band/14-counter cycle, including both tile parities.
+// Ordinary Training water must never sample the atlas's unused black corner.
+check(()=>{for(let tick=0;tick<168;tick++)for(let x=0;x<2;x++)for(let y=0;y<2;y++){
+ const v=vertices({x,y,height:5,shape:5,pins:0},t.outer,profiles,tick),u0=Math.min(...v.map(p=>p.u)),u1=Math.max(...v.map(p=>p.u)),v0=Math.min(...v.map(p=>p.v)),v1=Math.max(...v.map(p=>p.v));
+ for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++)assert.notEqual(texture[(v&63)*256+(u&255)],0,`Unused water texel at tick ${tick}, parity ${x},${y}, UV ${u},${v}`);
+}});
+check(()=>{const p=polygons.find(p=>p.shape===5);assert.deepEqual(vertices(p,t.outer,profiles,200).map(({u,v})=>[u,v]),vertices(p,t.outer,profiles,212).map(({u,v})=>[u,v]),'Normal UVs repeat after the twelve bands, independent of rotation counter');});
 for(const p of polygons)for(let tick=0;tick<168;tick+=7){const v=vertices(p,t.outer,profiles,tick),base=vertices(p,t.outer,profiles,200);for(let i=0;i<4;i++)if(p.pins&(16<<i))assert.equal(v[i].y,base[i].y,'Shoreline must not wave away from bank');}checks++;
 const world=require('./prepare-world.cjs').prepare({quiet:true,write:false}),cp=require('child_process'),dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});let rendered=0,waterPixels=0;
-for(let region=0;region<3;region++)for(const tick of [0,7,200]){
+for(let region=0;region<3;region++)for(const tick of [0,7,11,23,35,200]){
  const focus=world.waterAsset.focus[region],camera=[Math.max(0,Math.min(world.report.width-640,focus[0]-320)),Math.max(0,Math.min(world.report.height-480,focus[1]-240))];
  const r=renderWater({pixels:world.pixels,width:world.report.width,camera,polygons,dimension:t.outer,profiles,texture,tick}),file=path.join(dir,`water-${region}-${tick}.bmp`);
  const run=cp.spawnSync(path.join(__dirname,'bin/tanktics-world.exe'),['--capture-water',file,String(region),String(tick)],{encoding:'utf8',timeout:30000,windowsHide:true});check(()=>assert.equal(run.status,0,run.stderr||run.error?.message));
@@ -30,4 +37,4 @@ for(let region=0;region<3;region++)for(const tick of [0,7,200]){
  check(()=>assert(!r.view.some((v,i)=>r.changed[i]&&v===0),'Original Training water samples contain no black holes'));
 }
 fs.writeFileSync(path.join(dir,'water-validation.json'),JSON.stringify({checks,renderedPixels:rendered,waterPixels,mismatches:0,originalRuntimeComparison:false},null,2)+'\n');
-console.log(`${checks} water checks passed; ${rendered} SDL pixels matched across nine water captures`);
+console.log(`${checks} water checks passed; ${rendered} SDL pixels matched across eighteen water captures`);
