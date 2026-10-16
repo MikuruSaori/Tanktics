@@ -1,6 +1,6 @@
 # First Training tank activation and driving
 
-2026-10-16. Working branch: `feature/tank-movement`. Accepted moving-part pickup is preserved by annotated `checkpoint/moving-part-pickup` (application `03f2352`, acceptance record `c818584`); `main`/`v0.3.9` remain recovery points. This driving slice awaits user comparison.
+2026-10-16. Working branch: `feature/tank-movement`. Accepted moving-part pickup is preserved by annotated `checkpoint/moving-part-pickup` (application `03f2352`, acceptance record `c818584`); `main`/`v0.3.9` remain recovery points. The user accepted the implemented driving features on2026-10-16; checkpoint/tank-movement preserves applicationc0ab36d/acceptance recordab52276.
 
 Run from the project root:
 
@@ -51,3 +51,5 @@ node native-prototype/prepare-world-drive.cjs --self-test
 ```
 
 `--capture-drive FILE.bmp STAGE` records activation0, travel1 and arrival2 with the original first-switch route. Source-derived visual checks and native tests validate this reconstruction, not original runtime equivalence. Current run results are recorded in [PROGRESS.md](PROGRESS.md).
+
+Tank audio follow-up: original ready, selection, terrain-order and radar-removal responses plus continuous movement engines are added on feature/tank-audio. This supersedes the earlier audio exclusions for those implemented actions; combat/other audio remains unfinished. See [tank sounds](TANK-AUDIO.md).

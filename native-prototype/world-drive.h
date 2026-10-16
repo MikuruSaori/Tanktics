@@ -11,7 +11,7 @@ DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-asse
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool active=false;};
 struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0;int blocked=0;std::vector<int> members;};
 struct TankDrive {
- ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::array<DriveOrder,7> orders{};int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
+ std::function<void(int,int)> response;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::array<DriveOrder,7> orders{};int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)){}
  DriveStats stats(int group)const{
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
@@ -22,7 +22,7 @@ struct TankDrive {
  }
  void reset(){orders={};selected=-1;physics.driven={};physics.driveVelocity={};status="Assemble tracks, engine and radar to activate a tank";}
  bool controls()const{return !crane.tutorial||crane.training.control;}
- bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}selected=g;status="Tank selected - left-click terrain to move";return true;}
+ bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}const bool changed=selected!=g;selected=g;if(changed&&response)response(g,0);status="Tank selected - left-click terrain to move";return true;}
  double maxSpeed(int group,double x,double z)const{
   const auto s=stats(group);if(!s.active)return 0;const auto& t=data.tracks.at(c.pieces[s.tracks].variant);int material=physics.world.material(x,z);if(material<0||material>=5)return 0;
   // 4b23c0 at full throttle; 4b2570/25d0 count weapon and engine load.
@@ -58,7 +58,7 @@ struct TankDrive {
   }
   o.route=std::move(route);o.next=0;o.x=x;o.z=z;o.blocked=0;o.members=c.stacks[group];return true;
  }
- bool destination(double x,double z){if(!enabled||!controls()||selected<0||!stats(selected).active)return false;if(!plan(selected,x,z)){status="Destination blocked or no land route - previous order retained";return false;}status="Moving to destination";return true;}
+ bool destination(double x,double z){if(!enabled||!controls()||selected<0||!stats(selected).active)return false;if(!plan(selected,x,z)){status="Destination blocked or no land route - previous order retained";return false;}if(response)response(selected,3);status="Moving to destination";return true;}
  bool terrain(double px,double py,double& x,double& z)const{
   if(!std::isfinite(px)||!std::isfinite(py))return false;const double scale=6*7.9289566e-05*65536,difference=(px-((c.dimension-1)*24+48))/24;double best=1e20;
   // Intersect the screen ray with the retained terrain, checking reprojection.

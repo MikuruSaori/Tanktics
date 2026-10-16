@@ -26,6 +26,7 @@
 !/docs/STARTING-CAMERA.md
 !/docs/STATIC-SCENE-MODELS.md
 !/docs/SWITCH-GATE-INTERACTION.md
+!/docs/TANK-AUDIO.md
 !/docs/TANK-COMPONENTS.md
 !/docs/TANK-MOVEMENT.md
 !/docs/TERRAIN-ALIGNMENT.md
@@ -118,6 +119,8 @@
 !/native-prototype/world-scenery.h
 !/native-prototype/world-sound-events.h
 !/native-prototype/world-sound-tests.h
+!/native-prototype/world-tank-audio-tests.h
+!/native-prototype/world-tank-audio.h
 !/native-prototype/world-training.h
 !/native-prototype/world-water.cjs
 !/native-prototype/world-water.h

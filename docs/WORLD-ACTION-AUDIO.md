@@ -49,3 +49,7 @@ Start-Process native-prototype/bin/tanktics-world.exe -ArgumentList '--alignment
 The full build passes all existing native checks plus33 sound-event checks. Audio validation passes754 asset checks and601 native audio checks, including byte-identical PCM roundtrips, malformed caches, FX mute/gain, real WASAPI submission/drain for six representative action samples, bounded overlap/distance priority, queue reset, missing files and unavailable devices. Crane17 render checks/1,248,000 pixels plus42 legacy SDL inputs, physical SDL42 at three sizes and Training4058 cache/replay checks/4055 updates pass. Exact output waveform/speaker equivalence is not asserted. Further regression results are recorded in PROGRESS.md.
 
 Listen for a magnet sound on grab and release, a short assembly sound on valid stacking, material-dependent landing sounds, and a splash on water entry. Gate/switch demonstration remains available with P and complete-tank movement. There should be no repeated switch sound while occupied or constant impact chatter from resting parts. Capture itself is separately silent in the recovered executable.
+
+## Tank sound follow-up (2026-10-16)
+
+The accepted action sounds remain in place. Feature/tank-audio adds a separate response channel and eight persistent streams for the implemented tank behavior, superseding the earlier powered-tank audio exclusion. See [tank sounds](TANK-AUDIO.md) for original mappings, retained engine rules, force estimation and new validation. Combat and tutorial narration remain unimplemented.
