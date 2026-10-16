@@ -1,5 +1,7 @@
 # Tanktics native main-menu prototype
 
+The separate terrain/water/scenery viewer is accepted as **v0.3.4** after the user's original-game comparison and grove inspection. Application source is `e405f08`; previous milestone tags are preserved. Pending-acceptance wording in the older working-build description below is superseded. No new application changes or automated tests during acceptance.
+
 The separate world viewer's current research build includes first Training terrain, water and 200 scenery instances. From the repository root, build with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File native-prototype/build-world.ps1` and run `native-prototype/bin/tanktics-world.exe`. B cycles scenery views, N water views, Home restores accepted framing, WASD/arrows pan and Esc closes. Run `node native-prototype/test-world-scenery.cjs` for focused checks. Scene integration awaits user acceptance; see [scenery evidence and limitations](../docs/STATIC-SCENE-MODELS.md). The accepted menu is unchanged.
 
 Campaign/Credits accepted milestone `v0.2.0`: Main Menu opens Campaign Select and scrolling Credits. Campaign choices preserve original progression locks and lead to the corresponding level-selection layouts. Fresh state allows Training, Stoneage and Time Trial; later eras/levels remain locked. Briefing/gameplay and save/load remain unavailable. Credits uses locally recovered text with a temporary SDL font and fixed line spacing. See `campaign-credits-findings.md`; run `node validate-campaign-credits.cjs` for navigation, source-byte and rendering checks.

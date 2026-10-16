@@ -12,10 +12,12 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.3.3`, including accepted first Training water, camera setup and terrain transition blending and adding the separately launched first Training terrain preview. The user visually tested that terrain-only preview with no issues and explicitly noted the absence of water/objects. The user successfully tested and accepted terrain blending on 2026-10-16. Active branch: `research/static-scene-models`; the user accepted the corrected water preview. The scenery working version is awaiting visual acceptance. Earlier milestones, including `v0.3.2`, remain preserved. Mission briefing remains unimplemented. The accepted menu application is unchanged.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable and active branch: `main`, milestone `v0.3.4`, including accepted first Training terrain/blending, setup camera, water and 200 grid-scenery instances. On 2026-10-16 the user compared scenery with the original game, inspected the lower-right grove and confirmed accuracy. The apparent missing-tree discrepancy is resolved for that area; the grove was already present below startup. No feature is awaiting acceptance. Earlier milestones, including `v0.3.3`, remain preserved. Mission briefing, dynamic entities/other mesh objects and gameplay remain unimplemented. The accepted menu application is unchanged.
 Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selection layouts, scrolling Credits and original progression locks. The accepted application source is `d472ec6`; promotion adds acceptance documentation only. Prior milestones `v0.1.2`, `v0.1.1` and `v0.1.0` remain intact.
 
 ## Latest research
+
+Scenery accepted (2026-10-16): after original-game comparison and direct grove inspection, the user confirmed accuracy. Promoted reviewed application source `e405f08` as `v0.3.4` on main, retaining research/static-scene-models and all prior milestone tags. This acceptance changes documentation only: no application changes, rebuilds or new automated regression runs. The latest map audit accounts for all 200 serialized scenery records, including the existing 31-tree lower-right grove; it was outside startup and absent from B's representative views, not omitted from the cache. Exact original x87/depth-tie behavior remains unverified; visual acceptance does not establish original-runtime pixel equivalence. Dynamic entities/other meshes and briefing/gameplay remain next. The entries below retain the preceding investigation and test results; their pending-acceptance/missing-tree status is superseded by this acceptance.
 
 The rebuilt viewer was successfully opened directly at the candidate grove, camera `(1560,1000)`, for the user's comparison. Home still returns to the accepted startup framing.
 
@@ -92,13 +94,13 @@ These are recorded application results, not a claim that every later documentati
 
 ## Known limitations and safeguards
 
-Gameplay, live scene simulation, briefing and save/load remain unreconstructed. The separate viewer now renders ground, first Training water and a scenery working version awaiting user acceptance. Dynamic entities/other meshes remain absent; exact original scene rounding/order and runtime visual comparison remain open. Campaign/Credits layouts are accepted in `v0.2.0`. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
+Gameplay, live scene simulation, briefing and save/load remain unreconstructed. The separate viewer renders accepted first Training ground, water and scenery in `v0.3.4`. Dynamic entities/other meshes remain absent; exact original scene rounding/order and a pixel-level original-runtime comparison remain open. Campaign/Credits layouts are accepted in `v0.2.0`. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
 
 Commercial game data and extracted assets must stay excluded from Git. Historical evidence and backups may retain old absolute paths as provenance. Do not rewrite them merely to remove those paths. Do not change gameplay or slider behavior as part of maintenance work. Preserve a verified milestone before expanding scope; use a feature branch for larger changes.
 
 ## Next steps
 
-Visually verify the scenery working version's placement, size and overlap, then preserve acceptance before widening to dynamic entities/other mesh objects. Keep the read-only viewer separate from the accepted menu until integration is appropriate. Exact original-runtime comparison remains needed. This environment work is the prerequisite for the in-world briefing below.
+Continue from accepted `v0.3.4` on a new feature branch when widening to dynamic entities/other mesh objects, followed by the in-world briefing. Keep the read-only viewer separate from the accepted menu until integration is appropriate. Exact original-runtime pixel comparison remains needed; scenery placement has user visual verification against the original game.
 
 Continue the original mission-briefing investigation in the 3D scenario path: identify camera-input suppression, scripted objective views, overlay-message sequencing, and return of camera control. Distinguish campaign briefings from Training instructions and verify pause/skip/restart rules. Use the recovered scenario/text mapping as the starting point; do not build a separate front-end briefing screen. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
@@ -177,3 +179,7 @@ Integrated 200 Training scenery instances with original sprite dimensions, cell-
 ### 2026-10-16 - Original-game scenery feedback and map-wide audit
 
 Recorded the user-reported missing-tree discrepancy as unresolved. Native full-map audit accounts for all 200 existing records and shows a candidate 31-tree lower-right grove; added camera inspection controls and excluded comparison images. Awaiting same-area verification; no placement or asset changes.
+
+### 2026-10-16 - Scenery accepted as v0.3.4
+
+User confirmed accuracy against the original after lower-right grove inspection. Accepted application source e405f08; promotion changes documentation only, without new automated tests. Preserve main/v0.3.4 and prior tags; dynamic entities, other mesh objects and briefing remain unfinished.

@@ -1,5 +1,7 @@
 # Static scene objects and models
 
+Accepted 2026-10-16 as **v0.3.4**: the user compared against the original game, inspected the lower-right grove and confirmed accuracy. The apparent missing-tree report is resolved for that area: those trees were already present below startup, while B visited a different representative instance. Accepted application source is `e405f08`; promotion changes documentation only, with no new code, rebuild or automated regression runs. All 200 first Training grid-scenery instances are retained. Main and the annotated milestone preserve the accepted build; prior tags remain unchanged. Dynamic entities/other meshes and exact original runtime rounding/depth-tie behavior remain unfinished. This visual acceptance is not a pixel-level original-game comparison. The sections below retain historical research and validation; their unresolved-comparison/pending-acceptance statements are superseded by this paragraph.
+
 ## Location audit after original-game feedback
 
 2026-10-16: the user compared with the original game and reported generally correct trees but an apparently missing block of regular trees toward the lower right. This is an unresolved original-runtime comparison, not acceptance of scenery completeness. The earlier intuition-based feedback only supported natural-looking ground anchoring.
