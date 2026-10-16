@@ -4,11 +4,13 @@ Research baseline: accepted `v0.2.0`. Branch: `research/mission-briefing`. This 
 
 ## Result
 
-**A working standalone mission-briefing menu has not been established in the supplied game build.** The archive contains briefing-related labels, but its apparent briefing slot (`28:7`, following the campaign screens) is only two bytes, CRLF. No widgets81-90 occur in any of the 25 front-end resource slots. The original action-table initializer does not register Continue Brief, Restart Brief, Start Scenario or Exit Brief handlers.
+**Briefing is an in-world sequence, according to the user's direct gameplay observation:** the game loads the 3D environment, overlays text, temporarily takes camera control from the player, and shows key objectives. This is original behavior to reconstruct, not a requested modernization. Camera/input ownership, scripted tour cues and the condition that returns control still need independent code/runtime verification.
+
+The initial investigation incorrectly focused on a separate front-end briefing menu. The archive contains briefing-related labels, but its apparent briefing slot (`28:7`, following the campaign screens) is only two bytes, CRLF. No widgets81-90 occur in any of the 25 front-end resource slots. The original action-table initializer does not register Continue Brief, Restart Brief, Start Scenario or Exit Brief handlers.
 
 The confirmed path from level selection instead validates progression, sets the selected scenario and enters scenario setup. During that setup, the original loads a per-mission text table. All40 such tables are present and parse successfully, containing601 strings total. First Training uses `33:24` and contains66 strings. These are instructional/objective text, including instructions conditional on gameplay actions; treating the whole table as one pre-mission briefing would not establish original timing or behavior.
 
-This narrows the next faithful reconstruction target to **first Training scenario setup and the mission-message system**. A new standalone briefing screen could be an intentional modernization, but should not be presented as a recovered original screen without additional evidence.
+The faithful reconstruction target is **scenario setup plus the in-world briefing sequence**: scripted camera control, objective presentation, text overlay, sequencing, and return of camera control to the player. First Training remains a useful bounded entry point, but its instructional messages should not automatically be treated as identical to every campaign briefing.
 
 ## Confirmed observations and evidence
 
@@ -30,7 +32,7 @@ Static provider: REA/Ghidra12.1.4. The original executable was not launched.
 | English loader selects archive group33 (0x21); other language switches use groups31/32/34, absent from this particular archive | `0x4320b0`, `ev_f1c528d76d6a30e48fa67d1fe071eb17d9a1f1bd17ae68933badc1a16aa991a7`; archive inventory |
 | Action table initialization clears1000 entries and installs no handlers for IDs86-89; corresponding initial data slots are zero | `0x412850` instructions, `ev_fd0406b1f3e322b69e2eb3c9ea2d05055558a4c5a3e17e90d142670129ccc0f3`; read0x637450, `ev_3aacb7e7ef8df191c3dbcd1ed5b2b3da4af7de6b3087c6cbf06cd98900636bff` |
 
-The interpretation that a dedicated briefing menu was removed or left unfinished is **an inference**, supported by the placeholder, leftover labels and observed control flow. This is not proof about other releases, nor proof that an unknown dynamic path cannot exist. No original runtime comparison was performed. String-search absence and empty cross-reference results alone are not treated as proof.
+The earlier removed/unfinished-briefing interpretation is withdrawn: the placeholder and inactive front-end labels describe unused menu material, not the absence of an in-world briefing. The user supplied the gameplay observation after the static investigation. It has not yet been independently verified in the original runtime; the static code and archive findings above remain valid.
 
 ## Campaign-to-text mapping
 
@@ -60,6 +62,6 @@ Validation: **60 research checks passed**, covering all40 message tables byte fo
 
 ## Implementation boundary and remaining questions
 
-The next faithful step is to trace which Training triggers request each message and how the original displays and advances those messages. Text-table order by itself does not identify triggers, pauses, wrapping, font, sound cues, or camera behavior. Scenario setup also depends on actual level/object state; it should not be replaced with an invented Start button and called faithful.
+The next faithful step is to trace scenario-start triggers and camera ownership together: how player camera input is disabled, how scripted views visit objectives, which cues display/advance overlay text, and how camera control is restored. Also determine whether simulation pauses, whether skipping/restarting is supported, and how Training differs from campaign briefings. Text-table order by itself does not establish these behaviors. Scenario setup also depends on actual level/object state; it should not be replaced with an invented Start button and called faithful.
 
-A future implementation should test first Training's message/objective progression against original runtime observations, maintain the user's original progression locks, and leave the accepted slider modernization intact. A separate pre-mission briefing UI would require an explicit design decision and an entry in [the modernization record](MODERNIZATIONS.md).
+A future implementation should test the in-world camera/text sequence against original runtime observations, maintain the user's original progression locks, and leave the accepted slider modernization intact. A separate pre-mission briefing UI would require an explicit design decision and an entry in [the modernization record](MODERNIZATIONS.md).
