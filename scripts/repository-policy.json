@@ -80,6 +80,9 @@
     "test_extract_tankdata.py",
     "test_graphics.cjs",
     "test_localization.cjs",
-    "test_main_menu_assets.cjs"
+    "test_main_menu_assets.cjs",
+    "docs/STATIC-SCENE-MODELS.md",
+    "scripts/inspect-scene-models.cjs",
+    "scripts/test-scene-models.cjs"
   ]
 }
