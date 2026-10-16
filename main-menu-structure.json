@@ -1,0 +1,747 @@
+{
+  "coordinate_space": {
+    "width": 640,
+    "height": 480
+  },
+  "source_resource": "28:0",
+  "palette": "25:0",
+  "initial_draw_order": [
+    6,
+    332,
+    5,
+    4,
+    3,
+    2,
+    0
+  ],
+  "hit_test_order": [
+    6,
+    332,
+    5,
+    4,
+    3,
+    2,
+    0
+  ],
+  "widgets": [
+    {
+      "resource": "28:0",
+      "file_ordinal": 0,
+      "chunk_relative_offset": 307244,
+      "chunk_archive_offset": 11220696,
+      "data_words_be": [
+        0,
+        0,
+        47,
+        133,
+        206,
+        93,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 0,
+      "id": 0,
+      "x": 47,
+      "y": 133,
+      "width": 206,
+      "height": 93,
+      "hitbox_inclusive": {
+        "left": 47,
+        "top": 133,
+        "right": 253,
+        "bottom": 226
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 307288,
+          "archive_offset": 11220740,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "098fc6245f8469357072b45b6c69e7fd0b70dee4b47fd296bcdf7c694b4b5d34",
+          "filename": "widget_0_body_0.png",
+          "rgb_sha256": "f157c526b8b5dcb33de4333bfb5739aa5294cd0201c473e6c4180b93b966c7c5",
+          "role": "normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 326456,
+          "archive_offset": 11239908,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "857af575379f20c0de25db37caed62efd005962f34dc200a9f01f249071f7f34",
+          "filename": "widget_0_body_1.png",
+          "rgb_sha256": "8e5d516a24d053951d8f493110117895c124a8522343bafd0e2abd4e23a3c797",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 345624,
+          "archive_offset": 11259076,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "d8a5f60216cc86b7ea8e745593a5618ea6b81a18ff770192fcc7750a8ed795b1",
+          "filename": "widget_0_body_2.png",
+          "rgb_sha256": "332a3681619affb59100965dbedaf71e2974e8507448951402c966ce7215ef53",
+          "role": "pressed"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 364792,
+          "archive_offset": 11278244,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Campaign Menu",
+      "action": {
+        "callback": "0x4129b0",
+        "screen": 1,
+        "resource": "28:1"
+      }
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 1,
+      "chunk_relative_offset": 364792,
+      "chunk_archive_offset": 11278244,
+      "data_words_be": [
+        0,
+        2,
+        389,
+        235,
+        206,
+        93,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 0,
+      "id": 2,
+      "x": 389,
+      "y": 235,
+      "width": 206,
+      "height": 93,
+      "hitbox_inclusive": {
+        "left": 389,
+        "top": 235,
+        "right": 595,
+        "bottom": 328
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 364836,
+          "archive_offset": 11278288,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "17826bf56d625f635e53d12fcd9755577a1e1406781dbaf77e3a1217af80a21e",
+          "filename": "widget_2_body_0.png",
+          "rgb_sha256": "7ee0ec78f25624aaa58eed37d300b852813952f0df3aaad00853b0c57ec3385d",
+          "role": "normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 384004,
+          "archive_offset": 11297456,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "857af575379f20c0de25db37caed62efd005962f34dc200a9f01f249071f7f34",
+          "filename": "widget_2_body_1.png",
+          "rgb_sha256": "8e5d516a24d053951d8f493110117895c124a8522343bafd0e2abd4e23a3c797",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 403172,
+          "archive_offset": 11316624,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "c63a2ef7d4ef324f4b0d97df46abcc43dc376169a992a2aefea08259392cb998",
+          "filename": "widget_2_body_2.png",
+          "rgb_sha256": "ef59ad606d67cbf6f082d907fd502f19c0dd1b9003704bfcfa29cd638a13f401",
+          "role": "pressed"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 422340,
+          "archive_offset": 11335792,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Sound Options Menu",
+      "action": {
+        "callback": "0x412ce0",
+        "screen": 11,
+        "resource": "28:11"
+      }
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 2,
+      "chunk_relative_offset": 422340,
+      "chunk_archive_offset": 11335792,
+      "data_words_be": [
+        1,
+        3,
+        389,
+        133,
+        206,
+        93,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 1,
+      "id": 3,
+      "x": 389,
+      "y": 133,
+      "width": 206,
+      "height": 93,
+      "hitbox_inclusive": {
+        "left": 389,
+        "top": 133,
+        "right": 595,
+        "bottom": 226
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 422384,
+          "archive_offset": 11335836,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "025f49676b81dacd09f27f8cf2e72a7123a9f4fc05122553f027b70b7ee8ba07",
+          "filename": "widget_3_body_0.png",
+          "rgb_sha256": "d8ca6c4e18f5ab8788011a6a4959fa3c407c602655e517a1dbe5d6a20d10812e",
+          "role": "standard normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 441552,
+          "archive_offset": 11355004,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "857af575379f20c0de25db37caed62efd005962f34dc200a9f01f249071f7f34",
+          "filename": "widget_3_body_1.png",
+          "rgb_sha256": "8e5d516a24d053951d8f493110117895c124a8522343bafd0e2abd4e23a3c797",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 460720,
+          "archive_offset": 11374172,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "ad3ef6eb74a1949b75c9903268b36be3ae410ef38de89199bca2952fc1359bb0",
+          "filename": "widget_3_body_2.png",
+          "rgb_sha256": "38fbefb7f7955cd0b62682b3518b11bbdffd52489b46b8eaee3b8b14793f7634",
+          "role": "tough normal"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 479888,
+          "archive_offset": 11393340,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "3e070a3daf474971d0422acbabdced71439eb7fa6ea416f9e2001c16025cc04d",
+          "filename": "widget_3_body_3.png",
+          "rgb_sha256": "c910e79f7735083f4b7acab7b2e2bad0adcce0754a724081804e3f8037d46646",
+          "role": "pressed from standard"
+        },
+        {
+          "body_index": 4,
+          "relative_offset": 499056,
+          "archive_offset": 11412508,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "d51c827f83bc16a22fb80da827e64e5c167f692970086463616f2f502e7fdc1e",
+          "filename": "widget_3_body_4.png",
+          "rgb_sha256": "6d4d9524f410929c4c9f656dd8b577dee11c090593b57cee8733c4daf3670442",
+          "role": "pressed from tough"
+        },
+        {
+          "body_index": 5,
+          "relative_offset": 518224,
+          "archive_offset": 11431676,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Standard/Tough Game toggle",
+      "action": {
+        "callback": "0x412840 -> 0x437910",
+        "flag": "0x664040"
+      }
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 3,
+      "chunk_relative_offset": 518224,
+      "chunk_archive_offset": 11431676,
+      "data_words_be": [
+        0,
+        4,
+        47,
+        235,
+        206,
+        93,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 0,
+      "id": 4,
+      "x": 47,
+      "y": 235,
+      "width": 206,
+      "height": 93,
+      "hitbox_inclusive": {
+        "left": 47,
+        "top": 235,
+        "right": 253,
+        "bottom": 328
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 518268,
+          "archive_offset": 11431720,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "818e9a5f7ffc6bd1463e0bfb07ea7d425eff9be37d0ac5951c7da31b7f9ee199",
+          "filename": "widget_4_body_0.png",
+          "rgb_sha256": "edfb8af6375fc5cba6d07f5b5bdcc15aa1ea64613bd01398203afd2cec204514",
+          "role": "normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 537436,
+          "archive_offset": 11450888,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "857af575379f20c0de25db37caed62efd005962f34dc200a9f01f249071f7f34",
+          "filename": "widget_4_body_1.png",
+          "rgb_sha256": "8e5d516a24d053951d8f493110117895c124a8522343bafd0e2abd4e23a3c797",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 556604,
+          "archive_offset": 11470056,
+          "stored_bytes": 19160,
+          "pixel_bytes": 19158,
+          "padding_bytes": 2,
+          "sha256": "1cb711e6b85b8713c5da44a5b9a5f9c0cb2bf02163b43385f1f6691ac5f68dfa",
+          "filename": "widget_4_body_2.png",
+          "rgb_sha256": "b2ed2d022750da56630fdb881109c25840f76395f94ad56aa1b69e45773f4f95",
+          "role": "pressed"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 575772,
+          "archive_offset": 11489224,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Credits",
+      "action": {
+        "callback": "0x412e90",
+        "screen": 21,
+        "resource": "28:21"
+      }
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 4,
+      "chunk_relative_offset": 575772,
+      "chunk_archive_offset": 11489224,
+      "data_words_be": [
+        0,
+        5,
+        244,
+        330,
+        154,
+        82,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 0,
+      "id": 5,
+      "x": 244,
+      "y": 330,
+      "width": 154,
+      "height": 82,
+      "hitbox_inclusive": {
+        "left": 244,
+        "top": 330,
+        "right": 398,
+        "bottom": 412
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 575816,
+          "archive_offset": 11489268,
+          "stored_bytes": 12628,
+          "pixel_bytes": 12628,
+          "padding_bytes": 0,
+          "sha256": "f23a85e81b489d859ca8f3a0cf4a981e78e327fc0a92331d6809fba942f852c1",
+          "filename": "widget_5_body_0.png",
+          "rgb_sha256": "7e685ba166b1be9dd6ffdf309d8d91f1a45f5aa881cc7bd11bc2a766296eb5c1",
+          "role": "normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 588452,
+          "archive_offset": 11501904,
+          "stored_bytes": 12628,
+          "pixel_bytes": 12628,
+          "padding_bytes": 0,
+          "sha256": "33ca1ec3832ec82305723f4511709148509aa144c5c5817c9c6e7855a01c4a60",
+          "filename": "widget_5_body_1.png",
+          "rgb_sha256": "3eed4fd333ed4e4f520fa468db02ed41dc42e01f5092408e3a94e2e42d628075",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 601088,
+          "archive_offset": 11514540,
+          "stored_bytes": 12628,
+          "pixel_bytes": 12628,
+          "padding_bytes": 0,
+          "sha256": "8688d05c57e40f1937eb7a9f6f72860fc90e6077548491902ef48e1cd811c825",
+          "filename": "widget_5_body_2.png",
+          "rgb_sha256": "7090a21751626bab89c1a6d103a17e003c72c03e348e9e970dc6812ba719ad81",
+          "role": "pressed"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 613724,
+          "archive_offset": 11527176,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Exit Game",
+      "action": {
+        "callback": "0x411750",
+        "confirmation_string_id": 346
+      }
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 5,
+      "chunk_relative_offset": 613724,
+      "chunk_archive_offset": 11527176,
+      "data_words_be": [
+        0,
+        332,
+        90,
+        424,
+        466,
+        40,
+        8,
+        0,
+        0,
+        0
+      ],
+      "type": 0,
+      "id": 332,
+      "x": 90,
+      "y": 424,
+      "width": 466,
+      "height": 40,
+      "hitbox_inclusive": {
+        "left": 90,
+        "top": 424,
+        "right": 556,
+        "bottom": 464
+      },
+      "animation_count_field": 8,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 613768,
+          "archive_offset": 11527220,
+          "stored_bytes": 18640,
+          "pixel_bytes": 18640,
+          "padding_bytes": 0,
+          "sha256": "ab5054c6e22973e25e3dfae2b1a74800805a5422307b2c6b4ffcbc48d89e7fa0",
+          "filename": "widget_332_body_0.png",
+          "rgb_sha256": "9c282086dc6f4a50ba4775da75c6087fe66b138f23cddfe9e5b213ffc3cf857f",
+          "role": "normal"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 632416,
+          "archive_offset": 11545868,
+          "stored_bytes": 18640,
+          "pixel_bytes": 18640,
+          "padding_bytes": 0,
+          "sha256": "ab5054c6e22973e25e3dfae2b1a74800805a5422307b2c6b4ffcbc48d89e7fa0",
+          "filename": "widget_332_body_1.png",
+          "rgb_sha256": "9c282086dc6f4a50ba4775da75c6087fe66b138f23cddfe9e5b213ffc3cf857f",
+          "role": "nonzero overlay hover mask"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 651064,
+          "archive_offset": 11564516,
+          "stored_bytes": 18640,
+          "pixel_bytes": 18640,
+          "padding_bytes": 0,
+          "sha256": "ab5054c6e22973e25e3dfae2b1a74800805a5422307b2c6b4ffcbc48d89e7fa0",
+          "filename": "widget_332_body_2.png",
+          "rgb_sha256": "9c282086dc6f4a50ba4775da75c6087fe66b138f23cddfe9e5b213ffc3cf857f",
+          "role": "pressed"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 669712,
+          "archive_offset": 11583164,
+          "stored_bytes": 0,
+          "pixel_bytes": 0,
+          "padding_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "role": "null"
+        }
+      ],
+      "label": "Context help strip",
+      "action": null
+    },
+    {
+      "resource": "28:0",
+      "file_ordinal": 6,
+      "chunk_relative_offset": 669712,
+      "chunk_archive_offset": 11583164,
+      "data_words_be": [
+        16,
+        6,
+        265,
+        16,
+        111,
+        127,
+        10,
+        0,
+        0,
+        0
+      ],
+      "type": 16,
+      "id": 6,
+      "x": 265,
+      "y": 16,
+      "width": 111,
+      "height": 127,
+      "hitbox_inclusive": {
+        "left": 265,
+        "top": 16,
+        "right": 376,
+        "bottom": 143
+      },
+      "animation_count_field": 10,
+      "frames": [
+        {
+          "body_index": 0,
+          "relative_offset": 669756,
+          "archive_offset": 11583208,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "5b2247e1f2e2082f58303cf4ca03fec042a158aedaafb4c4e85b3579aa0b9161",
+          "filename": "widget_6_body_0.png",
+          "rgb_sha256": "8d8c3f2e88f6690b66d00d3101bcf1f05a8650ef06d28fcf647fe3d17554954f",
+          "role": "animation frame 0"
+        },
+        {
+          "body_index": 1,
+          "relative_offset": 683864,
+          "archive_offset": 11597316,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "96844a3d81046822a854ab5e56d0c333de04d2f0f9f4d8e1b0647e26968411cf",
+          "filename": "widget_6_body_1.png",
+          "rgb_sha256": "7c219331ee3b7f27740e41793e650f5ab5d77a66831909c1b1d578b6aea2c15b",
+          "role": "animation frame 1"
+        },
+        {
+          "body_index": 2,
+          "relative_offset": 697972,
+          "archive_offset": 11611424,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "f679b16b01aa53ce9322e813bc1f875967a9acc3efe6271f92675e5ecb3a17fa",
+          "filename": "widget_6_body_2.png",
+          "rgb_sha256": "764e879508e6e045425ed82362d58a0e26e88e47629aa9226fa78084b33ccea8",
+          "role": "animation frame 2"
+        },
+        {
+          "body_index": 3,
+          "relative_offset": 712080,
+          "archive_offset": 11625532,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "f03c437f19e0f6c50d9365b3111d705571b18438eb0a13ca9e7ca2767208bb12",
+          "filename": "widget_6_body_3.png",
+          "rgb_sha256": "1a337c654c85db6230e96e7f611ab37cde1167c7b0a715f6e02dbd2a72c0780e",
+          "role": "animation frame 3"
+        },
+        {
+          "body_index": 4,
+          "relative_offset": 726188,
+          "archive_offset": 11639640,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "5ec8f9460409cade701fd0243c62defbbeb7660c3a5adf5b60108cb71c598aa0",
+          "filename": "widget_6_body_4.png",
+          "rgb_sha256": "3852d54059340d1c941700f58a5060198e9776bf7b97a151884773d583bb650f",
+          "role": "animation frame 4"
+        },
+        {
+          "body_index": 5,
+          "relative_offset": 740296,
+          "archive_offset": 11653748,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "3a804ff906a668e6d48d1a9ac70329de2d532fdba6063a00a28e1a2c10a41801",
+          "filename": "widget_6_body_5.png",
+          "rgb_sha256": "7c5a4e5b3f41c058dc9b1a1563797379e94612f486d0227fa69c5b8adb545d39",
+          "role": "animation frame 5"
+        },
+        {
+          "body_index": 6,
+          "relative_offset": 754404,
+          "archive_offset": 11667856,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "5dd16ffe684fbfd2a52716146da04ec31daddda7b951dcbc8e8918b2fbb7b3bd",
+          "filename": "widget_6_body_6.png",
+          "rgb_sha256": "7c2aa8cb22abbd7641d335165e9df5a6bcf48a5c9227963224ba7235179c84d0",
+          "role": "animation frame 6"
+        },
+        {
+          "body_index": 7,
+          "relative_offset": 768512,
+          "archive_offset": 11681964,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "f1f44e3ce30865d993236fd8ad050b01a2537b76a48c2858f19d27ebf9b9987e",
+          "filename": "widget_6_body_7.png",
+          "rgb_sha256": "b2559f60d6886cacd7e9ac70f67a8a262d4863d419390b7aa7d93d3b1748a3ea",
+          "role": "animation frame 7"
+        },
+        {
+          "body_index": 8,
+          "relative_offset": 782620,
+          "archive_offset": 11696072,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "b7fd2dd894d4241ed4b1d63eed752ffb2ba5630f99f14fd32bca3424a5e1c96a",
+          "filename": "widget_6_body_8.png",
+          "rgb_sha256": "7c0967037d4a78604986ab1d99dde94179aefbc2641901af3daae4a12284070f",
+          "role": "animation frame 8"
+        },
+        {
+          "body_index": 9,
+          "relative_offset": 796728,
+          "archive_offset": 11710180,
+          "stored_bytes": 14100,
+          "pixel_bytes": 14097,
+          "padding_bytes": 3,
+          "sha256": "e1cd8c8f69d4d888e33abaf583fe51b3b76a5be40ffa525deb9d656babd13a33",
+          "filename": "widget_6_body_9.png",
+          "rgb_sha256": "0ada1aa50b1daa41262c2bffb786bd4e850b0a613c38f775226ea897abd288fc",
+          "role": "animation frame 9"
+        }
+      ],
+      "label": "Animated title emblem",
+      "action": null
+    }
+  ],
+  "cursor": {
+    "resource": "35:1",
+    "frame_count": 10,
+    "frame_width": 36,
+    "frame_height": 36,
+    "source_stride": 360,
+    "timer_ms": 25,
+    "advance_threshold_ticks": 3
+  },
+  "title_animation": {
+    "widget_id": 6,
+    "timer_callback": "0x410ef0",
+    "timer_ms": 75,
+    "frame_count": 10,
+    "update": "0x412280 -> 0x4122c0",
+    "timing_limit": "nominal source timer; dropped flags and presentation scheduling not measured"
+  },
+  "localization": {
+    "resource": "33:40",
+    "string_count": 546
+  },
+  "fonts": {
+    "metadata_group": 14,
+    "pixel_group": 15,
+    "indices": [
+      0,
+      1,
+      2
+    ],
+    "names": [
+      "FENDFNT1",
+      "FENDFNT2",
+      "NEWHEAD"
+    ]
+  },
+  "scope": "Recovered source structures and assets only. No menu rebuilt."
+}

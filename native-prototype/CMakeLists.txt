@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(TankticsMenu LANGUAGES CXX)
+find_package(SDL3 CONFIG REQUIRED)
+add_executable(tanktics-menu main.cpp)
+target_compile_features(tanktics-menu PRIVATE cxx_std_17)
+target_link_libraries(tanktics-menu PRIVATE SDL3::SDL3)
+set_target_properties(tanktics-menu PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")

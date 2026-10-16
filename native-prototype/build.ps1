@@ -1,0 +1,33 @@
+param([Parameter(Mandatory=$true)][string]$Compiler,[Parameter(Mandatory=$true)][string]$SDLRoot)
+$ErrorActionPreference='Stop'
+$Compiler=(Resolve-Path -LiteralPath $Compiler).Path
+$SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
+Set-Location -LiteralPath $PSScriptRoot
+node .\prepare-assets.cjs
+if($LASTEXITCODE -ne 0){throw 'Asset preparation failed'}
+node .\prepare-audio.cjs | Out-Null
+if($LASTEXITCODE -ne 0){throw 'Audio preparation failed'}
+node .\prepare-sound-options.cjs
+if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
+& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' 'main.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-menu.exe'
+if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
+Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
+# LLVM-MinGW dynamically links these C++/exception runtimes by default.
+# Use target DLLs, not host compiler DLLs (which may have another architecture).
+$triple=(& $Compiler -dumpmachine).Trim()
+if($LASTEXITCODE -ne 0){throw 'Cannot determine compiler target'}
+if($triple -match '^x86_64-.*(mingw|windows-gnu)'){
+    $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
+    $runtimeDir=Join-Path $toolchainRoot 'x86_64-w64-mingw32\bin'
+    foreach($runtime in @('libc++.dll','libunwind.dll')){
+        $runtimePath=Join-Path $runtimeDir $runtime
+        if(Test-Path -LiteralPath $runtimePath){Copy-Item -LiteralPath $runtimePath -Destination (Join-Path "$PSScriptRoot\bin" $runtime)}
+    }
+}
+& .\bin\tanktics-menu.exe --self-test
+$testExit=$LASTEXITCODE
+if($testExit -ne 0){
+    $hex=[BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$testExit),0).ToString('X8')
+    throw "Native self-test failed: exit $testExit (0x$hex). 0xC0000135 indicates a missing runtime DLL, before behavior checks execute."
+}

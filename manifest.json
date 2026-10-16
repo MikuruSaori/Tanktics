@@ -1,0 +1,184 @@
+[
+    {
+        "path":  "mss32.dll",
+        "bytes":  328704,
+        "sha256":  "669F8D1335035CE039AA747B71AED0009344142A6110B5B0D06C7115DB3AB604",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "readme.txt",
+        "bytes":  323,
+        "sha256":  "BC24DD1DAE0D6F7C340066235B0ADAD1E2DC07B3ED894CD9039B0647B2D6CC73",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "tank.ini",
+        "bytes":  107,
+        "sha256":  "55FB6AA798C77B6ED382935AA45128831337F7472FA864AFC0BFB7C404F21116",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "tanktics.exe",
+        "bytes":  1265152,
+        "sha256":  "EFB9650FA28756D04A8D6CBBBD6844C5AD6B32B4DFFFB8AF6672AA96E83D4D10",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "TANKTICS.RPT",
+        "bytes":  235,
+        "sha256":  "F1B2B7B60B811C103362B1A774803B330C081C480FAE409446FF3D7D776E9D22",
+        "copy_verified":  true,
+        "other_matches":  false
+    },
+    {
+        "path":  "Uninst.isu",
+        "bytes":  12478,
+        "sha256":  "0A750408604D560114C2E4690414151CE9475BCAC46073D51614E1333CDCA5A6",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "usamap.txt",
+        "bytes":  2004,
+        "sha256":  "CAD1EEC4AE5937EBA8EBC9CF6C8D30A72CFBB0BB584D97A3F2553EBC8A4B90F2",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\hstable",
+        "bytes":  360001,
+        "sha256":  "F087FFB29050FF1A8AF73339B78B6F0F1556775DEA9942C5593C2A3E7783334D",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\tankdata.bin",
+        "bytes":  26587019,
+        "sha256":  "65E90B5F90706821A297B86010D70D7EABF01B66109F24F3026B83B275CA9F6F",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\futlose.wav",
+        "bytes":  471180,
+        "sha256":  "1018EE221996AD225F6B24495AEEB963B1B3B8185D84399DAE1C1AD1096043EC",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\futwin.wav",
+        "bytes":  1178504,
+        "sha256":  "E931E6FF910E64925BFE36A75928218D7B7591D759443CF5921304F6EFD8E7FA",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\medlose.wav",
+        "bytes":  346936,
+        "sha256":  "01AA3C1B2D352350C2A2DB5A4ABC9B120EA15517F7CB74331223E6570A018491",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\medwin.wav",
+        "bytes":  781668,
+        "sha256":  "6891C1DC8DE3A44E8BCA741318D95D804B651C1D2462C48EB6D1E995D670101F",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\modlose.wav",
+        "bytes":  493048,
+        "sha256":  "9EC245F033AA5567A2D9BE9210DB9D13EB4B72B92893B880A9693C4A3D4D3A34",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\modwin.wav",
+        "bytes":  744876,
+        "sha256":  "28600D3BFCE66451DD626F28546EA7B53D84C5E6A3F69DBAB4B4652F63DEACD0",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\prtheal.wav",
+        "bytes":  140908,
+        "sha256":  "9F978154C4E9B21862786096CC7409CA981314354CF46482773BAB4665B09389",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\stnlose.wav",
+        "bytes":  445784,
+        "sha256":  "31F940A3A584A81418CC22AA4C096FC93D58E5A8E1DBD7F1257D49B9E030CC41",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\audio\\stnwin.wav",
+        "bytes":  1198816,
+        "sha256":  "A00E17CB7E6AD3474E05E2433A1C453AAD11C595EBBC31AD899F2B6614FAB3B7",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\dmaman.avi",
+        "bytes":  4040878,
+        "sha256":  "72079F70F8BE0DBA3A8E1A6FBA097D9C9F89626CCA145FA9D14D701A94250927",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\dragon.avi",
+        "bytes":  11449262,
+        "sha256":  "6CCFD1D82879C267744CDD95A93A90AA1BD7611EF077567E1A82F4B03420AA83",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\exit.avi",
+        "bytes":  3822514,
+        "sha256":  "3E52FB685B6D75F0E42F600C9D2A358EF61EDE8DEE29C977152260436B7FF6AB",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\heli.avi",
+        "bytes":  5883630,
+        "sha256":  "6F6F57D5108E1AABDCFB30951445C3C0A71922FCC5F449474C6831A7794C5CB3",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\inter.avi",
+        "bytes":  3829902,
+        "sha256":  "186C487A1FECD2ED267553D8AA3013D87F451FD752DF9CFDC50BF3C4A55A7CD3",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\intro.avi",
+        "bytes":  21824110,
+        "sha256":  "16D6CFEA359E2E464AC229C4C495A7E26966777F3BB0793790CFD607F5273B8F",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "data\\movies\\saucer.avi",
+        "bytes":  10516626,
+        "sha256":  "DE14707CB68175172D87AC41A96B7C77B3A0F9A98A04C69CAA8BA81AD54474F9",
+        "copy_verified":  true,
+        "other_matches":  true
+    },
+    {
+        "path":  "saves\\Save.001",
+        "bytes":  72,
+        "sha256":  "528C69EF5D29552984DEBAB687FAF3BA62EBCC031E57483BD7A19280746BD0AD",
+        "copy_verified":  true,
+        "other_matches":  true
+    }
+]

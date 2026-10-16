@@ -1,0 +1,40 @@
+# Tanktics native main-menu prototype
+
+Sound Options milestone: the main-menu music-note button now opens original screen28:11. Its cross button returns to Main Menu. Original sliders, arrows, track-click behavior, animation and help labels are integrated; FX gain updates live and settings persist only in `native-settings.ini` here. Music/CD playback remains unavailable. See `sound-options-findings.md` for original formulas, evidence, tests and manual checks. The prior working build is in `known-good-before-sound-options/`. Run `node validate-sound-options.cjs` for the new screen and artwork tests; existing audio regressions remain available. Earlier notes calling screen28:11 unreconstructed are superseded.
+
+Audio milestone: original menu hover/press/release and rare hover variations now use SDL3 audio. See `menu-audio-findings.md` for verified mappings, original addresses, timing limits and test results. Known-good pre-audio source, executable and assets are preserved in `known-good-before-audio/`. Run `node run-audio-validation.cjs` for native audio/menu/regression checks and `node test-audio-assets.cjs` for source-byte/integrity checks. Missing audio files/devices leave the menu running silently with diagnostic warnings. No extra dependency is needed. Earlier notes below describing absent sound are superseded by this milestone.
+
+Status: built and launched successfully with locally installed LLVM-MinGW 20261006 and SDL3 3.4.18. Fixed missing C++ runtime DLL deployment; 28 native checks pass. Five renderer captures are saved, and the initial capture matches all 307,200 source-derived pixels exactly. See `runtime-fix-report.md` for current results; the dependency-blocked notes below describe the earlier preparation stage.
+
+Required: a Windows x64 C++17 compiler/toolchain and SDL3 (3.2 or later) development headers, import library and runtime DLL. Approved project-local packages are LLVM-MinGW UCRT x64 and SDL3 MinGW x64, under `deps/`. No CMake installation is necessary for `build.ps1`. Official sources: https://github.com/mstorsjo/llvm-mingw/releases and https://github.com/libsdl-org/SDL/releases . From an internet-enabled PowerShell session, run `& .\install-local-deps.ps1` to download, verify, extract and build. Then run `& .\bin\tanktics-menu.exe --verify` for captures and `& .\bin\tanktics-menu.exe` for interaction. The installer has been syntax-checked but could not execute past network access in this session.
+
+## Build and run
+
+After dependencies are available, run PowerShell from this directory:
+
+```powershell
+.\build.ps1 -Compiler '.\deps\<llvm-mingw-folder>\bin\clang++.exe' -SDLRoot '.\deps\<SDL-folder>\x86_64-w64-mingw32'
+.\bin\tanktics-menu.exe
+```
+
+Use absolute paths for the two dependency arguments if launching from a different directory. Additional compiler runtime DLLs may be required by the selected toolchain; inspect build/runtime errors before distributing. Alternatively use CMake with an installed SDL3 package and `SDL3_DIR`. Multi-configuration generators may place the executable in `bin/Debug` or `bin/Release`; move it and its runtime DLLs to `bin/` so executable-relative asset discovery works.
+
+`node prepare-assets.cjs` reads the verified working-copy archive and existing findings. It writes only this directory's assets and generated header. Index bytes are retained, so transparency tests original index zero, not an inferred RGB black color. No image library or SDL_image is needed.
+
+Controls: mouse for buttons; Y/N for exit confirmation; F12 captures renderer output to `screenshots/`. Closing the window also exits. The window is resizable with a 640×480 letterboxed logical canvas and nearest-neighbor texture scaling. Campaign, Sound Options and Credits retain their recovered destinations (28:1, 28:11, 28:21); activating them reports an unreconstructed destination and stays on the menu. The notification is prototype UI, not original game art.
+
+## Fidelity and limitations
+
+All panel, button, hover, pressed, emblem and cursor imagery comes from the original archive. The recovered list order and inclusive rectangular hitboxes are used. The Standard/Tough state and nominal 75 ms animation steps are implemented. Release dispatch uses the current hit widget, matching inspected code rather than introducing press-origin capture.
+
+**Temporary font approximation:** help/confirmation text uses SDL's 8×8 debug font, centered in the recovered strip. It is not the original NEWHEAD font. This is stated in the window title. Button text remains original embedded artwork. Original localized ASCII strings are generated from the saved localization table. No replacement graphical assets are used.
+
+No sound, palette fades, unreconstructed destination screens, gameplay or 3D engine are implemented. Host timing replaces WinMM timers; identical original scheduling/presentation is not claimed. Composition follows original initial transparent, normal-restore opaque and hover-mask transparent paths, but has not yet been compared in a running window. Pressed-state zero pixels and emblem wraparound need runtime comparison for strict pixel fidelity. The loop renders continuously instead of reproducing every original dirty-buffer operation.
+
+## Verification and manual tests
+
+`bin/tanktics-menu.exe --self-test` checks inclusive bounds, toggle states, press/leave behavior, destinations and confirmation without opening a window. `--verify` opens SDL, exercises normal/hover/pressed/tough/exit-confirmation states, saves five renderer captures and exits. These commands have not run yet because the compiler and SDL3 are missing. No screenshots are currently claimed.
+
+After building, inspect the five captures, then test resizing to wide/tall windows, pointer alignment through letterboxing, every hover border and pressed state, Standard/Tough in both directions, dragging off a pressed button, destination notices, cursor/emblem animation, exit N cancellation and Y exit. The recovered right/bottom hitbox edge is intentionally one pixel beyond the image span.
+
+Behavior provenance: `../main-menu-findings.md`, `../main-menu-structure.json`, `../main-menu-function-evidence.json`, and saved REA snapshots. No additional original-executable analysis or execution was needed to prepare this prototype.

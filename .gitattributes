@@ -1,0 +1,23 @@
+# Source/docs normalize to LF; PowerShell receives CRLF on checkout.
+* text=auto
+*.cjs text eol=lf
+*.py text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.txt text eol=lf
+*.ps1 text eol=crlf
+CMakeLists.txt text eol=lf
+*.png binary
+*.bmp binary
+*.wav binary
+*.idx binary
+*.rgb binary
+*.bin binary
+*.exe binary
+*.dll binary
+*.zip binary
+*.gz binary
+# No LFS filters: proprietary assets remain excluded pending separate review.

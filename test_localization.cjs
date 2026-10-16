@@ -1,0 +1,4 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert'),{parse}=require('./extract_tankdata_fallback.cjs'),{readLocalization}=require('./read_tankdata_localization.cjs');
+const data=fs.readFileSync(path.join(__dirname,'game/data/tankdata.bin')),m=parse(data),result=readLocalization(data,m);assert.equal(result.count,546);const saved=path.join(__dirname,'main-menu-localized-strings.json');if(fs.existsSync(saved))assert.deepEqual(result,JSON.parse(fs.readFileSync(saved)));
+const e=m.entries.find(e=>e.selector==='33:40');assert.throws(()=>readLocalization(data.subarray(0,e.offset+e.size-1),m));const bad=Buffer.from(data);bad.writeUInt32LE(0xffffffff,e.offset+8);assert.throws(()=>readLocalization(bad,m));console.log('Localization extraction, saved-byte equivalence when available, truncation and invalid-length checks passed');

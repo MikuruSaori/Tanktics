@@ -1,0 +1,13 @@
+# Tanktics native reconstruction and research
+
+Private development repository for the C++17/SDL3 Windows menu prototype and the tools used to understand a locally owned copy of Tanktics. Current reconstructed screens: Main Menu and Sound Options, with original graphics/audio extracted locally at build time. Gameplay and the 3D engine are not reconstructed.
+
+- [Build from source and an owned game copy](docs/BUILD.md)
+- [Project map](docs/PROJECT-MAP.md)
+- [Version-control and asset policy](docs/VERSION-CONTROL.md)
+- [Main-menu research](main-menu-findings.md)
+- [Sound Options research](native-prototype/sound-options-findings.md)
+
+The source proposal excludes game files, extracted assets, generated localized headers, compiled programs, dependency packages, screenshots and raw reverse-engineering evidence. Existing local files remain in place. Links in older research notes may refer to these local-only files.
+
+The owner approved the initial 52-file source-only commit to `https://github.com/MikuruSaori/Tanktics.git`. GitHub confirmed private visibility on 2026-10-15. Git LFS is not enabled. Source and reviewed research belong in Git; original commercial assets remain local. See the version-control policy for resource hashes and future allowlist additions.
