@@ -15,11 +15,11 @@ struct Components {
  bool move(int selected,int dx,int dz){if(!pieces.at(selected).active||pieces.at(selected).airborne)return false;auto& group=stacks.at(pieces.at(selected).group);if(group.empty())return false;auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
  void turn(int selected,int step){if(!pieces.at(selected).active||pieces.at(selected).airborne)return;for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
  bool demo(){reset();for(int id:{1,5,2}){const auto base=pieces[0],part=pieces[id];if(!move(id,base.x-part.x,base.z-part.z)||!stack(id))return false;}return true;}
- bool stack(int selected,int targetGroup=-1){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne)return false;if(stacks.at(upper.group).size()!=1)return false;
-  for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if((targetGroup>=0&&int(i)!=targetGroup)||lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(base.x!=upper.x||base.z!=upper.z)continue;
+ bool stack(int selected,int targetGroup=-1,bool contact=false){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne)return false;if(stacks.at(upper.group).size()!=1)return false;
+  for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if((targetGroup>=0&&int(i)!=targetGroup)||lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(!contact&&(base.x!=upper.x||base.z!=upper.z))continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
    if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
-   stacks[upper.group].clear();upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.turn=base.turn;upper.group=int(i);lower.push_back(selected);return true;
+   stacks[upper.group].clear();if(contact){upper.x=base.x;upper.z=base.z;upper.offsetX=base.offsetX;upper.offsetZ=base.offsetZ;}upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.turn=base.turn;upper.group=int(i);lower.push_back(selected);return true;
   }return false;
  }
  SceneryInstance pose(int id)const{const auto& p=pieces.at(id);const auto f=p.frames.at(p.turn);const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}

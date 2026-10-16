@@ -32,6 +32,7 @@
 !/docs/TRAINING-PROGRESSION.md
 !/docs/VERSION-CONTROL.md
 !/docs/WATER-RENDERING.md
+!/docs/WORLD-CONTACT-PHYSICS.md
 !/docs/WORLD-RENDERING.md
 !/docs/tested-dependencies.json
 !/extract_tankdata.py
@@ -53,6 +54,7 @@
 !/native-prototype/build.ps1
 !/native-prototype/campaign-credits-findings.md
 !/native-prototype/campaign-credits-tests.h
+!/native-prototype/contact-terrain.cjs
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/main.cpp
 !/native-prototype/menu-audio-findings.md
@@ -61,6 +63,7 @@
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
 !/native-prototype/prepare-components.cjs
+!/native-prototype/prepare-contact.cjs
 !/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
@@ -74,6 +77,7 @@
 !/native-prototype/sound-options-findings.md
 !/native-prototype/terrain-materials.cjs
 !/native-prototype/test-audio-assets.cjs
+!/native-prototype/test-contact-terrain.cjs
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-camera.cjs
 !/native-prototype/test-world-components.cjs
@@ -90,6 +94,8 @@
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-components.h
+!/native-prototype/world-contact-tests.h
+!/native-prototype/world-contact.h
 !/native-prototype/world-crane.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h

@@ -115,6 +115,12 @@
     "docs/CRANE-GRABBING.md",
     "native-prototype/prepare-crane.cjs",
     "native-prototype/world-crane.h",
-    "native-prototype/test-world-crane.cjs"
+    "native-prototype/test-world-crane.cjs",
+    "native-prototype/contact-terrain.cjs",
+    "native-prototype/test-contact-terrain.cjs",
+    "native-prototype/prepare-contact.cjs",
+    "native-prototype/world-contact.h",
+    "native-prototype/world-contact-tests.h",
+    "docs/WORLD-CONTACT-PHYSICS.md"
   ]
 }
