@@ -39,6 +39,7 @@
 !/native-prototype/CMakeLists.txt
 !/native-prototype/README.md
 !/native-prototype/audio-tests.h
+!/native-prototype/build-world.ps1
 !/native-prototype/build.ps1
 !/native-prototype/campaign-credits-findings.md
 !/native-prototype/campaign-credits-tests.h
@@ -50,15 +51,18 @@
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
 !/native-prototype/prepare-sound-options.cjs
+!/native-prototype/prepare-world.cjs
 !/native-prototype/progress-report.md
 !/native-prototype/run-audio-validation.cjs
 !/native-prototype/runtime-fix-report.md
 !/native-prototype/sound-options-findings.md
 !/native-prototype/test-audio-assets.cjs
+!/native-prototype/test-world-preview.cjs
 !/native-prototype/tests/invalid-wave.txt
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
+!/native-prototype/world-preview.cpp
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
 !/scripts/configure-git.ps1

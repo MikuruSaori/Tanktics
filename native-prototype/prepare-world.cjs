@@ -1,0 +1,121 @@
+'use strict';
+// Local-only reconstruction of the recovered high-resolution terrain blitters.
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
+const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
+const root=path.dirname(__dirname),EXE_SHA='efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10';
+// The nine fragments in each quadrant, identified by 0x4bd500 dispatch.
+const routines=[0x42adb0,0x42ae80,0x42af10,0x42af60,0x42b020,0x42b0e0,0x42b190,0x42b220,0x42b290,
+ 0x42b320,0x42b3f0,0x42b480,0x42b4d0,0x42b590,0x42b650,0x42b700,0x42b790,0x42b800,
+ 0x42b890,0x42b960,0x42b9f0,0x42ba40,0x42bb00,0x42bbc0,0x42bc70,0x42bd00,0x42bd70,
+ 0x42be00,0x42bed0,0x42bf60,0x42bfb0,0x42c070,0x42c130,0x42c1e0,0x42c260,0x42c2d0];
+const sourceOffsets=[0,216,360,432,615,765,942,1053,1158,1296,1512,1656,1728,1911,2061,2238,2349,2454,2592,2808,2952,3024,3207,3357,3534,3645,3750,3888,4104,4248,4320,4503,4653,4830,4941,5046];
+// Each entry is fragment index / vertical displacement, four quadrants per cell.
+const shapes=[
+ [[1,0],[10,0],[19,12],[28,12]],[[2,0],[11,0],[20,6],[29,6]],[[6,0],[16,0],[24,6],[34,9]],
+ [[4,0],[17,0],[22,6],[35,12]],[[3,0],[14,0],[21,12],[32,15]],[[0,0],[9,0],[18,18],[27,18]],
+ [[5,0],[12,0],[23,15],[30,12]],[[8,0],[13,0],[26,12],[31,6]],[[7,0],[15,0],[25,9],[33,6]],
+];
+// Shape codes 9..26 reuse geometry; later codes choose alternate seams.
+for(let i=9;i<27;i++)shapes[i]=shapes[i%9];
+shapes.push([[6,0],[16,0],[21,6],[32,9]],[[7,0],[15,0],[23,9],[30,6]],
+ [[3,0],[14,0],[24,12],[34,15]],[[5,0],[12,0],[25,15],[33,12]],
+ [[1,0],[17,0],[22,6],[28,12]],[[8,0],[10,0],[19,12],[31,6]],
+ [[4,0],[10,0],[19,12],[35,12]],[[1,0],[13,0],[26,12],[28,12]],
+ [[1,0],[10,0],[20,12],[29,12]],[[6,0],[15,0],[25,9],[34,9]],
+ [[2,0],[11,0],[19,6],[28,6]],[[7,0],[16,0],[24,6],[33,6]],
+ [[0,0],[9,0],[19,18],[28,18]],[[3,0],[12,0],[23,15],[32,15]],
+ [[1,0],[10,0],[18,12],[27,12]],[[5,0],[12,0],[21,15],[30,15]],
+ [[4,0],[10,0],[19,12],[35,12]],[[0,0],[9,0],[20,18],[29,18]],
+ [[8,0],[17,0],[22,6],[31,6]],[[2,0],[11,0],[18,6],[27,6]]);
+assert.equal(shapes.length,47);
+function offset(exe,va){const pe=exe.readUInt32LE(0x3c),count=exe.readUInt16LE(pe+6),table=pe+24+exe.readUInt16LE(pe+20),rva=va-0x400000;for(let i=0;i<count;i++){const p=table+i*40,base=exe.readUInt32LE(p+12),size=exe.readUInt32LE(p+16);if(rva>=base&&rva<base+size)return exe.readUInt32LE(p+20)+rva-base;}throw Error('Unmapped executable address');}
+function decodeBlitter(exe,va){
+ // Decode only the pinned program's straight-line MOVS/ADD routines, never execute them.
+ let p=offset(exe,va);assert(exe.subarray(p,p+11).equals(Buffer.from('558bec56578b7d0c8b7508','hex')),'Unknown blitter prologue');p+=11;
+ let dst=0,src=0;const points=[];
+ for(let steps=0;steps<1024;steps++){
+  if(exe[p]===0x5f){assert(exe.subarray(p,p+4).equals(Buffer.from('5f5e5dc3','hex')),'Unknown blitter epilogue');return {points,bytes:src};}
+  if(exe[p]===0x83&&exe[p+1]===0xc7){dst+=exe.readInt8(p+2);p+=3;continue;}
+  if(exe[p]===0x81&&exe[p+1]===0xc7){dst+=exe.readInt32LE(p+2);p+=6;continue;}
+  if(exe[p]===0x47){dst++;p++;continue;}
+  let bytes=0;
+  if(exe[p]===0xa4){bytes=1;p++;}else if(exe[p]===0xa5){bytes=4;p++;}else if(exe[p]===0x66&&exe[p+1]===0xa5){bytes=2;p+=2;}else throw Error('Unsupported blitter opcode at '+p.toString(16));
+  for(let i=0;i<bytes;i++){points.push({x:dst%736,y:Math.floor(dst/736),source:src});dst++;src++;}
+ }
+ throw Error('Unterminated blitter');
+}
+function terrainShapes(t){
+ const n=t.outer,m=t.inner,h=(x,y)=>x<0||y<0||x>=n||y>=m?0:t.heights[x*m+y],out=new Uint8Array(n*m);
+ const inSet=(v,values)=>values.includes(v);
+ // Original iteration is inner axis first, needed by ambiguous seam decisions.
+ for(let y=0;y<m-1;y++)for(let x=0;x<n-1;x++){
+  const q=x*m+y,H=h(x,y),left=x?out[(x-1)*m+y]:0,up=y?out[x*m+y-1]:0,diag=x&&y?out[(x-1)*m+y-1]:0;
+  let code=0;
+  if(H===h(x+1,y+1)+2)code=67;
+  else{const d=H-h(x+1,y),e=H-h(x+1,y+1),f=H-h(x,y+1);code=(d===1?48:d===-1?16:0)|(e===1?12:e===-1?4:e===-2?8:0)|(f===1?3:f===-1?1:0);}
+  const direct={0:0,1:32,3:33,5:8,15:4,16:31,19:3,20:2,25:1,48:34,49:7,60:6,63:39,67:5};
+  if(Object.hasOwn(direct,code)){out[q]=direct[code];continue;}
+  if(code===4){out[q]=H===0||x===0||inSet(left,[0,29,28,32,33,39,37,40,38,6])||inSet(up,[0,27,29,30,31,34,39,37,40,38,4])?35:36;continue;}
+  if(code===12){out[q]=left===6&&up===4?42:41;continue;}
+  if(code===17){
+   let result=45;
+   if(x&&((left===44&&up===44)||((left===43&&up===44)||(left===44&&up===43))&&diag!==46||(left===34&&up===33&&diag===46)))result=46;
+   else if(x&&!((left===34&&up===3)||(left===7&&up===33)||(left===34&&up===33)||(left===43&&up===3)||(left===7&&up===43)||(left===43&&up===33)||(left===34&&up===43)||(left===43&&up===43&&diag===45))){
+    if((inSet(left,[30,34,37,35,43,36,1,8])&&up!==44)||(!inSet(left,[30,34,37,35,43,36,1,8])&&inSet(up,[29,33,35,38,43,36,1,2])&&left!==44))result=46;
+   }
+   out[q]=result;continue;
+  }
+  if(code===21){out[q]=!x||(left===7&&up===3)||(left===8&&up===2)||inSet(left,[30,34,35,43,44,36,1,7])||inSet(up,[29,33,35,43,44,36,1,3])?37:38;continue;}
+  if(code===51){
+   let result=43;
+   if(!x||(left===46&&up===46))result=44;
+   else if(!(((left===45&&up===46)||(left===46&&up===45))&&diag!==43)){
+    if(inSet(left,[45,46,31])&&up===32||left===31&&inSet(up,[45,46])||up===2&&inSet(left,[45,46]))result=43;
+    else if(left===45&&up===45){result=diag===44||out[(x+1)*m+y]!==1?44:43;}
+    else if(inSet(left,[27,31,41,45,42,4,5]))result=up===6||up===7?43:44;
+    else if(inSet(up,[28,32,41,45,42,5,6]))result=left===3||left===31?43:44;
+   }
+   out[q]=result;continue;
+  }
+  throw Error(`Unsupported height neighborhood ${code} at ${x},${y}`);
+ }
+ return out;
+}
+function prepare(){
+ const data=fs.readFileSync(path.join(root,'game/data/tankdata.bin')),exe=fs.readFileSync(path.join(root,'game/tanktics.exe'));
+ assert.equal(g.sha(data),ARCHIVE_SHA);assert.equal(g.sha(exe),EXE_SHA);
+ const manifest=a.parse(data),entry=manifest.entries.find(e=>e.selector==='L:24'),b=data.subarray(entry.offset,entry.offset+entry.size),t=parseTerrain(b),codes=terrainShapes(t);
+ const tileEntry=manifest.entries.find(e=>e.selector==='29:0'),tileData=data.subarray(tileEntry.offset,tileEntry.offset+tileEntry.size),tree=g.chunks(tileData);
+ const era=['STON','MEDI','MODN','FUTU'][b[1]];assert(era,'Unknown era');
+ const eraNode=g.flatten(tree).find(n=>n.tag===era),bodies=g.flatten(eraNode.children).filter(n=>n.tag==='TILE').map(n=>n.children.find(c=>c.tag==='BODY'));
+ assert.equal(bodies.length,13);const tiles=bodies.map(n=>tileData.subarray(n.data_offset,n.end_exclusive));
+ const blitters=routines.map(va=>decodeBlitter(exe,va));
+ const width=t.outer*48+96,height=(t.outer+t.inner)*12+31*6+96,pixels=Buffer.alloc(width*height),coverage=new Uint8Array(width*height);
+ // 0x4310c0 reads eight bytes after the grid; threshold slots 1/2 swap.
+ assert(t.end+8<=b.length,'Truncated terrain thresholds');
+ const thresholds=[b[t.end],b[t.end+2],b[t.end+1],b[t.end+3],b[t.end+4]];let writes=0,cells=0;
+ for(let sum=0;sum<t.outer+t.inner-2;sum++)for(let x=0;x<t.outer-1;x++){
+  const y=sum-x;if(y<0||y>=t.inner-1)continue;
+  const q=x*t.inner+y,px=(x-y-1)*24+(t.inner-1)*24+48,py=sum*12+(31-t.heights[q])*6+48;
+  // Base material selection recovered at 0x4aaf80. Transition seams are pending.
+  const avg=(t.heights[q]+t.heights[q+1]+t.heights[q+t.inner]+t.heights[q+t.inner+1])>>2;
+  let material=0;for(let i=0;i<5;i++)if(avg>=thresholds[i])material=i;
+  const source=tiles[material*3];assert(source);
+  for(const [fragment,dy] of shapes[codes[q]])for(const point of blitters[fragment].points){
+   const dx=px+point.x,yy=py+dy+point.y,index=yy*width+dx,si=sourceOffsets[fragment]+point.source;
+   assert(dx>=0&&dx<width&&yy>=0&&yy<height,'Terrain write outside image');assert(si<source.length,'Tile read outside source');
+   pixels[index]=source[si];coverage[index]=1;writes++;
+  }
+  cells++;
+ }
+ const palette=g.enginePalette(data,manifest).rgb,out=path.join(__dirname,'world-assets');fs.mkdirSync(out,{recursive:true});
+ const header=Buffer.alloc(16);header.write('TNKW');header.writeUInt32LE(1,4);header.writeUInt32LE(width,8);header.writeUInt32LE(height,12);
+ fs.writeFileSync(path.join(out,'training1.bin'),Buffer.concat([header,palette,pixels]));
+ const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),limitations:['Terrain-only research preview; water, entities, material transition seams and original starting camera are pending.','Base height materials are recovered; random variants and terrain edits are not applied.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
+ fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');
+ fs.writeFileSync(path.join(out,'training1.png'),g.png(width,height,g.indexedRGB(pixels,palette)));
+ console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles};
+}
+if(require.main===module)prepare();
+module.exports={prepare,decodeBlitter,terrainShapes,shapes,routines,sourceOffsets,offset};

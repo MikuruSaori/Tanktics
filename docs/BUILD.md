@@ -58,3 +58,15 @@ The established checkout additionally supports `node native-prototype/validate-s
 The Campaign/Credits working version also supports `--menus-test | Out-Host` and `node native-prototype/validate-campaign-credits.cjs`. This prepares and validates eight original layouts with original progression locks. Briefing/gameplay and save/load remain unavailable. See `native-prototype/campaign-credits-findings.md`.
 
 Current limits: temporary help/credits font, missing CD soundtrack, unreconstructed additional screens and gameplay. Source copying does not grant permission to distribute the commercial game data. See authored research notes for the evidence behind reconstructed behavior.
+
+## Separate terrain research preview
+
+The development branch includes a first Training terrain viewer, independent of the stable menu application. With the same owned game files and retained dependencies, run from the repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-world.ps1
+node .\native-prototype\test-world-preview.cjs
+& .\native-prototype\bin\tanktics-world.exe
+```
+
+Use WASD/arrows to pan, Home to center and Esc to close. Build arguments `-Compiler` and `-SDLRoot` support other local dependency locations. The viewer reads `bin/world-assets/training1.bin` relative to its executable; the build creates that local asset and copies the required runtime DLLs. It does not replace `tanktics-menu.exe`. Ground is precomposed from original tile pieces during asset preparation. Water, objects, transition blending and the original starting camera remain pending. See [world-rendering findings](WORLD-RENDERING.md) for evidence and validation limits. All generated files remain excluded from Git.

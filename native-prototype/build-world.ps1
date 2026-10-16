@@ -1,0 +1,24 @@
+param(
+ [string]$Compiler="$PSScriptRoot\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe",
+ [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
+)
+$ErrorActionPreference='Stop'
+$Compiler=(Resolve-Path -LiteralPath $Compiler).Path
+$SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
+Push-Location -LiteralPath $PSScriptRoot
+try {
+ node .\prepare-world.cjs
+ if($LASTEXITCODE -ne 0){throw 'World asset preparation failed'}
+ New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null
+ & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-world.exe'
+ if($LASTEXITCODE -ne 0){throw 'World compilation failed'}
+ Copy-Item -LiteralPath .\world-assets\training1.bin -Destination .\bin\world-assets\training1.bin
+ Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
+ $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
+ foreach($runtime in @('libc++.dll','libunwind.dll')){
+  $runtimePath=Join-Path $toolchainRoot "x86_64-w64-mingw32\bin\$runtime"
+  if(Test-Path -LiteralPath $runtimePath){Copy-Item -LiteralPath $runtimePath -Destination (Join-Path "$PSScriptRoot\bin" $runtime)}
+ }
+ & .\bin\tanktics-world.exe --self-test | Out-Host
+ if($LASTEXITCODE -ne 0){throw 'World native checks failed'}
+} finally {Pop-Location}
