@@ -25,6 +25,11 @@ Scenery loadScenery(const World& world){
  if(!f)throw std::runtime_error("Missing scenery asset; run build-world.ps1");
  return decodeScenery(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);
 }
+Scenery loadIdle(const World& world,const char* layer){
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-idle-"+layer+".bin",std::ios::binary);
+ if(!f)throw std::runtime_error("Missing idle assets; run build-world.ps1");
+ return decodeScenery(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);
+}
 void sceneryFrame(const Scenery& scene,const std::vector<uint32_t>& palette,int cameraX,int cameraY,void* pixels,int pitch){
  for(const auto& o:scene.instances){const auto& s=scene.sprites[o.sprite];const int dx=o.x-cameraX,dy=o.y-cameraY;
   for(int y=std::max(0,-dy);y<std::min(s.height,H-dy);y++){

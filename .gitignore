@@ -25,6 +25,7 @@
 !/docs/STARTING-CAMERA.md
 !/docs/STATIC-SCENE-MODELS.md
 !/docs/TERRAIN-BLENDING.md
+!/docs/TRAINING-IDLE-ASSETS.md
 !/docs/VERSION-CONTROL.md
 !/docs/WATER-RENDERING.md
 !/docs/WORLD-RENDERING.md
@@ -55,6 +56,7 @@
 !/native-prototype/prepare-assets.cjs
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
+!/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-world.cjs
@@ -66,6 +68,7 @@
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-camera.cjs
+!/native-prototype/test-world-idle.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/test-world-scenery.cjs
 !/native-prototype/test-world-water.cjs
@@ -74,6 +77,7 @@
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-camera.cjs
+!/native-prototype/world-idle.cjs
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
@@ -94,6 +98,7 @@
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
 !/scripts/test-world-terrain.cjs
+!/scripts/training-idle-assets.cjs
 !/scripts/verify-source-build.cjs
 !/test_archive_fallback.cjs
 !/test_extract_tankdata.py

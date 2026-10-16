@@ -114,15 +114,17 @@ int main(int argc,char** argv){
  bool automated=argc>1&&!waterTest&&!sceneryTest&&!inspectAt;SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
  try{
   if(!automated){const std::string log=std::string(SDL_GetBasePath())+"../tanktics-world.log";std::freopen(log.c_str(),"w",stdout);std::freopen(log.c_str(),"a",stderr);}
-  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world);Camera camera;camera.reset(world);int focus=0,sceneryView=0;
+  World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back");Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0;
   if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);waterTests(world,water);sceneryTests(world,scenery);return 0;}
   const bool smoke=argc==2&&std::strcmp(argv[1],"--smoke")==0;
   const bool waterCapture=argc==5&&std::strcmp(argv[1],"--capture-water")==0;
   const bool sceneryCapture=argc==5&&std::strcmp(argv[1],"--capture-scenery")==0,sceneCapture=argc==3&&std::strcmp(argv[1],"--capture-scene")==0;
-  const bool captureAt=argc==6&&std::strcmp(argv[1],"--capture-at")==0;
+  const bool idleCapture=argc==6&&std::strcmp(argv[1],"--capture-idle")==0;
+  const bool captureAt=argc==6&&(std::strcmp(argv[1],"--capture-at")==0||idleCapture);
   const bool capture=(argc==3&&std::strcmp(argv[1],"--capture")==0)||waterCapture||sceneryCapture||sceneCapture||captureAt;
   // Legacy capture modes preserve the accepted terrain/water control images.
   const bool showScenery=!capture||sceneryCapture||sceneCapture||captureAt;
+  const bool showIdle=!capture||idleCapture;
   int captureTick=0;if(waterCapture){focus=std::stoi(argv[3]);captureTick=std::stoi(argv[4]);if(focus<0||size_t(focus)>=water.focus.size()||captureTick<0||captureTick>10000)throw std::runtime_error("Invalid water capture region/tick");}
   if(waterTest||waterCapture)waterFocus(world,water,camera,focus);
   if(waterTest)focus=1;
@@ -131,11 +133,11 @@ int main(int argc,char** argv){
   if(sceneryTest)sceneryView=1;
   if(inspectAt||captureAt){const int first=captureAt?3:2;const int x=std::stoi(argv[first]),y=std::stoi(argv[first+1]);if(x<0||x>world.w-W||y<0||y>world.h-H)throw std::runtime_error("Inspection camera outside world bounds");camera.x=x;camera.y=y;}
   if(captureAt){captureTick=std::stoi(argv[5]);if(captureTick<0||captureTick>10000)throw std::runtime_error("Invalid inspection water tick");}
-  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--water-test | --scenery-test | --inspect-at X Y | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK | --capture-at FILE.bmp X Y TICK]");
+  if(automated&&!smoke&&!capture)throw std::runtime_error("Usage: tanktics-world [--water-test | --scenery-test | --inspect-at X Y | --self-test | --smoke | --capture FILE.bmp | --capture-scene FILE.bmp | --capture-water FILE.bmp REGION TICK | --capture-scenery FILE.bmp TYPE TICK | --capture-at FILE.bmp X Y TICK | --capture-idle FILE.bmp X Y TICK]");
   require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
   int width=1280,height=960;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable)){const double scale=std::min({2.0,(usable.w-64)/double(W),(usable.h-64)/double(H)});width=std::max(W,int(W*scale));height=std::max(H,int(H*scale));}
   if(capture){width=W;height=H;}
-  window=SDL_CreateWindow("Tanktics - Training 1 terrain, water and scenery preview",width,height,SDL_WINDOW_RESIZABLE|((smoke||capture)?SDL_WINDOW_HIDDEN:0));require(window,SDL_GetError());
+  window=SDL_CreateWindow("Tanktics - Training 1 terrain, water and idle objects preview",width,height,SDL_WINDOW_RESIZABLE|((smoke||capture)?SDL_WINDOW_HIDDEN:0));require(window,SDL_GetError());
   require(SDL_GetWindowSize(window,&width,&height),SDL_GetError());
   renderer=SDL_CreateRenderer(window,nullptr);require(renderer,SDL_GetError());
   require(SDL_SetRenderLogicalPresentation(renderer,W,H,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
@@ -143,12 +145,12 @@ int main(int argc,char** argv){
   require(SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST),SDL_GetError());
   bool running=true;const Uint64 started=SDL_GetTicks();Uint64 previous=started;int frames=0;
   while(running){
-   SDL_Event event;while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_QUIT)running=false;if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.key==SDLK_ESCAPE)running=false;if(event.key.key==SDLK_HOME)camera.reset(world);if(event.key.key==SDLK_N&&!event.key.repeat){waterFocus(world,water,camera,focus);focus=(focus+1)%int(water.focus.size());}if(event.key.key==SDLK_B&&!event.key.repeat){sceneryFocus(world,scenery,camera,sceneryView);sceneryView=(sceneryView+1)%int(scenery.sprites.size());}}}
+   SDL_Event event;while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_QUIT)running=false;if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.key==SDLK_ESCAPE)running=false;if(event.key.key==SDLK_HOME)camera.reset(world);if(event.key.key==SDLK_N&&!event.key.repeat){waterFocus(world,water,camera,focus);focus=(focus+1)%int(water.focus.size());}if(event.key.key==SDLK_I&&!event.key.repeat){std::vector<SceneryInstance> targets=idleBack.instances;for(const auto& o:idleFront.instances)if(size_t(o.sprite)>=scenery.sprites.size())targets.push_back(o);const auto& o=targets.at(idleView%targets.size());const auto& sprite=idleFront.sprites[o.sprite];camera.x=o.x+sprite.width/2-W/2;camera.y=o.y+sprite.height/2-H/2;camera.move(world,0,0);idleView++;}if(event.key.key==SDLK_B&&!event.key.repeat){sceneryFocus(world,scenery,camera,sceneryView);sceneryView=(sceneryView+1)%int(scenery.sprites.size());}}}
    const Uint64 now=SDL_GetTicks();const double dt=std::min((now-previous)/1000.0,0.1);previous=now;
    if(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
-   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
+   void* pixels=nullptr;int pitch=0;require(SDL_LockTexture(texture,nullptr,&pixels,&pitch),SDL_GetError());frame(world,camera,pixels,pitch);waterFrame(water,world.palette,int(camera.x),int(camera.y),capture?captureTick:int((now-started)/33),pixels,pitch);if(showIdle){sceneryFrame(idleBack,world.palette,int(camera.x),int(camera.y),pixels,pitch);sceneryFrame(idleFront,world.palette,int(camera.x),int(camera.y),pixels,pitch);}else if(showScenery)sceneryFrame(scenery,world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
    require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());require(SDL_RenderClear(renderer),SDL_GetError());require(SDL_RenderTexture(renderer,texture,nullptr,nullptr),SDL_GetError());
-   if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 terrain + water + scenery - gameplay pending");SDL_RenderDebugText(renderer,8,16,"WASD/arrows: pan   B: scenery   N: water   Home: start   Esc: close");}
+   if(!capture){SDL_FRect strip{0,0,640,30};SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,255,255,255,255);SDL_RenderDebugText(renderer,8,4,"Training 1 scenery + idle gates/switches - gameplay pending");SDL_RenderDebugText(renderer,8,16,"WASD/arrows: pan   I: idle objects   B: trees   N: water   Home: start   Esc: close");}
    if(capture){SDL_Surface* surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());const bool saved=SDL_SaveBMP(surface,argv[2]);SDL_DestroySurface(surface);require(saved,SDL_GetError());running=false;}
    require(SDL_RenderPresent(renderer),SDL_GetError());frames++;
    if(smoke&&frames==3){std::cout<<"World window/streaming-texture smoke passed; "<<width<<" x "<<height<<"\n";running=false;}

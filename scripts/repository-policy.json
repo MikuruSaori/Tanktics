@@ -91,6 +91,11 @@
     "native-prototype/world-scenery.h",
     "native-prototype/prepare-scenery.cjs",
     "native-prototype/test-world-scenery.cjs",
-    "native-prototype/audit-scenery-locations.cjs"
+    "native-prototype/audit-scenery-locations.cjs",
+    "docs/TRAINING-IDLE-ASSETS.md",
+    "scripts/training-idle-assets.cjs",
+    "native-prototype/world-idle.cjs",
+    "native-prototype/prepare-idle.cjs",
+    "native-prototype/test-world-idle.cjs"
   ]
 }
