@@ -81,10 +81,13 @@
 !/scripts/inspect-scene-models.cjs
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
+!/scripts/preview-scene-models.cjs
 !/scripts/repository-policy.json
 !/scripts/repository-review.cjs
+!/scripts/scene-sprites.cjs
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
+!/scripts/test-scene-preview.cjs
 !/scripts/test-world-terrain.cjs
 !/scripts/verify-source-build.cjs
 !/test_archive_fallback.cjs

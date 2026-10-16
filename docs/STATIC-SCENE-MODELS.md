@@ -2,6 +2,55 @@
 
 Initial research pass, 2026-10-16, on `research/static-scene-models`. Accepted water remains preserved by annotated tag `v0.3.3`; the viewer and menu are unchanged. This pass establishes model-bank structure and the start of scenario object serialization. Static scenery identification and rendering remain unfinished.
 
+## Continuation: scenery, faces and isolated previews
+
+2026-10-16: the inspector now bounds all nineteen version-14 object arrays in original read order. First Training's arrays end at offset 8888; this is not the trigger offset (9747). The intervening scenario tables remain separate. Counts/strides come from `0x42f5b0` and its individual reader callees, not allocation sizes alone. Both header version bytes are checked. All forty levels parse, including 15,374 grid-scenery records. Most other object groups retain raw records with unresolved semantics.
+
+The `0x437440` group contains 12-byte grid-scenery records. `0x430940` selects type from record+8, grid X from byte+0 and grid Y from byte+2. `0x4b60b0` allocates from a 512-entry pool, and `0x4b6230` claims the grid cell. `0x4b62d0` places the object at `(cell + 0.5)` in 16.16 horizontal coordinates, gets terrain elevation through `0x4ae290`, and subtracts the model's minimum vertical bound. The inspector validates coordinate range, unique occupied cells, capacity and model references; actual scene placement/interpolated height is not implemented yet.
+
+Selection follows `0x4b61a0` -> `0x47ac20` -> `0x479e50` (case 13) -> `0x47a0b0`. The last routine maps scenery type to canonical model ID. IDs span four era banks followed by the common bank, with base IDs 0, 134, 283, 422 and 559. The mapping intentionally has no type 49. Canonical ID is not always a drawable mesh: `0x467010` initializes a sprite-substitution table through `0x467040`, and `0x473620` returns a generated sprite model for substituted IDs.
+
+**First Training's 200 scenery instances use eleven sprite types, not the placeholder mesh geometry.** Their canonical IDs are 705,706,709,712,713,714,716,719,721,722,724; substituted sprite indices are 67,68,71,89,90,91,93,112,115,116,139. The named table identifies cacti, a palm, several trees and a snow tree. All eleven use texture resource `11:9`. First Training instance counts respectively are 3,35,73,3,8,7,7,6,38,3,17. The isolated mesh view exposed identical placeholder triangles for these IDs, which prompted the substitution trace; those triangles must not be integrated as scenery.
+
+`0x4702c0` loads 215 sprite definitions from resource `21:0` (`pctchr.txt`, selected by `0x4346f0`). Each row has a name, texture page, X, Y, width and height; `*` terminates the text. `0x46f3f0` generates sprite model/face records and `0x46f440` assigns inclusive atlas endpoints. `0x467da0` supplies era/common page relocation. `0x461289` copies nonzero texels and skips zero. Its native sampler decrements V; native screen/scanline coordinates must be considered together when porting it. The diagnostic PNG uses top-down source atlas rows and integer scaling; independently applying a V reversal to that PNG makes the artwork upside down.
+
+The earlier inventory's **107,247 “vertices” were total vectors**. `0x402000` and bounding routine `0x476000` distinguish 57,078 geometry positions from 50,169 face normals: position count is total vector count minus face count. The decoder now exposes those arrays separately. Every face in the five serialized banks has flags 0 (flat color) or 2 (textured), and three or four corners. Recovered face fields are:
+
+| Face offset | Field |
+|---|---|
+| +0 | Color byte |
+| +1 | 16-bit flags |
+| +3 | 16-bit corner count |
+| +5 | 16-bit bank-local texture page |
+| +7 | 16-bit normal vector index |
+| +9 | Up to four 16-bit position indices |
+| +17 | Up to four packed UV pairs, U low byte / V high byte |
+
+All 50,169 faces pass position-index and normal-index validation; every normal index lies in its model's normal tail. These rules apply to serialized mesh records; generated sprite records have different flags/counts and are kept separate. `0x4335b0` maps era/common texture pages to archive group 11 starts 21,27,34,41,0 respectively. Runtime lighting, face masks, clipping and painter ordering remain unported.
+
+Run `node scripts/preview-scene-models.cjs` for excluded local artifacts:
+
+- `native-prototype/world-research/scene-sprite-sheet.png`: the eleven recovered scenery cutouts, arranged by canonical ID, with instance counts/names/rectangles in `scene-model-preview.json`.
+- `native-prototype/world-research/scene-mesh-diagnostic.png`: a genuine polygon model rendered with decoded faces/UVs. This uses a fitted orthographic camera, generic Z buffer, affine triangles and unshaded palette. It is a temporary inspection aid, not recovered original rendering or a modernization.
+
+New checks: **84 scene/model**, **17 sprite/diagnostic preview**, and **130 terrain** checks passed. Coverage includes malformed counts/offsets, all bank face indices/normals, truncation of the complete object-array span in every level, scenery mapping gaps, sprite metadata bounds, executable identity, UV sampling and diagnostic depth-order independence. Both previews were generated and visually inspected. A fresh manifest comparison again found only `TANKTICS.RPT` differs; the other 25 game files match. Native builds and world/menu/audio regressions were not rerun because no native source/build/assets were changed.
+
+Remaining: recover original sprite screen placement and scale, terrain interpolation and bounds, queue ordering/occlusion with terrain and water, and flags/shading for mesh objects. Then integrate a bounded first-Training scenery view and run native/pixel regressions before user acceptance. No native feature is awaiting acceptance in this research pass.
+
+Continuation evidence/snapshot: local excluded `static-scene-details-evidence.json` / `static-scene-details-snapshot.json` under `native-prototype/world-research/`. Selected REA IDs:
+
+| Procedure | Evidence ID |
+|---|---|
+| Grid scenery construction `0x430940` | `ev_aa738b14145960e693d5f51048c4191e3d0b0b38b2842ddd852a338f67040c57` |
+| Grid scenery placement `0x4b6230` | `ev_badf418d599674ff33cef7b9ddde0d2c3dc03fbd4422243ebbdceb77efb6283f` |
+| Scenery ID mapping `0x47a0b0` | `ev_1f761290f9eec3938a7b5208d954ca8e0d9a881a792ce7b7a1f1e3c3e4843d52` |
+| Sprite substitution `0x467040` | `ev_5cf39d0d9af3f6f4fe5e9744a1cb507d2ef297078f57031940e4bb63b80370b2` |
+| Sprite metadata `0x4702c0` | `ev_a0dc7a1be07ec724819e67515c9b8311a8ac27bb4abd6da82f4c80e955453abf` |
+| Sprite transparency sampler `0x461289` | `ev_58d6e2add2f93a4c6eee88519d61b57aeebbd723585aac9accb72ec4502243f9` |
+| Vector bounds `0x476000` | `ev_5996c52ba12a7b701a82a8cdd612d23851e1dcef4c8a170ebd59e8969ae41ca8` |
+
+The following sections retain the initial research pass; continuation findings above supersede their unfinished decoder descriptions and vertex terminology.
+
 ## Recovered structure
 
 Static REA/Ghidra evidence uses local `game/tanktics.exe`, SHA-256 `efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10`, and the hash-pinned archive used by the terrain inspector. These are shipped-code observations, not original runtime captures.

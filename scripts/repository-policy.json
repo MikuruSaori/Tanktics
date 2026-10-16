@@ -83,6 +83,9 @@
     "test_main_menu_assets.cjs",
     "docs/STATIC-SCENE-MODELS.md",
     "scripts/inspect-scene-models.cjs",
-    "scripts/test-scene-models.cjs"
+    "scripts/test-scene-models.cjs",
+    "scripts/preview-scene-models.cjs",
+    "scripts/scene-sprites.cjs",
+    "scripts/test-scene-preview.cjs"
   ]
 }
