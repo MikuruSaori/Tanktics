@@ -86,6 +86,10 @@
     "scripts/test-scene-models.cjs",
     "scripts/preview-scene-models.cjs",
     "scripts/scene-sprites.cjs",
-    "scripts/test-scene-preview.cjs"
+    "scripts/test-scene-preview.cjs",
+    "native-prototype/world-scenery.cjs",
+    "native-prototype/world-scenery.h",
+    "native-prototype/prepare-scenery.cjs",
+    "native-prototype/test-world-scenery.cjs"
   ]
 }

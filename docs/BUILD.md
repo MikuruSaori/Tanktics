@@ -61,6 +61,8 @@ Current limits: temporary help/credits font, missing CD soundtrack, unreconstruc
 
 ## Separate terrain research preview
 
+The current research-branch working build adds 200 first Training scenery instances and awaits visual acceptance. Build preparation now generates/copies `training1-scenery.bin`. Normal launch includes scenery; B cycles eleven scenery views, N water views, Home restores accepted framing. Run `node native-prototype/test-world-scenery.cjs` for focused validation or launch `native-prototype/bin/tanktics-world.exe --scenery-test`. Legacy capture modes retain terrain/water-only controls; `--capture-scene FILE.bmp` and `--capture-scenery FILE.bmp TYPE TICK` include scenery. See [scenery findings](STATIC-SCENE-MODELS.md) for evidence and rounding/order limits. The recovery milestone remains `v0.3.3` until acceptance. The milestone descriptions below retain their historical scope.
+
 The development branch includes a first Training terrain viewer, independent of the stable menu application. With the same owned game files and retained dependencies, run from the repository root:
 
 ```powershell

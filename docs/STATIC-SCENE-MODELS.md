@@ -1,5 +1,33 @@
 # Static scene objects and models
 
+## Native scenery working version
+
+2026-10-16: the separate Training viewer now draws all 200 grid-scenery instances using the eleven verified sprites. Integration awaits user visual acceptance on `research/static-scene-models`; main/tag `v0.3.3` remain preserved. Dynamic entities, other mesh objects and gameplay are absent. The remainder of this document retains historical research; this section supersedes its integration-pending descriptions.
+
+Recovered anchoring follows `0x4b62d0` -> `0x476000` -> `0x4ae290`: horizontal coordinates are cell centers and elevation subtracts the sprite's model-space lower bound. At cell centers the original chooses quadrant 1 and samples `0x4ab1f0(16,15,table)`; the eight signed offsets are 15,-15,1,31,16,-16,-31,-1, read from the pinned executable's original tables. Terrain elevation uses factor `0x3144` and the recovered shape dispatch. Of 200 placements, 192 use flat shape 0; eight use shapes 2,4,8,31,32. General signed/off-center interpolation remains outside this Training slice.
+
+`0x4480d0` supplies center projection using original 48/24/6 geometry and vertical coefficient `7.9289566e-05`. Sprite lower bounds use high-resolution scale `0x21f0ed`. `0x461199` uses original atlas width/height, including asymmetric odd-dimension bounds. `0x405b30` reverses native scanline pointers; together with `0x461289`'s decreasing V this produces top-down atlas rows on screen. The native port copies those indices at original logical pixel dimensions and skips index zero. Contact-sheet enlargement is not used in the scene.
+
+`0x4471d0` prepares ground before `0x425ca0`. Water enters queue 1 (`0x40a820`), while these sprites use queue 3 (`0x4737f0`). `0x46abf0` drains water first and sorts queue 3 through `0x404fe0` -> `0x4050c0`. The port draws scenery over terrain/water in ascending view-Z direction from `0x405310`; it does not invent a terrain Z buffer. Exact x87 intermediate precision, integer key quantization and equal-key quicksort order remain unverified. Preparation uses portable float32/nearest-even anchoring and fractional relative depth keys. These are disclosed implementation approximations, not user-designated modernizations or proof of original-runtime equivalence.
+
+`prepare-scenery.cjs` generates excluded `training1-scenery.bin` and placement metadata locally; the build copies the cache beside the other world assets. The native reader bounds counts, coordinates, sprite indices and contiguous pixel spans. The compositor clips all edges and honors texture pitch. `world-scenery.cjs` supplies the JS reference compositor. Ground and water assets are unchanged.
+
+Build/run from the repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File native-prototype/build-world.ps1
+node native-prototype/test-world-scenery.cjs
+& .\native-prototype\bin\tanktics-world.exe
+```
+
+Normal launch shows scenery. WASD/arrows pan; **B** cycles eleven scenery views, **N** cycles water views, Home restores accepted setup framing, Esc closes. `--scenery-test` begins at the first scenery view. These inspection controls are temporary development controls. `--capture-scene FILE.bmp` captures startup with scenery; `--capture-scenery FILE.bmp TYPE TICK` captures a type at a fixed water tick. Legacy `--capture`/`--capture-water` retain the accepted terrain/water-only controls for regression testing; those images do not represent the new interactive view.
+
+New validation: build passed with **20 preview, 12 water and 14 scenery native checks**. **61 scenery checks** matched all **7,065,600 SDL pixels** across 23 captures (startup and every type at two water ticks). **156 preview checks**, **113 water checks** (5,529,600 pixels), **21 camera**, **38 material**, **84 model**, **17 isolated preview** and **130 terrain** checks passed. The accepted startup control matched 307,200 pixels. Smoke reported 1280 x 960. Campaign/Credits, Sound Options, archive/graphics/menu-assets and menu/audio runners passed again, including eight layout compositions, Sound Options pixels and ten byte-identical menu captures. Comparisons establish reference consistency and regression protection, not an original-runtime scene match. Fresh manifest comparison still finds only the known `TANKTICS.RPT` mismatch; the other 25 files match. Briefing/audio-asset full-manifest suites were not rerun; their known report-file mismatch was not bypassed or rewritten.
+
+Raw evidence/snapshot remain excluded as `native-prototype/world-research/scenery-rendering-evidence.json` / `scenery-rendering-snapshot.json`. Key REA IDs: cell-center height `ev_b2a04482f9ca848c538e5f31a09d55998cbcf8855b9d17f5db648f44427b90cb`, slope lookup `ev_7929f86974062a76068445e76b9892d2ddd92e8b9ca4bcecdd5e15c6141f2785`, queue classification `ev_f17ae1fda2ac539068f4db566f1146b60dd0d1fcfe0496dbe293d1415cd74975`, sorting `ev_b4eec81935083c0e6b45dbdb2468f6c0eb75907de1334d4db6f3c59b1f64a23e`, sprite bounds `ev_091ed8a30c312f5c3151b011dbf6fc0a59a59b80ed9f5a90a29a41defdc243bc`, reverse scanlines `ev_e1be1175bbc12570b63ad2929c29d05bd8fd43622a7b3ee545ba59806da3cf81`, view-Z `ev_1439471dcfbad3801a3bb0af8c707ee9307adc5e7bff0ab5a919c45dcb11eb29`.
+
+Next: user verification of placement, size and overlap, then preserve acceptance before widening to dynamic entities/meshes. Exact runtime rounding/order and original visual comparison remain open.
+
 Initial research pass, 2026-10-16, on `research/static-scene-models`. Accepted water remains preserved by annotated tag `v0.3.3`; the viewer and menu are unchanged. This pass establishes model-bank structure and the start of scenario object serialization. Static scenery identification and rendering remain unfinished.
 
 ## Continuation: scenery, faces and isolated previews

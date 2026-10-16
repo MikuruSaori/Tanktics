@@ -12,10 +12,16 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.3.3`, including accepted first Training water, camera setup and terrain transition blending and adding the separately launched first Training terrain preview. The user visually tested that terrain-only preview with no issues and explicitly noted the absence of water/objects. The user successfully tested and accepted terrain blending on 2026-10-16. Active branch: `research/static-scene-models`; the user accepted the corrected water preview. No feature is awaiting acceptance. Earlier milestones, including `v0.3.2`, remain preserved. Mission briefing remains unimplemented. The accepted menu application is unchanged.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main`, milestone `v0.3.3`, including accepted first Training water, camera setup and terrain transition blending and adding the separately launched first Training terrain preview. The user visually tested that terrain-only preview with no issues and explicitly noted the absence of water/objects. The user successfully tested and accepted terrain blending on 2026-10-16. Active branch: `research/static-scene-models`; the user accepted the corrected water preview. The scenery working version is awaiting visual acceptance. Earlier milestones, including `v0.3.2`, remain preserved. Mission briefing remains unimplemented. The accepted menu application is unchanged.
 Known-good milestone: **`v0.2.0`**, covering Campaign Select, six level-selection layouts, scrolling Credits and original progression locks. The accepted application source is `d472ec6`; promotion adds acceptance documentation only. Prior milestones `v0.1.2`, `v0.1.1` and `v0.1.0` remain intact.
 
 ## Latest research
+
+The rebuilt scenery-enabled `native-prototype/bin/tanktics-world.exe` was launched successfully from the permanent workspace for user inspection on 2026-10-16. Normal startup preserves the accepted camera and now shows the scenery layer. Awaiting the user's scene verification; no merge or new milestone tag yet.
+
+Scenery working version (2026-10-16), `research/static-scene-models`: integrated all 200 first Training grid-scenery instances and eleven verified sprite types into the native viewer. REA recovered slope lookup, sprite bounds/projection, native pixel size, reverse scanlines and water-before-scenery queue ordering. Normal launch includes scenery; B cycles scenery views, N water views, Home restores accepted framing. Visual acceptance of placement/size/overlap is pending; main/tag v0.3.3 remain preserved. Dynamic entities/other meshes remain absent. Exact x87 anchoring, integer depth quantization and equal-key sorting remain disclosed portable approximations, not modernizations. See [scenery implementation/evidence](STATIC-SCENE-MODELS.md).
+
+New validation: build and 20 preview / 12 water / 14 scenery native checks passed. 61 scenery checks matched 7,065,600 SDL pixels across 23 captures. 156 preview and 113 water checks passed, including unchanged accepted startup/control images and 5,529,600 water pixels. Camera 21, materials 38, models 84, isolated previews 17 and terrain 130 passed. Campaign/Credits, Sound Options, menu/audio and archive/graphics/menu-assets runners passed again; eight layout compositions, Sound Options pixels and ten historical menu captures matched. Smoke confirmed 1280 x 960. Fresh integrity comparison still finds only the known TANKTICS.RPT mismatch; other 25 game files match. Briefing/audio-asset full-manifest suites were not rerun or bypassed. Generated assets, captures and REA evidence/snapshot stay local/excluded.
 
 Scenery contact-sheet verification (2026-10-16): the user visually verified all eleven isolated sprite types: three cacti, one palm, six regular trees and one snow tree, noting their differing proportions. The bottom-right black square is the unused twelfth slot of the 4-by-3 sheet, not a scenery asset. This verifies the isolated artwork only; scene placement/scale/occlusion and native integration remain unfinished. No code changes, new automated checks or milestone promotion during this verification.
 
@@ -82,13 +88,13 @@ These are recorded application results, not a claim that every later documentati
 
 ## Known limitations and safeguards
 
-Gameplay, live scene simulation, briefing and save/load remain unreconstructed. The separate viewer currently renders ground and first Training water. Campaign/Credits layouts are accepted in `v0.2.0`. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
+Gameplay, live scene simulation, briefing and save/load remain unreconstructed. The separate viewer now renders ground, first Training water and a scenery working version awaiting user acceptance. Dynamic entities/other meshes remain absent; exact original scene rounding/order and runtime visual comparison remain open. Campaign/Credits layouts are accepted in `v0.2.0`. Music/CD playback, original help font and palette fades remain incomplete. Help text uses a temporary SDL debug font; original scheduling fidelity is not fully established. Older reports contain superseded preparation-stage limitations.
 
 Commercial game data and extracted assets must stay excluded from Git. Historical evidence and backups may retain old absolute paths as provenance. Do not rewrite them merely to remove those paths. Do not change gameplay or slider behavior as part of maintenance work. Preserve a verified milestone before expanding scope; use a feature branch for larger changes.
 
 ## Next steps
 
-From accepted milestone `v0.3.3`, add static scene objects/models. Validate original object projection and draw order alongside those additions. Keep the read-only viewer separate from the accepted menu until integration is appropriate. This environment work is the prerequisite for the in-world briefing below.
+Visually verify the scenery working version's placement, size and overlap, then preserve acceptance before widening to dynamic entities/other mesh objects. Keep the read-only viewer separate from the accepted menu until integration is appropriate. Exact original-runtime comparison remains needed. This environment work is the prerequisite for the in-world briefing below.
 
 Continue the original mission-briefing investigation in the 3D scenario path: identify camera-input suppression, scripted objective views, overlay-message sequencing, and return of camera control. Distinguish campaign briefings from Training instructions and verify pause/skip/restart rules. Use the recovered scenario/text mapping as the starting point; do not build a separate front-end briefing screen. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.2.0`, `v0.1.2`, `v0.1.1` and `v0.1.0` as recovery points. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
@@ -152,10 +158,14 @@ Continue the original mission-briefing investigation in the 3D scenario path: id
 
 Generated test reports, raw REA evidence, assets and backups are retained locally and intentionally absent from GitHub.
 
-### 2026-10-16 — Static scene/model research
+### 2026-10-16 - Static scene/model research
 
 Started research/static-scene-models from accepted v0.3.3. Recovered bounded bank/object-prefix structures and added inspector validation. Remaining work and the TANKTICS.RPT manifest mismatch are recorded under Latest research.
 
-### 2026-10-16 � Scenery and face decoding
+### 2026-10-16 - Scenery and face decoding
 
 Recovered all object-array boundaries, grid scenery and runtime sprite substitutions. Added isolated sprite/mesh previews; 84 scene/model, 17 preview and 130 terrain checks passed. Original scene integration remains next; see Latest research.
+
+### 2026-10-16 - Native scenery working version
+
+Integrated 200 Training scenery instances with original sprite dimensions, cell-center anchors and recovered queue order. Build, native/data/pixel and established menu regressions passed; visual scene acceptance remains pending. See Latest research for exact checks and fidelity limits.
