@@ -61,6 +61,8 @@ Current limits: temporary help/credits font, missing CD soundtrack, unreconstruc
 
 ## Separate terrain research preview
 
+Original red/orange floor-switch blinking is accepted as **v0.3.7**, application source `b814a4b`, on main. The animation build and inspection commands below remain current; their pending-acceptance status is superseded. This promotion adds documentation only.
+
 The `research/switch-idle-animation` working build adds original red/orange floor-switch blinking, pending acceptance. Build now also copies `training1-idle-blink.bin`. The existing launch and I inspection controls are unchanged; `--capture-idle` retains 33ms ticks and now evaluates switch phase from elapsed time as well. See [animation evidence and nominal timing limits](TRAINING-IDLE-ASSETS.md#switch-idle-animation-continuation).
 
 The added Training idle gates/panels/switches and opaque-black correction are accepted as **v0.3.6** (application source `9566e0f`). Main is the accepted branch; earlier pending-acceptance descriptions below retain historical scope. Build/inspection commands remain the same. Mesh rendering approximations and missing gameplay interaction remain documented in [idle asset findings](TRAINING-IDLE-ASSETS.md).
