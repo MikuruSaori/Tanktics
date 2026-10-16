@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareComponents}=require('./prepare-components.cjs'),{prepare}=require('./prepare-world.cjs'),{prepareIdle}=require('./prepare-idle.cjs');
-const {stackAllowed,stackOffsets,integerGroundHeight,componentModel}=require('../scripts/tank-components.cjs');
+const {stackAllowed,stackOffsets,integerGroundHeight,componentModel,instanceColors}=require('../scripts/tank-components.cjs');
 const {renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs'),{switchBlinkFrame,project}=require('./world-idle.cjs');
 let checks=0,pixels=0;const check=f=>{f();checks++;};
 const c=prepareComponents({write:false,quiet:true}),world=prepare({write:false,quiet:true}),idle=prepareIdle({write:false,quiet:true});
@@ -12,6 +12,13 @@ check(()=>assert.equal(c.parts[5].collision[2],-72*256));
 check(()=>assert.throws(()=>componentModel(Buffer.alloc(8),0,0)));
 for(const p of c.parts){check(()=>assert.equal(p.position[1]+p.collision[2],c.ground[p.gridPosition[0]*c.dimension+p.gridPosition[2]]));check(()=>assert.equal(p.frames.length,16));}
 const [tracks,engine,radar,,,weapon]=c.parts;
+const recolored=instanceColors(radar.model,0);
+check(()=>assert(recolored.faces.slice(0,4).every(f=>f.color===0)));
+check(()=>assert.deepEqual(recolored.faces.slice(4),radar.model.faces.slice(4)));
+check(()=>assert(radar.model.faces.slice(0,4).every(f=>f.color===102),'Original shared model stays immutable'));
+check(()=>assert.throws(()=>instanceColors(radar.model,256)));
+const fixture={faces:[{color:102,flags:0},{color:102,flags:2},{color:102,flags:0}]};
+check(()=>assert.deepEqual(instanceColors(fixture,7).faces.map(f=>f.color),[7,102,102],'Stop at textured or non-placeholder face'));
 for(const [lower,upper,expected] of [[[tracks],engine,true],[[engine],weapon,true],[[tracks],weapon,false],[[tracks],radar,false],[[tracks,engine],weapon,true],[[tracks,engine,weapon],radar,true],[[tracks,engine,weapon,radar],engine,false],[[tracks,engine,weapon],engine,false],[[tracks,engine],tracks,false],[[tracks],{...engine,era:1},false],[[tracks],{...engine,era:5},true],[[tracks],{...engine,state:1},false],[[tracks],{...engine,attached:true},false],[Array(10).fill(engine),weapon,false]])check(()=>assert.equal(stackAllowed(lower,upper),expected));
 check(()=>assert.deepEqual(stackOffsets([tracks,engine,weapon,radar]),[0,25856,66048,118528]));
 for(let shape=0;shape<47;shape++)check(()=>assert(Number.isInteger(integerGroundHeight(7,shape,[0,0,31,31,31,-31,-31,-31]))));

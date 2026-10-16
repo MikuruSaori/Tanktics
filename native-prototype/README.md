@@ -56,3 +56,5 @@ Behavior provenance: `../main-menu-findings.md`, `../main-menu-structure.json`, 
 ## Tank component inspection working build
 
 Branch `research/tank-components` adds the seven loose Training pieces, pending visual acceptance. Build with `native-prototype/build-world.ps1`, test with `node native-prototype/test-world-components.cjs`, and launch `native-prototype/bin/tanktics-world.exe --components-test` from the repository root. T cycles pieces; Shift+arrows moves in world X/Z; Q/E turns; F stacks a compatible loose part on another at the same grid cell; R resets. These are temporary inspection controls; original crane/physics, powered tank behavior and gameplay remain unported. See [component evidence and limits](../docs/TANK-COMPONENTS.md). Main/v0.3.7 remain the accepted recovery point.
+
+Tank inspection follow-up: radar dish runtime recoloring is restored to black. Press **G** to reset and assemble a four-part example automatically; **R** separates/resets the parts again. These remain temporary inspection controls.

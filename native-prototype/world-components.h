@@ -11,6 +11,7 @@ struct Components {
  void reset(){stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
  bool move(int selected,int dx,int dz){auto& group=stacks.at(pieces.at(selected).group);auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
  void turn(int selected,int step){for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
+ bool demo(){reset();for(int id:{1,5,2}){const auto base=pieces[0],part=pieces[id];if(!move(id,base.x-part.x,base.z-part.z)||!stack(id))return false;}return true;}
  bool stack(int selected){auto& upper=pieces.at(selected);if(stacks.at(upper.group).size()!=1)return false;
   for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if(lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(base.x!=upper.x||base.z!=upper.z)continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;

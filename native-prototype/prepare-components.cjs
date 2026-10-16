@@ -1,13 +1,14 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),archive=require('../extract_tankdata_fallback.cjs');
-const {trainingComponents,integerGroundHeight}=require('../scripts/tank-components.cjs'),{prepare,offset}=require('./prepare-world.cjs'),{prepareIdle}=require('./prepare-idle.cjs'),{meshImage}=require('./world-idle.cjs'),{encodeScenery}=require('./world-scenery.cjs');
+const {trainingComponents,integerGroundHeight,instanceColors}=require('../scripts/tank-components.cjs'),{prepare,offset}=require('./prepare-world.cjs'),{prepareIdle}=require('./prepare-idle.cjs'),{meshImage}=require('./world-idle.cjs'),{encodeScenery}=require('./world-scenery.cjs');
 function prepareComponents({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),manifest=archive.parse(data),world=prepare({write:false,quiet:true}),idle=prepareIdle({write:false,quiet:true}),parts=trainingComponents(data,exe),sprites=idle.sprites.slice();
  const lookup=Array.from({length:8},(_,i)=>exe.readInt8(offset(exe,0x68c018+i*512)));assert.deepEqual(lookup,[0,0,31,31,31,-31,-31,-31]);
  const dimension=world.t.outer,ground=Int32Array.from(world.t.heights,(base,q)=>integerGroundHeight(base,world.codes[q],lookup));
  for(const part of parts){
   const textures={};for(const face of part.model.faces)if(face.flags&2){const e=manifest.entries.find(e=>e.selector==='11:'+(21+face.texturePage));assert(e,'Missing tank texture');textures[face.texturePage]=data.subarray(e.offset,e.offset+e.size);}
-  part.frames=Array.from({length:16},(_,turn)=>{const im=meshImage(part.model,textures,part.gridPosition,part.yaw+turn*256,dimension),sprite=sprites.length;sprites.push(im);return {sprite,x:im.x,y:im.y};});
+  const model=part.kind===3?instanceColors(part.model,0):part.model;
+  part.frames=Array.from({length:16},(_,turn)=>{const im=meshImage(model,textures,part.gridPosition,part.yaw+turn*256,dimension),sprite=sprites.length;sprites.push(im);return {sprite,x:im.x,y:im.y};});
   assert.equal(part.position[1]+part.collision[2],ground[part.gridPosition[0]*dimension+part.gridPosition[2]],'Saved tank piece does not match recovered ground/bounds');
  }
  const scene=encodeScenery(sprites,idle.front),header=Buffer.alloc(32);header.write('TNPC');[1,scene.length,parts.length,idle.front.length,16,dimension,ground.length].forEach((n,i)=>header.writeUInt32LE(n,4+i*4));

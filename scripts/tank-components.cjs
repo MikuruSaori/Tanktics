@@ -2,6 +2,13 @@
 const fs=require('fs'),path=require('path'),assert=require('assert'),g=require('../decode_graphics.cjs');
 const {inspect,modelLocation}=require('./inspect-scene-models.cjs'),{offset}=require('../native-prototype/prepare-world.cjs'),{EXE_SHA}=require('./scene-sprites.cjs');
 const names=['tracks','engine','weapon','radar'];
+// 0x46f1f0 counts the leading flat color102 faces; 0x46ac30 recolors that prefix.
+// Radar constructor 0x488090 calls 0x46ac60(instance,0).
+function instanceColors(model,color){
+ assert(Number.isInteger(color)&&color>=0&&color<=255,'Invalid instance color');
+ let count=0;while(count<model.faces.length&&model.faces[count].color===102&&!(model.faces[count].flags&2))count++;
+ return {...model,faces:model.faces.map((face,i)=>i<count?{...face,color}:face)};
+}
 function componentModel(exe,kind,subtype,playerEra){
  assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');assert(Number.isInteger(kind)&&kind>=0&&kind<4&&Number.isInteger(subtype)&&subtype>=0,'Invalid component kind/subtype');
  if(kind===3){assert(Number.isInteger(playerEra)&&playerEra>=0&&playerEra<=4,'Radar requires recovered player era');return [60,199,337,475,566][playerEra];}
@@ -30,4 +37,4 @@ function stackAllowed(lower,upper){
 }
 function stackOffsets(parts){assert(parts.length>0&&parts.length<=10,'Invalid component stack size');let y=0;return parts.map((p,i)=>{if(i)y+=parts[i-1].bounds[3]-p.bounds[2];return y;});}
 function main(){const root=path.dirname(__dirname),objects=trainingComponents(fs.readFileSync(path.join(root,'game/data/tankdata.bin')),fs.readFileSync(path.join(root,'game/tanktics.exe'))).map(({model,...o})=>o),file=path.join(root,'native-prototype/world-research/tank-components.json');fs.writeFileSync(file,JSON.stringify({level:'L:24',objects,limitations:['Training-only player era and source transforms; no complete crane/physics simulation.','Stack helper recovers type/era/state/order constraints; collision contact geometry and full tank statistics remain separate.']},null,2)+'\n');console.log(JSON.stringify({objects:objects.length,models:objects.map(o=>o.modelId),report:'native-prototype/world-research/tank-components.json'}));}
-if(require.main===module)main();module.exports={componentModel,trainingComponents,integerGroundHeight,stackAllowed,stackOffsets};
+if(require.main===module)main();module.exports={componentModel,trainingComponents,integerGroundHeight,stackAllowed,stackOffsets,instanceColors};
