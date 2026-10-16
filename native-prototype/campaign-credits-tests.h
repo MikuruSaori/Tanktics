@@ -49,6 +49,16 @@ int campaignCreditsTests(const fs::path&home){
    probe.motion(-1,-1);const auto restored=probe.compose();bool interiorRestored=true;
    for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++)if(entry.frames[entry.normalFrame][y*d.w+x])interiorRestored=interiorRestored&&restored[(d.y+y)*640+d.x+x]==before[(d.y+y)*640+d.x+x];
    check(interiorRestored,"Leaving hover restores the normal icon artwork");
+   // A real press must use the separate depressed artwork, retaining gray levels.
+   probe.motion(float(d.x+d.w/2),float(d.y+d.h/2));probe.button(true);
+   const int pressedFrame=entry.d.type==12&&entry.normalFrame==4?5:2;
+   check(entry.frame==pressedFrame&&!probe.hoverOverlay&&probe.left,"Mouse down selects depressed artwork only while pressed");
+   auto pressed=probe.compose();bool pressedPixels=true,changedInterior=false;
+   for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++){int k=y*d.w+x,i=(d.y+y)*640+d.x+x;auto v=entry.frames[pressedFrame][k];if(v)pressedPixels=pressedPixels&&pressed[i]==v;if(!entry.frames[1][k]&&pressed[i]!=hovered[i])changedInterior=true;}
+   check(pressedPixels&&changedInterior,"Press visibly depresses the icon interior");
+   probe.motion(-1,-1);probe.button(false);check(entry.frame==entry.normalFrame&&!probe.left,"Leaving and releasing cancels depressed artwork");
+   // Level actions retain the screen, allowing a direct release/restoration check.
+   if(entry.d.type==12){probe.motion(float(d.x+d.w/2),float(d.y+d.h/2));probe.button(true);probe.button(false);check(entry.frame==entry.normalFrame&&probe.hoverOverlay&&!probe.left,"Level release restores normal artwork with hover outline");}
   }
  }
  std::cout<<checks<<" Campaign/Credits checks passed\n";return 0;
