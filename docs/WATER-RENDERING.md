@@ -1,6 +1,6 @@
 # Training water rendering
 
-Working branch: `feature/water-rendering`, based on accepted `v0.3.2`. This restores the first Training map's water using original scenario records, texture and animation configuration. It awaits user visual acceptance. Static objects, gameplay and the briefing tour are outside this change.
+Accepted milestone: `v0.3.3` on `main`, application source `8e049f2`, developed from `v0.3.2`. This restores the first Training map's water using original scenario records, texture and animation configuration. The user accepted the corrected water preview. Static objects, gameplay and the briefing tour are outside this change.
 
 ## Recovered path
 
@@ -36,7 +36,7 @@ Validation after the user-reported looping artifact: 113 water checks and 12 nat
 
 ## Loop artifact correction
 
-The user confirmed good bank alignment and animation but reported repeating square/rectangle transparency-like patches. Re-reading retained `0x40a820` evidence showed the portable implementation incorrectly added the rotation counter to ordinary UVs. This sampled unused black atlas texels during untested animation states. Removed only that extra shift from native and reference paths. Bank geometry, wave state, texture data, camera and ground are unchanged. The initial nine-frame checks missed these states; expanded cycle/coverage tests now exercise them. User retesting remains pending.
+The user confirmed good bank alignment and animation but reported repeating square/rectangle transparency-like patches. Re-reading retained `0x40a820` evidence showed the portable implementation incorrectly added the rotation counter to ordinary UVs. This sampled unused black atlas texels during untested animation states. Removed only that extra shift from native and reference paths. Bank geometry, wave state, texture data, camera and ground are unchanged. The initial nine-frame checks missed these states; expanded cycle/coverage tests now exercise them. The user retested the correction and accepted it. No additional code changes or automated test runs during acceptance.
 
 ## Retained evidence
 
