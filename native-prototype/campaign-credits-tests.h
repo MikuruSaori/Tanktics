@@ -12,7 +12,6 @@ int campaignCreditsTests(const fs::path&home){
  click(15);check(m.screen==2&&m.selectedCampaign==4,"Training selection destination");
  for(int id=21;id<=28;id++)check(enabled(id),"Training levels remain available without completion bits");
  check(m.widget(21).normalFrame==4,"Original uncompleted level artwork");click(21);check(m.selectedLevel==0&&m.screen==2&&!m.notice.empty(),"Level selection stops at unreconstructed gameplay");
- for(int id:{21,22,30,31}){m.motion(0,0);const auto resting=m.compose();auto d=m.widget(id).d;m.motion(float(d.x+2),float(d.y+2));m.button(true);check(m.widget(id).frame==2,"Subscreen button shows pressed image only while held");m.button(false);m.motion(0,0);check(m.widget(id).frame==m.widget(id).normalFrame&&m.compose()==resting,"Subscreen button restores after click and pointer leave");m.widget(id).frame=2;m.left=false;check(m.compose()==resting,"Released button cannot render a stale depressed image");m.widget(id).frame=m.widget(id).normalFrame;}
  click(29);check(m.screen==1,"Training return");click(10);check(m.screen==24&&m.selectedCampaign==5,"Time Trial selection destination");
  for(int id=315;id<=322;id++)check(enabled(id),"Time Trial levels remain available");
  click(312);click(11);check(m.screen==3&&m.selectedCampaign==0,"Stoneage destination");check(enabled(41)&&!enabled(42),"Initial era level progression locks");

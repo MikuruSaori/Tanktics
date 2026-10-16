@@ -12,12 +12,12 @@ The C++17/SDL3 Windows native prototype reconstructs Main Menu and Sound Options
 
 The permanent workspace is under `OneDrive/Documents/Projects/Tanktics` in the operator's profile. Treat this record's paths as repository-relative. The former Downloads project is preserved and must not be modified. Build dependencies, commercial game files, research evidence and known-good backups remain local; source and reviewed documentation are version controlled.
 
-Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main` at `v0.1.2`; active working branch: `feature/campaign-credits`. Initial user testing found minor button-release and credits-spacing issues; corrections passed automated tests and await revised manual acceptance.
+Repository: [MikuruSaori/Tanktics](https://github.com/MikuruSaori/Tanktics), private. Stable branch: `main` at `v0.1.2`; active working branch: `feature/campaign-credits`. Credits spacing is user-accepted. The user rejected the attempted button correction; it has been reverted to the first Campaign/Credits build behavior. Overall revised menu acceptance remains pending.
 Known-good milestone: **`v0.1.2`**, covering the tested and user-accepted larger window, GUI-only startup and local file diagnostics. Application source was validated at `93835a4`; the milestone also records user acceptance. Earlier milestones `v0.1.1` at `7088d7d` (slider capture) and `v0.1.0` at `b7950a6` remain intact.
 
 ## Latest application validation
 
-Campaign/Credits working version (2026-10-15): build passed, with 93 new native checks after the user reported sticky-looking icons and uneven credits spacing. Released/nonhovered buttons now cannot retain a stale pressed render, and the scrolling queue maintains fixed 16px line spacing with the temporary font. Verified 487 widget images / 4,930,686 original pixel bytes and 2,393,804 rendered pixels across eight layouts with zero mismatches (credits text/help excluded). All prior menu/audio/Sound Options/archive/graphics/integrity suites and localization passed again. Ten main-menu captures remain byte-identical; Sound Options matches all307,200 pixels. Source original files/backups remain intact.
+Campaign/Credits working version (2026-10-15): build and 81 native checks passed after the user requested undoing the attempted button correction. Reverted only the extra pressed-frame assignment and render-time restoration guard, restoring initial Campaign/Credits button behavior. The user-accepted scrolling queue keeps fixed 16px line spacing and corrected insertion positions. Verified 487 widget images / 4,930,686 original pixel bytes and 2,393,804 rendered pixels across eight layouts with zero mismatches (credits text/help excluded). All prior menu/audio/Sound Options/archive/graphics/integrity suites and localization passed again. Ten main-menu captures remain byte-identical; Sound Options matches all307,200 pixels. Source original files/backups remain intact.
 
 Music investigation confirmed original CD/Redbook playback (`0x40e3c0`, `_AIL_redbook_play@12`) and era/menu track selection (`0x406840`). No soundtrack tracks or disc image exist in this owned project copy, so authentic music integration is blocked on those assets. Effects and movie audio were not substituted. Evidence and screenshots stay local under `native-prototype/menu-research/` and `campaign-credits-screenshots/`.
 
@@ -52,9 +52,11 @@ Commercial game data and extracted assets must stay excluded from Git. Historica
 
 ## Next steps
 
-Retest the revised Campaign/Credits working build: button release/leave behavior on levels and subscreens, uniform credits scrolling, return navigation and progression locks. Preserve `v0.1.2`, `v0.1.1` and `v0.1.0`; promote the new feature only after user acceptance. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
+Retest Campaign/Credits with the earlier button behavior restored and accepted credits fix retained. The minor original icon issue is deferred; do not make another button fix without a concrete reproduction and user direction. Preserve `v0.1.2`, `v0.1.1` and `v0.1.0`; promote the new feature only after user acceptance. Authentic music requires the missing original CD soundtrack files. "Update our working file" means this branch/commit/test workflow, followed by promotion of an accepted version, rather than separate temporary copies of source files.
 
 ## Milestone history
+
+- **2026-10-15 - Requested button rollback:** user confirmed Credits is fixed but rejected the recent button changes. Restored the initial Campaign/Credits button behavior and removed tests specific to the rejected correction. Credits spacing, progression locks, screens, sliders and stable milestones retained. Rebuilt;81 Campaign/Credits tests and established regressions passed. Overall revised manual acceptance pending.
 
 - **2026-10-15 - Campaign/Credits working version:** restored eight original layouts and navigation with original progression locks as requested. User tested the first build and reported minor depressed-icon/credits-spacing issues; applied narrow corrections and passed93 native tests plus all established regressions. Confirmed CD soundtrack support in original code, but audio tracks are absent locally. Revised manual acceptance pending.
 
