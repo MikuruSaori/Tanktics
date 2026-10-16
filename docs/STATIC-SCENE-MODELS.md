@@ -4,6 +4,8 @@ Initial research pass, 2026-10-16, on `research/static-scene-models`. Accepted w
 
 ## Continuation: scenery, faces and isolated previews
 
+User verification (2026-10-16): the contact sheet contains three cacti, one palm, six regular trees and one snow tree, with differing proportions. The user verified these eleven isolated sprites. The bottom-right black square is an unused twelfth sheet slot. This is artwork verification, not acceptance of scene integration, positioning or scale; no new automated checks ran for this confirmation.
+
 2026-10-16: the inspector now bounds all nineteen version-14 object arrays in original read order. First Training's arrays end at offset 8888; this is not the trigger offset (9747). The intervening scenario tables remain separate. Counts/strides come from `0x42f5b0` and its individual reader callees, not allocation sizes alone. Both header version bytes are checked. All forty levels parse, including 15,374 grid-scenery records. Most other object groups retain raw records with unresolved semantics.
 
 The `0x437440` group contains 12-byte grid-scenery records. `0x430940` selects type from record+8, grid X from byte+0 and grid Y from byte+2. `0x4b60b0` allocates from a 512-entry pool, and `0x4b6230` claims the grid cell. `0x4b62d0` places the object at `(cell + 0.5)` in 16.16 horizontal coordinates, gets terrain elevation through `0x4ae290`, and subtracts the model's minimum vertical bound. The inspector validates coordinate range, unique occupied cells, capacity and model references; actual scene placement/interpolated height is not implemented yet.
