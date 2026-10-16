@@ -31,9 +31,9 @@ function placement(x,y,height,sprite,dimension){
 }
 function encodeScenery(sprites,instances){
  assert(sprites.length>0&&sprites.length<=215&&instances.length<=512,'Invalid scenery counts');
- const h=Buffer.alloc(16);h.write('TNSC');h.writeUInt32LE(1,4);h.writeUInt32LE(sprites.length,8);h.writeUInt32LE(instances.length,12);
+ const masked=sprites.some(s=>s.coverage),h=Buffer.alloc(16);h.write('TNSC');h.writeUInt32LE(masked?2:1,4);h.writeUInt32LE(sprites.length,8);h.writeUInt32LE(instances.length,12);
  const descriptors=Buffer.alloc(sprites.length*16),pixels=[];let offset=0;
- sprites.forEach((s,i)=>{assert.equal(s.pixels.length,s.width*s.height);[s.width,s.height,offset,s.pixels.length].forEach((v,j)=>descriptors.writeUInt32LE(v,i*16+j*4));pixels.push(s.pixels);offset+=s.pixels.length;});
+ sprites.forEach((s,i)=>{assert.equal(s.pixels.length,s.width*s.height);const coverage=masked?(s.coverage||Buffer.from(Array.from(s.pixels,v=>v?1:0))):null;if(coverage)assert(coverage.length===s.pixels.length&&coverage.every(v=>v===0||v===1),'Invalid scenery coverage');const length=s.pixels.length*(masked?2:1);[s.width,s.height,offset,length].forEach((v,j)=>descriptors.writeUInt32LE(v,i*16+j*4));pixels.push(s.pixels);if(masked)pixels.push(coverage);offset+=length;});
  const records=Buffer.alloc(instances.length*12);instances.forEach((o,i)=>{records.writeInt32LE(o.x,i*12);records.writeInt32LE(o.y,i*12+4);records.writeUInt32LE(o.sprite,i*12+8);});
  return Buffer.concat([h,descriptors,records,...pixels]);
 }
@@ -41,7 +41,7 @@ function renderScenery(view,scene,camera,{width=640,height=480}={}){
  assert.equal(view.length,width*height,'Invalid scenery viewport');let writes=0;const changed=new Uint8Array(view.length);
  for(const o of scene.instances){const s=scene.sprites[o.sprite],dx=o.x-camera[0],dy=o.y-camera[1];
   for(let y=Math.max(0,-dy);y<Math.min(s.height,height-dy);y++)for(let x=Math.max(0,-dx);x<Math.min(s.width,width-dx);x++){
-   const value=s.pixels[y*s.width+x];if(!value)continue;const at=(y+dy)*width+x+dx;view[at]=value;changed[at]=1;writes++;
+   const k=y*s.width+x,value=s.pixels[k];if(!(s.coverage?s.coverage[k]:value))continue;const at=(y+dy)*width+x+dx;view[at]=value;changed[at]=1;writes++;
   }
  }return {view,changed,writes};
 }

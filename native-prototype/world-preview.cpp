@@ -106,6 +106,13 @@ void sceneryTests(const World& world,const Scenery& scene){
   fixture=valid;if(mode==0)fixture.pop_back();if(mode==1)set(4,2);if(mode==2)set(8,216);if(mode==3)set(12,513);if(mode==4)set(16,0);if(mode==5)set(24,1);if(mode==6)set(40,1);if(mode==7)set(32,uint32_t(-257));
   bool rejected=false;try{decodeScenery(fixture,world.w,world.h);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject malformed scenery cache");
  }
+ fixture=valid;fixture.resize(52);set(4,2);set(28,8);set(32,0);set(36,0);fixture[44]=0;fixture[45]=7;fixture[48]=1;fixture[49]=0;fixture[50]=0;fixture[51]=1;
+ s=decodeScenery(fixture,world.w,world.h);std::fill(output.begin(),output.end(),0xa7);sceneryFrame(s,world.palette,0,0,output.data(),pitch);
+ check(*reinterpret_cast<uint32_t*>(output.data())==world.palette[0],"Covered black mesh pixel is opaque");
+ check(*reinterpret_cast<uint32_t*>(output.data()+4)==0xa7a7a7a7u,"Uncovered nonblack pixel remains transparent");
+ check(*reinterpret_cast<uint32_t*>(output.data()+pitch+4)==world.palette[9],"Masked opaque color is retained");
+ fixture[48]=2;bool badMask=false;try{decodeScenery(fixture,world.w,world.h);}catch(const std::runtime_error&){badMask=true;}check(badMask,"Reject nonbinary mesh coverage");
+ fixture[48]=1;fixture.pop_back();bool truncatedMask=false;try{decodeScenery(fixture,world.w,world.h);}catch(const std::runtime_error&){truncatedMask=true;}check(truncatedMask,"Reject truncated mesh coverage");
  std::cout<<checks<<" native scenery checks passed\n";
 }
 }

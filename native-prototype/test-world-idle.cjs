@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareIdle}=require('./prepare-idle.cjs'),{prepare}=require('./prepare-world.cjs'),{prepareScenery}=require('./prepare-scenery.cjs');
-const {project,rotate,meshImage}=require('./world-idle.cjs'),{renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs');
+const {project,rotate,meshImage}=require('./world-idle.cjs'),{renderScenery,encodeScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs');
 const {candidates}=require('../scripts/training-idle-assets.cjs'),g=require('../decode_graphics.cjs');
 let checks=0,pixels=0;const check=f=>{f();checks++;};
 check(()=>assert.deepEqual(project([1,0,0],63),{x:1560,y:246,depth:156}));
@@ -20,13 +20,23 @@ for(const o of trees.instances)check(()=>assert(idle.front.some(p=>p.sprite===o.
 for(const o of placements){check(()=>assert(idle.sprites[o.sprite].pixels.some(n=>n)));if(o.kind==='gate-post'||o.kind==='gate-leaf')check(()=>{assert.equal(o.gridPosition[0],58);assert([33,42].includes(o.gridPosition[2]));assert.equal(o.position[2],o.gridPosition[2]);});}
 // Account for final visibility, including occlusion by the retained tree layer.
 const owner=new Int16Array(world.report.width*world.report.height).fill(-1);
-for(const o of [...idle.back,...idle.front]){const s=idle.sprites[o.sprite];for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++)if(s.pixels[y*s.width+x]){const dx=o.x+x,dy=o.y+y;assert(dx>=0&&dy>=0&&dx<world.report.width&&dy<world.report.height);owner[dy*world.report.width+dx]=o.sprite;}}
+for(const o of [...idle.back,...idle.front]){const s=idle.sprites[o.sprite];for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++)if(s.coverage?s.coverage[y*s.width+x]:s.pixels[y*s.width+x]){const dx=o.x+x,dy=o.y+y;assert(dx>=0&&dy>=0&&dx<world.report.width&&dy<world.report.height);owner[dy*world.report.width+dx]=o.sprite;}}
 const visible=new Set(owner);for(const o of placements)check(()=>assert(visible.has(o.sprite),'Idle object fully hidden: '+o.kind+' '+o.index));
 // A synthetic mesh must be independent of face enumeration and reject bad spans.
 const fixture={vertices:[[0,0,0],[256,0,0],[0,256,0],[0,0,256]],faces:[{indices:[0,1,2],uv:[[0,0],[0,0],[0,0]],color:7,flags:0},{indices:[0,2,3],uv:[[0,0],[0,0],[0,0]],color:9,flags:0}]};
 check(()=>assert(meshImage(fixture,{},[3,2,3],0,63).pixels.equals(meshImage({...fixture,faces:fixture.faces.slice().reverse()},{},[3,2,3],0,63).pixels)));
 check(()=>assert.throws(()=>meshImage(fixture,{},[NaN,0,0],0)));
 check(()=>assert.throws(()=>meshImage({...fixture,vertices:fixture.vertices.map(v=>v.map(n=>n*100))},{},[0,0,0],0)));
+// Black mesh faces must occlude a colored background; empty bounds must not.
+for(const textured of [false,true]){
+ const black=meshImage({...fixture,faces:fixture.faces.map(f=>({...f,color:0,flags:textured?2:0,texturePage:0}))},{0:Buffer.alloc(65536)},[3,2,3],0,63);
+ check(()=>assert(black.coverage.some(v=>v===1)&&black.coverage.some(v=>v===0)));
+ const view=Buffer.alloc(black.width*black.height,7);renderScenery(view,{sprites:[black],instances:[{x:0,y:0,sprite:0}]},[0,0],{width:black.width,height:black.height});
+ check(()=>assert(view.every((v,i)=>v===(black.coverage[i]?0:7))));
+ check(()=>assert.equal(encodeScenery([black],[{x:0,y:0,sprite:0}]).readUInt32LE(4),2));
+}
+check(()=>assert(placements.some(o=>{const s=idle.sprites[o.sprite];return s.coverage&&s.pixels.some((v,i)=>v===0&&s.coverage[i]===1);}),'Original idle meshes contain solid black pixels'));
+check(()=>assert.throws(()=>encodeScenery([{width:1,height:1,pixels:Buffer.from([0]),coverage:Buffer.from([2])}],[])));
 const bytes=world.waterAsset.bytes,texture=bytes.subarray(bytes.length-16384),wave=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
 const out=path.join(__dirname,'world-research'),app=path.join(__dirname,'bin/tanktics-world.exe'),captures=[];
 const cameras=[[world.report.camera.startX,world.report.camera.startY],...placements.map(o=>{const s=idle.sprites[o.sprite];return [Math.max(0,Math.min(world.report.width-640,o.x+Math.floor(s.width/2)-320)),Math.max(0,Math.min(world.report.height-480,o.y+Math.floor(s.height/2)-240))];})];

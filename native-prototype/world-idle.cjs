@@ -22,6 +22,7 @@ function meshImage(model,textures,position,yaw,dimension=64){
   }
  }
  for(const face of model.faces){assert(face.indices.length===3||face.indices.length===4,'Unsupported idle face');const v=face.indices.map((n,i)=>({...vertices[n],u:face.uv[i][0],v:face.uv[i][1]}));triangle(v[0],v[1],v[2],face);if(v.length===4)triangle(v[0],v[2],v[3],face);}
- return {x,y,width,height,pixels,depth:project(position,dimension).depth};
+ const coverage=Buffer.from(Array.from(depth,d=>Number.isFinite(d)?1:0));
+ return {x,y,width,height,pixels,coverage,depth:project(position,dimension).depth};
 }
 module.exports={project,rotate,meshImage};

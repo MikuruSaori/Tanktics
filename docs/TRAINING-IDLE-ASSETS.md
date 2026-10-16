@@ -22,6 +22,8 @@ Switches use queue1; wooden meshes use queue3 (`0x4737f0`). Frame drain `0x46abf
 
 ## Portable rendering limits
 
+Opacity follow-up (2026-10-16): user verified placement/general appearance and reported black areas appearing transparent. Mesh rasterization now retains binary face coverage independently from palette indices. Version2 idle caches carry both pixel bytes and coverage bytes; covered palette index0 draws opaque black, while uncovered bounds remain transparent. Trees and switch sprites derive coverage from their existing zero transparency key. Version1 tree-only caches remain unchanged. This corrects a reconstruction defect; it introduces no modernization. The grove comparison restores 10,401 black pixels with all other pixels identical; corrected opacity awaits user verification.
+
 Model/texture choice, source transforms, compound offsets and queue classification are recovered behavior. To inspect these objects with the current fixed camera, preparation rasterizes their decoded meshes into local transparent indexed cutouts at scene scale. It uses affine texture sampling, a per-object Z buffer, unshaded palette colors and object-center sorting among trees. This is a temporary rendering approximation, not original-runtime pixel equivalence or a user-designated modernization. Original lighting/shadows, integer matrix/edge rounding, backface rules, per-face painter ordering, and exact interleaving of switches/water in unsorted queue1 remain unverified. Ground is precomposed as before; no terrain Z buffer was added.
 
 ## Inspection and checks
