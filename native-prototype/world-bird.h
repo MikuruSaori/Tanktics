@@ -22,7 +22,7 @@ struct BirdMagnet {
   pitch=partAngularSigned(approach(pitch,int(std::min(speed,1.0)*64*4096/360)));
  }
  double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
- void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.held>=0?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.held>=0?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
+ void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.held>=0?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.held>=0?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
   for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}return out;
@@ -33,6 +33,18 @@ void birdTests(BirdMagnet& bird){
  check(BirdMagnet::rate(0)==1&&BirdMagnet::rate(0x6666/65536.0)==2&&BirdMagnet::rate(0xb332/65536.0)==2&&BirdMagnet::rate(.71)==3,"Original bird speed thresholds");
  for(int i=0;i<13;i++){bird.step();check(bird.frame==(i+1)%13,"Original thirteen-pose looping sequence");}
  check(bird.bodyY()==c.y+c.art.maxY/65536.0,"Bird feet align to magnet top");
+ // Directional regressions inspect the actual transformed nose and up axes,
+ // catching the former part-mode tilt that leaned backwards after a half-turn.
+ for(int heading=0;heading<4096;heading+=512){
+  bird.reset();bird.yaw=(heading+2048)&4095;const double angle=heading*3.14159265358979323846/2048,dx=std::sin(angle),dz=std::cos(angle);bird.step();
+  for(int tick=0;tick<48;tick++){c.x+=dx*.25;c.z+=dz*.25;bird.step();}
+  const auto nose=transformBirdVector(0,0,1,bird.pitch,bird.yaw,bird.roll),up=transformBirdVector(0,1,0,bird.pitch,bird.yaw,bird.roll);
+  check(std::abs(partAngularSigned(bird.yaw-heading))<=4,"Bird turns toward all eight travel headings");
+  check((nose[0]*dx+nose[2]*dz)/std::hypot(nose[0],nose[2])>.999,"Rendered beak faces travel direction");
+  check(nose[1]<-.1&&up[0]*dx+up[2]*dz>.1,"Bird leans forward along travel at every heading");
+  const int stoppedYaw=bird.yaw;for(int tick=0;tick<40;tick++)bird.step();check(bird.yaw==stoppedYaw&&std::abs(bird.pitch)<=4&&std::abs(bird.roll)<=4,"Stopped bird levels while retaining heading");
+ }
+ bird.reset();bird.yaw=4090;bird.step();c.z+=.25;bird.step();check(std::abs(partAngularSigned(bird.yaw))<6,"Heading wraps through zero using the short turn");
  for(int pose=0;pose<13;pose++)for(int yaw:{0,1024,2048,3072}){bird.frame=pose;bird.yaw=yaw;bird.update(scene);const auto& im=bird.images[1].sprite;check(im.width>1&&im.height>1&&std::count(im.coverage.begin(),im.coverage.end(),1)>100,"Every bird pose renders at four headings");check(bird.instances().size()==2&&bird.instances()[1].first>=bird.instances()[0].first,"Bird and magnet retain separate depth roots");}
  c.held=1;bird.step();check(bird.magnetFrame==0&&bird.magnetOn,"Magnet enable starts transform frame zero");for(int i=1;i<=14;i++){bird.step();bird.update(scene);check(bird.magnetFrame==i%7,"Seven-frame magnet transform loops");const auto im=rasterPartMesh(bird.meshes,0,0,(bird.yaw+2048)&4095,0,BirdMagnet::magnetScale(i%7));check(bird.images[0].sprite.pixels==im.sprite.pixels&&bird.images[0].sprite.coverage==im.sprite.coverage,"Magnet rendering applies original transform");}c.held=-1;bird.step();bird.update(scene);check(!bird.magnetOn&&bird.magnetFrame==0,"Release clears magnet transform animation");
  const double y=c.y;const int held=c.held;for(int i=0;i<40;i++){c.x+=.2;c.z-=.1;bird.step();}check(c.y==y&&c.held==held,"Bird banking cannot move carrier or load");
