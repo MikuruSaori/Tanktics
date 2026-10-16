@@ -29,8 +29,8 @@ struct Crane {
  }
  void sync(){if(held>=0&&!c.pieces[held].active){held=-1;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
  void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
-  if(held>=0){auto& p=c.pieces[held];p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}
-  else y=target.top-art.minY/65536.0+0.1;
+  if(held>=0){auto& p=c.pieces[held];p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+(physics?3.2:0.8);y=p.y+p.maxY/65536.0-art.minY/65536.0;}
+  else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
  bool grab(int id){sync();if(held>=0||falling>=0){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
