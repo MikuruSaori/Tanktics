@@ -72,6 +72,13 @@ void contactTests(ContactPhysics& p,Crane& crane){
  check(crane.grab(0)&&crane.held==2&&c.stacks[0]==std::vector<int>({0,1}),"New capture path still dismantles only the top part");for(int tick=0;tick<12;tick++)crane.step();check(crane.attached,"Detached top part reaches carried state");
  crane.reset();check(!crane.attached&&crane.held<0,"Reset clears attachment state");crane.physics=nullptr;
  std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-contact.bin",std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<8;mode++){auto b=bytes;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)b[4]=3;if(mode==3)b[8]=64;if(mode==4)b[28]=1;if(mode==5)b[36]=47;if(mode==6)b[40]=7;if(mode==7)b.back()=127;bool rejected=false;try{decodeContact(b);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed contact cache rejected");}
+ reset();place(0,10,10);ContactObstacle shell{};shell.kind=4;shell.gate=10;shell.flags=4;shell.mass=100*65536;shell.position={11*65536,0,10*65536};shell.bounds={-32768,32768,0,4*65536,-32768,32768};p.protectionShells={shell};
+ check(!p.move(0,1,0),"Protection wrapper blocks swept inspection movement");check(!p.solidFree(0,{1,0,0}),"Protection wrapper participates in support clearance");
+ p.protectionShells[0].gate=0;check(p.collisionObstacles(0).empty(),"Protected child skips its own wrapper");p.protectionShells[0].gate=10;
+ p.launch(0,{.5,0,0});p.states[0].grounded=true;p.step();check(!contactOverlap(p.box(0),p.box(p.protectionShells[0])),"Moving part separates from protection wrapper");
+ reset();place(0,10,10);place(1,11,10);p.protectedParts[1]=true;check(p.move(0,1,0),"Protected child collision is replaced by its wrapper");
+ reset();place(0,10,10);shell.kind=3;shell.gate=-1;p.world.obstacles={shell};check(!p.move(0,1,0),"Ordinary child obstacle initially blocks");p.protectedObstacles={true};check(p.move(0,1,0),"Wrapped static child loses ordinary solidity");
+ p.reset();check(p.protectionShells.empty()&&p.protectedObstacles.empty()&&std::none_of(p.protectedParts.begin(),p.protectedParts.end(),[](bool v){return v;}),"Reset clears protection collision adapter");
  p.world=original;crane.training.reset();crane.reset();p.reset();crane.physics=nullptr;std::cout<<checks<<" native contact physics checks passed\n";
 }
 

@@ -35,8 +35,8 @@ struct TankDrive {
   if(cell.type!=7&&cell.water&&cell.water/65536.0>h+.125)return false;
   int root=c.stacks[group].front();const auto origin=physics.position(root);ContactVector delta{x-origin.x,h-physics.world.parts[root].bounds[2]/65536.0-origin.y,z-origin.z};
   if(physics.treeContact(group,delta))return false;
-  for(const auto& o:physics.world.obstacles)if(o.kind!=4&&physics.solid(o))for(int id:c.stacks[group])if(contactOverlap(physics.box(id,delta),physics.box(o)))return false;
-  for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(c.pieces[b].active&&b!=crane.held&&contactOverlap(physics.box(a,delta),physics.box(b)))return false;}
+  for(const auto* obstacle:physics.collisionObstacles(group))for(int id:c.stacks[group])if(contactOverlap(physics.box(id,delta),physics.box(*obstacle)))return false;
+  for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(c.pieces[b].active&&!physics.protectedParts[b]&&b!=crane.held&&contactOverlap(physics.box(a,delta),physics.box(b)))return false;}
   return true;
  }
  bool segment(int group,double ax,double az,double bx,double bz)const{int n=std::max(1,int(std::ceil(std::hypot(bx-ax,bz-az)*4)));for(int i=1;i<=n;i++)if(!freeAt(group,ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;return true;}

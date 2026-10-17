@@ -37,3 +37,5 @@ Moving-part pickup removes a temporary airborne-flag inspection restriction, as 
 Tank sounds use recovered original ready/selection/order/radar-removal responses and movement-engine clips/policies. Estimating force from the portable driver, observing ownership at simulation boundaries, source-key allocation, stale-response cleanup and SDL continuous playback remain explicit reconstruction adapters. None is a newly approved modernization. See [tank audio](TANK-AUDIO.md).
 
 The bird/magnet visual rig uses original discrete meshes, wing sequence and active squash/stretch transforms. Pointer-derived flight velocity/banking, existing carrier height/targeting, adapter magnet-state binding and portable rasterization remain reconstruction approximations. No new modernization is classified; see [bird/magnet findings](BIRD-MAGNET.md).
+
+Bird wingbeat events and Training protection wrappers reconstruct original behavior. Fixed forcefield lighting, tick-based chromatic timing, portable palette rendering and shared box contacts remain reconstruction approximations, not newly approved modernizations. See TRAINING-FORCEFIELDS.md.

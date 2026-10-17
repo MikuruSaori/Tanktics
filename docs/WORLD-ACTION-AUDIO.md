@@ -53,3 +53,5 @@ Listen for a magnet sound on grab and release, a short assembly sound on valid s
 ## Tank sound follow-up (2026-10-16)
 
 The accepted action sounds remain in place. Feature/tank-audio adds a separate response channel and eight persistent streams for the implemented tank behavior, superseding the earlier powered-tank audio exclusion. See [tank sounds](TANK-AUDIO.md) for original mappings, retained engine rules, force estimation and new validation. Combat and tutorial narration remain unimplemented.
+
+Bird wingbeats now use original bank0 sample7 on the recovered animation threshold crossing; see BIRD-MAGNET.md. No invented pickup sound or continuous bird loop is added.

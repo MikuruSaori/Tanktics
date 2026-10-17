@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const archive=require('../extract_tankdata_fallback.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
+const {prepareForcefields}=require('./prepare-forcefields.cjs'),{forcefieldRadius}=require('./world-forcefields.cjs');
+let checks=0;const check=f=>{f();checks++;};
+const source=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),entries=archive.parse(source).entries,inventory=inspect(source),v=prepareForcefields({write:false,quiet:true}),original=inventory.banks.find(b=>b.selector==='12:0').models[121];
+const resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(e);return source.subarray(e.offset,e.offset+e.size);};
+check(()=>assert.deepEqual(v.model,original));
+check(()=>assert(v.texture.equals(resource('11:0'))));
+check(()=>assert(v.angles.equals(resource('1:0').subarray(0x5000,0x5400))));
+check(()=>assert(v.shade.equals(resource('16:0'))));
+check(()=>assert(v.chromeTexture.equals(resource('11:2'))));
+check(()=>assert(v.chrome.subarray(0,65536).equals(resource('11:2'))));
+check(()=>assert.equal(v.chrome.length,65902));
+check(()=>assert.equal(v.normalBytes.length,366));
+for(let vertex=0;vertex<61;vertex++)check(()=>{
+ const sum=[0,0,0],faces=original.faces.filter(f=>f.indices.includes(vertex));
+ for(const face of faces){const normal=original.normals[face.normalIndex-original.positionCount];for(let axis=0;axis<3;axis++)sum[axis]+=normal[axis]*2;}
+ // No one-face vertices occur on this dome; that branch remains a source policy.
+ assert(faces.length>1);const magnitude=Math.hypot(...sum),scale=magnitude>65536?55705:65536;
+ const actual=Array.from({length:3},(_,axis)=>v.chrome.readInt16LE(65536+vertex*6+axis*2));assert.deepEqual(actual,v.chromeNormals[vertex]);
+ for(let axis=0;axis<3;axis++)assert(Math.abs(actual[axis]-sum[axis]/magnitude*scale/2)<80,'Smoothed source normal direction/radius');
+});
+check(()=>assert(v.blend.equals(resource('17:2'))));
+check(()=>assert(v.shadingBytes.equals(Buffer.concat([resource('16:0'),resource('17:2')]))));
+check(()=>assert.equal(v.shadingBytes.length,73728));
+check(()=>assert.equal(v.unshadedRow,24));
+check(()=>assert.equal(v.report.shading.identityCounts[24],241));
+check(()=>assert.equal(Math.max(...v.report.shading.identityCounts),241));
+for(const [source,background,expected] of [[30,0,239],[30,66,143],[126,66,36],[206,66,37],[0,66,66]])check(()=>assert.equal(v.blend[(v.shade[v.unshadedRow*256+source]<<8)|background],expected));
+check(()=>assert.deepEqual(v.report.bounds,[[-248/256,253/256],[0,255/256],[-255/256,255/256]]));
+check(()=>assert.deepEqual(v.scales.map(s=>[s.descriptor,s.frame,s.scale]),Array.from({length:10},(_,i)=>[11+i,77+i,1+i])));
+for(const s of v.scales)check(()=>assert.deepEqual(s.matrix,Array.from({length:12},(_,i)=>[0,5,10].includes(i)?s.scale*65536:0)));
+check(()=>assert.equal(v.bytes.toString('ascii',0,4),'TNPM'));
+check(()=>assert.deepEqual([4,8,12,16].map(p=>v.bytes.readUInt32LE(p)),[1,1,1,512]));
+check(()=>assert(v.bytes.subarray(20,1044).equals(v.angles)));
+check(()=>assert(v.bytes.subarray(1044,66580).equals(v.texture)));
+let p=66580;const read=()=>{assert(p+4<=v.bytes.length);const n=v.bytes.readInt32LE(p);p+=4;return n;};
+check(()=>assert.deepEqual(Array.from({length:4},read),[680,61,60,0]));
+for(const vertex of original.vertices)check(()=>assert.deepEqual(Array.from({length:3},read),vertex));
+for(const face of original.faces)check(()=>{assert.deepEqual(Array.from({length:4},read),[face.flags,face.color,0,face.indices.length]);for(let i=0;i<4;i++)assert.deepEqual(Array.from({length:3},read),i<face.indices.length?[face.indices[i],...face.uv[i]]:[0,0,0]);});
+check(()=>assert.equal(p,v.bytes.length));check(()=>assert.equal(v.bytes.length,71168));
+// Exact integer fixtures expose the constructor's unusual Y extent and sqrt quantization.
+check(()=>assert.equal(forcefieldRadius([-32768,32768,-32768,32768,-32768,32768]),131072));
+check(()=>assert.equal(forcefieldRadius([0,0,0,0,0,0]),89344));
+check(()=>assert.equal(forcefieldRadius([-65536,65536,0,65536,-65536,65536]),203008));
+check(()=>assert.throws(()=>forcefieldRadius([0,1])));
+check(()=>assert.throws(()=>forcefieldRadius([0,0,0,0,0,NaN])));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/training1-forcefield-mesh.bin')).equals(v.bytes)));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-forcefield-mesh.bin')).equals(v.bytes)));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/training1-forcefield-shading.bin')).equals(v.shadingBytes)));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-forcefield-shading.bin')).equals(v.shadingBytes)));
+for(const base of ['world-assets','bin/world-assets'])check(()=>assert(fs.readFileSync(path.join(__dirname,base,'training1-forcefield-chrome.bin')).equals(v.chrome)));
+console.log(JSON.stringify({forcefieldAssetChecks:checks,bytes:v.bytes.length,vertices:original.vertices.length,faces:original.faces.length,texture:'11:0'}));

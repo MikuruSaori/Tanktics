@@ -142,6 +142,13 @@
     "native-prototype/prepare-world-drive.cjs",
     "native-prototype/world-tank-audio.h",
     "native-prototype/world-tank-audio-tests.h",
-    "docs/TANK-AUDIO.md"
+    "docs/TANK-AUDIO.md",
+    "native-prototype/world-bird-audio.h",
+    "native-prototype/world-forcefields.cjs",
+    "native-prototype/prepare-forcefields.cjs",
+    "native-prototype/test-world-forcefields.cjs",
+    "native-prototype/world-forcefields.h",
+    "native-prototype/world-forcefields-tests.h",
+    "docs/TRAINING-FORCEFIELDS.md"
   ]
 }

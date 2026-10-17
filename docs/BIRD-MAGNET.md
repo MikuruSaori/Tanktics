@@ -44,3 +44,7 @@ Run `native-prototype/bin/tanktics-world.exe --tank-test`. Moving the pointer ov
 The original carrier terrain clearance is7.69775390625 units. This visual slice retains the accepted inspection carrier's3.2-unit clearance and attachment targeting rather than changing pickup physics. Pointer-derived displacement substitutes for original flight velocity; visual pitch/roll/yaw use the recovered quarter-error pattern with floating-point angle conversion and a capped estimated speed. Pointer visibility, flight acceleration, full original controls, persistent off-pointer flight, shadow/lighting, flight audio and exact fixed-point transforms remain incomplete. Magnet state follows this adapter's selected held/seeking part, rather than the complete original independent toggle/search state. These are explicit reconstruction approximations, not approved modernizations or a claim of final original-runtime equivalence.
 
 Validation results and pending comparison are maintained in [PROGRESS.md](PROGRESS.md).
+
+## Wingbeat audio (2026-10-16)
+
+Original477430 dispatches Stoneage4774c0: play bank0 sample7 once when the animation crosses from frame<=7 to frame>7. There is no continuous flight loop. The earlier candidate4:92 belongs to477340 creating a scaled cloned-bird effect, not ordinary wingbeats. The adapter observes actual bird animation transitions, uses the existing positional sound callback, and resets history when hidden or reset. Full original listener, flight controls and effect triggers remain unfinished.

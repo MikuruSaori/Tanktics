@@ -1,6 +1,7 @@
 #pragma once
+#include <unordered_map>
 
-struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};};
+struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};const std::vector<uint8_t>* paletteBlend=nullptr;};
 struct SceneryInstance {int x,y,sprite;};
 struct Scenery {std::vector<ScenerySprite> sprites;std::vector<SceneryInstance> instances;};
 int switchBlinkFrame(Uint64 elapsedMs){return int((elapsedMs/(3*49))%2);}
@@ -36,10 +37,12 @@ Scenery loadIdle(const World& world,const char* layer){
  return decodeScenery(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);
 }
 void sceneryFrame(const Scenery& scene,const std::vector<uint32_t>& palette,int cameraX,int cameraY,void* pixels,int pitch){
+ std::unordered_map<uint32_t,uint8_t> indices;
  for(const auto& o:scene.instances){const auto& s=scene.sprites[o.sprite];const int dx=o.x-cameraX,dy=o.y-cameraY;
+  if(s.paletteBlend&&indices.empty()){if(s.paletteBlend->size()!=65536)throw std::runtime_error("Invalid scenery blend table");for(size_t i=0;i<palette.size();i++)indices.emplace(palette[i],uint8_t(i));}
   for(int y=std::max(0,-dy);y<std::min(s.height,H-dy);y++){
    auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y+dy)*pitch);
-   for(int x=std::max(0,-dx);x<std::min(s.width,W-dx);x++){const size_t k=size_t(y)*s.width+x;const uint8_t value=s.pixels[k];if(s.coverage.empty()?value:s.coverage[k])row[x+dx]=palette[value];}
+   for(int x=std::max(0,-dx);x<std::min(s.width,W-dx);x++){const size_t k=size_t(y)*s.width+x;const uint8_t value=s.pixels[k];if(s.coverage.empty()?value:s.coverage[k]){if(s.paletteBlend){const auto background=indices.find(row[x+dx]);if(background==indices.end())throw std::runtime_error("Non-indexed background in scenery blend");row[x+dx]=palette[s.paletteBlend->at((size_t(value)<<8)|background->second)];}else row[x+dx]=palette[value];}}
   }
  }
 }
