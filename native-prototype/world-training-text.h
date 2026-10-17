@@ -34,13 +34,12 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 // contains only printable ASCII, so byte count matches that recovered unit count.
 // The viewer supplies its display clock; original render-rate equivalence is unproved.
 struct TrainingNarration {
- struct Entry {std::string text;size_t shown=0;};
- int message=-1,lifetime=0;uint64_t revision=0;std::string text,lastValue;std::vector<Entry> entries;std::function<void()> typing;
- void refresh(){text.clear();for(const auto& entry:entries){if(!text.empty())text+='\n';text+=entry.text;}}
- void reset(){message=-1;revision=0;lifetime=0;text.clear();lastValue.clear();entries.clear();}
- bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;if(id<0)return true;if(entries.size()==4)entries.erase(entries.begin());entries.push_back({value,0});lifetime=200;refresh();return true;}
- bool complete()const{return std::all_of(entries.begin(),entries.end(),[](const auto& e){return e.shown>=e.text.size();});}
- size_t visible()const{size_t shown=0;for(size_t i=0;i<entries.size();i++){if(i)shown++;shown+=entries[i].shown;if(entries[i].shown<entries[i].text.size())break;}return shown;}
- void finish(){for(auto& entry:entries)entry.shown=entry.text.size();}
- bool step(){if(entries.empty())return false;if(lifetime<=0){entries.clear();text.clear();return false;}lifetime--;bool sounded=false;for(auto& entry:entries){if(entry.shown>=entry.text.size())continue;if(typing)typing();sounded=true;entry.shown=std::min(entry.text.size(),entry.shown+2);if(entry.shown<entry.text.size())break;}return sounded;}
+ int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;std::function<void()> typing;
+ void reset(){message=-1;revision=0;lifetime=0;shown=0;text.clear();lastValue.clear();}
+ // User correction: each dialogue event replaces the previous instruction.
+ bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;text=id<0?"":value;shown=0;lifetime=id<0?0:200;return true;}
+ bool complete()const{return shown>=text.size();}
+ size_t visible()const{return shown;}
+ void finish(){shown=text.size();}
+ bool step(){if(text.empty())return false;if(lifetime<=0){text.clear();shown=0;return false;}lifetime--;if(complete())return false;if(typing)typing();shown=std::min(text.size(),shown+2);return true;}
 };

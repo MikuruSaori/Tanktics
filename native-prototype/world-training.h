@@ -67,8 +67,18 @@ struct TrainingSession {
  bool stack(int id,int targetGroup=-1){if(!editable(id))return false;const auto& p=components.pieces.at(id);for(size_t i=0;i<components.pieces.size();i++){const auto& target=components.pieces[i];if(target.active&&target.x==p.x&&target.z==p.z&&protectedObjects[i])return false;}return components.stack(id,targetGroup);}
  bool stackContact(int id,int group){if(!editable(id)||group<0||size_t(group)>=components.stacks.size()||components.stacks[group].empty()||!editable(components.stacks[group].back()))return false;return components.stack(id,group,true);}
  void step(int input=0){pulses={};open={};close={};vm.step(input);for(size_t i=0;i<pulses.size();i++)interactions.stepSwitch(int(i),pulses[i]);for(int i=0;i<2;i++)interactions.stepGate(i,open[i],close[i]);}
+ // Explicit modernization: advance the normal scheduler silently until it
+ // returns control. Keep player observations real; never satisfy objectives.
+ int skipCutscene(int limit=20000){
+  if(limit<=0||(control&&vm.tick>0)||winner>=0)return 0;
+  struct Restore {TrainingSession& s;std::function<void(int)> message;WorldSoundSink sound,interactionSound;~Restore(){s.showMessage=std::move(message);s.sound=std::move(sound);s.interactions.sound=std::move(interactionSound);}} restore{*this,std::move(showMessage),std::move(sound),std::move(interactions.sound)};
+  showMessage={};sound={};interactions.sound={};int ticks=0;
+  do{step(2);ticks++;}while(!control&&winner<0&&ticks<limit);
+  return ticks;
+ }
  bool assemble(){reset();for(int id:{1,2}){const auto base=components.pieces[0],part=components.pieces[id];if(!components.move(id,base.x-part.x,base.z-part.z)||!components.stack(id))return false;}return true;}
 };
+bool trainingSkipEvent(const SDL_Event& event,bool tutorial){return tutorial&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_RETURN||event.key.key==SDLK_KP_ENTER);}
 void trainingTests(const TrainingProgram& program,Components& components,Interactions& interactions){
  int checks=0;auto check=[&](bool ok,const char* name){checks++;if(!ok)throw std::runtime_error(name);};TrainingSession s(program,components,interactions);
  s.step();check(s.vm.timers[1]==1599&&!s.vm.enabled[83],"Training boot and timer order");check(s.protectedObjects[6]&&s.protectedObjects[10],"Training protected objects");

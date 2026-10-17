@@ -147,6 +147,7 @@
 !/native-prototype/world-tank-audio.h
 !/native-prototype/world-training-audio-tests.h
 !/native-prototype/world-training-audio.h
+!/native-prototype/world-training-skip-tests.h
 !/native-prototype/world-training-text-tests.h
 !/native-prototype/world-training-text.h
 !/native-prototype/world-training.h
