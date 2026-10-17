@@ -52,11 +52,12 @@ struct Crane {
  }
  std::vector<std::pair<double,SceneryInstance>> instances()const{if(!visible&&held<0)return {};const double scale=6*7.9289566e-05*65536;int px=int(std::lround((x-z)*24+(c.dimension-1)*24+48)),py=int(std::lround((x+z)*12+234-y*scale));return {{(x+z)*156+y*128,{px+art.x,py+art.y,art.sprite}}};}
 };
-bool craneMouseEvent(Crane& crane,SDL_Renderer* renderer,SDL_Event& event,double cameraX,double cameraY,int messageTop,float& mouseX,float& mouseY,bool& present){
+bool craneMouseEvent(Crane& crane,SDL_Renderer* renderer,SDL_Event& event,double cameraX,double cameraY,int messageTop,float& mouseX,float& mouseY,bool& present,int viewLeft=0,int viewTop=-1,int viewRight=W){
  if(event.type!=SDL_EVENT_MOUSE_MOTION&&event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return false;
  if(!SDL_ConvertEventToRenderCoordinates(renderer,&event))throw std::runtime_error(SDL_GetError());
  mouseX=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.x:event.button.x;mouseY=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.y:event.button.y;present=true;
- if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_RIGHT||mouseX<0||mouseX>=W||mouseY<(crane.physics?102:90)||mouseY>=messageTop)return false;
+ if(viewTop<0)viewTop=crane.physics?102:90;
+ if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_RIGHT||mouseX<viewLeft||mouseX>=viewRight||mouseY<viewTop||mouseY>=messageTop)return false;
  return crane.click(mouseX+cameraX,mouseY+cameraY);
 }
 std::array<int,2> cranePixel(const Components& c,int id){const auto pose=c.pose(id);const auto& s=c.artwork.sprites.at(pose.sprite);int best=-1;double score=1e20;for(int y=0;y<s.height;y++)for(int x=0;x<s.width;x++){size_t q=size_t(y)*s.width+x;if(s.coverage.empty()?!s.pixels[q]:!s.coverage[q])continue;double d=(x-s.width/2.0)*(x-s.width/2.0)+(y-s.height/2.0)*(y-s.height/2.0);if(d<score){score=d;best=int(q);}}if(best<0)throw std::runtime_error("Empty component sprite");return {pose.x+best%s.width,pose.y+best/s.width};}

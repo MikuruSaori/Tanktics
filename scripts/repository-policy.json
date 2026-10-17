@@ -162,6 +162,12 @@
     "native-prototype/test-world-training-text.cjs",
     "native-prototype/prepare-command-markers.cjs",
     "native-prototype/world-command-markers.h",
-    "native-prototype/test-world-command-markers.cjs"
+    "native-prototype/test-world-command-markers.cjs",
+    "docs/GAMEPLAY-SIDEBAR.md",
+    "native-prototype/prepare-gameplay-sidebar.cjs",
+    "native-prototype/world-gameplay-sidebar.h",
+    "native-prototype/test-world-gameplay-sidebar.cjs",
+    "native-prototype/world-training-audio.h",
+    "native-prototype/world-training-audio-tests.h"
   ]
 }

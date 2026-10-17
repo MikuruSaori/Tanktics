@@ -89,7 +89,7 @@ struct TankDrive {
  std::array<double,2> screen(double x,double z)const{return {(x-z)*24+(c.dimension-1)*24+48,(x+z)*12+234-physics.world.height(x,z)/65536.0*(6*7.9289566e-05*65536)};}
 
 };
-bool driveMouseEvent(TankDrive& drive,const SDL_Event& event,double cameraX,double cameraY,int messageTop,float mouseX,float mouseY){
+bool driveMouseEvent(TankDrive& drive,const SDL_Event& event,double cameraX,double cameraY,int messageTop,float mouseX,float mouseY,int viewLeft=0,int viewTop=102,int viewRight=W){
  // craneMouseEvent already converted this event into logical coordinates.
- return event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&mouseX>=0&&mouseX<W&&mouseY>=102&&mouseY<messageTop&&drive.click(mouseX+cameraX,mouseY+cameraY);
+ return event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&mouseX>=viewLeft&&mouseX<viewRight&&mouseY>=viewTop&&mouseY<messageTop&&drive.click(mouseX+cameraX,mouseY+cameraY);
 }

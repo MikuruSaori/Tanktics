@@ -1,0 +1,73 @@
+# Gameplay sidebar reconstruction
+
+The Training viewer restores the original Stone Age interface frame and idle
+widgets from archive resource `0:0`, `STON/BODY/FORM`. This is a bounded artwork
+slice. The minimap aperture remains empty: original terrain rasterization,
+visibility/fog, camera footprint and map interaction have not been recovered.
+Bird health, part health, Partomatic production/health, and sidebar commands are
+not simulated by this artwork layer. No full-health values or map contents are
+fabricated.
+
+The original binding is explicit:41ba80 selects era0's STON immediate at
+41baa1, calls432d20 at41bac7, then passes that buffer and STON tag to41bcb0
+at41bade. 432d76–432d82 fetch archive group0/item0 through4354f0. Its file
+fallback uses the literal `spanel.iff` at627100. This establishes the resource
+selection independently of widget names. 41b100 submits four opaque frame
+rectangles through4bd290.
+
+`PANL` at resource offset60 supplies an opaque168×480 image at0,0. Its BODY
+pixels start92. Three `BRDP` records at80732,84540,88348 supply the top
+168,0,472,8; bottom168,472,472,8; and right632,8,8,464 borders. The resulting
+world aperture is168,8 through632,472, with exclusive right/bottom edges. The
+viewer keeps its existing terrain projection and offsets its startup camera for
+that aperture. World mouse actions are restricted to the aperture.
+
+The remaining33 records retain original widget IDs, positions, dimensions and
+six BODY state slots where present. `HLTK` has no BODY. WINS/LOSE artwork,
+panel-hidden BRDN borders and other eras are excluded from the cache. Idle draw
+uses original six buttons0–5, inspection background12, bird-side background16,
+unbound charge background6, and production meter background49/indicator51.
+The original background images themselves contain red vertical bars. Those
+static pixels do not represent measured health or an invented current value.
+Minimap corner widgets52–55 and24–27 are preserved in the cache but are not
+drawn because their active contexts remain unresolved. Buttons are artwork;
+unimplemented original commands are not attached to them.
+
+Original widget rendering at41ae80 passes mode1 to4bd310, selecting42aa10.
+42aa774–42aa77f explicitly skip source zero pixels. The viewer consequently
+uses zero-key transparency for widgets while copying PANL/BRDP opaquely,
+including black pixels. Widget byte+0x67 bit1 is a dirty flag, not visibility:
+416860 tests it and clears it after drawing. Byte+0x66 suppresses widget draws.
+
+Readout research establishes that419a70 reads the inspected entity health via
+41a0e0 (signed entity word+0x1da), calls419fe0 with maximum1024, updates fill17
+or19, and moves marker18 to the resulting level. 419fe0 returns the missing
+rows of the175-pixel bar. 419d20 resolves the player's Partomatic entity and
+uses maximum6144 for fill46/marker47 with background45. 416cc0 submits that
+fill. The optional artwork API accepts explicit selected/Partomatic values;
+interactive Training leaves both unknown because those gameplay health systems
+are not implemented. The helper's intermediate original fixed-point rounding
+is not fully reproduced; it is currently unused by interactive Training.
+
+416bf0 refreshes production meter widgets49/51 and conditionally draws fill50
+from the original production state. The initial empty artwork is retained; no
+production simulation or artificial fill is added. 43a230 was examined and is
+status/Partomatic-health logic, not the minimap terrain renderer. 416d20 is a
+stub, so it does not establish a bird-health implementation.
+
+Preparation pins both the original archive and executable identities. The
+local `TNSB` cache contains37 records and174025 bytes; it and commercial art
+remain excluded from version control. `prepare-gameplay-sidebar.cjs` creates
+the cache. `world-gameplay-sidebar.h` validates/loads it and draws indexed
+source pixels through the Training world palette. Its native checks exercise
+world-aperture preservation, pitch padding, keyed widget pixels and bar bounds.
+`test-world-gameplay-sidebar.cjs` independently checks pinned source offsets,
+rectangles, BODY states and identity/malformed guards, and compares a native
+`--capture-gameplay-sidebar FILE` image against original source artwork. New
+validation results are recorded in PROGRESS.md only after the checks run.
+
+New source/capture validation on2026-10-16 passed938 checks covering172189
+source-state pixels,28187 zero-key widget pixels, source/runtime cache equality
+and one native capture with91904 exact source RGB comparisons. The capture was
+visually inspected. Native suite totals are recorded separately by the main
+integration workflow; they are not inferred from this JavaScript runner.

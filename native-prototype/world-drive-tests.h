@@ -69,3 +69,16 @@ void switchReachTests(TrainingSession& s){
  check(c.move(0,0,-1),"First-lesson tank moves onto plate");s.step();check(interactions.switches[0].on&&s.vm.flags[2],"Tank at3,49 presses switch and advances lesson");
  s.reset();std::cout<<checks<<" native close-switch reach checks passed\n";
 }
+
+void trainingViewportInputTests(SDL_Window* window,SDL_Renderer* renderer,TankDrive& drive,Scenery& scene){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& crane=drive.crane;auto& p=drive.physics;auto& c=drive.c;
+ for(auto size:{std::array<int,2>{1280,960},{1400,700},{700,1100}}){
+  check(SDL_SetWindowSize(window,size[0],size[1]),"Resize Training input window");SDL_SyncWindow(window);SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);
+  drive.reset();crane.training.reset();crane.reset();crane.tutorial=false;drive.enabled=true;check(crane.training.assemble(),"Training viewport fixture");c.updateMeshImages(scene);const auto source=cranePixel(c,2);double cameraX=source[0]-400,cameraY=source[1]-60;float mx=-1,my=-1;bool present=false;
+  auto button=[&](float x,float y,int which=SDL_BUTTON_LEFT){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=Uint8(which);check(SDL_RenderCoordinatesToWindow(renderer,x,y,&event.button.x,&event.button.y),"Training logical mouse conversion");const bool grabbed=craneMouseEvent(crane,renderer,event,cameraX,cameraY,472,mx,my,present,168,8,632);const bool ordered=driveMouseEvent(drive,event,cameraX,cameraY,472,mx,my,168,8,632);return grabbed||ordered;};
+  check(button(400,60)&&drive.selected==0,"Tank is selectable above former debug strip");const auto goal=drive.screen(3,49);check(button(float(goal[0]-cameraX),float(goal[1]-cameraY)),"Training viewport terrain order");const auto route=drive.orders[0].route;
+  for(auto point:{std::array<float,2>{80,200},{167,60},{400,7},{632,200},{400,472},{-10,60}}){check(!button(point[0],point[1]),"Sidebar and frame reject tank orders");check(drive.orders[0].route==route,"Sidebar and frame preserve destination");check(!button(point[0],point[1],SDL_BUTTON_RIGHT)&&crane.held<0,"Sidebar and frame reject crane grabs");}
+  check(button(400,60,SDL_BUTTON_RIGHT)&&crane.held==2,"Crane grabs part above former debug strip");crane.reset();p.reset();
+ }
+ drive.reset();std::cout<<checks<<" SDL Training viewport input checks passed at three window shapes\n";
+}

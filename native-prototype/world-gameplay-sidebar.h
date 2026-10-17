@@ -1,0 +1,63 @@
+#pragma once
+// Original 0:0 STON interface artwork. Widgets use the zero-key path observed
+// in 41ae80 -> 4bd310(mode1) -> 42aa10; panel/border artwork is opaque.
+struct SidebarImage {std::string tag;int id=0,x=0,y=0,width=0,height=0;std::vector<std::vector<uint8_t>> states;};
+struct SidebarReadouts {
+ // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
+ // invented by this artwork layer. Original selected health max is1024;
+ // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
+ int selectedHealth=-1,partomaticHealth=-1;
+};
+struct GameplaySidebar {
+ std::vector<SidebarImage> images;
+ const SidebarImage& image(int id)const{for(const auto& i:images)if(i.id==id)return i;throw std::runtime_error("Missing gameplay sidebar image");}
+ void blit(const SidebarImage& i,const std::vector<uint32_t>& palette,void* pixels,int pitch,int state=0,int skip=0,int rows=-1,int destinationY=-1)const{
+  if(state<0||state>=int(i.states.size())||i.states[state].empty())return;
+  const int count=rows<0?i.height-skip:rows,dy=destinationY<0?i.y+skip:destinationY;
+  if(skip<0||count<0||skip+count>i.height||dy<0||dy+count>480||palette.size()!=256||pitch<640*4)throw std::runtime_error("Invalid sidebar draw span");
+  for(int y=0;y<count;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(dy+y)*pitch);for(int x=0;x<i.width;x++){const uint8_t index=i.states[state][(y+skip)*i.width+x];if(i.id<0||index)row[i.x+x]=palette[index];}}
+ }
+ void draw(const std::vector<uint32_t>& palette,void* pixels,int pitch,SidebarReadouts readouts={})const{
+  for(int id=-1;id>=-4;id--)blit(image(id),palette,pixels,pitch);
+  // The menu/zoom controls and empty inspection backgrounds are original
+  // artwork only. They do not expose unimplemented gameplay commands.
+  for(int id:{0,1,2,3,4,5,12,16,6,49,51})blit(image(id),palette,pixels,pitch);
+  if(readouts.selectedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.selectedHealth,1024,palette,pixels,pitch);}
+  if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
+ }
+ void bar(int fillId,int markerId,int value,int maximum,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
+  const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;
+  blit(fill,palette,pixels,pitch,0,skip);blit(marker,palette,pixels,pitch,0,0,marker.height,fill.y+skip-marker.height/2);
+ }
+ static bool worldPoint(int x,int y){return x>=168&&x<632&&y>=8&&y<472;}
+};
+GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
+ if(bytes.size()<16||bytes.size()>512*1024||std::memcmp(bytes.data(),"TNSB",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+12)!=0)throw std::runtime_error("Invalid gameplay sidebar header");
+ const int count=le32(bytes.data()+8);if(count!=37)throw std::runtime_error("Invalid gameplay sidebar image count");size_t p=16;GameplaySidebar out;
+ auto integer=[&](){if(p>bytes.size()||bytes.size()-p<4)throw std::runtime_error("Truncated gameplay sidebar record");const int v=int32_t(le32(bytes.data()+p));p+=4;return v;};
+ for(int n=0;n<count;n++){
+  if(bytes.size()-p<4)throw std::runtime_error("Truncated gameplay sidebar tag");SidebarImage i;i.tag=std::string(reinterpret_cast<const char*>(bytes.data()+p),4);p+=4;i.id=integer();i.x=integer();i.y=integer();i.width=integer();i.height=integer();const int states=integer();
+  if(i.id< -4||i.id>57||i.x<0||i.y<0||i.width<1||i.height<1||i.width>640||i.height>480||i.x>640-i.width||i.y>480-i.height||states!=(i.id<0?1:i.id==23?0:6))throw std::runtime_error("Invalid gameplay sidebar rectangle/state");
+  for(const auto& previous:out.images)if(previous.id==i.id)throw std::runtime_error("Duplicate gameplay sidebar id");
+  for(int s=0;s<states;s++){const int length=integer();if(length<0||(length&&length!=i.width*i.height)||size_t(length)>bytes.size()-p)throw std::runtime_error("Invalid gameplay sidebar pixel extent");i.states.emplace_back(bytes.begin()+p,bytes.begin()+p+length);p+=length;}
+  if(i.id<0&&i.states[0].empty())throw std::runtime_error("Missing gameplay sidebar frame pixels");out.images.push_back(std::move(i));
+ }
+ if(p!=bytes.size())throw std::runtime_error("Trailing gameplay sidebar bytes");
+ const std::array<std::array<int,5>,4> frame{{{{-1,0,0,168,480}},{{-2,168,0,472,8}},{{-3,168,472,472,8}},{{-4,632,8,8,464}}}};
+ for(const auto& r:frame){const auto& i=out.image(r[0]);if(i.x!=r[1]||i.y!=r[2]||i.width!=r[3]||i.height!=r[4])throw std::runtime_error("Unsupported gameplay sidebar frame layout");}return out;
+}
+GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");return decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+int sidebarTests(const GameplaySidebar& sidebar){
+ int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
+ std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
+ constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=640*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);
+ for(int y=0;y<480;y++)for(int x=0;x<640;x++){if(GameplaySidebar::worldPoint(x,y))check(pixels[y*(pitch/4)+x]==sentinel);else check(pixels[y*(pitch/4)+x]!=sentinel);}
+ for(int y=0;y<480;y++)for(int x=640;x<pitch/4;x++)check(pixels[y*(pitch/4)+x]==sentinel);
+ for(const auto& image:sidebar.images){check(image.states.size()==size_t(image.id<0?1:image.id==23?0:6));for(const auto& state:image.states)check(state.empty()||state.size()==size_t(image.width*image.height));}
+ // Keyed widgets leave their zero pixels untouched, including padded pitch.
+ for(const auto& i:sidebar.images)if(i.id>=0&&!i.states.empty()&&!i.states[0].empty()){
+  std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.blit(i,palette,pixels.data(),pitch);for(int y=0;y<i.height;y++)for(int x=0;x<i.width;x++){const int index=i.states[0][y*i.width+x];check(pixels[(i.y+y)*(pitch/4)+i.x+x]==(index?palette[index]:sentinel));}
+ }
+ for(int value:{0,512,1024}){std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.bar(17,18,value,1024,palette,pixels.data(),pitch);const auto& fill=sidebar.image(17);const int skip=fill.height-fill.height*value/1024;check(skip>=0&&skip<=175);}
+ for(int x:{167,168,631,632})for(int y:{7,8,471,472})check(GameplaySidebar::worldPoint(x,y)==(x>=168&&x<632&&y>=8&&y<472));return checks;
+}

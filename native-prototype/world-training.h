@@ -50,14 +50,14 @@ struct TrainingVM {
 struct TrainingSession {
  Components& components;Interactions& interactions;TrainingVM vm;std::array<bool,19> protectedObjects{},highlighted{};std::array<int,19> highlightSequence{};std::array<uint32_t,19> highlightRevision{};
  std::array<bool,9> pulses{};std::array<bool,2> open{},close{};int message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,soundEvents=0;bool control=true;
- WorldSoundSink sound;std::function<std::array<double,3>()> soundPoint;
+ WorldSoundSink sound;std::function<std::array<double,3>()> soundPoint;std::function<void(int)> showMessage;
  TrainingSession(const TrainingProgram& p,Components& c,Interactions& i):components(c),interactions(i),vm(p){
   vm.gone=[&](int ref){return ref<7?!components.pieces.at(ref).active:false;};
   vm.gateNotClosed=[&](int ref){return !(interactions.gates.at(ref-7).flags&16);};vm.switchActive=[&](int ref){return interactions.switches.at(ref-10).on;};
   vm.occupied=[&](int player,int x,int z){if(player!=0)return false;for(size_t i=0;i<interactions.switches.size();i++){const auto& sw=interactions.switches[i];if(sw.x/2==x&&sw.z/2==z)return interactions.occupied(components,int(i));}return interactions.occupiedBucket(components,x,z);};
   vm.tankCount=[&](int player){int n=0;if(player==0)for(const auto& group:components.stacks)if(group.size()>=2&&std::any_of(group.begin(),group.end(),[&](int id){return components.pieces[id].active&&components.pieces[id].kind==3;}))n++;return n;};
   vm.effect=[&](int op,const std::vector<int>& a,int){switch(op){
-   case 10:if(a.at(0)<7)components.remove(a[0]);break;case 16:case 73:message=a.at(0);break;case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;
+   case 10:if(a.at(0)<7)components.remove(a[0]);break;case 16:case 73:message=a.at(0);if(showMessage)showMessage(message);break;case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;
    case 27:control=a.at(0)!=0;break;case 38:winner=a.at(0);break;case 48:open.at(a.at(0)-7)=true;break;case 49:close.at(a.at(0)-7)=true;break;case 50:pulses.at(a.at(0)-10)=true;break;
    case 51:protectedObjects.at(a.at(0))=true;break;case 52:protectedObjects.at(a.at(0))=false;break;case 63:highlighted.at(a.at(0))=true;highlightSequence.at(a.at(0))=a.at(1);highlightRevision.at(a.at(0))++;break;case 64:highlighted.at(a.at(0))=false;break;case 84:{soundEvents++;if(sound&&soundPoint){const auto point=soundPoint();worldSound(sound,a.at(3),a.at(4),point[0],point[1],point[2]);}break;}default:throw std::runtime_error("Unhandled Training effect");}
   };

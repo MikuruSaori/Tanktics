@@ -4,7 +4,7 @@ The working preview restores the first Training map's setup framing, recovered t
 
 ## Setup and projection
 
-High-resolution initializer `0x4488f0` and low-resolution initializer `0x448930` call `0x447bf0`. At 640 x 480, the original 160px side panel and 8px borders leave a 464 x 464 terrain viewport. The 63-sample map has a 2976 x 1674 projection extent. Setup centers each scroll range using two separate integer divisions, giving scroll (1260, 609). Adding the preview raster's 48px margin gives asset crop (1308, 657). The terrain-only viewer still displays its full 640 x 480 canvas; the original sidebar is not drawn. Home restores this setup position.
+High-resolution initializer `0x4488f0` and low-resolution initializer `0x448930` call `0x447bf0`. At 640 x 480, the original 160px side panel and 8px borders leave a 464 x 464 terrain viewport. The 63-sample map has a 2976 x 1674 projection extent. Setup centers each scroll range using two separate integer divisions, giving scroll (1260, 609). Adding the preview raster's 48px margin gives asset crop (1308, 657). Legacy terrain/capture inspection still displays the full640?480 canvas. Interactive Training now restores the original sidebar and border, with world aperture168,8 through632,472; its full-screen crop is offset to1140,649 so the aperture still starts at original world crop1308,657. Home restores that setup position; target framing centers on400,240 in this mode. See GAMEPLAY-SIDEBAR.md.
 
 `world-camera.cjs` records the recovered arithmetic, including low-resolution rounding. Generated TNKW version-2 assets carry the initial crop coordinates; the native reader also supports version-1 caches with their former centered framing. Terrain indices, heights, palette and blending are unchanged.
 

@@ -1,32 +1,35 @@
 # Training presentation
 
-The Training viewer uses the original game font for tutorial messages. It renders text over the scene with a transparent background. The user requested text in the middle of the screen; the current adapter centers each wrapped line and centers the complete message block vertically in the 640 by 480 logical viewport.
+Training messages use original font3 with the original font7 highlighted next character and underscore cursor. The user corrected the earlier centered preview: text belongs at the top and reveals gradually with typing sound. The original sidebar-enabled rectangle is left170, top10, right630, bottom250 in the full640?480 logical screen; without the sidebar its left edge is10. Debug controls are hidden in normal Training; F1 toggles the inspection strip.
 
-## Recovered font
+## Original text and sound
 
-The pinned executable is SHA256 `efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10`; the archive is SHA256 `65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f`. The findings below come from original executable instructions inspected with the local LLVM disassembler and original resource bytes. They are static findings, not a newly recorded original runtime comparison.
+The executable SHA256 is efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10; archive SHA256 is65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f. These are static executable/resource findings, not a new original-runtime recording.
 
-| Original address | Finding |
+| Address/resource | Recovered behavior |
 | --- | --- |
-| `0x4bb5e0`, `0x4bb620` | Script message actions obtain mission text through `0x41ea10`/`0x41ea40` and enqueue it through `0x43d350`. |
-| `0x417350` | Consumes that queue through `0x43d470`, then passes messages into `0x4173d0`. |
-| `0x4173d0`, `0x417480`, `0x4175c0` | Retain message text and draw it using the font pointer at `0x66d428`. The original also has a message history and gradual character reveal; this font slice does not reconstruct that full display state machine. |
-| `0x41bba0` | Calls font loader `0x40f9f0` with slot **3** and stores its result at `0x66d428`. This establishes the font selection independently of asset names. |
-| `0x40f9f0`, `0x433d30` | Load the matching metadata and pixel resources, **14:3** and **15:3**. |
-| `0x40f1c0` | Draws each glyph from its indexed pixel span and advances by its stored width, without an added character gap. |
-| `0x40f550`, `0x40f7a0` | Sum glyph widths for text measurement and obtain the maximum glyph height for line advance. |
+| 41bba0 /41bbaf | Load normal font3 at66d428 and cursor font7 at66d420 through40f9f0. |
+| 14:3 /15:3 | 256 normal glyph descriptors and38835 indexed pixels. |
+| 14:7 /15:7 | 256 highlighted glyph descriptors and38823 indexed pixels. |
+| 40f1c0 /40f550 /40f7a0 | Glyph-width advances, width measurement and21-pixel maximum line height. |
+| 43d350 /43d470 /417350 | Message queue insertion, one dequeue per display update and a200-update display lifetime. |
+| 4173d0 /417480 /417580 | Append history, retaining up to four message slots and dropping the oldest. |
+| 4175c0 /40f5b0 | Rectangle(left=170 with panel, otherwise10; top=10; right=630; bottom=250); sequential two-UTF16-unit reveal. |
+| 417920 | Normal prefix in font3, next character plus underscore literal6243c4 in font7, then typing sound408bd0. |
+| 408bd0 /448a50 /43e000 | Three RNG draws: bank4 sample93or94, rate21000+rand%1000, gain80+rand%25; dedicated centered response channel. |
+| 41fa60 | Full640?480 image at padded-buffer(48,36), matching text origin0x67b0 at stride736. No implicit168-pixel text shift. |
 
-Resource 14:3 contains 256 records of eight bytes: little-endian unsigned 16-bit width, unsigned 16-bit height and unsigned 32-bit pixel offset. Resource 15:3 contains 38,835 original indexed pixels. Maximum glyph height is **21 pixels**; for example, `A` advances 14 pixels and `M` advances 17. The original loader zeroes a larger runtime font structure; extra unused slots are not invented in the bounded cache.
+The initial investigation incorrectly interpreted the conditional170 as the rectangle's top bound. Tracing40f5b0's coordinate/extent writes resolves it as the left bound; this is corrected evidence, not a layout modernization. 416760 also uses448970 to gate sidebar drawing.
 
-The glyphs use original scene palette entries 112, 126, 127, 128 and 135, with index 0 transparent. Their RGB values are respectively `(20,20,20)`, `(200,252,240)`, `(164,228,216)`, `(132,208,192)` and `(4,56,56)`. These source pixels include their dark edging. The renderer preserves those colors and adds no substitute font, constant recolor or additional shadow.
+Normal glyph index0 is transparent; original dark edging and pale green pixels remain intact. Cursor font7 supplies its own gold palette pixels. TNTF cache version2 retains both fonts, totaling81778bytes. Generated commercial caches and screenshots remain excluded from Git.
 
-The local cache `native-prototype/world-assets/training1-font.bin` contains a bounded TNTF version 1 header followed by unchanged metadata and pixels. Preparation verifies the executable/archive identity and the exact slot-3 binding instructions. Commercial font bytes, generated caches, screenshots and research files remain excluded from Git.
+## Adapter and limits
 
-## Placement and reconstruction limits
+Training action16/73 now emits each message occurrence to the display adapter, including repeated IDs. The adapter retains four entries, reveals sequentially by two verified-English bytes per display step, refreshes a200-step lifetime, and clears on reset. Space still advances tutorial narration through the existing script input; it also finishes currently displayed text. Font layout measures the complete text before clipping the revealed prefix, so advancing letters do not recenter or rewrap prior letters.
 
-The original `0x4175c0` sets a left-aligned text rectangle with horizontal bounds 10 through 630 and bottom bound 250. Its top bound is either 10 or 170, selected by `0x448970`, which reads the boolean at `0x66aeb8`. The meaning of that mode is unresolved. This is not sufficient evidence to claim the original always centers text or always uses the 170-pixel top bound.
+The portable viewer schedules display updates at49ms, rather than claiming the original render-call rate has been measured. Typing uses a separate copy of the original MSVCRT RNG formula, avoiding changes to simulation randomness; the original shared random state is not reconstructed. Typing interrupts the existing centered response channel as recovered; action effects and continuous engines retain their other channels. No original spoken narration waveform was identified in the bounded417350?4179d0 message path. Full message history wrapping/clipping, exact per-call first/last-frame phase, global queue arbitration and localized UTF16 handling remain bounded reconstruction limits. All66 Training messages are printable ASCII; other locales are not claimed.
 
-The adapter retains the original 620-pixel wrapping width and glyph advances, then centers the result as requested by the user. Centering, whitespace normalization, long-word fallback and showing the complete current script message are explicit presentation choices for this viewer, not newly established original behavior or a newly classified modernization. All 66 first-Training messages are printable ASCII; none contain formatting controls, explicit newlines, leading whitespace or empty strings. Four messages contain trailing spaces, which are ignored for centering. The byte-based renderer is bounded to this verified English text set; it does not claim to implement the original UTF-16 localization mapping for other missions/languages.
+See [gameplay sidebar](GAMEPLAY-SIDEBAR.md) for the recovered frame and outstanding minimap/readout work.
 
 ## Tank command markers
 
@@ -57,7 +60,7 @@ Command context, covered-pixel picking, pointer target observations, current sin
 
 `node native-prototype/prepare-training-font.cjs` prepares the local font. `node native-prototype/test-world-training-text.cjs --assets-only` checks identity, cache bytes, all glyph spans, malformed inputs and character coverage for all 66 messages. The runner without `--assets-only` additionally invokes `--capture-training-text FILE MESSAGE`: message -1 supplies the unchanged scene baseline; messages 0 and 1 test the original single-line introduction and a wrapped instruction. It compares every resulting RGB pixel against the baseline plus independently sampled source glyphs and palette colors.
 
-`trainingTextTests` covers original metrics, every actual Training message, empty bounds, explicit newline and long-word fallback, complete transparent glyph coverage and non-default output pitch. The isolated warning-enabled native harness passed 309,560 checks with all 66 original messages; source/cache checks passed 4,907 checks. Integrated capture/build results are recorded in `PROGRESS.md` once run; they are not implied by these isolated results.
+`trainingTextTests` covers original metrics, every actual Training message, empty bounds, explicit newline and long-word fallback, complete transparent glyph coverage and non-default output pitch. Historical centered-font validation is superseded by the top-layout, cursor-font and narration checks recorded in PROGRESS.md.
 
 `node native-prototype/prepare-command-markers.cjs` prepares the local command cache. `node native-prototype/test-world-command-markers.cjs --assets-only` checks all fourteen meshes against source vertices/faces, all eight original sequences, source sine/shading/blend/weapon records and6,144 selected-marker pixels. Without that flag the runner also verifies the installed runtime cache and invokes eighteen `--capture-command-marker FILE MODE TICK` fixtures. Its independent local affine raster compares visible cursor mesh pixels, and source atlas samples verify selected-radar pixels. Mode3 fixtures additionally verify forty armed-hover markers; terrain placement, fade and mesh/source immutability have native policy checks.
 

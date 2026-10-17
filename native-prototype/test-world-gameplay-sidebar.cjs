@@ -1,0 +1,34 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
+const {prepareGameplaySidebar,sidebarRecords,validateSidebarSources}=require('./prepare-gameplay-sidebar.cjs');
+const archive=require('../extract_tankdata_fallback.cjs');
+let checks=0,sourcePixels=0,widgetZeros=0;const check=f=>{f();checks++;},actual=prepareGameplaySidebar({write:false,quiet:true});
+const source=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entry=archive.parse(source).entries.find(e=>e.selector==='0:0'),resource=source.subarray(entry.offset,entry.offset+entry.size);
+// Independent pinned offsets, rectangles and source-state spans. Do not ask
+// the preparer's chunk parser for expected pixels or widget coordinates.
+const fixed=[[-1,0,0,168,480,92],[-2,168,0,472,8,80764],[-3,168,472,472,8,84572],[-4,632,8,8,464,88380]];
+const widgets=[[0,109884],[1,110852],[2,111860],[3,112964],[4,113812],[5,114588],[57,115476],[12,117964],[13,134052],[23,143740],[18,143792],[19,144108],[17,145248],[15,146388],[6,149344],[21,152300],[20,152616],[47,153756],[46,154072],[16,155212],[45,158588],[51,161964],[50,162340],[49,163964],[56,166520],[52,169008],[53,170152],[54,171440],[55,172632],[24,173872],[25,178864],[26,183856],[27,187904]];
+check(()=>assert.equal(actual.records.length,37));check(()=>assert.equal(actual.bytes.toString('ascii',0,4),'TNSB'));check(()=>assert.equal(actual.bytes.readUInt32LE(8),37));
+const expected=[];
+for(const [id,x,y,width,height,p] of fixed)expected.push({id,x,y,width,height,states:[resource.subarray(p,p+width*height)]});
+for(const [id,p] of widgets){
+ const data=p+16,x=resource.readUInt16BE(data+6),y=resource.readUInt16BE(data+8),width=resource.readUInt16BE(data+10),height=resource.readUInt16BE(data+12),states=[];check(()=>assert.equal(resource.readUInt16BE(data),id));
+ if(id!==23){let q=p+40;for(let s=0;s<6;s++){check(()=>assert.equal(resource.toString('ascii',q,q+4),'BODY'));const n=resource.readUInt32BE(q+4);states.push(resource.subarray(q+8,q+8+(n?width*height:0)));q+=8+n;}}
+ expected.push({id,x,y,width,height,states});
+}
+let p=16;for(const wanted of expected){const got=actual.records.find(r=>r.id===wanted.id);check(()=>assert.deepEqual([got.x,got.y,got.width,got.height],[wanted.x,wanted.y,wanted.width,wanted.height]));check(()=>assert.equal(got.states.length,wanted.states.length));const header=actual.bytes.subarray(p,p+28);check(()=>assert.deepEqual([4,8,12,16,20,24].map(q=>header.readInt32LE(q)),[wanted.id,wanted.x,wanted.y,wanted.width,wanted.height,wanted.states.length]));p+=28;
+ for(let s=0;s<wanted.states.length;s++){const pixels=wanted.states[s],n=actual.bytes.readUInt32LE(p);p+=4;check(()=>assert.equal(n,pixels.length));check(()=>assert(actual.bytes.subarray(p,p+n).equals(pixels)));check(()=>assert(got.states[s].equals(pixels)));sourcePixels+=n;if(wanted.id>=0)for(const v of pixels)if(v===0)widgetZeros++;p+=n;}
+}
+check(()=>assert.equal(p,actual.bytes.length));
+check(()=>assert.throws(()=>validateSidebarSources(Buffer.from([0]),exe),/archive identity/));check(()=>assert.throws(()=>validateSidebarSources(source,Buffer.from([0])),/executable identity/));
+for(const malformed of [resource.subarray(0,64),Buffer.from(resource)]){if(malformed.length>64)malformed.writeUInt16BE(641,76);check(()=>assert.throws(()=>sidebarRecords(malformed)));}
+check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/training1-gameplay-sidebar.bin')).equals(actual.bytes)));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-gameplay-sidebar.bin')).equals(actual.bytes)));
+const out=path.join(__dirname,'world-research/sidebar-validation.bmp');fs.mkdirSync(path.dirname(out),{recursive:true});const run=cp.spawnSync(path.join(__dirname,'bin/tanktics-world.exe'),['--capture-gameplay-sidebar',out],{encoding:'utf8',timeout:30000,windowsHide:true});check(()=>assert.equal(run.status,0,run.stderr||run.error?.message));
+const bmp=fs.readFileSync(out),start=bmp.readUInt32LE(10),width=bmp.readInt32LE(18),height=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(width*bpp/32)*4;check(()=>assert(width===640&&Math.abs(height)===480&&[24,32].includes(bpp)));check(()=>assert(start+stride*480<=bmp.length));
+// Recompose source frame and the original idle widgets independently. -1
+// means outside this bounded panel; world pixels are not covered by this test.
+const indices=new Int16Array(640*480);indices.fill(-1);let comparedPixels=0;
+for(const id of [-1,-2,-3,-4,0,1,2,3,4,5,12,16,6,49,51]){const i=expected.find(r=>r.id===id);for(let y=0;y<i.height;y++)for(let x=0;x<i.width;x++){const v=i.states[0][y*i.width+x];if(id<0||v)indices[(i.y+y)*640+i.x+x]=v;}}
+for(let y=0;y<480;y++)for(let x=0;x<640;x++){const index=indices[y*640+x];if(index<0)continue;const q=start+(height>0?479-y:y)*stride+x*(bpp/8);for(let c=0;c<3;c++)if(bmp[q+2-c]!==actual.palette[index*3+c])assert.fail(`Sidebar pixel${x},${y}, channel${c}: ${bmp[q+2-c]} != ${actual.palette[index*3+c]}`);comparedPixels++;}
+checks++;console.log(JSON.stringify({sidebarChecks:checks,sourcePixels,widgetZeros,captures:1,comparedPixels,records:37,bytes:actual.bytes.length,minimap:'not implemented',health:'unbound'}));

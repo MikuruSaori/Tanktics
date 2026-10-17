@@ -1,0 +1,33 @@
+'use strict';
+// Build-specific original Stone Age gameplay frame and widget artwork (0:0).
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
+const {ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs');
+function sidebarRecords(resource){
+ const root=g.chunks(resource),era=root[0].children.find(n=>n.tag==='STON');assert(era,'Missing Stone Age interface');
+ const records=[];let border=0;
+ for(const node of era.children[0].children[0].children){
+  if(['IVER','BRDN','WINS','LOSE','TBGC'].includes(node.tag))continue;
+  const children=node.children||g.chunks(resource,node.data_offset,node.end_exclusive),data=children.find(n=>n.tag==='DATA');assert(data,'Missing widget DATA');
+  const words=Array.from({length:data.length/2},(_,i)=>resource.readUInt16BE(data.data_offset+i*2)),frame=node.tag==='PANL'||node.tag==='BRDP';assert.equal(data.length,frame?8:node.tag==='HLTK'?36:24);
+  const [x,y,width,height]=words.slice(frame?0:3,frame?4:7),id=frame?(node.tag==='PANL'?-1:-2-border++):words[0];
+  assert(width>0&&height>0&&x+width<=640&&y+height<=480,'Unsupported sidebar rectangle');
+  const states=children.filter(n=>n.tag==='BODY').map(n=>{if(!n.length)return Buffer.alloc(0);assert.equal(n.length,(width*height+3)&~3,'Unexpected widget BODY extent');return Buffer.from(resource.subarray(n.data_offset,n.data_offset+width*height));});
+  assert.equal(states.length,frame?1:node.tag==='HLTK'?0:6);records.push({tag:node.tag,id,x,y,width,height,states});
+ }
+ assert.deepEqual(records.slice(0,4).map(r=>[r.id,r.x,r.y,r.width,r.height]),[[-1,0,0,168,480],[-2,168,0,472,8],[-3,168,472,472,8],[-4,632,8,8,464]]);
+ assert.equal(new Set(records.map(r=>r.id)).size,records.length);return records;
+}
+function encodeGameplaySidebar(records){
+ const ints=values=>{const b=Buffer.alloc(values.length*4);values.forEach((v,i)=>b.writeInt32LE(v,i*4));return b;},header=Buffer.alloc(16);header.write('TNSB');header.writeUInt32LE(1,4);header.writeUInt32LE(records.length,8);header.writeUInt32LE(0,12);
+ return Buffer.concat([header,...records.flatMap(r=>[Buffer.from(r.tag),ints([r.id,r.x,r.y,r.width,r.height,r.states.length]),...r.states.flatMap(b=>[ints([b.length]),b])])]);
+}
+function validateSidebarSources(source,exe){assert.equal(g.sha(source),ARCHIVE_SHA,'Unsupported archive identity');assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable identity');}
+function prepareGameplaySidebar({write=true,quiet=false}={}){
+ const source=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));validateSidebarSources(source,exe);
+ const manifest=archive.parse(source),entry=manifest.entries.find(e=>e.selector==='0:0');assert(entry);const resource=source.subarray(entry.offset,entry.offset+entry.size),records=sidebarRecords(resource),bytes=encodeGameplaySidebar(records),palette=g.enginePalette(source,manifest).rgb;
+ const report={resource:'0:0',era:'STON',records:records.length,frames:4,widgets:records.length-4,bytes:bytes.length,sha256:g.sha(bytes),minimap:'unimplemented',dynamicHealth:'explicit inputs only; original gameplay damage systems remain absent'};
+ if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-gameplay-sidebar.bin'),bytes);}if(!quiet)console.log(JSON.stringify(report));return {bytes,records,palette,resource,report};
+}
+if(require.main===module)prepareGameplaySidebar();
+module.exports={sidebarRecords,encodeGameplaySidebar,validateSidebarSources,prepareGameplaySidebar};

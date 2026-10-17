@@ -20,6 +20,7 @@
 !/docs/BIRD-MAGNET.md
 !/docs/BUILD.md
 !/docs/CRANE-GRABBING.md
+!/docs/GAMEPLAY-SIDEBAR.md
 !/docs/MISSION-BRIEFING.md
 !/docs/MODERNIZATIONS.md
 !/docs/PROGRESS.md
@@ -75,6 +76,7 @@
 !/native-prototype/prepare-contact.cjs
 !/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-forcefields.cjs
+!/native-prototype/prepare-gameplay-sidebar.cjs
 !/native-prototype/prepare-highlights.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
@@ -101,6 +103,7 @@
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-crane.cjs
 !/native-prototype/test-world-forcefields.cjs
+!/native-prototype/test-world-gameplay-sidebar.cjs
 !/native-prototype/test-world-highlights.cjs
 !/native-prototype/test-world-idle.cjs
 !/native-prototype/test-world-interactions.cjs
@@ -129,6 +132,7 @@
 !/native-prototype/world-forcefields-tests.h
 !/native-prototype/world-forcefields.cjs
 !/native-prototype/world-forcefields.h
+!/native-prototype/world-gameplay-sidebar.h
 !/native-prototype/world-highlights-tests.h
 !/native-prototype/world-highlights.h
 !/native-prototype/world-idle.cjs
@@ -141,6 +145,8 @@
 !/native-prototype/world-sound-tests.h
 !/native-prototype/world-tank-audio-tests.h
 !/native-prototype/world-tank-audio.h
+!/native-prototype/world-training-audio-tests.h
+!/native-prototype/world-training-audio.h
 !/native-prototype/world-training-text-tests.h
 !/native-prototype/world-training-text.h
 !/native-prototype/world-training.h
