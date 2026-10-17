@@ -4,7 +4,7 @@ Keep recovered original behavior separate from requested changes and temporary a
 
 | Change | Classification | Status |
 |---|---|---|
-| Enter skips the current Training dialogue/camera sequence to the next playable control handoff | **Modernization, explicitly requested by the user** | Implemented on feature/training-dialogue-skip; manual acceptance pending |
+| Enter skips the current Training dialogue/camera sequence to the next playable control handoff | **Modernization, explicitly requested by the user** | Accepted in v0.3.12; feature retained |
 | Music/FX knob dragging remains active when the pointer leaves the knob's vertical hitbox; ends on release, focus loss or screen change | **Modernization, explicitly confirmed by the user** | Accepted in v0.1.1; retained in v0.2.0 |
 
 The slider change retains recovered value formulas, endpoint clamps, artwork and arrow/track behavior. Original held-input evidence did not establish independent knob capture; the extended drag tolerance is intentional.
