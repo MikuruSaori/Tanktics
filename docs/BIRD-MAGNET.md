@@ -48,3 +48,5 @@ Validation results and pending comparison are maintained in [PROGRESS.md](PROGRE
 ## Wingbeat audio (2026-10-16)
 
 Original477430 dispatches Stoneage4774c0: play bank0 sample7 once when the animation crosses from frame<=7 to frame>7. There is no continuous flight loop. The earlier candidate4:92 belongs to477340 creating a scaled cloned-bird effect, not ordinary wingbeats. The adapter observes actual bird animation transitions, uses the existing positional sound callback, and resets history when hidden or reset. Full original listener, flight controls and effect triggers remain unfinished.
+
+2026-10-16 audio balance: the original wingbeat sample and event timing stay intact. The SDL viewer applies a 0.6 per-bird playback gain after the user reported that wingbeats were too loud. This is an inspection mix adjustment, not measured original Miles gain or a new approved modernization.

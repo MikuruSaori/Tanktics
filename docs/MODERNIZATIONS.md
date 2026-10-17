@@ -39,3 +39,5 @@ Tank sounds use recovered original ready/selection/order/radar-removal responses
 The bird/magnet visual rig uses original discrete meshes, wing sequence and active squash/stretch transforms. Pointer-derived flight velocity/banking, existing carrier height/targeting, adapter magnet-state binding and portable rasterization remain reconstruction approximations. No new modernization is classified; see [bird/magnet findings](BIRD-MAGNET.md).
 
 Bird wingbeat events and Training protection wrappers reconstruct original behavior. Fixed forcefield lighting, tick-based chromatic timing, portable palette rendering and shared box contacts remain reconstruction approximations, not newly approved modernizations. See TRAINING-FORCEFIELDS.md.
+
+2026-10-16 audio balance: the original wingbeat sample and event timing stay intact. The SDL viewer applies a 0.6 per-bird playback gain after the user reported that wingbeats were too loud. This is an inspection mix adjustment, not measured original Miles gain or a new approved modernization.
