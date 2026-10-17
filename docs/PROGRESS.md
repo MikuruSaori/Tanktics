@@ -17,6 +17,9 @@ Known-good milestone: **`v0.3.10`**, accepted Training inspection build adding m
 
 ## Latest research
 
+Training relaunch (2026-10-16): user reported the inspection window may have crashed after bird gain adjustment. The previous process was gone when checked; its local log contained only normal audio initialization and no recorded exception. Relaunched --training-test visibly (PID12040), confirmed a responsive window after startup, and left it open for inspection. Cause of the earlier exit is unknown; user input or crash reproduction is needed before attributing it. No source or build changes in this relaunch.
+
+
 Bird audio balance (2026-10-16), active feature/bird-audio-forcefields: user reports the prior wingbeat is somewhat too loud; other inspected behavior seems fine for now. Lowered only bird playback gain to 0.6 in the SDL inspection mix. Original bank0:7 sample, pose threshold, spatial pan/distance and master FX setting are unchanged. This gain is an adjustable reconstruction choice, not recovered original Miles amplitude or a new approved modernization. Warning-enabled rebuild and all native self-tests pass, including400 bird sound-policy,33 world sound-event,44 tank sound-policy and65,559 forcefield checks. Integrated audio runner passes758 asset checks,651 native playback checks,17 tank playback checks and6 bird playback checks on SDL/WASAPI. Renewed user listening is pending.
 
 
