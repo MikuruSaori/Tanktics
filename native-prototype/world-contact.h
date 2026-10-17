@@ -158,12 +158,23 @@ struct ContactPhysics {
   const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw+root.localYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);
   for(int member:c.stacks[group]){auto& part=c.pieces[member];part.localYaw=0;part.pitch=angles.pitch;part.roll=angles.roll;part.spinYaw=(angles.yaw-part.yaw-part.turn*256)&4095;}
  }
- void step(int held=-1){
+ // Capture alignment must be clear of the same colliders used by free parts,
+ // including moving parts (solidFree intentionally omits those for support).
+ bool captureClear(int id)const{
+  const int group=c.pieces.at(id).group;const auto pos=position(id);const auto b=box(id);
+  if(pos.x<0||pos.z<0||pos.x>=world.dimension-1||pos.z>=world.dimension-1||b.center.y-b.half.y<world.height(pos.x,pos.z)/65536.0-1.0/65536||treeContact(group))return false;
+  for(const auto* obstacle:collisionObstacles(group))if(contactOverlap(b,box(*obstacle)))return false;
+  for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int part:c.stacks[other])if(!protectedParts[part]&&contactOverlap(b,box(part)))return false;
+  return true;
+ }
+ void step(int held=-1,int seeking=-1,ContactVector seekVelocity={}){
   // Original protected children are parented to a stationary wrapper and do
   // not run independent terrain alignment or free-body integration.
   for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()&&protectedParts[c.stacks[group].front()]){states[group]={};driven[group]=false;}
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();if(protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)))continue;water(int(group));if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}auto old=position(id);if(!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}translate(int(group),state.velocity);bool collided=false,joined=false;
-   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a),box(b))){contacts++;if(attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-states[other].velocity).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
+  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}// Only seeking uses swept substeps. Ordinary driving/drop integration is unchanged.
+   const int steps=isSeeking?std::max(1,int(std::ceil(seekVelocity.length()*32))):1;const auto motionStart=position(id);
+   for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}const auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity;translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
+   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a),box(b))){contacts++;if(!isSeeking&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-states[other].velocity).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)continue;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int a:c.stacks[group])if(contactOverlap(box(a),box(o))){
@@ -177,7 +188,13 @@ struct ContactPhysics {
    ContactVector treeNormal;const ContactObstacle* tree=nullptr;
    if(!collided&&treeContact(int(group),{},&treeNormal,&tree)){
     contacts++;impactSound(int(group),state.velocity.length(),.5);translate(int(group),old-position(id));
-    if(!owned(int(group))){
+    if(isSeeking){
+     // A tree-overlapping pickup may escape upward/outward, but a free
+     // approach cannot enter the canopy. Reuse the existing tree query;
+     // do not apply the canopy-exit teleport to magnet attraction.
+     const bool escaping=treeContact(int(group))&&(movement.dot(treeNormal)>0||(movement.y>0&&std::hypot(movement.x,movement.z)<1.0/65536));
+     if(escaping){translate(int(group),movement);seekEscape=true;}
+    }else if(!owned(int(group))){
      const double top=(tree->position[1]+tree->bounds[3])/65536.0,bottom=box(id).center.y-box(id).half.y;
      const double horizontal=std::hypot(state.velocity.x,state.velocity.z);
      // User-observed original outcome: loose parts slide off trees. Geometry/speed remain approximate.
@@ -193,7 +210,13 @@ struct ContactPhysics {
     }
     status="Grid scenery contact";
    }else state.treeSliding=false;
-   auto now=position(id);const auto b=box(id);double minX=b.center.x-b.half.x,maxX=b.center.x+b.half.x,minZ=b.center.z-b.half.z,maxZ=b.center.z+b.half.z;double dx=minX<0?-minX:maxX>=world.dimension-1?world.dimension-1-maxX:0,dz=minZ<0?-minZ:maxZ>=world.dimension-1?world.dimension-1-maxZ:0;if(dx||dz){translate(int(group),{dx,0,dz});if(dx)state.velocity.x=0;if(dz)state.velocity.z=0;}(void)now;ground(int(group));if(state.grounded)align(int(group));water(int(group));
+   auto now=position(id);const auto b=box(id);double minX=b.center.x-b.half.x,maxX=b.center.x+b.half.x,minZ=b.center.z-b.half.z,maxZ=b.center.z+b.half.z;double dx=minX<0?-minX:maxX>=world.dimension-1?world.dimension-1-maxX:0,dz=minZ<0?-minZ:maxZ>=world.dimension-1?world.dimension-1-maxZ:0;if(dx||dz){if(isSeeking)collided=true;translate(int(group),{dx,0,dz});if(dx)state.velocity.x=0;if(dz)state.velocity.z=0;}(void)now;
+   if(isSeeking){const auto pos=position(id);const double bottom=pos.y+world.parts[id].bounds[2]/65536.0;const double oldDepth=world.height(old.x,old.z)/65536.0-(old.y+world.parts[id].bounds[2]/65536.0);if(world.height(pos.x,pos.z)/65536.0-bottom>std::max(0.0,oldDepth)+1.0/65536){translate(int(group),old-pos);contacts++;collided=true;status="Seeking terrain contact";}}
+   else{ground(int(group));if(state.grounded)align(int(group));}water(int(group));
+   // Contact response may separate a part across a neighboring thin collider.
+   // Keep the last swept pose for seeking instead of accepting that jump.
+   if(isSeeking&&collided){if(!seekEscape)translate(int(group),old-position(id));break;}
+   }
   }
  }
  bool move(int selected,int dx,int dz){if(!c.pieces.at(selected).active||c.pieces[selected].airborne)return false;int group=c.pieces[selected].group;auto p=position(c.stacks[group].front());double newY=world.height(p.x+dx,p.z+dz)/65536.0-world.parts[c.stacks[group].front()].bounds[2]/65536.0;ContactVector delta{double(dx),newY-p.y,double(dz)};for(int sample=1;sample<=16;sample++){auto part=delta*(sample/16.0);for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a,part),box(b))){status="Movement blocked by tank component";return false;}}for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,part),box(o))){status="Movement blocked by scene prop";return false;}}if(treeContact(group,part)){status="Movement blocked by grid scenery";return false;}}if(p.x+dx<0||p.z+dz<0||p.x+dx>=world.dimension-1||p.z+dz>=world.dimension-1)return false;translate(group,delta);align(group);water(group);return true;}

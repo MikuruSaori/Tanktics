@@ -1,5 +1,17 @@
 # Crane grabbing in the Training test
 
+## Contact-aware seeking (2026-10-17)
+
+Working branch `feature/contact-aware-seeking`; annotated `checkpoint/contact-aware-seeking` preserves accepted main/v0.3.12 at `ad50bb5`. Pending user comparison; no merge or promotion. This section supersedes the seeking bypass/capture description in the historical carrier follow-up below.
+
+Seeking now enters `ContactPhysics::step` rather than translating outside the solver. Existing part/structure/protection-shell overlap, impulse, gate solidity, tree and terrain queries constrain its path. Seeking alone uses movement intervals no larger than 1/32 unit and retains the last swept position on contact. Absolute interpolation preserves unobstructed half-distance displacement without accumulating substep truncation. A tree-overlapping pickup can make conservative upward/outward escape progress; it does not invoke the free-drop canopy-exit displacement. Ordinary drops/driving retain their previous integration, and seeking parts cannot assemble until released.
+
+Final alignment within the existing 1/32 convergence envelope also traverses contacts. Capture requires alignment to fixed-point precision, a part beneath the magnet's visual lower plane, and clearance from terrain, trees, solid structures/wrappers and other parts, including moving ones. Top-only detachment, tutorial gating/protection, attached orientation, controls, release offset/zero launch velocity and bird/magnet/audio interfaces remain.
+
+Evidence reused: `477d50/477e00`, `4985e0/496750`, `48ac80/48ad10`, `499f80`. Retained `496750` transforms the second entity into the first's frame (`484a40`) and compares half-height extents; it is not a world-distance capture test. The level-carrier visual-plane check is a bounded approximation, not a port of that exact local-space collision geometry. The 1/32 movement interval, precision guard, rollback and initial-overlap escape rule are adapter safeguards, not recovered original constants/trajectories. Original sphere/box hierarchy, seeking gravity/drag phase, exact magnet collision bounds, carrier yaw/input and release momentum remain unresolved. Captured pointer carry remains the accepted teleporting adapter; this correction constrains pre-capture seeking only. No new REA/Ghidra session or original-game execution was needed.
+
+Targeted regression: `native-prototype/bin/tanktics-world.exe --seeking-self-test` (also included in `--self-test`). See PROGRESS.md for actual results and manual comparison still required.
+
 Current working branch: `feature/carrier-dynamics`; the initial crane slice used `feature/crane-grabbing`. Annotated tag `checkpoint/training-progression` preserves `371ba57`, including the Step2 application at `ddea3f5`. The user verified the opening tutorial and considers that build generally correct; later lesson/gate verification is deliberately deferred while crane interaction is added. Main/v0.3.8 remain separate recovery points. No full-tutorial acceptance is implied by this checkpoint.
 
 The sections below describe the initial crane slice. The carrier recovery follow-up at the end records the current physical mode and supersedes its earlier simplified carrying/falling approximations.

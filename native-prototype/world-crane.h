@@ -40,13 +40,26 @@ struct Crane {
  }
  bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
- void step(){sync();if(physics){physics->tutorial=tutorial;if(held>=0&&!attached&&(!tutorial||training.control)){
+ void step(){sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+  if(held>=0&&!attached&&(!tutorial||training.control)){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
-   const int group=c.pieces[held].group;const auto difference=attachmentPoint-physics->position(held);
-   if(difference.length()<=1.0/32){physics->translate(group,difference);attached=true;physics->states[group].velocity={};status="Carrying attached part - right-click to release";}
-   else{auto half=[](double n){return std::floor(ContactPhysics::quant(n)*65536/2)/65536.0;};const ContactVector seek{half(difference.x),half(difference.y),half(difference.z)};physics->angular(group,seek);physics->translate(group,seek);}
-  }physics->step(held);if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
+   const auto difference=attachmentPoint-physics->position(held);seeking=held;
+   auto half=[](double n){return std::floor(ContactPhysics::quant(n)*65536/2)/65536.0;};
+   seek={half(difference.x),half(difference.y),half(difference.z)};
+   // Retain the convergence envelope, but resolve the final alignment through
+   // contacts too. A part above the magnet's lower plane cannot be captured.
+   if(difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
+  }
+  physics->step(held,seeking,seek);
+  if(seeking>=0){const auto difference=attachmentPoint-physics->position(seeking);
+   // The level inspection carrier aligns the part's visual top to the magnet
+   // bottom. Exact original magnet collision bounds/0x496750 transforms remain
+   // unported; proximity alone must not attach an obstructed or underside part.
+   if(difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
+   else status="Magnet seeking - contact may obstruct pickup";
+  }
+  if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
   for(size_t i=0;i<c.pieces.size();i++){const auto& q=c.pieces[i];if(int(i)==falling||!q.active||q.airborne||q.x!=p.x||q.z!=p.z)continue;double top=q.y+(q.maxY-p.minY)/65536.0;if(top>landing){landing=top;base=int(i);}}
   velocity-=0.035;p.y+=velocity;if(p.y>landing)return;p.y=landing;p.airborne=false;bool attached=false;if(base>=0)attached=tutorial?training.stack(falling,c.pieces[base].group):c.stack(falling,c.pieces[base].group);status=attached?"Part attached to tank":"Part landed";falling=-1;velocity=0;
  }
