@@ -49,3 +49,7 @@ The occupancy adapter unions rotated component collision X/Z bounds for radar-ow
 Native checks cover ownership, activation, one-shot behavior, cooldown, timed departure, gate terminal/solid states, reset and malformed caches. The reference runner compares off/on/departed views of all nine switches and gate rotation/timer boundaries, including continuous occupancy expiry. Capture comparisons validate this portable implementation, not original-game runtime pixels. Existing mesh shading/raster/order and clock limits still apply. Derived `TNPI` cache, captures, disassembly and REA `switch-gate-evidence.json` / `switch-gate-snapshot.json` remain local and excluded from Git.
 
 Next: user comparison of switch/gate behavior, then authentic tank/crane input and physics, complete tutorial prerequisites/trigger scheduling, second-gate progression, collision blocking, material animation and audio.
+
+## Closer inspection contact (2026-10-16)
+
+At the user's request the active viewer requires a switch center to lie beneath the yaw-rotated track collision footprint of a complete, grounded tracks/engine/radar assembly. Training switch buckets use this predicate; other approach/route buckets retain coarse occupancy. Original script records, prerequisites and timers are unchanged. Original condition2 uses coarse spatial buckets (4bae90?4baf00), populated from entity AABBs through485110; the tighter plate predicate is an explicit inspection adjustment, not recovered original behavior. Treads alone remain on a plate without activating it.

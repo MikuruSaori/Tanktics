@@ -154,6 +154,14 @@
     "native-prototype/world-highlights-tests.h",
     "native-prototype/prepare-highlights.cjs",
     "native-prototype/test-world-highlights.cjs",
-    "docs/TUTORIAL-HIGHLIGHTS.md"
+    "docs/TUTORIAL-HIGHLIGHTS.md",
+    "docs/TRAINING-PRESENTATION.md",
+    "native-prototype/prepare-training-font.cjs",
+    "native-prototype/world-training-text.h",
+    "native-prototype/world-training-text-tests.h",
+    "native-prototype/test-world-training-text.cjs",
+    "native-prototype/prepare-command-markers.cjs",
+    "native-prototype/world-command-markers.h",
+    "native-prototype/test-world-command-markers.cjs"
   ]
 }

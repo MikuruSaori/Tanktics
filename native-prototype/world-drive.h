@@ -87,11 +87,7 @@ struct TankDrive {
   }
  }
  std::array<double,2> screen(double x,double z)const{return {(x-z)*24+(c.dimension-1)*24+48,(x+z)*12+234-physics.world.height(x,z)/65536.0*(6*7.9289566e-05*65536)};}
- void overlay(SDL_Renderer* renderer,double cameraX,double cameraY,int messageTop)const{
-  if(!enabled)return;SDL_Rect clip{0,102,W,std::max(0,messageTop-102)};SDL_SetRenderClipRect(renderer,&clip);
-  if(selected>=0&&stats(selected).active){auto p=physics.position(c.stacks[selected].front());auto center=screen(p.x,p.z);SDL_SetRenderDrawColor(renderer,80,255,80,255);for(int i=0;i<32;i++){double a=i*3.14159265358979323846/16,b=(i+1)*3.14159265358979323846/16;SDL_RenderLine(renderer,float(center[0]+std::cos(a)*27-cameraX),float(center[1]+std::sin(a)*13-cameraY),float(center[0]+std::cos(b)*27-cameraX),float(center[1]+std::sin(b)*13-cameraY));}const auto& o=orders[selected];if(o.next<o.route.size()){auto goal=screen(o.x,o.z);SDL_SetRenderDrawColor(renderer,255,210,40,255);SDL_RenderLine(renderer,float(goal[0]-7-cameraX),float(goal[1]-cameraY),float(goal[0]+7-cameraX),float(goal[1]-cameraY));SDL_RenderLine(renderer,float(goal[0]-cameraX),float(goal[1]-4-cameraY),float(goal[0]-cameraX),float(goal[1]+4-cameraY));}}
-  SDL_SetRenderClipRect(renderer,nullptr);
- }
+
 };
 bool driveMouseEvent(TankDrive& drive,const SDL_Event& event,double cameraX,double cameraY,int messageTop,float mouseX,float mouseY){
  // craneMouseEvent already converted this event into logical coordinates.

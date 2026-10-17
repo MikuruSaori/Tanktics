@@ -54,7 +54,7 @@ struct TrainingSession {
  TrainingSession(const TrainingProgram& p,Components& c,Interactions& i):components(c),interactions(i),vm(p){
   vm.gone=[&](int ref){return ref<7?!components.pieces.at(ref).active:false;};
   vm.gateNotClosed=[&](int ref){return !(interactions.gates.at(ref-7).flags&16);};vm.switchActive=[&](int ref){return interactions.switches.at(ref-10).on;};
-  vm.occupied=[&](int player,int x,int z){return player==0&&interactions.occupiedBucket(components,x,z);};
+  vm.occupied=[&](int player,int x,int z){if(player!=0)return false;for(size_t i=0;i<interactions.switches.size();i++){const auto& sw=interactions.switches[i];if(sw.x/2==x&&sw.z/2==z)return interactions.occupied(components,int(i));}return interactions.occupiedBucket(components,x,z);};
   vm.tankCount=[&](int player){int n=0;if(player==0)for(const auto& group:components.stacks)if(group.size()>=2&&std::any_of(group.begin(),group.end(),[&](int id){return components.pieces[id].active&&components.pieces[id].kind==3;}))n++;return n;};
   vm.effect=[&](int op,const std::vector<int>& a,int){switch(op){
    case 10:if(a.at(0)<7)components.remove(a[0]);break;case 16:case 73:message=a.at(0);break;case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;

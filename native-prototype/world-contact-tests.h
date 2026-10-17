@@ -69,6 +69,16 @@ void contactTests(ContactPhysics& p,Crane& crane){
  auto carryDrop=[&](int part,int target){check(crane.grab(part),"Live physical assembly pickup");for(int tick=0;tick<12;tick++)crane.step();check(crane.attached,"Live physical assembly magnet capture");auto pixel=cranePixel(c,target);crane.pointer(pixel[0],pixel[1]);check(crane.release(),"Live physical assembly release");for(int tick=0;tick<400;tick++)crane.step();};
  carryDrop(1,0);check(c.stacks[0]==std::vector<int>({0,1}),"Captured engine drop assembles onto treads");
  carryDrop(2,1);check(c.stacks[0]==std::vector<int>({0,1,2}),"Captured radar drop completes tank");
+ // Actual seek/release timing can place the first overlapping sample below
+ // the target's center. Top entry must retain its preceding-frame side.
+ for(int delay:{0,1,2,4,8,12}){
+  reset();place(0,20.5,20.5);place(1,25.5,20.5);crane.physics=&p;crane.tutorial=false;
+  auto source=cranePixel(c,1);crane.pointer(source[0],source[1]);check(crane.grab(1),"Timed assembly fixture pickup");
+  auto target=cranePixel(c,0);crane.pointer(target[0],target[1]);for(int tick=0;tick<delay;tick++)crane.step();
+  check(crane.release(),"Timed assembly fixture release");for(int tick=0;tick<100;tick++)crane.step();
+  check((c.stacks[0]==std::vector<int>({0,1}))==(delay>=4),"Top drop assembles across seek timing without attracting distant early releases");
+ }
+ reset();place(0,20,20);place(1,25,20);place(2,27,20);crane.physics=&p;crane.tutorial=false;carryDrop(1,0);carryDrop(2,1);
  check(crane.grab(0)&&crane.held==2&&c.stacks[0]==std::vector<int>({0,1}),"New capture path still dismantles only the top part");for(int tick=0;tick<12;tick++)crane.step();check(crane.attached,"Detached top part reaches carried state");
  crane.reset();check(!crane.attached&&crane.held<0,"Reset clears attachment state");crane.physics=nullptr;
  std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-contact.bin",std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<8;mode++){auto b=bytes;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)b[4]=3;if(mode==3)b[8]=64;if(mode==4)b[28]=1;if(mode==5)b[36]=47;if(mode==6)b[40]=7;if(mode==7)b.back()=127;bool rejected=false;try{decodeContact(b);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed contact cache rejected");}

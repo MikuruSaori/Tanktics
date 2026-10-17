@@ -34,6 +34,7 @@
 !/docs/TERRAIN-BLENDING.md
 !/docs/TRAINING-FORCEFIELDS.md
 !/docs/TRAINING-IDLE-ASSETS.md
+!/docs/TRAINING-PRESENTATION.md
 !/docs/TRAINING-PROGRESSION.md
 !/docs/TUTORIAL-HIGHLIGHTS.md
 !/docs/VERSION-CONTROL.md
@@ -69,6 +70,7 @@
 !/native-prototype/prepare-assets.cjs
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
+!/native-prototype/prepare-command-markers.cjs
 !/native-prototype/prepare-components.cjs
 !/native-prototype/prepare-contact.cjs
 !/native-prototype/prepare-crane.cjs
@@ -79,6 +81,7 @@
 !/native-prototype/prepare-part-meshes.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
+!/native-prototype/prepare-training-font.cjs
 !/native-prototype/prepare-training.cjs
 !/native-prototype/prepare-world-audio.cjs
 !/native-prototype/prepare-world-drive.cjs
@@ -94,6 +97,7 @@
 !/native-prototype/test-world-alignment.cjs
 !/native-prototype/test-world-audio.cjs
 !/native-prototype/test-world-camera.cjs
+!/native-prototype/test-world-command-markers.cjs
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-crane.cjs
 !/native-prototype/test-world-forcefields.cjs
@@ -102,6 +106,7 @@
 !/native-prototype/test-world-interactions.cjs
 !/native-prototype/test-world-preview.cjs
 !/native-prototype/test-world-scenery.cjs
+!/native-prototype/test-world-training-text.cjs
 !/native-prototype/test-world-training.cjs
 !/native-prototype/test-world-water.cjs
 !/native-prototype/tests/invalid-wave.txt
@@ -113,6 +118,7 @@
 !/native-prototype/world-bird-audio.h
 !/native-prototype/world-bird.h
 !/native-prototype/world-camera.cjs
+!/native-prototype/world-command-markers.h
 !/native-prototype/world-components.h
 !/native-prototype/world-contact-tests.h
 !/native-prototype/world-contact.h
@@ -135,6 +141,8 @@
 !/native-prototype/world-sound-tests.h
 !/native-prototype/world-tank-audio-tests.h
 !/native-prototype/world-tank-audio.h
+!/native-prototype/world-training-text-tests.h
+!/native-prototype/world-training-text.h
 !/native-prototype/world-training.h
 !/native-prototype/world-water.cjs
 !/native-prototype/world-water.h

@@ -76,3 +76,7 @@ Tank driving follow-up: physical live modes also support left-click tank selecti
 ## Bird and magnet visual follow-up (2026-10-16)
 
 The feature/bird-magnet branch reconstructs the complete Stoneage bird/magnet visual rig from models71–84. Earlier references here to claw open/close articulation are superseded: recovered activation applies a seven-frame squash/stretch matrix loop to model71, with no alternate claw geometry established. Bird poses, independent banking and net bird-to-magnet yaw are now recovered. The existing accepted pointer carrier and contact physics remain in place, with documented approximations. See [bird/magnet findings](BIRD-MAGNET.md) for evidence, controls and remaining gaps.
+
+## Timing-sensitive assembly correction (2026-10-16)
+
+A quick release while the magnet was still pulling an engine above tracks reproduced a missed assembly: between discrete updates the engine crossed the track top and its center passed below the track center. The existing overlap dispatcher then incorrectly rejected it as contact from underneath. The adapter now retains top-entry direction from the preceding movement and checks horizontal overlap at the interpolated top-plane crossing, within an actual current overlap. Existing dimensions, attachment compatibility and distant-drop rejection remain intact. This corrects our portable discrete solver; it does not establish the original game shared the bug or reconstruct its full half-step collision solver.
