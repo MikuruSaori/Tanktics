@@ -149,6 +149,11 @@
     "native-prototype/test-world-forcefields.cjs",
     "native-prototype/world-forcefields.h",
     "native-prototype/world-forcefields-tests.h",
-    "docs/TRAINING-FORCEFIELDS.md"
+    "docs/TRAINING-FORCEFIELDS.md",
+    "native-prototype/world-highlights.h",
+    "native-prototype/world-highlights-tests.h",
+    "native-prototype/prepare-highlights.cjs",
+    "native-prototype/test-world-highlights.cjs",
+    "docs/TUTORIAL-HIGHLIGHTS.md"
   ]
 }

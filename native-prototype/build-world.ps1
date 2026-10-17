@@ -21,6 +21,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Training preparation failed'}
  node .\prepare-crane.cjs
  if($LASTEXITCODE -ne 0){throw 'Crane preparation failed'}
+ node .\prepare-highlights.cjs
+ if($LASTEXITCODE -ne 0){throw 'Highlight preparation failed'}
  node .\prepare-forcefields.cjs
  if($LASTEXITCODE -ne 0){throw 'Forcefield preparation failed'}
  node .\prepare-part-meshes.cjs
@@ -45,6 +47,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-triggers.bin -Destination .\bin\world-assets\training1-triggers.bin
  Copy-Item -LiteralPath .\world-assets\training1-crane.bin -Destination .\bin\world-assets\training1-crane.bin
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
+ Copy-Item -LiteralPath .\world-assets\training1-highlights.bin -Destination .\bin\world-assets\training1-highlights.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-mesh.bin -Destination .\bin\world-assets\training1-forcefield-mesh.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-shading.bin -Destination .\bin\world-assets\training1-forcefield-shading.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-chrome.bin -Destination .\bin\world-assets\training1-forcefield-chrome.bin

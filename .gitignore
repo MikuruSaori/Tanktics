@@ -35,6 +35,7 @@
 !/docs/TRAINING-FORCEFIELDS.md
 !/docs/TRAINING-IDLE-ASSETS.md
 !/docs/TRAINING-PROGRESSION.md
+!/docs/TUTORIAL-HIGHLIGHTS.md
 !/docs/VERSION-CONTROL.md
 !/docs/WATER-RENDERING.md
 !/docs/WORLD-ACTION-AUDIO.md
@@ -72,6 +73,7 @@
 !/native-prototype/prepare-contact.cjs
 !/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-forcefields.cjs
+!/native-prototype/prepare-highlights.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
 !/native-prototype/prepare-part-meshes.cjs
@@ -95,6 +97,7 @@
 !/native-prototype/test-world-components.cjs
 !/native-prototype/test-world-crane.cjs
 !/native-prototype/test-world-forcefields.cjs
+!/native-prototype/test-world-highlights.cjs
 !/native-prototype/test-world-idle.cjs
 !/native-prototype/test-world-interactions.cjs
 !/native-prototype/test-world-preview.cjs
@@ -120,6 +123,8 @@
 !/native-prototype/world-forcefields-tests.h
 !/native-prototype/world-forcefields.cjs
 !/native-prototype/world-forcefields.h
+!/native-prototype/world-highlights-tests.h
+!/native-prototype/world-highlights.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
 !/native-prototype/world-part-meshes.h

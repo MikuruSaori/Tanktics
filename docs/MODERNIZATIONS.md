@@ -41,3 +41,5 @@ The bird/magnet visual rig uses original discrete meshes, wing sequence and acti
 Bird wingbeat events and Training protection wrappers reconstruct original behavior. Fixed forcefield lighting, tick-based chromatic timing, portable palette rendering and shared box contacts remain reconstruction approximations, not newly approved modernizations. See TRAINING-FORCEFIELDS.md.
 
 2026-10-16 audio balance: the original wingbeat sample and event timing stay intact. The SDL viewer applies a 0.6 per-bird playback gain after the user reported that wingbeats were too loud. This is an inspection mix adjustment, not measured original Miles gain or a new approved modernization.
+
+Tutorial highlights reconstruct the original sequence7 arrow sprites above script-selected objects. The current viewport/bounds and tick phase, unchanged inspection picking and unresolved alternate original bounds branch remain reconstruction limits, not newly approved modernizations. See TUTORIAL-HIGHLIGHTS.md.
