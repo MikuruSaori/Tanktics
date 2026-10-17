@@ -17,6 +17,9 @@ Known-good milestone: **`v0.3.10`**, accepted Training inspection build adding m
 
 ## Latest research
 
+Training control crash fix (2026-10-16), active feature/bird-audio-forcefields: user reproduced a crash on gaining control. Windows Application Error recorded two identical access violations in tanktics-world.exe at RVA 0x5cbf4. Local disassembly maps that instruction to the audio helper captured by reference in the bird-volume change. The helper was scoped inside audio setup and its reference dangled when a later game sound fired. Both normal and bird callbacks now capture the helper by value, preserving its references to longer-lived audio/listener/pitch state. Added --training-audio-callback-test to invoke both callbacks after setup scope; the integrated audio runner executes it. This corrects our regression, not a recovered original behavior or modernization. Warning-enabled rebuild passed; full native suites passed, including400 bird sound and65,559 forcefield checks. Integrated audio passed760 asset checks,651 native playback checks,17 tank,6 bird and callback lifetime checks on SDL/WASAPI. Manual control handoff confirmation remains pending.
+
+
 Training relaunch (2026-10-16): user reported the inspection window may have crashed after bird gain adjustment. The previous process was gone when checked; its local log contained only normal audio initialization and no recorded exception. Relaunched --training-test visibly (PID12040), confirmed a responsive window after startup, and left it open for inspection. Cause of the earlier exit is unknown; user input or crash reproduction is needed before attributing it. No source or build changes in this relaunch.
 
 
