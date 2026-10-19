@@ -1,6 +1,6 @@
 'use strict';
 // Reuse the recovered terrain query and part-constructor rules. This package is
-// deliberately incomplete: visual object bounds are not collision evidence.
+// deliberately incomplete: mesh bounds alone do not establish collision rules.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const archive=require('../extract_tankdata_fallback.cjs');
 const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs');
@@ -8,6 +8,8 @@ const {componentModel,componentCollision}=require('../scripts/tank-components.cj
 const {decodeLevel}=require('./original-level.cjs');
 const {prepare,offset}=require('./prepare-world.cjs');
 const {lookupFromExecutable,sampleTerrain}=require('./contact-terrain.cjs');
+const {prepareScenery}=require('./prepare-scenery.cjs');
+const {levelSceneContacts}=require('./level-contact-constructors.cjs');
 function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={}){
  assert.equal(level,'L:0','Only Stone Age contact coverage has been reviewed');
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
@@ -28,23 +30,24 @@ function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={})
  // Physics uses every serialized region, independent of supported water art.
  for(const r of source.water.regions)for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];}
  const words=[],put=n=>{assert(Number.isInteger(n)&&n>=-2147483648&&n<=4294967295);words.push(n|0);};
- // TNCT v3 adds source identity and unresolved-coverage counts. A nonzero
+ // TNCT v4 retains source identity and unresolved-coverage counts. A nonzero
  // count must prevent construction of the shared simulation, not mean empty space.
  // sceneryCount is sourced from the retained grid group below, not an artwork count.
- const scenery=source.scene.objectGroups.groups.find(g=>g.reader==='0x437440');assert(scenery);
- const missing=source.entities.filter(e=>![1,2,3,4].includes(e.role)).length+source.unresolved.reduce((n,g)=>n+g.count,0)+scenery.count;
- for(const n of [3,dim,parts.length,0,47*1024,dim*dim,189,source.def.index,missing,parts.length,parts.length])put(n);
+ const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery),missing=scene.missing;
+ for(const n of [4,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let s=0;s<4;s++)put(world.materials.material(Math.floor(q/dim),q%dim,s)>>2);put(water[q][0]);put(water[q][1]);}
  for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));
  for(const p of parts){put(p.flags);put(p.mass);p.bounds.forEach(put);}
+ for(const p of scene.obstacles){put(p.kind);put(p.gate);p.position.forEach(put);put(p.yaw);p.bounds.forEach(put);put(p.flags);put(p.mass);}
  for(let i=0;i<14;i++)put(surfaces.readInt32LE(i*4));
  for(const id of exe.subarray(offset(exe,0x68e000),offset(exe,0x68e000)+188)){assert(id<=8);put(id);}put(resource('1:0').readInt32LE(0x2d8));
  for(const p of parts)for(const key of ['entity','parent','owner','state','offset','model'])put(p[key]);
+ for(const binding of scene.bindings)binding.forEach(put);
  const bytes=Buffer.alloc(4+words.length*4);bytes.write('TNCT');words.forEach((v,i)=>bytes.writeInt32LE(v,4+i*4));
- const report={level,dimension:dim,parts,waterRegions:source.water.regions.map(r=>({type:r.type,height:r.height,offset:r.offset})),missingObstacleRecords:missing,unverifiedActivationRecords:parts.length,simulationReady:false,limitations:['No scene obstacles have been substituted from Training or guessed from visual mesh bounds.','Scenery contact approximation and all non-component constructor collision paths still need a level adapter.','Source flags/state are retained without interpreting hidden/template/activation eligibility.','Water types are source data, not recovered movement/damage rules.']};
+ const report={level,dimension:dim,parts,obstacles:scene.obstacles,obstacleBindings:scene.bindings,unresolved:scene.unresolved,waterRegions:source.water.regions.map(r=>({type:r.type,height:r.height,offset:r.offset})),missingObstacleRecords:missing,unverifiedActivationRecords:0,simulationReady:false,limitations:['Scenery uses the existing Training radius/canopy approximation on original Stone Age records.','Boulders use conservative vertical envelopes of roll-transformed original constructor boxes. Switches retain original sensor flags. Boulders are initial anchored contact snapshots; resource dynamics are not enabled.','Sheep, crates, factory/receiver structures and ten unresolved records still lack contact adapters; full simulation stays disabled.','Zero unverified activation records means loader lifecycle/ownership initialization is established; it does not enable the simulation clock or prove all original command/physics flags.','Source flags/state are retained separately from runtime constructor/attachment state; constructor era-mismatch state bit16 remains explicitly unknown.','Water types are source data, not recovered movement/damage rules.']};
  if(write){const dir=path.join(__dirname,'world-assets');fs.writeFileSync(path.join(dir,source.def.name+'-contact.bin'),bytes);fs.writeFileSync(path.join(dir,source.def.name+'-contact-manifest.json'),JSON.stringify(report,null,2)+'\n');}
- if(!quiet)console.log(JSON.stringify({level,dimension:dim,parts:parts.length,missingObstacleRecords:missing,unverifiedActivationRecords:parts.length,bytes:bytes.length}));
- return {bytes,report,source,world,water};
+ if(!quiet)console.log(JSON.stringify({level,dimension:dim,parts:parts.length,sceneContacts:scene.obstacles.length,missingObstacleRecords:missing,unverifiedActivationRecords:0,bytes:bytes.length}));
+ return {bytes,report,source,world,water,scene};
 }
 if(require.main===module)prepareLevelContact({level:process.argv[2]||'L:0'});
 module.exports={prepareLevelContact};

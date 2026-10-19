@@ -7,6 +7,7 @@ struct ContactWorld {
  int levelIndex=24,missingObstacles=0,unverifiedActivation=0;bool simulationReady=true;
  // Entity index, parent entity, owner, serialized state, source offset, model.
  std::vector<std::array<int,6>> sourceParts;
+ std::vector<std::array<int,4>> sourceObstacles;
  int dimension=0;std::vector<ContactCell> cells;std::vector<int> samples;std::vector<ContactPart> parts;std::vector<ContactObstacle> obstacles;std::array<int,14> surfaces{};std::array<int,188> slopes{};int slopeK=0;
  int cell(double x,double z)const{return std::clamp(int(x),0,dimension-1)*dimension+std::clamp(int(z),0,dimension-1);}
  int sector(int x,int z)const{if(x==z)return x+z>30?1:3;if(x==31-z)return x<=z?2:0;return x>z?(x+z<31?0:1):(x+z<31?3:2);}
@@ -17,21 +18,22 @@ struct ContactWorld {
 ContactWorld decodeContact(const std::vector<uint8_t>& b){
  if(b.size()<32||b.size()>4*1024*1024||std::memcmp(b.data(),"TNCT",4))throw std::runtime_error("Invalid contact cache header");
  const uint32_t version=le32(b.data()+4),dim=le32(b.data()+8),parts=le32(b.data()+12),obstacles=le32(b.data()+16);
- if((version!=2&&version!=3)||(version==3&&b.size()<48)||dim<2||dim>127||parts>2048||obstacles>4096||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=dim*dim||le32(b.data()+28)!=189)throw std::runtime_error("Invalid contact cache counts");
- ContactWorld out;size_t p=version==3?48:32;
+ if((version<2||version>4)||(version>=3&&b.size()<48)||dim<2||dim>127||parts>2048||obstacles>4096||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=dim*dim||le32(b.data()+28)!=189)throw std::runtime_error("Invalid contact cache counts");
+ ContactWorld out;size_t p=version>=3?48:32;
  if(version==2){if(dim!=63||parts!=7||obstacles!=227)throw std::runtime_error("Invalid Training contact identity");}
  else{out.levelIndex=int(le32(b.data()+32));out.missingObstacles=int(le32(b.data()+36));out.unverifiedActivation=int(le32(b.data()+40));
   // v3 is the explicitly incomplete Stone Age preparation format. Enabling
   // simulation requires a reviewed successor, not clearing coverage counters.
-  if(out.levelIndex!=0||dim!=127||out.missingObstacles<=0||out.missingObstacles>4096||out.unverifiedActivation!=int(parts)||!parts||obstacles||le32(b.data()+44)!=parts)throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
- if(b.size()!=p+size_t(dim)*dim*32+47*1024*4+size_t(parts)*32+size_t(obstacles)*56+56+189*4+(version==3?size_t(parts)*24:0))throw std::runtime_error("Invalid contact cache length");
+  if(out.levelIndex!=0||dim!=127||out.missingObstacles<=0||out.missingObstacles>4096||!parts||le32(b.data()+44)!=parts||(version==3?(out.unverifiedActivation!=int(parts)||obstacles):(out.unverifiedActivation!=0||!obstacles)))throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
+ if(b.size()!=p+size_t(dim)*dim*32+47*1024*4+size_t(parts)*32+size_t(obstacles)*56+56+189*4+(version>=3?size_t(parts)*24:0)+(version==4?size_t(obstacles)*16:0))throw std::runtime_error("Invalid contact cache length");
  out.dimension=int(dim);auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
  for(uint32_t i=0;i<dim*dim;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(version==2?(c.type!=1&&c.type!=7):(c.type<0||c.type>7)))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}
  for(int i=0;i<47*1024;i++){int v=read();if(std::abs(int64_t(v))>3*0x3144)throw std::runtime_error("Invalid contact height");out.samples.push_back(v);}
  for(uint32_t i=0;i<parts;i++){ContactPart part{};part.flags=uint32_t(read());part.mass=read();for(auto& v:part.bounds){v=read();if(std::abs(int64_t(v))>8*65536)throw std::runtime_error("Invalid contact part bound");}if(part.mass<=0||part.mass>100*65536)throw std::runtime_error("Invalid contact mass");for(int a=0;a<6;a+=2)if(part.bounds[a]>part.bounds[a+1])throw std::runtime_error("Invalid contact part span");out.parts.push_back(part);}
- for(uint32_t i=0;i<obstacles;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>4||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
+ for(uint32_t i=0;i<obstacles;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>(version==4?5:4)||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
  for(auto& v:out.surfaces){v=read();if(v<0||v>65536)throw std::runtime_error("Invalid surface coefficient");}for(auto& id:out.slopes){id=read();if(id<0||id>8)throw std::runtime_error("Invalid contact slope");}out.slopeK=read();if(out.slopeK<=0||out.slopeK>65536)throw std::runtime_error("Invalid slope constant");
- if(version==3)for(uint32_t i=0;i<parts;i++){std::array<int,6> s;for(auto& v:s)v=read();if(s[0]<0||s[0]>=2048||(i&&s[0]<=out.sourceParts.back()[0])||s[1]<-1||s[1]>=s[0]||s[2]<-1||s[2]>5||s[3]<0||s[3]>255||s[4]<0||s[5]<0||s[5]>=982)throw std::runtime_error("Invalid contact source binding");out.sourceParts.push_back(s);}return out;
+ if(version>=3)for(uint32_t i=0;i<parts;i++){std::array<int,6> s;for(auto& v:s)v=read();if(s[0]<0||s[0]>=2048||(i&&s[0]<=out.sourceParts.back()[0])||s[1]<-1||s[1]>=s[0]||s[2]<-1||s[2]>5||s[3]<0||s[3]>255||s[4]<0||s[5]<0||s[5]>=982)throw std::runtime_error("Invalid contact source binding");out.sourceParts.push_back(s);}
+ if(version==4)for(uint32_t i=0;i<obstacles;i++){std::array<int,4> s;for(auto& v:s)v=read();if(s[0]<0||s[0]>1||s[1]<0||s[1]>2048||(s[0]==0?s[2]!=-1:s[2]<0)||s[3]<0||s[3]>=982||(s[0]==0)!=(out.obstacles[i].kind==4))throw std::runtime_error("Invalid obstacle source binding");if(std::any_of(out.sourceObstacles.begin(),out.sourceObstacles.end(),[&](const auto& old){return old[0]==s[0]&&old[1]==s[1];}))throw std::runtime_error("Duplicate obstacle source binding");out.sourceObstacles.push_back(s);}return out;
 }
 ContactWorld loadContact(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-contact.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing contact cache; run build-world.ps1");return decodeContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-alignment.h"
@@ -39,6 +41,7 @@ struct ContactVector {double x=0,y=0,z=0;ContactVector operator+(ContactVector b
 int contactMul(int a,int b){return int(std::trunc(float(float(a)*float(b))*1.52587890625e-5f));}
 std::array<int,2> contactImpulse(int m1,int v1,int m2,int v2,int restitution){int p1=contactMul(v1,m1),p2=contactMul(v2,m2);int center=int(std::trunc(float(float(p1+p2)/float(m1+m2))*65536.0f));center=contactMul(center,restitution+65536);return {center-contactMul(v1,restitution),center-contactMul(v2,restitution)};}
 struct ContactBox {ContactVector center,half,axisX,axisZ;};
+ContactBox contactBounds(ContactVector position,const std::array<int,6>& bounds,int yaw){const double angle=yaw*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
 bool contactOverlap(const ContactBox& a,const ContactBox& b){const auto d=b.center-a.center;if(std::abs(d.y)>=a.half.y+b.half.y)return false;for(auto axis:{a.axisX,a.axisZ,b.axisX,b.axisZ}){double extent=a.half.x*std::abs(a.axisX.dot(axis))+a.half.z*std::abs(a.axisZ.dot(axis))+b.half.x*std::abs(b.axisX.dot(axis))+b.half.z*std::abs(b.axisZ.dot(axis));if(std::abs(d.dot(axis))>=extent)return false;}return true;}
 struct ContactSeparation {ContactVector normal;double distance;};
 ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
@@ -56,8 +59,8 @@ struct ContactPhysics {
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
  ContactVector position(int id)const{const auto& p=c.pieces.at(id);return {p.x+p.offsetX,p.y,p.z+p.offsetZ};}
  void translate(int group,ContactVector delta){for(int id:c.stacks.at(group)){auto& p=c.pieces[id];auto n=position(id)+delta;p.x=int(std::floor(n.x));p.z=int(std::floor(n.z));p.offsetX=quant(n.x-p.x);p.offsetZ=quant(n.z-p.z);p.y=quant(n.y);}}
- ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);const auto& bounds=world.parts.at(id).bounds;double angle=(p.turn*256+p.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position(id)+delta+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
- ContactBox box(const ContactObstacle& o)const{double angle=o.yaw*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {ContactVector{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0}+ax*((o.bounds[0]+o.bounds[1])/131072.0)+ContactVector{0,(o.bounds[2]+o.bounds[3])/131072.0,0}+az*((o.bounds[4]+o.bounds[5])/131072.0),{(o.bounds[1]-o.bounds[0])/131072.0,(o.bounds[3]-o.bounds[2])/131072.0,(o.bounds[5]-o.bounds[4])/131072.0},ax,az};}
+ ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);return contactBounds(position(id)+delta,world.parts.at(id).bounds,p.yaw+p.turn*256+p.spinYaw);}
+ ContactBox box(const ContactObstacle& o)const{return contactBounds({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},o.bounds,o.yaw);}
  bool solid(const ContactObstacle& o)const{return o.kind==2?interactions.gates.at(o.gate).solid:(o.flags&4)!=0;}
  // Protected children lose solidity; their separate wrappers own collision.
  std::vector<const ContactObstacle*> collisionObstacles(int group)const{

@@ -66,6 +66,7 @@
 !/native-prototype/campaign-credits-tests.h
 !/native-prototype/contact-terrain.cjs
 !/native-prototype/install-local-deps.ps1
+!/native-prototype/level-contact-constructors.cjs
 !/native-prototype/main.cpp
 !/native-prototype/menu-audio-findings.md
 !/native-prototype/menu-audio.h
@@ -82,6 +83,7 @@
 !/native-prototype/prepare-highlights.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
+!/native-prototype/prepare-level-activation.cjs
 !/native-prototype/prepare-level-contact.cjs
 !/native-prototype/prepare-level.cjs
 !/native-prototype/prepare-part-meshes.cjs
@@ -124,6 +126,7 @@
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
+!/native-prototype/world-activation.h
 !/native-prototype/world-alignment.h
 !/native-prototype/world-audio.h
 !/native-prototype/world-bird-audio.h

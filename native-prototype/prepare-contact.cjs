@@ -3,6 +3,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert'),archive=req
 const {prepare,offset}=require('./prepare-world.cjs'),{prepareIdle}=require('./prepare-idle.cjs'),{prepareScenery}=require('./prepare-scenery.cjs');
 const {trainingComponents}=require('../scripts/tank-components.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
 const {sampleTerrain,lookupFromExecutable,sectorChoice}=require('./contact-terrain.cjs');
+const {sceneryContacts}=require('./level-contact-constructors.cjs');
 function prepareContact({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entries=archive.parse(data).entries;
  const resource=s=>{const e=entries.find(e=>e.selector===s);assert(e);return data.subarray(e.offset,e.offset+e.size);};
@@ -10,7 +11,7 @@ function prepareContact({write=true,quiet=false}={}){
  const words=[],put=n=>{assert(Number.isInteger(n)&&n>=-2147483648&&n<=4294967295);words.push(n|0);};
  const props=[];for(const o of idle.report.placements){if(o.kind==='gate-leaf')continue;const kind={'wooden-panel':0,'gate-post':1,'switch':3}[o.kind],m=bank.models[o.modelId];let bounds=[0,1,2].flatMap(axis=>[Math.min(...m.vertices.map(v=>v[axis]))*256,Math.max(...m.vertices.map(v=>v[axis]))*256]);if(kind===0){bounds[0]=bounds[4]=-0xf333;bounds[1]=bounds[5]=0xf333;}if(kind===3)bounds[2]=0;props.push({kind,gate:-1,position:o.position.map(v=>Math.round(v*65536)),yaw:o.yaw&4095,bounds,flags:o.flags,mass:mass.readInt32LE(o.modelId*4)});}
  for(let gate=0;gate<2;gate++){const o=idle.report.placements.find(o=>o.kind==='gate-leaf'&&o.gridPosition[2]===[33,42][gate]);props.push({kind:2,gate,position:o.gridPosition.map(v=>Math.round(v*65536)),yaw:0,bounds:[-2*65536,2*65536,-402*256,402*256,0,0],flags:o.flags,mass:65536});}
- for(const t of trees.instances){const maxY=t.worldY-t.height;props.push({kind:4,gate:-1,position:[t.gridX*65536+32768,t.height,t.gridY*65536+32768],yaw:0,bounds:[-32768,32768,0,t.worldY+Math.trunc(2*maxY/3)-t.height,-32768,32768],flags:1,mass:65536});}
+ props.push(...sceneryContacts(trees.instances));
  const dim=world.t.outer,water=Array.from({length:dim*dim},()=>[0,7]);for(const r of world.water.regions)for(const p of [...r.cells,...r.outline])water[p.x*dim+p.y]=[r.height*0x3144,r.type];
  for(const n of [2,dim,parts.length,props.length,47*1024,dim*dim,189])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let sector=0;sector<4;sector++)put(world.materials.material(Math.floor(q/dim),q%dim,sector)>>2);put(water[q][0]);put(water[q][1]);}

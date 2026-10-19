@@ -10,13 +10,14 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool active=false;};
 struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0;int blocked=0;std::vector<int> members;};
-DriveStats tankStats(const Components& c,const DriveData& data,int group,int held=-1){
+DriveStats tankComposition(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
   for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
    if(p.kind==1){s.power+=data.engines.at(p.variant);const std::array<int,3> weights{{0xe000,0x183fa,0x1c000}};s.engineWeight+=(p.variant<12?weights[p.variant%3]:0x15ba5)/65536.0;}
    if(p.kind==2){s.load+=data.weapons.at(p.variant);s.weapons++;}}
-  s.active=s.tracks>=0&&s.radar>=0&&c.pieces[s.radar].variant==0&&s.power>0&&s.power>=s.load;return s;
+  s.active=s.tracks>=0&&s.radar>=0&&s.power>0&&s.power>=s.load;return s;
  }
+DriveStats tankStats(const Components& c,const DriveData& data,int group,int held=-1){auto s=tankComposition(c,data,group,held);s.active=s.active&&c.pieces[s.radar].variant==0;return s;}
 struct TankDrive {
  std::function<void(int,int)> response;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}

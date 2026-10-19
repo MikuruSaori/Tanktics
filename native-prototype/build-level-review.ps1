@@ -1,5 +1,6 @@
 param(
  [switch]$PrepareAssets,
+ [switch]$PrepareContacts,
  [string]$Compiler="$PSScriptRoot\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe",
  [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 )
@@ -15,10 +16,13 @@ try {
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }
- if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin')){
+ if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-contact.bin' -Destination 'bin/world-assets/stoneage1-content-contact.bin'
+  node .\prepare-level-activation.cjs L:0
+  if($LASTEXITCODE -ne 0){throw 'Level activation setup preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-activation.bin' -Destination 'bin/world-assets/stoneage1-content-activation.bin'
  }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
