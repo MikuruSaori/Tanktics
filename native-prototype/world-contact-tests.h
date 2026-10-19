@@ -1,4 +1,36 @@
 #pragma once
+void carrierSweepTests(ContactPhysics& p,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
+ auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;};
+ const std::array<int,6> bounds{-32768,32768,-32768,32768,-32768,32768};const auto body=contactBounds({20.5,5,20.5},bounds,0);
+ ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.flags=4;wall.mass=65536;wall.position={22*65536,5*65536,int(20.5*65536)};wall.bounds={-1024,1024,-65536,65536,-65536,65536};
+ reset();p.world.obstacles={wall};auto hit=p.sceneSweep(body,{5,0,0});check(hit.hit&&!hit.initial&&std::abs(hit.fraction-.196875)<1e-10&&hit.normal.x==-1,"Continuous sweep catches a thin wall with two clear endpoints");
+ auto touching=body;touching.center.x=22-1/64.0-.5;check(!p.sceneSweep(touching,{0,0,.2}).hit,"Tangential movement at a solid edge remains possible");check(!p.sceneSweep(touching,{-1,0,0}).hit,"Moving away from contact is not mistaken for penetration");check(p.sceneSweep(touching,{1,0,0}).hit,"Moving into contact is blocked immediately");
+ auto inside=body;inside.center.x=22;check(p.sceneSweep(inside,{}).initial,"Initial penetration is distinguished from a later swept collision");
+ p.world.obstacles[0].flags=0;check(!p.sceneSweep(body,{5,0,0}).hit,"Swept sensors remain non-solid");p.world.obstacles[0].kind=2;p.world.obstacles[0].gate=0;p.interactions.gates[0].solid=true;check(p.sceneSweep(body,{5,0,0}).hit,"Swept closed gate uses shared solidity");p.interactions.gates[0].solid=false;check(!p.sceneSweep(body,{5,0,0}).hit,"Swept open gate permits travel");
+ p.world.obstacles.clear();p.protectionShells={wall};check(p.sceneSweep(body,{5,0,0}).hit,"Swept wrapper collision is preserved");p.protectionShells.clear();
+ auto& dynamic=c.pieces[2];dynamic.active=true;dynamic.group=2;dynamic.x=22;dynamic.z=20;dynamic.offsetX=0;dynamic.offsetZ=.5;dynamic.y=5;c.stacks[2]={2};p.launch(2,{.1,0,0});const auto state=p.states[2];check(p.sceneSweep(body,{5,0,0}).hit,"Swept rig sees airborne dynamic parts");check(!p.sceneSweep(body,{5,0,0},2).hit,"Explicit carried group exclusion removes self-contact");check(p.states[2].moving==state.moving&&(p.states[2].velocity-state.velocity).length()==0,"Clearance query cannot reset unrelated physics");
+ c.remove(2);auto tree=wall;tree.kind=4;tree.flags=1;tree.position[1]=0;tree.bounds={-32768,32768,0,6*65536,-32768,32768};p.world.obstacles={tree};p.obstacleAlive={1};check(p.sceneSweep(body,{5,0,0}).hit,"Continuous canopy sweep prevents skipping scenery");auto high=body;high.center.y=8;check(!p.sceneSweep(high,{5,0,0}).hit,"Flight above canopy remains clear");p.obstacleAlive[0]=0;check(!p.sceneSweep(body,{5,0,0}).hit,"Destroyed scenery is excluded from sweeps");
+ p.world.obstacles.clear();const std::array<int,6> small{-6553,6553,-6553,6553,-6553,6553};const auto low=contactBounds({20.5,.4,20.5},small,0);p.world.cells[22*p.world.dimension+20].shape=1;p.world.samples[1024+16]=32768;
+ check(p.worldSweep(low,{5,0,0}).hit,"Full-footprint continuous terrain sweep catches one sample column between clear endpoints");check(!p.worldSweep(low,{0,0,1}).hit,"Unrelated terrain column does not block a clear route");p.world.cells[22*p.world.dimension+20].shape=0;
+ const auto falling=contactBounds({20.5,1,20.5},bounds,0);hit=p.worldSweep(falling,{0,-1,0});check(hit.hit&&!hit.initial&&std::abs(hit.fraction-.5)<1e-10&&hit.normal.y==1,"Terrain sweep reports first downward support contact");
+ auto edge=body;edge.center.x=.5;check(p.worldSweep(edge,{-1,0,0}).hit,"Full body cannot cross world boundary");check(!p.worldSweep(edge,{0,0,1}).hit,"World-boundary tangential travel stays valid");
+ for(int id=0;id<7;id++)for(int initialYaw:{0,512})for(int tilt:{0,160}){
+  reset(id);auto& part=c.pieces[id];part.pitch=tilt;part.roll=-tilt/2;part.spinYaw=73;crane.yaw=initialYaw;const int sourceYaw=part.yaw;
+  check(crane.grab(id),"Parent-frame source pickup");for(int tick=0;tick<30;tick++)crane.step();check(crane.attached&&crane.loadFrame,"Actual capture retains a local orientation frame");
+  const auto local=crane.loadLocalRotation;crane.motion.command(0,0);const int heading=(initialYaw+1024)&4095;
+  check(crane.tryPhysicalPose({35.5,10,35.5},heading),"Physical pose uses shared swept contacts before carrying a load");check(part.yaw==sourceYaw&&std::abs(p.position(id).y-(crane.y+crane.loadLocalY))<1.0/65536,"Parent transform preserves source yaw and original local attachment height");
+  const auto expected=multiplyPartRotation(partRotation(0,heading,0),local);double error=0;for(int col=0;col<3;col++){const auto actual=transformPartVector(col==0,col==1,col==2,part.pitch,part.yaw+part.turn*256+part.spinYaw+part.localYaw,part.roll);for(int row=0;row<3;row++)error=std::max(error,std::abs(actual[row]-expected[row][col]/65536.0));}check(error<.08,"Tilted carried part composes parent yaw rather than simply adding Euler yaw");
+  const auto angles=std::array<int,3>{part.pitch,part.roll,part.spinYaw};check(crane.tryPhysicalPose({35.75,10,35.5},heading)&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw},"Repeated translation does not accumulate angular quantization");
+  auto obstacle=wall;obstacle.position={42*65536,10*65536,int(35.5*65536)};obstacle.bounds={-1024,1024,-8*65536,8*65536,-8*65536,8*65536};p.world.obstacles={obstacle};const auto before=p.position(id);const auto parent=ContactVector{crane.x,crane.y,crane.z};
+  check(!crane.tryPhysicalPose({45,10,35.5},heading)&&(p.position(id)-before).length()==0&&(ContactVector{crane.x,crane.y,crane.z}-parent).length()==0&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw},"Blocked sweep leaves parent and load pose unchanged");
+  check(crane.tryPhysicalPose({35.5,10,35.5},heading),"A blocked command does not prevent a subsequent clear destination");
+  check(crane.tryPhysicalPose({35.500003,10.000003,35.500003},heading)&&crane.x==ContactPhysics::quant(35.500003)&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Parent and child commit the same fixed-point destination checked by the sweep");
+  const auto released=p.position(id);check(crane.release()&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw}&&std::abs(p.position(id).y-released.y+.25)<1.0/65536&&!crane.loadFrame,"Release keeps composed world orientation and clears parent frame");
+ }
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" shared carrier transform and sweep checks passed\n";
+}
+
 void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=-p.world.parts[id].bounds[2]/65536.0+2;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;check(crane.grab(id),"Seeking fixture pickup");};
@@ -70,6 +102,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
+ carrierSweepTests(p,crane);
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

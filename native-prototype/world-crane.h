@@ -47,15 +47,40 @@ struct CarrierMotion {
 struct Crane {
  CarrierMotion motion;
  int rigMass=0;std::array<int,6> rigBounds{};
+ int yaw=0;bool loadFrame=false;PartRotation loadLocalRotation{};double loadLocalY=0;
  std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
- void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;}
- void captureRig(int id){if(!art.mass)return;const auto& load=physics->world.parts.at(id);if(motion.commanded)motion.velocity=CarrierMotion::captureVelocity(rigMass,motion.velocity,load.mass,physics->states[c.pieces[id].group].velocity);rigMass+=load.mass;for(int axis:{0,4}){rigBounds[axis]=std::min(rigBounds[axis],load.bounds[axis]);rigBounds[axis+1]=std::max(rigBounds[axis+1],load.bounds[axis+1]);}rigBounds[2]+=load.bounds[2]-load.bounds[3];}
- ContactBox rigBox(ContactVector delta={},int yaw=0)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,yaw);}
- bool rigSceneClear(ContactVector delta={},int yaw=0)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,yaw),attached?c.pieces[held].group:-1);}
+ void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
+ void captureRig(int id){if(!art.mass)return;const auto& load=physics->world.parts.at(id);if(motion.commanded)motion.velocity=CarrierMotion::captureVelocity(rigMass,motion.velocity,load.mass,physics->states[c.pieces[id].group].velocity);rigMass+=load.mass;for(int axis:{0,4}){rigBounds[axis]=std::min(rigBounds[axis],load.bounds[axis]);rigBounds[axis+1]=std::max(rigBounds[axis+1],load.bounds[axis+1]);}rigBounds[2]+=load.bounds[2]-load.bounds[3];
+  if(c.meshes){const auto& part=c.pieces[id];loadLocalRotation=multiplyPartRotation(partRotation(0,-yaw,0),partRotation(part.pitch,part.yaw+part.turn*256+part.spinYaw+part.localYaw,part.roll));loadLocalY=(art.minY-part.maxY)/65536.0;loadFrame=true;}
+ }
+ ContactBox rigBox(ContactVector delta={},int heading=-1)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,heading<0?yaw:heading);}
+ bool rigSceneClear(ContactVector delta={},int heading=-1)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,heading),attached?c.pieces[held].group:-1);}
+ // Backend only: callers must supply reconstructed physical commands. The
+ // accepted pointer adapter never enters this path. Reject blocked proposals
+ // atomically, keeping the parent, load and orientation at the last valid pose.
+ bool tryPhysicalPose(ContactVector destination,int heading){
+  sync();if(!physics||!art.mass||!motion.commanded||(attached&&!loadFrame))return false;
+  for(double value:{destination.x,destination.y,destination.z})if(!std::isfinite(value)||std::abs(value)>32768)return false;
+  destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};
+  heading&=4095;const int excluded=attached?c.pieces[held].group:-1;
+  if(heading!=yaw){
+   // A circumscribed envelope covers every intermediate yaw, including
+   // off-center bounds. Conservative portable turning, not original SAT.
+   const double radius=std::hypot(std::max(std::abs(rigBounds[0]),std::abs(rigBounds[1]))/65536.0,std::max(std::abs(rigBounds[4]),std::abs(rigBounds[5]))/65536.0);
+   const ContactBox turn{{x,y+(rigBounds[2]+rigBounds[3])/131072.0,z},{radius,(rigBounds[3]-rigBounds[2])/131072.0,radius},{1,0,0},{0,0,1}};
+   if(physics->worldSweep(turn,{},excluded).hit)return false;
+  }
+  const auto delta=destination-ContactVector{x,y,z};
+  if(physics->worldSweep(rigBox({},heading),delta,excluded).hit)return false;
+  PartAngularAngles loadAngles{};if(attached){const auto& part=c.pieces[held];loadAngles=heading==yaw?PartAngularAngles{part.pitch,(part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095,part.roll}:partRotationAngles(multiplyPartRotation(partRotation(0,heading,0),loadLocalRotation),*c.meshes);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,loadAngles.yaw);if(physics->worldSweep(load,delta,excluded).hit)return false;}
+  const int previousYaw=yaw;x=destination.x;y=destination.y;z=destination.z;yaw=heading;
+  if(attached){auto& part=c.pieces[held];attachmentPoint={x,y+loadLocalY,z};physics->translate(part.group,attachmentPoint-physics->position(held));if(yaw!=previousYaw){part.pitch=loadAngles.pitch;part.roll=loadAngles.roll;part.localYaw=0;part.spinYaw=(loadAngles.yaw-part.yaw-part.turn*256)&4095;}}
+  return true;
+ }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};motion={};restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
  bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;

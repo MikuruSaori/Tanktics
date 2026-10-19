@@ -58,6 +58,24 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
  out.distance+=1.0/65536;return out;
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
+// Continuous translational SAT against the portable oriented boxes. Open
+// intervals preserve existing non-penetrating edge contact and tangential travel.
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;};
+struct ContactSweepWindow {
+ double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
+ bool slab(double distance,double speed,double extent,ContactVector axis){
+  if(std::abs(speed)<1e-12)return std::abs(distance)<extent;
+  double near=(distance-extent)/speed,far=(distance+extent)/speed;if(near>far)std::swap(near,far);
+  if(near>enter){enter=near;normal=axis*(speed>0?-1.0:1.0);}exit=std::min(exit,far);return enter<exit;
+ }
+ ContactSweep result()const{if(enter>=exit||exit<=0||enter>=1)return {};return {true,enter<0,std::max(0.0,enter),normal};}
+};
+ContactSweep contactSweep(const ContactBox& body,ContactVector delta,const ContactBox& obstacle){
+ ContactSweepWindow window;const auto d=obstacle.center-body.center;
+ if(!window.slab(d.y,delta.y,body.half.y+obstacle.half.y,{0,1,0}))return {};
+ for(auto axis:{body.axisX,body.axisZ,obstacle.axisX,obstacle.axisZ}){const double extent=body.half.x*std::abs(body.axisX.dot(axis))+body.half.z*std::abs(body.axisZ.dot(axis))+obstacle.half.x*std::abs(obstacle.axisX.dot(axis))+obstacle.half.z*std::abs(obstacle.axisZ.dot(axis));if(!window.slab(d.dot(axis),delta.dot(axis),extent,axis))return {};}
+ auto hit=window.result();if(hit.initial)hit.normal=contactSeparation(body,obstacle).normal;return hit;
+}
 struct ContactPhysics {
  // A partial level can advance supported actors while retaining the other
  // source assemblies as anchored collision participants. Training advances all.
@@ -81,15 +99,46 @@ struct ContactPhysics {
   for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
   return out;
  }
- // Portable scene-only query for a compound body not stored as tank pieces.
- // Terrain, world bounds and swept motion are separate prerequisites. Match
+ // Portable scene sweep for a compound body not stored as tank pieces.
+ // worldSweep adds terrain and boundaries. Match
  // existing scenery's conservative radius/canopy adapter, not invented boxes.
- bool sceneClear(const ContactBox& body,int excludedGroup=-1)const{
-  for(const auto* obstacle:collisionObstacles(excludedGroup))if(contactOverlap(body,box(*obstacle)))return false;
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]&&contactOverlap(body,box(id)))return false;}
+ ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1)const{
+  ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+  for(const auto* obstacle:collisionObstacles(excludedGroup))consider(contactSweep(body,delta,box(*obstacle)));
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id])consider(contactSweep(body,delta,box(id)));}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
-  for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;const double dx=body.center.x-o.position[0]/65536.0,dz=body.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&body.center.y-body.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<extentX+1&&std::abs(dz)<extentZ+1)return false;}
-  return true;
+  for(size_t i=0;i<world.obstacles.size();i++){
+   const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
+   const double dx=body.center.x-o.position[0]/65536.0,dz=body.center.z-o.position[2]/65536.0,top=(o.position[1]+o.bounds[3])/65536.0,bottom=body.center.y-body.half.y;
+   ContactSweepWindow window;if(!window.slab(-dx,delta.x,extentX+1,{1,0,0})||!window.slab(-dz,delta.z,extentZ+1,{0,0,1}))continue;
+   if(std::abs(delta.y)<1e-12){if(bottom>=top)continue;}else if(delta.y>0)window.exit=std::min(window.exit,(top-bottom)/delta.y);else{const double near=(top-bottom)/delta.y;if(near>window.enter){window.enter=near;window.normal={0,1,0};}}
+   const double speed=delta.x*delta.x+delta.z*delta.z,dot=dx*delta.x+dz*delta.z,offset=dx*dx+dz*dz-radius*radius;
+   if(speed<1e-24){if(offset>=0)continue;}else{const double discriminant=dot*dot-speed*offset;if(discriminant<=0)continue;const double near=(-dot-std::sqrt(discriminant))/speed,far=(-dot+std::sqrt(discriminant))/speed;if(near>window.enter){window.enter=near;window.normal=ContactVector{dx+delta.x*near,0,dz+delta.z*near}.unit();}window.exit=std::min(window.exit,far);}
+   auto hit=window.result();if(hit.initial)hit.normal=ContactVector{dx,0,dz}.unit();consider(hit);
+  }
+  return result;
+ }
+ bool sceneClear(const ContactBox& body,int excludedGroup=-1)const{return !sceneSweep(body,{},excludedGroup).hit;}
+ // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
+ // those columns exactly, pruning entire tiles below the swept body's bottom.
+ // This is the portable height field, not a recovered original triangle solver.
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1)const{
+  auto result=sceneSweep(body,delta,excludedGroup);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+  const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
+  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0)consider({true,true,0,{boundary[2],0,boundary[3]}});else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
+  const double minX=std::min(body.center.x,body.center.x+delta.x)-ex,maxX=std::max(body.center.x,body.center.x+delta.x)+ex,minZ=std::min(body.center.z,body.center.z+delta.z)-ez,maxZ=std::max(body.center.z,body.center.z+delta.z)+ez;
+  const double bottom=std::min(body.center.y,body.center.y+delta.y)-body.half.y;
+  std::array<int,47> maxima;maxima.fill(std::numeric_limits<int>::min());
+  for(int x=std::max(0,int(std::floor(minX)));x<=std::min(world.dimension-2,int(std::floor(maxX)));x++)for(int z=std::max(0,int(std::floor(minZ)));z<=std::min(world.dimension-2,int(std::floor(maxZ)));z++){
+   const auto& cell=world.cells.at(x*world.dimension+z);auto& maximum=maxima.at(cell.shape);if(maximum==std::numeric_limits<int>::min()){const auto first=world.samples.begin()+cell.shape*1024;maximum=*std::max_element(first,first+1024);}
+   if((cell.base*0x3144+maximum)/65536.0<=bottom)continue;
+   const int firstX=std::max(0,int(std::floor((minX-x)*32))),lastX=std::min(31,int(std::floor((maxX-x)*32))),firstZ=std::max(0,int(std::floor((minZ-z)*32))),lastZ=std::min(31,int(std::floor((maxZ-z)*32)));
+   for(int sx=firstX;sx<=lastX;sx++)for(int sz=firstZ;sz<=lastZ;sz++){
+    const double height=(cell.base*0x3144+world.samples.at(cell.shape*1024+sx*32+sz))/65536.0;if(height<=bottom)continue;
+    const ContactBox column{{x+(sx+.5)/32.0,(height-32768)/2,z+(sz+.5)/32.0},{1/64.0,(height+32768)/2,1/64.0},{1,0,0},{0,0,1}};consider(contactSweep(body,delta,column));
+   }
+  }
+  return result;
  }
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
  bool owned(int group)const{return c.stacks[group].size()>1&&std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return c.pieces[id].kind==3;});}

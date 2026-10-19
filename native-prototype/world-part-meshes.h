@@ -33,13 +33,10 @@ inline int partAngularMul(int a,int b){return int(std::trunc(float(float(a)*floa
 inline int partAngularLookup(int cosine,int sine,int magnitude,const PartMeshes& meshes){
  if(!magnitude)return 0;const float ratio=float(float(sine)/float(magnitude))*65536.0f;const int fixed=int(std::trunc(std::clamp(ratio,-65536.0f,65536.0f)));const int scaled=int(std::trunc(float(fixed)*127.0f));const int index=std::min(127,int(std::abs(int64_t(scaled))/65536));int a=meshes.atan.at(size_t(index));if(sine<0)a=-a;if(cosine<0)a=2048-a;return a&4095;
 }
-inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,int yaw,int roll,int velocityX,int velocityZ,int radius){
- const int dp=partAngularMagnitude(velocityZ,radius)*(velocityZ<0?-1:1),dr=partAngularMagnitude(velocityX,radius)*(velocityX>0?-1:1);if(!dp&&!dr)return {pitch,yaw,roll};
- // 0x47e110 multiplies delta * current, after arithmetic right shift of EACH
- // input coefficient by8. Trig generation retains the viewer's double-trig
- // approximation; original sine/cosine table rounding is not yet cached.
- using Matrix=std::array<std::array<int,3>,3>;auto matrix=[](int p,int y,int r){Matrix out{};for(int column=0;column<3;column++){const auto v=transformPartVector(column==0,column==1,column==2,p,y,r);for(int row=0;row<3;row++)out[row][column]=int(std::trunc(v[row]*65536));}return out;};
- const auto delta=matrix(dp,0,dr),current=matrix(pitch,yaw,roll);Matrix result{};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int i=0;i<3;i++)result[row][column]+=shift(delta[row][i])*shift(current[i][column]);
+using PartRotation=std::array<std::array<int,3>,3>;
+inline PartRotation partRotation(int pitch,int yaw,int roll){PartRotation out{};for(int column=0;column<3;column++){const auto v=transformPartVector(column==0,column==1,column==2,pitch,yaw,roll);for(int row=0;row<3;row++)out[row][column]=int(std::trunc(v[row]*65536));}return out;}
+inline PartRotation multiplyPartRotation(const PartRotation& a,const PartRotation& b){PartRotation result{};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int i=0;i<3;i++)result[row][column]+=shift(a[row][i])*shift(b[i][column]);return result;}
+inline PartAngularAngles partRotationAngles(const PartRotation& result,const PartMeshes& meshes){
  // 0x483090 mode2: derive roll/pitch, undo them on columnZ, derive yaw.
  const int sq=partAngularMul(result[0][1],result[0][1])+partAngularMul(result[1][1],result[1][1]);const int norm=int(std::sqrt(double(std::max(0,sq))))*256;
  const int nextRoll=partAngularLookup(result[1][1],-result[0][1],norm,meshes),nextPitch=partAngularLookup(norm,result[2][1],65536,meshes);
@@ -47,6 +44,12 @@ inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,in
  const auto rz=trig(-nextRoll),rx=trig(-nextPitch);const int x=partAngularMul(rz[0],result[0][2])-partAngularMul(rz[1],result[1][2]),y=partAngularMul(rz[0],result[1][2])+partAngularMul(rz[1],result[0][2]);const int z=partAngularMul(rx[0],result[2][2])+partAngularMul(rx[1],y);const int nextYaw=partAngularLookup(z,x,65536,meshes);
  return {partAngularSigned(nextPitch),nextYaw,partAngularSigned(nextRoll)};
 }
+inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,int yaw,int roll,int velocityX,int velocityZ,int radius){
+ const int dp=partAngularMagnitude(velocityZ,radius)*(velocityZ<0?-1:1),dr=partAngularMagnitude(velocityX,radius)*(velocityX>0?-1:1);if(!dp&&!dr)return {pitch,yaw,roll};
+ // Original 47e110 shifts each input coefficient by8 before multiplying.
+ return partRotationAngles(multiplyPartRotation(partRotation(dp,0,dr),partRotation(pitch,yaw,roll)),meshes);
+}
+
 PartMeshes decodePartMeshes(const std::vector<uint8_t>& b,int expectedCount=7){
  if(expectedCount<=0||expectedCount>980||b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(expectedCount)||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
  size_t pos=20;auto integer=[&](){if(pos>b.size()||b.size()-pos<4)throw std::runtime_error("Truncated part mesh");int32_t n=int32_t(le32(b.data()+pos));pos+=4;return n;};PartMeshes out;

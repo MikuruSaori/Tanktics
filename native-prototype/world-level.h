@@ -202,6 +202,8 @@ void levelCraneTests(LoadedLevel& level){
   LevelSimulation sim(level);auto& c=level.components;auto& crane=sim.carrier;auto& physics=sim.physics;
   check(sim.playerCarrier.source==82&&sim.playerCarrier.owner==0&&sim.playerCarrier.era==0&&sim.playerCarrier.control==0,"Source carrier identity and local ownership");
   check(crane.rigMass==65536&&crane.rigBounds==crane.art.bounds,"Source rig initializes shared original magnet mass and collision bounds");
+  auto sky=crane.rigBox();sky.center.y=64;check(!physics.worldSweep(sky,{.25,0,0}).hit,"Shared sweep can query original Stone Age terrain and scene without imported Training contacts");
+  const auto solid=std::find_if(physics.world.obstacles.begin(),physics.world.obstacles.end(),[&](const auto& o){return o.kind!=4&&physics.solid(o);});check(solid!=physics.world.obstacles.end(),"Original Stone Age has a solid sweep target");const auto obstacle=physics.box(*solid);auto probe=crane.rigBox();probe.center=obstacle.center;probe.center.x-=obstacle.half.x+obstacle.half.z+probe.half.x+probe.half.z+2;check(physics.sceneSweep(probe,{2*(obstacle.half.x+obstacle.half.z+probe.half.x+probe.half.z+2),0,0}).hit,"Continuous scene sweep respects an actual source-loaded Stone Age collider");
   check(sim.playerCarrier.sourcePosition==std::array<int32_t,3>{106*65536,655616,106*65536},"Original carrier spawn transform retained independently");
   check(crane.held<0&&crane.falling<0&&level.components.stacks==stacks,"Fresh level visit has source grouping and empty carrier");
   check(crane.x==106&&crane.z==106&&std::abs(sim.bird.bodyY()-504480/65536.0)<1e-9,"Recovered carrier constructor starts body at fixed height and source XZ");
