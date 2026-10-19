@@ -31,10 +31,14 @@ struct TreeCombat {
  const ContactObstacle& obstacle(int index)const{return physics.world.obstacles.at(trees.at(index).obstacle);}
  ContactVector position(int index)const{const auto& o=obstacle(index);return {o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0};}
  int pick(double px,double py)const{
-  for(int i=int(trees.size())-1;i>=0;i--){if(trees[i].destroyed)continue;const auto& instance=scenery.instances[i];const auto& sprite=scenery.sprites[instance.sprite];const int x=int(std::floor(px))-instance.x,y=int(std::floor(py))-instance.y;if(x<0||y<0||x>=sprite.width||y>=sprite.height)continue;const size_t at=size_t(y)*sprite.width+x;if(sprite.coverage.empty()?sprite.pixels[at]!=0:sprite.coverage[at]!=0)return i;}
+  const int px0=int(std::floor(px)),py0=int(std::floor(py));
+  // A few pixels of input tolerance make the same visible tree target usable
+  // through small canopy gaps. This is a temporary native input adapter.
+  for(int radius=0;radius<=4;radius++)for(int i=int(trees.size())-1;i>=0;i--){if(trees[i].destroyed)continue;const auto& instance=scenery.instances[i];const auto& sprite=scenery.sprites[instance.sprite];for(int dy=-radius;dy<=radius;dy++)for(int dx=-radius;dx<=radius;dx++){if(std::max(std::abs(dx),std::abs(dy))!=radius)continue;const int x=px0+dx-instance.x,y=py0+dy-instance.y;if(x<0||y<0||x>=sprite.width||y>=sprite.height)continue;const size_t at=size_t(y)*sprite.width+x;if(sprite.coverage.empty()?sprite.pixels[at]!=0:sprite.coverage[at]!=0)return i;}}
   return -1;
  }
  int flameWeapon(int group)const{if(group<0||group>=int(components.stacks.size())||!drive.stats(group).active)return -1;for(int id:components.stacks[group])if(components.pieces[id].kind==2&&components.pieces[id].variant==4&&id!=drive.crane.held)return id;return -1;}
+ bool prepareDemo(){if(!components.demo())return false;const auto start=physics.position(0);if(!components.move(0,53-int(start.x),57-int(start.z)))return false;return drive.select(0);}
  bool command(double px,double py){
   if(!drive.enabled||!drive.controls()||drive.selected<0){status="Select a powered tank first";return false;}
   const int picked=pick(px,py);if(picked<0){status="Ctrl-click a visible tree";return false;}
@@ -67,9 +71,9 @@ struct TreeCombat {
  }
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   std::vector<std::pair<double,SceneryInstance>> result;if(flameSprite<0)return result;
-  auto add=[&](ContactVector point){const int x=int(std::lround((point.x-point.z)*24+(components.dimension-1)*24+48))-3,y=int(std::lround((point.x+point.z)*12+234-point.y*(6*7.9289566e-05*65536)))-8;result.push_back({(point.x+point.z)*156+point.y*128,{x,y,flameSprite}});};
-  for(const auto& flame:flames)add(flame.point+flame.direction*flame.distance);
-  for(size_t i=0;i<trees.size();i++)if(trees[i].burning&&!trees[i].destroyed){auto p=position(int(i));p.y+=0.7;add(p);}
+  auto add=[&](ContactVector point){const int x=int(std::lround((point.x-point.z)*24+(components.dimension-1)*24+48))-3,y=int(std::lround((point.x+point.z)*12+234-point.y*(6*7.9289566e-05*65536)))-8;result.push_back({(point.x+point.z)*156+point.y*128+5000,{x,y,flameSprite}});};
+  for(const auto& flame:flames)for(double along=0;along<=flame.distance+.001;along+=.25)add(flame.point+flame.direction*along);
+  for(size_t i=0;i<trees.size();i++)if(trees[i].burning&&!trees[i].destroyed){auto p=position(int(i));for(int n=0;n<6;n++){auto ember=p;ember.x+=(n%3-1)*.22;ember.z+=(n/3?.14:-.14);ember.y+=.6+(n%3)*.48;add(ember);}}
   return result;
  }
 };
@@ -94,9 +98,11 @@ void treeCombatTests(TreeCombat& combat,Scenery& scene,const std::vector<uint32_
  check(treeCombatMouseEvent(combat,event,true,point[0]-300,point[1]-200,472,300,200,168,8,632),"Ctrl-click issues the tree attack order");
  check(combat.target==195&&combat.weapon==5,"Target uses selected tank's original weapon");
  int fireSounds=0;combat.sound=[&](const WorldSoundEvent& e){if(e.bank==4&&e.sample==12)fireSounds++;};
+ for(int tick=0;tick<20&&(combat.flames.empty()||combat.flames.front().distance<1);tick++){d.step();crane.step();combat.step();}
+ check(!combat.flames.empty()&&combat.instances().size()>=5,"Moving projectile renders a connected visible flame trail");
  for(int tick=0;tick<30&&!combat.trees[195].burning;tick++){d.step();crane.step();combat.step();}
  check(combat.shots>0&&fireSounds>0,"Original bank four sample twelve fires with weapon");check(combat.trees[195].burning,"Unobstructed projectile ignites selected tree");check(combat.trees[195].health==1024,"First flame impact ignites without fabricated direct damage");
- check(!combat.instances().empty(),"Flame and burning visual feedback present");check(c.pieces[5].localYaw!=0,"Weapon turns toward the attack target");
+ check(combat.instances().size()>=6,"Burning tree has multi-height flame feedback");check(c.pieces[5].localYaw!=0,"Weapon turns toward the attack target");
  for(int tick=0;tick<1100&&!combat.trees[195].destroyed;tick++){d.step();crane.step();combat.step();}
  check(combat.trees[195].destroyed&&combat.trees[195].health<1,"Fire and burning destroy tree through actual damage");
  check(!p.obstacleAlive[combat.trees[195].obstacle]&&!c.staticVisible[combat.trees[195].staticSlot],"Destroyed tree leaves collision and renderer together");
@@ -111,5 +117,6 @@ void treeCombatTests(TreeCombat& combat,Scenery& scene,const std::vector<uint32_
  check(combat.trees[102].burning,"Near tree intercepts flame projectile");check(!combat.trees[131].burning&&combat.trees[131].health==1024,"Target behind solid tree receives no damage");
  check(d.destination(31,48),"Movement order replaces attack after ignition");for(int tick=0;tick<1150&&!combat.trees[102].destroyed;tick++){d.step();crane.step();combat.step();}
  check(combat.target<0&&combat.trees[102].destroyed,"Burn damage alone destroys a tree after attack cancellation");check(!p.obstacleAlive[combat.trees[102].obstacle],"Burn-only destruction clears collision");
+ c.reset();p.reset();d.reset();combat.reset();check(combat.prepareDemo()&&d.selected==0&&combat.flameWeapon(0)==5,"Direct demo starts with selected armed tank");const auto demo=p.position(0);check(int(demo.x)==53&&int(demo.z)==57&&combat.command(point[0],point[1]),"Direct demo can target original tree without switch progression");
  std::cout<<checks<<" native flamethrower/tree checks passed\n";
 }
