@@ -5,18 +5,24 @@ int campaignCreditsTests(const fs::path&home){
  auto check=[&](bool ok,const char*why){require(ok,why);++checks;};
  auto click=[&](int id){auto d=m.widget(id).d;m.motion(float(d.x+d.w/2),float(d.y+d.h/2));m.button(true);m.button(false);};
  auto enabled=[&](int id){auto d=m.widget(id).d;return m.clickable(m.hit(float(d.x+1),float(d.y+1)));};
+ // Exercise pending requests through menu actions, including a second release
+ // in the same frontend event batch, rather than duplicating the route table.
+ {Menu pending(home/"assets");pending.loadScreen(2);pending.action(21);const bool trainingQueued=pending.requestedLevel==24;pending.action(22);check(trainingQueued&&pending.requestedLevel<0&&!pending.notice.empty(),"Unsupported Training selection cancels a queued Training request");
+  pending.loadScreen(3);pending.action(41);const bool sourceQueued=pending.requestedLevel==0;pending.action(47);check(sourceQueued&&pending.screen==1&&pending.requestedLevel<0,"Leaving level selection clears a queued source request");
+  pending.progress[0]=1;pending.loadScreen(3);const auto progress=pending.progress;pending.action(42);check(pending.requestedLevel<0&&!pending.notice.empty()&&pending.progress==progress,"Unlocked but unimplemented Stone Age 2 cannot fall back to Stone Age 1");
+  pending.loadScreen(24);pending.action(315);check(pending.requestedLevel<0&&!pending.notice.empty(),"Time Trial cannot alias the supported original levels");}
  m.tough=true;m.musicVolume=47;m.fxVolume=31;
  click(0);check(m.screen==1&&m.widgets.size()==11,"Campaign navigation and resource structure");
  check(enabled(11)&&enabled(15)&&enabled(10),"Fresh-game initial campaign choices");
  for(int id:{12,13,14}){check(!enabled(id)&&m.widget(id).frame==3,"Original locked campaign artwork and input");click(id);check(m.screen==1,"Locked era cannot navigate");}
  click(15);check(m.screen==2&&m.selectedCampaign==4,"Training selection destination");
  for(int id=21;id<=28;id++)check(enabled(id),"Training levels remain available without completion bits");
- check(m.widget(21).normalFrame==4,"Original uncompleted level artwork");click(21);check(m.selectedLevel==0&&m.screen==2&&m.trainingRequested&&m.notice.empty(),"Training 1 selection requests embedded gameplay");
+ check(m.widget(21).normalFrame==4,"Original uncompleted level artwork");click(21);check(m.selectedLevel==0&&m.screen==2&&m.requestedLevel==24&&m.notice.empty(),"Training 1 selection requests embedded gameplay");
  click(29);check(m.screen==1,"Training return");click(10);check(m.screen==24&&m.selectedCampaign==5,"Time Trial selection destination");
  for(int id=315;id<=322;id++)check(enabled(id),"Time Trial levels remain available");
  click(312);click(11);check(m.screen==3&&m.selectedCampaign==0,"Stoneage destination");check(enabled(41)&&!enabled(42),"Initial era level progression locks");
  int selected=m.selectedLevel;click(42);check(m.screen==3&&m.selectedLevel==selected,"Locked level cannot select");
- click(41);check(m.selectedLevel==0&&!m.notice.empty(),"Initial era level selection");click(47);check(m.screen==1,"Era return");
+ click(41);check(m.selectedLevel==0&&m.requestedLevel==0&&m.notice.empty(),"Stone Age 1 selection requests its source simulation");click(47);check(m.screen==1,"Era return");
  click(16);check(m.screen==1&&!m.notice.empty(),"Load placeholder stays on campaign");click(17);check(m.screen==1&&!m.notice.empty(),"Save placeholder stays on campaign");
  m.progress[0]=1;m.loadScreen(1);check(enabled(12)&&!enabled(13)&&!enabled(14),"Progress unlocks only next era");click(12);check(m.screen==4,"Unlocked medieval destination");click(57);
  m.progress[1]=1;m.loadScreen(1);check(enabled(13)&&!enabled(14),"Progress unlocks modern");click(13);check(m.screen==5,"Modern destination");click(67);
