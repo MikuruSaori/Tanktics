@@ -6,6 +6,8 @@ Request manual testing when user observations or original-game comparisons would
 
 Own milestone selection and execution: after completing a milestone, evaluate remaining dependencies, choose and implement the highest-value reusable step toward the faithful full game, verify it, update the handoff and preserve reviewed source-only commits privately. Avoid requiring narrowly prescribed assignments. Stop at a coherent checkpoint when manual acceptance, original-game comparison, a substantial scope decision or an unresolved blocker needs user input; otherwise identify the next priority and its reason. Do not merge unaccepted work, promote releases or make major gameplay-design decisions without approval.
 
+Treat token consumption as a development cost alongside accuracy and progress. Prefer retained evidence, compact tool output and targeted tests. Repeat a check only when changed code/data, a failure or new evidence could materially alter its result; avoid duplicate tasks and broad output that does not proportionally advance the port.
+
 Read `docs/PROGRESS.md` at the start of project work. It is the central current-status and handoff record; older reports retain historical context.
 
 When the user asks about project progress, point them to `docs/PROGRESS.md`. They verified reading it locally in File Explorer/Notepad. Prefer the local path; if needed, explain how to open the repository's `docs` folder in File Explorer and open `PROGRESS.md` with Notepad, since the GitHub link did not work for them.
