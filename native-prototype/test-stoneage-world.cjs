@@ -27,10 +27,23 @@ assert.deepEqual(pack.source.entities[0].position,[327680,53384,7929856]);
 assert.deepEqual(pack.source.entities.find(e=>e.role===4).position,[106*65536,655616,106*65536]);
 const factory=pack.source.entities.find(e=>e.role===5);assert.equal(factory.owner,0);assert.equal(factory.productionCount,59);assert.equal(factory.position[0],110*65536);assert.equal(factory.position[2],112*65536);
 assert.equal(pack.source.entities.filter(e=>e.role===6).length,4);
-assert.equal(pack.report.water.supported,7);assert.equal(pack.report.water.omitted.length,9);
-assert.deepEqual([...new Set(pack.report.water.omitted.map(r=>r.type))],[3,4,5]);
-assert(pack.entities.filter(e=>e.role===3&&e.kind===3&&e.owner===1).every(e=>e.mesh===-1));
-assert.equal(pack.source.unresolved.reduce((n,g)=>n+g.count,0),61);
+assert.deepEqual(pack.source.players,[{owner:0,era:0,control:0,color:0,team:0},{owner:1,era:1,control:2,color:1,team:1}]);
+assert.equal(pack.report.water.supported,11);assert.equal(pack.report.water.omitted.length,5);
+assert.deepEqual([...new Set(pack.report.water.omitted.map(r=>r.type))],[3,5]);
+assert.deepEqual(pack.report.water.layers,[{type:1,resource:'10:1',regions:7,polygons:718},{type:4,resource:'10:4',regions:4,polygons:97}]);
+assert.equal(require('../decode_graphics.cjs').sha(pack.layers[1].bytes.subarray(-16384)),'3073e4262009e2af608657e66c5e98d65579f92edaee956dfa486dab0cb0f4c2');
+const enemyRadars=pack.entities.filter(e=>e.role===3&&e.kind===3&&e.owner===1);
+assert.equal(enemyRadars.length,8);assert(enemyRadars.every(e=>e.modelId===199&&e.mesh>=0&&pack.entities[e.parent].owner===1));
+const crates=pack.entities.filter(e=>e.role===10),sheep=pack.entities.filter(e=>e.role===9&&e.subtype===4),rocks=pack.entities.filter(e=>e.role===9&&e.subtype===0),switches=pack.entities.filter(e=>e.role===11);
+assert.equal(crates.length,11);assert(crates.every(e=>e.modelId===691&&e.kind===28&&e.parent===-1&&e.owner===-1));
+assert.deepEqual(rocks[0].position,[74*65536,130712,65536]);
+assert.equal(sheep.length,15);assert(sheep.every(e=>e.modelId===593&&e.parent===-1&&e.owner===-1));assert.equal(sheep.filter(e=>e.state===4).length,3);
+assert.equal(rocks.length,14);assert(rocks.every(e=>e.modelId===575&&e.kind===9));
+assert.equal(switches.length,11);assert(switches.every(e=>e.modelId===70&&e.mesh===-1&&e.sprite===0&&e.state===0));
+assert.deepEqual(switches[0].position,[9*65536,25224,121*65536]);assert.equal(switches.filter(e=>e.timer===25).length,6);assert.equal(switches.filter(e=>e.timer===40).length,5);
+assert.equal(pack.source.unresolved.reduce((n,g)=>n+g.count,0),10);
+const baseline=path.join(__dirname,'world-research/stoneage-placements-baseline.json');
+if(fs.existsSync(baseline)){const old=JSON.parse(fs.readFileSync(baseline));for(const e of old.entities){if(e.role===3&&e.kind===3&&e.owner===1)continue;const same=pack.entities.find(n=>n.role===e.role&&n.offset===e.offset&&n.modelId===e.modelId&&n.parent===e.parent);assert(same,'Lost verified source entity');for(const k of ['position','angles','owner','flags','state'])assert.deepEqual(same[k],e[k],'Changed verified '+k);}}
 assert.throws(()=>definition('../training1'));
 assert.throws(()=>prepareLevel({level:'L:1',write:false,quiet:true}));
 
@@ -38,7 +51,20 @@ const training=prepare({write:false,quiet:true});
 assert.equal(training.report.level,'L:24');
 assert.equal(training.report.imageSha256,'1dd481c6f4f291e0288144bef96ff13f62f85a4a9dcebef5e85cf0b331156630');
 assert(training.waterAsset);
+assert(training.waterAsset.bytes.equals(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-water.bin'))),'Accepted Training water cache must remain byte-identical');
 const original=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));
-assert.equal(decodeLevel(original,'L:24').entities.length,8);
+assert.equal(decodeLevel(original,'L:24').entities.length,17);
 assert(preparePartMeshes({write:false,quiet:true}).bytes.equals(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-part-meshes.bin'))),'Accepted Training mesh cache must remain byte-identical');
+const {vertices,renderWater}=require('./world-water.cjs');
+const green=pack.layers[1],waveOffset=32+green.focus.length*8+green.polygons.length*16,texture=green.bytes.subarray(-16384),profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>green.bytes.readFloatLE(waveOffset+i*32+j*4)));
+for(let tick=0;tick<168;tick++)for(let x=0;x<2;x++)for(let y=0;y<2;y++){
+ const vs=vertices({x,y,height:4,shape:5,pins:0},127,profiles,tick,4),us=vs.map(v=>v.u),ys=vs.map(v=>v.v);
+ for(let v=Math.min(...ys);v<=Math.max(...ys);v++)for(let u=Math.min(...us);u<=Math.max(...us);u++)assert.notEqual(texture[(v&63)*256+(u&255)],0,'Green water sampled an unused atlas texel');
+}
+if(process.argv.includes('--review-capture')){
+ const focus=green.focus[0],camera=[Math.max(0,Math.min(stone.report.width-640,focus[0]-320)),Math.max(0,Math.min(stone.report.height-480,focus[1]-240))],ref=renderWater({pixels:stone.pixels,width:stone.report.width,camera,polygons:green.polygons,dimension:127,profiles,texture,tick:0,type:4});
+ const bmp=fs.readFileSync(path.join(__dirname,'screenshots/stoneage-content-goo.bmp')),start=bmp.readUInt32LE(10),w=bmp.readInt32LE(18),h=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(w*bpp/32)*4;assert(w===640&&Math.abs(h)===480&&[24,32].includes(bpp));let compared=0;
+ for(let y=52;y<480;y++)for(let x=0;x<640;x++){const i=y*640+x;if(!ref.changed[i])continue;const q=start+(h>0?479-y:y)*stride+x*bpp/8;for(let c=0;c<3;c++)assert.equal(bmp[q+2-c],stone.palette[ref.view[i]*3+c],`Native green-water pixel ${x},${y}`);compared++;}
+ assert(compared>1000,'Insufficient native green-water coverage');console.log(compared+' native green-water pixels match the original-texture reference');
+}
 console.log('Stone Age world/entity grouping, ownership, scenery/water and Training compatibility passed');

@@ -30,8 +30,19 @@ function decodeLevel(data,level,inventory=inspect(data)){
  // 0x430990 branches to single class17 or compound classes31/32/33.
  // Their receiver identity is inferred from the mission/layout, not proven here.
  for(const r of records('0x437480')){const v=Buffer.from(r.bytes,'hex');add(r,6,{...transform(v,0,12),owner:-1,kind:v[24],subtype:v[26],state:v[25]});}
- const represented=new Set(['0x436ab0','0x436c10','0x436e00','0x436eb0','0x436cc0','0x436d80','0x436dc0','0x437480','0x437440']);
+ // 0x42ff50 -> 0x488d40/0x488f80: resource family0; subtype0 boulders, 4 sheep.
+ // Family1 is unsupported by the recovered shipped loader; do not substitute.
+ const undecodedResources=[];
+ for(const r of records('0x436b60')){const v=Buffer.from(r.bytes,'hex');if(v[28]!==0){undecodedResources.push(r);continue;}add(r,9,{...transform(v,4,16),flags:v.readUInt32LE(0),state:v.readUInt16LE(30),kind:9,subtype:v[29],owner:-1,identity:v[29]===0?'boulder':v[29]===4?'sheep':'resource'});}
+ // 0x430670 -> 0x488e70 -> 0x480930, class28 wooden crates (model691).
+ for(const r of records('0x4370d0')){const v=Buffer.from(r.bytes,'hex');add(r,10,{...transform(v,4,16),flags:v.readUInt32LE(0),kind:28,subtype:v[28],owner:-1,identity:'crate'});}
+ // 0x4304f0 creates switches OFF, then copies flags and the serialized timer.
+ for(const r of records('0x4372e0')){const v=Buffer.from(r.bytes,'hex');add(r,11,{...transform(v,4,16),flags:v.readUInt32LE(0),kind:25,subtype:v[29],state:0,era:v[28],timer:v.readUInt16LE(32),owner:-1});}
+ const represented=new Set(['0x436ab0','0x436b60','0x436c10','0x436e00','0x436eb0','0x436cc0','0x436d80','0x436dc0','0x437480','0x437440','0x4370d0','0x4372e0']);
  const unresolved=groups.filter(g=>g.count&&!represented.has(g.reader)).map(g=>({reader:g.reader,count:g.count,stride:g.stride,records:g.records}));
- return {def,terrain,water,scene,entities,unresolved,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
+ if(undecodedResources.length)unresolved.push({reader:'0x436b60',count:undecodedResources.length,stride:32,records:undecodedResources});
+ // Version14 0x4344b0 passes bytes36..39 to 0x4a0040, which stores era at+5.
+ const players=Array.from({length:b[13]},(_,i)=>{const p=15+i*44;return {owner:i,era:b[p+36],control:b[p+37],color:b[p+38],team:b[p+39]};});
+ return {def,terrain,water,scene,entities,unresolved,players,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
 }
 module.exports={definition,decodeLevel};

@@ -3,7 +3,7 @@
 // and cannot award progress or issue simulation commands to unverified entities.
 struct LevelDefinition {int index,dimension;std::string name;};
 LevelDefinition levelDefinition(const std::string& selector){
- if(selector=="L:0")return {0,127,"stoneage1"};
+ if(selector=="L:0")return {0,127,"stoneage1-content"};
  if(selector=="L:24")return {24,63,"training1"};
  throw std::runtime_error("Unsupported original level selector");
 }
@@ -14,29 +14,36 @@ std::vector<uint8_t> levelBytes(const std::string& name,const std::string& suffi
 }
 struct LevelEntity {
  int role,parent,owner,model,mesh;std::array<int32_t,3> source;int mode;std::array<int,3> angles;
- uint32_t flags;int state,kind,subtype,offset,members,production;
+ uint32_t flags;int state,kind,subtype,offset,members,production,sprite;
 };
 struct LevelData {int index=0,dimension=0,meshCount=0,sceneryCount=0,supportedWater=0,omittedWater=0;std::vector<LevelEntity> entities;std::vector<std::array<int,3>> unresolved;};
 LevelData decodeLevelData(const std::vector<uint8_t>& b,const LevelDefinition& def){
- if(b.size()<40||std::memcmp(b.data(),"TNLD",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid original level header");
+ if(b.size()<40||std::memcmp(b.data(),"TNLD",4)||le32(b.data()+4)!=2)throw std::runtime_error("Invalid original level header");
  const uint32_t count=le32(b.data()+16),meshes=le32(b.data()+20),unknown=le32(b.data()+24);
  if(le32(b.data()+8)!=uint32_t(def.index)||le32(b.data()+12)!=uint32_t(def.dimension)||count>2048||!meshes||meshes>980||unknown>19||le32(b.data()+28)>512||le32(b.data()+32)>255||le32(b.data()+36)>255||b.size()!=40+size_t(count)*80+size_t(unknown)*12)throw std::runtime_error("Level identity/count mismatch");
  LevelData d;d.index=def.index;d.dimension=def.dimension;d.meshCount=int(meshes);d.sceneryCount=int(le32(b.data()+28));d.supportedWater=int(le32(b.data()+32));d.omittedWater=int(le32(b.data()+36));size_t p=40;
  for(uint32_t i=0;i<count;i++,p+=80){int32_t v[20];for(int j=0;j<20;j++)v[j]=int32_t(le32(b.data()+p+j*4));
-  if(v[0]<1||v[0]>8||v[1]<-1||v[1]>=int(i)||v[2]<-2||v[2]>5||v[3]<-1||v[3]>=980||v[4]<-1||v[4]>=int(meshes)||v[8]<0||v[8]>6||v[16]<0||v[17]<0||v[17]>10||v[18]<0||v[18]>128||v[19])throw std::runtime_error("Invalid level entity");
+  if(v[0]<1||v[0]>11||v[1]<-1||v[1]>=int(i)||v[2]<-2||v[2]>5||v[3]<-1||v[3]>=980||v[4]<-1||v[4]>=int(meshes)||v[8]<0||v[8]>6||v[16]<0||v[17]<0||v[17]>10||v[18]<0||v[18]>128||v[19]<-1||v[19]>=215)throw std::runtime_error("Invalid level entity");
   if((v[0]==3&&(v[1]<0||d.entities[v[1]].role!=2))||(v[0]==7&&v[1]<0))throw std::runtime_error("Invalid level entity parent");
-  if((v[3]<0)!=(v[4]<0))throw std::runtime_error("Invalid entity model/mesh binding");
-  d.entities.push_back({v[0],v[1],v[2],v[3],v[4],{v[5],v[6],v[7]},v[8],{v[9],v[10],v[11]},uint32_t(v[12]),v[13],v[14],v[15],v[16],v[17],v[18]});
+  if((v[3]<0)!=(v[4]<0&&v[19]<0)||(v[19]>=0&&(v[0]!=11||v[4]>=0)))throw std::runtime_error("Invalid entity artwork binding");
+  d.entities.push_back({v[0],v[1],v[2],v[3],v[4],{v[5],v[6],v[7]},v[8],{v[9],v[10],v[11]},uint32_t(v[12]),v[13],v[14],v[15],v[16],v[17],v[18],v[19]});
  }
  for(uint32_t i=0;i<unknown;i++,p+=12){int reader=int(le32(b.data()+p)),n=int(le32(b.data()+p+4)),stride=int(le32(b.data()+p+8));if(reader<0x400000||reader>0x500000||n<=0||n>65535||stride<1||stride>552)throw std::runtime_error("Invalid unresolved entity group");d.unresolved.push_back({reader,n,stride});}
  for(size_t i=0;i<d.entities.size();i++)if(d.entities[i].role==2){int n=0;for(const auto& e:d.entities)if(e.role==3&&e.parent==int(i))++n;if(n!=d.entities[i].members)throw std::runtime_error("Incomplete tank member stream");}
  return d;
 }
+std::vector<Water> decodeWaterLayers(const std::vector<uint8_t>& b,const World& world){
+ if(b.size()<12||std::memcmp(b.data(),"TNWL",4)||le32(b.data()+4)!=1||le32(b.data()+8)<1||le32(b.data()+8)>2)throw std::runtime_error("Invalid water layer header");
+ std::vector<Water> layers;size_t p=12;for(uint32_t i=0;i<le32(b.data()+8);i++){if(b.size()-p<8)throw std::runtime_error("Truncated water layer");const uint32_t type=le32(b.data()+p),length=le32(b.data()+p+4);p+=8;if(length>b.size()-p)throw std::runtime_error("Invalid water layer length");Water w=decodeWater(std::vector<uint8_t>(b.begin()+p,b.begin()+p+length),world.w,world.h);if(uint32_t(w.type)!=type||std::any_of(layers.begin(),layers.end(),[&](const Water& a){return a.type==w.type;}))throw std::runtime_error("Water layer material mismatch");layers.push_back(std::move(w));p+=length;}
+ if(p!=b.size())throw std::runtime_error("Trailing water layer bytes");return layers;
+}
 struct LoadedLevel {
- LevelDefinition def;World world;Water water;Scenery scene;LevelData data;PartMeshes meshes;
+ LevelDefinition def;World world;std::vector<Water> waters;Scenery scene;LevelData data;PartMeshes meshes;
  std::vector<int> entityAt;std::vector<SceneryInstance> poses;std::vector<int> focusable;
- explicit LoadedLevel(const std::string& selector):def(levelDefinition(selector)),world(load(def.name)),water(decodeWater(levelBytes(def.name,"-water.bin"),world.w,world.h)),scene(loadScenery(world,def.name)),data(decodeLevelData(levelBytes(def.name,"-level.bin"),def)),meshes(decodePartMeshes(levelBytes(def.name,"-meshes.bin"),data.meshCount)){
-  if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||water.focus.size()!=size_t(data.supportedWater)||water.dimension!=def.dimension)throw std::runtime_error("Mixed level assets");
+ explicit LoadedLevel(const std::string& selector):def(levelDefinition(selector)),world(load(def.name)),waters(decodeWaterLayers(levelBytes(def.name,"-water-layers.bin"),world)),scene(loadScenery(world,def.name)),data(decodeLevelData(levelBytes(def.name,"-level.bin"),def)),meshes(decodePartMeshes(levelBytes(def.name,"-meshes.bin"),data.meshCount)){
+  size_t waterRegions=0;for(const auto& w:waters){if(w.dimension!=def.dimension)throw std::runtime_error("Mixed water dimensions");waterRegions+=w.focus.size();}
+  if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||waterRegions!=size_t(data.supportedWater))throw std::runtime_error("Mixed level assets");
+  const Scenery sprites=decodeScenery(levelBytes(def.name,"-sprites.bin"),world.w,world.h);
   std::vector<std::pair<double,std::pair<SceneryInstance,int>>> order;
   for(const auto& o:scene.instances)order.push_back({double(o.y+scene.sprites[o.sprite].height/2),{o,-1}});
   // Restore the same original view-Z used by scenery preparation from its
@@ -44,14 +51,15 @@ struct LoadedLevel {
   const auto depths=levelBytes(def.name,"-scenery-depths.bin");if(depths.size()!=scene.instances.size()*8)throw std::runtime_error("Invalid level scenery depths");
   for(size_t i=0;i<order.size();i++){double z;std::memcpy(&z,depths.data()+i*8,8);if(!std::isfinite(z))throw std::runtime_error("Invalid scenery depth");order[i].first=z;}
   std::vector<double> top(data.entities.size(),0);std::vector<bool> first(data.entities.size(),true);poses.resize(data.entities.size(),{0,0,-1});
-  for(size_t i=0;i<data.entities.size();i++){const auto& e=data.entities[i];if(e.mesh<0)continue;if(meshes.parts[e.mesh].model!=e.model)throw std::runtime_error("Level model identity mismatch");
+  for(size_t i=0;i<data.entities.size();i++){const auto& e=data.entities[i];if(e.mesh<0&&e.sprite<0)continue;if(e.mesh>=0&&meshes.parts[e.mesh].model!=e.model)throw std::runtime_error("Level model identity mismatch");
    if(e.mode!=0&&e.mode!=2)throw std::runtime_error("Unrecovered entity rotation mode");std::array<double,3> pos{e.source[0]/65536.0,e.source[1]/65536.0,e.source[2]/65536.0};auto a=e.angles;int target=int(i);
    if(e.parent>=0){const auto& root=data.entities[e.parent];target=e.parent;double localY=pos[1];
     if(e.role==3){double lo=1e9,hi=-1e9;for(const auto& v:meshes.parts[e.mesh].vertices){lo=std::min(lo,v.y);hi=std::max(hi,v.y);}localY=first[e.parent]?0:top[e.parent]-lo;top[e.parent]=localY+hi;first[e.parent]=false;pos={0,localY,0};}
     const auto r=transformPartVector(pos[0],pos[1],pos[2],root.angles[0],root.angles[1],root.angles[2]);for(int axis=0;axis<3;axis++)pos[axis]=root.source[axis]/65536.0+r[axis];a=root.angles;
    }
-   auto im=rasterPartMesh(meshes,e.mesh,a[0],a[1],a[2],{1,1,1},false,512);const int sprite=int(scene.sprites.size());scene.sprites.push_back(std::move(im.sprite));
-   const int x=int(std::floor((pos[0]-pos[2])*24+(def.dimension-1)*24+48))+im.x,y=int(std::floor((pos[0]+pos[2])*12+234-pos[1]*(6*7.9289566e-05*65536)))+im.y;
+   PartMeshImage im;if(e.sprite>=0){if(size_t(e.sprite)>=sprites.sprites.size())throw std::runtime_error("Invalid level sprite reference");im.sprite=sprites.sprites[e.sprite];im.x=-im.sprite.width/2;im.y=-(im.sprite.height+1)/2;}else im=rasterPartMesh(meshes,e.mesh,a[0],a[1],a[2],{1,1,1},false,512);const int sprite=int(scene.sprites.size());scene.sprites.push_back(std::move(im.sprite));
+   const double cx=(pos[0]-pos[2])*24+(def.dimension-1)*24+48,cy=(pos[0]+pos[2])*12+234-pos[1]*(6*7.9289566e-05*65536);
+   const int x=int(e.sprite>=0?std::trunc(cx):std::floor(cx))+im.x,y=int(e.sprite>=0?std::trunc(cy):std::floor(cy))+im.y;
    poses[i]={x,y,sprite};order.push_back({(pos[0]+pos[2])*156+pos[1]*128,{{x,y,sprite},target}});
    if(std::find(focusable.begin(),focusable.end(),target)==focusable.end())focusable.push_back(target);
   }
@@ -68,7 +76,10 @@ void levelLoadingTests(const LoadedLevel& l){
  check(loose==20&&tanks==10&&members==52&&carriers==1&&factories==1&&receivers==4,"Original record grouping");
  check(l.data.entities[0].source==std::array<int32_t,3>{327680,53384,7929856},"Original loose-part position");
  check(l.data.entities[16].owner==0&&l.data.entities[16].model==60,"Original player-zero radar");
- check(l.data.supportedWater==7&&l.data.omittedWater==9&&l.water.polygons.size()==718,"Supported/omitted water separation");
+ check(l.data.supportedWater==11&&l.data.omittedWater==5&&l.waters.size()==2&&l.waters[0].type==1&&l.waters[0].polygons.size()==718&&l.waters[1].type==4&&l.waters[1].polygons.size()==97,"Supported/omitted water separation");
+ int crates=0,sheep=0,rocks=0,buttons=0,enemyRadars=0;for(size_t i=0;i<l.data.entities.size();i++){const auto& e=l.data.entities[i];if(e.role==9){if(e.subtype==0){++rocks;check(e.model==575&&l.poses[i].sprite>=0,"Boulder constructor mesh");}if(e.subtype==4){++sheep;check(e.model==593&&l.poses[i].sprite>=0,"Sheep constructor mesh");}}if(e.role==10){++crates;check(e.model==691&&l.poses[i].sprite>=0,"Crate mesh");}if(e.role==11){++buttons;check(e.model==70&&e.sprite==0&&e.state==0&&l.poses[i].sprite>=0,"Original OFF switch sprite");}if(e.role==3&&e.kind==3&&e.owner==1){++enemyRadars;check(e.model==199&&e.parent>=0&&l.data.entities[e.parent].owner==1&&l.poses[i].sprite>=0,"Enemy era radar attached to original assembly");}}
+ check(crates==11&&sheep==15&&rocks==14&&buttons==11&&enemyRadars==8,"Complete missing-object source counts");
+ const auto waterBytes=levelBytes(l.def.name,"-water-layers.bin");for(int mode=0;mode<3;mode++){auto b=waterBytes;if(mode==0)b.pop_back();if(mode==1)b[12]=4;if(mode==2)b[8]=3;bool rejected=false;try{decodeWaterLayers(b,l.world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject corrupted/mixed material layers");}
  bool picked=false;for(size_t i=0;i<l.poses.size()&&!picked;i++){const auto& o=l.poses[i];if(l.data.entities[i].role!=1||o.sprite<0)continue;const auto& s=l.scene.sprites[o.sprite];for(int y=0;y<s.height&&!picked;y++)for(int x=0;x<s.width&&!picked;x++)picked=l.pick(o.x+x,o.y+y)==int(i);}check(picked,"Covered-pixel development selection");
  const auto def=levelDefinition("L:0");const auto valid=levelBytes(def.name,"-level.bin");for(int mode=0;mode<4;mode++){auto b=valid;if(mode==0)b[8]=24;if(mode==1)b.pop_back();if(mode==2)b[40+4]=0;if(mode==3)b[40+16]=255;bool rejected=false;try{decodeLevelData(b,def);}catch(const std::exception&){rejected=true;}check(rejected,"Reject mixed/truncated/malformed level data");}
  bool rejected=false;try{levelDefinition("../training1");}catch(const std::exception&){rejected=true;}check(rejected,"Reject arbitrary level paths");
@@ -76,16 +87,23 @@ void levelLoadingTests(const LoadedLevel& l){
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);if(test)levelLoadingTests(level);Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);if(test)levelLoadingTests(level);Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
   auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
-  while(running){SDL_Event e;while(SDL_PollEvent(&e)){SDL_ConvertEventToRenderCoordinates(host.renderer,&e);if(e.type==SDL_EVENT_QUIT){host.quitRequested=true;running=false;}if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_ESCAPE){escaped=true;running=false;}if(e.key.key==SDLK_HOME){camera.reset(level.world);reset=true;}if(e.key.key==SDLK_TAB&&!level.focusable.empty()){selected=level.focusable[size_t(next++%int(level.focusable.size()))];level.focus(camera,selected);}if(e.key.key==SDLK_B||e.key.key==SDLK_R){for(int id:level.focusable)if(level.data.entities[id].role==(e.key.key==SDLK_B?5:6)){selected=id;level.focus(camera,id);break;}}}if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.button==SDL_BUTTON_LEFT)selected=level.pick(int(camera.x+e.button.x),int(camera.y+e.button.y));}
+  auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};
+  auto capturePreview=[&](const char* name){auto* surface=SDL_RenderReadPixels(host.renderer,nullptr);if(!surface)throw std::runtime_error(SDL_GetError());const bool saved=SDL_SaveBMP(surface,(std::string(SDL_GetBasePath())+"../screenshots/stoneage-content-"+name+".bmp").c_str());SDL_DestroySurface(surface);if(!saved)throw std::runtime_error(SDL_GetError());};
+  while(running){SDL_Event e;while(SDL_PollEvent(&e)){SDL_ConvertEventToRenderCoordinates(host.renderer,&e);if(e.type==SDL_EVENT_QUIT){host.quitRequested=true;running=false;}if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key>=SDLK_F1&&e.key.key<=SDLK_F5)inspectCategory(int(e.key.key-SDLK_F1));if(e.key.key==SDLK_F6){for(const auto& w:level.waters)if(w.type==4){waterFocus(level.world,w,camera,gooRegion++%int(w.focus.size()));selected=-1;break;}}if(e.key.key==SDLK_ESCAPE){escaped=true;running=false;}if(e.key.key==SDLK_HOME){camera.reset(level.world);reset=true;}if(e.key.key==SDLK_TAB&&!level.focusable.empty()){selected=level.focusable[size_t(next++%int(level.focusable.size()))];level.focus(camera,selected);}if(e.key.key==SDLK_B||e.key.key==SDLK_R){for(int id:level.focusable)if(level.data.entities[id].role==(e.key.key==SDLK_B?5:6)){selected=id;level.focus(camera,id);break;}}}if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.button==SDL_BUTTON_LEFT)selected=level.pick(int(camera.x+e.button.x),int(camera.y+e.button.y));}
    const Uint64 now=SDL_GetTicks();const double step=std::min(0.05,(now-last)/1000.0)*500;last=now;const bool* keys=SDL_GetKeyboardState(nullptr);camera.move(level.world,step*(int(keys[SDL_SCANCODE_RIGHT]||keys[SDL_SCANCODE_D])-int(keys[SDL_SCANCODE_LEFT]||keys[SDL_SCANCODE_A])),step*(int(keys[SDL_SCANCODE_DOWN]||keys[SDL_SCANCODE_S])-int(keys[SDL_SCANCODE_UP]||keys[SDL_SCANCODE_W])));
-   void* pixels=nullptr;int pitch=0;if(!SDL_LockTexture(texture,nullptr,&pixels,&pitch))throw std::runtime_error(SDL_GetError());frame(level.world,camera,pixels,pitch);waterFrame(level.water,level.world.palette,int(camera.x),int(camera.y),int((now-start)/33),pixels,pitch);sceneryFrame(level.scene,level.world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
-   SDL_SetRenderDrawColor(host.renderer,0,0,0,255);SDL_RenderClear(host.renderer);SDL_RenderTexture(host.renderer,texture,nullptr,nullptr);SDL_FRect strip{0,0,640,52};SDL_RenderFillRect(host.renderer,&strip);SDL_SetRenderDrawColor(host.renderer,255,235,80,255);SDL_RenderDebugText(host.renderer,8,4,"ORIGINAL LEVEL WORLD PREVIEW - simulation not enabled");SDL_RenderDebugText(host.renderer,8,18,"Arrows/WASD pan | Home setup | Tab entity | B base | R structure");SDL_RenderDebugText(host.renderer,8,32,"Esc menu | Type 1 water only; unresolved entities omitted");
+   void* pixels=nullptr;int pitch=0;if(!SDL_LockTexture(texture,nullptr,&pixels,&pitch))throw std::runtime_error(SDL_GetError());frame(level.world,camera,pixels,pitch);for(const auto& w:level.waters)waterFrame(w,level.world.palette,int(camera.x),int(camera.y),test?0:int((now-start)/33),pixels,pitch);sceneryFrame(level.scene,level.world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
+   SDL_SetRenderDrawColor(host.renderer,0,0,0,255);SDL_RenderClear(host.renderer);SDL_RenderTexture(host.renderer,texture,nullptr,nullptr);SDL_FRect strip{0,0,640,52};SDL_RenderFillRect(host.renderer,&strip);SDL_SetRenderDrawColor(host.renderer,255,235,80,255);SDL_RenderDebugText(host.renderer,8,4,"ORIGINAL LEVEL WORLD PREVIEW - simulation not enabled");SDL_RenderDebugText(host.renderer,8,18,"Arrows/WASD pan | Home setup | Tab entity | B base | Esc menu");SDL_RenderDebugText(host.renderer,8,32,"F1 crates F2 sheep F3 enemy F4 switches F5 rocks F6 green liquid");
    if(selected>=0){const auto& r=level.data.entities[selected];char label[160];std::snprintf(label,sizeof(label),"Record %d class %d owner %d  source (%.3f, %.3f, %.3f)",selected,r.role,r.owner,r.source[0]/65536.0,r.source[1]/65536.0,r.source[2]/65536.0);SDL_RenderDebugText(host.renderer,8,464,label);for(size_t i=0;i<level.entityAt.size();i++)if(level.entityAt[i]==selected){const auto& o=level.scene.instances[i];const auto& s=level.scene.sprites[o.sprite];SDL_FRect box{float(o.x-camera.x),float(o.y-camera.y),float(s.width),float(s.height)};SDL_RenderRect(host.renderer,&box);}}
-   if(test){++frames;if(frames==1)key(SDLK_TAB);if(frames==2){if(selected!=0)throw std::runtime_error("Preview Tab event failed");const auto& o=level.poses[0];const auto& s=level.scene.sprites[o.sprite];bool sent=false;for(int y=0;y<s.height&&!sent;y++)for(int x=0;x<s.width&&!sent;x++)if(level.pick(o.x+x,o.y+y)==0){SDL_Event click{};click.type=SDL_EVENT_MOUSE_BUTTON_DOWN;click.button.windowID=SDL_GetWindowID(host.window);click.button.button=SDL_BUTTON_LEFT;click.button.x=float(o.x+x-int(camera.x));click.button.y=float(o.y+y-int(camera.y));if(!SDL_PushEvent(&click))throw std::runtime_error(SDL_GetError());sent=true;}if(!sent)throw std::runtime_error("Missing visible inspection pixel");selected=-1;}if(frames==3){if(selected!=0)throw std::runtime_error("Preview click event failed");key(SDLK_B);}if(frames==4){if(selected<0||level.data.entities[selected].role!=5)throw std::runtime_error("Preview base focus failed");auto* surface=SDL_RenderReadPixels(host.renderer,nullptr);if(!surface)throw std::runtime_error(SDL_GetError());const bool saved=SDL_SaveBMP(surface,(std::string(SDL_GetBasePath())+"../screenshots/stoneage1-base.bmp").c_str());SDL_DestroySurface(surface);if(!saved)throw std::runtime_error(SDL_GetError());key(SDLK_HOME);key(SDLK_ESCAPE);}if(frames>6)throw std::runtime_error("Preview exit event failed");}
+   if(test){++frames;if(frames==1)key(SDLK_TAB);
+    if(frames==2){if(selected!=0)throw std::runtime_error("Preview Tab event failed");const auto& o=level.poses[0];const auto& s=level.scene.sprites[o.sprite];bool sent=false;for(int y=0;y<s.height&&!sent;y++)for(int x=0;x<s.width&&!sent;x++)if(level.pick(o.x+x,o.y+y)==0){SDL_Event click{};click.type=SDL_EVENT_MOUSE_BUTTON_DOWN;click.button.windowID=SDL_GetWindowID(host.window);click.button.button=SDL_BUTTON_LEFT;click.button.x=float(o.x+x-int(camera.x));click.button.y=float(o.y+y-int(camera.y));if(!SDL_PushEvent(&click))throw std::runtime_error(SDL_GetError());sent=true;}if(!sent)throw std::runtime_error("Missing visible inspection pixel");selected=-1;}
+    if(frames==3){if(selected!=0)throw std::runtime_error("Preview click event failed");key(SDLK_B);}
+    if(frames==4){if(selected<0||level.data.entities[selected].role!=5)throw std::runtime_error("Preview base focus failed");capturePreview("base");key(SDLK_F1);}
+    if(frames>=5&&frames<=10){const char* names[]={"crates","sheep","enemy","switches","boulders","goo"};if(frames<10){const int roles[]={10,9,2,11,9};if(selected<0||level.data.entities[selected].role!=roles[frames-5])throw std::runtime_error("World content category focus failed");}else if(selected!=-1||gooRegion!=1)throw std::runtime_error("Green liquid focus failed");capturePreview(names[frames-5]);if(frames<10)key(SDL_Keycode(SDLK_F1+frames-4));else{key(SDLK_HOME);key(SDLK_ESCAPE);}}
+    if(frames>12)throw std::runtime_error("Preview exit event failed");}
    if(!SDL_RenderPresent(host.renderer))throw std::runtime_error(SDL_GetError());if(!test&&host.verifyOpening&&++frames==2)key(SDLK_ESCAPE);SDL_Delay(8);
-  }if(test){if(!escaped||!reset||camera.x!=level.world.startX||camera.y!=level.world.startY)throw std::runtime_error("Preview Home/Escape event failed");std::cout<<"5 native preview input checks passed\n";}SDL_DestroyTexture(texture);return 0;
+  }if(test){if(!escaped||!reset||camera.x!=level.world.startX||camera.y!=level.world.startY)throw std::runtime_error("Preview Home/Escape event failed");std::cout<<"11 native preview input checks passed\n";}SDL_DestroyTexture(texture);return 0;
  }catch(const std::exception& e){host.error=e.what();std::cerr<<e.what()<<'\n';SDL_DestroyTexture(texture);return 1;}
 }

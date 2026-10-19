@@ -9,13 +9,15 @@ Push-Location -LiteralPath $PSScriptRoot
 try {
  node .\prepare-level.cjs L:0
  if($LASTEXITCODE -ne 0){throw 'Original level preparation failed'}
- foreach($asset in @('stoneage1.bin','stoneage1-water.bin','stoneage1-scenery.bin','stoneage1-scenery-depths.bin','stoneage1-level.bin','stoneage1-meshes.bin')){
-  Copy-Item -LiteralPath (Join-Path 'world-assets' $asset) -Destination (Join-Path 'bin/world-assets' $asset)
+ foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin')){
+  Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
- & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-review.exe'
+ & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-content-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
- & .\bin\tanktics-stoneage-review.exe --level-loading-test | Out-Host
+ & .\bin\tanktics-stoneage-content-review.exe --level-loading-test | Out-Host
  if($LASTEXITCODE -ne 0){throw 'Original level runtime checks failed'}
- Get-FileHash -LiteralPath .\bin\tanktics-stoneage-review.exe -Algorithm SHA256
+ node .\test-stoneage-world.cjs --review-capture
+ if($LASTEXITCODE -ne 0){throw 'World content/source and native water readback checks failed'}
+ Get-FileHash -LiteralPath .\bin\tanktics-stoneage-content-review.exe -Algorithm SHA256
 } finally {Pop-Location}

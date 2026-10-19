@@ -54,25 +54,25 @@ function animationProfiles(bytes){
  const lines=bytes.toString('ascii').split('*')[0].trim().split(/\r?\n/);assert.equal(lines.length,12,'Unsupported water animation profiles');
  return lines.map(line=>{const values=line.slice(line.indexOf(',')+1).split(',').map(Number);assert(values.length===8&&values.every(Number.isFinite),'Invalid water animation profile');assert(values[4]>0&&values[4]<=20&&values[5]>0&&values[5]<=20,'Invalid water wave period');return values;});
 }
-function encodeWater(w,t,texture,profiles){
- assert.equal(texture.length,16384,'Unsupported water texture');assert(w.regions.every(r=>r.type===1),'Preview currently supports Training water type 1');
- const polygons=buildPolygons(w,t),header=Buffer.alloc(32);header.write('TNWW');[1,polygons.length,w.regions.length,texture.length,t.outer,profiles.length,0].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));
+function encodeWater(w,t,texture,profiles,{type=1}={}){
+ assert.equal(texture.length,16384,'Unsupported water texture');assert([1,4].includes(type)&&w.regions.every(r=>r.type===type),'Unsupported water material');
+ const polygons=buildPolygons(w,t),header=Buffer.alloc(32);header.write('TNWW');[1,polygons.length,w.regions.length,texture.length,t.outer,profiles.length,type===1?0:type].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));
  const focus=Buffer.alloc(w.regions.length*8);w.regions.forEach((r,i)=>{const x=(r.bounds[0]+r.bounds[1])/2,y=(r.bounds[2]+r.bounds[3])/2;focus.writeUInt32LE(Math.round((x-y)*24+(t.inner-1)*24+48),i*8);focus.writeUInt32LE(Math.round((x+y+1)*12+(31-r.height)*6+48),i*8+4);});
  const records=Buffer.alloc(polygons.length*16);polygons.forEach((p,i)=>[p.x,p.y,p.height,p.shape|(p.pins<<8)].forEach((v,j)=>records.writeUInt32LE(v,i*16+j*4)));
  const waves=Buffer.alloc(profiles.length*32);profiles.forEach((p,i)=>p.forEach((v,j)=>waves.writeFloatLE(v,i*32+j*4)));
  return {bytes:Buffer.concat([header,focus,records,waves,texture]),polygons,focus:Array.from({length:w.regions.length},(_,i)=>[focus.readUInt32LE(i*8),focus.readUInt32LE(i*8+4)])};
 }
-function vertices(p,dimension,profiles,tick){
+function vertices(p,dimension,profiles,tick,type=1){
  // The separate 14-step rotation counter is absent from this ordinary UV path.
  const band=[2,3,4,5,6,7,10,11,12,13,14,15][tick%12],u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
- const a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/21)):11],nx=a[4],ny=a[5];
+ const interval=type===4?81:21,a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/interval)):11],nx=a[4],ny=a[5];
  const sine=degrees=>Math.sin((Math.trunc(degrees*4096/360)&4095)*2*Math.PI/4096);
  const wave=(x,y)=>(Math.trunc(sine(a[0]+a[2]*tick+(nx-1-x%nx)*Math.trunc(360/ny))*a[6])+Math.trunc(sine(a[1]+a[3]*tick+(ny-1-y%ny)*Math.trunc(360/nx))*a[7]))>>1;
  const cx=(p.x-p.y)*24+(dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;
  return [[0,-12,0,0,u,v],[24,0,1,0,u+15,v],[0,12,1,1,u+15,v+15],[-24,0,0,1,u,v+15]].map(([dx,dy,x,y,u,v],i)=>({x:cx+dx,y:cy+dy-((p.pins&(16<<i))?0:wave(p.x+x,p.y+y)),u,v}));
 }
 // Reference indexed rasterizer for fixed-tick comparisons against actual SDL captures.
-function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,tick=0}){
+function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,tick=0,type=1}){
  const view=Buffer.alloc(640*480);for(let y=0;y<480;y++)pixels.copy(view,y*640,(camera[1]+y)*width+camera[0],(camera[1]+y)*width+camera[0]+640);
  const changed=new Uint8Array(view.length),shapes=[[],[3,0,2],[1,2,0],[0,1,3],[2,3,1],[0,1,2,3]];
  const edge=(a,b,x,y)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x),top=(a,b)=>b.y<a.y||b.y===a.y&&b.x>a.x;
@@ -83,7 +83,7 @@ function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,ti
    const u=Math.floor((e[0]*a.u+e[1]*b.u+e[2]*c.u)/area),v=Math.floor((e[0]*a.v+e[1]*b.v+e[2]*c.v)/area);view[y*640+x]=texture[(v&63)*256+(u&255)];changed[y*640+x]=1;
   }
  }
- for(const p of polygons){const v=vertices(p,dimension,profiles,tick).map(q=>({...q,x:q.x-camera[0],y:q.y-camera[1]})),s=shapes[p.shape];triangle(v[s[0]],v[s[1]],v[s[2]]);if(p.shape===5)triangle(v[0],v[2],v[3]);}
+ for(const p of polygons){const v=vertices(p,dimension,profiles,tick,type).map(q=>({...q,x:q.x-camera[0],y:q.y-camera[1]})),s=shapes[p.shape];triangle(v[s[0]],v[s[1]],v[s[2]]);if(p.shape===5)triangle(v[0],v[2],v[3]);}
  return {view,changed};
 }
 module.exports={parseWater,direction,buildPolygons,animationProfiles,encodeWater,vertices,renderWater};
