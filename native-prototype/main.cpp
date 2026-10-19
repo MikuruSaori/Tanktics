@@ -15,6 +15,7 @@
 #include "generated-campaign-credits.h"
 #include "menu-audio.h"
 #include "audio-tests.h"
+#include "training-scene.h"
 namespace fs=std::filesystem;
 struct Widget { Def d; std::vector<std::vector<unsigned char>> frames; int frame=0,normalFrame=0; bool opaque=false,enabled=true; };
 struct Menu {
@@ -23,7 +24,7 @@ struct Menu {
  std::string help,notice; int destination=-1;std::function<void(int)> sound;std::function<void(int)> volumeChanged;
  fs::path assetRoot;int screen=0,musicVolume=75,fxVolume=75,dragKnob=-1;
  // Fresh-game progression: no completed era levels; training/time-trial use bit masks.
- std::array<unsigned,6> progress{{0,0,0,0,8,0}};int selectedCampaign=4,selectedLevel=-1;
+ std::array<unsigned,6> progress{{0,0,0,0,8,0}};int selectedCampaign=4,selectedLevel=-1;bool trainingRequested=false;
  struct CreditRow{int id=-1,y=0;};std::array<CreditRow,15>creditRows{};int nextCredit=360;Uint64 creditElapsed=0;
  // Fixed 16px baseline spacing for the temporary 8px font, including blank rows.
  static constexpr int creditPitch=16,creditTop=163;
@@ -38,7 +39,7 @@ struct Menu {
  explicit Menu(const fs::path&p):assetRoot(p){palette=read(p/"palette.rgb",768);for(int i=0;i<10;i++)cursors[i]=read(p/("cursor_"+std::to_string(i)+".idx"),1296);loadScreen(0);}
  Widget& widget(int id){for(auto&w:widgets)if(w.d.id==id)return w;throw std::runtime_error("Missing widget");}
  void cancelDrag(){left=false;dragKnob=-1;}
- void loadScreen(int next){cancelDrag();screen=next;auto p=screen==11?assetRoot/"sound-options":screen==0?assetRoot:assetRoot/("screen-"+std::to_string(screen));base=read(p/"base.idx",640*480);widgets.clear();auto add=[&](Def d){Widget w;w.d=d;for(int i=0;i<d.count;i++)w.frames.push_back(read(p/("widget_"+std::to_string(d.id)+"_"+std::to_string(i)+".idx"),d.w*d.h));widgets.push_back(std::move(w));};if(screen==11){for(auto d:soundDefs)add(d);widget(101).d.x=186+int(208*musicVolume/100.0);widget(105).d.x=186+int(208*fxVolume/100.0);}else if(screen==0){for(auto d:defs)add(d);if(tough)widget(3).frame=2;}else{switch(screen){
+ void loadScreen(int next){trainingRequested=false;cancelDrag();screen=next;auto p=screen==11?assetRoot/"sound-options":screen==0?assetRoot:assetRoot/("screen-"+std::to_string(screen));base=read(p/"base.idx",640*480);widgets.clear();auto add=[&](Def d){Widget w;w.d=d;for(int i=0;i<d.count;i++)w.frames.push_back(read(p/("widget_"+std::to_string(d.id)+"_"+std::to_string(i)+".idx"),d.w*d.h));widgets.push_back(std::move(w));};if(screen==11){for(auto d:soundDefs)add(d);widget(101).d.x=186+int(208*musicVolume/100.0);widget(105).d.x=186+int(208*fxVolume/100.0);}else if(screen==0){for(auto d:defs)add(d);if(tough)widget(3).frame=2;}else{switch(screen){
  case 1:for(auto d:screen1Defs)add(d);break;case 2:for(auto d:screen2Defs)add(d);break;case 3:for(auto d:screen3Defs)add(d);break;case 4:for(auto d:screen4Defs)add(d);break;case 5:for(auto d:screen5Defs)add(d);break;case 6:for(auto d:screen6Defs)add(d);break;case 21:for(auto d:screen21Defs)add(d);break;case 24:for(auto d:screen24Defs)add(d);break;default:throw std::runtime_error("Unsupported menu screen");}setupProgression();if(screen==21)resetCredits();}hover=-1;left=false;hoverOverlay=true;emblem=0;help.clear();notice.clear();}
  int hit(float x,float y)const{auto contains=[&](size_t i){auto d=widgets[i].d;return x>=d.x&&x<=d.x+d.w&&y>=d.y&&y<=d.y+d.h;};if(screen==11){for(size_t i=0;i<widgets.size();i++)if(widgets[i].d.type!=7&&contains(i))return int(i);for(size_t i=0;i<widgets.size();i++)if(widgets[i].d.type==7&&contains(i))return int(i);}else for(size_t i=0;i<widgets.size();i++)if(contains(i))return int(i);return -1;}
  bool clickable(int i)const{return i>=0&&widgets[i].enabled&&widgets[i].d.id!=332&&widgets[i].d.type!=16&&widgets[i].d.type!=8;}
@@ -47,7 +48,7 @@ struct Menu {
  void action(int id){notice.clear();if(screen==11){if(id==109)loadScreen(0);return;}
   if(screen==21){if(id==302)loadScreen(0);return;}
   if(screen==1){if(id==18){loadScreen(0);return;}if(id>=10&&id<=15){int era=id==10?5:id==15?4:id-11;if(!campaignEnabled(era))return;selectedCampaign=era;loadScreen(era==4?2:era==5?24:era+3);return;}notice="Native save/load is not available yet.";return;}
-  if(campaignForScreen(screen)>=0){int back=screen==2?29:screen==24?312:47+(screen-3)*10;if(id==back){loadScreen(1);return;}auto&w=widget(id);if(w.d.type==12){selectedLevel=id-(screen==2?21:screen==24?315:41+(screen-3)*10);notice="Briefing and gameplay are not reconstructed yet.";}else notice="Native save/load is not available yet.";std::cout<<notice<<std::endl;return;}
+  if(campaignForScreen(screen)>=0){int back=screen==2?29:screen==24?312:47+(screen-3)*10;if(id==back){loadScreen(1);return;}auto&w=widget(id);if(w.d.type==12){selectedLevel=id-(screen==2?21:screen==24?315:41+(screen-3)*10);if(screen==2&&selectedLevel==0)trainingRequested=true;else notice="This mission is not reconstructed yet.";}else notice="Native save/load is not available yet.";std::cout<<notice<<std::endl;return;}
   if(id==3){tough=!tough;updateHelp();}else if(id==5){confirm=true;help=originalText(346);}else if(id==0||id==2||id==4){destination=id==0?1:id==2?11:21;loadScreen(destination);}}
  void button(bool down){if(confirm)return;if(!down&&dragKnob>=0){heldTick();cancelDrag();motion(float(mx),float(my));return;}left=down;if(down&&screen==11&&hover>=0&&(widgets[hover].d.id==101||widgets[hover].d.id==105))dragKnob=widgets[hover].d.id;if(!clickable(hover))return;auto&w=widgets[hover];if(w.d.type==12||w.d.type==13){if(sound)sound(down?0:1);if(down){w.frame=w.d.type==12&&w.normalFrame==4?5:2;hoverOverlay=false;}else{int id=w.d.id;w.frame=w.normalFrame;hoverOverlay=true;action(id);}return;}if(screen==11&&w.d.type!=0){if(!down){int id=w.d.id;if(w.d.type==5||w.d.type==6)adjustArrow(id==102||id==103?101:105,w.d.type==5?1:-1);if(w.d.type==7){int knob=id==104?101:105;widget(knob).d.x=mx;adjustArrow(knob,1);}}return;}if(sound){if(down&&((w.d.type==0&&w.frame!=2)||(w.d.type==1&&(w.frame==0||w.frame==2))))sound(0);if(!down&&(w.d.type==0||(w.d.type==1&&(w.frame==3||w.frame==4))))sound(1);}hoverOverlay=!down;if(down){w.frame=w.d.type==1?(tough?4:3):2;}else{if(w.d.type==1)w.frame=tough?0:2;else w.frame=w.normalFrame;w.opaque=true;action(w.d.id);}}
  void applyVolume(int knob,int value,bool preview){if(preview&&knob==105&&sound)sound(0);if(knob==105){fxVolume=std::clamp(value,0,100);if(volumeChanged)volumeChanged(fxVolume);}else musicVolume=std::clamp(value,0,100);}
@@ -99,6 +100,41 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  auto config=home/"tests/settings-roundtrip.ini";m.saveSettings(config);Menu reread(home/"assets");reread.loadSettings(config);check(reread.fxVolume==0&&reread.musicVolume==47,"Local configuration roundtrip");{std::ofstream f(home/"tests/settings-invalid.ini");f<<"FXVOL=-1\nAUDIOVOL=101\n";}Menu invalid(home/"assets");invalid.loadSettings(home/"tests/settings-invalid.ini");check(invalid.fxVolume==75&&invalid.musicVolume==75,"Reject invalid persisted ranges");
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
 #include "campaign-credits-tests.h"
+bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false){
+ menu.trainingRequested=false;menu.cancelDrag();audio.close();
+ TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,{}};
+ SDL_SetWindowTitle(window,"Tanktics - Training 1");
+ const int result=playTrainingScene(host);
+ // The scene borrows this renderer and never destroys the frontend's SDL state.
+ require(SDL_SetRenderTarget(renderer,nullptr),SDL_GetError());require(SDL_SetRenderViewport(renderer,nullptr),SDL_GetError());require(SDL_SetRenderClipRect(renderer,nullptr),SDL_GetError());
+ require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
+ SDL_SetWindowTitle(window,"Tanktics");SDL_HideCursor();
+ SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
+ menu.loadScreen(0);menu.motion(-1,-1);menu.quit=host.quitRequested;
+ audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);
+ if(result)menu.notice="Training could not start: "+host.error;
+ return result==0;
+}
+int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer){
+ int checks=0;auto check=[&](bool value,const char* why){require(value,why);checks++;};
+ auto click=[&](int id){auto d=menu.widget(id).d;menu.motion(float(d.x+d.w/2),float(d.y+d.h/2));menu.button(true);menu.button(false);};
+ menu.fxVolume=37;menu.musicVolume=43;menu.tough=true;const auto progress=menu.progress;
+ const Uint32 id=SDL_GetWindowID(window);SDL_Texture* probe=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,1,1);require(probe,SDL_GetError());
+ for(int visit=0;visit<2;visit++){
+  click(0);click(15);click(22);check(!menu.trainingRequested&&!menu.notice.empty(),"Unimplemented Training levels do not launch Training 1");
+  click(21);check(menu.trainingRequested&&menu.selectedCampaign==4&&menu.selectedLevel==0,"Campaign menu requests only Training 1");
+  check(enterTraining(menu,audio,home,window,renderer,true),"Embedded Training opening and Escape return");
+  check(menu.screen==0&&!menu.trainingRequested&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Return restores clean main menu input");
+  check(menu.progress==progress&&menu.fxVolume==37&&menu.musicVolume==43&&menu.tough,"Return preserves settings/difficulty and awards no progress");
+  check(SDL_GetWindowID(window)==id&&(SDL_WasInit(SDL_INIT_VIDEO)&SDL_INIT_VIDEO),"Training preserves frontend window and SDL video");
+  check(SDL_UpdateTexture(probe,nullptr,"\0\0\0\0",4)&&SDL_RenderTexture(renderer,probe,nullptr,nullptr)&&SDL_RenderPresent(renderer),"Frontend texture survives scene exit");
+  check(audio.ready()&&audio.playClip(0),"Menu audio restored after scene audio closes");
+ }
+ SDL_Event close{};close.type=SDL_EVENT_QUIT;require(SDL_PushEvent(&close),SDL_GetError());
+ check(enterTraining(menu,audio,home,window,renderer)&&menu.quit,"Window close requests application exit instead of reopening gameplay");
+ check(menu.progress==progress&&SDL_GetWindowID(window)==id,"Window-close handoff preserves progress and frontend ownership");
+ SDL_DestroyTexture(probe);std::cout<<checks<<" menu/Training lifecycle checks passed\n";return 0;
+}
 // Interactive launches log locally; test/capture modes retain their piped output.
 struct RuntimeLog {
  std::ofstream file;std::streambuf*out=nullptr,*err=nullptr;
@@ -106,21 +142,23 @@ struct RuntimeLog {
  ~RuntimeLog(){if(out){std::cout.flush();std::cerr.flush();std::cout.rdbuf(out);std::cerr.rdbuf(err);}}
 };
 static void SDLCALL runtimeSDLLog(void*,int,SDL_LogPriority,const char*message){std::cerr<<message<<'\n';}
-int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--menus-test"||arg=="--verify-menus"||arg=="--verify"||arg=="--verify-sound"||arg=="--self-test"||arg=="--sound-options-test"||arg=="--audio-test")interactive=false;}try{
- fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";bool verify=false,test=false,verifySound=false,verifyMenus=false;if(interactive){log.open(home/"tanktics.log");SDL_SetLogOutputFunction(runtimeSDLLog,nullptr);}for(int i=1;i<argc;i++){if(std::string(argv[i])=="--menus-test")return campaignCreditsTests(home);if(std::string(argv[i])=="--verify-menus")verifyMenus=true;if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
+int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--world-self-test"||arg=="--training-integration-test"||arg=="--menus-test"||arg=="--verify-menus"||arg=="--verify"||arg=="--verify-sound"||arg=="--self-test"||arg=="--sound-options-test"||arg=="--audio-test")interactive=false;}try{
+ fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";bool verify=false,test=false,verifySound=false,verifyMenus=false,integrationTest=false;if(interactive){log.open(home/"tanktics.log");SDL_SetLogOutputFunction(runtimeSDLLog,nullptr);}for(int i=1;i<argc;i++){if(std::string(argv[i])=="--world-self-test")return trainingSceneSelfTest();if(std::string(argv[i])=="--training-integration-test")integrationTest=true;if(std::string(argv[i])=="--menus-test")return campaignCreditsTests(home);if(std::string(argv[i])=="--verify-menus")verifyMenus=true;if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
  Menu menu(home/"assets");if(test){selftest(menu);return soundEventTests(home/"assets");}if(interactive)menu.loadSettings(home/"native-settings.ini");
  require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());SDL_Window*window=nullptr;SDL_Renderer*renderer=nullptr;
  MenuAudio audio;audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);menu.sound=[&audio](int id){audio.event(id);};menu.volumeChanged=[&audio](int value){audio.setVolume(value);};
  int windowWidth=640,windowHeight=480;
  if(interactive){double scale=2.0;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable))scale=std::min({scale,std::max(1,usable.w-64)/640.0,std::max(1,usable.h-64)/480.0});windowWidth=int(640*scale);windowHeight=int(480*scale);}
- require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",windowWidth,windowHeight,SDL_WINDOW_RESIZABLE,&window,&renderer),SDL_GetError());
+ require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",windowWidth,windowHeight,SDL_WINDOW_RESIZABLE|(integrationTest?SDL_WINDOW_HIDDEN:0),&window,&renderer),SDL_GetError());
  if(interactive){SDL_SetWindowPosition(window,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED);int width=0,height=0;require(SDL_GetWindowSize(window,&width,&height),SDL_GetError());std::cout<<"Window started: "<<width<<" x "<<height<<"; logical canvas: 640 x 480\n"<<std::flush;}
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());SDL_HideCursor();
  auto*texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,640,480);require(texture,SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
  auto*cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,36,36);require(cursorTexture,SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
  std::vector<unsigned char>rgba(640*480*4),cursorRGBA(36*36*4);Uint64 lastTitle=SDL_GetTicks(),lastCursor=lastTitle,lastHeld=lastTitle,lastCredits=lastTitle;int verifyStep=0;bool capture=false;
  fs::create_directories(captures);
+ if(integrationTest){const int result=trainingIntegrationTests(menu,audio,home,window,renderer);SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();return result;}
  while(!menu.quit){SDL_Event e;while(SDL_PollEvent(&e)){require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menu.cancelDrag();menu.motion(-1,-1);}else if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_Y)menu.answer(true);if(e.key.key==SDLK_N)menu.answer(false);if(e.key.key==SDLK_F12)capture=true;}}
+ if(menu.trainingRequested){enterTraining(menu,audio,home,window,renderer);lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
  Uint64 now=SDL_GetTicks();if(!verifyMenus)menu.advanceCredits(now-lastCredits);lastCredits=now;if(now-lastTitle>=75){menu.emblem=(menu.emblem+1)%10;lastTitle=now;}if(now-lastCursor>=75){menu.cursor=(menu.cursor+1)%10;lastCursor=now;}
  if(now-lastHeld>=20){menu.heldTick();lastHeld=now;}
  if(verify){menu.emblem=0;menu.cursor=0;if(verifyStep==0)menu.motion(320,240);if(verifyStep==1)menu.motion(60,150);if(verifyStep==2)menu.button(true);if(verifyStep==3){menu.motion(0,0);menu.button(false);menu.motion(400,150);menu.button(true);menu.button(false);}if(verifyStep==4){menu.motion(260,350);menu.button(false);}capture=true;}

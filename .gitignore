@@ -113,6 +113,8 @@
 !/native-prototype/test-world-training.cjs
 !/native-prototype/test-world-water.cjs
 !/native-prototype/tests/invalid-wave.txt
+!/native-prototype/training-opening-tests.h
+!/native-prototype/training-scene.h
 !/native-prototype/validate-campaign-credits.cjs
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs

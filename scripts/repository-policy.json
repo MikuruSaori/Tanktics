@@ -169,6 +169,8 @@
     "native-prototype/test-world-gameplay-sidebar.cjs",
     "native-prototype/world-training-audio.h",
     "native-prototype/world-training-audio-tests.h",
-    "native-prototype/world-training-skip-tests.h"
+    "native-prototype/world-training-skip-tests.h",
+    "native-prototype/training-scene.h",
+    "native-prototype/training-opening-tests.h"
   ]
 }

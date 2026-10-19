@@ -11,7 +11,7 @@ int campaignCreditsTests(const fs::path&home){
  for(int id:{12,13,14}){check(!enabled(id)&&m.widget(id).frame==3,"Original locked campaign artwork and input");click(id);check(m.screen==1,"Locked era cannot navigate");}
  click(15);check(m.screen==2&&m.selectedCampaign==4,"Training selection destination");
  for(int id=21;id<=28;id++)check(enabled(id),"Training levels remain available without completion bits");
- check(m.widget(21).normalFrame==4,"Original uncompleted level artwork");click(21);check(m.selectedLevel==0&&m.screen==2&&!m.notice.empty(),"Level selection stops at unreconstructed gameplay");
+ check(m.widget(21).normalFrame==4,"Original uncompleted level artwork");click(21);check(m.selectedLevel==0&&m.screen==2&&m.trainingRequested&&m.notice.empty(),"Training 1 selection requests embedded gameplay");
  click(29);check(m.screen==1,"Training return");click(10);check(m.screen==24&&m.selectedCampaign==5,"Time Trial selection destination");
  for(int id=315;id<=322;id++)check(enabled(id),"Time Trial levels remain available");
  click(312);click(11);check(m.screen==3&&m.selectedCampaign==0,"Stoneage destination");check(enabled(41)&&!enabled(42),"Initial era level progression locks");
