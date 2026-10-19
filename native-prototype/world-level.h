@@ -40,7 +40,7 @@ std::vector<Water> decodeWaterLayers(const std::vector<uint8_t>& b,const World& 
 struct LoadedLevel {
  LevelDefinition def;World world;std::vector<Water> waters;Scenery scene;LevelData data;PartMeshes meshes;
  std::vector<int> entityAt;std::vector<SceneryInstance> poses;std::vector<int> focusable;
- Components components;std::vector<int> sourceIndices,entityToPiece,entityToGroup,componentMeshes;
+ Components components;std::vector<int> sourceIndices,entityToPiece,entityToGroup,componentMeshes;ContactWorld contact;
  explicit LoadedLevel(const std::string& selector):def(levelDefinition(selector)),world(load(def.name)),waters(decodeWaterLayers(levelBytes(def.name,"-water-layers.bin"),world)),scene(loadScenery(world,def.name)),data(decodeLevelData(levelBytes(def.name,"-level.bin"),def)),meshes(decodePartMeshes(levelBytes(def.name,"-meshes.bin"),data.meshCount)){
   size_t waterRegions=0;for(const auto& w:waters){if(w.dimension!=def.dimension)throw std::runtime_error("Mixed water dimensions");waterRegions+=w.focus.size();}
   if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||waterRegions!=size_t(data.supportedWater))throw std::runtime_error("Mixed level assets");
@@ -75,6 +75,10 @@ struct LoadedLevel {
   }
   std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});scene.instances.clear();for(const auto& o:order){scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
   components.artwork.sprites=scene.sprites;
+  if(def.index==0){contact=decodeContact(levelBytes(def.name,"-contact.bin"));
+   if(contact.levelIndex!=def.index||contact.dimension!=def.dimension||contact.parts.size()!=sourceIndices.size()||contact.sourceParts.size()!=sourceIndices.size())throw std::runtime_error("Mixed level contact data");
+   for(size_t id=0;id<sourceIndices.size();id++){const int entity=sourceIndices[id];const auto& e=data.entities[entity];const std::array<int,6> expected{{entity,e.parent,e.owner,e.state,e.offset,e.model}};if(contact.sourceParts[id]!=expected||contact.parts[id].flags!=e.flags)throw std::runtime_error("Mixed level contact component binding");}
+  }
  }
  int pick(int x,int y)const{for(size_t k=scene.instances.size();k-->0;){const auto& o=scene.instances[k];const auto& s=scene.sprites[o.sprite];int px=x-o.x,py=y-o.y;if(px>=0&&py>=0&&px<s.width&&py<s.height){const size_t at=size_t(py)*s.width+px;if(s.coverage.empty()?s.pixels[at]!=0:s.coverage[at]!=0)return entityAt[k];}}return -1;}
  void focus(Camera& camera,int id)const{const auto& p=data.entities.at(id).source;camera.x=(p[0]/65536.0-p[2]/65536.0)*24+(def.dimension-1)*24+48-W/2;camera.y=(p[0]/65536.0+p[2]/65536.0)*12+234-p[1]/65536.0*(6*7.9289566e-05*65536)-H/2;camera.move(world,0,0);}
@@ -109,6 +113,19 @@ void levelLoadingTests(const LoadedLevel& l){
  bool rejected=false;try{levelDefinition("../training1");}catch(const std::exception&){rejected=true;}check(rejected,"Reject arbitrary level paths");
  std::cout<<checks<<" native original-level loading/selection checks passed\n";
 }
+void levelContactTests(LoadedLevel& l){
+ int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);++checks;};const auto& c=l.contact;
+ check(c.dimension==127&&c.levelIndex==0&&c.cells.size()==127*127,"Level-specific contact terrain loaded");
+ check(c.parts.size()==72&&c.sourceParts.size()==72,"Original source part contact bindings loaded");
+ check(!c.simulationReady&&c.missingObstacles>491&&c.unverifiedActivation==72&&c.obstacles.empty(),"Incomplete coverage never means a collision-free playable map");
+ std::array<int,8> types{};for(const auto& cell:c.cells)types.at(cell.type)++;for(int type:{1,3,4,5,7})check(types[type]>0,"Contact water retains even visually unsupported source types");
+ for(size_t id=0;id<c.sourceParts.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];check(c.sourceParts[id]==std::array<int,6>{{l.sourceIndices[id],e.parent,e.owner,e.state,e.offset,e.model}},"Collision identity/ownership/state preserved");check(c.parts[id].flags==e.flags&&c.parts[id].mass>0,"Source collision flags and original model mass retained");}
+ const auto valid=levelBytes(l.def.name,"-contact.bin");auto put=[](std::vector<uint8_t>& b,size_t p,uint32_t v){for(int i=0;i<4;i++)b[p+i]=uint8_t(v>>(8*i));};
+ for(int mode=0;mode<12;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)put(b,8,63);if(mode==3)put(b,32,24);if(mode==4)put(b,12,0xffffffff);if(mode==5)put(b,36,0);if(mode==6)put(b,40,0);if(mode==7)put(b,44,7);if(mode==8)put(b,48+4,47);if(mode==9)put(b,48+7*4,8);if(mode==10)put(b,b.size()-24,0);if(mode==11)put(b,b.size()-4,982);bool rejected=false;try{decodeContact(b);}catch(const std::exception&){rejected=true;}check(rejected,"Reject corrupt or falsely complete contact package");}
+ Interactions interactions;const auto program=loadTraining();TrainingSession training(program,l.components,interactions);bool blocked=false;try{ContactPhysics physics(c,l.components,training,interactions);}catch(const std::exception& e){blocked=std::string(e.what()).find("coverage/activation incomplete")!=std::string::npos;}check(blocked,"Shared simulation refuses incomplete Stone Age contact coverage");
+ const auto trainingContact=loadContact();check(trainingContact.dimension==63&&trainingContact.parts.size()==7&&trainingContact.obstacles.size()==227&&trainingContact.simulationReady,"Training v2 retains original independent contact cache");
+ std::cout<<checks<<" native level-contact coverage and safety checks passed\n";
+}
 void levelComponentTests(LoadedLevel& l,LevelTankSelection& selection){
  int checks=0;auto check=[&](bool v,const char* why){if(!v)throw std::runtime_error(why);++checks;};
  check(l.components.pieces.size()==72&&l.components.stacks.size()==72,"Source component count exceeds Training seven-part limit");int roots=0,eligible=0;
@@ -137,7 +154,7 @@ void levelPointerTests(TrainingSceneHost& host,LoadedLevel& level,LevelTankSelec
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);}Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);}Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
   auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
   auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};

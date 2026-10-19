@@ -4,6 +4,9 @@ struct ContactCell {int base,shape;std::array<int,4> material;int water,type;};
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
 struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;};
 struct ContactWorld {
+ int levelIndex=24,missingObstacles=0,unverifiedActivation=0;bool simulationReady=true;
+ // Entity index, parent entity, owner, serialized state, source offset, model.
+ std::vector<std::array<int,6>> sourceParts;
  int dimension=0;std::vector<ContactCell> cells;std::vector<int> samples;std::vector<ContactPart> parts;std::vector<ContactObstacle> obstacles;std::array<int,14> surfaces{};std::array<int,188> slopes{};int slopeK=0;
  int cell(double x,double z)const{return std::clamp(int(x),0,dimension-1)*dimension+std::clamp(int(z),0,dimension-1);}
  int sector(int x,int z)const{if(x==z)return x+z>30?1:3;if(x==31-z)return x<=z?2:0;return x>z?(x+z<31?0:1):(x+z<31?3:2);}
@@ -12,13 +15,23 @@ struct ContactWorld {
  int material(double x,double z)const{int fx=std::clamp(int((x-std::floor(x))*32),0,31),fz=std::clamp(int((z-std::floor(z))*32),0,31);return cells.at(cell(x,z)).material[sector(fx,fz)];}
 };
 ContactWorld decodeContact(const std::vector<uint8_t>& b){
- if(b.size()<32||b.size()>1024*1024||std::memcmp(b.data(),"TNCT",4)||le32(b.data()+4)!=2||le32(b.data()+8)!=63||le32(b.data()+12)!=7||le32(b.data()+16)!=227||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=63*63||le32(b.data()+28)!=189||b.size()!=32+63*63*32+47*1024*4+7*32+227*56+56+189*4)throw std::runtime_error("Invalid contact cache header/length");
- ContactWorld out;out.dimension=63;size_t p=32;auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
- for(int i=0;i<63*63;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(c.type!=1&&c.type!=7))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}
+ if(b.size()<32||b.size()>4*1024*1024||std::memcmp(b.data(),"TNCT",4))throw std::runtime_error("Invalid contact cache header");
+ const uint32_t version=le32(b.data()+4),dim=le32(b.data()+8),parts=le32(b.data()+12),obstacles=le32(b.data()+16);
+ if((version!=2&&version!=3)||(version==3&&b.size()<48)||dim<2||dim>127||parts>2048||obstacles>4096||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=dim*dim||le32(b.data()+28)!=189)throw std::runtime_error("Invalid contact cache counts");
+ ContactWorld out;size_t p=version==3?48:32;
+ if(version==2){if(dim!=63||parts!=7||obstacles!=227)throw std::runtime_error("Invalid Training contact identity");}
+ else{out.levelIndex=int(le32(b.data()+32));out.missingObstacles=int(le32(b.data()+36));out.unverifiedActivation=int(le32(b.data()+40));
+  // v3 is the explicitly incomplete Stone Age preparation format. Enabling
+  // simulation requires a reviewed successor, not clearing coverage counters.
+  if(out.levelIndex!=0||dim!=127||out.missingObstacles<=0||out.missingObstacles>4096||out.unverifiedActivation!=int(parts)||!parts||obstacles||le32(b.data()+44)!=parts)throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
+ if(b.size()!=p+size_t(dim)*dim*32+47*1024*4+size_t(parts)*32+size_t(obstacles)*56+56+189*4+(version==3?size_t(parts)*24:0))throw std::runtime_error("Invalid contact cache length");
+ out.dimension=int(dim);auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
+ for(uint32_t i=0;i<dim*dim;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(version==2?(c.type!=1&&c.type!=7):(c.type<0||c.type>7)))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}
  for(int i=0;i<47*1024;i++){int v=read();if(std::abs(int64_t(v))>3*0x3144)throw std::runtime_error("Invalid contact height");out.samples.push_back(v);}
- for(int i=0;i<7;i++){ContactPart part{};part.flags=uint32_t(read());part.mass=read();for(auto& v:part.bounds){v=read();if(std::abs(int64_t(v))>8*65536)throw std::runtime_error("Invalid contact part bound");}if(part.mass<=0||part.mass>100*65536)throw std::runtime_error("Invalid contact mass");for(int a=0;a<6;a+=2)if(part.bounds[a]>part.bounds[a+1])throw std::runtime_error("Invalid contact part span");out.parts.push_back(part);}
- for(int i=0;i<227;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>4||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
- for(auto& v:out.surfaces){v=read();if(v<0||v>65536)throw std::runtime_error("Invalid surface coefficient");}for(auto& id:out.slopes){id=read();if(id<0||id>8)throw std::runtime_error("Invalid contact slope");}out.slopeK=read();if(out.slopeK<=0||out.slopeK>65536)throw std::runtime_error("Invalid slope constant");return out;
+ for(uint32_t i=0;i<parts;i++){ContactPart part{};part.flags=uint32_t(read());part.mass=read();for(auto& v:part.bounds){v=read();if(std::abs(int64_t(v))>8*65536)throw std::runtime_error("Invalid contact part bound");}if(part.mass<=0||part.mass>100*65536)throw std::runtime_error("Invalid contact mass");for(int a=0;a<6;a+=2)if(part.bounds[a]>part.bounds[a+1])throw std::runtime_error("Invalid contact part span");out.parts.push_back(part);}
+ for(uint32_t i=0;i<obstacles;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>4||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
+ for(auto& v:out.surfaces){v=read();if(v<0||v>65536)throw std::runtime_error("Invalid surface coefficient");}for(auto& id:out.slopes){id=read();if(id<0||id>8)throw std::runtime_error("Invalid contact slope");}out.slopeK=read();if(out.slopeK<=0||out.slopeK>65536)throw std::runtime_error("Invalid slope constant");
+ if(version==3)for(uint32_t i=0;i<parts;i++){std::array<int,6> s;for(auto& v:s)v=read();if(s[0]<0||s[0]>=2048||(i&&s[0]<=out.sourceParts.back()[0])||s[1]<-1||s[1]>=s[0]||s[2]<-1||s[2]>5||s[3]<0||s[3]>255||s[4]<0||s[5]<0||s[5]>=982)throw std::runtime_error("Invalid contact source binding");out.sourceParts.push_back(s);}return out;
 }
 ContactWorld loadContact(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-contact.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing contact cache; run build-world.ps1");return decodeContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-alignment.h"
@@ -37,7 +50,7 @@ struct ContactState {ContactVector velocity;bool moving=false,submerged=false,gr
 struct ContactPhysics {
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
  WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::vector<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
- ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
+ ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
  void reset(){protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}

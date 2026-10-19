@@ -6,10 +6,14 @@ With the existing menu/Training caches and retained dependencies present, run fr
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-level-review.ps1
-& .\native-prototype\bin\tanktics-stoneage-interaction-review.exe --level-preview L:0
+& .\native-prototype\bin\tanktics-stoneage-contact-review.exe --level-preview L:0
 ```
 
 This builds a separate executable using the `stoneage1-content` runtime package, preserving earlier review executables and accepted releases. Existing assets are reused; use `-PrepareAssets` explicitly after preparation changes, or for a missing package. The script runs `--level-loading-test` and checks source mappings/captured green-water pixels. F7 focuses the original player tanks: left-click either assembly to select it and display the existing original selection marker. Movement/crane commands and mission simulation are not yet enabled in Stone Age. F1 focuses crates, F2 sheep, F3 enemy tanks, F4 switches, F5 boulders and F6 green liquid; repeat a category key to cycle. B focuses the Part-o-Matic, R a recovered structure, Tab cycles records, arrows/WASD pan, Alt+WASD pans3x, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available, including Alt+WASD. Zoom remains deferred. Water types1/4 are supported; types3/5 remain omitted. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
+
+Contact prerequisite (2026-10-19): the builder additionally prepares a missing `stoneage1-content-contact.bin` using `prepare-level-contact.cjs`, then checks its source data with `test-level-contact.cjs`. `-PrepareAssets` also regenerates this package. The new executable is `tanktics-stoneage-contact-review.exe`; the preceding interaction-review executable is retained. Contact data contains original Stone Age terrain/materials, all16 source water regions and72 source-bound components, but scene contact coverage and activation remain incomplete. Movement/crane stay disabled. See WORLD-CONTACT-PHYSICS.md. No original artwork/placement regeneration is needed merely to add this package.
+
+Manual camera check: launch the command above, press F7 and select either accepted player tank. Pan with normal WASD; hold either Alt key with the same direction to check3x speed, then release Alt to check immediate normal speed. Try diagonals and map edges, Home, Escape and F8 re-entry. Campaign -> Training can check the same camera control with established gameplay. Arrow-only speed should stay normal. Wheel zoom remains deferred.
 
 ## Inputs
 

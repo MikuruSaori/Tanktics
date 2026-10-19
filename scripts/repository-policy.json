@@ -177,6 +177,8 @@
     "native-prototype/original-level.cjs",
     "native-prototype/prepare-level.cjs",
     "native-prototype/world-level.h",
-    "native-prototype/build-level-review.ps1"
+    "native-prototype/build-level-review.ps1",
+    "native-prototype/prepare-level-contact.cjs",
+    "native-prototype/test-level-contact.cjs"
   ]
 }
