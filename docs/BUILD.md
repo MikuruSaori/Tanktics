@@ -1,5 +1,7 @@
 # Reproduce the native Windows build
 
+Navigation repair (2026-10-19): the user-rejected snow-detour deadlock has a shared-driver correction pending manual retest. The existing executable below now checks exact material boundaries, reserves turning clearance and can recover from blocked movement without repeating an unchanged failed search. Verified SHA256: `BAEEDFEC0F82686A5D70F128D7E8804A6C091AD46FC5343A4B54490C4E3C4655`. No contact/artwork regeneration is required for this driver-only change. Repeat the specific snow route that failed, replace the destination while detouring and after arrival, then check Escape/F8 re-entry. Snow must remain impassable; a truly blocked destination should report blocked rather than successful arrival. No full Training playthrough is requested. Earlier milestone hashes below are historical.
+
 ## Stone Age level-loading review (unaccepted feature)
 
 With the existing menu/Training caches and retained dependencies present, run from the project root:

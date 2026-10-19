@@ -250,6 +250,17 @@ void levelPointerTests(TrainingSceneHost& host,LoadedLevel& level,LevelTankSelec
 }
 void levelMovementTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);checks++;};const auto original=level.components.pieces;
+ // Full source scene regression: a valid initial route must actually arrive,
+ // rather than treating a discarded blocked route as successful completion.
+ for(const auto goal:{std::array<double,2>{104,117},{116,112},{109,118},{110,94},{101,93}}){
+  level.components.pieces=original;LevelSimulation trial(level);
+  int player=-1;for(const auto& a:level.activation.assemblies)if(a.playerOrders(0)){player=a.group;break;}
+  const int root=level.components.stacks[player].front();trial.drive.select(root);const bool accepted=trial.destination(goal[0],goal[1]);check(accepted,"Original scene/snow detour starts with a valid order");
+  bool passable=true;int firstBlocked=-1;for(int tick=0;tick<1000;tick++){trial.step();const auto pos=trial.physics.position(root);passable&=trial.drive.landAt(player,pos.x,pos.z);if(trial.drive.orders[player].blocked&&firstBlocked<0)firstBlocked=tick;if(std::hypot(pos.x-goal[0],pos.z-goal[1])<.2)break;}
+  const auto pos=trial.physics.position(root);if(std::hypot(pos.x-goal[0],pos.z-goal[1])>=.3){const auto& order=trial.drive.orders[player];std::cerr<<"Source detour failure goal="<<goal[0]<<","<<goal[1]<<" pos="<<pos.x<<","<<pos.z<<" yaw="<<((level.components.pieces[root].yaw+level.components.pieces[root].spinYaw)&4095)<<" firstBlocked="<<firstBlocked<<" blocked="<<order.blocked<<" next="<<order.next<<" route="<<order.route.size()<<" contacts="<<trial.physics.contacts<<" free="<<trial.drive.freeAt(player,pos.x,pos.z)<<" status="<<trial.drive.status<<'\n';}
+  check(std::hypot(pos.x-goal[0],pos.z-goal[1])<.3,"Source tank completes obstacle detour without losing its route");check(passable,"Source tank detours preserve original forbidden material and water restrictions");
+ }
+ level.components.pieces=original;level.syncComponents();
  LevelSimulation simulation(level);auto& d=simulation.drive;auto& p=simulation.physics;
  std::vector<int> players;for(const auto& a:level.activation.assemblies){if(a.playerOrders(0))players.push_back(a.group);else check(!d.select(level.components.stacks[a.group].front()),"Enemy owner/control rejects shared movement selection");}
  check(players.size()==2,"Both original player assemblies reach shared driving");
