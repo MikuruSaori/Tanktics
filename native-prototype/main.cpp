@@ -104,6 +104,8 @@ bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* 
  menu.trainingRequested=false;menu.cancelDrag();audio.close();
  TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,{}};
  SDL_SetWindowTitle(window,"Tanktics - Training 1");
+ // Temporary pointer until the original crane ground-shadow targeting is ported.
+ require(SDL_ShowCursor(),SDL_GetError());
  const int result=playTrainingScene(host);
  // The scene borrows this renderer and never destroys the frontend's SDL state.
  require(SDL_SetRenderTarget(renderer,nullptr),SDL_GetError());require(SDL_SetRenderViewport(renderer,nullptr),SDL_GetError());require(SDL_SetRenderClipRect(renderer,nullptr),SDL_GetError());
@@ -125,6 +127,7 @@ int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SD
   click(21);check(menu.trainingRequested&&menu.selectedCampaign==4&&menu.selectedLevel==0,"Campaign menu requests only Training 1");
   check(enterTraining(menu,audio,home,window,renderer,true),"Embedded Training opening and Escape return");
   check(menu.screen==0&&!menu.trainingRequested&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Return restores clean main menu input");
+  check(!SDL_CursorVisible(),"Return restores the menu's custom cursor without a system pointer");
   check(menu.progress==progress&&menu.fxVolume==37&&menu.musicVolume==43&&menu.tough,"Return preserves settings/difficulty and awards no progress");
   check(SDL_GetWindowID(window)==id&&(SDL_WasInit(SDL_INIT_VIDEO)&SDL_INIT_VIDEO),"Training preserves frontend window and SDL video");
   check(SDL_UpdateTexture(probe,nullptr,"\0\0\0\0",4)&&SDL_RenderTexture(renderer,probe,nullptr,nullptr)&&SDL_RenderPresent(renderer),"Frontend texture survives scene exit");

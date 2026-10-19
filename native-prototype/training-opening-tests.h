@@ -4,6 +4,7 @@
 void trainingOpeningTests(TrainingSession& training,TankDrive& drive,Forcefields& shields,BirdMagnet& bird,Scenery& scene){
  auto& crane=drive.crane;auto& c=drive.c;int checks=0;
  auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
+ check(SDL_CursorVisible(),"Gameplay restores the temporary pointer after leaving the menu");
  auto tick=[&](){training.step();shields.sync();shields.step();drive.step();crane.step();bird.step();};
  check(c.stacks[0].size()==1&&training.vm.tick==0&&drive.selected<0,"Integrated visit starts fresh and unassembled");
  tick();check(!training.control&&!crane.grab(1),"Integrated narration blocks crane input");
@@ -16,5 +17,5 @@ void trainingOpeningTests(TrainingSession& training,TankDrive& drive,Forcefields
  check(training.winner==-1,"Opening does not fabricate mission completion");
  for(auto key:{SDLK_G,SDLK_R,SDLK_U,SDLK_F,SDLK_T,SDLK_Q,SDLK_P})check(trainingInspectionKey(key,0),"Normal play blocks inspection shortcuts");
  check(trainingInspectionKey(SDLK_RIGHT,SDL_KMOD_SHIFT)&&!trainingInspectionKey(SDLK_RETURN,0)&&!trainingInspectionKey(SDLK_W,0),"Normal camera and approved skip remain available");
- std::cout<<checks<<" integrated Training opening checks passed (through first switch; second-switch routing remains unresolved)\n";
+ std::cout<<checks<<" integrated Training opening checks passed (automation covers the first switch only)\n";
 }

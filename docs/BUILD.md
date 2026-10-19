@@ -117,7 +117,7 @@ Training dialogue follow-up on `feature/training-dialogue-skip`: instructions no
 
 On `feature/training-menu-integration`, launch `& .\native-prototype\bin\tanktics-menu.exe` from the project root, then choose Campaign ? Training ? first level. Right-click picks up/drops parts; left-click selects a completed tank and orders movement. WASD/arrows pan, Home restores framing, Space advances narration and the accepted Enter modernization skips to a playable handoff. Escape returns to Main Menu. Inspection assembly/teleport/reset shortcuts are disabled in this path.
 
-The tested slice reaches the first switch. The existing portable planner currently rejects the direct second-switch route; later Training is incomplete. No selection/exit completion is awarded. See PROGRESS.md for exact scope and acceptance status.
+Automation currently reaches the first switch. The user verified progression to switch 2 by assembling a new tank outside switch 1; the failed direct-route test is not a tutorial blocker. Gameplay uses a temporary system pointer until the original crane ground-shadow targeting is implemented. Later Training remains incomplete. No selection/exit completion is awarded. See PROGRESS.md for exact scope and acceptance status.
 
 The menu build now compiles `main.cpp` and `world-preview.cpp` with `TANKTICS_WORLD_LIBRARY`. Both the PowerShell and CMake definitions reflect this. Local Training caches/runtime DLLs are still required: prepare them with the existing world build before building the menu on a fresh workspace. They are not committed. No asset preparation is needed merely to run the installed working build.
 
