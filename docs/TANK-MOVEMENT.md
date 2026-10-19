@@ -1,5 +1,11 @@
 # First Training tank activation and driving
 
+## Snow-corner precision follow-up (2026-10-19)
+
+The user still encountered a corner snag after the first repair below. A new shared-engine regression reproduces it from(20.19,20.23), detouring around a forbidden rectangle X20..23/Z23..26 toward(23.17,28.27). The old smoothed route passes through the exact corner(23,23); the tank stops near(22.9712,22.9717), replans the same tangent corner and waits. Exact material traversal alone did not ensure that discrete4096-heading/fixed-point propulsion could execute a zero-clearance ideal segment.
+
+Turn-safe detour checks now reserve a1/32-world-unit neighboring-sample terrain guard along the material traversal. This is a portable numerical clearance allowance, not recovered original physics or an enlarged traversable area. It applies to planner nodes, edges, smoothing and waypoint shortcuts. The existing checked forward/reverse connector can take a driveable boundary pose back to planning clearance. Actual movement still enforces the original material/water/bounds predicates with no exemption; heading-aligned direct passages retain ordinary checks. Tight detours and goals immediately beside forbidden terrain can be conservatively rejected. The first repair is not accepted; exact original routing/reverse behavior and the user route still need comparison.
+
 ## Snow-boundary and corner recovery repair (2026-10-19)
 
 User clarification identifies the reported obstacle as non-driveable snow. A deterministic shared-engine case reproduces the failure: an armed tank starts at(20.1,20), accepts a route toward(20.1,27), moves toZ23.803, blocks at update37 and remains there through800 updates while repeatedly accepting the same route. Its center remains on driveable material1. A forbidden sector2 in cell(20,23) occupies only the end of that cell for this X coordinate: the planner's quarter-unit samples skip it while short propulsion updates encounter it. This is a planner/runtime sampling inconsistency, not evidence of a defective original snow rule or collision response. The exact user's click path was not recorded; the regression reproduces its begin-move/graze/stop/retry pattern.

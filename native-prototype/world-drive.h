@@ -36,18 +36,24 @@ struct TankDrive {
   if(x<1||z<1||x>=c.dimension-2||z>=c.dimension-2||maxSpeed(group,x,z)<=0)return false;
   const auto& cell=physics.world.cells.at(physics.world.cell(x,z));return cell.type==7||!cell.water||cell.water/65536.0<=physics.world.height(x,z)/65536.0+.125;
  }
+ bool landRoomAt(int group,double x,double z)const{
+  // A one-material-sample guard keeps ideal route corners away from terrain
+  // boundaries that discrete heading and fixed-point propulsion cannot follow.
+  for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)if(!landAt(group,x+dx/32.0,z+dz/32.0))return false;return true;
+ }
  // Visit every crossed 1/32 terrain-material square, including arbitrarily
  // short corner intervals. Geometry sampling must not skip forbidden sectors.
- bool landSegment(int group,double ax,double az,double bx,double bz)const{
-  if(!landAt(group,ax,az)||!landAt(group,bx,bz)||!landAt(group,coordinate(bx),coordinate(bz)))return false;
+ bool landSegment(int group,double ax,double az,double bx,double bz,bool room=false)const{
+  auto clear=[&](double x,double z){return room?landRoomAt(group,x,z):landAt(group,x,z);};
+  if(!clear(ax,az)||!clear(bx,bz)||!clear(coordinate(bx),coordinate(bz)))return false;
   const double dx=bx-ax,dz=bz-az;std::vector<double> cuts{0,1};
   auto boundaries=[&](double a,double b){if(a==b)return;for(int i=int(std::floor(std::min(a,b)*32))+1;i<=int(std::floor(std::max(a,b)*32));i++){const double t=(i/32.0-a)/(b-a);if(t>0&&t<1)cuts.push_back(t);}};
   boundaries(ax,bx);boundaries(az,bz);std::sort(cuts.begin(),cuts.end());
-  for(size_t i=1;i<cuts.size();i++){const double t=(cuts[i-1]+cuts[i])*.5,edge=cuts[i];if(!landAt(group,ax+dx*t,az+dz*t)||!landAt(group,ax+dx*edge,az+dz*edge)||!landAt(group,coordinate(ax+dx*edge),coordinate(az+dz*edge)))return false;}
+  for(size_t i=1;i<cuts.size();i++){const double t=(cuts[i-1]+cuts[i])*.5,edge=cuts[i];if(!clear(ax+dx*t,az+dz*t)||!clear(ax+dx*edge,az+dz*edge)||!clear(coordinate(ax+dx*edge),coordinate(az+dz*edge)))return false;}
   return true;
  }
  bool clearAt(int group,double x,double z,bool room)const{
-  if(!landAt(group,x,z))return false;const int root=c.stacks[group].front();const auto origin=physics.position(root);const double h=physics.world.height(x,z)/65536.0;
+  if(!(room?landRoomAt(group,x,z):landAt(group,x,z)))return false;const int root=c.stacks[group].front();const auto origin=physics.position(root);const double h=physics.world.height(x,z)/65536.0;
   const ContactVector delta{x-origin.x,h-physics.world.parts[root].bounds[2]/65536.0-origin.y,z-origin.z};
   if(!room&&physics.treeContact(group,delta))return false;
   const auto obstacles=physics.collisionObstacles(group);
@@ -60,7 +66,7 @@ struct TankDrive {
  }
  bool freeAt(int group,double x,double z)const{return clearAt(group,x,z,false);}
  bool segment(int group,double ax,double az,double bx,double bz,bool room=false)const{
-  if(!landSegment(group,ax,az,bx,bz))return false;const int n=std::max(1,int(std::ceil(std::hypot(bx-ax,bz-az)*4)));
+  if(!landSegment(group,ax,az,bx,bz,room))return false;const int n=std::max(1,int(std::ceil(std::hypot(bx-ax,bz-az)*4)));
   for(int i=0;i<=n;i++)if(!clearAt(group,ax+(bx-ax)*i/n,az+(bz-az)*i/n,room))return false;
   return clearAt(group,coordinate(bx),coordinate(bz),room);
  }
