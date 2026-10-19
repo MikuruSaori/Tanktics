@@ -54,6 +54,7 @@
     "native-prototype/sound-options-findings.md",
     "native-prototype/test-audio-assets.cjs",
     "native-prototype/test-world-preview.cjs",
+    "native-prototype/test-stoneage-world.cjs",
     "native-prototype/test-world-camera.cjs",
     "native-prototype/world-camera.cjs",
     "native-prototype/world-water.cjs",

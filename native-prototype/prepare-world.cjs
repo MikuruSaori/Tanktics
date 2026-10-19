@@ -85,10 +85,12 @@ function terrainShapes(t){
  }
  return out;
 }
-function prepare({blend=true,write=true,quiet=false}={}){
+function prepare({blend=true,write=true,quiet=false,level='L:24'}={}){
+ assert(['L:0','L:24'].includes(level),'Unsupported prepared level');
+ const training=level==='L:24',name=training?'training1':'stoneage1';
  const data=fs.readFileSync(path.join(root,'game/data/tankdata.bin')),exe=fs.readFileSync(path.join(root,'game/tanktics.exe'));
  assert.equal(g.sha(data),ARCHIVE_SHA);assert.equal(g.sha(exe),EXE_SHA);
- const manifest=a.parse(data),entry=manifest.entries.find(e=>e.selector==='L:24'),b=data.subarray(entry.offset,entry.offset+entry.size),t=parseTerrain(b),codes=terrainShapes(t);
+ const manifest=a.parse(data),entry=manifest.entries.find(e=>e.selector===level);assert(entry,'Missing level');const b=data.subarray(entry.offset,entry.offset+entry.size),t=parseTerrain(b),codes=terrainShapes(t);
  const tileEntry=manifest.entries.find(e=>e.selector==='29:0'),tileData=data.subarray(tileEntry.offset,tileEntry.offset+tileEntry.size),tree=g.chunks(tileData);
  const era=['STON','MEDI','MODN','FUTU'][b[1]];assert(era,'Unknown era');
  const eraNode=g.flatten(tree).find(n=>n.tag===era),bodies=g.flatten(eraNode.children).filter(n=>n.tag==='TILE').map(n=>n.children.find(c=>c.tag==='BODY'));
@@ -113,20 +115,21 @@ function prepare({blend=true,write=true,quiet=false}={}){
   cells++;
  }
  const palette=g.enginePalette(data,manifest).rgb,out=path.join(__dirname,'world-assets');if(write)fs.mkdirSync(out,{recursive:true});
- const water=parseWater(b,t),waterTexture=manifest.entries.find(e=>e.selector==='10:1'),waterAnimation=manifest.entries.find(e=>e.selector==='22:0');
- const waterAsset=encodeWater(water,t,data.subarray(waterTexture.offset,waterTexture.offset+waterTexture.size),animationProfiles(data.subarray(waterAnimation.offset,waterAnimation.offset+waterAnimation.size)));
+ let water=null,waterAsset=null;
+ if(training){const waterTexture=manifest.entries.find(e=>e.selector==='10:1'),waterAnimation=manifest.entries.find(e=>e.selector==='22:0');
+ water=parseWater(b,t);waterAsset=encodeWater(water,t,data.subarray(waterTexture.offset,waterTexture.offset+waterTexture.size),animationProfiles(data.subarray(waterAnimation.offset,waterAnimation.offset+waterAnimation.size)));
  assert.equal(waterAsset.polygons.length,b.readUInt32LE(water.start+16),'Training water polygon count mismatch');
- if(write)fs.writeFileSync(path.join(out,'training1-water.bin'),waterAsset.bytes);
+ if(write)fs.writeFileSync(path.join(out,'training1-water.bin'),waterAsset.bytes);}
  assert.equal(t.outer,t.inner,'Original setup expects a square map');
  const camera=initialView(t.outer);
  assert(camera.startX>=0&&camera.startX<=width-640&&camera.startY>=0&&camera.startY<=height-480,'Startup viewport exceeds raster');
  const header=Buffer.alloc(24);header.write('TNKW');header.writeUInt32LE(2,4);header.writeUInt32LE(width,8);header.writeUInt32LE(height,12);header.writeUInt32LE(camera.startX,16);header.writeUInt32LE(camera.startY,20);
- if(write)fs.writeFileSync(path.join(out,'training1.bin'),Buffer.concat([header,palette,pixels]));
- const report={level:'L:24',era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),camera,shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:['Terrain and Training type-1 water preview; entities and player/script camera tracking are pending.','Startup framing is recovered from setup; the original sidebar is not drawn.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
- report.water={regions:water.regions.length,polygons:waterAsset.polygons.length,focus:waterAsset.focus,assetSha256:g.sha(waterAsset.bytes),texture:'10:1',animation:'22:0'};
- report.limitations.push('Water uses a portable affine triangle rasterizer and quantized sine approximation; original x86 edge rounding, wave lookup and runtime timing are not yet compared.');
- if(write){fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'training1.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
+ if(write)fs.writeFileSync(path.join(out,name+'.bin'),Buffer.concat([header,palette,pixels]));
+ const report={level,era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),camera,shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:[training?'Terrain and Training type-1 water preview; entities and player/script camera tracking are pending.':'Terrain-only Stone Age 1 foundation; water, scenery, entities, player/script camera and mission rules are pending.','Startup framing is recovered from setup; the original sidebar is not drawn.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
+ if(training){report.water={regions:water.regions.length,polygons:waterAsset.polygons.length,focus:waterAsset.focus,assetSha256:g.sha(waterAsset.bytes),texture:'10:1',animation:'22:0'};
+ report.limitations.push('Water uses a portable affine triangle rasterizer and quantized sine approximation; original x86 edge rounding, wave lookup and runtime timing are not yet compared.');}
+ if(write){fs.writeFileSync(path.join(out,training?'manifest.json':'stoneage1-manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,name+'.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
  if(!quiet)console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles,materials,water,waterAsset};
 }
-if(require.main===module)prepare();
+if(require.main===module)prepare({level:process.argv[2]||'L:24'});
 module.exports={prepare,decodeBlitter,terrainShapes,shapes,routines,sourceOffsets,offset};

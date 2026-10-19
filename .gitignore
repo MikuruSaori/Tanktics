@@ -95,6 +95,7 @@
 !/native-prototype/terrain-materials.cjs
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-contact-terrain.cjs
+!/native-prototype/test-stoneage-world.cjs
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-alignment.cjs
 !/native-prototype/test-world-audio.cjs
