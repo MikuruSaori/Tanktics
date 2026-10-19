@@ -1,5 +1,7 @@
 # Reproduce the native Windows build
 
+2026-10-19 carrier input-phase checkpoint: existing executable SHA256073D69F030EA9AA7DEB49B82B5350162F976BD905D4F7D791C01D674C0C202B0. Stone Age right-click pickup/drop now applies on the next normal49ms simulation tick. Live mouse positioning remains the current adapter; physical input stages are integrated separately, without a camera or zoom change. No assets need regeneration or new manual replay for this checkpoint. Earlier hashes below are historical.
+
 Normal menu launch/re-entry (2026-10-19): launch the existing updated executable without preview arguments, then use Main Menu -> Campaign -> Stone Age -> level1. Escape returns to Main Menu; the same menu path opens a fresh source-loaded scene again. This shares the verified window/audio/input handoff with Training1. Exact executable SHA256:BEA9698EEA9ECE0E319913434FBF6CC831269C31678D42E99FC7387D651076B0. No asset regeneration or additional manual gameplay replay is needed for this frontend-only change.
 
 ```powershell

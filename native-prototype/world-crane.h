@@ -24,6 +24,18 @@ struct CarrierMotion {
  // 492000 stores the most recent type1 packet;491680 consumes the batch
  // before entity updates. Disabled input retains the pending request.
  void queue(int16_t dx,int16_t dz){pendingX=dx;pendingZ=dz;pending=true;}
+ // 43b570 initializes descriptor gains8/8. 4254c0 clears six low bits
+ // before scaling; negative small deltas intentionally round downward.
+ static int32_t relativeAxis(int16_t delta){const int n=int(delta)*8;return (n>=0?n/64:-int((-int64_t(n)+63)/64))*65536;}
+ // The producer's filtered view vector is converted to world sum/difference,
+ // then418a40 truncates signed packet components toward zero. This does not
+ // replace4254c0's separate stateful direction/speed filter with raw deltas.
+ bool queueViewVector(int32_t horizontal,int32_t vertical){
+  const int64_t sum=int64_t(vertical)+horizontal,difference=int64_t(vertical)-horizontal;
+  if(sum<INT32_MIN||sum>INT32_MAX||difference<INT32_MIN||difference>INT32_MAX)return false;
+  auto shift=[](int64_t n){return n>=0?n/128:-((-n+127)/128);};const auto dx=shift(sum),dz=shift(difference);
+  if(!dx&&!dz)return false;queue(int16_t(uint16_t(dx/256)),int16_t(uint16_t(dz/256)));return true;
+ }
  void tick(bool flag20=false,bool disabled=false){if(pending&&!disabled){command(int(pendingX)*256,int(pendingZ)*256,flag20);pending=false;}else stop(flag20);}
  // 48ad10 stages each mass*velocity product through float and integer
  // truncation before dividing by combined mass. A single double average differs.
@@ -48,6 +60,7 @@ struct Crane {
  CarrierMotion motion;
  int rigMass=0;std::array<int,6> rigBounds{};
  int yaw=0;bool loadFrame=false;PartRotation loadLocalRotation{};double loadLocalY=0;
+ bool pendingClick=false;double clickX=0,clickY=0;
  std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
@@ -109,7 +122,7 @@ struct Crane {
   return (ContactVector{x,y,z}-origin).length()>0;
  }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
  bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
@@ -136,7 +149,12 @@ struct Crane {
  }
  bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
- void step(){sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ // The source input produces a request; entity mutation happens on the shared
+ // clock. Covered-pixel coordinates remain a temporary targeting adapter:
+ // original type5 packets carry no part identity and toggle magnet state.
+ bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
+ bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
+ void step(){consumeClick();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).

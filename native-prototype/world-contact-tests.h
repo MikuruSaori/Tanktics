@@ -1,4 +1,19 @@
 #pragma once
+void carrierInputTests(Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
+ check(CarrierMotion::relativeAxis(0)==0&&CarrierMotion::relativeAxis(7)==0&&CarrierMotion::relativeAxis(8)==65536,"Original descriptor gain8 retains the six-bit positive threshold");
+ check(CarrierMotion::relativeAxis(-1)==-65536&&CarrierMotion::relativeAxis(-8)==-65536&&CarrierMotion::relativeAxis(-9)==-131072,"Original negative descriptor masking rounds down rather than toward zero");
+ check(CarrierMotion::relativeAxis(INT16_MIN)==-268435456&&CarrierMotion::relativeAxis(INT16_MAX)==268369920,"Signed descriptor limits use defined intermediate arithmetic");
+ for(const auto& input:{std::array<int,4>{65536,0,2,-2},{0,65536,2,2},{-65536,0,-2,2},{0,-65536,-2,-2},{65536,65536,4,0},{-65536,65536,0,4},{65536,-65536,0,-4},{-65536,-65536,-4,0}}){
+  CarrierMotion motion;check(motion.queueViewVector(input[0],input[1])&&motion.pending&&motion.pendingX==input[2]&&motion.pendingZ==input[3],"Filtered view vectors produce signed original sum/difference packets in all eight directions");
+  motion.tick();check(motion.velocity.x==input[2]/32.0&&motion.velocity.z==input[3]/32.0,"Original packet uses the actual shared command consumer");
+ }
+ CarrierMotion motion;check(!motion.queueViewVector(0,0)&&!motion.pending,"Zero view vector emits no movement request");motion.queue(16,16);check(motion.queueViewVector(1,0)&&motion.pendingX==0&&motion.pendingZ==0,"A nonzero shifted vector may quantize to a zero packet and supersede an older request");motion.tick();check(motion.velocity.length()==0,"Quantized zero packet does not preserve stale motion");
+ check(motion.queueViewVector(-32895,0)&&motion.pendingX==-1&&motion.pendingZ==1,"World-axis shift rounds down before packet division truncates toward zero");const auto previous=motion;check(!motion.queueViewVector(INT32_MAX,INT32_MAX)&&motion.pendingX==previous.pendingX&&motion.pendingZ==previous.pendingZ,"Unsupported intermediate overflow cannot corrupt an already queued command");
+ crane.tutorial=false;check(crane.queueClick(100,200)&&crane.pendingClick&&crane.held<0,"Pickup request does not mutate a component in the input phase");check(crane.queueClick(110,220)&&crane.clickX==110&&crane.clickY==220,"One pending request retains the latest targeting-adapter position");check(!crane.queueClick(std::numeric_limits<double>::infinity(),0)&&crane.clickX==110,"Invalid pointer input cannot replace a pending request");
+ crane.reset();check(!crane.pendingClick&&!crane.consumeClick(),"Reset/re-entry discards pending interactions");crane.tutorial=true;crane.training.control=false;check(!crane.queueClick(100,200)&&!crane.pendingClick,"Tutorial lock cannot queue a deferred pickup");crane.tutorial=false;
+ std::cout<<checks<<" shared carrier input-stage checks passed\n";
+}
 void carrierContactTests(ContactPhysics& p,Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto policy=p.integrateGroup;
  auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.integrateGroup={};p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.x=crane.z=20.5;crane.y=504480/65536.0;crane.target.valid=true;};
@@ -144,7 +159,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){
