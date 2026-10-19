@@ -138,6 +138,7 @@
     "docs/TANK-MOVEMENT.md",
     "native-prototype/world-drive.h",
     "native-prototype/world-drive-tests.h",
+    "native-prototype/world-tree-combat.h",
     "native-prototype/world-drive.cjs",
     "native-prototype/prepare-world-drive.cjs",
     "native-prototype/world-tank-audio.h",
