@@ -60,7 +60,7 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
 // Continuous translational SAT against the portable oriented boxes. Open
 // intervals preserve existing non-penetrating edge contact and tangential travel.
-struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;};
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;};
 struct ContactSweepWindow {
  double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
  bool slab(double distance,double speed,double extent,ContactVector axis){
@@ -104,8 +104,8 @@ struct ContactPhysics {
  // existing scenery's conservative radius/canopy adapter, not invented boxes.
  ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1)const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
-  for(const auto* obstacle:collisionObstacles(excludedGroup))consider(contactSweep(body,delta,box(*obstacle)));
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id])consider(contactSweep(body,delta,box(id)));}
+  for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle));hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id));hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
@@ -114,7 +114,7 @@ struct ContactPhysics {
    if(std::abs(delta.y)<1e-12){if(bottom>=top)continue;}else if(delta.y>0)window.exit=std::min(window.exit,(top-bottom)/delta.y);else{const double near=(top-bottom)/delta.y;if(near>window.enter){window.enter=near;window.normal={0,1,0};}}
    const double speed=delta.x*delta.x+delta.z*delta.z,dot=dx*delta.x+dz*delta.z,offset=dx*dx+dz*dz-radius*radius;
    if(speed<1e-24){if(offset>=0)continue;}else{const double discriminant=dot*dot-speed*offset;if(discriminant<=0)continue;const double near=(-dot-std::sqrt(discriminant))/speed,far=(-dot+std::sqrt(discriminant))/speed;if(near>window.enter){window.enter=near;window.normal=ContactVector{dx+delta.x*near,0,dz+delta.z*near}.unit();}window.exit=std::min(window.exit,far);}
-   auto hit=window.result();if(hit.initial)hit.normal=ContactVector{dx,0,dz}.unit();consider(hit);
+   auto hit=window.result();if(hit.initial)hit.normal=ContactVector{dx,0,dz}.unit();hit.targetMass=o.mass;hit.obstacle=&o;consider(hit);
   }
   return result;
  }
@@ -149,7 +149,8 @@ struct ContactPhysics {
  void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;}
  void impactSound(int group,double speed,double threshold){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const auto p=position(c.stacks[group].front());worldSound(sound,4,26,p.x,p.y,p.z,80);}
  ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?0x1999:material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};if(snap&&v.length()<6553/65536.0)v={};return v;}
- void impulse(int a,int b,ContactVector normal,int targetMass){if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-mass(a)));}normal=normal.unit();auto& v=states[a].velocity;ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(mass(a),int(std::trunc(v.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);v=v+normal*(result[0]/65536.0-v.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
+ void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
+ void impulse(int a,int b,ContactVector normal,int targetMass){impulseBody(mass(a),states[a].velocity,b,normal,targetMass);}
  void repel(int group,ContactVector toward){auto& v=states[group].velocity;v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
  bool attach(int upper,int lowerGroup,ContactVector movement={}){
   auto& p=c.pieces[upper];if(c.stacks[p.group].size()!=1||c.stacks[lowerGroup].empty())return false;

@@ -139,3 +139,8 @@ Original grounded pitch/roll and initially preserved pickup orientation are now 
 ## Continuous-force and angular follow-up (2026-10-16)
 
 Active feature/part-motion-dynamics corrects permanent speed-only slope sleep, continues through uphill reversal, and applies recovered velocity-driven airborne rotation during carry/tree slide-off. A sampled downhill route allows rest at blocked terrain/scenery. The low-speed snap exemption is a portable-adapter correction rather than an observed exception in original0x49a3c0. Rotated incompatible part overlaps now separate along contact faces. Full original tree normal/trajectory and tilted collision bounds remain unfinished. See TERRAIN-ALIGNMENT.md and PROGRESS.md for evidence, limits and new validation.
+
+
+## Carrier root contact phase (2026-10-19)
+
+Shared swept hits now retain target group, original mass and obstacle reference, supporting response without inventing collision properties or losing source bindings. impulseBody factors the existing component impulse into a body-independent operation; component call sites keep the same arithmetic, anchored policy and target wake behavior. The carrier backend uses it after safe first-contact advancement, including combined load mass and inherited release velocity. Retained49c670 identifies flag20 as the per-physics-pass contact marker that drives the next4775a0/477540 command phase. Initial penetration and the complete original collision iteration remain unresolved; root control is not enabled in the live pointer path. See CRANE-GRABBING.md for phase ordering and approximation boundaries.
