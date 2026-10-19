@@ -8,6 +8,7 @@ struct TrainingSceneHost {
  SDL_Renderer* renderer=nullptr;
  int fxVolume=75;
  bool verifyOpening=false,quitRequested=false,flamethrowerDemo=false;
+ int winner=-1;
  std::string error;
 };
 int playTrainingScene(TrainingSceneHost& host);

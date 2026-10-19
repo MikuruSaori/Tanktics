@@ -25,6 +25,8 @@ struct Menu {
  fs::path assetRoot;int screen=0,musicVolume=75,fxVolume=75,dragKnob=-1;
  // Fresh-game progression: no completed era levels; training/time-trial use bit masks.
  std::array<unsigned,6> progress{{0,0,0,0,8,0}};int selectedCampaign=4,selectedLevel=-1;bool trainingRequested=false;
+ // The recovered Training level-select mask uses bit zero for level one.
+ bool recordTrainingResult(int level,int winner,bool demo){if(demo||level!=0||winner!=0)return false;progress[4]|=1u;return true;}
  struct CreditRow{int id=-1,y=0;};std::array<CreditRow,15>creditRows{};int nextCredit=360;Uint64 creditElapsed=0;
  // Fixed 16px baseline spacing for the temporary 8px font, including blank rows.
  static constexpr int creditPitch=16,creditTop=163;
@@ -102,7 +104,7 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
 #include "campaign-credits-tests.h"
 bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false){
  menu.trainingRequested=false;menu.cancelDrag();audio.close();
- TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,{}};
+ TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,-1,{}};
  SDL_SetWindowTitle(window,flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
  // Temporary pointer until the original crane ground-shadow targeting is ported.
  require(SDL_ShowCursor(),SDL_GetError());
@@ -112,6 +114,7 @@ bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* 
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
  SDL_SetWindowTitle(window,"Tanktics");SDL_HideCursor();
  SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
+ if(result==0)menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);
  menu.loadScreen(0);menu.motion(-1,-1);menu.quit=host.quitRequested;
  audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);
  if(result)menu.notice="Training could not start: "+host.error;
@@ -136,6 +139,8 @@ int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SD
  SDL_Event close{};close.type=SDL_EVENT_QUIT;require(SDL_PushEvent(&close),SDL_GetError());
  check(enterTraining(menu,audio,home,window,renderer)&&menu.quit,"Window close requests application exit instead of reopening gameplay");
  check(menu.progress==progress&&SDL_GetWindowID(window)==id,"Window-close handoff preserves progress and frontend ownership");
+  Menu outcome(home/"assets");const auto initial=outcome.progress[4];check(!outcome.recordTrainingResult(0,-1,false)&&!outcome.recordTrainingResult(0,1,false)&&!outcome.recordTrainingResult(0,0,true)&&outcome.progress[4]==initial,"Exit, loss and explicit combat demo award no Training progress");
+  check(outcome.recordTrainingResult(0,0,false)&&outcome.progress[4]==(initial|1u),"Recovered player-zero win marks Training 1 complete in the source mask");outcome.loadScreen(2);check(outcome.widget(21).normalFrame==0,"Training 1 shows completed artwork after a genuine win result");
  SDL_DestroyTexture(probe);std::cout<<checks<<" menu/Training lifecycle checks passed\n";return 0;
 }
 // Interactive launches log locally; test/capture modes retain their piped output.
