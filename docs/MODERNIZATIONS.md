@@ -4,10 +4,14 @@ Keep recovered original behavior separate from requested changes and temporary a
 
 | Change | Classification | Status |
 |---|---|---|
+| Alt + WASD pans the shared world camera at three times its normal speed | **Modernization, explicitly requested by the user** | Implemented on unmerged feature/stoneage-1-opening; pending manual acceptance |
+| Mouse-wheel world zoom, with fixed-size HUD and cursor anchoring | **Modernization, explicitly requested by the user** | Deferred: needs variable world viewport rendering and a shared inverse input transform; no partial zoom installed |
 | Enter skips the current Training dialogue/camera sequence to the next playable control handoff | **Modernization, explicitly requested by the user** | Accepted in v0.3.12; feature retained |
 | Music/FX knob dragging remains active when the pointer leaves the knob's vertical hitbox; ends on release, focus loss or screen change | **Modernization, explicitly confirmed by the user** | Accepted in v0.1.1; retained in v0.2.0 |
 
 The slider change retains recovered value formulas, endpoint clamps, artwork and arrow/track behavior. Original held-input evidence did not establish independent knob capture; the extended drag tolerance is intentional.
+
+Camera controls (2026-10-19): normal WASD and arrow speeds remain unchanged (Training240 logical pixels/s, development preview500); either Alt key triples WASD axes while held, with simultaneous directions and ordinary bounds. Arrow-only input retains normal speed. This changes camera input only, without changing map scale, mouse/world transforms, HUD, selection, crane or combat controls. Zoom remains a separate follow-up: current frame/water/scenery rasterizers assume640x480, Training bakes sidebar/dialogue into that buffer, and crane/drive/combat pointers and overlays assume unscaled camera offsets. A reliable implementation must parameterize the world viewport, composite it inside the fixed HUD aperture, and share forward/inverse transforms with all picking, targeting, markers, culling and camera bounds. It should reuse prepared assets, begin at1x, clamp zoom, anchor at the cursor where bounds permit, and verify each interaction at multiple window shapes before acceptance. No application-wide stretch or zoom-only picking approximation was added.
 
 Original progression locks are a reconstruction requirement, not an unlock modernization. The temporary SDL help/credits font is an approximation, not a recovered font. Credits spacing and larger-window/file-logging choices are documented in their feature records; this table does not invent a user classification for them.
 
