@@ -60,10 +60,10 @@ PartMeshes decodePartMeshes(const std::vector<uint8_t>& b,int expectedCount=7){
 }
 PartMeshes loadPartMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-part-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing part mesh cache; run build-world.ps1");return decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct PartMeshImage {ScenerySprite sprite;int x,y;};
-PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false){
+PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false,int maxExtent=256){
  const auto& mesh=meshes.parts.at(id);struct Vertex {double x,y,depth,u=0,v=0;};std::vector<Vertex> vertices;double minX=1e30,minY=1e30,maxX=-1e30,maxY=-1e30;
  for(const auto& v:mesh.vertices){const auto r=(birdMode?transformBirdVector:transformPartVector)(v.x*scale.x,v.y*scale.y,v.z*scale.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
- const int x=int(std::floor(minX)),y=int(std::floor(minY)),width=int(std::ceil(maxX))-x+1,height=int(std::ceil(maxY))-y+1;if(width<=0||width>256||height<=0||height>256)throw std::runtime_error("Unsupported projected part mesh bounds");
+ const int x=int(std::floor(minX)),y=int(std::floor(minY)),width=int(std::ceil(maxX))-x+1,height=int(std::ceil(maxY))-y+1;if(maxExtent<1||maxExtent>512||width<=0||width>maxExtent||height<=0||height>maxExtent)throw std::runtime_error("Unsupported projected part mesh bounds");
  PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());
  const auto edge=[](const Vertex& a,const Vertex& b,double px,double py){return (b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);};
  auto triangle=[&](Vertex a,Vertex b,Vertex c,const PartMeshFace& face){double area=edge(a,b,c.x,c.y);if(area==0)return;if(area<0){std::swap(b,c);area=-area;}for(int py=std::max(y,int(std::floor(std::min({a.y,b.y,c.y}))));py<=std::min(y+height-1,int(std::ceil(std::max({a.y,b.y,c.y}))));py++)for(int px=std::max(x,int(std::floor(std::min({a.x,b.x,c.x}))));px<=std::min(x+width-1,int(std::ceil(std::max({a.x,b.x,c.x}))));px++){

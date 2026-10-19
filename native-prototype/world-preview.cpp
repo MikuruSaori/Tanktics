@@ -35,7 +35,7 @@ World decode(const std::vector<uint8_t>& b){
  for(size_t i=0;i<v.rgb.size();i++){const size_t p=paletteOffset+size_t(b[pixelOffset+i])*3;v.rgb[i]=0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2];}
  return v;
 }
-World load(){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/training1.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world-assets/training1.bin; run build-world.ps1");return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+World load(const std::string& name="training1"){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/"+name+".bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world terrain: "+name);return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-water.h"
 #include "world-scenery.h"
 #include "world-part-meshes.h"
@@ -81,6 +81,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
  const int x=int(camera.x),y=int(camera.y);
  for(int row=0;row<H;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);std::fill(target,target+W,0xff000000u);const int sy=y+row,lo=std::max(0,-x),hi=std::min(W,world.w-x);if(sy>=0&&sy<world.h&&hi>lo)std::memcpy(target+lo,world.rgb.data()+size_t(sy)*world.w+x+lo,size_t(hi-lo)*4);}
 }
+#include "world-level.h"
 void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
 void tests(const World& world){
  int checks=0;auto check=[&](bool v,const char* msg){require(v,msg);checks++;};
@@ -351,6 +352,7 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
 int playTrainingScene(TrainingSceneHost& host){
  host.quitRequested=false;host.error.clear();char name[]="tanktics";char* args[]={name,nullptr};return worldMain(1,args,&host);
 }
+int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
 int trainingSceneSelfTest(){char name[]="tanktics",mode[]="--self-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 int trainingSceneCombatTest(){char name[]="tanktics",mode[]="--tree-combat-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 #ifndef TANKTICS_WORLD_LIBRARY

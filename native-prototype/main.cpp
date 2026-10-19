@@ -102,23 +102,29 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  auto config=home/"tests/settings-roundtrip.ini";m.saveSettings(config);Menu reread(home/"assets");reread.loadSettings(config);check(reread.fxVolume==0&&reread.musicVolume==47,"Local configuration roundtrip");{std::ofstream f(home/"tests/settings-invalid.ini");f<<"FXVOL=-1\nAUDIOVOL=101\n";}Menu invalid(home/"assets");invalid.loadSettings(home/"tests/settings-invalid.ini");check(invalid.fxVolume==75&&invalid.musicVolume==75,"Reject invalid persisted ranges");
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
 #include "campaign-credits-tests.h"
-bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false){
+bool enterTraining(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false,const std::string& preview=""){
  menu.trainingRequested=false;menu.cancelDrag();audio.close();
  TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,-1,{}};
- SDL_SetWindowTitle(window,flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
+ SDL_SetWindowTitle(window,!preview.empty()?"Tanktics - Original level development preview":flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
  // Temporary pointer until the original crane ground-shadow targeting is ported.
  require(SDL_ShowCursor(),SDL_GetError());
- const int result=playTrainingScene(host);
+ const int result=preview.empty()?playTrainingScene(host):playLevelPreview(host,preview,verifyOpening);
  // The scene borrows this renderer and never destroys the frontend's SDL state.
  require(SDL_SetRenderTarget(renderer,nullptr),SDL_GetError());require(SDL_SetRenderViewport(renderer,nullptr),SDL_GetError());require(SDL_SetRenderClipRect(renderer,nullptr),SDL_GetError());
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
  SDL_SetWindowTitle(window,"Tanktics");SDL_HideCursor();
  SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
- if(result==0)menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);
+ if(result==0&&preview.empty())menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);
  menu.loadScreen(0);menu.motion(-1,-1);menu.quit=host.quitRequested;
  audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);
- if(result)menu.notice="Training could not start: "+host.error;
+ if(result)menu.notice="World could not start: "+host.error;
  return result==0;
+}
+int levelIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer){
+ int checks=0;auto check=[&](bool b,const char* why){require(b,why);++checks;};const auto progress=menu.progress;const auto id=SDL_GetWindowID(window);
+ menu.loadScreen(3);menu.action(41);check(!menu.trainingRequested&&!menu.notice.empty(),"Stone Age normal launch remains disabled");
+ for(int i=0;i<2;i++){check(enterTraining(menu,audio,home,window,renderer,true,false,"L:0"),"Original level preview renders and exits");check(menu.screen==0&&!menu.trainingRequested&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Preview restores clean menu input");check(menu.progress==progress&&SDL_GetWindowID(window)==id&&audio.ready()&&!SDL_CursorVisible(),"Preview preserves progress, window, audio and menu cursor");}
+ std::cout<<checks<<" original-level/menu lifecycle checks passed\n";return 0;
 }
 int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer){
  int checks=0;auto check=[&](bool value,const char* why){require(value,why);checks++;};
@@ -150,23 +156,25 @@ struct RuntimeLog {
  ~RuntimeLog(){if(out){std::cout.flush();std::cerr.flush();std::cout.rdbuf(out);std::cerr.rdbuf(err);}}
 };
 static void SDLCALL runtimeSDLLog(void*,int,SDL_LogPriority,const char*message){std::cerr<<message<<'\n';}
-int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--world-self-test"||arg=="--world-tree-combat-test"||arg=="--training-integration-test"||arg=="--menus-test"||arg=="--verify-menus"||arg=="--verify"||arg=="--verify-sound"||arg=="--self-test"||arg=="--sound-options-test"||arg=="--audio-test")interactive=false;}try{
-  fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";bool verify=false,test=false,verifySound=false,verifyMenus=false,integrationTest=false,flamethrowerDemo=false;if(interactive){log.open(home/"tanktics.log");SDL_SetLogOutputFunction(runtimeSDLLog,nullptr);}for(int i=1;i<argc;i++){if(std::string(argv[i])=="--world-self-test")return trainingSceneSelfTest();if(std::string(argv[i])=="--world-tree-combat-test")return trainingSceneCombatTest();if(std::string(argv[i])=="--training-integration-test")integrationTest=true;if(std::string(argv[i])=="--flamethrower-demo")flamethrowerDemo=true;if(std::string(argv[i])=="--menus-test")return campaignCreditsTests(home);if(std::string(argv[i])=="--verify-menus")verifyMenus=true;if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
+int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--level-loading-test"||arg=="--world-self-test"||arg=="--world-tree-combat-test"||arg=="--training-integration-test"||arg=="--menus-test"||arg=="--verify-menus"||arg=="--verify"||arg=="--verify-sound"||arg=="--self-test"||arg=="--sound-options-test"||arg=="--audio-test")interactive=false;}try{
+  fs::path home=fs::absolute(argv[0]).parent_path().parent_path(),captures=home/"screenshots";std::string previewLevel;bool levelTest=false,previewRequested=false;bool verify=false,test=false,verifySound=false,verifyMenus=false,integrationTest=false,flamethrowerDemo=false;if(interactive){log.open(home/"tanktics.log");SDL_SetLogOutputFunction(runtimeSDLLog,nullptr);}for(int i=1;i<argc;i++){if(std::string(argv[i])=="--level-preview"){require(i+1<argc,"Expected original level selector");previewLevel=argv[++i];require(previewLevel=="L:0"||previewLevel=="L:24","Unsupported level preview");previewRequested=true;}if(std::string(argv[i])=="--level-loading-test")levelTest=true;if(std::string(argv[i])=="--world-self-test")return trainingSceneSelfTest();if(std::string(argv[i])=="--world-tree-combat-test")return trainingSceneCombatTest();if(std::string(argv[i])=="--training-integration-test")integrationTest=true;if(std::string(argv[i])=="--flamethrower-demo")flamethrowerDemo=true;if(std::string(argv[i])=="--menus-test")return campaignCreditsTests(home);if(std::string(argv[i])=="--verify-menus")verifyMenus=true;if(std::string(argv[i])=="--verify")verify=true;if(std::string(argv[i])=="--verify-sound")verifySound=true;if(std::string(argv[i])=="--self-test")test=true;if(std::string(argv[i])=="--sound-options-test")return soundOptionsTests(home);if(std::string(argv[i])=="--audio-test")return audioTests(home);if(std::string(argv[i])=="--capture-dir"&&i+1<argc)captures=argv[++i];}
  Menu menu(home/"assets");if(test){selftest(menu);return soundEventTests(home/"assets");}if(interactive)menu.loadSettings(home/"native-settings.ini");
  require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());SDL_Window*window=nullptr;SDL_Renderer*renderer=nullptr;
  MenuAudio audio;audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);menu.sound=[&audio](int id){audio.event(id);};menu.volumeChanged=[&audio](int value){audio.setVolume(value);};
  int windowWidth=640,windowHeight=480;
  if(interactive){double scale=2.0;SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable))scale=std::min({scale,std::max(1,usable.w-64)/640.0,std::max(1,usable.h-64)/480.0});windowWidth=int(640*scale);windowHeight=int(480*scale);}
- require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",windowWidth,windowHeight,SDL_WINDOW_RESIZABLE|(integrationTest?SDL_WINDOW_HIDDEN:0),&window,&renderer),SDL_GetError());
+ require(SDL_CreateWindowAndRenderer("Tanktics native menu | TEMPORARY HELP FONT | F12 capture",windowWidth,windowHeight,SDL_WINDOW_RESIZABLE|((integrationTest||levelTest)?SDL_WINDOW_HIDDEN:0),&window,&renderer),SDL_GetError());
  if(interactive){SDL_SetWindowPosition(window,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED);int width=0,height=0;require(SDL_GetWindowSize(window,&width,&height),SDL_GetError());std::cout<<"Window started: "<<width<<" x "<<height<<"; logical canvas: 640 x 480\n"<<std::flush;}
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());SDL_HideCursor();
  auto*texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,640,480);require(texture,SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
  auto*cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,36,36);require(cursorTexture,SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
  std::vector<unsigned char>rgba(640*480*4),cursorRGBA(36*36*4);Uint64 lastTitle=SDL_GetTicks(),lastCursor=lastTitle,lastHeld=lastTitle,lastCredits=lastTitle;int verifyStep=0;bool capture=false;
  fs::create_directories(captures);
+  if(levelTest){const int result=levelIntegrationTests(menu,audio,home,window,renderer);SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();return result;}
   if(integrationTest){const int result=trainingIntegrationTests(menu,audio,home,window,renderer);SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();return result;}
   if(flamethrowerDemo){menu.trainingRequested=true;menu.selectedCampaign=4;menu.selectedLevel=0;}
- while(!menu.quit){SDL_Event e;while(SDL_PollEvent(&e)){require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menu.cancelDrag();menu.motion(-1,-1);}else if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_Y)menu.answer(true);if(e.key.key==SDLK_N)menu.answer(false);if(e.key.key==SDLK_F12)capture=true;}}
+ while(!menu.quit){SDL_Event e;while(SDL_PollEvent(&e)){require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menu.cancelDrag();menu.motion(-1,-1);}else if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_Y)menu.answer(true);if(e.key.key==SDLK_N)menu.answer(false);if(e.key.key==SDLK_F12)capture=true;if(e.key.key==SDLK_F8&&!previewLevel.empty())previewRequested=true;}}
+  if(previewRequested){enterTraining(menu,audio,home,window,renderer,false,false,previewLevel);previewRequested=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
   if(menu.trainingRequested){enterTraining(menu,audio,home,window,renderer,false,flamethrowerDemo);flamethrowerDemo=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
  Uint64 now=SDL_GetTicks();if(!verifyMenus)menu.advanceCredits(now-lastCredits);lastCredits=now;if(now-lastTitle>=75){menu.emblem=(menu.emblem+1)%10;lastTitle=now;}if(now-lastCursor>=75){menu.cursor=(menu.cursor+1)%10;lastCursor=now;}
  if(now-lastHeld>=20){menu.heldTick();lastHeld=now;}

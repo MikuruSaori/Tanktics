@@ -1,8 +1,11 @@
 'use strict';
 const assert=require('assert');
 const {prepare}=require('./prepare-world.cjs');
+const fs=require('fs'),path=require('path');
+const {prepareLevel}=require('./prepare-level.cjs'),{decodeLevel,definition}=require('./original-level.cjs');
+const {preparePartMeshes}=require('./prepare-part-meshes.cjs');
 
-const stone=prepare({level:'L:0',write:false,quiet:true});
+const pack=prepareLevel({level:'L:0',write:false,quiet:true}),stone=pack.world;
 assert.equal(stone.report.level,'L:0');
 assert.equal(stone.report.era,'STON');
 assert.deepEqual([stone.t.outer,stone.t.inner],[127,127]);
@@ -11,9 +14,31 @@ assert.deepEqual([stone.report.camera.startX,stone.report.camera.startY],[2844,1
 assert.equal(stone.report.cells,126*126);
 assert.equal(stone.report.imageSha256,'03763301067270b210976bf0ab852dfb977d3ed9d9f1777ff5fc9ba9237f1800');
 assert.equal(stone.waterAsset,null);
+assert.equal(pack.scenery.instances.length,491);
+assert.equal(new Set(pack.scenery.instances.map(o=>o.index)).size,491);
+assert(pack.scenery.instances.every(o=>o.gridX>=0&&o.gridX<126&&o.gridY>=0&&o.gridY<126));
+assert.equal(pack.source.entities.filter(e=>e.role===1).length,20);
+const tanks=pack.source.entities.filter(e=>e.role===2),members=pack.source.entities.filter(e=>e.role===3);
+assert.equal(tanks.length,10);assert.equal(members.length,52);
+assert.equal(tanks.reduce((n,e)=>n+e.memberCount,0),52);
+assert.equal(tanks.filter(e=>e.owner===0).length,2);assert.equal(tanks.filter(e=>e.owner===1).length,8);
+assert(members.every(e=>pack.source.entities[e.parent].role===2));
+assert.deepEqual(pack.source.entities[0].position,[327680,53384,7929856]);
+assert.deepEqual(pack.source.entities.find(e=>e.role===4).position,[106*65536,655616,106*65536]);
+const factory=pack.source.entities.find(e=>e.role===5);assert.equal(factory.owner,0);assert.equal(factory.productionCount,59);assert.equal(factory.position[0],110*65536);assert.equal(factory.position[2],112*65536);
+assert.equal(pack.source.entities.filter(e=>e.role===6).length,4);
+assert.equal(pack.report.water.supported,7);assert.equal(pack.report.water.omitted.length,9);
+assert.deepEqual([...new Set(pack.report.water.omitted.map(r=>r.type))],[3,4,5]);
+assert(pack.entities.filter(e=>e.role===3&&e.kind===3&&e.owner===1).every(e=>e.mesh===-1));
+assert.equal(pack.source.unresolved.reduce((n,g)=>n+g.count,0),61);
+assert.throws(()=>definition('../training1'));
+assert.throws(()=>prepareLevel({level:'L:1',write:false,quiet:true}));
 
 const training=prepare({write:false,quiet:true});
 assert.equal(training.report.level,'L:24');
 assert.equal(training.report.imageSha256,'1dd481c6f4f291e0288144bef96ff13f62f85a4a9dcebef5e85cf0b331156630');
 assert(training.waterAsset);
-console.log('Stone Age 1 original-terrain preparation and Training compatibility passed');
+const original=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));
+assert.equal(decodeLevel(original,'L:24').entities.length,8);
+assert(preparePartMeshes({write:false,quiet:true}).bytes.equals(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-part-meshes.bin'))),'Accepted Training mesh cache must remain byte-identical');
+console.log('Stone Age world/entity grouping, ownership, scenery/water and Training compatibility passed');

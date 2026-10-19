@@ -12,6 +12,7 @@ struct TrainingSceneHost {
  std::string error;
 };
 int playTrainingScene(TrainingSceneHost& host);
+int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
 int trainingSceneSelfTest();
 int trainingSceneCombatTest();
 

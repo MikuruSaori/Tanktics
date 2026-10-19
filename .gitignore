@@ -59,6 +59,7 @@
 !/native-prototype/README.md
 !/native-prototype/audio-tests.h
 !/native-prototype/audit-scenery-locations.cjs
+!/native-prototype/build-level-review.ps1
 !/native-prototype/build-world.ps1
 !/native-prototype/build.ps1
 !/native-prototype/campaign-credits-findings.md
@@ -68,6 +69,7 @@
 !/native-prototype/main.cpp
 !/native-prototype/menu-audio-findings.md
 !/native-prototype/menu-audio.h
+!/native-prototype/original-level.cjs
 !/native-prototype/prepare-assets.cjs
 !/native-prototype/prepare-audio.cjs
 !/native-prototype/prepare-campaign-credits.cjs
@@ -80,6 +82,7 @@
 !/native-prototype/prepare-highlights.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
+!/native-prototype/prepare-level.cjs
 !/native-prototype/prepare-part-meshes.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
@@ -140,6 +143,7 @@
 !/native-prototype/world-highlights.h
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
+!/native-prototype/world-level.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs

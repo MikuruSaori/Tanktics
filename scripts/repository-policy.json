@@ -173,6 +173,10 @@
     "native-prototype/world-training-audio-tests.h",
     "native-prototype/world-training-skip-tests.h",
     "native-prototype/training-scene.h",
-    "native-prototype/training-opening-tests.h"
+    "native-prototype/training-opening-tests.h",
+    "native-prototype/original-level.cjs",
+    "native-prototype/prepare-level.cjs",
+    "native-prototype/world-level.h",
+    "native-prototype/build-level-review.ps1"
   ]
 }

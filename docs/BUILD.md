@@ -1,5 +1,16 @@
 # Reproduce the native Windows build
 
+## Stone Age level-loading review (unaccepted feature)
+
+With the existing menu/Training caches and retained dependencies present, run from the project root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-level-review.ps1
+& .\native-prototype\bin\tanktics-stoneage-review.exe --level-preview L:0
+```
+
+This builds a separate executable, prepares only the Stone Age package from the locally owned archive/executable and runs `--level-loading-test` on that newly compiled application. It preserves accepted executables. The preview reuses native rendering and menu handoff; gameplay remains disabled. B focuses the Part-o-Matic, R a recovered structure, Tab cycles entities, arrows/WASD pan, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
+
 ## Inputs
 
 - Windows x64, Node.js24 (tested24.22.0), a C++17 compiler and SDL3 development package.
