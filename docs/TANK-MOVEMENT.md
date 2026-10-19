@@ -1,5 +1,10 @@
 # First Training tank activation and driving
 
+## Source assembly lifecycle integration (2026-10-19)
+
+The accepted snow-corner correction remains unchanged. Stone Age drive eligibility now uses a separate runtime activation view refreshed from current component groups, radar ownership and readiness; immutable source initialization stays in LoadedLevel.activation. Original tanks can lose their radar through the shared crane, invalidate stale orders, regain readiness on collision reattachment and accept a new destination. Newly constructed source tanks also register through this path rather than requiring an original preassembled-root entry. Source-era/state-aware assembly preserves each saved yaw while resetting relative heading. Both an original reassembled tank and a newly built original loose-parts tank reach normal destinations in source-scene regressions. Crane/mission scope and approximation limits are in CRANE-GRABBING.md; broader Stone Age acceptance is pending.
+
+
 ## Snow-corner precision follow-up (2026-10-19)
 
 The user still encountered a corner snag after the first repair below. A new shared-engine regression reproduces it from(20.19,20.23), detouring around a forbidden rectangle X20..23/Z23..26 toward(23.17,28.27). The old smoothed route passes through the exact corner(23,23); the tank stops near(22.9712,22.9717), replans the same tangent corner and waits. Exact material traversal alone did not ensure that discrete4096-heading/fixed-point propulsion could execute a zero-clearance ideal segment.

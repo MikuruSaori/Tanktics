@@ -10,11 +10,12 @@ CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
 CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
 struct Crane {
+ std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
  void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
   for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||int(i)==held||(p.airborne&&!physics))continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
@@ -34,7 +35,7 @@ struct Crane {
  }
  bool grab(int id){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
-  const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
+  const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
   const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;x=p.x+p.offsetX;z=p.z+p.offsetZ;if(physics){physics->forget(id);attachmentPoint=physics->position(id)+ContactVector{0,3.2,0};falling=-1;}y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }

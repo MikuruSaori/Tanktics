@@ -37,6 +37,8 @@ eq(rollEnvelope([-65536,131072,-196608,262144,-32768,32768],1024),[-262144,19660
 const setup=prepareLevelActivation({write:false,quiet:true,source}),originalPlayers=source.playerRecords.map(p=>Buffer.from(p,'hex'));
 eq(setup.bytes,read('native-prototype/bin/world-assets/stoneage1-content-activation.bin'));
 for(let i=0;i<originalPlayers.length;i++){eq([0,1,2,3].map(k=>setup.bytes.readUInt32LE(24+i*20+k*4)),Array.from(originalPlayers[i].subarray(36,40)));}
+eq(setup.bytes.readUInt32LE(4),2);eq(setup.parts.length,72);eq(setup.parts.reduce((m,p)=>(m[p.era]=(m[p.era]||0)+1,m),{}),{0:28,1:44});
+for(const part of setup.parts){const e=source.entities[part.entity];eq(part.era,e.kind===3?source.players[e.owner].era:e.parent>=0?source.entities[e.parent].owner===0?0:1:0);}
 const rawWater=Array.from({length:127*127},()=>[0,7]);for(const r of source.water.regions)for(const cell of [...r.cells,...r.outline])rawWater[cell.x*127+cell.y]=[r.height*0x3144,r.type];
 eq(source.water.regions.length,16);eq([...new Set(source.water.regions.map(r=>r.type))].sort(),[1,3,4,5]);
 let p=48;for(let q=0;q<127*127;q++,p+=32){eq(bytes.readInt32LE(p),world.t.heights[q]);eq(bytes.readInt32LE(p+4),world.codes[q]);for(let s=0;s<4;s++)eq(bytes.readInt32LE(p+8+s*4),world.materials.material(Math.floor(q/127),q%127,s)>>2);eq([bytes.readInt32LE(p+24),bytes.readInt32LE(p+28)],rawWater[q]);}

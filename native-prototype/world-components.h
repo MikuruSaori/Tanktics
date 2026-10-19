@@ -2,10 +2,12 @@
 // Shared component storage; Training cache decoding remains a separate adapter.
 struct PartPose {int sprite,x,y;};
 struct TankPiece {
+ int era=0,state=0;
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
  bool active=true,airborne=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;
 };
 struct Components {
+ std::function<bool(int,int)> allowStack;
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
  PartMeshes* meshes=nullptr;std::vector<int> dynamicSlots,meshBindings;std::vector<std::array<int,3>> cachedAngles;std::vector<PartPose> dynamicPartPose;
@@ -20,9 +22,11 @@ struct Components {
  bool demo(){reset();for(int id:{1,5,2}){const auto base=pieces[0],part=pieces[id];if(!move(id,base.x-part.x,base.z-part.z)||!stack(id))return false;}return true;}
  bool stack(int selected,int targetGroup=-1,bool contact=false){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne)return false;if(stacks.at(upper.group).size()!=1)return false;
   for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if((targetGroup>=0&&int(i)!=targetGroup)||lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(!contact&&(base.x!=upper.x||base.z!=upper.z))continue;
+   if((upper.state&1)||(top.state&1)||(allowStack&&!allowStack(selected,int(i))))continue;
+   if(upper.era!=5&&std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].era!=5&&pieces[id].era!=upper.era;}))continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
    if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
-   stacks[upper.group].clear();if(contact){upper.x=base.x;upper.z=base.z;upper.offsetX=base.offsetX;upper.offsetZ=base.offsetZ;}upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.localYaw=0;upper.turn=base.turn;upper.pitch=base.pitch;upper.roll=base.roll;upper.spinYaw=base.spinYaw;upper.stackOffsetY=top.stackOffsetY+(top.maxY-upper.minY)/65536.0;upper.group=int(i);lower.push_back(selected);return true;
+   stacks[upper.group].clear();if(contact){upper.x=base.x;upper.z=base.z;upper.offsetX=base.offsetX;upper.offsetZ=base.offsetZ;}upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.localYaw=0;upper.turn=base.turn;upper.pitch=base.pitch;upper.roll=base.roll;upper.spinYaw=(base.yaw+base.spinYaw-upper.yaw)&4095;upper.stackOffsetY=top.stackOffsetY+(top.maxY-upper.minY)/65536.0;upper.group=int(i);lower.push_back(selected);return true;
   }return false;
  }
  SceneryInstance pose(int id)const{const auto& p=pieces.at(id);if(meshes&&(p.pitch||p.roll||p.spinYaw||p.localYaw)){const auto f=dynamicPartPose.at(id);const double x=p.x+p.offsetX,z=p.z+p.offsetZ;return {f.x+int(std::lround((x-z)*24+(dimension-1)*24+48)),f.y+int(std::lround((x+z)*12+234-p.y*(6*7.9289566e-05*65536))),f.sprite};}const auto f=p.frames.at(p.turn);const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}

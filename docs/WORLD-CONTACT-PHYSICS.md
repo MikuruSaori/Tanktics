@@ -1,5 +1,10 @@
 # Training contact physics working slice
 
+## Shared source component lifecycle (2026-10-19)
+
+Stone Age now steps supported loose components and detached/released player parts through this same solver. Supported partial/complete assemblies also integrate when ordered or moving; unsupported enemy groups remain anchored collision participants. The carrier uses shared seeking/capture/held exclusion and release launch, without resetting unrelated states or importing Training contacts. Compatible attachment calls the shared Components operation with source state/era checks and an unsupported-target policy. The solver itself and accepted snow navigation were unchanged in this milestone. Original source contact data/identities remain intact. See CRANE-GRABBING.md for initialization, eligibility, tested source assembly and portable limits. Initial source poses remain the loading baseline; independent runtime terrain alignment is now permitted for loose parts. Earlier anchored-loose-part policies below are historical.
+
+
 ## Stone Age complete initial contact coverage (2026-10-19)
 
 TNCT v5 classifies all557 original source scene records, yielding562 contact entries. New coverage comprises15 sheep,11 crates, the Part-o-Matic wrapper/satellite, four receiver structures, six powerups, two compound gates and two panels. The source remains untouched; raw groups use reader/offset/model bindings instead of fabricated visual entities. Constructor runtime component flags are appended separately from saved flags. Decode alone stays inert; the reviewed level-driving boundary installs those runtime words and limits shared simulation to explicitly ordered local-player assemblies. Training TNCT v2 remains independent and byte-identical.

@@ -18,6 +18,12 @@ function componentModel(exe,kind,subtype,playerEra){
  if(kind===3){assert(Number.isInteger(playerEra)&&playerEra>=0&&playerEra<=4,'Radar requires recovered player era');return [60,199,337,475,566][playerEra];}
  const [address,count]=[[0x687000,25],[0x687038,14],[0x687070,80]][kind];assert(subtype<count,'Unsupported component subtype');const id=exe.readUInt16LE(offset(exe,address)+subtype*2);assert(id!==65535,'Unassigned component model');return id;
 }
+// Recovered 0x482fc0 scans 119 four-byte kind/subtype/era entries.
+function componentEra(table,kind,subtype,players){
+ assert.equal(table.length,0x1dc,'Invalid original era table');
+ if(kind===3){assert(players[subtype],'Missing radar owner setup');return players[subtype].era;}
+ for(let i=0;i<119;i++){const p=i*4;if(table[p]===kind&&table[p+1]===subtype)return table[p+2];}return 4;
+}
 function trainingComponents(data,exe){
  const inventory=inspect(data),scene=inventory.levels.find(l=>l.selector==='L:24');
  return scene.objects.map((o,index)=>{const modelId=componentModel(exe,o.kind,o.subtype,o.kind===3?0:undefined),location=modelLocation(modelId),model=inventory.banks.find(b=>b.selector===location.selector).models[location.index];
@@ -41,4 +47,4 @@ function stackAllowed(lower,upper){
 }
 function stackOffsets(parts){assert(parts.length>0&&parts.length<=10,'Invalid component stack size');let y=0;return parts.map((p,i)=>{if(i)y+=parts[i-1].bounds[3]-p.bounds[2];return y;});}
 function main(){const root=path.dirname(__dirname),objects=trainingComponents(fs.readFileSync(path.join(root,'game/data/tankdata.bin')),fs.readFileSync(path.join(root,'game/tanktics.exe'))).map(({model,...o})=>o),file=path.join(root,'native-prototype/world-research/tank-components.json');fs.writeFileSync(file,JSON.stringify({level:'L:24',objects,limitations:['Training-only player era and source transforms; no complete crane/physics simulation.','Stack helper recovers type/era/state/order constraints; collision contact geometry and full tank statistics remain separate.']},null,2)+'\n');console.log(JSON.stringify({objects:objects.length,models:objects.map(o=>o.modelId),report:'native-prototype/world-research/tank-components.json'}));}
-if(require.main===module)main();module.exports={componentModel,componentCollision,trainingComponents,integerGroundHeight,stackAllowed,stackOffsets,instanceColors};
+if(require.main===module)main();module.exports={componentEra,componentModel,componentCollision,trainingComponents,integerGroundHeight,stackAllowed,stackOffsets,instanceColors};
