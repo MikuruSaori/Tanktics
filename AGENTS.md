@@ -4,6 +4,8 @@ Prioritize efficient, accurate completion of the faithful native game. Choose wo
 
 Request manual testing when user observations or original-game comparisons would materially resolve uncertainty or validate a significant milestone. Otherwise use focused automated checks, preserve working checkpoints, summarize development and recommend the next implementation milestone. Avoid repeated expensive checks without a specific reason, unnecessary research and perfectionism when existing fidelity is sufficient to continue. This does not authorize merging or promoting unaccepted gameplay changes.
 
+Own milestone selection and execution: after completing a milestone, evaluate remaining dependencies, choose and implement the highest-value reusable step toward the faithful full game, verify it, update the handoff and preserve reviewed source-only commits privately. Avoid requiring narrowly prescribed assignments. Stop at a coherent checkpoint when manual acceptance, original-game comparison, a substantial scope decision or an unresolved blocker needs user input; otherwise identify the next priority and its reason. Do not merge unaccepted work, promote releases or make major gameplay-design decisions without approval.
+
 Read `docs/PROGRESS.md` at the start of project work. It is the central current-status and handoff record; older reports retain historical context.
 
 When the user asks about project progress, point them to `docs/PROGRESS.md`. They verified reading it locally in File Explorer/Notepad. Prefer the local path; if needed, explain how to open the repository's `docs` folder in File Explorer and open `PROGRESS.md` with Notepad, since the GitHub link did not work for them.
