@@ -13,7 +13,7 @@ struct TrainingSceneHost {
 };
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
-int trainingSceneSelfTest();
+int trainingSceneSelfTest(bool seekingOnly=false);
 int trainingSceneCombatTest();
 
 inline bool trainingInspectionKey(SDL_Keycode key,SDL_Keymod mod){

@@ -1,20 +1,39 @@
 #pragma once
 // Recovered carrier/top-part rules with temporary mouse targeting and simple falling.
-struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0;};
+struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0,mass=0;std::array<int,6> bounds{};};
 CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
  if(b.size()<32||std::memcmp(b.data(),"TNCR",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=b.size()-32||le32(b.data()+28)!=71)throw std::runtime_error("Invalid crane cache");
  CraneArt out;out.x=int32_t(le32(b.data()+12));out.y=int32_t(le32(b.data()+16));out.minY=int32_t(le32(b.data()+20));out.maxY=int32_t(le32(b.data()+24));
  if(std::abs(int64_t(out.x))>256||std::abs(int64_t(out.y))>256||out.minY>out.maxY||out.minY< -8*65536||out.maxY>8*65536)throw std::runtime_error("Invalid crane bounds");
  out.scene=decodeScenery(std::vector<uint8_t>(b.begin()+32,b.end()),world.w,world.h);if(out.scene.sprites.size()!=1||!out.scene.instances.empty())throw std::runtime_error("Invalid crane artwork");return out;
 }
-CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
+void decodeCarrierContact(const std::vector<uint8_t>& b,CraneArt& out){
+ if(b.size()!=40||std::memcmp(b.data(),"TNCC",4)||le32(b.data()+4)!=1||le32(b.data()+36))throw std::runtime_error("Invalid carrier contact cache");
+ const int mass=int32_t(le32(b.data()+8));std::array<int,6> bounds;for(int i=0;i<6;i++)bounds[i]=int32_t(le32(b.data()+12+i*4));
+ if(mass<=0||mass>100*65536)throw std::runtime_error("Invalid carrier mass");for(int i=0;i<6;i+=2)if(bounds[i]>bounds[i+1]||bounds[i]<-8*65536||bounds[i+1]>8*65536)throw std::runtime_error("Invalid carrier bounds");
+ if(bounds[2]!=out.minY||bounds[3]!=out.maxY)throw std::runtime_error("Inconsistent carrier bounds");out.mass=mass;out.bounds=bounds;
+}
+CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");auto art=decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);std::ifstream rig(std::string(SDL_GetBasePath())+"world-assets/training1-carrier-contact.bin",std::ios::binary);if(rig)decodeCarrierContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(rig)),{}),art);return art;}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
 // Original flying-body command backend (0x4775a0 / 0x477540). Commands are
 // signed 16.16 vectors, not cursor destinations. The pointer adapter below
 // deliberately does not manufacture physical velocity from mouse displacement.
 struct CarrierMotion {
- ContactVector velocity;
+ ContactVector velocity;bool commanded=false;
+ bool pending=false;int16_t pendingX=0,pendingZ=0;
+ // 492000 stores the most recent type1 packet;491680 consumes the batch
+ // before entity updates. Disabled input retains the pending request.
+ void queue(int16_t dx,int16_t dz){pendingX=dx;pendingZ=dz;pending=true;}
+ void tick(bool flag20=false,bool disabled=false){if(pending&&!disabled){command(int(pendingX)*256,int(pendingZ)*256,flag20);pending=false;}else stop(flag20);}
+ // 48ad10 stages each mass*velocity product through float and integer
+ // truncation before dividing by combined mass. A single double average differs.
+ static ContactVector captureVelocity(int mass,ContactVector velocity,int loadMass,ContactVector loadVelocity){
+  if(mass<=0||loadMass<=0||int64_t(mass)+loadMass>std::numeric_limits<int>::max())throw std::runtime_error("Invalid capture mass");
+  auto axis=[&](double a,double b){const auto momentum=[](int m,double v){return std::trunc((float(m)*float(ContactPhysics::quant(v)*65536))*float(1.0/65536));};return double(std::trunc((float(momentum(mass,a)+momentum(loadMass,b))/float(mass+loadMass))*65536.0f))/65536;};
+  return {axis(velocity.x,loadVelocity.x),axis(velocity.y,loadVelocity.y),axis(velocity.z,loadVelocity.z)};
+ }
  void command(int32_t dx,int32_t dz,bool flag20=false){
+  commanded=true;
   auto axis=[&](int32_t input,double previous){
    const int64_t scaled=int64_t(input)*8;
    if(!flag20)return double(scaled)/65536;
@@ -27,11 +46,16 @@ struct CarrierMotion {
 };
 struct Crane {
  CarrierMotion motion;
+ int rigMass=0;std::array<int,6> rigBounds{};
  std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
- Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
+ Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
+ void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;}
+ void captureRig(int id){if(!art.mass)return;const auto& load=physics->world.parts.at(id);if(motion.commanded)motion.velocity=CarrierMotion::captureVelocity(rigMass,motion.velocity,load.mass,physics->states[c.pieces[id].group].velocity);rigMass+=load.mass;for(int axis:{0,4}){rigBounds[axis]=std::min(rigBounds[axis],load.bounds[axis]);rigBounds[axis+1]=std::max(rigBounds[axis+1],load.bounds[axis+1]);}rigBounds[2]+=load.bounds[2]-load.bounds[3];}
+ ContactBox rigBox(ContactVector delta={},int yaw=0)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,yaw);}
+ bool rigSceneClear(ContactVector delta={},int yaw=0)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,yaw),attached?c.pieces[held].group:-1);}
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};motion={};velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};motion={};restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
  bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
@@ -45,7 +69,7 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
- void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;restoreRig();visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
  void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
@@ -56,7 +80,7 @@ struct Crane {
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
   const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;x=p.x+p.offsetX;z=p.z+p.offsetZ;if(physics){physics->forget(id);attachmentPoint=physics->position(id)+ContactVector{0,3.2,0};falling=-1;}y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  void step(){sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
@@ -74,7 +98,7 @@ struct Crane {
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
    // unported; proximity alone must not attach an obstructed or underside part.
-   if(difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
+   if(difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
    else status="Magnet seeking - contact may obstruct pickup";
   }
   if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
@@ -106,7 +130,10 @@ void craneTests(const World& world,Crane& crane){
  reset();check(clickPart(2),"Invalid order fixture");track=cranePixel(c,0);crane.pointer(track[0],track[1]);crane.release();settle();check(c.stacks[0].size()==1&&c.stacks[2].size()==1,"Radar directly on tracks does not attach");
  // Masked black is pickable; uncovered pixels in the same sprite are not.
  reset();auto pose=c.pose(1);auto& sprite=c.artwork.sprites.at(pose.sprite);bool black=false,hole=false;for(size_t i=0;i<sprite.pixels.size();i++){int px=pose.x+int(i%sprite.width),py=pose.y+int(i/sprite.width);if(sprite.coverage[i]&&!sprite.pixels[i]){check(crane.pick(px,py)==1,"Opaque black participates in picking");black=true;break;}}check(black,"Engine includes covered black");for(size_t i=0;i<sprite.coverage.size();i++)if(!sprite.coverage[i]){check(crane.pick(pose.x+int(i%sprite.width),pose.y+int(i/sprite.width))<0,"Transparent sprite hole rejects picking");hole=true;break;}check(hole,"Engine has transparent outside pixels");
- std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<6;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[4]=2;if(mode==2)b[28]=72;if(mode==3)b[15]=127;if(mode==4)b[23]=127;if(mode==5)b.push_back(0);bool rejected=false;try{decodeCrane(b,world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed crane cache");}
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<6;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[4]=3;if(mode==2)b[28]=72;if(mode==3)b[15]=127;if(mode==4)b[23]=127;if(mode==5)b.push_back(0);bool rejected=false;try{decodeCrane(b,world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed crane cache");}
+ const auto legacy=decodeCrane(valid,world);check(legacy.mass==0&&legacy.scene.sprites[0].pixels==crane.art.scene.sprites[0].pixels,"Legacy artwork remains byte-compatible; absent companion marks rig physics unavailable");
+ std::ifstream rigFile(std::string(SDL_GetBasePath())+"world-assets/training1-carrier-contact.bin",std::ios::binary);std::vector<uint8_t> rigBytes((std::istreambuf_iterator<char>(rigFile)),{});
+ for(int field:{0,4,8,12,20,36}){auto bad=rigBytes;for(int byte=0;byte<4;byte++)bad[field+byte]=255;bad[field+3]=127;auto art=legacy;bool rejected=false;try{decodeCarrierContact(bad,art);}catch(const std::exception&){rejected=true;}check(rejected&&art.mass==0,"Reject malformed carrier companion atomically");}
  reset();std::cout<<checks<<" native crane grabbing checks passed\n";
 }
 void craneInputTests(SDL_Window* window,SDL_Renderer* renderer,Crane& crane){

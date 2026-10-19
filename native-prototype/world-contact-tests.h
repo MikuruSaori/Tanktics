@@ -4,7 +4,32 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=-p.world.parts[id].bounds[2]/65536.0+2;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;check(crane.grab(id),"Seeking fixture pickup");};
  auto aim=[&](ContactVector goal){crane.attachmentPoint=goal;crane.x=goal.x;crane.z=goal.z;crane.y=goal.y+c.pieces[crane.held].maxY/65536.0-crane.art.minY/65536.0;};
  auto ticks=[&](int count){for(int tick=0;tick<count;tick++)crane.step();};
+ check(crane.art.mass==65536,"Original zero-mass carrier plus source model71 magnet initializes rig mass");
+ const auto weighted=CarrierMotion::captureVelocity(65536,{.5,-.25,1},131072,{-.25,.5,0});
+ check((weighted-ContactVector{0,.25,21845/65536.0}).length()==0,"Capture momentum uses recovered mass-weighted fixed-point truncation");
+ check(CarrierMotion::captureVelocity(65536,{-3/65536.0,0,0},131072,{1/65536.0,0,0}).length()==0,"Negative sub-unit weighted momentum truncates toward zero");
+ bool badMass=false;try{CarrierMotion::captureVelocity(0,{},65536,{});}catch(const std::exception&){badMass=true;}check(badMass,"Uninitialized rig mass cannot silently fabricate capture physics");
+ for(int id=0;id<7;id++){
+  reset(id);check(crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Seeking does not add uncaptured load mass or bounds");ticks(30);
+  const auto& load=p.world.parts[id];check(crane.attached&&crane.rigMass==crane.art.mass+load.mass,"Every supported component adds source mass exactly once at capture");
+  auto bounds=crane.art.bounds;for(int axis:{0,4}){bounds[axis]=std::min(bounds[axis],load.bounds[axis]);bounds[axis+1]=std::max(bounds[axis+1],load.bounds[axis+1]);}bounds[2]+=load.bounds[2]-load.bounds[3];
+  check(crane.rigBounds==bounds,"Captured load expands compound envelope using original constructor rule");ticks(2);check(crane.rigMass==crane.art.mass+load.mass,"Repeated captured updates do not duplicate load mass");
+  check(crane.release()&&crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Release restores bare rig mass and bounds");
+ }
+ reset();ticks(30);crane.x=40;crane.y=10;crane.z=40;check(crane.rigSceneClear(),"Compound clearance excludes its own parented load");
+ const auto body=crane.rigBox();ContactObstacle rigWall{};rigWall.kind=3;rigWall.gate=-1;rigWall.flags=4;rigWall.mass=65536;rigWall.position={int(body.center.x*65536),int(body.center.y*65536),int(body.center.z*65536)};rigWall.bounds={-1024,1024,-65536,65536,-65536,65536};p.world.obstacles={rigWall};
+ for(int yaw:{0,512,1024,1536})check(!crane.rigSceneClear({},yaw),"Compound scene query detects solids across headings");
+ p.world.obstacles[0].flags=0;check(crane.rigSceneClear(),"Non-solid source sensors do not block rig envelope");
+ p.world.obstacles[0].kind=2;p.world.obstacles[0].gate=0;p.interactions.gates[0].solid=true;check(!crane.rigSceneClear(),"Closed gate blocks rig envelope");p.interactions.gates[0].solid=false;check(crane.rigSceneClear(),"Open gate permits rig envelope");
+ p.world.obstacles.clear();p.protectionShells={rigWall};check(!crane.rigSceneClear(),"Protection wrappers block independent rig volume");p.protectionShells.clear();
+ auto& dynamic=c.pieces[2];dynamic.active=true;dynamic.group=2;dynamic.x=40;dynamic.z=40;dynamic.offsetX=dynamic.offsetZ=0;dynamic.y=body.center.y;c.stacks[2]={2};p.launch(2);check(!crane.rigSceneClear(),"Independent airborne components participate in rig scene contacts");
+ reset();ticks(30);c.remove(1);crane.sync();check(crane.held<0&&crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Script removal restores bare rig without stale carried bounds");
+ reset();crane.motion.command(4096,0);ticks(30);check(crane.attached&&crane.motion.velocity.x==10922/65536.0,"Physical command mode transfers real capture momentum to combined rig");const auto capturedMomentum=crane.motion.velocity;check(crane.release()&&(p.states[1].velocity-capturedMomentum).length()==0,"Mass-weighted rig velocity is inherited on actual release");
  CarrierMotion command;
+ command.queue(1,-1);check(command.velocity.length()==0,"Queued original packet does not execute before entity update");command.tick();check(command.velocity.x==1/32.0&&command.velocity.z==-1/32.0&&!command.pending,"Packet decode sign-extends and restores eight fractional bits before command scaling");
+ command.queue(2,3);command.queue(-4,5);command.tick();check(command.velocity.x==-1/8.0&&command.velocity.z==5/32.0,"Latest packet in one update supersedes earlier vectors");command.tick();check(command.velocity.length()==0,"Ordinary update without a command stops previous motion");
+ command.queue(16,-16);command.tick(false,true);check(command.pending&&command.velocity.length()==0,"Disabled body defers pending command and executes ordinary stop");command.tick();check(!command.pending&&command.velocity.x==.5&&command.velocity.z==-.5,"Deferred packet executes when body is enabled");
+ command.tick(true);check(command.velocity.x==.5,"Flag20 update without input preserves velocity");command={};
  command.velocity={9,.25,-9};command.command(4096,-8192);
  check((command.velocity-ContactVector{.5,.25,-1}).length()==0,"Original ordinary carrier command assigns XZ times eight and preserves Y");
  command.command(-4096,4096);check(command.velocity.x==-.5&&command.velocity.z==.5,"Later ordinary command replaces rather than accumulates velocity");

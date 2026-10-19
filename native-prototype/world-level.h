@@ -201,6 +201,7 @@ void levelCraneTests(LoadedLevel& level){
  {
   LevelSimulation sim(level);auto& c=level.components;auto& crane=sim.carrier;auto& physics=sim.physics;
   check(sim.playerCarrier.source==82&&sim.playerCarrier.owner==0&&sim.playerCarrier.era==0&&sim.playerCarrier.control==0,"Source carrier identity and local ownership");
+  check(crane.rigMass==65536&&crane.rigBounds==crane.art.bounds,"Source rig initializes shared original magnet mass and collision bounds");
   check(sim.playerCarrier.sourcePosition==std::array<int32_t,3>{106*65536,655616,106*65536},"Original carrier spawn transform retained independently");
   check(crane.held<0&&crane.falling<0&&level.components.stacks==stacks,"Fresh level visit has source grouping and empty carrier");
   check(crane.x==106&&crane.z==106&&std::abs(sim.bird.bodyY()-504480/65536.0)<1e-9,"Recovered carrier constructor starts body at fixed height and source XZ");

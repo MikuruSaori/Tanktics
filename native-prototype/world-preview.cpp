@@ -376,7 +376,7 @@ int playTrainingScene(TrainingSceneHost& host){
  host.quitRequested=false;host.error.clear();char name[]="tanktics";char* args[]={name,nullptr};return worldMain(1,args,&host);
 }
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
-int trainingSceneSelfTest(){char name[]="tanktics",mode[]="--self-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
+int trainingSceneSelfTest(bool seekingOnly){char name[]="tanktics",all[]="--self-test",seeking[]="--seeking-self-test";char* args[]={name,seekingOnly?seeking:all,nullptr};return worldMain(2,args);}
 int trainingSceneCombatTest(){char name[]="tanktics",mode[]="--tree-combat-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 #ifndef TANKTICS_WORLD_LIBRARY
 int main(int argc,char** argv){return worldMain(argc,argv);}

@@ -78,8 +78,18 @@ struct ContactPhysics {
  std::vector<const ContactObstacle*> collisionObstacles(int group)const{
   std::vector<const ContactObstacle*> out;out.reserve(32+protectionShells.size());
   for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind==4||!solid(o)||(i<protectedObstacles.size()&&protectedObstacles[i]))continue;out.push_back(&o);}
-  for(const auto& o:protectionShells){if(!solid(o))continue;if(o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
+  for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
   return out;
+ }
+ // Portable scene-only query for a compound body not stored as tank pieces.
+ // Terrain, world bounds and swept motion are separate prerequisites. Match
+ // existing scenery's conservative radius/canopy adapter, not invented boxes.
+ bool sceneClear(const ContactBox& body,int excludedGroup=-1)const{
+  for(const auto* obstacle:collisionObstacles(excludedGroup))if(contactOverlap(body,box(*obstacle)))return false;
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]&&contactOverlap(body,box(id)))return false;}
+  const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
+  for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;const double dx=body.center.x-o.position[0]/65536.0,dz=body.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&body.center.y-body.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<extentX+1&&std::abs(dz)<extentZ+1)return false;}
+  return true;
  }
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
  bool owned(int group)const{return c.stacks[group].size()>1&&std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return c.pieces[id].kind==3;});}
