@@ -6,10 +6,10 @@ With the existing menu/Training caches and retained dependencies present, run fr
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-level-review.ps1
-& .\native-prototype\bin\tanktics-stoneage-content-review.exe --level-preview L:0
+& .\native-prototype\bin\tanktics-stoneage-interaction-review.exe --level-preview L:0
 ```
 
-This builds a separate executable and `stoneage1-content` runtime package, preserving the earlier placement-review executable/assets and accepted releases. It prepares only Stone Age data from the locally owned archive/executable, runs `--level-loading-test`, and checks source mappings and captured green-water pixels. The preview reuses native rendering and menu handoff; gameplay remains disabled. F1 focuses crates, F2 sheep, F3 enemy tanks, F4 switches, F5 boulders and F6 green liquid; repeat a key to cycle that category. B focuses the Part-o-Matic, R a recovered structure, Tab cycles entities, arrows/WASD pan, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available. Water types1/4 are supported; types3/5 remain omitted. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
+This builds a separate executable using the `stoneage1-content` runtime package, preserving earlier review executables and accepted releases. Existing assets are reused; use `-PrepareAssets` explicitly after preparation changes, or for a missing package. The script runs `--level-loading-test` and checks source mappings/captured green-water pixels. F7 focuses the original player tanks: left-click either assembly to select it and display the existing original selection marker. Movement/crane commands and mission simulation are not yet enabled in Stone Age. F1 focuses crates, F2 sheep, F3 enemy tanks, F4 switches, F5 boulders and F6 green liquid; repeat a category key to cycle. B focuses the Part-o-Matic, R a recovered structure, Tab cycles records, arrows/WASD pan, Alt+WASD pans3x, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available, including Alt+WASD. Zoom remains deferred. Water types1/4 are supported; types3/5 remain omitted. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
 
 ## Inputs
 
