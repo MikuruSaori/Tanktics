@@ -4,16 +4,34 @@ const {prepareLevelContact}=require('./prepare-level-contact.cjs');
 const {prepareContact}=require('./prepare-contact.cjs');
 const {trainingComponents}=require('../scripts/tank-components.cjs');
 const {prepareLevelActivation}=require('./prepare-level-activation.cjs');
-const {rollEnvelope}=require('./level-contact-constructors.cjs');
+const {rollEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
 const root=path.dirname(__dirname),read=p=>fs.readFileSync(path.join(root,p));
 const result=prepareLevelContact({write:false,quiet:true}),{bytes,world,source,report}=result;
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 eq(bytes,read('native-prototype/bin/world-assets/stoneage1-content-contact.bin'));
-eq(report.simulationReady,false);eq(report.missingObstacleRecords,41);eq(report.parts.length,72);eq(report.unverifiedActivationRecords,0);
-eq(report.obstacles.length,516);eq(report.obstacleBindings.length,516);
-eq(report.obstacles.reduce((n,o)=>(n[o.kind]=(n[o.kind]||0)+1,n),{}),{3:11,4:491,5:14});
-eq(new Set(report.obstacleBindings.map(b=>b[0]+':'+b[1])).size,516);
-for(let i=0;i<report.obstacles.length;i++){const o=report.obstacles[i],binding=report.obstacleBindings[i];if(binding[0]===0){assert.equal(o.kind,4);continue;}const e=source.entities[binding[1]];eq(o.position,e.position);eq([o.flags,o.yaw,binding[2]],[e.flags,e.angles[1]&4095,e.offset]);eq(Boolean(o.flags&4),e.role===9);}
+eq(report.simulationReady,false);eq(report.missingObstacleRecords,0);eq(report.parts.length,72);eq(report.unverifiedActivationRecords,0);
+eq(report.obstacles.length,562);eq(report.obstacleBindings.length,562);
+eq(report.obstacles.reduce((n,o)=>(n[o.kind]=(n[o.kind]||0)+1,n),{}),{0:2,3:11,4:491,5:14,6:26,7:6,8:6,9:6});
+eq(new Set(report.obstacleBindings.map(b=>b.join(':'))).size,562);
+eq(entityTemplateFlags,0x40069c0f);eq(report.unresolved,[]);
+eq(report.classification.length,66); // Original non-scenery records, counted once each.
+for(let i=0;i<report.obstacles.length;i++){
+ const o=report.obstacles[i],binding=report.obstacleBindings[i];if(binding[0]===0){eq(o.kind,4);continue;}
+ if(binding[0]===2){const group=source.unresolved.find(g=>parseInt(g.reader,16)===binding[2]),record=group.records.find(r=>r.offset===binding[1]);assert(record);const b=Buffer.from(record.bytes,'hex'),p=group.reader==='0x436f60'?12:4;if(group.reader!=='0x437180'||binding[3]===221)eq([o.position[0],o.position[2]],[b.readInt32LE(p),b.readInt32LE(p+8)]);eq(Boolean(o.flags&4),true);continue;}
+ const e=source.entities[binding[1]];eq(binding[2],e.offset);eq(o.yaw,e.angles[1]&4095);
+ if(e.role!==5)eq(o.position,e.position);
+ if(e.role===11||e.role===9&&e.subtype===0)eq(o.flags,e.flags);
+ eq(Boolean(o.flags&4),e.role!==11);
+ if(e.role===10)eq(o.flags,(entityTemplateFlags|0x80062880)>>>0);
+}
+for(const p of report.parts)eq(p.runtimeFlags,componentRuntimeFlags(source.entities[p.entity]));
+// A mixed saved heading/pitch powerup must enclose all original mode2 corners.
+const shape=[-65536,131072,-196608,262144,-32768,32768],angles=[-121,30396,56],envelope=sceneEnvelope(shape,angles);
+const [a,b,c]=angles.map(n=>(n&4095)*Math.PI/2048);
+for(const x of [shape[0],shape[1]])for(const y of [shape[2],shape[3]])for(const z of [shape[4],shape[5]]){
+ const xx=x*Math.cos(b)+z*Math.sin(b),zz=z*Math.cos(b)-x*Math.sin(b),yy=y*Math.cos(a)-zz*Math.sin(a),pz=y*Math.sin(a)+zz*Math.cos(a),px=xx*Math.cos(c)-yy*Math.sin(c),py=xx*Math.sin(c)+yy*Math.cos(c),point=[px*Math.cos(b)-pz*Math.sin(b),py,px*Math.sin(b)+pz*Math.cos(b)];
+ for(let axis=0;axis<3;axis++){assert(point[axis]>=envelope[axis*2]&&point[axis]<=envelope[axis*2+1]);checks++;}
+}
 // Quarter-turn envelope is independent of the source model: axes must swap.
 eq(rollEnvelope([-65536,131072,-196608,262144,-32768,32768],1024),[-262144,196608,-65536,131072,-32768,32768]);
 const setup=prepareLevelActivation({write:false,quiet:true,source}),originalPlayers=source.playerRecords.map(p=>Buffer.from(p,'hex'));
