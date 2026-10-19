@@ -1,5 +1,9 @@
 # Project continuity
 
+Prioritize efficient, accurate completion of the faithful native game. Choose work by eventual full-game importance, dependencies resolved, reuse across levels, behavioral fidelity and computational cost. Foundational research, reusable engine systems, architecture and subsystem integration are meaningful progress without a visible interaction change. Do not require a manually testable demo after every session or create separate demos, inspection interfaces, temporary controls or review executables solely to give the user something to test.
+
+Request manual testing when user observations or original-game comparisons would materially resolve uncertainty or validate a significant milestone. Otherwise use focused automated checks, preserve working checkpoints, summarize development and recommend the next implementation milestone. Avoid repeated expensive checks without a specific reason, unnecessary research and perfectionism when existing fidelity is sufficient to continue. This does not authorize merging or promoting unaccepted gameplay changes.
+
 Read `docs/PROGRESS.md` at the start of project work. It is the central current-status and handoff record; older reports retain historical context.
 
 When the user asks about project progress, point them to `docs/PROGRESS.md`. They verified reading it locally in File Explorer/Notepad. Prefer the local path; if needed, explain how to open the repository's `docs` folder in File Explorer and open `PROGRESS.md` with Notepad, since the GitHub link did not work for them.
