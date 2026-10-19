@@ -70,11 +70,16 @@ struct ContactSweepWindow {
  }
  ContactSweep result()const{if(enter>=exit||exit<=0||enter>=1)return {};return {true,enter<0,std::max(0.0,enter),normal};}
 };
-ContactSweep contactSweep(const ContactBox& body,ContactVector delta,const ContactBox& obstacle){
+ContactSweep contactSweep(const ContactBox& body,ContactVector delta,const ContactBox& obstacle,bool recoverInitial=false){
  ContactSweepWindow window;const auto d=obstacle.center-body.center;
  if(!window.slab(d.y,delta.y,body.half.y+obstacle.half.y,{0,1,0}))return {};
  for(auto axis:{body.axisX,body.axisZ,obstacle.axisX,obstacle.axisZ}){const double extent=body.half.x*std::abs(body.axisX.dot(axis))+body.half.z*std::abs(body.axisZ.dot(axis))+obstacle.half.x*std::abs(obstacle.axisX.dot(axis))+obstacle.half.z*std::abs(obstacle.axisZ.dot(axis));if(!window.slab(d.dot(axis),delta.dot(axis),extent,axis))return {};}
- auto hit=window.result();if(hit.initial)hit.normal=contactSeparation(body,obstacle).normal;return hit;
+ auto hit=window.result();if(hit.initial){hit.normal=contactSeparation(body,obstacle).normal;
+  // Portable recovery, opt-in and translation only: the minimum separating
+  // axis must strictly reduce existing penetration throughout the segment.
+  // Each other collider is still queried independently, including new hits.
+  if(recoverInitial&&delta.dot(hit.normal)>1e-12)return {};
+ }return hit;
 }
 struct ContactPhysics {
  // A partial level can advance supported actors while retaining the other
@@ -102,10 +107,10 @@ struct ContactPhysics {
  // Portable scene sweep for a compound body not stored as tank pieces.
  // worldSweep adds terrain and boundaries. Match
  // existing scenery's conservative radius/canopy adapter, not invented boxes.
- ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1)const{
+ ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
-  for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle));hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id));hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
+  for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
@@ -114,7 +119,14 @@ struct ContactPhysics {
    if(std::abs(delta.y)<1e-12){if(bottom>=top)continue;}else if(delta.y>0)window.exit=std::min(window.exit,(top-bottom)/delta.y);else{const double near=(top-bottom)/delta.y;if(near>window.enter){window.enter=near;window.normal={0,1,0};}}
    const double speed=delta.x*delta.x+delta.z*delta.z,dot=dx*delta.x+dz*delta.z,offset=dx*dx+dz*dz-radius*radius;
    if(speed<1e-24){if(offset>=0)continue;}else{const double discriminant=dot*dot-speed*offset;if(discriminant<=0)continue;const double near=(-dot-std::sqrt(discriminant))/speed,far=(-dot+std::sqrt(discriminant))/speed;if(near>window.enter){window.enter=near;window.normal=ContactVector{dx+delta.x*near,0,dz+delta.z*near}.unit();}window.exit=std::min(window.exit,far);}
-   auto hit=window.result();if(hit.initial)hit.normal=ContactVector{dx,0,dz}.unit();hit.targetMass=o.mass;hit.obstacle=&o;consider(hit);
+   auto hit=window.result();if(hit.initial){hit.normal=ContactVector{dx,0,dz}.unit();
+    if(recoverInitial){
+     const double radial=std::hypot(dx,dz);double depth=radius-radial;ContactVector normal=radial>1e-12?hit.normal:ContactVector{};
+     for(const auto& separation:{ContactSeparation{{dx>0?1.0:-1.0,0,0},extentX+1-std::abs(dx)},ContactSeparation{{0,0,dz>0?1.0:-1.0},extentZ+1-std::abs(dz)},ContactSeparation{{0,1,0},top-bottom}})if(separation.distance<depth){depth=separation.distance;normal=separation.normal;}
+     // At the circle's center there is no established outward radial axis.
+     if(delta.dot(normal)>1e-12)continue;
+    }
+   }hit.targetMass=o.mass;hit.obstacle=&o;consider(hit);
   }
   return result;
  }
@@ -122,10 +134,10 @@ struct ContactPhysics {
  // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
  // those columns exactly, pruning entire tiles below the swept body's bottom.
  // This is the portable height field, not a recovered original triangle solver.
- ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1)const{
-  auto result=sceneSweep(body,delta,excludedGroup);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
+  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
-  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0)consider({true,true,0,{boundary[2],0,boundary[3]}});else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
+  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<=1e-12)consider({true,true,0,{boundary[2],0,boundary[3]}});}else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
   const double minX=std::min(body.center.x,body.center.x+delta.x)-ex,maxX=std::max(body.center.x,body.center.x+delta.x)+ex,minZ=std::min(body.center.z,body.center.z+delta.z)-ez,maxZ=std::max(body.center.z,body.center.z+delta.z)+ez;
   const double bottom=std::min(body.center.y,body.center.y+delta.y)-body.half.y;
   std::array<int,47> maxima;maxima.fill(std::numeric_limits<int>::min());
@@ -135,7 +147,12 @@ struct ContactPhysics {
    const int firstX=std::max(0,int(std::floor((minX-x)*32))),lastX=std::min(31,int(std::floor((maxX-x)*32))),firstZ=std::max(0,int(std::floor((minZ-z)*32))),lastZ=std::min(31,int(std::floor((maxZ-z)*32)));
    for(int sx=firstX;sx<=lastX;sx++)for(int sz=firstZ;sz<=lastZ;sz++){
     const double height=(cell.base*0x3144+world.samples.at(cell.shape*1024+sx*32+sz))/65536.0;if(height<=bottom)continue;
-    const ContactBox column{{x+(sx+.5)/32.0,(height-32768)/2,z+(sz+.5)/32.0},{1/64.0,(height+32768)/2,1/64.0},{1,0,0},{0,0,1}};consider(contactSweep(body,delta,column));
+    const ContactBox column{{x+(sx+.5)/32.0,(height-32768)/2,z+(sz+.5)/32.0},{1/64.0,(height+32768)/2,1/64.0},{1,0,0},{0,0,1}};
+    // A sample column's narrow sides are not independent terrain walls.
+    // Upward travel strictly reduces roof penetration in an existing column;
+    // columns first entered later in the segment still perform the full sweep.
+    if(recoverInitial&&delta.y>1e-12&&contactOverlap(body,column))continue;
+    consider(contactSweep(body,delta,column,recoverInitial));
    }
   }
   return result;

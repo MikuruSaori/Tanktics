@@ -192,12 +192,33 @@ struct LevelSimulation {
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
   double wx=0,wz=0;return drive.terrain(px,py,wx,wz)&&destination(wx,wz);
  }
- bool cranePointer(float x,float y,const Camera& camera,bool click=false){if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;if(click){const bool result=carrier.click(px,py);refresh();return result;}carrier.pointer(px,py);return true;}
- void step(){refresh();drive.step();carrier.step();refresh();if(!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();}
+ bool cranePointer(float x,float y,const Camera& camera,bool click=false){if(x<0||x>=W||y<52||y>=H)return false;
+  // This is the legacy position adapter, not a physical command producer.
+  // Returning to it must retire pending packets/response from the root path.
+  carrier.motion={};const double px=x+camera.x,py=y+camera.y;if(click){const bool result=carrier.click(px,py);refresh();return result;}carrier.pointer(px,py);return true;}
+ void step(){refresh();drive.step();
+  // Source command execution belongs to the same clock as independent parts,
+  // before their contact pass. Until device calibration is recovered, ordinary
+  // mouse input still uses pointer(); no synthetic flight packet is generated.
+  const bool physical=carrier.motion.pending||carrier.motion.commanded;
+  if(physical)carrier.stepPhysical(bird.yaw);
+  carrier.step();refresh();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();}
  void render(){bird.update(level.scene);level.syncComponents(bird.instances(),playerCarrier.source);}
 };
 void levelCraneTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;const auto source=sim.playerCarrier.sourcePosition;const auto initial=ContactVector{crane.x,crane.y,crane.z};
+  crane.motion.queue(8,0);sim.step();
+  check(!crane.motion.pending&&crane.motion.commanded,"Normal source simulation clock consumes the local carrier packet");
+  check(crane.x>initial.x&&crane.x<=initial.x+.25&&crane.z==initial.z,"Source carrier advances on its actual terrain through the shared root solver");
+  check(sim.playerCarrier.sourcePosition==source&&sim.playerCarrier.source==82&&sim.playerCarrier.owner==0,"Root clock preserves original spawn identity and ownership");
+  const double movedX=crane.x;sim.step();check(crane.x==movedX&&crane.motion.velocity.length()==0,"Normal source clock stops an uncommanded clear carrier");
+  sim.render();check(crane.visible&&level.components.stacks==stacks,"Source root renders through the shared rig without changing source assemblies");
+  Camera camera;crane.motion.queue(8,0);check(!sim.cranePointer(10,20,camera)&&crane.motion.pending,"HUD input cannot consume a source flight packet");
+  check(sim.cranePointer(W/2,H/2,camera)&&!crane.motion.pending&&!crane.motion.commanded&&crane.motion.velocity.length()==0,"Legacy pointer handoff clears stale flight commands and contact response");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
  {
   LevelSimulation sim(level);auto& c=level.components;auto& crane=sim.carrier;auto& physics=sim.physics;
   check(sim.playerCarrier.source==82&&sim.playerCarrier.owner==0&&sim.playerCarrier.era==0&&sim.playerCarrier.control==0,"Source carrier identity and local ownership");

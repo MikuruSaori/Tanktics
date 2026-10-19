@@ -58,10 +58,11 @@ struct Crane {
  ContactBox rigBox(ContactVector delta={},int heading=-1)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,heading<0?yaw:heading);}
  bool rigSceneClear(ContactVector delta={},int heading=-1)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,heading),attached?c.pieces[held].group:-1);}
  PartAngularAngles loadAnglesAt(int heading)const{const auto& part=c.pieces[held];return heading==yaw?PartAngularAngles{part.pitch,(part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095,part.roll}:partRotationAngles(multiplyPartRotation(partRotation(0,heading,0),loadLocalRotation),*c.meshes);}
- ContactSweep physicalSweep(ContactVector destination,int heading)const{
+ ContactSweep physicalSweep(ContactVector destination,int heading,bool recoverInitial=false)const{
   if(!physics||!art.mass||(attached&&!loadFrame))return {true,true,0,{}};
   for(double value:{destination.x,destination.y,destination.z})if(!std::isfinite(value)||std::abs(value)>32768)return {true,true,0,{}};
   destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;const int excluded=attached?c.pieces[held].group:-1;
+  if(recoverInitial&&heading!=yaw)return {true,true,0,{}};
   if(heading!=yaw){
    // Circumscribed envelope covers intermediate yaw. A conservative turn
    // rejection is distinct from an actual translational contact.
@@ -69,13 +70,13 @@ struct Crane {
    const ContactBox turn{{x,y+(rigBounds[2]+rigBounds[3])/131072.0,z},{radius,(rigBounds[3]-rigBounds[2])/131072.0,radius},{1,0,0},{0,0,1}};
    auto hit=physics->worldSweep(turn,{},excluded);if(hit.hit){hit.turnOnly=true;return hit;}
   }
-  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded);
-  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
+  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial);
+  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
   return hit;
  }
  // Backend only: the accepted pointer adapter never enters this path.
- bool tryPhysicalPose(ContactVector destination,int heading){
-  sync();if(!motion.commanded||physicalSweep(destination,heading).hit)return false;
+ bool tryPhysicalPose(ContactVector destination,int heading,bool recoverInitial=false){
+  sync();if(!motion.commanded||physicalSweep(destination,heading,recoverInitial).hit)return false;
   destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;
   const auto loadAngles=attached?loadAnglesAt(heading):PartAngularAngles{};const int previousYaw=yaw;x=destination.x;y=destination.y;z=destination.z;yaw=heading;
   if(attached){auto& part=c.pieces[held];attachmentPoint={x,y+loadLocalY,z};physics->translate(part.group,attachmentPoint-physics->position(held));if(yaw!=previousYaw){part.pitch=loadAngles.pitch;part.roll=loadAngles.roll;part.localYaw=0;part.spinYaw=(loadAngles.yaw-part.yaw-part.turn*256)&4095;}}
@@ -90,9 +91,16 @@ struct Crane {
   const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
   if(!hit.hit)return tryPhysicalPose(destination,heading);
-  motion.contacted=true;physics->contacts++;if(hit.initial)return false;
+  motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
+  if(recovering){
+   // Do not rotate an already intersecting assembly. Permit only swept,
+   // strictly separating travel for every existing overlap; new contacts
+   // still stop the complete rig/load. This is not an unchecked depenetration.
+   heading=yaw;hit=physicalSweep(destination,heading,true);
+   if(!hit.hit)return tryPhysicalPose(destination,heading,true);
+  }
   const auto delta=destination-origin;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
-  if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading))return false;
+  if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading,recovering))return false;
   const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
   if((motion.velocity-other).dot(hit.normal)<0){
    if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
