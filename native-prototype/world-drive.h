@@ -10,17 +10,18 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool active=false;};
 struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0;int blocked=0;std::vector<int> members;};
-struct TankDrive {
- std::function<void(int,int)> response;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::array<DriveOrder,7> orders{};int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
- TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)){}
- DriveStats stats(int group)const{
+DriveStats tankStats(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
-  for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==crane.held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
+  for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
    if(p.kind==1){s.power+=data.engines.at(p.variant);const std::array<int,3> weights{{0xe000,0x183fa,0x1c000}};s.engineWeight+=(p.variant<12?weights[p.variant%3]:0x15ba5)/65536.0;}
    if(p.kind==2){s.load+=data.weapons.at(p.variant);s.weapons++;}}
   s.active=s.tracks>=0&&s.radar>=0&&c.pieces[s.radar].variant==0&&s.power>0&&s.power>=s.load;return s;
  }
- void reset(){orders={};selected=-1;physics.driven={};physics.driveVelocity={};status="Assemble tracks, engine and radar to activate a tank";}
+struct TankDrive {
+ std::function<void(int,int)> response;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
+ TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}
+ DriveStats stats(int group)const{return tankStats(c,data,group,crane.held);}
+ void reset(){orders.assign(c.pieces.size(),{});selected=-1;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
  bool controls()const{return !crane.tutorial||crane.training.control;}
  bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}const bool changed=selected!=g;selected=g;if(changed&&response)response(g,0);status="Tank selected - left-click terrain to move";return true;}
  double maxSpeed(int group,double x,double z)const{
@@ -67,7 +68,7 @@ struct TankDrive {
  }
  bool click(double px,double py){if(!enabled||!controls())return false;int id=crane.pick(px,py);if(id>=0){if(stats(c.pieces[id].group).active)return select(id);status="Loose parts are handled with right-click";return false;}double x=0,z=0;return terrain(px,py,x,z)&&destination(x,z);}
  void step(){
-  const auto previously=physics.driven;physics.driven={};physics.driveVelocity={};if(!enabled)return;
+  const auto previously=physics.driven;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});if(!enabled)return;
   for(size_t g=0;g<c.stacks.size();g++){auto s=stats(int(g));auto& o=orders[g];if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(selected==int(g)){selected=-1;status="Tank inactive - reassemble before selecting";}continue;}
    if(!o.members.empty()&&o.members!=c.stacks[g])o={};if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);auto& state=physics.states[g];
    if(pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.route.clear();o.speed=0;continue;}

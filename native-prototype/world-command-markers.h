@@ -49,7 +49,7 @@ struct CommandMarkers {
  int cursorModel()const{return cursorVisible?data.sequences.at(mode-0x400e).frames.at(frame)[0]:-1;}
  int cursorColor()const{return flash>=0?data.colors[2+flash]:data.colors[(mode==0x4012||mode==0x4013)?1:0];}
  void update(Scenery& scene,int cameraX=0,int cameraY=0){
-  selection.instances.clear();if(!enabled)return;if(selected>=0&&physics.c.pieces[selected].active){const auto& c=physics.c;const auto pose=c.pose(selected);const auto& sprite=c.artwork.sprites.at(pose.sprite);if(pose.x+sprite.width>cameraX&&pose.x<cameraX+W&&pose.y+sprite.height>cameraY&&pose.y<cameraY+H)selection.instances.push_back({c.focus(selected)[0]-16,std::max(pose.y,cameraY)-32,selectionStyle});}
+  selection.instances.clear();if(!enabled)return;componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);
   if(cursorVisible){const int model=cursorModel(),color=cursorColor();const std::array<int,3> key{model,color,0};if(key!=cursorCache){cursorCache=key;const int id=model-663;auto& mesh=data.meshes.parts.at(id);const auto original=mesh.faces;for(auto& face:mesh.faces)if(face.color==102)face.color=color;images[0]=rasterPartMesh(data.meshes,id,0,0,0);mesh.faces=original;scene.sprites.at(slots[0])=images[0].sprite;}}
   if(ringCount&&shadeCache!=ringShade){shadeCache=ringShade;const auto image=rasterPartMesh(data.meshes,13,0,0,0);for(int i=1;i<=40;i++){images[i]=image;auto& sprite=images[i].sprite;const int shade=std::clamp(24+ringShade,0,31);for(auto& color:sprite.pixels)color=data.shade[shade*256+color];sprite.paletteBlend=&data.blend;scene.sprites.at(slots[i])=sprite;}}
  }

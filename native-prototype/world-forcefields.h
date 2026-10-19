@@ -10,9 +10,9 @@ struct Forcefields {
  }
  static int radius(const std::array<int,6>& b){const std::array<int,3> v{{std::max(std::abs(b[0]),b[1])+32768,std::abs(b[3]-std::abs(b[2]))+32768,std::max(std::abs(b[4]),b[5])+32768}};double sum=0;for(int n:v)sum+=double(n)*float(n);return int(std::sqrt(std::trunc(sum/65536)))*256+32768;}
  void install(Scenery& scene){for(auto& slot:slots){slot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}cached.fill(-1);}
- void clear(){fields={};phase={};cached.fill(-1);physics.protectionShells.clear();physics.protectedParts={};physics.protectedObstacles.clear();}
+ void clear(){fields={};phase={};cached.fill(-1);physics.protectionShells.clear();physics.protectedParts.assign(physics.c.pieces.size(),0);physics.protectedObstacles.clear();}
  void sync(){
-  const auto previous=fields;fields={};physics.protectionShells.clear();physics.protectedParts={};physics.protectedObstacles.clear();if(!enabled){clear();return;}physics.protectedObstacles.resize(physics.world.obstacles.size());
+  const auto previous=fields;fields={};physics.protectionShells.clear();physics.protectedParts.assign(physics.c.pieces.size(),0);physics.protectedObstacles.clear();if(!enabled){clear();return;}physics.protectedObstacles.resize(physics.world.obstacles.size());
   for(int ref=0;ref<19;ref++){if(!training.protectedObjects[ref])continue;auto& field=fields[ref];std::array<int,6> bounds{};
    if(ref<7){if(!physics.c.pieces[ref].active)continue;bounds=physics.world.parts[ref].bounds;field.origin=physics.position(ref);field.origin.y+=bounds[2]/65536.0;physics.protectedParts[ref]=true;}
    else if(ref>=10){const auto& sw=training.interactions.switches.at(ref-10);for(size_t index=0;index<physics.world.obstacles.size();index++){const auto& o=physics.world.obstacles[index];if(o.kind==3&&o.position[0]==sw.x*65536&&o.position[2]==sw.z*65536){field.obstacle=int(index);bounds=o.bounds;field.origin={o.position[0]/65536.0,(o.position[1]+bounds[2])/65536.0,o.position[2]/65536.0};physics.protectedObstacles[index]=true;break;}}if(field.obstacle<0)continue;}

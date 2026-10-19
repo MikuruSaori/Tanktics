@@ -35,10 +35,10 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
 struct ContactPhysics {
- std::vector<ContactObstacle> protectionShells;std::array<bool,7> protectedParts{};std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
- WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};std::array<bool,7> driven{};std::array<ContactVector,7> driveVelocity{};std::array<bool,7> angularVisible{{true,true,true,true,true,true,true}};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
- ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){obstacleAlive.assign(world.obstacles.size(),1);}
- void reset(){protectionShells.clear();protectedParts={};protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states={};driven={};driveVelocity={};angularVisible.fill(true);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
+ std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
+ WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::vector<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
+ void reset(){protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
  ContactVector position(int id)const{const auto& p=c.pieces.at(id);return {p.x+p.offsetX,p.y,p.z+p.offsetZ};}
@@ -50,7 +50,7 @@ struct ContactPhysics {
  std::vector<const ContactObstacle*> collisionObstacles(int group)const{
   std::vector<const ContactObstacle*> out;out.reserve(32+protectionShells.size());
   for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind==4||!solid(o)||(i<protectedObstacles.size()&&protectedObstacles[i]))continue;out.push_back(&o);}
-  for(const auto& o:protectionShells){if(!solid(o))continue;if(o.kind==4&&o.gate>=0&&o.gate<7&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
+  for(const auto& o:protectionShells){if(!solid(o))continue;if(o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
   return out;
  }
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
