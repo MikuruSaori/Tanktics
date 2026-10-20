@@ -1,0 +1,33 @@
+#pragma once
+// Recovered factory queue/clock; output creation and sheep parenting are adapters.
+using FactoryOrder=std::array<uint8_t,4>;
+struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
+std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){
+ if(b.size()<16||std::memcmp(b.data(),"TNFO",4)||le32(b.data()+4)!=1||!le32(b.data()+8)||le32(b.data()+8)>128||le32(b.data()+12)!=le32(b.data()+8)||b.size()!=16+le32(b.data()+8)*64)throw std::runtime_error("Invalid factory output catalog");std::vector<FactoryOutput> out;
+ for(size_t p=16;p<b.size();p+=64){int v[16];for(int i=0;i<16;i++)v[i]=int32_t(le32(b.data()+p+i*4));if((v[0]!=0&&v[0]!=20)||(v[0]==0?(v[1]<0||v[1]>3||v[2]<0||v[2]>(v[1]==0?24:v[1]==1?13:v[1]==2?79:3)||v[3]<0||v[3]>5):(v[1]!=-1||v[2]<0||v[2]>11||v[3]!=-1))||v[4]<0||v[4]>=982||!(v[5]&4)||v[6]<=0||v[6]>100*65536||v[13]>v[14]||v[15]!=int(out.size()))throw std::runtime_error("Invalid factory output definition");for(int i=7;i<13;i++)if(std::abs(int64_t(v[i]))>8*65536)throw std::runtime_error("Invalid factory output bound");for(int i=7;i<13;i+=2)if(v[i]>v[i+1])throw std::runtime_error("Invalid factory output span");for(const auto& old:out)if(old.type==v[0]&&old.kind==v[1]&&old.variant==v[2])throw std::runtime_error("Duplicate factory output");out.push_back({v[0],v[1],v[2],v[3],v[4],{uint32_t(v[5]),v[6],{v[7],v[8],v[9],v[10],v[11],v[12]}},v[13],v[14],v[15],{}});}
+ return out;
+}
+struct FactorySetup {int source=-1,offset=0,owner=-1,era=-1;uint8_t flags=0;std::vector<FactoryOrder> orders;};
+std::vector<FactorySetup> decodeFactorySetup(const std::vector<uint8_t>& b,int level,int dimension){
+ if(b.size()<20||b.size()>4096||std::memcmp(b.data(),"TNFP",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(level)||le32(b.data()+12)!=uint32_t(dimension)||le32(b.data()+16)>4)throw std::runtime_error("Invalid factory setup identity");
+ std::vector<FactorySetup> out;size_t p=20;
+ for(uint32_t n=0;n<le32(b.data()+16);n++){if(b.size()-p<24)throw std::runtime_error("Truncated factory setup");int v[6];for(int& x:v){x=int32_t(le32(b.data()+p));p+=4;}if(v[0]<0||v[0]>=2048||(!out.empty()&&v[0]<=out.back().source)||v[1]<0||v[2]<0||v[2]>3||v[3]<0||v[3]>4||v[4]<0||v[4]>255||v[5]<0||v[5]>128||b.size()-p<size_t(v[5])*4)throw std::runtime_error("Invalid factory setup binding");FactorySetup f{v[0],v[1],v[2],v[3],uint8_t(v[4]),{}};for(int i=0;i<v[5];i++){FactoryOrder order{};for(auto& x:order)x=b[p++];f.orders.push_back(order);}out.push_back(f);}
+ if(p!=b.size())throw std::runtime_error("Trailing factory setup bytes");return out;
+}
+struct FactoryProduction {
+ int stock=0;uint16_t progress=0,cursor=0;uint8_t flags=0,sheep=0,speed=0;int meter=0;std::vector<FactoryOrder> orders;
+ void credit(int value){stock=healthShort(stock+value);}
+ // 4233e0/423210 count parented sheep separately from the capped speed byte.
+ void addSheep(){if(sheep==255)throw std::runtime_error("Unsupported factory sheep overflow");sheep++;if(sheep<7)speed++;}
+ void removeSheep(){if(!sheep)throw std::runtime_error("Missing factory sheep parent");sheep--;if(sheep<6){if(!speed)throw std::runtime_error("Invalid factory sheep speed");speed--;}}
+ bool pending()const{return cursor<orders.size();}
+ // 43bfb0/43c010: resource pause preserves partial progress. Exactly400 is
+ // not completion; one output per tick, residual progress and queue repeat.
+ bool step(FactoryOrder& output){if(!pending())return false;if(uint16_t(stock)<=1){meter=0;return false;}progress=uint16_t(progress+speed+1);if(progress<400)meter=progress;if(progress<=400)return false;stock=healthShort(stock-2);output=orders[cursor++];progress=uint16_t(progress-400);if(cursor>=orders.size()&&(flags&1))cursor=0;return true;}
+};
+void factoryProductionTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};FactoryProduction f;f.orders={FactoryOrder{176,0,0,0},FactoryOrder{176,20,9,0}};FactoryOrder out{};
+ check(!f.step(out)&&f.progress==0&&f.meter==0,"No resource means no production progress");f.credit(2);bool completed=false;for(int i=0;i<400;i++)completed|=f.step(out);check(!completed,"Original strict completion threshold retains the first400 updates");check(f.progress==400&&f.cursor==0&&f.stock==2&&f.meter==399,"Exact400 preserves stock, queue and last drawn meter");check(f.step(out)&&out==f.orders[0]&&f.stock==0&&f.progress==1&&f.cursor==1,"Update401 consumes two and retains one progress unit");check(!f.step(out)&&f.progress==1&&f.meter==0,"Starvation clears the visible meter without resetting partial work");f.credit(2);for(int i=0;i<400;i++)f.step(out);check(out==f.orders[1]&&!f.pending()&&f.stock==0&&f.progress==1,"Source powerup descriptors retain identity and finite queue exhaustion");const auto stopped=f.progress;f.credit(4);check(!f.step(out)&&f.progress==stopped&&f.stock==4,"Empty queue cannot consume accumulated stock");
+ f={};f.orders={FactoryOrder{176,0,1,0}};f.flags=1;f.credit(20);for(int i=0;i<8;i++)f.addSheep();check(f.sheep==8&&f.speed==6,"Only the first six attached sheep increase ordinary production speed");completed=false;for(int i=0;i<57;i++)completed|=f.step(out);check(!completed,"Six-sheep production remains below completion through57 updates");check(f.step(out)&&f.progress==6&&f.cursor==0&&f.stock==18,"Six sheep complete on update58 and repeating queue retains overflow");f.removeSheep();f.removeSheep();check(f.sheep==6&&f.speed==6,"Removing excess sheep does not reduce capped speed");f.removeSheep();check(f.sheep==5&&f.speed==5,"Dropping below six updates the actual speed count");f.stock=32767;f.credit(2);check(f.stock==-32767,"Resource credit preserves original signed16 storage");f.orders.clear();check(!f.step(out),"Unbound output queue remains inert");
+ std::cout<<checks<<" shared original factory clock/queue checks passed\n";
+}
