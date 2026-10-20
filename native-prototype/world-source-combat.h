@@ -1,0 +1,65 @@
+#pragma once
+struct SourceWeapon {
+ std::array<uint8_t,24> raw{};std::array<uint8_t,48> program{};
+ int minimum=0,maximum=0,tolerance=0,turn=0,elevation=0;
+ int frames()const{return program[44];}int flags()const{return raw[21];}
+};
+struct SourceProjectileType {int mass=0,model=-1,mesh=-1;uint32_t set=0,clear=0;uint16_t physics=0;uint8_t variant=0;std::array<int,6> bounds{};};
+struct SourceCombatData {std::array<SourceWeapon,80> weapons;std::array<SourceProjectileType,61> types;};
+std::vector<uint8_t> sourceCombatBytes(const char* suffix){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-source-combat"+suffix,std::ios::binary);if(!f)throw std::runtime_error("Missing original source combat companion; run prepare-source-combat.cjs");return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});}
+SourceCombatData decodeSourceCombat(const std::vector<uint8_t>& b){
+ if(b.size()!=6889||std::memcmp(b.data(),"TNWC",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=80||le32(b.data()+12)!=61||le32(b.data()+16)!=72||le32(b.data()+20)!=17||le32(b.data()+24)!=2)throw std::runtime_error("Invalid original source combat data");SourceCombatData out;
+ auto word=[](const uint8_t* p){return int(uint16_t(p[0])|(uint16_t(p[1])<<8));};
+ for(size_t i=0;i<80;i++){const auto p=b.data()+28+i*72;auto& w=out.weapons[i];std::copy_n(p,24,w.raw.begin());std::copy_n(p+24,48,w.program.begin());w.minimum=int32_t(le32(p));w.maximum=int32_t(le32(p+4));w.tolerance=word(p+8);w.turn=word(p+10);w.elevation=word(p+12);}
+ for(size_t i=0;i<61;i++){const auto p=b.data()+28+80*72+i*17;auto& t=out.types[i];t.mass=int32_t(le32(p));t.set=le32(p+4);t.clear=le32(p+8);t.physics=uint16_t(word(p+12));t.variant=p[14];t.model=word(p+15);}
+ for(int i=0;i<2;i++){const auto p=b.data()+28+80*72+61*17+i*32;const int type=int(le32(p));if(type!=(i?8:2)||int(le32(p+4))!=i)throw std::runtime_error("Mixed source projectile visual binding");auto& t=out.types[type];t.mesh=i;for(int a=0;a<6;a++)t.bounds[a]=int32_t(le32(p+8+a*4));for(int a=0;a<6;a+=2)if(t.bounds[a]>=t.bounds[a+1]||std::abs(int64_t(t.bounds[a]))>65536||std::abs(int64_t(t.bounds[a+1]))>65536)throw std::runtime_error("Invalid original projectile bounds");}
+ for(int variant:{2,8}){const auto& w=out.weapons[variant];if(w.frames()!=3||w.minimum!=(variant==2?6:0)*65536||w.maximum!=(variant==2?14:7)*65536||w.turn<=0||w.turn>=2048)throw std::runtime_error("Mixed supported weapon data");}return out;
+}
+// 441e10/441bb0: frame-transition updates do not also decrement/fire.
+struct SourceWeaponClock {
+ int frame=0,remaining=0,progress=0,rate=65536;bool firing=false;
+ struct Events {int shots=0;bool cycleSound=false;};
+ Events step(const SourceWeapon& w,bool ready,bool targetActive){
+  Events out;if(!firing&&ready){firing=true;frame=0;remaining=w.program[1];}if(!firing)return out;
+  out.cycleSound=(w.flags()&1)&&frame==0&&remaining==w.program[1];progress+=rate;
+  while(progress>65535){progress-=65536;if(!targetActive){const int last=w.frames()-1;if(w.program[last*2])remaining=0;else if(w.program[frame*2])remaining=w.program[last*2+1];frame=last;}
+   if(!remaining){if(frame<w.frames()-1){++frame;remaining=w.program[frame*2+1];}else{frame=0;firing=false;}}
+   else{--remaining;if(w.program[frame*2])++out.shots;}
+  }return out;
+ }
+};
+struct SourceCombat {
+ struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;};
+ struct Shot {bool active=false;ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;};
+ ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
+ const ProjectileCatalog& catalog;std::vector<Attack> attacks;std::array<Shot,256> shots;
+ std::function<bool(int)> eligible;std::function<ProjectilePayload(int,int)> payload;std::function<bool(const ProjectilePayload&,int)> impact;
+ int fired=0,hits=0,expired=0;std::string status="Select a tank; Ctrl-click a supported target to attack";
+ SourceCombat(ContactPhysics& p,TankDrive& d,PartMeshes& m,Scenery& scene,const ProjectileCatalog& c):physics(p),drive(d),components(p.c),meshes(m),data(decodeSourceCombat(sourceCombatBytes(".bin"))),catalog(c){const int base=appendPartMeshBank(meshes,decodePartMeshes(sourceCombatBytes("-meshes.bin"),2));for(int type:{2,8}){data.types[type].mesh+=base;if(meshes.parts[data.types[type].mesh].model!=data.types[type].model)throw std::runtime_error("Mixed source projectile model bank");}for(auto& s:shots){s.sprite=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});components.artwork.sprites.resize(scene.sprites.size());components.artwork.sprites[s.sprite]=scene.sprites.back();}}
+ static double quant(double v){return std::trunc(v*65536)/65536.0;}
+ static ContactVector quant(ContactVector p){return {quant(p.x),quant(p.y),quant(p.z)};}
+ static int degrees(int angle){const int a=((angle&4095)*360+180)>>12;return a>180?a-360:a;}
+ int targetMember(int group)const{if(group<0||group>=int(components.stacks.size())||components.stacks[group].empty())return -1;const auto& members=components.stacks[group];for(int kind:{2,1}){int best=-1,health=1025;for(int id:members){const auto& p=components.pieces[id];if(p.active&&p.kind==kind&&p.health.value<health){best=id;health=p.health.value;}}if(best>=0)return best;}for(int kind:{0,3})for(int id:members)if(components.pieces[id].active&&components.pieces[id].kind==kind)return id;return -1;}
+ bool targetable(int id)const{return id>=0&&id<int(components.pieces.size())&&components.pieces[id].active&&components.pieces[id].health.known&&!physics.protectedParts[id]&&(components.pieces[id].entityType==0||components.pieces[id].entityType==9);}
+ bool command(int group,int target){if(!eligible||!eligible(group)||!targetable(target)||components.pieces[target].group==group)return false;attacks.resize(components.pieces.size());bool accepted=false;const int targetGroup=components.pieces[target].group;for(int id:components.stacks[group]){const auto& w=components.pieces[id];if(w.kind!=2||(w.variant!=2&&w.variant!=8))continue;attacks[id].target=target;attacks[id].wrapper=components.stacks[targetGroup].size()>1?targetGroup:-1;accepted=true;}if(accepted){drive.orders[group]={};status="Target acquired";}return accepted;}
+ void cancel(int group){if(group<0||group>=int(components.stacks.size()))return;for(int id:components.stacks[group])if(id<int(attacks.size()))attacks[id].target=attacks[id].wrapper=-1;}
+ ContactVector muzzle(int id,int type)const{const auto& p=components.pieces[id];const auto& mesh=meshes.parts.at(components.meshBindings.at(id));double minX=1e9,maxZ=-1e9;for(const auto& v:mesh.vertices){minX=std::min(minX,v.x);maxZ=std::max(maxZ,v.z);}const auto& t=data.types[type];const auto local=type==2?ContactVector{minX-t.bounds[0]/65536.0,0,0}:ContactVector{0,0,maxZ};const auto v=transformPartVector(local.x,local.y,local.z,p.pitch,(p.yaw+p.turn*256+p.spinYaw+p.localYaw)&4095,p.roll);return quant(physics.position(id)+ContactVector{v[0],v[1],v[2]});}
+ bool emit(int id,int target){auto free=std::find_if(shots.begin(),shots.end(),[](const auto& s){return !s.active;});if(free==shots.end())return false;const int type=components.pieces[id].variant;const auto start=muzzle(id,type),point=physics.position(target),delta=point-start;auto s=*free;s.active=true;s.payload=payload(id,type);s.pitch=s.yaw=s.roll=0;const int speedLimit=catalog.definitions[type].field0;
+  if(type==2){auto horizontal=delta;horizontal.y=0;const int distance=ContactPhysics::componentDistance(horizontal),speed=std::min(distance,speedLimit);const double d=distance/65536.0,v=speed/65536.0;s.position=start;s.velocity=distance?quant(horizontal*(v/d)):ContactVector{};if(distance&&speed){const float time=float(distance)/float(speed);const int fixedTime=int(time*65536.0f),squared=contactMul(fixedTime,fixedTime),height=contactMul(4096,squared)+int(std::trunc(delta.y*65536));s.velocity.y=contactMul(height,speed)/double(distance);s.life=(fixedTime+0x38000)/65536;}else{s.life=1;}}
+  else{const int distance=ContactPhysics::componentDistance(delta),speed=std::min(distance,speedLimit);const double d=distance/65536.0,v=speed/65536.0;const auto unit=distance?quant(delta*(1/d)):ContactVector{};s.velocity=distance?quant(delta*(v/d)):ContactVector{};s.position=quant(start-unit*(data.types[type].bounds[4]/65536.0)-s.velocity);s.life=speed?(int((float(data.weapons[type].maximum)/float(speed))*65536.0f)+0x18000)/65536:1;}
+  *free=s;++fired;return true;
+ }
+ ContactBox box(const Shot& s)const{const auto& b=data.types[s.payload.type].bounds;ContactVector lo{1e9,1e9,1e9},hi{-1e9,-1e9,-1e9};for(int mask=0;mask<8;mask++){const auto p=transformPartVector(b[(mask&1)?1:0]/65536.0,b[(mask&2)?3:2]/65536.0,b[(mask&4)?5:4]/65536.0,s.pitch,s.yaw,s.roll);lo.x=std::min(lo.x,p[0]);lo.y=std::min(lo.y,p[1]);lo.z=std::min(lo.z,p[2]);hi.x=std::max(hi.x,p[0]);hi.y=std::max(hi.y,p[1]);hi.z=std::max(hi.z,p[2]);}return {s.position+(lo+hi)*.5,(hi-lo)*.5,{1,0,0},{0,0,1}};}
+ void step(){
+  attacks.resize(components.pieces.size());for(size_t id=0;id<attacks.size();id++){auto& a=attacks[id];auto& gun=components.pieces[id];if(gun.kind!=2||(gun.variant!=2&&gun.variant!=8)||!gun.active)continue;const auto& w=data.weapons[gun.variant];int target=a.target;if(a.wrapper>=0)target=components.stacks[a.wrapper].size()>1?targetMember(a.wrapper):-1;const bool active=targetable(target)&&eligible&&eligible(gun.group);if(!active){a.target=a.wrapper=-1;target=-1;}
+   bool ready=false;if(active){const auto delta=physics.position(target)-physics.position(int(id));const int distance=ContactPhysics::componentDistance({delta.x,0,delta.z});const int desired=int(std::lround(std::atan2(delta.x,delta.z)*2048/3.14159265358979323846))&4095,facing=(gun.yaw+gun.turn*256+gun.spinYaw+gun.localYaw)&4095,error=((desired-facing+6144)&4095)-2048;ready=distance>0&&distance>=w.minimum&&distance<=w.maximum&&std::abs(degrees(error))<=std::abs(degrees(w.tolerance))&&(delta.y<=0||std::atan2(delta.y,distance/65536.0)*2048/3.14159265358979323846<=w.elevation);const int move=std::abs(degrees(error))<=std::abs(degrees(w.turn))?error:std::clamp(error,-w.turn,w.turn);gun.localYaw=(gun.localYaw+move)&4095;}
+   const auto events=a.clock.step(w,ready,active);const auto point=physics.position(int(id));if(events.cycleSound)worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);for(int shot=0;shot<events.shots;shot++){if(active)emit(int(id),target);if(!(w.flags()&1))worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);}
+  }
+  for(auto& s:shots)if(s.active){if(!s.life){s.active=false;++expired;continue;}--s.life;if(s.payload.type==2)s.velocity.y=quant(s.velocity.y-.125);const int emitter=s.payload.emitterPiece,group=emitter>=0&&emitter<int(components.pieces.size())&&components.pieces[emitter].active?components.pieces[emitter].group:-1;ContactSweep hit;for(size_t retry=0;retry<=physics.world.obstacles.size();retry++){hit=physics.worldSweep(box(s),s.velocity,group,true);if(!physics.activateContact(hit))break;}
+   if(hit.hit){s.position=quant(s.position+s.velocity*hit.fraction);if(hit.piece>=0){if(s.payload.type==2){auto& velocity=physics.states[components.pieces[hit.piece].group].velocity;velocity.y+=s.velocity.y;physics.launch(hit.piece,velocity);}if(impact&&impact(s.payload,hit.piece))++hits;}worldSound(physics.sound,4,0x24,s.position.x,s.position.y,s.position.z);s.active=false;}
+   else{s.position=quant(s.position+s.velocity);const auto& t=data.types[s.payload.type];const int radius=std::max({std::abs(t.bounds[0]),std::abs(t.bounds[1]),std::abs(t.bounds[4]),std::abs(t.bounds[5])});const auto a=updatePartAngular(meshes,s.pitch,s.yaw,s.roll,int(s.velocity.x*65536),int(s.velocity.z*65536),radius);s.pitch=a.pitch;s.yaw=a.yaw;s.roll=a.roll;}
+  }
+  physics.flushRemovals();
+ }
+ std::vector<std::pair<double,SceneryInstance>> instances(Scenery& scene){std::vector<std::pair<double,SceneryInstance>> out;for(const auto& s:shots)if(s.active){auto im=rasterPartMesh(meshes,data.types[s.payload.type].mesh,s.pitch,s.yaw,s.roll);scene.sprites[s.sprite]=im.sprite;components.artwork.sprites[s.sprite]=im.sprite;out.push_back({(s.position.x+s.position.z)*156+s.position.y*128,{im.x+int(std::floor((s.position.x-s.position.z)*24+(components.dimension-1)*24+48)),im.y+int(std::floor((s.position.x+s.position.z)*12+234-s.position.y*(6*7.9289566e-05*65536))),s.sprite}});}return out;}
+};

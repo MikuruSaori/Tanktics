@@ -195,6 +195,9 @@
     "native-prototype/level-contact-constructors.cjs",
     "native-prototype/prepare-projectiles.cjs",
     "native-prototype/test-projectiles.cjs",
-    "native-prototype/world-projectiles.h"
+    "native-prototype/world-projectiles.h",
+    "native-prototype/prepare-source-combat.cjs",
+    "native-prototype/test-source-combat.cjs",
+    "native-prototype/world-source-combat.h"
   ]
 }

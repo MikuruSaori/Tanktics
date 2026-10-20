@@ -93,6 +93,7 @@
 !/native-prototype/prepare-scene-powerups.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
+!/native-prototype/prepare-source-combat.cjs
 !/native-prototype/prepare-training-font.cjs
 !/native-prototype/prepare-training.cjs
 !/native-prototype/prepare-world-audio.cjs
@@ -108,6 +109,7 @@
 !/native-prototype/test-level-contact.cjs
 !/native-prototype/test-projectiles.cjs
 !/native-prototype/test-scene-powerups.cjs
+!/native-prototype/test-source-combat.cjs
 !/native-prototype/test-stoneage-world.cjs
 !/native-prototype/test-terrain-materials.cjs
 !/native-prototype/test-world-alignment.cjs
@@ -167,6 +169,7 @@
 !/native-prototype/world-scenery.h
 !/native-prototype/world-sound-events.h
 !/native-prototype/world-sound-tests.h
+!/native-prototype/world-source-combat.h
 !/native-prototype/world-tank-audio-tests.h
 !/native-prototype/world-tank-audio.h
 !/native-prototype/world-tank-status.h

@@ -54,6 +54,10 @@ try {
   node .\prepare-projectiles.cjs
   if($LASTEXITCODE -ne 0){throw 'Original projectile table preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-meshes.bin')){
+  node .\prepare-source-combat.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerup-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-powerup-art.bin')){
   node .\prepare-scene-powerups.cjs
