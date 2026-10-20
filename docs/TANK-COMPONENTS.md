@@ -1,5 +1,8 @@
 # Training tank components
 
+2026-10-19: shared Components storage now also supports the source-loaded Stone Age lifecycle. Original era bindings from ERAINFO, saved loose-part state, constructor-member state, runtime supported-target policy and source-yaw-relative attachment feed the same collision/drop assembly path. New and modified tanks refresh radar ownership/readiness without rebuilding their serialized source records. Source-level checks build an original loose-parts tank through pickup/drop and then drive it. See CRANE-GRABBING.md and PROGRESS.md for current scope/results; the initial Training-only milestone below is historical.
+
+
 Accepted on 2026-10-16 as `v0.3.8`, application source `f9e883e`, including the radar correction and demo assembly. This reconstructs seven loose assets in the first Training map with temporary movement/rotation/stack inspection; playable tanks and the crane remain unported. The subsequent switch/gate working slice is documented in [switch/gate findings](SWITCH-GATE-INTERACTION.md).
 
 ## Recovered source data

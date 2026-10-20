@@ -1,9 +1,184 @@
 #pragma once
+void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.eligible={};crane.tutorial=false;crane.x=crane.z=20.5;crane.y=7;crane.visible=true;};
+ auto add=[&](int id,double x,double z,double y){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=y;part.airborne=true;c.stacks[id]={id};};
+ reset();check(crane.queueMagnet()&&!crane.magnetArmed&&crane.pendingMagnet,"Original magnet request waits for entity phase");check(crane.queueMagnet(),"Repeated request occupies the same pending flag");crane.step();check(crane.magnetArmed&&crane.held<0&&crane.magnetEnabled(),"Empty magnet arms once and remains active without a pixel target");
+ auto visual=bird;Scenery scene;visual.install(scene);visual.step();check(visual.magnetOn&&visual.magnetFrame==0,"Existing magnet transform starts when armed empty");visual.step();check(visual.magnetFrame==1,"Armed empty magnet advances the existing transform sequence");
+ crane.queueMagnet();crane.prepareMagnet();check(!crane.magnetArmed&&crane.held<0,"Empty magnet can be switched off");
+ for(int yaw:{0,512,1024,2048}){crane.yaw=yaw;const auto seek=crane.magnetSeekPoint();check(seek.x==crane.x&&seek.z==crane.z&&seek.y==crane.y-50176/65536.0,"Original composed columnY points below the magnet at every carrier heading");}
+ reset();add(1,21,20.5,3);add(2,19.5,20.5,3);add(3,20.5,20.5,7);add(4,22.5,20.5,3);check(crane.nearestMagnetPart()==1,"Candidate selection ranks horizontal distance and rejects equal-height parts");p.protectedParts[1]=true;check(crane.nearestMagnetPart()==2,"Protected nearer component cannot steal selection");crane.eligible=[](int id){return id!=2;};check(crane.nearestMagnetPart()<0,"Ownership/eligibility restrictions and strict two-unit radius are preserved");p.protectedParts[1]=false;crane.eligible={};add(1,21.5,20.5,3);check(crane.nearestMagnetPart()==1,"Equal-distance candidates preserve source registry order");
+ for(int id=0;id<7;id++){
+  reset();add(id,20.5,20.5,3);const int sourceYaw=c.pieces[id].yaw;const auto root=ContactVector{crane.x,crane.y,crane.z};crane.queueMagnet();crane.prepareMagnet();
+  check(crane.held==id&&!crane.attached&&(ContactVector{crane.x,crane.y,crane.z}-root).length()==0,"Magnet selects original component without moving the carrier to it");
+  for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();if(!crane.attached){const auto pos=p.position(id);throw std::runtime_error("Magnet capture failed for component "+std::to_string(id)+" at "+std::to_string(pos.x)+","+std::to_string(pos.y)+","+std::to_string(pos.z));}check(crane.attached&&crane.loadFrame,"Every component captures by actual magnet contact through shared seeking");
+  check(crane.rigMass==crane.art.mass+p.world.parts[id].mass&&c.pieces[id].yaw==sourceYaw&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact capture preserves source yaw and initializes one parent/combined mass");
+  check(crane.tryPhysicalPose({crane.x+.25,crane.y,crane.z},crane.yaw)&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact-captured load uses the same swept physical carry path");
+  const auto position=p.position(id),velocity=crane.motion.velocity;crane.queueMagnet();crane.prepareMagnet();
+  check(!crane.attached&&crane.held<0&&!crane.magnetArmed&&crane.rigMass==crane.art.mass&&std::abs(p.position(id).y-position.y+.25)<1.0/65536,"Switch-off releases attached load at original offset without a pointer target");
+  check((p.states[c.pieces[id].group].velocity-velocity).length()==0,"Magnet release inherits resolved parent velocity");
+ }
+ reset();add(1,20.5,20.5,3);add(2,30,30,3);p.launch(2,{.125,.25,.375});const auto unrelated=p.states[2].velocity;crane.queueMagnet();crane.prepareMagnet();crane.step();const auto before=p.position(1);crane.queueMagnet();const auto other=p.states[2].velocity;crane.prepareMagnet();check(crane.held<0&&!crane.magnetArmed&&(p.position(1)-before).length()==0&&p.states[1].velocity.length()==0,"Switch-off cancels seeking without the attached release offset or position reset");check((p.states[2].velocity-other).length()==0&&unrelated.length()>0,"Seeking cancellation does not reset unrelated physics");
+ reset();add(1,20.5,20.5,3);crane.queueMagnet();crane.prepareMagnet();crane.eligible=[](int){return false;};crane.prepareMagnet();check(crane.held<0&&crane.magnetArmed,"Invalidated candidate is cleared while magnet remains armed");
+ reset();add(1,20.5,20.5,3);ContactObstacle ceiling{};ceiling.kind=3;ceiling.gate=-1;ceiling.mass=65536;ceiling.flags=4;ceiling.position={int(20.5*65536),5*65536,int(20.5*65536)};ceiling.bounds={-3*65536,3*65536,-8192,8192,-3*65536,3*65536};p.world.obstacles={ceiling};crane.queueMagnet();for(int tick=0;tick<30;tick++)crane.step();check(!crane.attached&&p.contacts>0&&p.position(1).y<5,"An intervening solid blocks contact capture rather than being skipped");p.world.obstacles.clear();for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();check(crane.attached,"Seeking resumes and contact-captures after the obstruction clears");
+ reset();crane.queueMagnet();crane.reset();check(!crane.magnetControl&&!crane.magnetArmed&&!crane.pendingMagnet,"Reset/menu re-entry clears magnet mode and pending requests");
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();crane.eligible=eligible;std::cout<<checks<<" shared armed-magnet contact/lifecycle checks passed\n";
+}
+void carrierInputTests(Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
+ const auto tables=loadCarrierInput();check(tables.ready&&tables.angles[0]==0&&tables.angles[127]==1023&&tables.angles[128]==1023,"Original input tables decode with distinct sine/cosine and inverse-angle layouts");
+ CarrierInputFilter filter;int horizontal=0,vertical=0;
+ check(!filter.step({},65536,0,0,horizontal,vertical),"Unknown input tables cannot fabricate control math");
+ for(const auto axis:{std::array<int,2>{65536,0},{-65536,0},{0,65536},{0,-65536},{65536,65536},{-65536,65536},{65536,-65536},{-65536,-65536}}){
+  filter={};check(filter.step(tables,axis[0],axis[1],0,horizontal,vertical),"Normal source filter supports eight input directions");
+  check((axis[0]==0||int64_t(horizontal)*axis[0]>0)&&(axis[1]==0||int64_t(vertical)*axis[1]>0),"Original lookup quadrant preserves mouse direction");
+  CarrierMotion first;check(first.queueViewVector(horizontal,vertical),"Filtered view output enters the shared packet producer");const auto x=first.pendingX,z=first.pendingZ;
+  check(filter.speed==0&&filter.previousX==0&&filter.previousY==0&&filter.heading==4096,"Normal input does not invent retained speed or coasting");
+  check(filter.step(tables,axis[0],axis[1],0,horizontal,vertical),"Repeated diagonal/cardinal input remains in the valid source lookup domain");CarrierMotion repeated;check(repeated.queueViewVector(horizontal,vertical)&&repeated.pendingX==x&&repeated.pendingZ==z,"Repeated normal sample retains exact source packet rounding");
+  check(filter.step(tables,0,0,0,horizontal,vertical)&&horizontal==0&&vertical==0,"Normal no-input sample stops without residual cursor drift");
+ }
+ filter={};check(filter.step(tables,65536,0,0,horizontal,vertical)&&horizontal==tables.sine[1024]&&vertical==0,"Horizontal input uses exact original sine/cosine coefficients");
+ filter.speed=4*65536;filter.heading=0;check(filter.step(tables,0,0,0,horizontal,vertical)&&horizontal==tables.sine[1024]*4&&vertical==0&&filter.speed==157284,"Inherited speed mode decays by the recovered fixed float constant");
+ filter={};filter.speed=65536;filter.heading=4096;check(filter.step(tables,0,0,512,horizontal,vertical)&&filter.speed==0&&filter.heading==4096,"Inherited stop uses body-relative fallback heading and original sleep threshold");
+ filter={};filter.previousX=filter.previousY=10*65536;const auto unchanged=filter;check(!filter.step(tables,65536,65536,0,horizontal,vertical)&&filter.previousX==unchanged.previousX&&filter.previousY==unchanged.previousY,"Unrecovered out-of-domain inverse lookup fails without partial state mutation");
+ filter={};check(!filter.step(tables,INT32_MAX,INT32_MAX,0,horizontal,vertical)&&filter.speed==0,"Unsupported fixed arithmetic cannot overflow the input state");
+ check(CarrierMotion::relativeAxis(0)==0&&CarrierMotion::relativeAxis(7)==0&&CarrierMotion::relativeAxis(8)==65536,"Original descriptor gain8 retains the six-bit positive threshold");
+ check(CarrierMotion::relativeAxis(-1)==-65536&&CarrierMotion::relativeAxis(-8)==-65536&&CarrierMotion::relativeAxis(-9)==-131072,"Original negative descriptor masking rounds down rather than toward zero");
+ check(CarrierMotion::relativeAxis(INT16_MIN)==-268435456&&CarrierMotion::relativeAxis(INT16_MAX)==268369920,"Signed descriptor limits use defined intermediate arithmetic");
+ for(const auto& input:{std::array<int,4>{65536,0,2,-2},{0,65536,2,2},{-65536,0,-2,2},{0,-65536,-2,-2},{65536,65536,4,0},{-65536,65536,0,4},{65536,-65536,0,-4},{-65536,-65536,-4,0}}){
+  CarrierMotion motion;check(motion.queueViewVector(input[0],input[1])&&motion.pending&&motion.pendingX==input[2]&&motion.pendingZ==input[3],"Filtered view vectors produce signed original sum/difference packets in all eight directions");
+  motion.tick();check(motion.velocity.x==input[2]/32.0&&motion.velocity.z==input[3]/32.0,"Original packet uses the actual shared command consumer");
+ }
+ CarrierMotion motion;check(!motion.queueViewVector(0,0)&&!motion.pending,"Zero view vector emits no movement request");motion.queue(16,16);check(motion.queueViewVector(1,0)&&motion.pendingX==0&&motion.pendingZ==0,"A nonzero shifted vector may quantize to a zero packet and supersede an older request");motion.tick();check(motion.velocity.length()==0,"Quantized zero packet does not preserve stale motion");
+ check(motion.queueViewVector(-32895,0)&&motion.pendingX==-1&&motion.pendingZ==1,"World-axis shift rounds down before packet division truncates toward zero");const auto previous=motion;check(!motion.queueViewVector(INT32_MAX,INT32_MAX)&&motion.pendingX==previous.pendingX&&motion.pendingZ==previous.pendingZ,"Unsupported intermediate overflow cannot corrupt an already queued command");
+ crane.tutorial=false;check(crane.queueClick(100,200)&&crane.pendingClick&&crane.held<0,"Pickup request does not mutate a component in the input phase");check(crane.queueClick(110,220)&&crane.clickX==110&&crane.clickY==220,"One pending request retains the latest targeting-adapter position");check(!crane.queueClick(std::numeric_limits<double>::infinity(),0)&&crane.clickX==110,"Invalid pointer input cannot replace a pending request");
+ crane.reset();check(!crane.pendingClick&&!crane.consumeClick(),"Reset/re-entry discards pending interactions");crane.tutorial=true;crane.training.control=false;check(!crane.queueClick(100,200)&&!crane.pendingClick,"Tutorial lock cannot queue a deferred pickup");crane.tutorial=false;
+ std::cout<<checks<<" shared carrier input-stage checks passed\n";
+}
+void carrierContactTests(ContactPhysics& p,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto policy=p.integrateGroup;
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.integrateGroup={};p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.x=crane.z=20.5;crane.y=504480/65536.0;crane.target.valid=true;};
+ ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.flags=4;wall.mass=65536;wall.position={22*65536,8*65536,int(20.5*65536)};wall.bounds={-1024,1024,-4*65536,4*65536,-2*65536,2*65536};
+ auto hitWall=[&](){wall.position[0]=22*65536;p.world.obstacles={wall};for(int tick=0;tick<12&&!crane.motion.contacted;tick++){crane.motion.queue(16,0);crane.stepPhysical(3072);}check(crane.motion.contacted,"Shared root update reports original contact20 after hitting a wall");};
+ reset();crane.motion.queue(16,-8);check(crane.stepPhysical(3072)&&crane.x==21&&crane.z==20.25&&crane.y==504480/65536.0&&!crane.motion.contacted,"Command packet advances physical root with original units and steady height");crane.stepPhysical(3072);check(crane.motion.velocity.length()==0&&crane.x==21,"Ordinary no-command update stops the free carrier");
+ reset();p.world.cells[21*p.world.dimension+20].base=1;crane.motion.queue(32,0);crane.stepPhysical(3072);check(crane.x==21.5&&crane.y==504480/65536.0,"49be40 height follows the prior composed root coordinates");crane.stepPhysical(3072);check(crane.y==(504480+0x3144)/65536.0,"Following update adopts source terrain height without a new movement command");
+ reset();hitWall();check(!contactOverlap(crane.rigBox(),p.box(wall))&&crane.motion.velocity.x<0&&crane.motion.velocity.x>-.5,"Swept first contact stops clear and uses shared anchored impulse");
+ const auto sweep=crane.physicalSweep({crane.x+1,crane.y,crane.z},0);check(sweep.hit&&sweep.obstacle==&p.world.obstacles[0]&&sweep.targetMass==wall.mass&&sweep.group==-1,"Swept hit retains original collider identity and unscaled source mass");
+ CarrierMotion expected;expected.velocity=crane.motion.velocity;expected.command(8*256,0,true);const auto before=crane.x;crane.motion.queue(8,0);crane.stepPhysical(3072);check(crane.x<before&&crane.motion.velocity.x==expected.velocity.x&&!crane.motion.contacted,"Next command adds to collision response rather than overwriting rebound");crane.stepPhysical(3072);check(crane.motion.velocity.length()==0,"Clear contact phase restores ordinary idle stop");crane.motion.queue(-16,0);check(crane.stepPhysical(3072)&&!crane.motion.contacted,"A subsequent clear movement remains available after collision");
+ reset();hitWall();const double impactVelocity=crane.motion.velocity.x,impactX=crane.x;crane.stepPhysical(3072);check(crane.x<impactX&&crane.motion.velocity.x==impactVelocity&&!crane.motion.contacted,"No-command contact phase retains response for one free update");crane.stepPhysical(3072);check(crane.motion.velocity.length()==0,"Contact marker clears rather than preserving momentum indefinitely");
+ auto addPart=[&](int id,double gap){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=7;c.stacks[id]={id};const auto a=crane.rigBox(),b=p.box(id);p.translate(id,{a.center.x+a.half.x+b.half.x+gap-b.center.x,a.center.y-b.center.y,a.center.z-b.center.z});p.states[id]={};};
+ reset();addPart(2,.125);const auto partPosition=p.position(2);crane.motion.queue(16,0);crane.stepPhysical(3072);check(crane.motion.contacted&&p.states[2].moving&&p.states[2].velocity.x>0,"Carrier collision transfers momentum into an eligible loose part");check((p.position(2)-partPosition).length()==0&&!contactOverlap(crane.rigBox(),p.box(2)),"Impulse wakes target without teleporting it or overlapping carrier");
+ reset();addPart(2,.125);p.integrateGroup=[](int group){return group!=2;};crane.motion.queue(16,0);crane.stepPhysical(3072);check(crane.motion.contacted&&crane.motion.velocity.x<0&&!p.states[2].moving&&p.states[2].velocity.length()==0,"Unsupported anchored group retains ownership/simulation restrictions during root impulse");
+ auto shallowWall=[&](){const auto body=crane.rigBox();wall.position[0]=int((body.center.x+body.half.x+1/64.0-1/16.0)*65536);p.world.obstacles={wall};};
+ reset();shallowWall();const auto origin=ContactVector{crane.x,crane.y,crane.z};crane.motion.queue(16,0);check(!crane.stepPhysical(3072)&&crane.motion.contacted&&(ContactVector{crane.x,crane.y,crane.z}-origin).length()==0&&crane.motion.velocity.x<0,"Initial inward command stays blocked but receives the ordinary contact response");
+ check(crane.stepPhysical(3072)&&crane.x<origin.x&&!contactOverlap(crane.rigBox(),p.box(wall)),"Following contact phase recovers from penetration by swept response velocity");
+ reset();shallowWall();const double overlap=contactSeparation(crane.rigBox(),p.box(wall)).distance,startX=crane.x;crane.motion.queue(-1,0);check(crane.stepPhysical(3072)&&crane.x==startX-1/32.0&&contactOverlap(crane.rigBox(),p.box(wall))&&contactSeparation(crane.rigBox(),p.box(wall)).distance<overlap,"Small outward command reduces penetration without teleporting to a clear pose");
+ for(int tick=0;tick<4&&contactOverlap(crane.rigBox(),p.box(wall));tick++)crane.stepPhysical(3072);
+ check(!contactOverlap(crane.rigBox(),p.box(wall)),"Incremental contact-phase motion finishes initial-overlap recovery");crane.stepPhysical(3072);crane.motion.queue(-8,0);check(crane.stepPhysical(3072),"Recovered carrier accepts a subsequent command");
+ reset();shallowWall();auto second=wall;const auto root=crane.rigBox();second.position[0]=int((root.center.x-root.half.x-1/64.0-.125)*65536);p.world.obstacles.push_back(second);crane.motion.queue(-64,0);check(crane.stepPhysical(3072)&&crane.motion.contacted&&crane.motion.velocity.x>0&&!contactOverlap(crane.rigBox(),p.box(second)),"Separating travel still sweeps and responds to a new obstacle along the escape path");
+ reset();shallowWall();second=wall;second.position[0]=int((crane.rigBox().center.x-crane.rigBox().half.x-1/64.0+1/16.0)*65536);p.world.obstacles.push_back(second);const double trapped=crane.x;crane.motion.queue(-16,0);check(!crane.stepPhysical(3072)&&crane.x==trapped,"Conflicting initial contacts remain blocked instead of passing through a second solid");
+ reset();const auto body=crane.rigBox();crane.x+=.125-(body.center.x-body.half.x);crane.motion.queue(-16,0);crane.stepPhysical(3072);check(crane.motion.contacted&&crane.motion.velocity.x==0&&crane.rigBox().center.x-crane.rigBox().half.x>=0,"World boundary response clips inward velocity and preserves full body limits");
+ for(int id=0;id<7;id++){
+  reset();auto& part=c.pieces[id];part.active=true;part.group=id;part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;c.stacks[id]={id};check(crane.grab(id),"Loaded root contact uses ordinary eligible pickup");for(int tick=0;tick<30;tick++)crane.step();check(crane.attached&&crane.loadFrame,"Loaded root fixture captures through actual shared contact lifecycle");crane.stepPhysical(3072);hitWall();const double expected=-contactImpulse(crane.rigMass,-32768,wall.mass*256,0,53083)[0]/65536.0;check(crane.motion.velocity.x==expected&&std::abs(p.position(id).x-crane.x)<1.0/65536&&!contactOverlap(p.box(id),p.box(wall)),"Loaded collision uses combined source mass and preserves parented child clearance");
+  shallowWall();const double previous=crane.x;check(crane.stepPhysical(3072)&&crane.x<previous&&!contactOverlap(crane.rigBox(),p.box(wall)),"Each carried component can recover from a new shallow contact without detachment");
+  check(crane.attached&&std::abs(p.position(id).x-crane.x)<1.0/65536&&std::abs(p.position(id).y-crane.y-crane.loadLocalY)<1.0/65536,"Recovery advances parent and actual child together");
+  const auto releasedVelocity=crane.motion.velocity;check(crane.release()&&(p.states[id].velocity-releasedVelocity).length()==0,"Dropped load inherits resolved root collision velocity");
+ }
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
+}
+
+void carrierSweepTests(ContactPhysics& p,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
+ auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;};
+ const std::array<int,6> bounds{-32768,32768,-32768,32768,-32768,32768};const auto body=contactBounds({20.5,5,20.5},bounds,0);
+ ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.flags=4;wall.mass=65536;wall.position={22*65536,5*65536,int(20.5*65536)};wall.bounds={-1024,1024,-65536,65536,-65536,65536};
+ reset();p.world.obstacles={wall};auto hit=p.sceneSweep(body,{5,0,0});check(hit.hit&&!hit.initial&&std::abs(hit.fraction-.196875)<1e-10&&hit.normal.x==-1,"Continuous sweep catches a thin wall with two clear endpoints");
+ auto touching=body;touching.center.x=22-1/64.0-.5;check(!p.sceneSweep(touching,{0,0,.2}).hit,"Tangential movement at a solid edge remains possible");check(!p.sceneSweep(touching,{-1,0,0}).hit,"Moving away from contact is not mistaken for penetration");check(p.sceneSweep(touching,{1,0,0}).hit,"Moving into contact is blocked immediately");
+ auto inside=body;inside.center.x=22;check(p.sceneSweep(inside,{}).initial,"Initial penetration is distinguished from a later swept collision");
+ for(int heading:{0,317,1024,1901}){
+  auto rotated=contactBounds({21.6,5,20.5},bounds,heading);const auto separation=contactSeparation(rotated,p.box(wall));const auto outward=separation.normal*.125;
+  check(p.sceneSweep(rotated,outward).initial,"Ordinary sweep keeps strict initial-overlap rejection");
+  check(!p.sceneSweep(rotated,outward,-1,true).hit,"Opt-in recovery permits only a monotone separating axis at different headings");
+  check(p.sceneSweep(rotated,outward*-1,-1,true).initial,"Recovery cannot move deeper into an existing solid");
+  check(p.sceneSweep(rotated,{0,0,.125},-1,true).initial,"Tangential initial overlap cannot bypass collision");
+ }
+ p.world.obstacles[0].flags=0;check(!p.sceneSweep(body,{5,0,0}).hit,"Swept sensors remain non-solid");p.world.obstacles[0].kind=2;p.world.obstacles[0].gate=0;p.interactions.gates[0].solid=true;check(p.sceneSweep(body,{5,0,0}).hit,"Swept closed gate uses shared solidity");p.interactions.gates[0].solid=false;check(!p.sceneSweep(body,{5,0,0}).hit,"Swept open gate permits travel");
+ p.world.obstacles.clear();p.protectionShells={wall};check(p.sceneSweep(body,{5,0,0}).hit,"Swept wrapper collision is preserved");p.protectionShells.clear();
+ auto& dynamic=c.pieces[2];dynamic.active=true;dynamic.group=2;dynamic.x=22;dynamic.z=20;dynamic.offsetX=0;dynamic.offsetZ=.5;dynamic.y=5;c.stacks[2]={2};p.launch(2,{.1,0,0});const auto state=p.states[2];check(p.sceneSweep(body,{5,0,0}).hit,"Swept rig sees airborne dynamic parts");check(!p.sceneSweep(body,{5,0,0},2).hit,"Explicit carried group exclusion removes self-contact");check(p.states[2].moving==state.moving&&(p.states[2].velocity-state.velocity).length()==0,"Clearance query cannot reset unrelated physics");
+ c.remove(2);auto tree=wall;tree.kind=4;tree.flags=1;tree.position[1]=0;tree.bounds={-32768,32768,0,6*65536,-32768,32768};p.world.obstacles={tree};p.obstacleAlive={1};check(p.sceneSweep(body,{5,0,0}).hit,"Continuous canopy sweep prevents skipping scenery");auto high=body;high.center.y=8;check(!p.sceneSweep(high,{5,0,0}).hit,"Flight above canopy remains clear");p.obstacleAlive[0]=0;check(!p.sceneSweep(body,{5,0,0}).hit,"Destroyed scenery is excluded from sweeps");
+ p.obstacleAlive[0]=1;auto canopy=body;canopy.center={22,6.25,20.5};check(p.sceneSweep(canopy,{0,.125,0}).initial&&!p.sceneSweep(canopy,{0,.125,0},-1,true).hit,"Canopy-top recovery accepts incremental upward separation");check(p.sceneSweep(canopy,{0,-.125,0},-1,true).initial,"Canopy recovery rejects deeper downward travel");canopy.center={23.25,5,20.5};check(!p.sceneSweep(canopy,{.125,0,0},-1,true).hit&&p.sceneSweep(canopy,{-.125,0,0},-1,true).initial,"Scenery recovery preserves outward slab/radius restrictions");
+ p.world.obstacles.clear();const std::array<int,6> small{-6553,6553,-6553,6553,-6553,6553};const auto low=contactBounds({20.5,.4,20.5},small,0);p.world.cells[22*p.world.dimension+20].shape=1;p.world.samples[1024+16]=32768;
+ check(p.worldSweep(low,{5,0,0}).hit,"Full-footprint continuous terrain sweep catches one sample column between clear endpoints");check(!p.worldSweep(low,{0,0,1}).hit,"Unrelated terrain column does not block a clear route");p.world.cells[22*p.world.dimension+20].shape=0;
+ const auto falling=contactBounds({20.5,1,20.5},bounds,0);hit=p.worldSweep(falling,{0,-1,0});check(hit.hit&&!hit.initial&&std::abs(hit.fraction-.5)<1e-10&&hit.normal.y==1,"Terrain sweep reports first downward support contact");
+ auto edge=body;edge.center.x=.5;check(p.worldSweep(edge,{-1,0,0}).hit,"Full body cannot cross world boundary");check(!p.worldSweep(edge,{0,0,1}).hit,"World-boundary tangential travel stays valid");
+ edge.center.x=.375;check(p.worldSweep(edge,{.0625,0,0}).initial&&!p.worldSweep(edge,{.0625,0,0},-1,true).hit,"Boundary recovery reduces an existing violation incrementally");check(p.worldSweep(edge,{-.125,0,0},-1,true).initial,"Boundary recovery cannot enlarge the allowed world");
+ auto buried=body;buried.center.y=.375;check(p.worldSweep(buried,{0,.0625,0}).initial&&!p.worldSweep(buried,{0,.0625,0},-1,true).hit,"Terrain columns permit strictly upward recovery from shallow overlap");check(p.worldSweep(buried,{0,-.125,0},-1,true).initial,"Terrain recovery rejects increasing penetration");
+ for(int id=0;id<7;id++)for(int initialYaw:{0,512})for(int tilt:{0,160}){
+  reset(id);auto& part=c.pieces[id];part.pitch=tilt;part.roll=-tilt/2;part.spinYaw=73;crane.yaw=initialYaw;const int sourceYaw=part.yaw;
+  check(crane.grab(id),"Parent-frame source pickup");for(int tick=0;tick<30;tick++)crane.step();check(crane.attached&&crane.loadFrame,"Actual capture retains a local orientation frame");
+  const auto local=crane.loadLocalRotation;crane.motion.command(0,0);const int heading=(initialYaw+1024)&4095;
+  check(crane.tryPhysicalPose({35.5,10,35.5},heading),"Physical pose uses shared swept contacts before carrying a load");check(part.yaw==sourceYaw&&std::abs(p.position(id).y-(crane.y+crane.loadLocalY))<1.0/65536,"Parent transform preserves source yaw and original local attachment height");
+  const auto expected=multiplyPartRotation(partRotation(0,heading,0),local);double error=0;for(int col=0;col<3;col++){const auto actual=transformPartVector(col==0,col==1,col==2,part.pitch,part.yaw+part.turn*256+part.spinYaw+part.localYaw,part.roll);for(int row=0;row<3;row++)error=std::max(error,std::abs(actual[row]-expected[row][col]/65536.0));}check(error<.08,"Tilted carried part composes parent yaw rather than simply adding Euler yaw");
+  const auto angles=std::array<int,3>{part.pitch,part.roll,part.spinYaw};check(crane.tryPhysicalPose({35.75,10,35.5},heading)&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw},"Repeated translation does not accumulate angular quantization");
+  auto obstacle=wall;obstacle.position={42*65536,10*65536,int(35.5*65536)};obstacle.bounds={-1024,1024,-8*65536,8*65536,-8*65536,8*65536};p.world.obstacles={obstacle};const auto before=p.position(id);const auto parent=ContactVector{crane.x,crane.y,crane.z};
+  check(!crane.tryPhysicalPose({45,10,35.5},heading)&&(p.position(id)-before).length()==0&&(ContactVector{crane.x,crane.y,crane.z}-parent).length()==0&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw},"Blocked sweep leaves parent and load pose unchanged");
+  check(crane.tryPhysicalPose({35.5,10,35.5},heading),"A blocked command does not prevent a subsequent clear destination");
+  check(crane.tryPhysicalPose({35.500003,10.000003,35.500003},heading)&&crane.x==ContactPhysics::quant(35.500003)&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Parent and child commit the same fixed-point destination checked by the sweep");
+  const auto released=p.position(id);check(crane.release()&&angles==std::array<int,3>{part.pitch,part.roll,part.spinYaw}&&std::abs(p.position(id).y-released.y+.25)<1.0/65536&&!crane.loadFrame,"Release keeps composed world orientation and clears parent frame");
+ }
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" shared carrier transform and sweep checks passed\n";
+}
+
 void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=-p.world.parts[id].bounds[2]/65536.0+2;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;check(crane.grab(id),"Seeking fixture pickup");};
  auto aim=[&](ContactVector goal){crane.attachmentPoint=goal;crane.x=goal.x;crane.z=goal.z;crane.y=goal.y+c.pieces[crane.held].maxY/65536.0-crane.art.minY/65536.0;};
  auto ticks=[&](int count){for(int tick=0;tick<count;tick++)crane.step();};
+ check(crane.art.mass==65536,"Original zero-mass carrier plus source model71 magnet initializes rig mass");
+ const auto weighted=CarrierMotion::captureVelocity(65536,{.5,-.25,1},131072,{-.25,.5,0});
+ check((weighted-ContactVector{0,.25,21845/65536.0}).length()==0,"Capture momentum uses recovered mass-weighted fixed-point truncation");
+ check(CarrierMotion::captureVelocity(65536,{-3/65536.0,0,0},131072,{1/65536.0,0,0}).length()==0,"Negative sub-unit weighted momentum truncates toward zero");
+ bool badMass=false;try{CarrierMotion::captureVelocity(0,{},65536,{});}catch(const std::exception&){badMass=true;}check(badMass,"Uninitialized rig mass cannot silently fabricate capture physics");
+ for(int id=0;id<7;id++){
+  reset(id);check(crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Seeking does not add uncaptured load mass or bounds");ticks(30);
+  const auto& load=p.world.parts[id];check(crane.attached&&crane.rigMass==crane.art.mass+load.mass,"Every supported component adds source mass exactly once at capture");
+  auto bounds=crane.art.bounds;for(int axis:{0,4}){bounds[axis]=std::min(bounds[axis],load.bounds[axis]);bounds[axis+1]=std::max(bounds[axis+1],load.bounds[axis+1]);}bounds[2]+=load.bounds[2]-load.bounds[3];
+  check(crane.rigBounds==bounds,"Captured load expands compound envelope using original constructor rule");ticks(2);check(crane.rigMass==crane.art.mass+load.mass,"Repeated captured updates do not duplicate load mass");
+  check(crane.release()&&crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Release restores bare rig mass and bounds");
+ }
+ reset();ticks(30);crane.x=40;crane.y=10;crane.z=40;check(crane.rigSceneClear(),"Compound clearance excludes its own parented load");
+ const auto body=crane.rigBox();ContactObstacle rigWall{};rigWall.kind=3;rigWall.gate=-1;rigWall.flags=4;rigWall.mass=65536;rigWall.position={int(body.center.x*65536),int(body.center.y*65536),int(body.center.z*65536)};rigWall.bounds={-1024,1024,-65536,65536,-65536,65536};p.world.obstacles={rigWall};
+ for(int yaw:{0,512,1024,1536})check(!crane.rigSceneClear({},yaw),"Compound scene query detects solids across headings");
+ p.world.obstacles[0].flags=0;check(crane.rigSceneClear(),"Non-solid source sensors do not block rig envelope");
+ p.world.obstacles[0].kind=2;p.world.obstacles[0].gate=0;p.interactions.gates[0].solid=true;check(!crane.rigSceneClear(),"Closed gate blocks rig envelope");p.interactions.gates[0].solid=false;check(crane.rigSceneClear(),"Open gate permits rig envelope");
+ p.world.obstacles.clear();p.protectionShells={rigWall};check(!crane.rigSceneClear(),"Protection wrappers block independent rig volume");p.protectionShells.clear();
+ auto& dynamic=c.pieces[2];dynamic.active=true;dynamic.group=2;dynamic.x=40;dynamic.z=40;dynamic.offsetX=dynamic.offsetZ=0;dynamic.y=body.center.y;c.stacks[2]={2};p.launch(2);check(!crane.rigSceneClear(),"Independent airborne components participate in rig scene contacts");
+ reset();ticks(30);c.remove(1);crane.sync();check(crane.held<0&&crane.rigMass==crane.art.mass&&crane.rigBounds==crane.art.bounds,"Script removal restores bare rig without stale carried bounds");
+ reset();crane.motion.command(4096,0);ticks(30);check(crane.attached&&crane.motion.velocity.x==10922/65536.0,"Physical command mode transfers real capture momentum to combined rig");const auto capturedMomentum=crane.motion.velocity;check(crane.release()&&(p.states[1].velocity-capturedMomentum).length()==0,"Mass-weighted rig velocity is inherited on actual release");
+ CarrierMotion command;
+ command.queue(1,-1);check(command.velocity.length()==0,"Queued original packet does not execute before entity update");command.tick();check(command.velocity.x==1/32.0&&command.velocity.z==-1/32.0&&!command.pending,"Packet decode sign-extends and restores eight fractional bits before command scaling");
+ command.queue(2,3);command.queue(-4,5);command.tick();check(command.velocity.x==-1/8.0&&command.velocity.z==5/32.0,"Latest packet in one update supersedes earlier vectors");command.tick();check(command.velocity.length()==0,"Ordinary update without a command stops previous motion");
+ command.queue(16,-16);command.tick(false,true);check(command.pending&&command.velocity.length()==0,"Disabled body defers pending command and executes ordinary stop");command.tick();check(!command.pending&&command.velocity.x==.5&&command.velocity.z==-.5,"Deferred packet executes when body is enabled");
+ command.tick(true);check(command.velocity.x==.5,"Flag20 update without input preserves velocity");command={};
+ command.velocity={9,.25,-9};command.command(4096,-8192);
+ check((command.velocity-ContactVector{.5,.25,-1}).length()==0,"Original ordinary carrier command assigns XZ times eight and preserves Y");
+ command.command(-4096,4096);check(command.velocity.x==-.5&&command.velocity.z==.5,"Later ordinary command replaces rather than accumulates velocity");
+ command.stop();check(command.velocity.length()==0,"Ordinary carrier stop clears all velocity axes");
+ command.command(4096,-4096,true);const double increment=3276/65536.0;
+ check(command.velocity.x==increment&&command.velocity.z==-increment,"Flag20 acceleration truncates signed single-precision products toward zero");
+ command.command(4096,-4096,true);check(command.velocity.x==2*increment&&command.velocity.z==-2*increment,"Flag20 commands accumulate velocity");
+ command.stop(true);check(command.velocity.x==2*increment,"Flag20 stop preserves existing velocity");
+ reset();ticks(30);check(crane.attached,"Momentum fixture captures through shared seeking and contacts");
+ crane.motion.command(4096,-2048);const auto releaseVelocity=crane.motion.velocity;
+ const auto releasePosition=p.position(1);check(crane.release(),"Captured load releases through shared crane");
+ check((p.states[1].velocity-releaseVelocity).length()==0,"Captured release inherits carrier translational velocity");
+ check(std::abs(p.position(1).y-releasePosition.y+.25)<1.0/65536,"Momentum release retains recovered quarter-unit vertical offset");
+ p.step();check(p.position(1).x>releasePosition.x&&p.position(1).z<releasePosition.z,"Inherited momentum enters actual free-body contact integration");
+ reset();crane.motion.command(4096,0);check(crane.release(),"Seeking cancellation fixture releases before capture");
+ check(p.states[1].velocity.length()==0,"Uncaptured cancellation does not inherit a parent velocity");
+ reset();ticks(30);crane.pointerKnown=false;auto pixel=cranePixel(c,1);crane.pointer(pixel[0]+48,pixel[1]+24);
+ check(crane.motion.velocity.length()==0,"Pointer adapter does not mistake instantaneous repositioning for physical flight");
+ crane.motion.command(4096,0);crane.reset();check(crane.motion.velocity.length()==0,"Scene reset clears carrier command momentum");
  ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.position={23*65536,0,int(20.5*65536)};wall.bounds={-1024,1024,0,12*65536,-4*65536,4*65536};wall.flags=4;wall.mass=100*65536;
  reset();auto start=p.position(1);aim({26.5,start.y+1,20.5});p.world.obstacles={wall};ticks(40);
  check(!crane.attached&&p.position(1).x<23,"Seeking cannot tunnel through a thin solid structure or capture beyond it");check(p.contacts>0,"Seeking enters existing contact resolution");
@@ -25,6 +200,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

@@ -1,5 +1,41 @@
 # Reproduce the native Windows build
 
+2026-10-19 LIVE PHYSICAL CONTROL CHECKPOINT (user-accepted 2026-10-19): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA2569A6ADA3AB515734D48FD1544EA06A18650535768BC5B3AD09C21D08A9A0FA8AE. Launch normally with & .\native-prototype\bin\tanktics-stoneage-contact-review.exe and choose Campaign -> Stone Age -> level1. Mouse motion now flies the source carrier through shared physics; right-click toggles the magnet (armed-empty attracts eligible nearby parts, off releases). Left-click uses the world target beneath the body for player-tank selection and terrain orders. Camera follows the recovered predicted target with quarter-error correction; WASD/Alt+WASD speeds are unchanged and keyboard/inspection panning pauses follow until new crane input. Escape restores normal menu mouse mode and permits re-entry. Training retains its accepted controls. The user confirmed the control elements functional and similar to the original; no repeat comparison is pending. The source level and Training-opening integration suites pass on this exact build. No art/contact regeneration is required. Older pointer-control instructions/hashes below are historical.
+
+
+2026-10-19 normal carrier-filter checkpoint: existing executable SHA256482C6388796D54639EE6C58EF6C46B7BE854A64BAE1488CF320C427FDE9DCB24. The build now prepares the source1:0 input-table companion independently when missing. Existing art/contact caches need no regeneration. Normal filter/backend integration is verified; live SDL mouse positioning still uses the current pointer adapter. No manual replay is requested for this backend change. Earlier hashes below are historical.
+
+2026-10-19 carrier input-phase checkpoint: existing executable SHA256073D69F030EA9AA7DEB49B82B5350162F976BD905D4F7D791C01D674C0C202B0. Stone Age right-click pickup/drop now applies on the next normal49ms simulation tick. Live mouse positioning remains the current adapter; physical input stages are integrated separately, without a camera or zoom change. No assets need regeneration or new manual replay for this checkpoint. Earlier hashes below are historical.
+
+Normal menu launch/re-entry (2026-10-19): launch the existing updated executable without preview arguments, then use Main Menu -> Campaign -> Stone Age -> level1. Escape returns to Main Menu; the same menu path opens a fresh source-loaded scene again. This shares the verified window/audio/input handoff with Training1. Exact executable SHA256:BEA9698EEA9ECE0E319913434FBF6CC831269C31678D42E99FC7387D651076B0. No asset regeneration or additional manual gameplay replay is needed for this frontend-only change.
+
+```powershell
+& .\native-prototype\bin\tanktics-stoneage-contact-review.exe
+```
+
+
+Source crane/component milestone (2026-10-19), user-verified for pathing, construction and general crane functionality: the existing level target now supports right-click pickup/drop, source loose-part physics, seeking/capture, compatible assembly and readiness changes. Run the build command below with -PrepareContacts once to regenerate the TNAP v2 era bindings; source terrain/contact/art placements are unchanged. Verified executable SHA256: 5217FF8170D615A2BB8A072A2504EAB69BEC5B8265BBC4088E26DADEB3F2CD2B. Launch the same --level-preview L:0 target below. F7 focuses player tanks; right-click a tank to remove its top radar, wait for capture, move over its remaining top and right-click to release. After reattachment, left-click the tank and issue a new movement order. Tab cycles source loose parts for pickup/carry/drop checks. Escape/F8 checks fresh re-entry. Source crane motion retains the existing pointer adapter; this is not full original carrier flight or mission gameplay. Earlier hashes below describe preceding milestones.
+
+
+Navigation follow-up (2026-10-19): the user still encountered a snow-corner snag in the previous build. The shared driver now excludes zero-clearance terrain corner routes and uses checked boundary recovery. Verified SHA256: `5A1EE0AD6E6116BEE443A4716857B37D31B609A18B27083DF048E1788AB7BA45`. Expanded snow-corner/recovery and shared/Training checks pass; the user has now verified that this build resolves the spotted snow-corner issue. Broader Stone Age gameplay and release acceptance remain pending. No contact/artwork regeneration is required. Repeat the specific snow route that failed, replace the destination while detouring and after arrival, then check Escape/F8 re-entry. Snow remains impassable. No full Training playthrough is requested. Earlier milestone hashes below are historical.
+
+## Stone Age level-loading review (unaccepted feature)
+
+With the existing menu/Training caches and retained dependencies present, run from the project root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-level-review.ps1 -PrepareContacts
+& .\native-prototype\bin\tanktics-stoneage-contact-review.exe --level-preview L:0
+```
+
+This builds a separate executable using the `stoneage1-content` runtime package, preserving earlier review executables and accepted releases. Existing assets are reused; use `-PrepareAssets` explicitly after preparation changes, or for a missing package. The script runs `--level-loading-test` and checks source mappings/captured green-water pixels. F7 focuses the original player tanks: left-click either assembly to select it and display the existing original selection marker. Left-click a player tank, then terrain to issue a shared land-movement order; click another destination while moving to replace it. Shared component crane controls are enabled; mission rules remain disabled. Six powerups, two gates and two panels have contacts but still lack visual adapters. F1 focuses crates, F2 sheep, F3 enemy tanks, F4 switches, F5 boulders and F6 green liquid; repeat a category key to cycle. B focuses the Part-o-Matic, R a recovered structure, Tab cycles records, arrows/WASD pan, Alt+WASD pans3x, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available, including Alt+WASD. Zoom remains deferred. Water types1/4 are supported; types3/5 remain omitted. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
+
+Shared movement milestone (2026-10-19): use `-PrepareContacts` once after updating from TNCT v4; it rebuilds only the contact/setup package and reuses accepted visual assets. TNCT v5 retains original terrain/material/all16 water regions and72 components, with562 contact entries covering all557 source scene records, source identities and separate constructor runtime flags. Decode remains inert; the bounded level simulation advances only eligible player assemblies that receive an order. No Training scene data or substitute movement engine is used. The existing target is reused; accepted releases remain preserved.
+
+The optimized executable verified for this milestone has SHA256 `80E43C2AA8F1B91369D2E7224A1512B771E7E0197D3438702F0DC3E7034E3FEB`. A short manual check would now help assess the significant first Stone Age movement integration: F7, select each original player tank, click nearby clear terrain, change the destination during movement, check a blocked structure/tree direction, then Escape and F8 re-entry. Enemy tanks should remain unselectable. Compare steering and terrain response with the original if available. This is not a complete mission; resource motion/collection, gate/receiver transitions, AI, combat, crane and production remain pending. Existing tree/box/land-only movement approximations still apply. No full Training replay is requested.
+
+Manual camera check: launch the command above, press F7 and select either accepted player tank. Pan with normal WASD; hold either Alt key with the same direction to check3x speed, then release Alt to check immediate normal speed. Try diagonals and map edges, Home, Escape and F8 re-entry. Campaign -> Training can check the same camera control with established gameplay. Arrow-only speed should stay normal. Wheel zoom remains deferred.
+
 ## Inputs
 
 - Windows x64, Node.js24 (tested24.22.0), a C++17 compiler and SDL3 development package.
@@ -122,3 +158,8 @@ Automation currently reaches the first switch. The user verified progression to 
 The menu build now compiles `main.cpp` and `world-preview.cpp` with `TANKTICS_WORLD_LIBRARY`. Both the PowerShell and CMake definitions reflect this. Local Training caches/runtime DLLs are still required: prepare them with the existing world build before building the menu on a fresh workspace. They are not committed. No asset preparation is needed merely to run the installed working build.
 
 Targeted checks on the combined executable: `--training-integration-test` exercises fresh visits, normal player-action APIs through switch 1 and scene return; `--world-self-test` runs the existing world suites from that same compiled module. Existing `--self-test`, `--menus-test`, `--sound-options-test` and `--audio-test` retain their menu meanings. Await GUI-subsystem tests via Node child_process or PowerShell piping, as described above.
+
+
+Carrier contact metadata (2026-10-19): existing build-world.ps1 now copies generated training1-carrier-contact.bin alongside the unchanged crane artwork. build-level-review.ps1 prepares this small shared companion when missing. It contains source magnet mass/bounds, with no level positions or tutorial records. To regenerate only this metadata/art package, run node native-prototype/prepare-crane.cjs and copy native-prototype/world-assets/training1-carrier-contact.bin into native-prototype/bin/world-assets/. Older artwork caches remain readable, with original rig physics unavailable until the companion is installed.
+
+The existing native executable accepts --world-seeking-test for the focused shared seeking/carrier suite. Use it when only command/capture/release behavior changed; --world-self-test retains the broader shared-engine suite. Neither is a mission playthrough.

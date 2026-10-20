@@ -8,6 +8,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <iomanip>
 #include <stdexcept>
 #include <string>
@@ -35,7 +36,7 @@ World decode(const std::vector<uint8_t>& b){
  for(size_t i=0;i<v.rgb.size();i++){const size_t p=paletteOffset+size_t(b[pixelOffset+i])*3;v.rgb[i]=0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2];}
  return v;
 }
-World load(){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/training1.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world-assets/training1.bin; run build-world.ps1");return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+World load(const std::string& name="training1"){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_error(SDL_GetError());std::ifstream f(std::string(base)+"world-assets/"+name+".bin",std::ios::binary);if(!f)throw std::runtime_error("Missing world terrain: "+name);return decode(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-water.h"
 #include "world-scenery.h"
 #include "world-part-meshes.h"
@@ -59,6 +60,7 @@ World load(){const char* base=SDL_GetBasePath();if(!base)throw std::runtime_erro
 #include "world-contact-tests.h"
 #include "world-sound-tests.h"
 #include "world-drive.h"
+#include "world-activation.h"
 #include "world-drive-tests.h"
 #include "world-tree-combat.h"
 #include "world-forcefields-tests.h"
@@ -71,7 +73,29 @@ struct Camera {
  double x=0,y=0;int left=0,top=0,right=W,bottom=H;
  void reset(const World& w){x=w.startX-left;y=w.startY-top;}
  void move(const World& w,double dx,double dy){x=std::clamp(x+dx,-double(left),double(w.w-right));y=std::clamp(y+dy,-double(top),double(w.h-bottom));}
+ // User-requested modernization. Arrow-only input retains its existing speed.
+ void pan(const World& w,const bool* keys,SDL_Keymod modifiers,double dt,double speed){
+  const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);
+  const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);
+  const bool alt=(modifiers&SDL_KMOD_ALT)!=0;
+  move(w,dx*speed*dt*(alt&&(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_A])?3:1),dy*speed*dt*(alt&&(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_S])?3:1));
+ }
 };
+void cameraPanTests(const World& world){
+ int checks=0;auto check=[&](bool v,const char* why){if(!v)throw std::runtime_error(why);++checks;};
+ for(const auto& bounds:std::vector<std::array<int,4>>{{0,0,W,H},{168,8,632,472}})for(double speed:{240.0,500.0}){
+  Camera c;c.left=bounds[0];c.top=bounds[1];c.right=bounds[2];c.bottom=bounds[3];bool keys[SDL_SCANCODE_COUNT]{};
+  c.x=c.y=500;keys[SDL_SCANCODE_D]=true;keys[SDL_SCANCODE_W]=true;c.pan(world,keys,SDL_KMOD_NONE,.1,speed);check(std::abs(c.x-500-speed*.1)<1e-8&&std::abs(c.y-500+speed*.1)<1e-8,"Normal simultaneous WASD retains speed");
+  const double x=c.x,y=c.y;c.pan(world,keys,SDL_KMOD_LALT,.1,speed);check(std::abs(c.x-x-speed*.3)<1e-8&&std::abs(c.y-y+speed*.3)<1e-8,"Alt WASD is three times normal");
+  const double release=c.x;c.pan(world,keys,SDL_KMOD_NONE,.1,speed);check(std::abs(c.x-release-speed*.1)<1e-8,"Alt release immediately restores speed");
+  Camera single=c,split=c;single.pan(world,keys,SDL_KMOD_RALT,.1,speed);for(int i=0;i<10;i++)split.pan(world,keys,SDL_KMOD_RALT,.01,speed);check(std::abs(single.x-split.x)<1e-8&&std::abs(single.y-split.y)<1e-8,"Camera motion is frame-rate independent");
+  keys[SDL_SCANCODE_A]=keys[SDL_SCANCODE_S]=true;const double cancelled=c.x;c.pan(world,keys,SDL_KMOD_LALT,.1,speed);check(c.x==cancelled,"Opposing directions cancel");
+  std::fill(std::begin(keys),std::end(keys),false);keys[SDL_SCANCODE_RIGHT]=true;const double arrow=c.x;c.pan(world,keys,SDL_KMOD_LALT,.1,speed);check(std::abs(c.x-arrow-speed*.1)<1e-8,"Alt with arrows alone retains speed");
+  keys[SDL_SCANCODE_D]=keys[SDL_SCANCODE_S]=true;c.pan(world,keys,SDL_KMOD_LALT,1e6,speed);check(c.x==world.w-c.right&&c.y==world.h-c.bottom,"Fast pan respects upper boundaries");
+  std::fill(std::begin(keys),std::end(keys),false);keys[SDL_SCANCODE_A]=keys[SDL_SCANCODE_W]=true;c.pan(world,keys,SDL_KMOD_LALT,1e6,speed);check(c.x==-c.left&&c.y==-c.top,"Fast pan respects lower boundaries");
+ }
+ std::cout<<checks<<" shared camera pan checks passed\n";
+}
 void waterFocus(const World& world,const Water& water,Camera& camera,int region){camera.x=water.focus.at(region)[0]-W/2;camera.y=water.focus.at(region)[1]-H/2;camera.move(world,0,0);}
 void sceneryFocus(const World& world,const Scenery& scene,Camera& camera,int type){
  for(const auto& o:scene.instances)if(o.sprite==type){const auto& s=scene.sprites[type];camera.x=o.x+s.width/2-W/2;camera.y=o.y+s.height/2-H/2;camera.move(world,0,0);return;}
@@ -81,6 +105,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
  const int x=int(camera.x),y=int(camera.y);
  for(int row=0;row<H;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);std::fill(target,target+W,0xff000000u);const int sy=y+row,lo=std::max(0,-x),hi=std::min(W,world.w-x);if(sy>=0&&sy<world.h&&hi>lo)std::memcpy(target+lo,world.rgb.data()+size_t(sy)*world.w+x+lo,size_t(hi-lo)*4);}
 }
+#include "world-level.h"
 void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
 void tests(const World& world){
  int checks=0;auto check=[&](bool v,const char* msg){require(v,msg);checks++;};
@@ -218,7 +243,7 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
   if(!automated&&!host){const std::string log=std::string(SDL_GetBasePath())+"../tanktics-world.log";std::freopen(log.c_str(),"w",stdout);std::freopen(log.c_str(),"a",stderr);}
   World world=load();Water water=loadWater(world);Scenery scenery=loadScenery(world),idleFront=loadIdle(world,"front"),idleBack=loadIdle(world,"back"),idleBlink=loadIdle(world,"blink");Components components=loadComponents(world);Scenery componentScene=components.artwork;Interactions interactions=loadInteractions(world);interactions.install(componentScene,idleBack,idleBlink);TrainingProgram trainingProgram=loadTraining();TrainingSession training(trainingProgram,components,interactions);ContactPhysics physics(loadContact(),components,training,interactions);PartMeshes partMeshes=loadPartMeshes();Crane crane(components,training,loadCrane(world));crane.install(componentScene);TankDrive drive(physics,crane,loadDrive());TreeCombat combat(physics,drive,scenery);TankAudio tankAudio(drive,audio);BirdMagnet bird(crane,loadBirdMeshes());BirdAudio birdAudio(bird);Forcefields forcefields(physics,loadForcefieldMeshes());TutorialHighlights highlights(training,loadHighlights(world));TrainingFont trainingFont=loadTrainingFont();TrainingNarration narration;TrainingTypingAudio typingAudio(audio);uint64_t narrationRevision=0;training.showMessage=[&](int id){narration.sync(id,++narrationRevision,trainingProgram.text.at(id));};narration.typing=[&](){typingAudio.tick();};CommandMarkers commandMarkers(physics,loadCommandMarkers());GameplaySidebar sidebar=loadGameplaySidebar();bool gameplayUi=false;Camera camera;camera.reset(world);int focus=0,sceneryView=0,idleView=0,selectedPart=0;auto partFocus=[&](){auto p=components.focus(selectedPart);camera.x=p[0]-(camera.left+camera.right)/2;camera.y=p[1]-(camera.top+camera.bottom)/2;camera.move(world,0,0);};
   if(argc==2&&std::strcmp(argv[1],"--tree-combat-test")==0){physics.alignmentAtan=&partMeshes.terrainAtan;treeCombatTests(combat,componentScene,world.palette);return 0;}
-  if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);trainingViewportTests(world);waterTests(world,water);sceneryTests(world,scenery);componentTests(world,components);interactionTests(world,components,interactions);trainingTests(trainingProgram,components,interactions);craneTests(world,crane);components.installMeshes(partMeshes,componentScene);physics.alignmentAtan=&partMeshes.terrainAtan;seekingTests(physics,crane,bird);contactTests(physics,crane);alignmentTests(physics,crane,partMeshes,componentScene);worldSoundEventTests(physics,crane);movingPickupTests(physics,crane,partMeshes,componentScene);driveTests(drive,partMeshes,componentScene);tankAudioTests(tankAudio);birdTests(bird);birdAudioTests(birdAudio);forcefieldTests(forcefields,crane,drive);highlightTests(highlights,world,idleBack,idleBlink);trainingTextTests(trainingFont,trainingProgram.text);trainingSkipTests(training);trainingTypingAudioTests(typingAudio);std::cout<<sidebarTests(sidebar)<<" native gameplay sidebar checks passed\n";commandMarkerTests(commandMarkers);switchReachTests(training);return 0;}
+  if(argc==2&&std::strcmp(argv[1],"--self-test")==0){tests(world);cameraPanTests(world);trainingViewportTests(world);waterTests(world,water);sceneryTests(world,scenery);componentTests(world,components);interactionTests(world,components,interactions);trainingTests(trainingProgram,components,interactions);craneTests(world,crane);components.installMeshes(partMeshes,componentScene);physics.alignmentAtan=&partMeshes.terrainAtan;seekingTests(physics,crane,bird);contactTests(physics,crane);alignmentTests(physics,crane,partMeshes,componentScene);worldSoundEventTests(physics,crane);movingPickupTests(physics,crane,partMeshes,componentScene);driveTests(drive,partMeshes,componentScene);tankAudioTests(tankAudio);birdTests(bird);birdAudioTests(birdAudio);forcefieldTests(forcefields,crane,drive);highlightTests(highlights,world,idleBack,idleBlink);trainingTextTests(trainingFont,trainingProgram.text);trainingSkipTests(training);trainingTypingAudioTests(typingAudio);std::cout<<sidebarTests(sidebar)<<" native gameplay sidebar checks passed\n";commandMarkerTests(commandMarkers);switchReachTests(training);return 0;}
   if(argc==2&&std::strcmp(argv[1],"--seeking-self-test")==0){components.installMeshes(partMeshes,componentScene);physics.alignmentAtan=&partMeshes.terrainAtan;seekingTests(physics,crane,bird);return 0;}
   if(argc==2&&std::strcmp(argv[1],"--training-text-audio-self-test")==0){require(audio.open(),"Training typing audio device unavailable");trainingTypingAudioPlaybackTests(typingAudio);audio.close();return 0;}
   if(argc==2&&std::strcmp(argv[1],"--bird-audio-self-test")==0){require(audio.open(),"Bird audio device unavailable");birdAudioPlaybackTests(birdAudio,audio);audio.close();return 0;}
@@ -322,7 +347,7 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
     if(training.cameraMode==3){int x=training.cameraX,z=training.cameraZ;double y=components.ground.at(x*components.dimension+z)/65536.0;target={int((x-z)*24+1536),int((x+z)*12+234-y*(6*7.9289566e-05*65536))};}
     camera.x=target[0]-(camera.left+camera.right)/2;camera.y=target[1]-(camera.top+camera.bottom)/2;camera.move(world,0,0);
    }
-   if((SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&!(SDL_GetModState()&SDL_KMOD_SHIFT)){const bool* keys=SDL_GetKeyboardState(nullptr);const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);camera.move(world,dx*240*dt,dy*240*dt);}
+   if((SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&!(SDL_GetModState()&SDL_KMOD_SHIFT)){const bool* keys=SDL_GetKeyboardState(nullptr);camera.pan(world,keys,SDL_GetModState(),dt,240);}
    components.updateMeshImages(componentScene);
    if(craneMode&&!capture){if(mousePresent&&mouseX>=viewLeft&&mouseX<viewRight&&mouseY>=(gameplayUi?viewTop:(crane.physics?102:90))&&mouseY<messageTop)crane.pointer(mouseX+camera.x,mouseY+camera.y);else if(crane.held<0)crane.visible=false;}
    components.updateMeshImages(componentScene);
@@ -351,7 +376,8 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
 int playTrainingScene(TrainingSceneHost& host){
  host.quitRequested=false;host.error.clear();char name[]="tanktics";char* args[]={name,nullptr};return worldMain(1,args,&host);
 }
-int trainingSceneSelfTest(){char name[]="tanktics",mode[]="--self-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
+int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
+int trainingSceneSelfTest(bool seekingOnly){char name[]="tanktics",all[]="--self-test",seeking[]="--seeking-self-test";char* args[]={name,seekingOnly?seeking:all,nullptr};return worldMain(2,args);}
 int trainingSceneCombatTest(){char name[]="tanktics",mode[]="--tree-combat-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 #ifndef TANKTICS_WORLD_LIBRARY
 int main(int argc,char** argv){return worldMain(argc,argv);}

@@ -4,6 +4,11 @@ struct ContactCell {int base,shape;std::array<int,4> material;int water,type;};
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
 struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;};
 struct ContactWorld {
+ int levelIndex=24,missingObstacles=0,unverifiedActivation=0;bool simulationReady=true;
+ // Entity index, parent entity, owner, serialized state, source offset, model.
+ std::vector<std::array<int,6>> sourceParts;
+ std::vector<std::array<int,4>> sourceObstacles;
+ std::vector<uint32_t> runtimePartFlags;
  int dimension=0;std::vector<ContactCell> cells;std::vector<int> samples;std::vector<ContactPart> parts;std::vector<ContactObstacle> obstacles;std::array<int,14> surfaces{};std::array<int,188> slopes{};int slopeK=0;
  int cell(double x,double z)const{return std::clamp(int(x),0,dimension-1)*dimension+std::clamp(int(z),0,dimension-1);}
  int sector(int x,int z)const{if(x==z)return x+z>30?1:3;if(x==31-z)return x<=z?2:0;return x>z?(x+z<31?0:1):(x+z<31?3:2);}
@@ -12,13 +17,31 @@ struct ContactWorld {
  int material(double x,double z)const{int fx=std::clamp(int((x-std::floor(x))*32),0,31),fz=std::clamp(int((z-std::floor(z))*32),0,31);return cells.at(cell(x,z)).material[sector(fx,fz)];}
 };
 ContactWorld decodeContact(const std::vector<uint8_t>& b){
- if(b.size()<32||b.size()>1024*1024||std::memcmp(b.data(),"TNCT",4)||le32(b.data()+4)!=2||le32(b.data()+8)!=63||le32(b.data()+12)!=7||le32(b.data()+16)!=227||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=63*63||le32(b.data()+28)!=189||b.size()!=32+63*63*32+47*1024*4+7*32+227*56+56+189*4)throw std::runtime_error("Invalid contact cache header/length");
- ContactWorld out;out.dimension=63;size_t p=32;auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
- for(int i=0;i<63*63;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(c.type!=1&&c.type!=7))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}
+ if(b.size()<32||b.size()>4*1024*1024||std::memcmp(b.data(),"TNCT",4))throw std::runtime_error("Invalid contact cache header");
+ const uint32_t version=le32(b.data()+4),dim=le32(b.data()+8),parts=le32(b.data()+12),obstacles=le32(b.data()+16);
+ if((version<2||version>5)||(version>=3&&b.size()<48)||dim<2||dim>127||parts>2048||obstacles>4096||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=dim*dim||le32(b.data()+28)!=189)throw std::runtime_error("Invalid contact cache counts");
+ ContactWorld out;size_t p=version>=3?48:32;
+ if(version==2){if(dim!=63||parts!=7||obstacles!=227)throw std::runtime_error("Invalid Training contact identity");}
+ else{out.levelIndex=int(le32(b.data()+32));out.missingObstacles=int(le32(b.data()+36));out.unverifiedActivation=int(le32(b.data()+40));
+  // v3 is the explicitly incomplete Stone Age preparation format. Enabling
+  // simulation requires a reviewed successor, not clearing coverage counters.
+  if(out.levelIndex!=0||dim!=127||out.missingObstacles<(version==5?0:1)||out.missingObstacles>4096||!parts||le32(b.data()+44)!=parts||(version==3?(out.unverifiedActivation!=int(parts)||obstacles):(out.unverifiedActivation!=0||!obstacles)))throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
+ if(b.size()!=p+size_t(dim)*dim*32+47*1024*4+size_t(parts)*32+size_t(obstacles)*56+56+189*4+(version>=3?size_t(parts)*24:0)+(version>=4?size_t(obstacles)*16:0)+(version>=5?size_t(parts)*4:0))throw std::runtime_error("Invalid contact cache length");
+ out.dimension=int(dim);auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
+ for(uint32_t i=0;i<dim*dim;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(version==2?(c.type!=1&&c.type!=7):(c.type<0||c.type>7)))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}
  for(int i=0;i<47*1024;i++){int v=read();if(std::abs(int64_t(v))>3*0x3144)throw std::runtime_error("Invalid contact height");out.samples.push_back(v);}
- for(int i=0;i<7;i++){ContactPart part{};part.flags=uint32_t(read());part.mass=read();for(auto& v:part.bounds){v=read();if(std::abs(int64_t(v))>8*65536)throw std::runtime_error("Invalid contact part bound");}if(part.mass<=0||part.mass>100*65536)throw std::runtime_error("Invalid contact mass");for(int a=0;a<6;a+=2)if(part.bounds[a]>part.bounds[a+1])throw std::runtime_error("Invalid contact part span");out.parts.push_back(part);}
- for(int i=0;i<227;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>4||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
- for(auto& v:out.surfaces){v=read();if(v<0||v>65536)throw std::runtime_error("Invalid surface coefficient");}for(auto& id:out.slopes){id=read();if(id<0||id>8)throw std::runtime_error("Invalid contact slope");}out.slopeK=read();if(out.slopeK<=0||out.slopeK>65536)throw std::runtime_error("Invalid slope constant");return out;
+ for(uint32_t i=0;i<parts;i++){ContactPart part{};part.flags=uint32_t(read());part.mass=read();for(auto& v:part.bounds){v=read();if(std::abs(int64_t(v))>8*65536)throw std::runtime_error("Invalid contact part bound");}if(part.mass<=0||part.mass>100*65536)throw std::runtime_error("Invalid contact mass");for(int a=0;a<6;a+=2)if(part.bounds[a]>part.bounds[a+1])throw std::runtime_error("Invalid contact part span");out.parts.push_back(part);}
+ for(uint32_t i=0;i<obstacles;i++){ContactObstacle o{};o.kind=read();o.gate=read();for(auto& v:o.position){v=read();if(v< -8*65536||v>128*65536)throw std::runtime_error("Invalid obstacle position");}o.yaw=read();for(auto& v:o.bounds){v=read();if(std::abs(int64_t(v))>32*65536)throw std::runtime_error("Invalid obstacle bound");}o.flags=uint32_t(read());o.mass=read();if(o.kind<0||o.kind>(version>=5?9:version==4?5:4)||o.gate< -1||o.gate>1||(o.kind==2)!=(o.gate>=0)||o.yaw<0||o.yaw>=4096||o.mass<=0)throw std::runtime_error("Invalid obstacle metadata");for(int a=0;a<6;a+=2)if(o.bounds[a]>o.bounds[a+1])throw std::runtime_error("Invalid obstacle span");out.obstacles.push_back(o);}
+ for(auto& v:out.surfaces){v=read();if(v<0||v>65536)throw std::runtime_error("Invalid surface coefficient");}for(auto& id:out.slopes){id=read();if(id<0||id>8)throw std::runtime_error("Invalid contact slope");}out.slopeK=read();if(out.slopeK<=0||out.slopeK>65536)throw std::runtime_error("Invalid slope constant");
+ if(version>=3)for(uint32_t i=0;i<parts;i++){std::array<int,6> s;for(auto& v:s)v=read();if(s[0]<0||s[0]>=2048||(i&&s[0]<=out.sourceParts.back()[0])||s[1]<-1||s[1]>=s[0]||s[2]<-1||s[2]>5||s[3]<0||s[3]>255||s[4]<0||s[5]<0||s[5]>=982)throw std::runtime_error("Invalid contact source binding");out.sourceParts.push_back(s);}
+ if(version>=4)for(uint32_t i=0;i<obstacles;i++){
+  std::array<int,4> s;for(auto& v:s)v=read();const int type=s[0];
+  const bool source=type==1||type==3,raw=type==2;
+  if(type<0||type>(version>=5?3:1)||s[1]<0||(source?s[1]>=2048:!raw&&s[1]>2048)||(type==0?s[2]!=-1:raw?(s[2]!=0x436f60&&s[2]!=0x437180&&s[2]!=0x437230):s[2]<0)||s[3]<0||s[3]>=982||(type==0)!=(out.obstacles[i].kind==4))throw std::runtime_error("Invalid obstacle source binding");
+  if(std::any_of(out.sourceObstacles.begin(),out.sourceObstacles.end(),[&](const auto& old){return old[0]==type&&old[1]==s[1]&&(version<5||old[3]==s[3]);}))throw std::runtime_error("Duplicate obstacle source binding");out.sourceObstacles.push_back(s);
+ }
+ if(version>=5)for(uint32_t i=0;i<parts;i++)out.runtimePartFlags.push_back(uint32_t(read()));
+ return out;
 }
 ContactWorld loadContact(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-contact.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing contact cache; run build-world.ps1");return decodeContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 #include "world-alignment.h"
@@ -26,6 +49,7 @@ struct ContactVector {double x=0,y=0,z=0;ContactVector operator+(ContactVector b
 int contactMul(int a,int b){return int(std::trunc(float(float(a)*float(b))*1.52587890625e-5f));}
 std::array<int,2> contactImpulse(int m1,int v1,int m2,int v2,int restitution){int p1=contactMul(v1,m1),p2=contactMul(v2,m2);int center=int(std::trunc(float(float(p1+p2)/float(m1+m2))*65536.0f));center=contactMul(center,restitution+65536);return {center-contactMul(v1,restitution),center-contactMul(v2,restitution)};}
 struct ContactBox {ContactVector center,half,axisX,axisZ;};
+ContactBox contactBounds(ContactVector position,const std::array<int,6>& bounds,int yaw){const double angle=yaw*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
 bool contactOverlap(const ContactBox& a,const ContactBox& b){const auto d=b.center-a.center;if(std::abs(d.y)>=a.half.y+b.half.y)return false;for(auto axis:{a.axisX,a.axisZ,b.axisX,b.axisZ}){double extent=a.half.x*std::abs(a.axisX.dot(axis))+a.half.z*std::abs(a.axisZ.dot(axis))+b.half.x*std::abs(b.axisX.dot(axis))+b.half.z*std::abs(b.axisZ.dot(axis));if(std::abs(d.dot(axis))>=extent)return false;}return true;}
 struct ContactSeparation {ContactVector normal;double distance;};
 ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
@@ -34,24 +58,104 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
  out.distance+=1.0/65536;return out;
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;};
+// Continuous translational SAT against the portable oriented boxes. Open
+// intervals preserve existing non-penetrating edge contact and tangential travel.
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;};
+struct ContactSweepWindow {
+ double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
+ bool slab(double distance,double speed,double extent,ContactVector axis){
+  if(std::abs(speed)<1e-12)return std::abs(distance)<extent;
+  double near=(distance-extent)/speed,far=(distance+extent)/speed;if(near>far)std::swap(near,far);
+  if(near>enter){enter=near;normal=axis*(speed>0?-1.0:1.0);}exit=std::min(exit,far);return enter<exit;
+ }
+ ContactSweep result()const{if(enter>=exit||exit<=0||enter>=1)return {};return {true,enter<0,std::max(0.0,enter),normal};}
+};
+ContactSweep contactSweep(const ContactBox& body,ContactVector delta,const ContactBox& obstacle,bool recoverInitial=false){
+ ContactSweepWindow window;const auto d=obstacle.center-body.center;
+ if(!window.slab(d.y,delta.y,body.half.y+obstacle.half.y,{0,1,0}))return {};
+ for(auto axis:{body.axisX,body.axisZ,obstacle.axisX,obstacle.axisZ}){const double extent=body.half.x*std::abs(body.axisX.dot(axis))+body.half.z*std::abs(body.axisZ.dot(axis))+obstacle.half.x*std::abs(obstacle.axisX.dot(axis))+obstacle.half.z*std::abs(obstacle.axisZ.dot(axis));if(!window.slab(d.dot(axis),delta.dot(axis),extent,axis))return {};}
+ auto hit=window.result();if(hit.initial){hit.normal=contactSeparation(body,obstacle).normal;
+  // Portable recovery, opt-in and translation only: the minimum separating
+  // axis must strictly reduce existing penetration throughout the segment.
+  // Each other collider is still queried independently, including new hits.
+  if(recoverInitial&&delta.dot(hit.normal)>1e-12)return {};
+ }return hit;
+}
 struct ContactPhysics {
- std::vector<ContactObstacle> protectionShells;std::array<bool,7> protectedParts{};std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
- WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::array<ContactState,7> states{};std::array<bool,7> driven{};std::array<ContactVector,7> driveVelocity{};std::array<bool,7> angularVisible{{true,true,true,true,true,true,true}};uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
- ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){obstacleAlive.assign(world.obstacles.size(),1);}
- void reset(){protectionShells.clear();protectedParts={};protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states={};driven={};driveVelocity={};angularVisible.fill(true);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
+ // A partial level can advance supported actors while retaining the other
+ // source assemblies as anchored collision participants. Training advances all.
+ std::function<bool(int)> integrateGroup;
+ bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
+ std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
+ WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::vector<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
+ void reset(){protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
  ContactVector position(int id)const{const auto& p=c.pieces.at(id);return {p.x+p.offsetX,p.y,p.z+p.offsetZ};}
  void translate(int group,ContactVector delta){for(int id:c.stacks.at(group)){auto& p=c.pieces[id];auto n=position(id)+delta;p.x=int(std::floor(n.x));p.z=int(std::floor(n.z));p.offsetX=quant(n.x-p.x);p.offsetZ=quant(n.z-p.z);p.y=quant(n.y);}}
- ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);const auto& bounds=world.parts.at(id).bounds;double angle=(p.turn*256+p.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {position(id)+delta+ax*((bounds[0]+bounds[1])/131072.0)+ContactVector{0,(bounds[2]+bounds[3])/131072.0,0}+az*((bounds[4]+bounds[5])/131072.0),{(bounds[1]-bounds[0])/131072.0,(bounds[3]-bounds[2])/131072.0,(bounds[5]-bounds[4])/131072.0},ax,az};}
- ContactBox box(const ContactObstacle& o)const{double angle=o.yaw*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);ContactVector ax{cs,0,-sn},az{sn,0,cs};return {ContactVector{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0}+ax*((o.bounds[0]+o.bounds[1])/131072.0)+ContactVector{0,(o.bounds[2]+o.bounds[3])/131072.0,0}+az*((o.bounds[4]+o.bounds[5])/131072.0),{(o.bounds[1]-o.bounds[0])/131072.0,(o.bounds[3]-o.bounds[2])/131072.0,(o.bounds[5]-o.bounds[4])/131072.0},ax,az};}
+ ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);return contactBounds(position(id)+delta,world.parts.at(id).bounds,p.yaw+p.turn*256+p.spinYaw);}
+ ContactBox box(const ContactObstacle& o)const{return contactBounds({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},o.bounds,o.yaw);}
  bool solid(const ContactObstacle& o)const{return o.kind==2?interactions.gates.at(o.gate).solid:(o.flags&4)!=0;}
  // Protected children lose solidity; their separate wrappers own collision.
  std::vector<const ContactObstacle*> collisionObstacles(int group)const{
   std::vector<const ContactObstacle*> out;out.reserve(32+protectionShells.size());
   for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind==4||!solid(o)||(i<protectedObstacles.size()&&protectedObstacles[i]))continue;out.push_back(&o);}
-  for(const auto& o:protectionShells){if(!solid(o))continue;if(o.kind==4&&o.gate>=0&&o.gate<7&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
+  for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
   return out;
+ }
+ // Portable scene sweep for a compound body not stored as tank pieces.
+ // worldSweep adds terrain and boundaries. Match
+ // existing scenery's conservative radius/canopy adapter, not invented boxes.
+ ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
+  ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+  for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
+  const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
+  for(size_t i=0;i<world.obstacles.size();i++){
+   const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
+   const double dx=body.center.x-o.position[0]/65536.0,dz=body.center.z-o.position[2]/65536.0,top=(o.position[1]+o.bounds[3])/65536.0,bottom=body.center.y-body.half.y;
+   ContactSweepWindow window;if(!window.slab(-dx,delta.x,extentX+1,{1,0,0})||!window.slab(-dz,delta.z,extentZ+1,{0,0,1}))continue;
+   if(std::abs(delta.y)<1e-12){if(bottom>=top)continue;}else if(delta.y>0)window.exit=std::min(window.exit,(top-bottom)/delta.y);else{const double near=(top-bottom)/delta.y;if(near>window.enter){window.enter=near;window.normal={0,1,0};}}
+   const double speed=delta.x*delta.x+delta.z*delta.z,dot=dx*delta.x+dz*delta.z,offset=dx*dx+dz*dz-radius*radius;
+   if(speed<1e-24){if(offset>=0)continue;}else{const double discriminant=dot*dot-speed*offset;if(discriminant<=0)continue;const double near=(-dot-std::sqrt(discriminant))/speed,far=(-dot+std::sqrt(discriminant))/speed;if(near>window.enter){window.enter=near;window.normal=ContactVector{dx+delta.x*near,0,dz+delta.z*near}.unit();}window.exit=std::min(window.exit,far);}
+   auto hit=window.result();if(hit.initial){hit.normal=ContactVector{dx,0,dz}.unit();
+    if(recoverInitial){
+     const double radial=std::hypot(dx,dz);double depth=radius-radial;ContactVector normal=radial>1e-12?hit.normal:ContactVector{};
+     for(const auto& separation:{ContactSeparation{{dx>0?1.0:-1.0,0,0},extentX+1-std::abs(dx)},ContactSeparation{{0,0,dz>0?1.0:-1.0},extentZ+1-std::abs(dz)},ContactSeparation{{0,1,0},top-bottom}})if(separation.distance<depth){depth=separation.distance;normal=separation.normal;}
+     // At the circle's center there is no established outward radial axis.
+     if(delta.dot(normal)>1e-12)continue;
+    }
+   }hit.targetMass=o.mass;hit.obstacle=&o;consider(hit);
+  }
+  return result;
+ }
+ bool sceneClear(const ContactBox& body,int excludedGroup=-1)const{return !sceneSweep(body,{},excludedGroup).hit;}
+ // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
+ // those columns exactly, pruning entire tiles below the swept body's bottom.
+ // This is the portable height field, not a recovered original triangle solver.
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
+  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+  const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
+  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<=1e-12)consider({true,true,0,{boundary[2],0,boundary[3]}});}else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
+  const double minX=std::min(body.center.x,body.center.x+delta.x)-ex,maxX=std::max(body.center.x,body.center.x+delta.x)+ex,minZ=std::min(body.center.z,body.center.z+delta.z)-ez,maxZ=std::max(body.center.z,body.center.z+delta.z)+ez;
+  const double bottom=std::min(body.center.y,body.center.y+delta.y)-body.half.y;
+  std::array<int,47> maxima;maxima.fill(std::numeric_limits<int>::min());
+  for(int x=std::max(0,int(std::floor(minX)));x<=std::min(world.dimension-2,int(std::floor(maxX)));x++)for(int z=std::max(0,int(std::floor(minZ)));z<=std::min(world.dimension-2,int(std::floor(maxZ)));z++){
+   const auto& cell=world.cells.at(x*world.dimension+z);auto& maximum=maxima.at(cell.shape);if(maximum==std::numeric_limits<int>::min()){const auto first=world.samples.begin()+cell.shape*1024;maximum=*std::max_element(first,first+1024);}
+   if((cell.base*0x3144+maximum)/65536.0<=bottom)continue;
+   const int firstX=std::max(0,int(std::floor((minX-x)*32))),lastX=std::min(31,int(std::floor((maxX-x)*32))),firstZ=std::max(0,int(std::floor((minZ-z)*32))),lastZ=std::min(31,int(std::floor((maxZ-z)*32)));
+   for(int sx=firstX;sx<=lastX;sx++)for(int sz=firstZ;sz<=lastZ;sz++){
+    const double height=(cell.base*0x3144+world.samples.at(cell.shape*1024+sx*32+sz))/65536.0;if(height<=bottom)continue;
+    const ContactBox column{{x+(sx+.5)/32.0,(height-32768)/2,z+(sz+.5)/32.0},{1/64.0,(height+32768)/2,1/64.0},{1,0,0},{0,0,1}};
+    // A sample column's narrow sides are not independent terrain walls.
+    // Upward travel strictly reduces roof penetration in an existing column;
+    // columns first entered later in the segment still perform the full sweep.
+    if(recoverInitial&&delta.y>1e-12&&contactOverlap(body,column))continue;
+    consider(contactSweep(body,delta,column,recoverInitial));
+   }
+  }
+  return result;
  }
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
  bool owned(int group)const{return c.stacks[group].size()>1&&std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return c.pieces[id].kind==3;});}
@@ -62,7 +166,8 @@ struct ContactPhysics {
  void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;}
  void impactSound(int group,double speed,double threshold){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const auto p=position(c.stacks[group].front());worldSound(sound,4,26,p.x,p.y,p.z,80);}
  ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?0x1999:material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};if(snap&&v.length()<6553/65536.0)v={};return v;}
- void impulse(int a,int b,ContactVector normal,int targetMass){normal=normal.unit();auto& v=states[a].velocity;ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(mass(a),int(std::trunc(v.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);v=v+normal*(result[0]/65536.0-v.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
+ void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
+ void impulse(int a,int b,ContactVector normal,int targetMass){impulseBody(mass(a),states[a].velocity,b,normal,targetMass);}
  void repel(int group,ContactVector toward){auto& v=states[group].velocity;v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
  bool attach(int upper,int lowerGroup,ContactVector movement={}){
   auto& p=c.pieces[upper];if(c.stacks[p.group].size()!=1||c.stacks[lowerGroup].empty())return false;
@@ -167,11 +272,11 @@ struct ContactPhysics {
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int part:c.stacks[other])if(!protectedParts[part]&&contactOverlap(b,box(part)))return false;
   return true;
  }
- void step(int held=-1,int seeking=-1,ContactVector seekVelocity={}){
+ void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={}){
   // Original protected children are parented to a stationary wrapper and do
   // not run independent terrain alignment or free-body integration.
   for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()&&protectedParts[c.stacks[group].front()]){states[group]={};driven[group]=false;}
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}// Only seeking uses swept substeps. Ordinary driving/drop integration is unchanged.
+  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}// Only seeking uses swept substeps. Ordinary driving/drop integration is unchanged.
    const int steps=isSeeking?std::max(1,int(std::ceil(seekVelocity.length()*32))):1;const auto motionStart=position(id);
    for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}const auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity;translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
    for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a),box(b))){contacts++;if(!isSeeking&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-states[other].velocity).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
@@ -179,7 +284,7 @@ struct ContactPhysics {
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int a:c.stacks[group])if(contactOverlap(box(a),box(o))){
      contacts++;overlap=collided=true;const auto separation=contactSeparation(box(a),box(o));impactSound(int(group),std::max(0.0,-state.velocity.dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);
-     if(state.velocity.dot(separation.normal)<0)impulse(int(group),-1,separation.normal,o.mass*256);
+     if(state.velocity.dot(separation.normal)<0)impulse(int(group),-1,separation.normal,int(std::min<int64_t>(int64_t(o.mass)*256,std::numeric_limits<int>::max()-mass(int(group)))));
      if(iteration==0&&o.kind==2&&(interactions.gates[o.gate].flags&8))translate(int(group),{0,0,-0x4ccc/65536.0});
      if(separation.normal.y>0.5&&state.velocity.length()<0.125){state.velocity={};state.moving=false;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
      status=o.kind==2?"Closed gate contact":"Anchored prop contact";
@@ -216,6 +321,9 @@ struct ContactPhysics {
    // Contact response may separate a part across a neighboring thin collider.
    // Keep the last swept pose for seeking instead of accepting that jump.
    if(isSeeking&&collided){if(!seekEscape)translate(int(group),old-position(id));break;}
+   // Capture sees a resolved, swept seeking pose, never a jump through an
+   // intervening obstacle. Existing callers supply no capture participant.
+   if(isSeeking&&capture&&capture(id))break;
    }
   }
  }

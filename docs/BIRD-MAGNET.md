@@ -1,5 +1,8 @@
 # Stoneage bird and magnet
 
+2026-10-19 source-level integration: the existing rig now initializes from Stone Age carrier record82, owner0/era0/control0 at XZ106,106. Loader4300e0 ignores the saved Euler fields;477000 supplies fixed initial flying-body height504480 and parent-bound alignment. The shared update then applies49be40's terrain clearance until pointer input uses the existing3.2-unit carrier adapter. Model/palette assets and visual animation code are reused; no cosmetic poses were added. Source runtime meshes share depth composition with live components. Full carrier flight/control and release momentum remain incomplete. See CRANE-GRABBING.md for lifecycle/evidence and PROGRESS.md for exact validation. Earlier visual milestone text below is historical.
+
+
 2026-10-16. Development branch: `feature/bird-magnet`, based on accepted `main`/`v0.3.10` (application `d242407`). The animated visual rig is implemented for inspection; user acceptance is pending. Existing pointer pickup, carrier height, contact physics and tank driving remain in place.
 
 The original stores these as polygon models in archive resource `12:1`, rather than an animated image or a skeleton. Model71 is the red magnet; models72–84 are thirteen complete blue-bird poses, with different wing geometry and sometimes different topology. Their textured faces use `11:21`. Positions are signed8.8 coordinates. `prepare-crane.cjs` preserves the existing static TNCR cache and also writes a local TNPM companion with14 meshes, original texture and angle table. Commercial geometry/textures and generated caches remain excluded from Git.

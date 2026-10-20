@@ -1,0 +1,555 @@
+#pragma once
+// Shared level data/renderer adapter. The preview deliberately has no Training VM
+// and cannot award progress or issue simulation commands to unverified entities.
+struct LevelDefinition {int index,dimension;std::string name;};
+LevelDefinition levelDefinition(const std::string& selector){
+ if(selector=="L:0")return {0,127,"stoneage1-content"};
+ if(selector=="L:24")return {24,63,"training1"};
+ throw std::runtime_error("Unsupported original level selector");
+}
+std::vector<uint8_t> levelBytes(const std::string& name,const std::string& suffix){
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+name+suffix,std::ios::binary);
+ if(!f)throw std::runtime_error("Missing prepared level asset: "+name+suffix);
+ return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});
+}
+struct LevelEntity {
+ int role,parent,owner,model,mesh;std::array<int32_t,3> source;int mode;std::array<int,3> angles;
+ uint32_t flags;int state,kind,subtype,offset,members,production,sprite;
+};
+struct LevelData {int index=0,dimension=0,meshCount=0,sceneryCount=0,supportedWater=0,omittedWater=0;std::vector<LevelEntity> entities;std::vector<std::array<int,3>> unresolved;};
+LevelData decodeLevelData(const std::vector<uint8_t>& b,const LevelDefinition& def){
+ if(b.size()<40||std::memcmp(b.data(),"TNLD",4)||le32(b.data()+4)!=2)throw std::runtime_error("Invalid original level header");
+ const uint32_t count=le32(b.data()+16),meshes=le32(b.data()+20),unknown=le32(b.data()+24);
+ if(le32(b.data()+8)!=uint32_t(def.index)||le32(b.data()+12)!=uint32_t(def.dimension)||count>2048||!meshes||meshes>980||unknown>19||le32(b.data()+28)>512||le32(b.data()+32)>255||le32(b.data()+36)>255||b.size()!=40+size_t(count)*80+size_t(unknown)*12)throw std::runtime_error("Level identity/count mismatch");
+ LevelData d;d.index=def.index;d.dimension=def.dimension;d.meshCount=int(meshes);d.sceneryCount=int(le32(b.data()+28));d.supportedWater=int(le32(b.data()+32));d.omittedWater=int(le32(b.data()+36));size_t p=40;
+ for(uint32_t i=0;i<count;i++,p+=80){int32_t v[20];for(int j=0;j<20;j++)v[j]=int32_t(le32(b.data()+p+j*4));
+  if(v[0]<1||v[0]>11||v[1]<-1||v[1]>=int(i)||v[2]<-2||v[2]>5||v[3]<-1||v[3]>=980||v[4]<-1||v[4]>=int(meshes)||v[8]<0||v[8]>6||v[16]<0||v[17]<0||v[17]>10||v[18]<0||v[18]>128||v[19]<-1||v[19]>=215)throw std::runtime_error("Invalid level entity");
+  if((v[0]==3&&(v[1]<0||d.entities[v[1]].role!=2))||(v[0]==7&&v[1]<0))throw std::runtime_error("Invalid level entity parent");
+  if((v[3]<0)!=(v[4]<0&&v[19]<0)||(v[19]>=0&&(v[0]!=11||v[4]>=0)))throw std::runtime_error("Invalid entity artwork binding");
+  d.entities.push_back({v[0],v[1],v[2],v[3],v[4],{v[5],v[6],v[7]},v[8],{v[9],v[10],v[11]},uint32_t(v[12]),v[13],v[14],v[15],v[16],v[17],v[18],v[19]});
+ }
+ for(uint32_t i=0;i<unknown;i++,p+=12){int reader=int(le32(b.data()+p)),n=int(le32(b.data()+p+4)),stride=int(le32(b.data()+p+8));if(reader<0x400000||reader>0x500000||n<=0||n>65535||stride<1||stride>552)throw std::runtime_error("Invalid unresolved entity group");d.unresolved.push_back({reader,n,stride});}
+ for(size_t i=0;i<d.entities.size();i++)if(d.entities[i].role==2){int n=0;for(const auto& e:d.entities)if(e.role==3&&e.parent==int(i))++n;if(n!=d.entities[i].members)throw std::runtime_error("Incomplete tank member stream");}
+ return d;
+}
+std::vector<Water> decodeWaterLayers(const std::vector<uint8_t>& b,const World& world){
+ if(b.size()<12||std::memcmp(b.data(),"TNWL",4)||le32(b.data()+4)!=1||le32(b.data()+8)<1||le32(b.data()+8)>2)throw std::runtime_error("Invalid water layer header");
+ std::vector<Water> layers;size_t p=12;for(uint32_t i=0;i<le32(b.data()+8);i++){if(b.size()-p<8)throw std::runtime_error("Truncated water layer");const uint32_t type=le32(b.data()+p),length=le32(b.data()+p+4);p+=8;if(length>b.size()-p)throw std::runtime_error("Invalid water layer length");Water w=decodeWater(std::vector<uint8_t>(b.begin()+p,b.begin()+p+length),world.w,world.h);if(uint32_t(w.type)!=type||std::any_of(layers.begin(),layers.end(),[&](const Water& a){return a.type==w.type;}))throw std::runtime_error("Water layer material mismatch");layers.push_back(std::move(w));p+=length;}
+ if(p!=b.size())throw std::runtime_error("Trailing water layer bytes");return layers;
+}
+struct LoadedLevel {
+ LevelDefinition def;World world;std::vector<Water> waters;Scenery scene;LevelData data;PartMeshes meshes;
+ std::vector<int> entityAt;std::vector<SceneryInstance> poses;std::vector<int> focusable;
+ std::vector<std::pair<double,std::pair<SceneryInstance,int>>> staticScene;
+ Components components;std::vector<int> sourceIndices,entityToPiece,entityToGroup,componentMeshes;ContactWorld contact;ActivationSetup activationSetup{};EntityActivation activation;
+ explicit LoadedLevel(const std::string& selector):def(levelDefinition(selector)),world(load(def.name)),waters(decodeWaterLayers(levelBytes(def.name,"-water-layers.bin"),world)),scene(loadScenery(world,def.name)),data(decodeLevelData(levelBytes(def.name,"-level.bin"),def)),meshes(decodePartMeshes(levelBytes(def.name,"-meshes.bin"),data.meshCount)){
+  size_t waterRegions=0;for(const auto& w:waters){if(w.dimension!=def.dimension)throw std::runtime_error("Mixed water dimensions");waterRegions+=w.focus.size();}
+  if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||waterRegions!=size_t(data.supportedWater))throw std::runtime_error("Mixed level assets");
+  const Scenery sprites=decodeScenery(levelBytes(def.name,"-sprites.bin"),world.w,world.h);
+  std::vector<std::pair<double,std::pair<SceneryInstance,int>>> order;
+  for(const auto& o:scene.instances)order.push_back({double(o.y+scene.sprites[o.sprite].height/2),{o,-1}});
+  // Restore the same original view-Z used by scenery preparation from its
+  // retained placement depths, rather than mixing screen-Y with object depth.
+  const auto depths=levelBytes(def.name,"-scenery-depths.bin");if(depths.size()!=scene.instances.size()*8)throw std::runtime_error("Invalid level scenery depths");
+  for(size_t i=0;i<order.size();i++){double z;std::memcpy(&z,depths.data()+i*8,8);if(!std::isfinite(z))throw std::runtime_error("Invalid scenery depth");order[i].first=z;}
+  std::vector<double> top(data.entities.size(),0);std::vector<bool> first(data.entities.size(),true);poses.resize(data.entities.size(),{0,0,-1});
+  entityToPiece.assign(data.entities.size(),-1);entityToGroup.assign(data.entities.size(),-1);components.dimension=def.dimension;
+  for(size_t i=0;i<data.entities.size();i++){const auto& e=data.entities[i];if(e.mesh<0&&e.sprite<0)continue;if(e.mesh>=0&&meshes.parts[e.mesh].model!=e.model)throw std::runtime_error("Level model identity mismatch");
+   if(e.mode!=0&&e.mode!=2)throw std::runtime_error("Unrecovered entity rotation mode");std::array<double,3> pos{e.source[0]/65536.0,e.source[1]/65536.0,e.source[2]/65536.0};auto a=e.angles;int target=int(i);double stackOffset=0;
+   if(e.parent>=0){const auto& root=data.entities[e.parent];target=e.parent;double localY=pos[1];
+    if(e.role==3){double lo=1e9,hi=-1e9;for(const auto& v:meshes.parts[e.mesh].vertices){lo=std::min(lo,v.y);hi=std::max(hi,v.y);}localY=first[e.parent]?0:top[e.parent]-lo;top[e.parent]=localY+hi;first[e.parent]=false;pos={0,localY,0};}
+    if(e.role==3)stackOffset=localY;const auto r=transformPartVector(pos[0],pos[1],pos[2],root.angles[0],root.angles[1],root.angles[2]);for(int axis=0;axis<3;axis++)pos[axis]=root.source[axis]/65536.0+r[axis];a=root.angles;
+   }
+   PartMeshImage im;if(e.sprite>=0){if(size_t(e.sprite)>=sprites.sprites.size())throw std::runtime_error("Invalid level sprite reference");im.sprite=sprites.sprites[e.sprite];im.x=-im.sprite.width/2;im.y=-(im.sprite.height+1)/2;}else im=rasterPartMesh(meshes,e.mesh,a[0],a[1],a[2],{1,1,1},false,512);const int sprite=int(scene.sprites.size());scene.sprites.push_back(std::move(im.sprite));
+   const double cx=(pos[0]-pos[2])*24+(def.dimension-1)*24+48,cy=(pos[0]+pos[2])*12+234-pos[1]*(6*7.9289566e-05*65536);
+   const int x=int(e.sprite>=0?std::trunc(cx):std::floor(cx))+im.x,y=int(e.sprite>=0?std::trunc(cy):std::floor(cy))+im.y;
+   poses[i]={x,y,sprite};order.push_back({(pos[0]+pos[2])*156+pos[1]*128,{{x,y,sprite},target}});
+   if(e.role==1||e.role==3){
+    TankPiece p{};p.sourceX=int(std::lround(pos[0]*65536));p.sourceY=int(std::lround(pos[1]*65536));p.sourceZ=int(std::lround(pos[2]*65536));p.x=int(std::floor(pos[0]));p.z=int(std::floor(pos[2]));p.offsetX=pos[0]-p.x;p.offsetZ=pos[2]-p.z;p.y=pos[1];p.yaw=a[1];p.kind=e.kind;p.variant=e.subtype;p.model=e.model;p.stackOffsetY=stackOffset;
+    const auto& vertices=meshes.parts[e.mesh].vertices;double lo=1e9,hi=-1e9;for(const auto& v:vertices){lo=std::min(lo,v.y);hi=std::max(hi,v.y);}p.minY=int(std::lround(lo*65536));p.maxY=int(std::lround(hi*65536));p.collisionMinY=p.minY;
+    // The bridge starts with the accepted cached pose, not a new activation or
+    // physics decision. Original flags/state/owner remain in LevelData.
+    p.frames.assign(16,{sprite,x,y});const int id=int(components.pieces.size());p.group=e.parent<0?id:entityToGroup.at(e.parent);if(p.group<0)p.group=id;
+    entityToGroup[target]=p.group;entityToPiece[i]=id;components.pieces.push_back(p);components.stacks.emplace_back();components.stacks[p.group].push_back(id);sourceIndices.push_back(int(i));componentMeshes.push_back(e.mesh);
+   }
+   if(std::find(focusable.begin(),focusable.end(),target)==focusable.end())focusable.push_back(target);
+  }
+  components.ground.reserve(def.dimension*def.dimension);
+  for(int x=0;x<def.dimension;x++)for(int z=0;z<def.dimension;z++)components.ground.push_back(0);
+  for(const auto& o:order)if(o.second.second<0||entityToGroup[o.second.second]<0)staticScene.push_back(o);
+  std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});scene.instances.clear();for(const auto& o:order){scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
+  components.artwork.sprites=scene.sprites;
+  if(def.index==0){contact=decodeContact(levelBytes(def.name,"-contact.bin"));
+   if(contact.levelIndex!=def.index||contact.dimension!=def.dimension||contact.parts.size()!=sourceIndices.size()||contact.sourceParts.size()!=sourceIndices.size())throw std::runtime_error("Mixed level contact data");
+   for(size_t id=0;id<sourceIndices.size();id++){const int entity=sourceIndices[id];const auto& e=data.entities[entity];const std::array<int,6> expected{{entity,e.parent,e.owner,e.state,e.offset,e.model}};if(contact.sourceParts[id]!=expected||contact.parts[id].flags!=e.flags)throw std::runtime_error("Mixed level contact component binding");}
+   for(size_t id=0;id<contact.sourceObstacles.size();id++){
+    const auto& binding=contact.sourceObstacles[id];const auto& obstacle=contact.obstacles[id];
+    if(binding[0]==0){if(binding[1]>=data.sceneryCount)throw std::runtime_error("Mixed scenery contact identity");continue;}
+    if(binding[0]==2){if(std::none_of(data.unresolved.begin(),data.unresolved.end(),[&](const auto& g){return g[0]==binding[2];}))throw std::runtime_error("Mixed original reader contact identity");continue;}
+    if(binding[1]>=int(data.entities.size()))throw std::runtime_error("Mixed scene contact identity");const auto& e=data.entities[binding[1]];
+    if(binding[2]!=e.offset)throw std::runtime_error("Mixed scene contact source offset");
+    if(binding[0]==3){if(e.role!=5||std::none_of(data.entities.begin(),data.entities.end(),[&](const auto& child){return child.role==8&&child.offset==e.offset&&child.model==binding[3]&&child.source==obstacle.position;}))throw std::runtime_error("Mixed satellite contact identity");continue;}
+    const bool structure=e.role==5||e.role==6;
+    if(obstacle.position!=e.source||obstacle.yaw!=(e.angles[1]&4095)||(!structure&&binding[3]!=e.model)||!((e.role==9&&((e.subtype==0&&obstacle.kind==5)||(e.subtype==4&&obstacle.kind==6)))||(e.role==10&&obstacle.kind==6)||(e.role==11&&obstacle.kind==3)||(structure&&obstacle.kind==7)))throw std::runtime_error("Mixed scene contact binding");
+    if((e.role==11||(e.role==9&&e.subtype==0))&&obstacle.flags!=e.flags)throw std::runtime_error("Mixed saved collision flags");
+   }
+   if(contact.runtimePartFlags.size()!=sourceIndices.size())throw std::runtime_error("Missing runtime component flags");
+   for(size_t id=0;id<sourceIndices.size();id++){const auto& e=data.entities[sourceIndices[id]];const uint32_t common=(0x40069c0fu&0xfff9ffbfu)|0x2080u,expected=e.role==1?e.flags:e.kind==3?common&0xfffbffffu:common|0x2000000u;if(contact.runtimePartFlags[id]!=expected)throw std::runtime_error("Mixed component constructor flags");}
+   activationSetup=decodeActivationSetup(levelBytes(def.name,"-activation.bin"),def.index,def.dimension);initializeActivation();
+  }
+ }
+ void initializeActivation(){
+  EntityActivation result;const auto drive=loadDrive();
+  for(int source:sourceIndices){const auto& e=data.entities[source];const bool attached=e.role==3;
+   result.parts.push_back({e.flags,e.state,e.parent,attached?8:e.state,attached?239:255,!attached,!attached});
+  }
+  for(size_t entity=0;entity<data.entities.size();entity++){const auto& e=data.entities[entity];if(e.role!=2)continue;
+   const int group=entityToGroup[entity];const auto stats=tankComposition(components,drive,group);AssemblyActivation runtime;runtime.source=int(entity);runtime.group=group;runtime.initialized=true;runtime.tracks=stats.tracks;runtime.radar=stats.radar;runtime.power=stats.power;runtime.load=stats.load;runtime.ready=stats.active;
+   runtime.commandFlags=e.flags|0x40000000u;
+   if(stats.radar>=0){runtime.owner=components.pieces[stats.radar].variant;if(runtime.owner<0||size_t(runtime.owner)>=activationSetup.players.size())throw std::runtime_error("Missing assembly owner setup");runtime.control=activationSetup.players[runtime.owner].control;runtime.registered=true;if(runtime.control==2)runtime.commandFlags|=0x80000000u;runtime.radarSpeed=stats.power<stats.load?0:stats.power-stats.load<4?0x38:0x177;}
+   result.assemblies.push_back(runtime);
+  }
+  if(activationSetup.partEras.size()!=sourceIndices.size())throw std::runtime_error("Missing component era bindings; prepare level contacts/setup");
+  for(size_t id=0;id<sourceIndices.size();id++){if(activationSetup.partEras[id][0]!=sourceIndices[id])throw std::runtime_error("Mixed component era identity");components.pieces[id].era=activationSetup.partEras[id][1];components.pieces[id].state=result.parts[id].state;}
+  for(size_t i=0;i<data.entities.size();i++){const auto& e=data.entities[i];if(e.role!=4)continue;if(e.owner<0||size_t(e.owner)>=activationSetup.players.size())throw std::runtime_error("Missing carrier player setup");const auto& player=activationSetup.players[e.owner];result.carriers.push_back({int(i),e.owner,player.era,player.control,e.source,true});}
+  for(int x=0;x<def.dimension;x++)for(int z=0;z<def.dimension;z++)components.ground[x*def.dimension+z]=contact.height(x,z);
+  activation=std::move(result);
+ }
+ // Keep the same component renderer used by Training. Source records and the
+ // non-component scene stay immutable; moving artwork and picking share one list.
+ void syncComponents(const std::vector<std::pair<double,SceneryInstance>>& extra={},int extraEntity=-1){
+  if(!components.meshes)components.installMeshes(meshes,scene,componentMeshes);
+  components.updateMeshImages(scene);auto order=staticScene;
+  for(size_t id=0;id<components.pieces.size();id++){const auto& p=components.pieces[id];const int source=sourceIndices[id];if(!p.active){poses[source].sprite=-1;continue;}
+   const int rootSource=sourceIndices[components.stacks[p.group].front()];const int entity=components.stacks[p.group].size()>1?(data.entities[rootSource].parent>=0?data.entities[rootSource].parent:rootSource):source;const auto pose=components.pose(int(id));poses[source]=pose;
+   order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,{pose,entity}});
+  }
+  for(const auto& e:extra)order.push_back({e.first,{e.second,extraEntity}});
+  std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});scene.instances.clear();entityAt.clear();
+  for(const auto& o:order){scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
+ }
+ int pick(int x,int y)const{for(size_t k=scene.instances.size();k-->0;){const auto& o=scene.instances[k];const auto& s=scene.sprites[o.sprite];int px=x-o.x,py=y-o.y;if(px>=0&&py>=0&&px<s.width&&py<s.height){const size_t at=size_t(py)*s.width+px;if(s.coverage.empty()?s.pixels[at]!=0:s.coverage[at]!=0)return entityAt[k];}}return -1;}
+ void focus(Camera& camera,int id)const{const int piece=entityToPiece.at(id),group=piece>=0?components.pieces[piece].group:entityToGroup.at(id);if(group>=0&&!components.stacks[group].empty()){const auto point=components.focus(components.stacks[group].front());camera.x=point[0]-W/2;camera.y=point[1]-H/2;}else{const auto& p=data.entities.at(id).source;camera.x=(p[0]/65536.0-p[2]/65536.0)*24+(def.dimension-1)*24+48-W/2;camera.y=(p[0]/65536.0+p[2]/65536.0)*12+234-p[1]/65536.0*(6*7.9289566e-05*65536)-H/2;}camera.move(world,0,0);}
+};
+// Composition/ownership selection reuses Training's readiness predicate. This
+// does not infer original activation flags or start simulation of loaded tanks.
+struct LevelTankSelection {
+ LoadedLevel& level;DriveData data;Scenery marker;int group=-1,radar=-1;
+ explicit LevelTankSelection(LoadedLevel& l):level(l),data(loadDrive()),marker(loadCommandMarkers().selection){}
+ bool select(int entity){
+  if(entity<0||size_t(entity)>=level.data.entities.size())return false;const auto& source=level.data.entities[entity];
+  if(source.role!=2||source.owner!=0)return false;const int g=level.entityToGroup[entity];const auto stats=tankStats(level.components,data,g);
+  if(!stats.active||!level.activation.playerOrders(g,0))return false;group=g;radar=stats.radar;return true;
+ }
+ void update(int x,int y){componentSelection(marker,level.components,radar,0,x,y);}
+ bool pointer(float x,float y,const Camera& camera){return x>=0&&x<W&&y>=52&&y<H&&select(level.pick(int(camera.x)+int(x),int(camera.y)+int(y)));}
+};
+ContactWorld levelDriveContacts(const LoadedLevel& level){
+ auto world=level.contact;
+ if(world.missingObstacles||world.unverifiedActivation||world.sourceObstacles.size()!=world.obstacles.size()||world.runtimePartFlags.size()!=level.components.pieces.size()||level.activation.parts.size()!=level.components.pieces.size()||level.activation.assemblies.empty())throw std::runtime_error("Level is not prepared for bounded land driving");
+ // The prepared package remains inert. This boundary installs constructor
+ // flags and grants only the supported land-driving scope, with anchored scene
+ // objects and source assemblies outside the explicitly ordered actor set.
+ for(size_t id=0;id<world.parts.size();id++)world.parts[id].flags=world.runtimePartFlags[id];
+ world.simulationReady=true;return world;
+}
+struct LevelSimulation {
+ LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
+ ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
+ CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;
+ std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false;
+ std::vector<uint8_t> ordered,supported;
+ explicit LevelSimulation(LoadedLevel& l):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0){
+  // The empty compatibility host never runs a Training VM or imports its scene.
+  physics.alignmentAtan=&l.meshes.terrainAtan;carrier.physics=&physics;
+  const auto found=std::find_if(activation.carriers.begin(),activation.carriers.end(),[](const auto& c){return c.initialized&&c.owner==0&&c.control==0&&c.era==0;});
+  if(found==activation.carriers.end())throw std::runtime_error("Supported local carrier initialization unavailable");playerCarrier=*found;
+  for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
+  carrier.eligible=[this](int id){return supported.at(id)&&pickupOwner(level.components.pieces[id].group);};
+  l.components.allowStack=[this](int id,int group){return supported.at(id)&&supportedGroup(group)&&pickupOwner(group);};
+  physics.integrateGroup=[this](int group){if(!supportedGroup(group))return false;return level.components.stacks[group].size()==1||ordered[group]||physics.states[group].moving;};
+  drive.eligible=[this](int group){return supportedGroup(group)&&activation.playerOrders(group,playerCarrier.owner,true,carrier.held>=0&&level.components.pieces[carrier.held].group==group);};drive.enabled=true;
+  l.syncComponents();bird.install(l.scene);carrier.x=playerCarrier.sourcePosition[0]/65536.0;carrier.z=playerCarrier.sourcePosition[2]/65536.0;
+  // 477000 ignores the saved rotation/Y: body starts at fixed 504480; the
+  // carrier meets the nominal body model's lower visual bound.
+  double bodyMin=1e20;for(const auto& v:bird.meshes.parts[2].vertices)bodyMin=std::min(bodyMin,v.y);
+  carrier.y=504480/65536.0+bodyMin-carrier.art.maxY/65536.0;carrier.visible=true;refresh();
+ }
+ ~LevelSimulation(){level.components.allowStack={};}
+ bool supportedGroup(int group)const{if(group<0||size_t(group)>=level.components.stacks.size()||level.components.stacks[group].empty())return false;for(int id:level.components.stacks[group])if(!supported[id])return false;return true;}
+ bool pickupOwner(int group)const{for(int id:level.components.stacks[group])if(level.components.pieces[id].kind==3)return level.components.pieces[id].variant==playerCarrier.owner;return true;}
+ void refresh(){
+  for(size_t id=0;id<activation.parts.size();id++){auto& part=activation.parts[id];part.runtimeGroup=level.components.pieces[id].group;part.carrierSource=carrier.held==int(id)&&carrier.attached?playerCarrier.source:-1;part.independent=level.components.stacks[part.runtimeGroup].size()==1&&part.carrierSource<0;}
+  auto previous=activation.assemblies;activation.assemblies.clear();
+  for(size_t group=0;group<level.components.stacks.size();group++){
+   const auto& members=level.components.stacks[group];if(members.empty())continue;
+   const auto stats=tankComposition(level.components,drive.data,int(group),carrier.held);if(members.size()<2)continue;
+   AssemblyActivation a;const auto old=std::find_if(previous.begin(),previous.end(),[&](const auto& p){return p.group==int(group);});if(old!=previous.end())a=*old;
+   a.group=int(group);a.initialized=true;a.tracks=stats.tracks;a.radar=stats.radar;a.power=stats.power;a.load=stats.load;a.ready=stats.active;a.registered=stats.radar>=0;a.owner=a.registered?level.components.pieces[stats.radar].variant:-1;a.control=a.registered?level.activationSetup.players.at(a.owner).control:-1;a.radarSpeed=!a.registered||stats.power<stats.load?0:stats.power-stats.load<4?0x38:0x177;activation.assemblies.push_back(a);
+  }
+ }
+ bool destination(double x,double z){refresh();if(!drive.destination(x,z))return false;ordered.at(drive.selected)=1;return true;}
+ bool carrierCommand(int owner,int32_t horizontal,int32_t vertical){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.motion.queueViewVector(horizontal,vertical);}
+ bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
+ bool carrierMagnet(int owner){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.queueMagnet();}
+ void physicalInput(){
+  if(physicalControls)return;if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");
+  contextMarkers=std::make_unique<CommandMarkers>(physics,loadCommandMarkers());contextMarkers->install(level.scene);
+  physicalControls=relativeActive=true;carrier.motion.commanded=true;carrier.magnetControl=true;updateContext();
+ }
+ void clearDeviceInput(){relativePending=false;relativeX=relativeY=0;carrierInput={};carrier.motion.pending=false;contextPending=false;carrier.pendingMagnet=false;}
+ bool contextClick(int owner){if(!physicalControls||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;contextPending=true;return true;}
+ bool applyContext(){
+  if(context.kind==0)return destination(context.point.x,context.point.z);
+  if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())){const auto& members=level.components.stacks[context.id];return !members.empty()&&drive.select(members.back());}
+  drive.status="This interaction is not yet supported";return false;
+ }
+ void updateContext(){
+  if(!physicalControls)return;context=bodyTarget();
+  auto half=[](double a,double b){return ((int64_t(std::trunc(a*65536))+int64_t(std::trunc(b*65536)))/2)/65536.0;};
+  cursorPoint=contextKnown?ContactVector{half(cursorPoint.x,context.point.x),half(cursorPoint.y,context.point.y),half(cursorPoint.z,context.point.z)}:context.point;contextKnown=true;
+  int selector=context.kind==0&&drive.selected>=0?0x4011:0x400e;
+  if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
+  contextMarkers->setCursor(selector,cursorPoint);
+ }
+ void follow(Camera& camera)const{
+  // 425ab0 predicts XZ and follows halfway between terrain and body height;
+  // 447410 applies quarter-error correction before the entity/physics pass.
+  const double x=carrier.x+carrier.motion.velocity.x,z=carrier.z+carrier.motion.velocity.z,y=(physics.world.height(carrier.x,carrier.z)/65536.0+bird.bodyY())/2;
+  const int px=int(std::trunc((x-z)*24+(level.def.dimension-1)*24+48)),py=int(std::trunc((x+z)*12+234-y*(6*7.9289566e-05*65536)));
+  camera.move(level.world,std::floor((px-camera.x-W/2)/4),std::floor((py-camera.y-H/2)/4));
+ }
+ std::vector<BodyTargetCandidate> bodyCandidates()const{
+  std::vector<BodyTargetCandidate> out;const auto& c=level.components;
+  for(size_t group=0;group<c.stacks.size();group++){
+   const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;
+   const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));
+   auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);
+   // Attached tank members are represented by their runtime assembly, never
+   // independent targets. Captured components have a carrier parent instead.
+   const bool carried=carrier.held==root&&carrier.attached;
+   const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,0,carried?11:-1);
+   out.push_back({1,int(group),physics.position(root),point,radius,enabled});
+  }
+  for(size_t id=0;id<physics.world.obstacles.size();id++){
+   const auto& o=physics.world.obstacles[id];if(!physics.obstacleAlive[id])continue;const auto& binding=physics.world.sourceObstacles[id];
+   ContactVector p{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0};auto point=p;point.y+=o.bounds[3]/65536.0;
+   if(binding[0]==0){out.push_back({2,int(id),p,point,0,(o.flags&1)!=0});continue;}
+   // The supported source scene wrappers are targetable separately from their
+   // solidity. Raw readers still lack entity-type/context adapters; do not
+   // infer those from a visible model or collision box.
+   if(binding[0]!=1&&binding[0]!=3)continue;
+   out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});
+  }
+  return out;
+ }
+ BodyTarget bodyTarget()const{
+  // 488b40 obtains the flying body's nominal original bounds. As with the
+  // current physical rig, animated tilt/scale collision is not reconstructed.
+  std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};
+  for(const auto& v:bird.meshes.parts[2].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
+  return BodyTargetQuery::find({carrier.x,bird.bodyY(),carrier.z},bounds,bodyCandidates(),physics.world);
+ }
+ bool pointer(float x,float y,const Camera& camera){
+  if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
+  const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
+  double wx=0,wz=0;return drive.terrain(px,py,wx,wz)&&destination(wx,wz);
+ }
+ bool cranePointer(float x,float y,const Camera& camera,bool click=false){if(x<0||x>=W||y<52||y>=H)return false;
+  // This is the legacy position adapter, not a physical command producer.
+  // Returning to it must retire pending packets/response from the root path.
+  carrier.motion={};carrierInput={};relativeActive=relativePending=false;const double px=x+camera.x,py=y+camera.y;if(click)return carrier.queueClick(px,py);carrier.pointer(px,py);return true;}
+ void step(){
+  if(relativeActive){int horizontal=0,vertical=0;const auto saved=carrierInput;
+   if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bird.yaw,horizontal,vertical))carrierCommand(playerCarrier.owner,horizontal,vertical);
+   else{carrierInput=saved;relativeActive=false;carrier.motion.pending=false;carrier.status="Unsupported original carrier input arithmetic";}
+   relativePending=false;
+  }
+  carrier.consumeClick();carrier.prepareMagnet();refresh();drive.step();
+  // Source relative input and independent parts share the normal clock. The
+  // legacy pointer adapter remains available to existing isolated checks.
+  const bool physical=carrier.motion.pending||carrier.motion.commanded;
+  if(physical)carrier.stepPhysical(bird.yaw);
+  carrier.step(true);refresh();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
+ }
+ void render(){bird.update(level.scene);auto extra=bird.instances();if(contextMarkers){contextMarkers->update(level.scene);const auto markers=contextMarkers->instances();extra.insert(extra.end(),markers.begin(),markers.end());}level.syncComponents(extra,playerCarrier.source);}
+};
+// Relative SDL counts are accumulated before render-coordinate conversion.
+// A device poll drains once per source tick; fractional counts survive. Huge
+// bursts are bounded to a signed descriptor, rather than wrapping into flight.
+struct LevelCarrierInput {
+ double x=0,y=0;bool followCamera=true;
+ void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel)followCamera=true;}
+ void sample(LevelSimulation& simulation){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;simulation.carrierRelative(simulation.playerCarrier.owner,dx,dy);}
+ void clear(LevelSimulation& simulation){x=y=0;followCamera=false;simulation.clearDeviceInput();}
+};
+struct LevelRelativeMouse {
+ SDL_Window* window;bool previous,visible;
+ explicit LevelRelativeMouse(SDL_Window* w):window(w),previous(SDL_GetWindowRelativeMouseMode(w)),visible(SDL_CursorVisible()){if(!SDL_SetWindowRelativeMouseMode(window,true))throw std::runtime_error(SDL_GetError());}
+ ~LevelRelativeMouse(){SDL_SetWindowRelativeMouseMode(window,previous);if(visible)SDL_ShowCursor();else SDL_HideCursor();}
+};
+void levelPhysicalInputTests(LoadedLevel& level){
+ int checks=0;auto check=[&](bool value,const char* why){checks++;if(!value)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
+ {
+  LevelSimulation sim(level);const auto original=ContactVector{sim.carrier.x,sim.carrier.y,sim.carrier.z};sim.physicalInput();LevelCarrierInput input;
+  check(sim.physicalControls&&sim.relativeActive&&sim.carrier.magnetControl&&!sim.carrier.magnetArmed&&sim.carrier.x==original.x&&sim.carrier.z==original.z,"Physical input retains original carrier spawn and inactive magnet");
+  SDL_Event motion{};motion.type=SDL_EVENT_MOUSE_MOTION;motion.motion.xrel=3.25f;motion.motion.yrel=4.25f;input.motion(motion);input.motion(motion);motion.motion.xrel=1.75f;motion.motion.yrel=0;input.motion(motion);
+  check(input.x==8.25&&input.y==8.5&&!sim.relativePending,"SDL relative events accumulate before the source poll");input.sample(sim);
+  check(sim.relativeX==8&&sim.relativeY==8&&input.x==.25&&input.y==.5&&sim.carrier.x==original.x,"Source poll drains whole descriptor counts without moving outside the clock");sim.step();
+  check(std::hypot(sim.carrier.x-original.x,sim.carrier.z-original.z)>.01,"Live relative sample drives the shared physical root at the actual source spawn");
+  input.sample(sim);sim.step();check(sim.carrier.motion.velocity.length()==0,"Idle source poll stops normal input without invented coasting");
+  motion.motion.xrel=INFINITY;motion.motion.yrel=1;input.motion(motion);check(input.x==.25&&input.y==.5,"Invalid SDL samples do not poison accumulated input");
+  sim.carrierMagnet(0);sim.contextClick(0);input.clear(sim);check(input.x==0&&input.y==0&&!input.followCamera&&!sim.relativePending&&!sim.contextPending&&!sim.carrier.pendingMagnet,"Focus handoff discards queued device actions without replay");
+  Camera camera;camera.reset(level.world);for(int tick=0;tick<80;tick++)sim.follow(camera);const double cx=camera.x,cy=camera.y;sim.follow(camera);check(camera.x==cx&&camera.y==cy,"Stationary crane follow settles rather than continuously edge-scrolling");
+  input.followCamera=false;motion.motion.xrel=1;motion.motion.yrel=0;input.motion(motion);check(input.followCamera,"New crane motion resumes follow after a keyboard inspection pan");input.clear(sim);
+  auto player=std::find_if(sim.activation.assemblies.begin(),sim.activation.assemblies.end(),[](const auto& a){return a.owner==0&&a.ready;});check(player!=sim.activation.assemblies.end(),"Source provides a ready player assembly for contextual orders");const int group=player->group;const auto origin=sim.physics.position(level.components.stacks[group].front());
+  sim.carrier.x=origin.x;sim.carrier.z=origin.z;check(!sim.contextClick(1)&&!sim.contextPending,"Foreign context commands cannot control the local carrier");check(sim.contextClick(0)&&sim.drive.selected<0,"Body selection request waits for the clock");sim.step();
+  check(sim.drive.selected==group&&sim.contextMarkers->mode==0x400f,"Source body context selects an eligible original tank using the shared driver");
+  sim.carrier.x=origin.x+4;sim.carrier.z=origin.z;sim.step();check(sim.context.kind==0,"Normal land destination resolves beneath the physical body");const auto target=sim.context.point;sim.contextClick(0);sim.step();
+  check(!sim.drive.orders[group].route.empty()&&sim.drive.orders[group].x==target.x&&sim.drive.orders[group].z==target.z&&sim.ordered[group],"Body terrain command uses the existing navigation order and activation path");
+  check(sim.contextMarkers->mode==0x4011&&sim.contextMarkers->flash==0,"Terrain order uses existing original cursor and click feedback");
+  sim.render();check(sim.contextMarkers->instances().size()==1&&level.entityAt.size()==level.scene.instances.size(),"Physical cursor joins shared world rendering and depth ordering");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
+ {
+  LevelSimulation sim(level);sim.physicalInput();const int engine=level.entityToPiece[8];const auto p=sim.physics.position(engine);sim.carrier.x=p.x;sim.carrier.z=p.z;sim.carrierMagnet(0);sim.step();
+  check(sim.carrier.held==engine,"Live source arming selects an original loose component without pixel input");for(int tick=0;tick<120&&!sim.carrier.attached;tick++)sim.step();
+  check(sim.carrier.attached&&sim.carrier.rigMass>sim.carrier.art.mass,"Live physical source flight height supports contact capture and combined mass");
+  LevelCarrierInput input;input.clear(sim);check(sim.carrier.attached&&sim.carrier.magnetArmed,"Focus handoff preserves the carried component and armed state");sim.carrierMagnet(0);sim.step();check(sim.carrier.held<0&&sim.physics.moving(engine),"Live magnet switch-off releases through shared component physics");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();std::cout<<checks<<" source physical-input/context integration checks passed\n";
+}
+void levelCraneTests(LoadedLevel& level){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;auto& c=level.components;
+  for(const auto& a:sim.activation.assemblies){const auto position=sim.physics.position(c.stacks[a.group].front());crane.x=position.x;crane.z=position.z;const auto target=sim.bodyTarget();
+   check(target.kind==1&&target.id==a.group,"Original source assembly is one body-context target rather than its children");
+   const int top=c.stacks[a.group].back();check(target.point.y==sim.physics.position(top).y+sim.physics.world.parts[top].bounds[3]/65536.0,"Assembly cursor point follows current top member");
+   if(a.owner!=0)check(!sim.drive.select(top),"Context visibility does not grant enemy control");
+  }
+  const int engine=level.entityToPiece[8];const auto position=sim.physics.position(engine);crane.x=position.x;crane.z=position.z;auto target=sim.bodyTarget();
+  check(target.kind==1&&target.id==engine,"Source loose engine has independent world context");
+  check(target.point.y==position.y+sim.physics.world.parts[engine].bounds[3]/65536.0+.5,"Loose component context includes original half-unit marker clearance");
+  crane.held=engine;crane.attached=true;const auto candidates=sim.bodyCandidates();const auto held=std::find_if(candidates.begin(),candidates.end(),[&](const auto& v){return v.kind==1&&v.id==engine;});
+  check(held!=candidates.end()&&!held->eligible,"Carrier-parented load cannot become an independent body target");
+  check(std::count_if(candidates.begin(),candidates.end(),[](const auto& v){return v.kind==2;})==level.data.sceneryCount,"Original scenery identities participate independently of entity context");
+ }
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;const auto source=sim.playerCarrier.sourcePosition;const auto initial=ContactVector{crane.x,crane.y,crane.z};
+  check(!sim.carrierCommand(1,65536,65536)&&!sim.carrierRelative(1,8,8)&&!crane.motion.pending&&!sim.relativePending,"Foreign owner cannot queue a local carrier command");
+  check(sim.carrierRelative(0,8,8)&&sim.relativePending&&crane.x==initial.x,"Normal relative mouse sample waits for the shared source clock");sim.step();
+  check(!crane.motion.pending&&crane.motion.commanded,"Normal source simulation clock consumes the local carrier packet");
+  check(crane.x>initial.x&&crane.x<=initial.x+.25&&crane.z==initial.z,"Source carrier advances on its actual terrain through the shared root solver");
+  check(sim.playerCarrier.sourcePosition==source&&sim.playerCarrier.source==82&&sim.playerCarrier.owner==0,"Root clock preserves original spawn identity and ownership");
+  const double movedX=crane.x;sim.step();check(crane.x==movedX&&crane.motion.velocity.length()==0,"Normal source clock stops an uncommanded clear carrier");
+  sim.render();check(crane.visible&&level.components.stacks==stacks,"Source root renders through the shared rig without changing source assemblies");
+  Camera camera;crane.motion.queue(8,0);check(!sim.cranePointer(10,20,camera)&&crane.motion.pending,"HUD input cannot consume a source flight packet");
+  check(sim.cranePointer(W/2,H/2,camera)&&!crane.motion.pending&&!crane.motion.commanded&&crane.motion.velocity.length()==0,"Legacy pointer handoff clears stale flight commands and contact response");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;auto& physics=sim.physics;const int engine=level.entityToPiece[8];const auto source=level.data.entities[8].source;
+  const auto pixel=cranePixel(level.components,engine);crane.pointer(pixel[0],pixel[1]);const auto initial=ContactVector{crane.x,crane.y,crane.z};
+  check(!sim.carrierMagnet(1)&&!crane.pendingMagnet,"Enemy owner cannot arm the local source magnet");
+  check(sim.carrierMagnet(0)&&crane.pendingMagnet&&crane.held<0,"Original source magnet request carries no selected part identity");sim.step();
+  check(crane.held==engine&&!crane.attached&&crane.x==initial.x&&crane.z==initial.z,"Source entity phase selects the nearby loose engine without carrier teleportation");
+  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached&&sim.activation.parts[engine].carrierSource==82,"Actual source engine captures by shared magnet contact on the normal clock");
+  check(!sim.carrierMagnet(1)&&crane.attached,"Foreign input cannot release the source load");
+  check(sim.carrierMagnet(0)&&crane.attached,"Source switch-off is queued while carrying");sim.step();check(crane.held<0&&!crane.magnetArmed&&physics.moving(engine),"Physical source release restores independent component simulation");
+  for(int tick=0;tick<400&&physics.moving(engine);tick++)sim.step();check(!physics.moving(engine)&&level.data.entities[8].source==source,"Contact-released source engine settles without changing source placement metadata");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
+ {
+  LevelSimulation sim(level);auto& c=level.components;auto& crane=sim.carrier;auto& physics=sim.physics;
+  check(sim.playerCarrier.source==82&&sim.playerCarrier.owner==0&&sim.playerCarrier.era==0&&sim.playerCarrier.control==0,"Source carrier identity and local ownership");
+  check(crane.rigMass==65536&&crane.rigBounds==crane.art.bounds,"Source rig initializes shared original magnet mass and collision bounds");
+  auto sky=crane.rigBox();sky.center.y=64;check(!physics.worldSweep(sky,{.25,0,0}).hit,"Shared sweep can query original Stone Age terrain and scene without imported Training contacts");
+  const auto solid=std::find_if(physics.world.obstacles.begin(),physics.world.obstacles.end(),[&](const auto& o){return o.kind!=4&&physics.solid(o);});check(solid!=physics.world.obstacles.end(),"Original Stone Age has a solid sweep target");const auto obstacle=physics.box(*solid);auto probe=crane.rigBox();probe.center=obstacle.center;probe.center.x-=obstacle.half.x+obstacle.half.z+probe.half.x+probe.half.z+2;const auto swept=physics.sceneSweep(probe,{2*(obstacle.half.x+obstacle.half.z+probe.half.x+probe.half.z+2),0,0});check(swept.hit,"Continuous scene sweep respects an actual source-loaded Stone Age collider");check(swept.targetMass>0&&(swept.group>=0||swept.obstacle),"Source-loaded swept contact retains collider identity and original mass for response");
+  check(sim.playerCarrier.sourcePosition==std::array<int32_t,3>{106*65536,655616,106*65536},"Original carrier spawn transform retained independently");
+  check(crane.held<0&&crane.falling<0&&level.components.stacks==stacks,"Fresh level visit has source grouping and empty carrier");
+  check(crane.x==106&&crane.z==106&&std::abs(sim.bird.bodyY()-504480/65536.0)<1e-9,"Recovered carrier constructor starts body at fixed height and source XZ");
+  int loose=0;for(size_t id=0;id<c.pieces.size();id++){const auto& e=level.data.entities[level.sourceIndices[id]];if(e.role==1){loose++;check(crane.allowed(int(id))&&physics.integrates(c.pieces[id].group),"Original loose part is independently simulated and pickup eligible");check(c.pieces[id].state==e.state&&c.pieces[id].era>=0,"Loose serialized state and recovered era retained");}else if(e.owner==1||level.data.entities[e.parent].owner==1){check(!crane.allowed(int(id))&&!crane.grab(int(id)),"Enemy assembly cannot be dismantled by local carrier");}}
+  check(loose==20,"All twenty source loose parts participate");
+  int group=-1;for(const auto& a:sim.activation.assemblies)if(a.playerOrders(0)){group=a.group;break;}const int root=c.stacks[group].front(),radar=c.stacks[group].back();
+  const int other=level.entityToGroup[40];physics.states[other].velocity={.01,0,.02};const auto unrelated=physics.states[other].velocity;
+  check(sim.drive.select(root)&&sim.destination(103,101),"Source tank accepts an order before dismantling");const auto lower=c.stacks[group];check(crane.grab(root)&&crane.held==radar&&!crane.attached,"Shared top-only removal starts seeking source radar");check(c.stacks[group]==std::vector<int>(lower.begin(),lower.end()-1),"Dismantling preserves source lower grouping");check((physics.states[other].velocity-unrelated).length()==0,"Pickup does not reset unrelated physics");
+  sim.step();check(!sim.activation.playerOrders(group,0)&&sim.drive.selected<0&&sim.drive.orders[group].route.empty(),"Radar removal invalidates ownership/readiness and stale movement order");
+  for(int i=0;i<100&&!crane.attached;i++)sim.step();check(crane.attached,"Source radar seeking captures through shared contacts");check(sim.activation.parts[radar].carrierSource==82&&!sim.activation.parts[radar].independent,"Capture records carrier parent without overwriting serialized parent");
+  level.syncComponents();const auto topPixel=cranePixel(c,c.stacks[group].back());crane.pointer(topPixel[0],topPixel[1]);const auto carried=physics.position(radar);sim.step();check(crane.attached&&(physics.position(radar)-carried).length()<1.0/65536,"Captured source radar remains parented instead of independently falling");check(crane.release(),"Source carrier releases captured radar");
+  for(int i=0;i<300&&c.pieces[radar].group!=group;i++)sim.step();check(c.pieces[radar].group==group&&c.stacks[group]==lower,"Collision-aware release restores original tank assembly");sim.refresh();check(sim.activation.playerOrders(group,0)&&sim.drive.select(root),"Radar reattachment restores player readiness and selection");
+  check(sim.destination(103,101),"Reassembled original tank accepts a fresh normal order");for(int i=0;i<500;i++){sim.step();if(std::hypot(physics.position(root).x-103,physics.position(root).z-101)<.2)break;}check(std::hypot(physics.position(root).x-103,physics.position(root).z-101)<.3,"Reassembled original tank actually reaches destination");
+  const int engine=level.entityToPiece[8];level.syncComponents();const auto pixel=cranePixel(c,engine);Camera camera;camera.x=pixel[0]-320;camera.y=pixel[1]-240;check(sim.cranePointer(320,240,camera,true)&&crane.held<0&&crane.pendingClick,"Normal source-scene right-click queues without changing entities during input");sim.step();check(crane.held==engine&&!crane.pendingClick,"Source clock consumes the queued engine pickup");for(int i=0;i<100&&!crane.attached;i++)sim.step();check(crane.attached,"Original loose engine can seek and capture");
+  const auto before=physics.position(engine);check(!sim.cranePointer(320,20,camera,true)&&crane.held==engine&&!crane.pendingClick,"HUD cannot queue release of a source load");crane.pointer(pixel[0]+48,pixel[1]+24);check((physics.position(engine)-before).length()>1,"Shared carried source component follows world target");check(sim.cranePointer(368,264,camera,true)&&crane.held==engine&&crane.pendingClick,"Source drop remains queued until the simulation phase");sim.step();check(crane.held<0&&!crane.pendingClick,"Source drop consumes once on the normal component clock");for(int i=0;i<300&&physics.moving(engine);i++)sim.step();check(crane.held<0&&!physics.moving(engine)&&!c.pieces[engine].airborne,"Released source engine falls and settles through actual terrain/scene contacts");
+  sim.render();check(sim.bird.instances().size()==2&&std::count(level.entityAt.begin(),level.entityAt.end(),82)==2,"Shared source bird/magnet renders as two independently sorted meshes");check(level.sourceIndices[engine]==8&&level.data.entities[8].source==std::array<int32_t,3>{6062080,170544,6782976},"Runtime carry/drop does not rewrite source identity/position");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
+ {
+  LevelSimulation sim(level);auto& c=level.components;auto& crane=sim.carrier;auto& physics=sim.physics;const int tracks=level.entityToPiece[0],engine=level.entityToPiece[8],radar=level.entityToPiece[16];
+  // These are actual source records, assembled through ordinary seek/drop
+  // and collision code at the original loose track position.
+  auto dropOnto=[&](int id,int target){check(crane.grab(id),"Pickup actual loose source component for construction");for(int i=0;i<100&&!crane.attached;i++)sim.step();check(crane.attached,"Loose construction component captures");level.syncComponents();const auto p=cranePixel(c,target);crane.pointer(p[0],p[1]);check(crane.release(),"Release construction component onto source target");for(int i=0;i<300&&c.pieces[id].group!=tracks;i++)sim.step();check(c.pieces[id].group==tracks,"Actual collision drop builds source assembly");};
+  const int savedEra=c.pieces[engine].era;c.pieces[engine].era=1;check(!c.stack(engine,tracks,true),"Source cross-era components cannot assemble");c.pieces[engine].era=savedEra;c.pieces[engine].state|=1;check(!c.stack(engine,tracks,true),"Source locked component cannot assemble");c.pieces[engine].state&=~1;
+  dropOnto(engine,tracks);dropOnto(radar,engine);sim.refresh();check(sim.activation.playerOrders(tracks,0)&&sim.drive.select(tracks),"New source-built tank registers radar ownership and movement readiness");
+  const int yaw=(c.pieces[tracks].yaw+c.pieces[tracks].turn*256+c.pieces[tracks].spinYaw)&4095;for(int id:c.stacks[tracks])check(((c.pieces[id].yaw+c.pieces[id].turn*256+c.pieces[id].spinYaw)&4095)==yaw,"Assembly resets relative yaw while preserving each source yaw field");
+  const auto origin=physics.position(tracks);bool ordered=false;double gx=0,gz=0;for(const auto delta:{std::array<double,2>{3,0},{-3,0},{0,3},{0,-3}})if(sim.destination(origin.x+delta[0],origin.z+delta[1])){ordered=true;gx=origin.x+delta[0];gz=origin.z+delta[1];break;}check(ordered,"Newly assembled source tank finds an ordinary local land order");for(int i=0;i<600;i++){sim.step();if(std::hypot(physics.position(tracks).x-gx,physics.position(tracks).z-gz)<.2)break;}check(std::hypot(physics.position(tracks).x-gx,physics.position(tracks).z-gz)<.3,"Newly assembled source tank actually drives with shared TankDrive");Camera camera;level.focus(camera,level.sourceIndices[engine]);const auto focused=c.focus(engine);check(focused[0]>=camera.x&&focused[0]<camera.x+W&&focused[1]>=camera.y&&focused[1]<camera.y+H,"Source member focus follows its current assembly after pickup/attachment/movement");
+  level.syncComponents();const auto radarPixel=cranePixel(c,radar);crane.pointer(radarPixel[0],radarPixel[1]);
+  check(sim.destination(gx,gz)&&sim.carrierMagnet(0),"Moving-ready source tank receives an original magnet dismantle request");sim.step();
+  check(crane.held==radar&&c.pieces[radar].group!=tracks&&!sim.activation.playerOrders(tracks,0)&&sim.drive.selected<0&&sim.drive.orders[tracks].route.empty(),"Magnet detaches only the top radar and invalidates stale tank orders in the same phase");
+  check(!physics.driven[tracks]&&physics.driveVelocity[tracks].length()==0,"Dismantled source tank loses propulsion while retaining independent slope/contact response");
+  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached,"Dismantled source radar reaches contact capture");check(sim.carrierMagnet(0),"Original switch-off drops radar over the remaining assembly");sim.step();
+  for(int tick=0;tick<400&&c.pieces[radar].group!=tracks;tick++)sim.step();sim.refresh();check(c.pieces[radar].group==tracks&&sim.activation.playerOrders(tracks,0)&&sim.drive.select(tracks),"Contact drop reassembles source tank and restores local ownership/readiness");
+  check(sim.destination(origin.x,origin.z),"Reassembled tank accepts a fresh destination after magnet dismantling");for(int tick=0;tick<600;tick++){sim.step();if(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.2)break;}check(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.3,"Magnet-modified source tank moves through the shared driver again");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();std::cout<<checks<<" source carrier/component lifecycle checks passed\n";
+}
+void levelLoadingTests(const LoadedLevel& l){
+ int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};
+ check(l.def.index==0&&l.data.dimension==127&&l.data.sceneryCount==491,"Stone Age source identity");
+ check(l.world.w==6192&&l.world.h==3330&&l.world.startX==2844&&l.world.startY==1425,"Stone Age map/setup camera");
+ int loose=0,tanks=0,members=0,carriers=0,factories=0,receivers=0;for(const auto& e:l.data.entities){loose+=e.role==1;tanks+=e.role==2;members+=e.role==3;carriers+=e.role==4;factories+=e.role==5;receivers+=e.role==6;}
+ check(loose==20&&tanks==10&&members==52&&carriers==1&&factories==1&&receivers==4,"Original record grouping");
+ check(l.data.entities[0].source==std::array<int32_t,3>{327680,53384,7929856},"Original loose-part position");
+ check(l.data.entities[16].owner==0&&l.data.entities[16].model==60,"Original player-zero radar");
+ check(l.data.supportedWater==11&&l.data.omittedWater==5&&l.waters.size()==2&&l.waters[0].type==1&&l.waters[0].polygons.size()==718&&l.waters[1].type==4&&l.waters[1].polygons.size()==97,"Supported/omitted water separation");
+ int crates=0,sheep=0,rocks=0,buttons=0,enemyRadars=0;for(size_t i=0;i<l.data.entities.size();i++){const auto& e=l.data.entities[i];if(e.role==9){if(e.subtype==0){++rocks;check(e.model==575&&l.poses[i].sprite>=0,"Boulder constructor mesh");}if(e.subtype==4){++sheep;check(e.model==593&&l.poses[i].sprite>=0,"Sheep constructor mesh");}}if(e.role==10){++crates;check(e.model==691&&l.poses[i].sprite>=0,"Crate mesh");}if(e.role==11){++buttons;check(e.model==70&&e.sprite==0&&e.state==0&&l.poses[i].sprite>=0,"Original OFF switch sprite");}if(e.role==3&&e.kind==3&&e.owner==1){++enemyRadars;check(e.model==199&&e.parent>=0&&l.data.entities[e.parent].owner==1&&l.poses[i].sprite>=0,"Enemy era radar attached to original assembly");}}
+ check(crates==11&&sheep==15&&rocks==14&&buttons==11&&enemyRadars==8,"Complete missing-object source counts");
+ const auto waterBytes=levelBytes(l.def.name,"-water-layers.bin");for(int mode=0;mode<3;mode++){auto b=waterBytes;if(mode==0)b.pop_back();if(mode==1)b[12]=4;if(mode==2)b[8]=3;bool rejected=false;try{decodeWaterLayers(b,l.world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject corrupted/mixed material layers");}
+ bool picked=false;for(size_t i=0;i<l.poses.size()&&!picked;i++){const auto& o=l.poses[i];if(l.data.entities[i].role!=1||o.sprite<0)continue;const auto& s=l.scene.sprites[o.sprite];for(int y=0;y<s.height&&!picked;y++)for(int x=0;x<s.width&&!picked;x++)picked=l.pick(o.x+x,o.y+y)==int(i);}check(picked,"Covered-pixel development selection");
+ const auto def=levelDefinition("L:0");const auto valid=levelBytes(def.name,"-level.bin");for(int mode=0;mode<4;mode++){auto b=valid;if(mode==0)b[8]=24;if(mode==1)b.pop_back();if(mode==2)b[40+4]=0;if(mode==3)b[40+16]=255;bool rejected=false;try{decodeLevelData(b,def);}catch(const std::exception&){rejected=true;}check(rejected,"Reject mixed/truncated/malformed level data");}
+ bool rejected=false;try{levelDefinition("../training1");}catch(const std::exception&){rejected=true;}check(rejected,"Reject arbitrary level paths");
+ std::cout<<checks<<" native original-level loading/selection checks passed\n";
+}
+void levelContactTests(LoadedLevel& l){
+ int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);++checks;};const auto& c=l.contact;
+ check(c.dimension==127&&c.levelIndex==0&&c.cells.size()==127*127,"Level-specific contact terrain loaded");
+ check(c.parts.size()==72&&c.sourceParts.size()==72,"Original source part contact bindings loaded");
+ check(!c.simulationReady&&c.missingObstacles==0&&c.unverifiedActivation==0&&c.obstacles.size()==562&&c.sourceObstacles.size()==562,"Partial scene coverage never means a collision-free playable map");
+ std::array<int,8> types{};for(const auto& cell:c.cells)types.at(cell.type)++;for(int type:{1,3,4,5,7})check(types[type]>0,"Contact water retains even visually unsupported source types");
+ for(size_t id=0;id<c.sourceParts.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];check(c.sourceParts[id]==std::array<int,6>{{l.sourceIndices[id],e.parent,e.owner,e.state,e.offset,e.model}},"Collision identity/ownership/state preserved");check(c.parts[id].flags==e.flags&&c.parts[id].mass>0,"Source collision flags and original model mass retained");}
+ const auto valid=levelBytes(l.def.name,"-contact.bin");auto put=[](std::vector<uint8_t>& b,size_t p,uint32_t v){for(int i=0;i<4;i++)b[p+i]=uint8_t(v>>(8*i));};
+ for(int mode=0;mode<12;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)put(b,8,63);if(mode==3)put(b,32,24);if(mode==4)put(b,12,0xffffffff);if(mode==5)put(b,36,0xffffffff);if(mode==6)put(b,40,72);if(mode==7)put(b,44,7);if(mode==8)put(b,48+4,47);if(mode==9)put(b,48+7*4,8);if(mode==10)put(b,4,4);if(mode==11)put(b,b.size()-c.parts.size()*4-4,982);bool rejected=false;try{decodeContact(b);}catch(const std::exception&){rejected=true;}check(rejected,"Reject corrupt or falsely complete contact package");}
+ std::array<int,10> categories{};for(size_t i=0;i<c.obstacles.size();i++){const auto& o=c.obstacles[i];categories.at(o.kind)++;if(o.kind==3)check((o.flags&4)==0&&o.bounds[2]==0,"Original switches remain non-solid sensors");else if(o.kind!=4)check((o.flags&4)!=0,"Constructor-derived scene solidity");const auto b=contactBounds({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},o.bounds,o.yaw);check(std::isfinite(b.center.y)&&b.half.y>=0,"Source obstacle geometry is valid");}
+ check(categories==std::array<int,10>{{2,0,0,11,491,14,26,6,6,6}},"All source categories and compound contacts loaded");
+ check(c.runtimePartFlags.size()==72,"Runtime component flags remain separate from serialized provenance");
+ Interactions interactions;const auto program=loadTraining();TrainingSession training(program,l.components,interactions);bool blocked=false;try{ContactPhysics physics(c,l.components,training,interactions);}catch(const std::exception& e){blocked=std::string(e.what()).find("coverage/activation incomplete")!=std::string::npos;}check(blocked,"Shared simulation refuses incomplete Stone Age contact coverage");
+ const auto trainingContact=loadContact();check(trainingContact.dimension==63&&trainingContact.parts.size()==7&&trainingContact.obstacles.size()==227&&trainingContact.simulationReady,"Training v2 retains original independent contact cache");
+ std::cout<<checks<<" native level-contact coverage and safety checks passed\n";
+}
+void levelActivationTests(LoadedLevel& l){
+ int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);++checks;};check(l.activation.parts.size()==72&&l.activation.assemblies.size()==10,"Source activation capacity");int ready=0,players=0,ai=0;
+ for(const auto& a:l.activation.assemblies){const auto& e=l.data.entities[a.source];check(a.initialized&&a.registered&&a.owner==e.owner,"Original assemblies constructed and ownership registered through radar");check(a.tracks>=0&&a.radar>=0&&a.power>0&&a.radarSpeed>0,"Source track/power/radar readiness");ready+=a.ready;
+  check((a.commandFlags&0x40000000u)!=0&&(a.commandFlags&e.flags)==e.flags,"Serialized root command flags are preserved");if(a.control==2){++ai;check((a.commandFlags&0x80000000u)!=0&&!a.playerOrders(0),"AI initialization is distinct from local player control");}else{++players;check(a.playerOrders(0)&&!a.playerOrders(1)&&!a.playerOrders(0,false)&&!a.playerOrders(0,true,true),"Owner, global control and carrier restrictions gate orders");}
+  const auto& group=l.components.stacks[a.group];for(size_t i=0;i<group.size();i++){int id=group[i];const auto& p=l.components.pieces[id];const auto& runtime=l.activation.parts[id];check(!runtime.independent&&!runtime.serializedApplied&&runtime.state==8&&runtime.stateKnownMask==239&&runtime.parent==a.source,"Loaded members use constructor state and root physics parent");if(i){const auto& previous=l.components.pieces[group[i-1]];check(std::abs(p.stackOffsetY-previous.stackOffsetY-(previous.maxY-p.minY)/65536.0)<1e-9,"Original attachment height is available to shared terrain alignment");}
+   const auto box=contactBounds({p.x+p.offsetX,p.y,p.z+p.offsetZ},l.contact.parts[id].bounds,p.yaw);const auto axis=transformPartVector(1,0,0,0,p.yaw,0);check(std::abs(box.axisX.x-axis[0])<.00001&&std::abs(box.axisX.z-axis[2])<.00001,"Collision uses original source yaw rather than Training zero yaw");
+  }
+ }
+ check(ready==10&&players==2&&ai==8,"Two player assemblies and eight AI assemblies initialize without starting AI");
+ for(size_t i=0;i<l.activation.parts.size();i++){const auto& p=l.activation.parts[i];const auto& e=l.data.entities[l.sourceIndices[i]];check(p.sourceFlags==e.flags&&p.sourceState==e.state,"Serialized component data remains intact");if(e.role==1)check(p.independent&&p.serializedApplied&&p.state==e.state&&p.stateKnownMask==255,"Loose part loader applies saved state independently");}
+ const auto source=l.data;for(auto& e:l.data.entities)if(e.role==3){e.flags=0;e.state=1;}l.initializeActivation();check(std::all_of(l.activation.parts.begin(),l.activation.parts.end(),[](const auto& p){return p.independent||p.state==8;}),"Dormant-looking serialized member flags cannot disable freshly constructed members");l.data=source;l.initializeActivation();
+ const auto valid=levelBytes(l.def.name,"-activation.bin");for(int mode=0;mode<5;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[8]=24;if(mode==2)b[16]=5;if(mode==3)b[20]=1;if(mode==4)b[28]=3;bool rejected=false;try{decodeActivationSetup(b,l.def.index,l.def.dimension);}catch(const std::exception&){rejected=true;}check(rejected,"Reject corrupt/mixed activation setup");}
+ std::cout<<checks<<" native source activation and attachment checks passed\n";
+}
+void levelComponentTests(LoadedLevel& l,LevelTankSelection& selection){
+ int checks=0;auto check=[&](bool v,const char* why){if(!v)throw std::runtime_error(why);++checks;};
+ check(l.components.pieces.size()==72&&l.components.stacks.size()==72,"Source component count exceeds Training seven-part limit");int roots=0,eligible=0;
+ for(size_t i=0;i<l.data.entities.size();i++){const auto& e=l.data.entities[i];if(e.role==2){++roots;const int g=l.entityToGroup[i];check(g>=0&&l.components.stacks[g].size()==size_t(e.members),"Source assembly membership retained");const auto stats=tankStats(l.components,selection.data,g);check(stats.radar>=0&&l.components.pieces[stats.radar].variant==e.owner,"Radar ownership retained");if(e.owner==0){check(selection.select(int(i)),"Original player tank can be selected");++eligible;}else check(!selection.select(int(i)),"Enemy and template assemblies are not player selectable");}else if(e.role!=3)check(!selection.select(int(i)),"Loose/non-tank records do not become player tanks");}
+ check(roots==10&&eligible==2,"Only the two original player assemblies are eligible");
+ for(size_t i=0;i<l.sourceIndices.size();i++){const int entity=l.sourceIndices[i];check(l.entityToPiece[entity]==int(i),"Stable source component identity");const auto actual=l.components.pose(int(i)),expected=l.poses[entity];check(actual.x==expected.x&&actual.y==expected.y&&actual.sprite==expected.sprite,"Component bridge preserves accepted pose");}
+ const auto originalScene=l.scene.instances;const auto originalEntities=l.entityAt;const auto originalPieces=l.components.pieces;
+ l.syncComponents();check(l.scene.instances.size()==originalScene.size()&&l.entityAt==originalEntities,"Dynamic scene preserves initial source order and instance count");
+ for(size_t i=0;i<originalScene.size();i++){const auto& a=originalScene[i];const auto& b=l.scene.instances[i];check(a.x==b.x&&a.y==b.y&&a.sprite==b.sprite,"Dynamic scene preserves accepted initial placements");}
+ const int movingGroup=selection.group,root=l.components.stacks.at(movingGroup).front();const auto originalFocus=l.components.focus(root);
+ for(int id:l.components.stacks[movingGroup]){auto& p=l.components.pieces[id];p.x+=2;p.z-=1;p.spinYaw=1024;}
+ l.syncComponents();const int source=l.sourceIndices[root],entity=l.data.entities[source].parent;const auto moved=l.components.pose(root);const auto focus=l.components.focus(root);check(moved.sprite==l.components.dynamicSlots[root]&&focus[0]-originalFocus[0]==72&&focus[1]-originalFocus[1]==12,"Shared mesh renderer updates heading and translated pose");
+ bool picked=false;for(size_t i=0;i<l.scene.instances.size()&&!picked;i++)if(l.entityAt[i]==entity){const auto& o=l.scene.instances[i];const auto& s=l.scene.sprites[o.sprite];for(int y=0;y<s.height&&!picked;y++)for(int x=0;x<s.width&&!picked;x++)picked=l.pick(o.x+x,o.y+y)==entity;}
+ check(picked&&selection.select(entity),"Moved source assembly remains pickable and player selectable");
+ l.components.pieces=originalPieces;l.syncComponents();check(l.entityAt==originalEntities,"Restoring runtime poses restores source picking order");
+ // Synthetic storage fixture only: no Stone Age collision data is substituted.
+ Components c=l.components;Scenery scene=c.artwork;c.installMeshes(l.meshes,scene,l.componentMeshes);check(c.dynamicSlots.size()==72&&c.meshBindings.back()==l.componentMeshes.back(),"Shared mesh storage supports reused meshes and more than seven parts");
+ auto invalid=l.componentMeshes;invalid.back()=int(l.meshes.parts.size());bool rejected=false;try{c.installMeshes(l.meshes,scene,invalid);}catch(const std::exception&){rejected=true;}check(rejected,"Reject invalid source mesh binding");
+ Interactions interactions;const auto program=loadTraining();TrainingSession training(program,c,interactions);ContactWorld fixture;fixture.parts.resize(c.pieces.size());ContactPhysics physics(fixture,c,training,interactions);
+ check(physics.states.size()==72&&physics.protectedParts.size()==72&&physics.angularVisible[71],"Dynamic contact state capacity");physics.states[71].moving=true;physics.driven[71]=true;physics.reset();check(!physics.states[71].moving&&!physics.driven[71]&&physics.driveVelocity.size()==72,"Dynamic contact reset retains capacity");
+ Crane crane(c,training,{});TankDrive drive(physics,crane,selection.data);drive.orders[71].speed=3;drive.reset();check(drive.orders.size()==72&&drive.orders[71].speed==0&&physics.driven.size()==72,"Dynamic order reset retains capacity");
+ selection.group=selection.radar=-1;selection.marker.instances.clear();std::cout<<checks<<" source-component and owner-selection checks passed\n";
+}
+void levelPointerTests(TrainingSceneHost& host,LoadedLevel& level,LevelTankSelection& selection){
+ int checks=0,oldWidth=0,oldHeight=0;SDL_GetWindowSize(host.window,&oldWidth,&oldHeight);auto check=[&](bool v,const char* why){if(!v)throw std::runtime_error(why);++checks;};
+ for(auto size:std::vector<std::array<int,2>>{{1280,960},{1400,700},{700,1100}}){
+  check(SDL_SetWindowSize(host.window,size[0],size[1]),"Resize source-selection test");SDL_SyncWindow(host.window);SDL_RenderClear(host.renderer);SDL_RenderPresent(host.renderer);Camera camera;
+  for(size_t entity=0;entity<level.data.entities.size();entity++)if(level.data.entities[entity].role==2){level.focus(camera,int(entity));bool found=false;
+   for(size_t i=0;i<level.scene.instances.size()&&!found;i++)if(level.entityAt[i]==int(entity)){const auto& p=level.scene.instances[i];const auto& sprite=level.scene.sprites[p.sprite];for(int y=0;y<sprite.height&&!found;y++)for(int x=0;x<sprite.width&&!found;x++){const float sx=float(p.x+x-int(camera.x))+.5f,sy=float(p.y+y-int(camera.y))+.5f;if(sx<0||sx>=W||sy<52||sy>=H||level.pick(p.x+x,p.y+y)!=int(entity))continue;SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.button=SDL_BUTTON_LEFT;event.button.windowID=SDL_GetWindowID(host.window);check(SDL_RenderCoordinatesToWindow(host.renderer,sx,sy,&event.button.x,&event.button.y),"Map source pixel into resized window");check(SDL_ConvertEventToRenderCoordinates(host.renderer,&event),"Recover logical source pixel from resized window");const bool selected=selection.pointer(event.button.x,event.button.y,camera);check(selected==(level.data.entities[entity].owner==0),"Resized source click preserves owner selection and camera offset");found=true;}}
+   if(level.data.entities[entity].owner==0)check(found,"Original player tank is visible for resized selection test");
+  }
+  check(!selection.pointer(-1,200,camera)&&!selection.pointer(640,200,camera)&&!selection.pointer(320,10,camera)&&!selection.pointer(320,480,camera),"Letterbox and fixed header cannot select a tank");
+ }
+ check(SDL_SetWindowSize(host.window,oldWidth,oldHeight),"Restore review window after pointer tests");SDL_SyncWindow(host.window);SDL_Event pending;while(SDL_PollEvent(&pending)){}selection.group=selection.radar=-1;selection.marker.instances.clear();std::cout<<checks<<" resized source-selection input checks passed\n";
+}
+void levelMovementTests(LoadedLevel& level){
+ int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);checks++;};const auto original=level.components.pieces;
+ // Full source scene regression: a valid initial route must actually arrive,
+ // rather than treating a discarded blocked route as successful completion.
+ for(const auto goal:{std::array<double,2>{104,117},{116,112},{109,118},{110,94},{101,93}}){
+  level.components.pieces=original;LevelSimulation trial(level);
+  int player=-1;for(const auto& a:level.activation.assemblies)if(a.playerOrders(0)){player=a.group;break;}
+  const int root=level.components.stacks[player].front();trial.drive.select(root);const bool accepted=trial.destination(goal[0],goal[1]);check(accepted,"Original scene/snow detour starts with a valid order");
+  bool passable=true;int firstBlocked=-1;for(int tick=0;tick<1000;tick++){trial.step();const auto pos=trial.physics.position(root);passable&=trial.drive.landAt(player,pos.x,pos.z);if(trial.drive.orders[player].blocked&&firstBlocked<0)firstBlocked=tick;if(std::hypot(pos.x-goal[0],pos.z-goal[1])<.2)break;}
+  const auto pos=trial.physics.position(root);if(std::hypot(pos.x-goal[0],pos.z-goal[1])>=.3){const auto& order=trial.drive.orders[player];std::cerr<<"Source detour failure goal="<<goal[0]<<","<<goal[1]<<" pos="<<pos.x<<","<<pos.z<<" yaw="<<((level.components.pieces[root].yaw+level.components.pieces[root].spinYaw)&4095)<<" firstBlocked="<<firstBlocked<<" blocked="<<order.blocked<<" next="<<order.next<<" route="<<order.route.size()<<" contacts="<<trial.physics.contacts<<" free="<<trial.drive.freeAt(player,pos.x,pos.z)<<" status="<<trial.drive.status<<'\n';}
+  check(std::hypot(pos.x-goal[0],pos.z-goal[1])<.3,"Source tank completes obstacle detour without losing its route");check(passable,"Source tank detours preserve original forbidden material and water restrictions");
+ }
+ level.components.pieces=original;level.syncComponents();
+ LevelSimulation simulation(level);auto& d=simulation.drive;auto& p=simulation.physics;
+ std::vector<int> players;for(const auto& a:level.activation.assemblies){if(a.playerOrders(0))players.push_back(a.group);else check(!d.select(level.components.stacks[a.group].front()),"Enemy owner/control rejects shared movement selection");}
+ check(players.size()==2,"Both original player assemblies reach shared driving");
+ for(int group:players){const int root=level.components.stacks[group].front();const auto start=p.position(root);check(d.select(root),"Select original player tank through shared driver");
+  check(simulation.destination(start.x+4,start.z),"Normal land destination on actual Stone Age terrain");
+  for(int tick=0;tick<12;tick++)simulation.step();const auto moving=p.position(root);check(std::hypot(moving.x-start.x,moving.z-start.z)>.1,"Original tank advances through shared contact integration");
+  check(simulation.destination(start.x+3,start.z+1),"Subsequent normal order replaces route during movement");
+  int ticks=0;for(;ticks<240;ticks++){simulation.step();if(d.orders[group].next>=d.orders[group].route.size())break;}
+  const auto end=p.position(root);check(std::hypot(end.x-start.x-3,end.z-start.z-1)<.3,"Original tank reaches replacement destination");
+  check(!simulation.destination(0,start.z),"Shared map boundary rejects movement");
+  check(!simulation.destination(110,112),"Factory contact rejects a destination inside original structure");
+  check(d.freeAt(group,end.x,end.z)&&p.solidFree(group),"Moved tank respects prepared scene and component collision");
+  level.syncComponents();const int radar=d.stats(group).radar;const auto pixel=cranePixel(level.components,radar);Camera camera;camera.x=pixel[0]-320;camera.y=pixel[1]-240;camera.move(level.world,0,0);d.selected=-1;
+  check(simulation.pointer(float(pixel[0]-camera.x),float(pixel[1]-camera.y),camera)&&d.selected==group,"Pointer selects the moved original assembly through shared picking");
+  const auto target=d.screen(end.x+2,end.z);check(simulation.pointer(float(target[0]-camera.x),float(target[1]-camera.y),camera),"Normal pointer terrain order uses shared inverse projection");
+  check(std::hypot(d.orders[group].x-end.x-2,d.orders[group].z-end.z)<.1,"Pointer target reprojects onto actual Stone Age terrain");
+  bool waterBlocked=false;for(int x=1;x<125&&!waterBlocked;x++)for(int z=1;z<125&&!waterBlocked;z++){const auto& cell=p.world.cells[p.world.cell(x,z)];if(cell.type!=7&&cell.water>p.world.height(x,z)+8192){check(!d.freeAt(group,x,z),"Existing land driver rejects submerged original water terrain");waterBlocked=true;}}
+  check(waterBlocked,"Water restriction exercised on source level cells");
+ }
+ for(size_t id=0;id<original.size();id++)if(!simulation.supported[id]){const auto& a=original[id];const auto& b=level.components.pieces[id];check(a.x==b.x&&a.z==b.z&&a.y==b.y&&a.offsetX==b.offsetX&&a.offsetZ==b.offsetZ&&a.spinYaw==b.spinYaw,"Unsupported actors remain anchored without changing accepted source poses");}
+ // Isolate the original factory contact for this solver regression: the
+ // neighboring receiver overlaps the approach, so a full-scene rebound is not
+ // a single-obstacle expectation. Geometry, mass and source pose stay original.
+ const int group=players.front(),root=level.components.stacks[group].front();const auto factory=*std::find_if(p.world.obstacles.begin(),p.world.obstacles.end(),[](const auto& o){return o.mass==655360000;});p.world.obstacles={factory};const auto fixed=p.box(factory),body=p.box(root);const auto origin=p.position(root);const double extent=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,x=fixed.center.x-fixed.half.x-extent+.05,z=fixed.center.z,y=origin.y+fixed.center.y-body.center.y;
+ p.translate(group,{x-origin.x,y-origin.y,z-origin.z});p.states[group].velocity={.5,0,0};p.states[group].moving=true;p.states[group].grounded=false;p.integrateGroup=[group](int actor){return actor==group;};p.driven[group]=0;const int contacts=p.contacts;p.step();if(!(p.contacts>contacts&&p.states[group].velocity.x<0&&p.states[group].velocity.x> -1))std::cerr<<"Factory contact diagnostic: contacts="<<p.contacts-contacts<<" vx="<<p.states[group].velocity.x<<" y="<<p.position(root).y<<" status="<<p.status<<char(10);check(p.contacts>contacts&&p.states[group].velocity.x<0&&p.states[group].velocity.x> -1,"Actual heavy factory collision rebounds without signed mass overflow");
+ level.syncComponents();check(!level.scene.instances.empty(),"Shared moving scene rebuild completes");level.components.pieces=original;level.syncComponents();
+ std::cout<<checks<<" original-level shared movement and anchored-contact checks passed\n";
+}
+int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
+ SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+  texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
+  auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
+  auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};
+  auto capturePreview=[&](const char* name){auto* surface=SDL_RenderReadPixels(host.renderer,nullptr);if(!surface)throw std::runtime_error(SDL_GetError());const bool saved=SDL_SaveBMP(surface,(std::string(SDL_GetBasePath())+"../screenshots/stoneage-content-"+name+".bmp").c_str());SDL_DestroySurface(surface);if(!saved)throw std::runtime_error(SDL_GetError());};
+  while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_MOUSE_MOTION&&(SDL_GetWindowFlags(host.window)&SDL_WINDOW_INPUT_FOCUS))input.motion(e);if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST||e.type==SDL_EVENT_WINDOW_FOCUS_GAINED)input.clear(simulation);SDL_ConvertEventToRenderCoordinates(host.renderer,&e);if(e.type==SDL_EVENT_QUIT){host.quitRequested=true;running=false;}if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_HOME||e.key.key==SDLK_TAB||e.key.key==SDLK_B||e.key.key==SDLK_R||(e.key.key>=SDLK_F1&&e.key.key<=SDLK_F7))input.followCamera=false;if(e.key.key==SDLK_F7){for(size_t id=0;id<level.data.entities.size();id++)if(level.data.entities[id].role==2&&level.data.entities[id].owner==0){selected=int(id);level.focus(camera,selected);break;}}if(e.key.key>=SDLK_F1&&e.key.key<=SDLK_F5)inspectCategory(int(e.key.key-SDLK_F1));if(e.key.key==SDLK_F6){for(const auto& w:level.waters)if(w.type==4){waterFocus(level.world,w,camera,gooRegion++%int(w.focus.size()));selected=-1;break;}}if(e.key.key==SDLK_ESCAPE){escaped=true;running=false;}if(e.key.key==SDLK_HOME){camera.reset(level.world);reset=true;}if(e.key.key==SDLK_TAB&&!level.focusable.empty()){selected=level.focusable[size_t(next++%int(level.focusable.size()))];level.focus(camera,selected);}if(e.key.key==SDLK_B||e.key.key==SDLK_R){for(int id:level.focusable)if(level.data.entities[id].role==(e.key.key==SDLK_B?5:6)){selected=id;level.focus(camera,id);break;}}}if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.windowID==SDL_GetWindowID(host.window)&&e.button.button==SDL_BUTTON_RIGHT)simulation.carrierMagnet(simulation.playerCarrier.owner);if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.windowID==SDL_GetWindowID(host.window)&&e.button.button==SDL_BUTTON_LEFT){selected=level.pick(int(camera.x)+int(e.button.x),int(camera.y)+int(e.button.y));simulation.contextClick(simulation.playerCarrier.owner);if(simulation.drive.selected>=0){tankSelection.group=simulation.drive.selected;tankSelection.radar=simulation.drive.stats(tankSelection.group).radar;}}}
+   const Uint64 now=SDL_GetTicks();const double dt=std::min(0.05,(now-last)/1000.0);last=now;const bool focused=(SDL_GetWindowFlags(host.window)&SDL_WINDOW_INPUT_FOCUS)!=0;const bool* keys=SDL_GetKeyboardState(nullptr);if(focused){if(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_UP]||keys[SDL_SCANCODE_DOWN]||keys[SDL_SCANCODE_LEFT]||keys[SDL_SCANCODE_RIGHT])input.followCamera=false;camera.pan(level.world,keys,SDL_GetModState(),dt,500);}
+   if(!test){simulationTime+=dt;while(simulationTime>=.049){input.sample(simulation);if(focused&&input.followCamera)simulation.follow(camera);simulation.step();simulationTime-=.049;}simulation.render();tankSelection.group=simulation.drive.selected;tankSelection.radar=tankSelection.group>=0?simulation.drive.stats(tankSelection.group).radar:-1;}
+   void* pixels=nullptr;int pitch=0;if(!SDL_LockTexture(texture,nullptr,&pixels,&pitch))throw std::runtime_error(SDL_GetError());frame(level.world,camera,pixels,pitch);for(const auto& w:level.waters)waterFrame(w,level.world.palette,int(camera.x),int(camera.y),test?0:int((now-start)/33),pixels,pitch);sceneryFrame(level.scene,level.world.palette,int(camera.x),int(camera.y),pixels,pitch);tankSelection.update(int(camera.x),int(camera.y));sceneryFrame(tankSelection.marker,level.world.palette,int(camera.x),int(camera.y),pixels,pitch);SDL_UnlockTexture(texture);
+   SDL_SetRenderDrawColor(host.renderer,0,0,0,255);SDL_RenderClear(host.renderer);SDL_RenderTexture(host.renderer,texture,nullptr,nullptr);SDL_FRect strip{0,0,640,52};SDL_RenderFillRect(host.renderer,&strip);SDL_SetRenderDrawColor(host.renderer,255,235,80,255);SDL_RenderDebugText(host.renderer,8,4,"STONE AGE - shared tanks and crane; mission systems pending");SDL_RenderDebugText(host.renderer,8,18,"WASD pan | Alt+WASD 3x | Home setup | Tab entity | Esc menu");SDL_RenderDebugText(host.renderer,8,32,"Mouse: fly | Left: select/order below bird | Right: magnet toggle");
+   if(tankSelection.group>=0)SDL_RenderDebugText(host.renderer,8,450,simulation.drive.status.c_str());if(selected>=0){const auto& r=level.data.entities[selected];char label[160];std::snprintf(label,sizeof(label),"Record %d class %d owner %d  source (%.3f, %.3f, %.3f)",selected,r.role,r.owner,r.source[0]/65536.0,r.source[1]/65536.0,r.source[2]/65536.0);SDL_RenderDebugText(host.renderer,8,464,label);for(size_t i=0;i<level.entityAt.size();i++)if(level.entityAt[i]==selected){const auto& o=level.scene.instances[i];const auto& s=level.scene.sprites[o.sprite];SDL_FRect box{float(o.x-camera.x),float(o.y-camera.y),float(s.width),float(s.height)};SDL_RenderRect(host.renderer,&box);}}
+   if(test){++frames;if(frames==1)key(SDLK_TAB);
+    if(frames==2){if(selected!=0)throw std::runtime_error("Preview Tab event failed");const auto& o=level.poses[0];const auto& s=level.scene.sprites[o.sprite];bool sent=false;for(int y=0;y<s.height&&!sent;y++)for(int x=0;x<s.width&&!sent;x++)if(level.pick(o.x+x,o.y+y)==0){SDL_Event click{};click.type=SDL_EVENT_MOUSE_BUTTON_DOWN;click.button.windowID=SDL_GetWindowID(host.window);click.button.button=SDL_BUTTON_LEFT;click.button.x=float(o.x+x-int(camera.x));click.button.y=float(o.y+y-int(camera.y));if(!SDL_PushEvent(&click))throw std::runtime_error(SDL_GetError());sent=true;}if(!sent)throw std::runtime_error("Missing visible inspection pixel");selected=-1;}
+    if(frames==3){if(selected!=0)throw std::runtime_error("Preview click event failed");key(SDLK_B);}
+    if(frames==4){if(selected<0||level.data.entities[selected].role!=5)throw std::runtime_error("Preview base focus failed");capturePreview("base");key(SDLK_F1);}
+    if(frames>=5&&frames<=10){const char* names[]={"crates","sheep","enemy","switches","boulders","goo"};if(frames<10){const int roles[]={10,9,2,11,9};if(selected<0||level.data.entities[selected].role!=roles[frames-5])throw std::runtime_error("World content category focus failed");}else if(selected!=-1||gooRegion!=1)throw std::runtime_error("Green liquid focus failed");capturePreview(names[frames-5]);if(frames<10)key(SDL_Keycode(SDLK_F1+frames-4));else key(SDLK_F7);}
+    if(frames==11){if(selected<0||level.data.entities[selected].owner!=0)throw std::runtime_error("Player focus failed");const int group=level.entityToGroup[selected],top=level.components.stacks[group].back();const auto point=simulation.physics.position(top);simulation.carrier.x=point.x;simulation.carrier.z=point.z;bool sent=false;for(size_t i=0;i<level.entityAt.size()&&!sent;i++)if(level.entityAt[i]==selected){const auto& p=level.scene.instances[i];const auto& sprite=level.scene.sprites[p.sprite];for(int y=0;y<sprite.height&&!sent;y++)for(int x=0;x<sprite.width&&!sent;x++)if(level.pick(p.x+x,p.y+y)==selected){SDL_Event click{};click.type=SDL_EVENT_MOUSE_BUTTON_DOWN;click.button.windowID=SDL_GetWindowID(host.window);click.button.button=SDL_BUTTON_LEFT;click.button.x=float(p.x+x-int(camera.x));click.button.y=float(p.y+y-int(camera.y));if(!SDL_PushEvent(&click))throw std::runtime_error(SDL_GetError());sent=true;}}if(!sent)throw std::runtime_error("Missing player-tank click pixel");}
+    if(frames==12){simulation.step();simulation.render();tankSelection.group=simulation.drive.selected;tankSelection.radar=tankSelection.group>=0?simulation.drive.stats(tankSelection.group).radar:-1;tankSelection.update(int(camera.x),int(camera.y));if(tankSelection.group<0||tankSelection.marker.instances.empty())throw std::runtime_error("Player tank selection/marker failed");capturePreview("player-selected");const auto pixel=cranePixel(level.components,level.components.stacks[tankSelection.group].back());SDL_Event click{};click.type=SDL_EVENT_MOUSE_BUTTON_DOWN;click.button.windowID=SDL_GetWindowID(host.window);click.button.button=SDL_BUTTON_RIGHT;click.button.x=float(pixel[0]-camera.x);click.button.y=float(pixel[1]-camera.y);if(!SDL_PushEvent(&click))throw std::runtime_error(SDL_GetError());}
+    if(frames==13){if(!simulation.carrier.pendingMagnet||simulation.carrier.held>=0)throw std::runtime_error("Source pickup mutated outside the simulation clock");simulation.step();if(simulation.carrier.held<0||simulation.activation.playerOrders(tankSelection.group,0))throw std::runtime_error("Source right-click dismantling/ownership event failed");key(SDLK_HOME);key(SDLK_ESCAPE);}
+    if(frames>14)throw std::runtime_error("Preview exit event failed");}
+   if(!SDL_RenderPresent(host.renderer))throw std::runtime_error(SDL_GetError());if(!test&&host.verifyOpening&&++frames==2)key(SDLK_ESCAPE);SDL_Delay(8);
+  }if(test){if(!escaped||!reset||camera.x!=level.world.startX||camera.y!=level.world.startY)throw std::runtime_error("Preview Home/Escape event failed");std::cout<<"15 native preview input checks passed\n";}SDL_DestroyTexture(texture);return 0;
+ }catch(const std::exception& e){host.error=e.what();std::cerr<<e.what()<<'\n';SDL_DestroyTexture(texture);return 1;}
+}

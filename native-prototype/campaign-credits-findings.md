@@ -1,5 +1,8 @@
 # Campaign Select and Credits - v0.2.0
 
+2026-10-19 source simulation handoff: Training1 and Stone Age1 now request their original level IDs24/0 through one frontend scene dispatcher. Normal campaign selection and menu re-entry launch the same source Stone Age simulation already user-verified for pathing/construction/crane interaction. Progression locks and Training result bookkeeping remain; opening/exiting Stone Age awards no completion. No briefing, mission objectives, save/load or later campaign simulation is implied. The original menu and initial placeholder descriptions below are historical. Exact lifecycle/regression results are in docs/PROGRESS.md.
+
+
 ## Implemented screens
 
 Main Menu now opens original Campaign Select (`28:1`) and Credits (`28:21`). Campaign choices lead to Training (`28:2`), Stoneage (`28:3`), Medieval (`28:4`), Modern (`28:5`), Future (`28:6`) and Time Trial (`28:24`) level layouts. Return controls preserve difficulty and sound settings. Briefing/gameplay and save/load workflows are not reconstructed; selecting those actions reports the limitation without launching or saving a game.

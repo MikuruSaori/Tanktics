@@ -54,6 +54,7 @@
     "native-prototype/sound-options-findings.md",
     "native-prototype/test-audio-assets.cjs",
     "native-prototype/test-world-preview.cjs",
+    "native-prototype/test-stoneage-world.cjs",
     "native-prototype/test-world-camera.cjs",
     "native-prototype/world-camera.cjs",
     "native-prototype/world-water.cjs",
@@ -172,6 +173,15 @@
     "native-prototype/world-training-audio-tests.h",
     "native-prototype/world-training-skip-tests.h",
     "native-prototype/training-scene.h",
-    "native-prototype/training-opening-tests.h"
+    "native-prototype/training-opening-tests.h",
+    "native-prototype/original-level.cjs",
+    "native-prototype/prepare-level.cjs",
+    "native-prototype/world-level.h",
+    "native-prototype/build-level-review.ps1",
+    "native-prototype/prepare-level-contact.cjs",
+    "native-prototype/test-level-contact.cjs",
+    "native-prototype/prepare-level-activation.cjs",
+    "native-prototype/world-activation.h",
+    "native-prototype/level-contact-constructors.cjs"
   ]
 }

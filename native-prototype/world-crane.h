@@ -1,20 +1,200 @@
 #pragma once
+// 4b8000: resource1:0 stores5120 sine entries followed by four128-entry
+// angle tables. Runtime addresses reorder the tables; do not index by address.
+struct CarrierInputTables {bool ready=false;std::array<int,5120> sine{};std::array<uint16_t,512> angles{};};
+CarrierInputTables decodeCarrierInput(const std::vector<uint8_t>& bytes){
+ if(bytes.size()!=16+0x5400||std::memcmp(bytes.data(),"TNCI",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=0x5400||le32(bytes.data()+12))throw std::runtime_error("Invalid carrier input tables");
+ CarrierInputTables out;for(int i=0;i<5120;i++){out.sine[i]=int32_t(le32(bytes.data()+16+i*4));if(std::abs(int64_t(out.sine[i]))>65536)throw std::runtime_error("Invalid carrier sine");}
+ for(int i=0;i<512;i++){const auto p=bytes.data()+16+0x5000+i*2;out.angles[i]=uint16_t(p[0]|(uint16_t(p[1])<<8));if(out.angles[i]>4095)throw std::runtime_error("Invalid carrier angle");}
+ if(out.sine[0]||out.sine[1024]<65000||out.sine[3072]>-65000)throw std::runtime_error("Invalid carrier trig orientation");for(int i=0;i<1024;i++)if(out.sine[i]!=out.sine[i+4096])throw std::runtime_error("Invalid carrier cosine extension");out.ready=true;return out;
+}
+CarrierInputTables loadCarrierInput(){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-carrier-input.bin",std::ios::binary);return file?decodeCarrierInput(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{})):CarrierInputTables{};}
+// Normal4254c0 mode only. Alternate accelerate/hold-speed modes remain unported.
+struct CarrierInputFilter {
+ int speed=0,previousX=0,previousY=0,heading=4096;
+ static bool integer(float value,int& out){if(!std::isfinite(value)||value>=2147483648.0f||value< -2147483648.0f)return false;out=int(std::trunc(value));return true;}
+ bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical){
+  if(!tables.ready)return false;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
+  const int magnitude=int(std::sqrt(double(xx+yy)))*256,usedSpeed=std::max(magnitude,speed);int angle=heading;
+  if(!x&&!y){if(angle==4096)angle=(1536-bodyYaw)&4095;}
+  else{
+   const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX||!usedSpeed)return false;
+   if(!sx&&!sy)angle=4096;
+   else{
+    const bool cosine=std::abs(sx)<std::abs(sy);const int minor=int(cosine?std::abs(sx):std::abs(sy));int fixed=0,scaled=0;
+    if(!integer((float(minor)/float(usedSpeed))*65536.0f,fixed)||!integer(float(fixed)*127.0f,scaled))return false;const int index=scaled/65536;
+    // The original helper does unchecked runtime table addressing outside
+    // this domain. Refuse that unresolved case rather than read unrelated BSS.
+    if(index<0||index>=128)return false;angle=tables.angles[(cosine?128:0)+index];if(sx<0)angle=2048-angle;if(sy<0)angle=-angle;angle&=4095;
+   }
+  }
+  int hx=0,vy=0;if(angle!=4096&&usedSpeed){if(!integer(float(float(tables.sine[angle+1024])*float(usedSpeed))*float(1.0/65536),hx)||!integer(float(float(tables.sine[angle])*float(usedSpeed))*float(1.0/65536),vy))return false;}
+  int nextSpeed=0;if(!integer(float(speed)*0.59999084f,nextSpeed))return false;
+  // 4254c0 decays the retained speed, not the current input magnitude.
+  horizontal=hx;vertical=vy;previousX=hx;previousY=vy;heading=angle;speed=nextSpeed;
+  if(speed<65536){speed=0;heading=4096;previousX=previousY=0;}return true;
+ }
+};
 // Recovered carrier/top-part rules with temporary mouse targeting and simple falling.
-struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0;};
+struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0,mass=0;std::array<int,6> bounds{};};
 CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
  if(b.size()<32||std::memcmp(b.data(),"TNCR",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=b.size()-32||le32(b.data()+28)!=71)throw std::runtime_error("Invalid crane cache");
  CraneArt out;out.x=int32_t(le32(b.data()+12));out.y=int32_t(le32(b.data()+16));out.minY=int32_t(le32(b.data()+20));out.maxY=int32_t(le32(b.data()+24));
  if(std::abs(int64_t(out.x))>256||std::abs(int64_t(out.y))>256||out.minY>out.maxY||out.minY< -8*65536||out.maxY>8*65536)throw std::runtime_error("Invalid crane bounds");
  out.scene=decodeScenery(std::vector<uint8_t>(b.begin()+32,b.end()),world.w,world.h);if(out.scene.sprites.size()!=1||!out.scene.instances.empty())throw std::runtime_error("Invalid crane artwork");return out;
 }
-CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");return decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);}
+void decodeCarrierContact(const std::vector<uint8_t>& b,CraneArt& out){
+ if(b.size()!=40||std::memcmp(b.data(),"TNCC",4)||le32(b.data()+4)!=1||le32(b.data()+36))throw std::runtime_error("Invalid carrier contact cache");
+ const int mass=int32_t(le32(b.data()+8));std::array<int,6> bounds;for(int i=0;i<6;i++)bounds[i]=int32_t(le32(b.data()+12+i*4));
+ if(mass<=0||mass>100*65536)throw std::runtime_error("Invalid carrier mass");for(int i=0;i<6;i+=2)if(bounds[i]>bounds[i+1]||bounds[i]<-8*65536||bounds[i+1]>8*65536)throw std::runtime_error("Invalid carrier bounds");
+ if(bounds[2]!=out.minY||bounds[3]!=out.maxY)throw std::runtime_error("Inconsistent carrier bounds");out.mass=mass;out.bounds=bounds;
+}
+CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");auto art=decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);std::ifstream rig(std::string(SDL_GetBasePath())+"world-assets/training1-carrier-contact.bin",std::ios::binary);if(rig)decodeCarrierContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(rig)),{}),art);return art;}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
+// Original flying-body command backend (0x4775a0 / 0x477540). Commands are
+// signed 16.16 vectors, not cursor destinations. The pointer adapter below
+// deliberately does not manufacture physical velocity from mouse displacement.
+struct CarrierMotion {
+ ContactVector velocity;bool commanded=false,contacted=false;
+ bool pending=false;int16_t pendingX=0,pendingZ=0;
+ // 492000 stores the most recent type1 packet;491680 consumes the batch
+ // before entity updates. Disabled input retains the pending request.
+ void queue(int16_t dx,int16_t dz){pendingX=dx;pendingZ=dz;pending=true;}
+ // 43b570 initializes descriptor gains8/8. 4254c0 clears six low bits
+ // before scaling; negative small deltas intentionally round downward.
+ static int32_t relativeAxis(int16_t delta){const int n=int(delta)*8;return (n>=0?n/64:-int((-int64_t(n)+63)/64))*65536;}
+ // The producer's filtered view vector is converted to world sum/difference,
+ // then418a40 truncates signed packet components toward zero. This does not
+ // replace4254c0's separate stateful direction/speed filter with raw deltas.
+ bool queueViewVector(int32_t horizontal,int32_t vertical){
+  const int64_t sum=int64_t(vertical)+horizontal,difference=int64_t(vertical)-horizontal;
+  if(sum<INT32_MIN||sum>INT32_MAX||difference<INT32_MIN||difference>INT32_MAX)return false;
+  auto shift=[](int64_t n){return n>=0?n/128:-((-n+127)/128);};const auto dx=shift(sum),dz=shift(difference);
+  if(!dx&&!dz)return false;queue(int16_t(uint16_t(dx/256)),int16_t(uint16_t(dz/256)));return true;
+ }
+ void tick(bool flag20=false,bool disabled=false){if(pending&&!disabled){command(int(pendingX)*256,int(pendingZ)*256,flag20);pending=false;}else stop(flag20);}
+ // 48ad10 stages each mass*velocity product through float and integer
+ // truncation before dividing by combined mass. A single double average differs.
+ static ContactVector captureVelocity(int mass,ContactVector velocity,int loadMass,ContactVector loadVelocity){
+  if(mass<=0||loadMass<=0||int64_t(mass)+loadMass>std::numeric_limits<int>::max())throw std::runtime_error("Invalid capture mass");
+  auto axis=[&](double a,double b){const auto momentum=[](int m,double v){return std::trunc((float(m)*float(ContactPhysics::quant(v)*65536))*float(1.0/65536));};return double(std::trunc((float(momentum(mass,a)+momentum(loadMass,b))/float(mass+loadMass))*65536.0f))/65536;};
+  return {axis(velocity.x,loadVelocity.x),axis(velocity.y,loadVelocity.y),axis(velocity.z,loadVelocity.z)};
+ }
+ void command(int32_t dx,int32_t dz,bool flag20=false){
+  commanded=true;
+  auto axis=[&](int32_t input,double previous){
+   const int64_t scaled=int64_t(input)*8;
+   if(!flag20)return double(scaled)/65536;
+   // Match the original single-precision multiply followed by truncation.
+   return previous+std::trunc(float(scaled)*float(6553.0/65536))/65536;
+  };
+  velocity.x=axis(dx,velocity.x);velocity.z=axis(dz,velocity.z);
+ }
+ void stop(bool flag20=false){if(!flag20)velocity={};}
+};
 struct Crane {
+ CarrierMotion motion;
+ int rigMass=0;std::array<int,6> rigBounds{};
+ int yaw=0;bool loadFrame=false;PartRotation loadLocalRotation{};double loadLocalY=0;
+ bool pendingClick=false;double clickX=0,clickY=0;
+ bool magnetControl=false,magnetArmed=false,pendingMagnet=false;
+ std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
- Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){}
+ Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
+ void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
+ void captureRig(int id){if(!art.mass)return;const auto& load=physics->world.parts.at(id);if(motion.commanded)motion.velocity=CarrierMotion::captureVelocity(rigMass,motion.velocity,load.mass,physics->states[c.pieces[id].group].velocity);rigMass+=load.mass;for(int axis:{0,4}){rigBounds[axis]=std::min(rigBounds[axis],load.bounds[axis]);rigBounds[axis+1]=std::max(rigBounds[axis+1],load.bounds[axis+1]);}rigBounds[2]+=load.bounds[2]-load.bounds[3];
+  if(c.meshes){const auto& part=c.pieces[id];loadLocalRotation=multiplyPartRotation(partRotation(0,-yaw,0),partRotation(part.pitch,part.yaw+part.turn*256+part.spinYaw+part.localYaw,part.roll));loadLocalY=(art.minY-part.maxY)/65536.0;loadFrame=true;}
+ }
+ ContactBox rigBox(ContactVector delta={},int heading=-1)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,heading<0?yaw:heading);}
+ bool rigSceneClear(ContactVector delta={},int heading=-1)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,heading),attached?c.pieces[held].group:-1);}
+ PartAngularAngles loadAnglesAt(int heading)const{const auto& part=c.pieces[held];return heading==yaw?PartAngularAngles{part.pitch,(part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095,part.roll}:partRotationAngles(multiplyPartRotation(partRotation(0,heading,0),loadLocalRotation),*c.meshes);}
+ ContactSweep physicalSweep(ContactVector destination,int heading,bool recoverInitial=false)const{
+  if(!physics||!art.mass||(attached&&!loadFrame))return {true,true,0,{}};
+  for(double value:{destination.x,destination.y,destination.z})if(!std::isfinite(value)||std::abs(value)>32768)return {true,true,0,{}};
+  destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;const int excluded=attached?c.pieces[held].group:-1;
+  if(recoverInitial&&heading!=yaw)return {true,true,0,{}};
+  if(heading!=yaw){
+   // Circumscribed envelope covers intermediate yaw. A conservative turn
+   // rejection is distinct from an actual translational contact.
+   const double radius=std::hypot(std::max(std::abs(rigBounds[0]),std::abs(rigBounds[1]))/65536.0,std::max(std::abs(rigBounds[4]),std::abs(rigBounds[5]))/65536.0);
+   const ContactBox turn{{x,y+(rigBounds[2]+rigBounds[3])/131072.0,z},{radius,(rigBounds[3]-rigBounds[2])/131072.0,radius},{1,0,0},{0,0,1}};
+   auto hit=physics->worldSweep(turn,{},excluded);if(hit.hit){hit.turnOnly=true;return hit;}
+  }
+  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial);
+  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
+  return hit;
+ }
+ // Backend only: the accepted pointer adapter never enters this path.
+ bool tryPhysicalPose(ContactVector destination,int heading,bool recoverInitial=false){
+  sync();if(!motion.commanded||physicalSweep(destination,heading,recoverInitial).hit)return false;
+  destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;
+  const auto loadAngles=attached?loadAnglesAt(heading):PartAngularAngles{};const int previousYaw=yaw;x=destination.x;y=destination.y;z=destination.z;yaw=heading;
+  if(attached){auto& part=c.pieces[held];attachmentPoint={x,y+loadLocalY,z};physics->translate(part.group,attachmentPoint-physics->position(held));if(yaw!=previousYaw){part.pitch=loadAngles.pitch;part.roll=loadAngles.roll;part.localYaw=0;part.spinYaw=(loadAngles.yaw-part.yaw-part.turn*256)&4095;}}
+  return true;
+ }
+ // 49c670 clears contact20 before querying, then sets it on collision. The
+ // following entity tick uses that result in4775a0/477540. Continuous first
+ // contact and the three-unit fixed-point skin are portable safeguards.
+ bool stepPhysical(int birdYaw,bool disabled=false){
+  sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;
+  motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;motion.velocity.y=0;
+  const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
+  int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
+  if(!hit.hit)return tryPhysicalPose(destination,heading);
+  motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
+  if(recovering){
+   // Do not rotate an already intersecting assembly. Permit only swept,
+   // strictly separating travel for every existing overlap; new contacts
+   // still stop the complete rig/load. This is not an unchecked depenetration.
+   heading=yaw;hit=physicalSweep(destination,heading,true);
+   if(!hit.hit)return tryPhysicalPose(destination,heading,true);
+  }
+  const auto delta=destination-origin;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
+  if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading,recovering))return false;
+  const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
+  if((motion.velocity-other).dot(hit.normal)<0){
+   if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
+   else motion.velocity=motion.velocity-hit.normal*motion.velocity.dot(hit.normal);
+  }
+  return (ContactVector{x,y,z}-origin).length()>0;
+ }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=false;attachmentPoint={};velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=magnetArmed=pendingMagnet=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
+ bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
+ ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}
+ ContactVector magnetSeekPoint()const{
+  int radius=0;for(int bound:art.bounds)radius=std::max(radius,std::abs(bound));
+  // Composed matrix begins at13a. Offsets13e/14e/15e in477e00
+  // select columnY, so the nominal upright magnet attracts downward.
+  const auto rotation=partRotation(0,(yaw+1024)&4095,0);return {x-partAngularMul(radius,rotation[0][1])/65536.0,y-partAngularMul(radius,rotation[1][1])/65536.0,z-partAngularMul(radius,rotation[2][1])/65536.0};
+ }
+ int nearestMagnetPart()const{
+  if(!physics)return -1;int found=-1,best=262144;
+  for(const auto& group:c.stacks){if(group.empty())continue;const int root=group.front(),top=group.back();if(!c.pieces[root].active||!allowed(top)||physics->protectedParts[top]||physics->protectedParts[root])continue;const auto pos=physics->position(root);if(pos.y>=y)continue;
+   const double dx=ContactPhysics::quant(x-pos.x)*65536,dz=ContactPhysics::quant(z-pos.z)*65536;int xx=0,zz=0;
+   if(!CarrierInputFilter::integer(float(float(dx)*float(dx))*float(1.0/65536),xx)||!CarrierInputFilter::integer(float(float(dz)*float(dz))*float(1.0/65536),zz))continue;
+   const int64_t distance=int64_t(xx)+zz;if(distance<best){best=int(distance);found=root;}
+  }return found;
+ }
+ void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
+ void prepareMagnet(){
+  if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
+  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
+   if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
+  }
+  if(!magnetArmed)return;
+  if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
+  if(held<0){const int id=nearestMagnetPart();if(id>=0)grab(id,true);}
+  if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
+ }
+ bool captureMagnet(int id){
+  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
+  if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
+  captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};status="Magnet contact captured component";return true;
+ }
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
   for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||int(i)==held||(p.airborne&&!physics))continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
@@ -27,20 +207,26 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
- void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
- void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
+ void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=magnetArmed=pendingMagnet=false;if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
- bool grab(int id){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+ bool grab(int id,bool keepCarrier=false){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+  if(keepCarrier&&(!physics||!art.mass))return false;
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
-  const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is protected by the tutorial";return false;}
+  const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;x=p.x+p.offsetX;z=p.z+p.offsetZ;if(physics){physics->forget(id);attachmentPoint=physics->position(id)+ContactVector{0,3.2,0};falling=-1;}y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held);worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
- void step(){sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ // The source input produces a request; entity mutation happens on the shared
+ // clock. Covered-pixel coordinates remain a temporary targeting adapter:
+ // original type5 packets carry no part identity and toggle magnet state.
+ bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
+ bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
+ void step(bool magnetPrepared=false){consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
@@ -49,14 +235,14 @@ struct Crane {
    seek={half(difference.x),half(difference.y),half(difference.z)};
    // Retain the convergence envelope, but resolve the final alignment through
    // contacts too. A part above the magnet's lower plane cannot be captured.
-   if(difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
+   if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
   }
-  physics->step(held,seeking,seek);
-  if(seeking>=0){const auto difference=attachmentPoint-physics->position(seeking);
+  if(magnetControl)physics->step(held,seeking,seek,[this](int id){return captureMagnet(id);});else physics->step(held,seeking,seek);
+  if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
    // unported; proximity alone must not attach an obstructed or underside part.
-   if(difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
+   if(!magnetControl&&difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
    else status="Magnet seeking - contact may obstruct pickup";
   }
   if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;
@@ -88,7 +274,10 @@ void craneTests(const World& world,Crane& crane){
  reset();check(clickPart(2),"Invalid order fixture");track=cranePixel(c,0);crane.pointer(track[0],track[1]);crane.release();settle();check(c.stacks[0].size()==1&&c.stacks[2].size()==1,"Radar directly on tracks does not attach");
  // Masked black is pickable; uncovered pixels in the same sprite are not.
  reset();auto pose=c.pose(1);auto& sprite=c.artwork.sprites.at(pose.sprite);bool black=false,hole=false;for(size_t i=0;i<sprite.pixels.size();i++){int px=pose.x+int(i%sprite.width),py=pose.y+int(i/sprite.width);if(sprite.coverage[i]&&!sprite.pixels[i]){check(crane.pick(px,py)==1,"Opaque black participates in picking");black=true;break;}}check(black,"Engine includes covered black");for(size_t i=0;i<sprite.coverage.size();i++)if(!sprite.coverage[i]){check(crane.pick(pose.x+int(i%sprite.width),pose.y+int(i/sprite.width))<0,"Transparent sprite hole rejects picking");hole=true;break;}check(hole,"Engine has transparent outside pixels");
- std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<6;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[4]=2;if(mode==2)b[28]=72;if(mode==3)b[15]=127;if(mode==4)b[23]=127;if(mode==5)b.push_back(0);bool rejected=false;try{decodeCrane(b,world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed crane cache");}
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<6;mode++){auto b=valid;if(mode==0)b.pop_back();if(mode==1)b[4]=3;if(mode==2)b[28]=72;if(mode==3)b[15]=127;if(mode==4)b[23]=127;if(mode==5)b.push_back(0);bool rejected=false;try{decodeCrane(b,world);}catch(const std::exception&){rejected=true;}check(rejected,"Reject malformed crane cache");}
+ const auto legacy=decodeCrane(valid,world);check(legacy.mass==0&&legacy.scene.sprites[0].pixels==crane.art.scene.sprites[0].pixels,"Legacy artwork remains byte-compatible; absent companion marks rig physics unavailable");
+ std::ifstream rigFile(std::string(SDL_GetBasePath())+"world-assets/training1-carrier-contact.bin",std::ios::binary);std::vector<uint8_t> rigBytes((std::istreambuf_iterator<char>(rigFile)),{});
+ for(int field:{0,4,8,12,20,36}){auto bad=rigBytes;for(int byte=0;byte<4;byte++)bad[field+byte]=255;bad[field+3]=127;auto art=legacy;bool rejected=false;try{decodeCarrierContact(bad,art);}catch(const std::exception&){rejected=true;}check(rejected&&art.mass==0,"Reject malformed carrier companion atomically");}
  reset();std::cout<<checks<<" native crane grabbing checks passed\n";
 }
 void craneInputTests(SDL_Window* window,SDL_Renderer* renderer,Crane& crane){

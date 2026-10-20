@@ -1,4 +1,33 @@
 #pragma once
+// 43f570/43f710/43f8b0: world context is independent of raster picking and
+// magnet eligibility. Candidates retain their adapter/source identity.
+struct BodyTargetCandidate {
+ int kind=1,id=-1;ContactVector position{},point{};int radius=0;bool eligible=true;
+};
+struct BodyTarget {int kind=0,id=-1;ContactVector point{};int distance=0x7fff0000;};
+struct BodyTargetQuery {
+ static int radius(const std::array<int,6>& bounds){return std::max({std::abs(bounds[0]),std::abs(bounds[1]),std::abs(bounds[4]),std::abs(bounds[5])});}
+ static bool entityEligible(uint32_t flags,int type,int parentType=-1){return (flags&4)&&type!=1&&type!=0x13&&type!=10&&type!=11&&type!=3&&(parentType<0||parentType==13);}
+ static bool square(int64_t value,int& out){const float f=float(value),v=float(float(f*f)*1.52587890625e-5f);if(!std::isfinite(v)||v>=2147483648.0f)return false;out=int(std::trunc(v));return true;}
+ static BodyTarget find(ContactVector body,const std::array<int,6>& bounds,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
+  BodyTarget entity,scenery;entity.kind=1;scenery.kind=2;int rr=0;if(!square(radius(bounds),rr))return {};
+  // Native safety clamp at the real map extent; no emulation of wrapped bytes
+  // indexing outside the original spatial grid.
+  const int x0=std::max(0,int(std::trunc(body.x+bounds[0]/65536.0))),x1=std::min(terrain.dimension-1,int(std::trunc(body.x+bounds[1]/65536.0)));
+  const int z0=std::max(0,int(std::trunc(body.z+bounds[4]/65536.0))),z1=std::min(terrain.dimension-1,int(std::trunc(body.z+bounds[5]/65536.0)));
+  for(const auto& c:candidates){if(!c.eligible||c.id<0||(c.kind!=1&&c.kind!=2)||!std::isfinite(c.position.x)||!std::isfinite(c.position.z)||std::abs(c.position.x)>32767||std::abs(c.position.z)>32767)continue;
+   if(c.kind==2&&(int(c.position.x)<x0||int(c.position.x)>x1||int(c.position.z)<z0||int(c.position.z)>z1))continue;
+   int dx=0,dz=0,cr=0;
+   if(!square(int64_t(std::trunc(c.position.x*65536))-int64_t(std::trunc(body.x*65536)),dx)||!square(int64_t(std::trunc(c.position.z*65536))-int64_t(std::trunc(body.z*65536)),dz)||!square(c.kind==1?c.radius:0,cr))continue;
+   const int64_t distance=int64_t(dx)+dz;if(distance>=int64_t(rr)+cr)continue;auto& best=c.kind==1?entity:scenery;
+   if(distance<best.distance)best={c.kind,c.id,c.point,int(distance)};
+  }
+  // Equal distances across categories choose scenery; within a category the
+  // first registry/grid entry survives. There is deliberately no height test.
+  if(entity.id>=0&&(scenery.id<0||entity.distance<scenery.distance))return entity;if(scenery.id>=0)return scenery;
+  return {0,-1,{body.x,terrain.height(body.x,body.z)/65536.0,body.z},0x7fff0000};
+ }
+};
 // Original 3D cursor models and forty weapon-range triangles. Context and
 // pointer-to-world observations come from the current inspection controls.
 struct CommandMarkerSequence {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
@@ -49,7 +78,7 @@ struct CommandMarkers {
  int cursorModel()const{return cursorVisible?data.sequences.at(mode-0x400e).frames.at(frame)[0]:-1;}
  int cursorColor()const{return flash>=0?data.colors[2+flash]:data.colors[(mode==0x4012||mode==0x4013)?1:0];}
  void update(Scenery& scene,int cameraX=0,int cameraY=0){
-  selection.instances.clear();if(!enabled)return;if(selected>=0&&physics.c.pieces[selected].active){const auto& c=physics.c;const auto pose=c.pose(selected);const auto& sprite=c.artwork.sprites.at(pose.sprite);if(pose.x+sprite.width>cameraX&&pose.x<cameraX+W&&pose.y+sprite.height>cameraY&&pose.y<cameraY+H)selection.instances.push_back({c.focus(selected)[0]-16,std::max(pose.y,cameraY)-32,selectionStyle});}
+  selection.instances.clear();if(!enabled)return;componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);
   if(cursorVisible){const int model=cursorModel(),color=cursorColor();const std::array<int,3> key{model,color,0};if(key!=cursorCache){cursorCache=key;const int id=model-663;auto& mesh=data.meshes.parts.at(id);const auto original=mesh.faces;for(auto& face:mesh.faces)if(face.color==102)face.color=color;images[0]=rasterPartMesh(data.meshes,id,0,0,0);mesh.faces=original;scene.sprites.at(slots[0])=images[0].sprite;}}
   if(ringCount&&shadeCache!=ringShade){shadeCache=ringShade;const auto image=rasterPartMesh(data.meshes,13,0,0,0);for(int i=1;i<=40;i++){images[i]=image;auto& sprite=images[i].sprite;const int shade=std::clamp(24+ringShade,0,31);for(auto& color:sprite.pixels)color=data.shade[shade*256+color];sprite.paletteBlend=&data.blend;scene.sprites.at(slots[i])=sprite;}}
  }
@@ -59,6 +88,25 @@ struct CommandMarkers {
 };
 void commandMarkerTests(CommandMarkers& markers){
  int checks=0;auto check=[&](bool value,const char* name){checks++;if(!value)throw std::runtime_error(name);};auto& c=markers.physics.c;Scenery scene;c.reset();markers.install(scene);
+ {
+  const auto& terrain=markers.physics.world;const ContactVector body{20,10,20};const std::array<int,6> bounds{-65536,65536,-65536,65536,-65536,65536};
+  std::vector<BodyTargetCandidate> candidates;
+  auto target=[&](){return BodyTargetQuery::find(body,bounds,candidates,terrain);};
+  check(target().kind==0&&target().point.y==terrain.height(20,20)/65536.0,"Body context falls back to terrain at body XZ");
+  for(int type:{1,0x13,10,11,3})check(!BodyTargetQuery::entityEligible(4,type),"Original context excludes non-target entity types");
+  check(!BodyTargetQuery::entityEligible(0,0)&&!BodyTargetQuery::entityEligible(4,0,2)&&BodyTargetQuery::entityEligible(4,0,13),"Original context requires enabled flag and accepted parent type");
+  candidates.push_back({1,7,{21.25,-40,20},{21.25,-39,20},65536,true});check(target().id==7,"Context uses sum of squared radii and no height restriction");
+  candidates[0].position.x=21.5;check(target().kind==0,"Context does not substitute summed-radius overlap");
+  candidates[0].position.x=21; candidates.push_back({1,8,{21,30,20},{21,31,20},65536,true});check(target().id==7,"Entity registry order resolves equal distance");
+  candidates.push_back({2,9,{20.5,0,20.5},{20.5,4,20.5},0,true});check(target().kind==2&&target().id==9,"Closer scenery wins against entity");
+  candidates[0].position={20.5,0,20.5};check(target().kind==2,"Scenery wins equal entity/scenery distance");
+  candidates[0].position={20,0,20};check(target().id==7&&target().point.y==-39,"Entity point remains distinct from proximity center");
+  candidates[0].eligible=false;check(target().id==9,"Disabled candidate is skipped without changing other target identities");
+  candidates={{2,1,{21,0,20},{21,0,20},0,true}};check(target().kind==0,"Scenery radius boundary is strict");
+  candidates={{1,1,{1e20,0,20},{},65536,true}};check(target().kind==0,"Invalid context coordinates cannot overflow fixed-point conversion");
+  int squared=0;check(!BodyTargetQuery::square(INT32_MAX,squared),"Unsupported context square overflow is rejected");
+  check(BodyTargetQuery::radius({-65536,131072,-9*65536,9*65536,-3*65536,65536})==3*65536,"Context radius excludes vertical bounds");
+ }
  check(markers.instances().empty(),"Command markers begin hidden");
  const auto original=markers.data.meshes.parts;
  for(int selector=0x400e;selector<=0x4015;selector++){

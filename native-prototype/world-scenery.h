@@ -26,8 +26,8 @@ Scenery decodeScenery(const std::vector<uint8_t>& b,int worldWidth,int worldHeig
   out.instances.push_back({int(x),int(y),int(sprite)});
  }return out;
 }
-Scenery loadScenery(const World& world){
- std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-scenery.bin",std::ios::binary);
+Scenery loadScenery(const World& world,const std::string& name="training1"){
+ std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+name+"-scenery.bin",std::ios::binary);
  if(!f)throw std::runtime_error("Missing scenery asset; run build-world.ps1");
  return decodeScenery(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);
 }

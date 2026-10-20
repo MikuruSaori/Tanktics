@@ -1,0 +1,47 @@
+param(
+ [switch]$PrepareAssets,
+ [switch]$PrepareContacts,
+ [string]$Compiler="$PSScriptRoot\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe",
+ [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
+)
+$ErrorActionPreference='Stop'
+$Compiler=(Resolve-Path -LiteralPath $Compiler).Path
+$SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
+Push-Location -LiteralPath $PSScriptRoot
+try {
+ if($PrepareAssets -or !(Test-Path -LiteralPath "bin/world-assets/stoneage1-content-level.bin")){
+ node .\prepare-level.cjs L:0
+ if($LASTEXITCODE -ne 0){throw 'Original level preparation failed'}
+ foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin')){
+  Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
+ }
+ }
+ if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
+  node .\prepare-level-contact.cjs L:0
+  if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-contact.bin' -Destination 'bin/world-assets/stoneage1-content-contact.bin'
+  node .\prepare-level-activation.cjs L:0
+  if($LASTEXITCODE -ne 0){throw 'Level activation setup preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-activation.bin' -Destination 'bin/world-assets/stoneage1-content-activation.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-input.bin')){
+  node -e "require('./prepare-crane.cjs').prepareCarrierInput()"
+  if($LASTEXITCODE -ne 0){throw 'Carrier input preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-carrier-input.bin' -Destination 'bin/world-assets/shared-carrier-input.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-carrier-contact.bin')){
+  node .\prepare-crane.cjs
+  if($LASTEXITCODE -ne 0){throw 'Shared carrier contact preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/training1-carrier-contact.bin' -Destination 'bin/world-assets/training1-carrier-contact.bin'
+ }
+ # Uses existing menu/Training caches. Never replaces an accepted executable.
+ & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
+ if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
+ & .\bin\tanktics-stoneage-contact-review.exe --level-loading-test | Out-Host
+ if($LASTEXITCODE -ne 0){throw 'Original level runtime checks failed'}
+ node .\test-stoneage-world.cjs --review-capture
+ if($LASTEXITCODE -ne 0){throw 'World content/source and native water readback checks failed'}
+ node .\test-level-contact.cjs
+ if($LASTEXITCODE -ne 0){throw 'Level contact source checks failed'}
+ Get-FileHash -LiteralPath .\bin\tanktics-stoneage-contact-review.exe -Algorithm SHA256
+} finally {Pop-Location}

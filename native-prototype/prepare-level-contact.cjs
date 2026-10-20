@@ -1,0 +1,55 @@
+'use strict';
+// Reuse the recovered terrain query and part-constructor rules. This package is
+// deliberately incomplete: mesh bounds alone do not establish collision rules.
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const archive=require('../extract_tankdata_fallback.cjs');
+const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs');
+const {componentModel,componentCollision}=require('../scripts/tank-components.cjs');
+const {decodeLevel}=require('./original-level.cjs');
+const {prepare,offset}=require('./prepare-world.cjs');
+const {lookupFromExecutable,sampleTerrain}=require('./contact-terrain.cjs');
+const {prepareScenery}=require('./prepare-scenery.cjs');
+const {levelSceneContacts,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
+function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={}){
+ assert.equal(level,'L:0','Only Stone Age contact coverage has been reviewed');
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
+ const lookup=lookupFromExecutable(exe),inventory=inspect(data),source=decodeLevel(data,level,inventory),entries=archive.parse(data).entries;
+ world=world||prepare({level,write:false,quiet:true});assert.equal(world.report.level,level,'Mixed contact terrain');
+ const resource=id=>{const e=entries.find(e=>e.selector===id);assert(e);return data.subarray(e.offset,e.offset+e.size);};
+ const mass=resource('4:0'),surfaces=resource('9:0'),parts=[];assert.equal(mass.length,982*4);assert.equal(surfaces.length,56);
+ source.entities.forEach((e,entity)=>{if(e.role!==1&&e.role!==3)return;
+  const era=e.kind===3?source.players.find(p=>p.owner===e.owner).era:undefined,model=componentModel(exe,e.kind,e.subtype,era),loc=modelLocation(model);
+  const vertices=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index].vertices;
+  const visualBounds=[0,1,2].flatMap(a=>[Math.min(...vertices.map(v=>v[a]))*256,Math.max(...vertices.map(v=>v[a]))*256]);
+  // Same recovered constructor clamp and weapon-height adjustment used by
+  // Training. These are not unmodified mesh bounds used as a guessed collider.
+  const bounds=componentCollision(visualBounds,e.kind);
+  parts.push({entity,parent:e.parent,owner:e.owner,state:e.state,offset:e.offset,model,flags:e.flags,runtimeFlags:componentRuntimeFlags(e),mass:mass.readInt32LE(model*4),bounds});
+ });
+ const dim=world.t.outer;assert.equal(dim,world.t.inner);const water=Array.from({length:dim*dim},()=>[0,7]);
+ // Physics uses every serialized region, independent of supported water art.
+ for(const r of source.water.regions)for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];}
+ const words=[],put=n=>{assert(Number.isInteger(n)&&n>=-2147483648&&n<=4294967295);words.push(n|0);};
+ // TNCT v5 retains source identity separately from constructed runtime flags.
+ // Complete initial contact coverage alone does not authorize full simulation.
+ // sceneryCount is sourced from the retained grid group below, not an artwork count.
+ const ground=(x,z)=>{assert(x%65536===0&&z%65536===0);const q=x/65536*dim+z/65536;return sampleTerrain(world.t.heights[q],world.codes[q],0,0,lookup);};
+ const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery,ground),missing=scene.missing;
+ for(const n of [5,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
+ for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let s=0;s<4;s++)put(world.materials.material(Math.floor(q/dim),q%dim,s)>>2);put(water[q][0]);put(water[q][1]);}
+ for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));
+ for(const p of parts){put(p.flags);put(p.mass);p.bounds.forEach(put);}
+ for(const p of scene.obstacles){put(p.kind);put(p.gate);p.position.forEach(put);put(p.yaw);p.bounds.forEach(put);put(p.flags);put(p.mass);}
+ for(let i=0;i<14;i++)put(surfaces.readInt32LE(i*4));
+ for(const id of exe.subarray(offset(exe,0x68e000),offset(exe,0x68e000)+188)){assert(id<=8);put(id);}put(resource('1:0').readInt32LE(0x2d8));
+ for(const p of parts)for(const key of ['entity','parent','owner','state','offset','model'])put(p[key]);
+ for(const binding of scene.bindings)binding.forEach(put);
+ for(const p of parts)put(p.runtimeFlags);
+ const bytes=Buffer.alloc(4+words.length*4);bytes.write('TNCT');words.forEach((v,i)=>bytes.writeInt32LE(v,4+i*4));
+ const report={level,dimension:dim,parts,obstacles:scene.obstacles,obstacleBindings:scene.bindings,unresolved:scene.unresolved,classification:scene.classified,waterRegions:source.water.regions.map(r=>({type:r.type,height:r.height,offset:r.offset})),missingObstacleRecords:missing,unverifiedActivationRecords:0,simulationReady:false,limitations:['Scenery uses the existing Training radius/canopy approximation on original Stone Age records.','Tilted constructor boxes use conservative vertical envelopes. Switches retain original sensor flags. Resources, crates and powerups are anchored initial contact snapshots; motion, pickup and collection remain disabled.','All557 source records are classified;562 contacts include compound shapes. Gate controllers/leaves remain initially closed, posts are non-solid. Factory/receiver boxes use recovered constructor rules; compound receiver mass currently uses the base mesh mass as an anchored adapter. Full scene dynamics and interactions are not implemented.','Zero unverified activation records means loader lifecycle/ownership initialization is established; it does not enable the simulation clock or prove all original command/physics flags.','Source flags/state are retained separately from runtime constructor/attachment state; constructor era-mismatch state bit16 remains explicitly unknown.','Water types are source data, not recovered movement/damage rules.']};
+ if(write){const dir=path.join(__dirname,'world-assets');fs.writeFileSync(path.join(dir,source.def.name+'-contact.bin'),bytes);fs.writeFileSync(path.join(dir,source.def.name+'-contact-manifest.json'),JSON.stringify(report,null,2)+'\n');}
+ if(!quiet)console.log(JSON.stringify({level,dimension:dim,parts:parts.length,sceneContacts:scene.obstacles.length,missingObstacleRecords:missing,unverifiedActivationRecords:0,bytes:bytes.length}));
+ return {bytes,report,source,world,water,scene};
+}
+if(require.main===module)prepareLevelContact({level:process.argv[2]||'L:0'});
+module.exports={prepareLevelContact};

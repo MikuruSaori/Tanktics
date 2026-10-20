@@ -30,6 +30,19 @@ function prepareCrane({write=true,quiet=false}={}){
  const angles=entries.find(e=>e.selector==='1:0');assert(angles&&angles.size>=0x5400);chunks.push(data.subarray(angles.offset+0x5000,angles.offset+0x5400));
  for(const page of pages){const e=entries.find(e=>e.selector==='11:'+(21+page));assert(e&&e.size===65536);chunks.push(data.subarray(e.offset,e.offset+e.size));}
  for(const m of birdModels){chunks.push(integers([m.index,m.vertices.length,m.faces.length,0]));for(const v of m.vertices)chunks.push(integers(v));for(const f of m.faces){chunks.push(integers([f.flags,f.color,f.flags&2?pages.indexOf(f.texturePage):-1,f.indices.length]));for(let i=0;i<4;i++)chunks.push(integers(i<f.indices.length?[f.indices[i],...f.uv[i]]:[0,0,0]));}}
- const birdBytes=Buffer.concat(chunks),bytes=Buffer.concat([header,scene]);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-bird-meshes.bin'),birdBytes);}if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length,birdModels:birdModels.map(m=>m.index),birdMeshBytes:birdBytes.length,playerColor}));return {bytes,image,model,birdBytes,birdModels,pages,animation,playerColor};
+ const massEntry=entries.find(e=>e.selector==='4:0');assert(massEntry&&massEntry.size===982*4);
+ const mass=data.readInt32LE(massEntry.offset+modelId*4);assert.equal(mass,65536);
+ // 48c840 zeroes template mass;48b200 adds magnet mass and copies its bounds.
+ // Companion metadata preserves TNCR v1 for accepted executables.
+ const rigBytes=Buffer.alloc(40);rigBytes.write('TNCC');rigBytes.writeInt32LE(1,4);rigBytes.writeInt32LE(mass,8);
+ const bounds=[0,1,2].flatMap(axis=>[Math.min(...model.vertices.map(v=>v[axis]))*256,Math.max(...model.vertices.map(v=>v[axis]))*256]);bounds.forEach((n,i)=>rigBytes.writeInt32LE(n,12+i*4));
+ const birdBytes=Buffer.concat(chunks),bytes=Buffer.concat([header,scene]);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/training1-carrier-contact.bin'),rigBytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-crane.bin'),bytes);fs.writeFileSync(path.join(__dirname,'world-assets/training1-bird-meshes.bin'),birdBytes);}if(!quiet)console.log(JSON.stringify({clawModel:modelId,width:image.width,height:image.height,bytes:bytes.length,birdModels:birdModels.map(m=>m.index),birdMeshBytes:birdBytes.length,playerColor}));return {bytes,image,model,birdBytes,birdModels,pages,animation,playerColor};
 }
-if(require.main===module)prepareCrane();module.exports={prepareCrane};
+// 4b8000 loads the original trigonometric/angle resource. Prepare independently
+// so input work need not rerasterize accepted crane/bird artwork.
+function prepareCarrierInput({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));assert.equal(sha(data),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');const entry=archive.parse(data).entries.find(e=>e.selector==='1:0');
+ assert(entry&&entry.size>=0x5400);const payload=data.subarray(entry.offset,entry.offset+0x5400),header=Buffer.alloc(16);header.write('TNCI');header.writeUInt32LE(1,4);header.writeUInt32LE(payload.length,8);
+ const bytes=Buffer.concat([header,payload]);if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-carrier-input.bin'),bytes);if(!quiet)console.log(JSON.stringify({carrierInputBytes:bytes.length,resource:'1:0'}));return bytes;
+}
+if(require.main===module){prepareCrane();prepareCarrierInput();}module.exports={prepareCrane,prepareCarrierInput};
