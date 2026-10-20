@@ -158,6 +158,14 @@ void carrierContactTests(ContactPhysics& p,Crane& crane){
   const auto response=crane.motion.velocity;check(crane.release()&&(p.states[1].velocity-response).length()==0,"Release inherits the carrier response received through child contact");
   incoming.entityType=type;p.resourceDynamics=resources;
  }
+ for(int carried:{-1,5}){
+  reset();if(carried>=0){auto& part=c.pieces[carried];part.active=true;part.group=carried;part.x=part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;c.stacks[carried]={carried};check(crane.grab(carried),"Carrier/tank response captures through shared pickup");for(int tick=0;tick<30;tick++)crane.step();check(crane.attached,"Carrier/tank response retains a captured load");}crane.stepPhysical(3072);
+  c.stacks[0]={0,1};c.stacks[1].clear();for(int id:{0,1}){auto& part=c.pieces[id];part.active=true;part.group=0;part.x=22;part.z=int(crane.z);part.offsetX=0;part.offsetZ=crane.z-part.z;part.y=crane.rigBox().center.y;}c.pieces[1].y=c.pieces[0].y+(c.pieces[0].maxY-c.pieces[1].minY)/65536.0;
+  const auto root=crane.rigBox();double left=1e20;for(int id:{0,1})left=std::min(left,p.box(id).center.x-p.box(id).half.x);p.translate(0,{root.center.x+root.half.x+.125-left,0,0});p.states[0].velocity={.125,.25,-.0625};const auto tankVelocity=p.states[0].velocity,tankPosition=p.position(0);p.integrateGroup=[](int group){return group!=0;};
+  const double expected=-contactImpulse(p.mass(0),-8192,crane.rigMass,-32768,53083)[1]/65536.0-0x1999/65536.0;crane.motion.queue(16,0);crane.stepPhysical(3072);
+  check(crane.motion.contacted&&std::abs(crane.motion.velocity.x-expected)<1.0/65536&&crane.motion.velocity.y==0x1999/65536.0,"Original tank/carrier response keeps a horizontal impulse and upward/away carrier repulsion");check((p.states[0].velocity-tankVelocity).length()==0&&(p.position(0)-tankPosition).length()==0&&!p.states[0].moving,"Tank velocity, position and unsupported activation remain unchanged by carrier impact");
+  if(carried>=0){check(crane.attached&&crane.held==carried&&p.states[carried].velocity.length()==0,"Loaded carrier/tank response does not detach or damage an independent child");p.parentBody={carried,crane.rigMass,{crane.x,crane.y,crane.z},&crane.motion.velocity,&crane.motion.contacted};p.impulse(0,carried,{1,0,0},p.mass(carried));p.parentBody={};check((p.states[0].velocity-tankVelocity).length()==0,"Tank-initiated contact through a carried child also restores all tank velocity words");const auto response=crane.motion.velocity;check(crane.release()&&(p.states[carried].velocity-response).length()==0,"Drop inherits the recovered tank/carrier response");}
+ }
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
 }
 

@@ -152,6 +152,7 @@ struct Crane {
   }
   const auto delta=destination-origin;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
   if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading,recovering))return false;
+  if(hit.group>=0&&c.stacks[hit.group].size()>1){physics->carrierTankImpulse(hit.group,rigMass,motion.velocity,{x,y,z});return (ContactVector{x,y,z}-origin).length()>0;}
   const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
   if((motion.velocity-other).dot(hit.normal)<0){
    if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
