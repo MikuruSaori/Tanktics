@@ -140,6 +140,7 @@ struct Crane {
   motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;motion.velocity.y=0;
   const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
+  for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
   if(!hit.hit)return tryPhysicalPose(destination,heading);
   motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
   if(recovering){

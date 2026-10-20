@@ -167,6 +167,9 @@ struct LevelSimulation {
   for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
   carrier.eligible=[this](int id){return supported.at(id)&&pickupOwner(level.components.pieces[id].group);};
   sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return magnetCandidate();};
+  physics.resourceDynamics=true;
+  physics.activateObstacle=[this](const ContactObstacle& obstacle){for(size_t i=0;i<physics.world.obstacles.size();i++)if(&physics.world.obstacles[i]==&obstacle)return registerResource(int(i))>=0;return false;};
+  physics.contactOutcome=[this](int a,int b){return resourceContact(a,b);};
   l.components.allowStack=[this](int id,int group){return supported.at(id)&&supportedGroup(group)&&pickupOwner(group);};
   physics.integrateGroup=[this](int group){if(!supportedGroup(group))return false;return level.components.stacks[group].size()==1||ordered[group]||physics.states[group].moving;};
   drive.eligible=[this](int group){return supportedGroup(group)&&activation.playerOrders(group,playerCarrier.owner,true,carrier.held>=0&&level.components.pieces[carrier.held].group==group);};drive.enabled=true;
@@ -195,6 +198,13 @@ struct LevelSimulation {
   // commands and contact state survive registration; the source stays intact.
   physics.obstacleAlive[obstacle]=0;sceneBodies[obstacle]=id;
   auto& fixed=level.staticScene;fixed.erase(std::remove_if(fixed.begin(),fixed.end(),[&](const auto& item){return item.second.second==source;}),fixed.end());return id;
+ }
+ bool resourceContact(int a,int b){
+  const auto& c=level.components;int rock=-1,lower=-1;
+  for(const auto pair:{std::array<int,2>{a,b},{b,a}}){const auto& upper=c.pieces[pair[0]];const auto& target=c.pieces[pair[1]];
+   if(upper.entityType==9&&upper.variant==0&&c.stacks[upper.group].size()==1&&c.stacks[target.group].size()==1&&(target.entityType==0||(target.entityType==9&&target.variant==4))){rock=pair[0];lower=pair[1];break;}}
+  if(rock<0||!c.pieces[rock].airborne||physics.states[c.pieces[rock].group].grounded||(c.pieces[lower].airborne&&!physics.states[c.pieces[lower].group].grounded)||physics.position(rock).y<=physics.position(lower).y)return false;
+  if(!physics.retireSingleton(lower))return false;const auto point=physics.position(lower);worldSound(physics.sound,4,0x32,point.x,point.y,point.z);return true;
  }
  int magnetCandidate(){
   int chosen=carrier.nearestMagnetPart(),distance=262144,source=INT32_MAX,obstacle=-1;
@@ -462,6 +472,36 @@ void levelResourceTests(){
  check(c.pieces.size()==size_t(initial+rocks+sheep)&&physics.states.size()==c.pieces.size()&&sim.drive.orders.size()==c.pieces.size(),"Shared body/contact/order storage covers all original grabbable resources");
  std::cout<<checks<<" original resource registration and crane lifecycle checks passed\n";
 }
+void levelResourceContactTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& c=level.components;
+ int rock=-1;for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==0){rock=sim.registerResource(int(i));break;}check(rock>=0,"Original boulder registers through the shared source body adapter");const auto dormant=c.pieces[rock];const auto dormantPosition=p.position(rock);sim.step();check((p.position(rock)-dormantPosition).length()==0&&c.pieces[rock].pitch==dormant.pitch&&c.pieces[rock].roll==dormant.roll&&!p.states[rock].moving,"Dormant promotion preserves the accepted source pose until a real impulse");
+ const int engine=level.entityToPiece[8];int obstacle=-1;ContactVector start;
+ // Select an actual unmodified source sheep with an unobstructed vertical
+ // approach. This is a contact regression, not a new game spawn or demo.
+ for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==4){const auto body=p.box(p.world.obstacles[i]);const auto pos=p.position(engine);const ContactVector candidate{body.center.x,body.center.y+body.half.y-p.world.parts[engine].bounds[2]/65536.0+1,body.center.z},rockStart{body.center.x,body.center.y+body.half.y-p.world.parts[rock].bounds[2]/65536.0+2,body.center.z};const auto hit=p.worldSweep(p.box(engine,candidate-pos),{0,-2,0},c.pieces[engine].group),rockHit=p.worldSweep(p.box(rock,rockStart-p.position(rock)),{0,-3,0},rock);if(hit.obstacle==&p.world.obstacles[i]&&rockHit.obstacle==hit.obstacle){obstacle=int(i);start=candidate;break;}}
+ check(obstacle>=0,"An original sheep has a clear source-world contact approach");const int source=p.world.sourceObstacles[obstacle][1];const auto record=level.data.entities[source];const int initial=int(c.pieces.size());
+ const auto savedEngine=c.pieces[engine];const double roof=start.y+p.world.parts[engine].bounds[2]/65536.0-.5;ContactObstacle wall{3,-1,{int(start.x*65536),int(roof*65536),int(start.z*65536)},0,{-2*65536,2*65536,-1024,1024,-2*65536,2*65536},4,65536};p.world.obstacles.push_back(wall);p.obstacleAlive.push_back(1);p.translate(engine,start-p.position(engine));p.launch(engine);for(int tick=0;tick<12;tick++)sim.step();check(sim.sceneBodies[obstacle]<0&&int(c.pieces.size())==initial,"An intervening solid blocks contact-time activation of the resource behind it");p.world.obstacles.pop_back();p.obstacleAlive.pop_back();c.pieces[engine]=savedEngine;p.states[engine]={};
+ p.translate(engine,start-p.position(engine));p.launch(engine,{.05,0,0});for(int tick=0;tick<40&&sim.sceneBodies[obstacle]<0;tick++)sim.step();const int sheep=sim.sceneBodies[obstacle];
+ check(sheep==initial&&c.pieces[sheep].entityType==9&&c.pieces[sheep].variant==4,"Real falling-body contact activates an untouched source sheep without magnet selection");
+ check(!p.obstacleAlive[obstacle]&&level.data.entities[source].source==record.source&&level.sourceIndices[sheep]==source,"Contact promotion preserves source identity and retires the old scene collider");for(int tick=0;tick<30&&!p.states[sheep].moving;tick++)sim.step();check(p.states[sheep].moving&&c.pieces[sheep].active,"Contact impulse wakes the promoted body instead of treating it as an anchored prop");
+ // Clear only the test's incoming engine from this source approach. Other
+ // source actors, contact records and world restrictions remain in place.
+ p.translate(engine,{4,8,0});p.states[engine]={};c.pieces[engine].airborne=false;
+ auto settle=[&](int id){const auto point=p.position(id);p.translate(c.pieces[id].group,{0,p.world.height(point.x,point.z)/65536.0-(point.y+p.world.parts[id].bounds[2]/65536.0),0});p.states[c.pieces[id].group]={};p.states[c.pieces[id].group].grounded=true;c.pieces[id].airborne=false;};
+ p.translate(sheep,ContactVector{record.source[0]/65536.0,record.source[1]/65536.0,record.source[2]/65536.0}-p.position(sheep));settle(sheep);const auto target=p.position(sheep);const double top=p.box(sheep).center.y+p.box(sheep).half.y;const auto originalRock=level.data.entities[level.sourceIndices[rock]].source;p.translate(rock,ContactVector{target.x,top-p.world.parts[rock].bounds[2]/65536.0+2,target.z}-p.position(rock));p.states[rock]={};c.pieces[rock].airborne=false;
+ check(!sim.resourceContact(rock,sheep),"A grounded boulder does not receive airborne crush behavior");p.launch(rock);p.launch(sheep);check(!sim.resourceContact(rock,sheep),"An airborne sheep is not crushed by the grounded-target rule");settle(sheep);
+ p.states[rock].grounded=true;check(!sim.resourceContact(rock,sheep),"Ground-supported moving bodies are not misclassified by the portable airborne visual flag");p.states[rock].grounded=false;
+ check(!sim.resourceContact(sheep,engine),"Sheep/component contact does not invent a boulder crush outcome");
+ for(int tick=0;tick<100&&c.pieces[sheep].active;tick++)sim.step();if(c.pieces[sheep].active){const auto r=p.position(rock),s=p.position(sheep);std::cerr<<"Crush diagnostic: rock="<<r.x<<","<<r.y<<","<<r.z<<" target="<<s.x<<","<<s.y<<","<<s.z<<" airborne="<<c.pieces[rock].airborne<<" grounded="<<p.states[rock].grounded<<" contacts="<<p.contacts<<" status="<<p.status<<'\n';}check(!c.pieces[sheep].active&&c.stacks[sheep].empty()&&!p.states[sheep].moving,"Actual falling-boulder contact retires the original grounded sheep through shared lifecycle handling");
+ check(c.pieces[rock].active&&level.data.entities[level.sourceIndices[rock]].source==originalRock,"Crushing leaves the original boulder active and source data immutable");sim.render();check(level.poses[source].sprite<0&&std::find(level.entityAt.begin(),level.entityAt.end(),source)==level.entityAt.end(),"Destroyed body leaves shared rendering and picking without a ghost instance");
+ check(!sim.carrier.allowed(sheep)&&!sim.drive.select(sheep)&&!p.retireSingleton(sheep),"Destroyed resource cannot be picked up, controlled or retired twice");
+ // The same recovered dispatch applies to an independent tank component.
+ p.translate(engine,ContactVector{target.x,target.y-p.world.parts[engine].bounds[2]/65536.0,target.z}-p.position(engine));settle(engine);const auto enginePoint=p.position(engine);p.translate(rock,ContactVector{enginePoint.x,p.box(engine).center.y+p.box(engine).half.y-p.world.parts[rock].bounds[2]/65536.0+2,enginePoint.z}-p.position(rock));p.launch(rock);
+ for(int tick=0;tick<100&&c.pieces[engine].active;tick++)sim.step();check(!c.pieces[engine].active&&c.stacks[engine].empty(),"Falling boulder crushes a grounded independent component through the same original contact rule");
+ for(const auto& group:c.stacks)if(group.size()>1)check(!p.retireSingleton(group.front()),"Singleton retirement cannot silently delete an assembled tank member");
+ check(sim.registerResource(obstacle)==sheep&&!c.pieces[sheep].active&&p.removals.empty(),"Source identity remains idempotent and retired bodies are not resurrected");
+ std::cout<<checks<<" source resource contact-activation and retirement checks passed\n";
+}
 void levelLoadingTests(const LoadedLevel& l){
  int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};
  check(l.def.index==0&&l.data.dimension==127&&l.data.sceneryCount==491,"Stone Age source identity");
@@ -587,7 +627,7 @@ void levelMovementTests(LoadedLevel& level){
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();levelResourceContactTests();}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
   auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
   auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};
