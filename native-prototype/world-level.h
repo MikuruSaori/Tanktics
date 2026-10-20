@@ -158,7 +158,7 @@ struct LevelSimulation {
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
  CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;
  std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false;
- std::vector<uint8_t> ordered,supported;
+ std::vector<uint8_t> ordered,supported;std::vector<int> sceneBodies;
  explicit LevelSimulation(LoadedLevel& l):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0){
   // The empty compatibility host never runs a Training VM or imports its scene.
   physics.alignmentAtan=&l.meshes.terrainAtan;carrier.physics=&physics;
@@ -166,6 +166,7 @@ struct LevelSimulation {
   if(found==activation.carriers.end())throw std::runtime_error("Supported local carrier initialization unavailable");playerCarrier=*found;
   for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
   carrier.eligible=[this](int id){return supported.at(id)&&pickupOwner(level.components.pieces[id].group);};
+  sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return magnetCandidate();};
   l.components.allowStack=[this](int id,int group){return supported.at(id)&&supportedGroup(group)&&pickupOwner(group);};
   physics.integrateGroup=[this](int group){if(!supportedGroup(group))return false;return level.components.stacks[group].size()==1||ordered[group]||physics.states[group].moving;};
   drive.eligible=[this](int group){return supportedGroup(group)&&activation.playerOrders(group,playerCarrier.owner,true,carrier.held>=0&&level.components.pieces[carrier.held].group==group);};drive.enabled=true;
@@ -178,8 +179,32 @@ struct LevelSimulation {
  ~LevelSimulation(){level.components.allowStack={};}
  bool supportedGroup(int group)const{if(group<0||size_t(group)>=level.components.stacks.size()||level.components.stacks[group].empty())return false;for(int id:level.components.stacks[group])if(!supported[id])return false;return true;}
  bool pickupOwner(int group)const{for(int id:level.components.stacks[group])if(level.components.pieces[id].kind==3)return level.components.pieces[id].variant==playerCarrier.owner;return true;}
+ bool resourceObstacle(int id)const{
+  if(id<0||id>=int(physics.world.obstacles.size())||!physics.obstacleAlive[id])return false;const auto& binding=physics.world.sourceObstacles[id];if(binding[0]!=1)return false;
+  const auto& e=level.data.entities[binding[1]];return e.role==9&&(e.subtype==0||e.subtype==4)&&e.parent<0&&e.owner<0&&e.mesh>=0&&!(size_t(id)<physics.protectedObstacles.size()&&physics.protectedObstacles[id]);
+ }
+ int registerResource(int obstacle){
+  if(obstacle<0||obstacle>=int(sceneBodies.size()))return -1;if(sceneBodies[obstacle]>=0)return sceneBodies[obstacle];if(!resourceObstacle(obstacle))return -1;
+  const auto& o=physics.world.obstacles[obstacle];const int source=physics.world.sourceObstacles[obstacle][1];const auto& e=level.data.entities[source];const auto pose=level.poses[source];TankPiece p{};
+  p.entityType=9;p.kind=-1;p.variant=e.subtype;p.state=e.state;p.sourceX=e.source[0];p.sourceY=e.source[1];p.sourceZ=e.source[2];p.x=int(std::floor(e.source[0]/65536.0));p.z=int(std::floor(e.source[2]/65536.0));p.offsetX=e.source[0]/65536.0-p.x;p.offsetZ=e.source[2]/65536.0-p.z;p.y=e.source[1]/65536.0;p.yaw=e.angles[1];p.pitch=e.angles[0];p.roll=e.angles[2];p.model=e.model;
+  double lo=1e20,hi=-1e20;for(const auto& v:level.meshes.parts[e.mesh].vertices){lo=std::min(lo,v.y);hi=std::max(hi,v.y);}p.minY=int(std::lround(lo*65536));p.maxY=int(std::lround(hi*65536));p.collisionMinY=o.bounds[2];p.frames.assign(16,{pose.sprite,pose.x,pose.y});
+  const int id=level.components.appendBody(p,e.mesh,level.scene);physics.appendBody({o.flags,o.mass,o.bounds});
+  level.sourceIndices.push_back(source);level.componentMeshes.push_back(e.mesh);level.entityToPiece[source]=level.entityToGroup[source]=id;
+  activation.parts.push_back({e.flags,e.state,e.parent,e.state,255,true,true});supported.push_back(1);ordered.push_back(0);drive.orders.emplace_back();
+  // Retire only this source collider/draw instance. Existing moving groups,
+  // commands and contact state survive registration; the source stays intact.
+  physics.obstacleAlive[obstacle]=0;sceneBodies[obstacle]=id;
+  auto& fixed=level.staticScene;fixed.erase(std::remove_if(fixed.begin(),fixed.end(),[&](const auto& item){return item.second.second==source;}),fixed.end());return id;
+ }
+ int magnetCandidate(){
+  int chosen=carrier.nearestMagnetPart(),distance=262144,source=INT32_MAX,obstacle=-1;
+  if(chosen>=0){carrier.magnetDistance(physics.position(chosen),distance);source=level.sourceIndices[chosen];const auto& p=level.components.pieces[chosen];if(level.components.stacks[p.group].size()>1&&level.data.entities[source].parent>=0)source=level.data.entities[source].parent;}
+  for(size_t id=0;id<physics.world.obstacles.size();id++)if(resourceObstacle(int(id))){const auto& o=physics.world.obstacles[id];int candidate=0;const int identity=physics.world.sourceObstacles[id][1];
+   if(carrier.magnetDistance({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},candidate)&&(candidate<distance||(candidate==distance&&identity<source))){distance=candidate;source=identity;obstacle=int(id);}}
+  return obstacle>=0?registerResource(obstacle):chosen;
+ }
  void refresh(){
-  for(size_t id=0;id<activation.parts.size();id++){auto& part=activation.parts[id];part.runtimeGroup=level.components.pieces[id].group;part.carrierSource=carrier.held==int(id)&&carrier.attached?playerCarrier.source:-1;part.independent=level.components.stacks[part.runtimeGroup].size()==1&&part.carrierSource<0;}
+  for(size_t id=0;id<activation.parts.size();id++){auto& part=activation.parts[id];part.state=level.components.pieces[id].state;part.runtimeGroup=level.components.pieces[id].group;part.carrierSource=carrier.held==int(id)&&carrier.attached?playerCarrier.source:-1;part.independent=level.components.stacks[part.runtimeGroup].size()==1&&part.carrierSource<0;}
   auto previous=activation.assemblies;activation.assemblies.clear();
   for(size_t group=0;group<level.components.stacks.size();group++){
    const auto& members=level.components.stacks[group];if(members.empty())continue;
@@ -228,7 +253,7 @@ struct LevelSimulation {
    // Attached tank members are represented by their runtime assembly, never
    // independent targets. Captured components have a carrier parent instead.
    const bool carried=carrier.held==root&&carrier.attached;
-   const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,0,carried?11:-1);
+   const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);
    out.push_back({1,int(group),physics.position(root),point,radius,enabled});
   }
   for(size_t id=0;id<physics.world.obstacles.size();id++){
@@ -404,6 +429,32 @@ void levelCraneTests(LoadedLevel& level){
  }
  level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();std::cout<<checks<<" source carrier/component lifecycle checks passed\n";
 }
+void levelResourceTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);sim.physicalInput();auto& c=level.components;auto& physics=sim.physics;auto& crane=sim.carrier;const int initial=int(c.pieces.size());
+ check(initial==72&&std::count_if(sim.sceneBodies.begin(),sim.sceneBodies.end(),[](int id){return id>=0;})==0,"Unrequested resources retain accepted source scene instances and static contacts");
+ int rocks=0,sheep=0;for(size_t i=0;i<physics.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))){const auto& e=level.data.entities[physics.world.sourceObstacles[i][1]];if(e.subtype==0)rocks++;else sheep++;}check(rocks==14&&sheep==15,"Original fourteen boulders and fifteen sheep have eligible resource adapters");
+ for(int type:{0,4}){
+  int obstacle=-1;for(size_t i=0;i<physics.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[physics.world.sourceObstacles[i][1]].subtype==type){obstacle=int(i);break;}check(obstacle>=0,"Original requested resource subtype is present");const int source=physics.world.sourceObstacles[obstacle][1];const auto record=level.data.entities[source];const auto oldCount=c.pieces.size();
+  physics.protectedObstacles.resize(physics.world.obstacles.size(),false);physics.protectedObstacles[obstacle]=true;check(sim.registerResource(obstacle)<0&&c.pieces.size()==oldCount,"Protected scenery cannot enter the carrier lifecycle");physics.protectedObstacles[obstacle]=false;
+  crane.x=record.source[0]/65536.0;crane.z=record.source[2]/65536.0;crane.y=record.source[1]/65536.0+10;check(sim.carrierMagnet(0)&&c.pieces.size()==oldCount,"Resource arming waits for the normal source clock");sim.step();
+  const int id=sim.sceneBodies[obstacle];if(id<0)std::cerr<<"Resource selection diagnostic: type="<<type<<" source="<<source<<" held="<<crane.held<<" status="<<crane.status<<'\n';check(id>=initial&&crane.held==id,"Source candidate query registers and seeks the actual whole resource");
+  check(c.pieces[id].entityType==9&&c.pieces[id].kind==-1&&physics.world.parts[id].mass==physics.world.obstacles[obstacle].mass,"Resource keeps original type/mass without becoming a tank part");
+  check(!physics.obstacleAlive[obstacle]&&std::none_of(level.staticScene.begin(),level.staticScene.end(),[&](const auto& item){return item.second.second==source;}),"Dynamic registration retires exactly the original static collider and draw instance");
+  check(level.sourceIndices[id]==source&&level.entityToPiece[source]==id&&level.data.entities[source].source==record.source,"Runtime resource retains immutable original source identity and position");
+  check(!c.stack(id,0,true)&&!sim.drive.select(id),"Carried resource cannot assemble into or activate a tank");
+  for(int tick=0;tick<160&&!crane.attached;tick++)sim.step();if(!crane.attached)std::cerr<<"Resource capture diagnostic: type="<<type<<" source="<<source<<" y="<<physics.position(id).y<<" crane="<<crane.y<<" contacts="<<physics.contacts<<" physics="<<physics.status<<" status="<<crane.status<<'\n';check(crane.attached,"Original resource captures through shared resolved magnet contact");
+  check(crane.rigMass==crane.art.mass+physics.world.parts[id].mass&&sim.activation.parts[id].carrierSource==sim.playerCarrier.source,"Whole resource adds original mass and carrier parent metadata");
+  const auto before=physics.position(id);check(crane.tryPhysicalPose({crane.x+.25,crane.y,crane.z},crane.yaw),"Captured resource uses collision-checked shared parent translation");check(std::abs(physics.position(id).x-before.x-.25)<1.0/65536,"Whole resource follows the shared carrying transform");
+  sim.carrierMagnet(0);sim.step();check(crane.held<0&&!crane.magnetArmed&&physics.moving(id),"Whole-resource drop restores independent physics");for(int tick=0;tick<400&&physics.moving(id);tick++)sim.step();check(!physics.moving(id)&&level.data.entities[source].source==record.source,"Dropped resource settles against actual source terrain without changing its source record");
+  sim.render();check(level.poses[source].sprite>=0&&level.entityToGroup[source]==id,"Dropped resource stays in shared rendering and dynamic targeting");
+  // Return to the real current body position for repick, not its saved pose.
+  const auto dropped=physics.position(id);crane.x=dropped.x;crane.z=dropped.z;crane.y=dropped.y+10;sim.carrierMagnet(0);sim.step();check(crane.held==id&&c.pieces.size()==oldCount+1,"Subsequent pickup reuses one resource identity without duplicating contacts");sim.carrierMagnet(0);sim.step();
+ }
+ for(size_t obstacle=0;obstacle<physics.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))){const auto original=physics.box(physics.world.obstacles[obstacle]);const int count=int(c.pieces.size());const auto oldVelocity=physics.states.back().velocity;const bool oldMoving=physics.states.back().moving;const int previous=int(physics.states.size())-1;const int id=sim.registerResource(int(obstacle));const auto current=physics.box(id);check(physics.states[previous].moving==oldMoving&&(physics.states[previous].velocity-oldVelocity).length()==0,"Runtime body registration preserves unrelated contact motion");
+  check(id==count&&current.center.x==original.center.x&&current.center.y==original.center.y&&current.center.z==original.center.z&&current.half.x==original.half.x&&current.half.y==original.half.y&&current.half.z==original.half.z,"Every registered resource preserves prepared initial collision geometry");check(sim.registerResource(int(obstacle))==id&&c.pieces.size()==size_t(count+1),"Repeated registration is idempotent");}
+ check(c.pieces.size()==size_t(initial+rocks+sheep)&&physics.states.size()==c.pieces.size()&&sim.drive.orders.size()==c.pieces.size(),"Shared body/contact/order storage covers all original grabbable resources");
+ std::cout<<checks<<" original resource registration and crane lifecycle checks passed\n";
+}
 void levelLoadingTests(const LoadedLevel& l){
  int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};
  check(l.def.index==0&&l.data.dimension==127&&l.data.sceneryCount==491,"Stone Age source identity");
@@ -529,7 +580,7 @@ void levelMovementTests(LoadedLevel& level){
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
   auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
   auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};
