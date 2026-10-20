@@ -51,6 +51,10 @@ try {
   Copy-Item -LiteralPath 'world-assets/training1-gameplay-sidebar.bin' -Destination 'bin/world-assets/training1-gameplay-sidebar.bin'
  }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
+ if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerup-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-powerup-art.bin')){
+  node .\prepare-scene-powerups.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original scene powerup preparation failed'}
+ }
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
  & .\bin\tanktics-stoneage-contact-review.exe --level-loading-test | Out-Host

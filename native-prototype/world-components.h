@@ -3,6 +3,7 @@
 struct PartPose {int sprite,x,y;};
 struct TankPiece {
  PartHealth health;
+ uint64_t animationBirth=0;
  int era=0,state=0,entityType=0;uint8_t assemblyLockTicks=0;
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
  bool active=true,airborne=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;
@@ -11,6 +12,7 @@ struct Components {
  std::function<bool(int,int)> allowStack;
  // Post-mutation topology notification. added==-1 denotes removal/dissolution.
  std::function<void(int,int)> groupChanged;
+ std::function<bool(int,SceneryInstance&)> renderPose;
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
  HealthTotals health(int group)const{HealthTotals total;for(int id:stacks.at(group))if(pieces[id].active)total.include(pieces[id].health);return total;}
@@ -50,7 +52,7 @@ struct Components {
    stacks[upper.group].clear();if(contact){upper.x=base.x;upper.z=base.z;upper.offsetX=base.offsetX;upper.offsetZ=base.offsetZ;}upper.y=top.y+(top.maxY-upper.minY)/65536.0;upper.localYaw=0;upper.turn=base.turn;upper.pitch=base.pitch;upper.roll=base.roll;upper.spinYaw=(base.yaw+base.spinYaw-upper.yaw)&4095;upper.stackOffsetY=top.stackOffsetY+(top.maxY-upper.minY)/65536.0;upper.group=int(i);lower.push_back(selected);if(groupChanged)groupChanged(int(i),selected);return true;
   }return false;
  }
- SceneryInstance pose(int id)const{const auto& p=pieces.at(id);if(meshes&&(p.pitch||p.roll||p.spinYaw||p.localYaw)){const auto f=dynamicPartPose.at(id);const double x=p.x+p.offsetX,z=p.z+p.offsetZ;return {f.x+int(std::lround((x-z)*24+(dimension-1)*24+48)),f.y+int(std::lround((x+z)*12+234-p.y*(6*7.9289566e-05*65536))),f.sprite};}const auto f=p.frames.at(p.turn);const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}
+ SceneryInstance pose(int id)const{SceneryInstance custom;if(renderPose&&renderPose(id,custom))return custom;const auto& p=pieces.at(id);if(meshes&&(p.pitch||p.roll||p.spinYaw||p.localYaw)){const auto f=dynamicPartPose.at(id);const double x=p.x+p.offsetX,z=p.z+p.offsetZ;return {f.x+int(std::lround((x-z)*24+(dimension-1)*24+48)),f.y+int(std::lround((x+z)*12+234-p.y*(6*7.9289566e-05*65536))),f.sprite};}const auto f=p.frames.at(p.turn);const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}
  std::vector<SceneryInstance> instances(const std::vector<std::pair<double,SceneryInstance>>& extra={})const{
   std::vector<std::pair<double,SceneryInstance>> order;for(size_t i=0;i<artwork.instances.size();i++)if(staticVisible[i])order.push_back({staticDepths[i],artwork.instances[i]});
   for(size_t i=0;i<pieces.size();i++){const auto& p=pieces[i];if(p.active)order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,pose(int(i))});}
