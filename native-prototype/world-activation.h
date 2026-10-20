@@ -17,6 +17,7 @@ struct PartActivation {
  // Bit16 is the constructor's era-mismatch marker; no era-table guess is used.
  int state=0,stateKnownMask=255;bool independent=true,serializedApplied=true;
  int runtimeGroup=-1,carrierSource=-1; // Original parent above remains immutable provenance.
+ int factorySource=-1;
 };
 struct AssemblyActivation {
  int source=-1,group=-1,owner=-1,control=-1,tracks=-1,radar=-1,power=0,load=0,radarSpeed=0;
