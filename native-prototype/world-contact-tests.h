@@ -14,6 +14,13 @@ void healthDamageTests(){
  for(int mode=0;mode<6;mode++){auto bad=bytes;if(mode==0)bad.pop_back();if(mode==1)bad[4]=2;if(mode==2)bad[8]=0;if(mode==3)std::fill_n(bad.begin()+12,4,0);if(mode==4)std::fill_n(bad.begin()+16,4,255);if(mode==5)bad[20]=7;bool rejected=false;try{decodeHealth(bad);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed health packages are rejected");}
  std::cout<<checks<<" shared original health and damage checks passed\n";
 }
+void motionModeTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};ContactMotionMode mode;
+ check(!mode.freeKnown(),"Missing original18e is unknown rather than inferred from visibility");mode.request(0,true);check(mode.freeKnown()&&mode.isFree(),"484fa0 enables free motion on an ordinary body");mode.request(0,false);check(mode.freeKnown()&&!mode.isFree(),"484fa0 explicitly clears ordinary free motion");
+ mode.bits=0xa5a4;mode.known=0x22;mode.request(0,true);check(mode.bits==0xa5a5&&mode.known==0x23,"Free motion preserves unrelated state and known bits");mode.request(0x80000,false);check(mode.isFree(),"Persistent-free flag80000 suppresses a clear request");mode.request(0x100000,true);check(!mode.isFree(),"Flag100000 blocks activation through the helper's clear branch");mode.request(0x180000,true);check(!mode.isFree(),"Both suppression flags preserve the prior inactive mode");mode.request(0,true);mode.request(0x180000,true);check(mode.isFree(),"Both suppression flags also preserve an existing active mode");
+ mode={};mode.request(0x80000,false);check(!mode.freeKnown(),"A suppressed clear cannot fabricate an unknown prior bit");mode.request(0x180000,true);check(!mode.freeKnown(),"A suppressed enable-and-clear leaves unknown state unresolved");mode.request(0x100000,true);check(mode.freeKnown()&&!mode.isFree(),"An actual blocked-activation clear establishes the inactive bit");
+ std::cout<<checks<<" shared original motion-mode checks passed\n";
+}
 void componentAttractionTests(ContactPhysics& p,Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto world=p.world;const auto pieces=c.pieces;const auto policy=c.allowStack;const bool enabled=p.componentAttraction;
  auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();c.pieces=pieces;p.world=world;p.reset();p.componentAttraction=true;c.allowStack={};p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;};
@@ -272,7 +279,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();motionModeTests();
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

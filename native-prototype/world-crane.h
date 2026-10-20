@@ -248,6 +248,7 @@ struct Crane {
   }
   // Physical carriers own a captured load's response. Pointer-only Training
   // has no simulated flying root and keeps its accepted contact adapter.
+  if(seeking>=0)physics->requestRootMotion(c.pieces[seeking].group,true);
   auto parent=[this](){return attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
   if(magnetControl)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
   if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
