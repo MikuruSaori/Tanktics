@@ -14,7 +14,7 @@ struct BirdMagnet {
   if(!enabled)return;if(!crane.visible&&crane.held<0){known=false;return;}
   const double dx=known?crane.x-previousX:0,dz=known?crane.z-previousZ:0,speed=std::hypot(dx,dz);previousX=crane.x;previousZ=crane.z;known=true;
   // 41e450: thirteen looping poses, dwell1, with one/two/three advances per tick.
-  frame=(frame+rate(speed))%13;const bool on=crane.held>=0;if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;
+  frame=(frame+rate(speed))%13;const bool on=crane.magnetEnabled();if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;
   if(speed>1.0/65536){const int target=int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;const int error=partAngularSigned(target-yaw);roll=partAngularSigned(approach(roll,-error/2));yaw=approach(yaw,target);}
   else roll=partAngularSigned(approach(roll,0));
   // 49b780 banks the bird, not its parent carrier/load. Pointer displacement is
@@ -22,7 +22,7 @@ struct BirdMagnet {
   pitch=partAngularSigned(approach(pitch,int(std::min(speed,1.0)*64*4096/360)));
  }
  double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
- void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.held>=0?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.held>=0?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
+ void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
   for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}return out;

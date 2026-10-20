@@ -272,7 +272,7 @@ struct ContactPhysics {
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int part:c.stacks[other])if(!protectedParts[part]&&contactOverlap(b,box(part)))return false;
   return true;
  }
- void step(int held=-1,int seeking=-1,ContactVector seekVelocity={}){
+ void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={}){
   // Original protected children are parented to a stationary wrapper and do
   // not run independent terrain alignment or free-body integration.
   for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()&&protectedParts[c.stacks[group].front()]){states[group]={};driven[group]=false;}
@@ -321,6 +321,9 @@ struct ContactPhysics {
    // Contact response may separate a part across a neighboring thin collider.
    // Keep the last swept pose for seeking instead of accepting that jump.
    if(isSeeking&&collided){if(!seekEscape)translate(int(group),old-position(id));break;}
+   // Capture sees a resolved, swept seeking pose, never a jump through an
+   // intervening obstacle. Existing callers supply no capture participant.
+   if(isSeeking&&capture&&capture(id))break;
    }
   }
  }

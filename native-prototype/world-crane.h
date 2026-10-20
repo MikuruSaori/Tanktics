@@ -97,6 +97,7 @@ struct Crane {
  int rigMass=0;std::array<int,6> rigBounds{};
  int yaw=0;bool loadFrame=false;PartRotation loadLocalRotation{};double loadLocalY=0;
  bool pendingClick=false;double clickX=0,clickY=0;
+ bool magnetControl=false,magnetArmed=false,pendingMagnet=false;
  std::function<bool(int)> eligible;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
@@ -158,8 +159,42 @@ struct Crane {
   return (ContactVector{x,y,z}-origin).length()>0;
  }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&id!=held&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=magnetArmed=pendingMagnet=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
+ bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
+ ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}
+ ContactVector magnetSeekPoint()const{
+  int radius=0;for(int bound:art.bounds)radius=std::max(radius,std::abs(bound));
+  // Composed matrix begins at13a. Offsets13e/14e/15e in477e00
+  // select columnY, so the nominal upright magnet attracts downward.
+  const auto rotation=partRotation(0,(yaw+1024)&4095,0);return {x-partAngularMul(radius,rotation[0][1])/65536.0,y-partAngularMul(radius,rotation[1][1])/65536.0,z-partAngularMul(radius,rotation[2][1])/65536.0};
+ }
+ int nearestMagnetPart()const{
+  if(!physics)return -1;int found=-1,best=262144;
+  for(const auto& group:c.stacks){if(group.empty())continue;const int root=group.front(),top=group.back();if(!c.pieces[root].active||!allowed(top)||physics->protectedParts[top]||physics->protectedParts[root])continue;const auto pos=physics->position(root);if(pos.y>=y)continue;
+   const double dx=ContactPhysics::quant(x-pos.x)*65536,dz=ContactPhysics::quant(z-pos.z)*65536;int xx=0,zz=0;
+   if(!CarrierInputFilter::integer(float(float(dx)*float(dx))*float(1.0/65536),xx)||!CarrierInputFilter::integer(float(float(dz)*float(dz))*float(1.0/65536),zz))continue;
+   const int64_t distance=int64_t(xx)+zz;if(distance<best){best=int(distance);found=root;}
+  }return found;
+ }
+ void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
+ void prepareMagnet(){
+  if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
+  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
+   if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
+  }
+  if(!magnetArmed)return;
+  if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
+  if(held<0){const int id=nearestMagnetPart();if(id>=0)grab(id,true);}
+  if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
+ }
+ bool captureMagnet(int id){
+  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
+  if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
+  captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};status="Magnet contact captured component";return true;
+ }
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
   for(size_t i=0;i<c.pieces.size();i++){const auto& p=c.pieces[i];if(!p.active||int(i)==exclude||int(i)==held||(p.airborne&&!physics))continue;auto pose=c.pose(int(i));const auto& sprite=c.artwork.sprites.at(pose.sprite);int sx=int(std::floor(px))-pose.x,sy=int(std::floor(py))-pose.y;if(sx<0||sy<0||sx>=sprite.width||sy>=sprite.height)continue;size_t q=size_t(sy)*sprite.width+sx;if(sprite.coverage.empty()?!sprite.pixels[q]:!sprite.coverage[q])continue;double d=(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128;if(d>=depth){depth=d;found=int(i);}}
@@ -172,25 +207,26 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
- void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;restoreRig();visible=false;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
- void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
+ void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=magnetArmed=pendingMagnet=false;if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
- bool grab(int id){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+ bool grab(int id,bool keepCarrier=false){sync();if(held>=0||(!physics&&falling>=0)){status="Wait for the released part to land";return false;}if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active){status="Point at a tank part";return false;}
+  if(keepCarrier&&(!physics||!art.mass))return false;
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;x=p.x+p.offsetX;z=p.z+p.offsetZ;if(physics){physics->forget(id);attachmentPoint=physics->position(id)+ContactVector{0,3.2,0};falling=-1;}y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(){sync();if(held<0||!target.valid)return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  // The source input produces a request; entity mutation happens on the shared
  // clock. Covered-pixel coordinates remain a temporary targeting adapter:
  // original type5 packets carry no part identity and toggle magnet state.
  bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
- void step(){consumeClick();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ void step(bool magnetPrepared=false){consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
@@ -199,14 +235,14 @@ struct Crane {
    seek={half(difference.x),half(difference.y),half(difference.z)};
    // Retain the convergence envelope, but resolve the final alignment through
    // contacts too. A part above the magnet's lower plane cannot be captured.
-   if(difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
+   if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
   }
-  physics->step(held,seeking,seek);
-  if(seeking>=0){const auto difference=attachmentPoint-physics->position(seeking);
+  if(magnetControl)physics->step(held,seeking,seek,[this](int id){return captureMagnet(id);});else physics->step(held,seeking,seek);
+  if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
    // unported; proximity alone must not attach an obstructed or underside part.
-   if(difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
+   if(!magnetControl&&difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
    else status="Magnet seeking - contact may obstruct pickup";
   }
   if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;

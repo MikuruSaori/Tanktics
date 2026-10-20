@@ -190,6 +190,7 @@ struct LevelSimulation {
  bool destination(double x,double z){refresh();if(!drive.destination(x,z))return false;ordered.at(drive.selected)=1;return true;}
  bool carrierCommand(int owner,int32_t horizontal,int32_t vertical){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.motion.queueViewVector(horizontal,vertical);}
  bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
+ bool carrierMagnet(int owner){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.queueMagnet();}
  bool pointer(float x,float y,const Camera& camera){
   if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
@@ -205,13 +206,13 @@ struct LevelSimulation {
    else{carrierInput=saved;relativeActive=false;carrier.motion.pending=false;carrier.status="Unsupported original carrier input arithmetic";}
    relativePending=false;
   }
-  carrier.consumeClick();refresh();drive.step();
+  carrier.consumeClick();carrier.prepareMagnet();refresh();drive.step();
   // Source command execution belongs to the same clock as independent parts,
   // before their contact pass. Until device calibration is recovered, ordinary
   // mouse input still uses pointer(); no synthetic flight packet is generated.
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
-  carrier.step();refresh();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();}
+  carrier.step(true);refresh();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();}
  void render(){bird.update(level.scene);level.syncComponents(bird.instances(),playerCarrier.source);}
 };
 void levelCraneTests(LoadedLevel& level){
@@ -227,6 +228,18 @@ void levelCraneTests(LoadedLevel& level){
   sim.render();check(crane.visible&&level.components.stacks==stacks,"Source root renders through the shared rig without changing source assemblies");
   Camera camera;crane.motion.queue(8,0);check(!sim.cranePointer(10,20,camera)&&crane.motion.pending,"HUD input cannot consume a source flight packet");
   check(sim.cranePointer(W/2,H/2,camera)&&!crane.motion.pending&&!crane.motion.commanded&&crane.motion.velocity.length()==0,"Legacy pointer handoff clears stale flight commands and contact response");
+ }
+ level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;auto& physics=sim.physics;const int engine=level.entityToPiece[8];const auto source=level.data.entities[8].source;
+  const auto pixel=cranePixel(level.components,engine);crane.pointer(pixel[0],pixel[1]);const auto initial=ContactVector{crane.x,crane.y,crane.z};
+  check(!sim.carrierMagnet(1)&&!crane.pendingMagnet,"Enemy owner cannot arm the local source magnet");
+  check(sim.carrierMagnet(0)&&crane.pendingMagnet&&crane.held<0,"Original source magnet request carries no selected part identity");sim.step();
+  check(crane.held==engine&&!crane.attached&&crane.x==initial.x&&crane.z==initial.z,"Source entity phase selects the nearby loose engine without carrier teleportation");
+  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached&&sim.activation.parts[engine].carrierSource==82,"Actual source engine captures by shared magnet contact on the normal clock");
+  check(!sim.carrierMagnet(1)&&crane.attached,"Foreign input cannot release the source load");
+  check(sim.carrierMagnet(0)&&crane.attached,"Source switch-off is queued while carrying");sim.step();check(crane.held<0&&!crane.magnetArmed&&physics.moving(engine),"Physical source release restores independent component simulation");
+  for(int tick=0;tick<400&&physics.moving(engine);tick++)sim.step();check(!physics.moving(engine)&&level.data.entities[8].source==source,"Contact-released source engine settles without changing source placement metadata");
  }
  level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();
  {
@@ -262,6 +275,13 @@ void levelCraneTests(LoadedLevel& level){
   dropOnto(engine,tracks);dropOnto(radar,engine);sim.refresh();check(sim.activation.playerOrders(tracks,0)&&sim.drive.select(tracks),"New source-built tank registers radar ownership and movement readiness");
   const int yaw=(c.pieces[tracks].yaw+c.pieces[tracks].turn*256+c.pieces[tracks].spinYaw)&4095;for(int id:c.stacks[tracks])check(((c.pieces[id].yaw+c.pieces[id].turn*256+c.pieces[id].spinYaw)&4095)==yaw,"Assembly resets relative yaw while preserving each source yaw field");
   const auto origin=physics.position(tracks);bool ordered=false;double gx=0,gz=0;for(const auto delta:{std::array<double,2>{3,0},{-3,0},{0,3},{0,-3}})if(sim.destination(origin.x+delta[0],origin.z+delta[1])){ordered=true;gx=origin.x+delta[0];gz=origin.z+delta[1];break;}check(ordered,"Newly assembled source tank finds an ordinary local land order");for(int i=0;i<600;i++){sim.step();if(std::hypot(physics.position(tracks).x-gx,physics.position(tracks).z-gz)<.2)break;}check(std::hypot(physics.position(tracks).x-gx,physics.position(tracks).z-gz)<.3,"Newly assembled source tank actually drives with shared TankDrive");Camera camera;level.focus(camera,level.sourceIndices[engine]);const auto focused=c.focus(engine);check(focused[0]>=camera.x&&focused[0]<camera.x+W&&focused[1]>=camera.y&&focused[1]<camera.y+H,"Source member focus follows its current assembly after pickup/attachment/movement");
+  level.syncComponents();const auto radarPixel=cranePixel(c,radar);crane.pointer(radarPixel[0],radarPixel[1]);
+  check(sim.destination(gx,gz)&&sim.carrierMagnet(0),"Moving-ready source tank receives an original magnet dismantle request");sim.step();
+  check(crane.held==radar&&c.pieces[radar].group!=tracks&&!sim.activation.playerOrders(tracks,0)&&sim.drive.selected<0&&sim.drive.orders[tracks].route.empty(),"Magnet detaches only the top radar and invalidates stale tank orders in the same phase");
+  check(!physics.driven[tracks]&&physics.driveVelocity[tracks].length()==0,"Dismantled source tank loses propulsion while retaining independent slope/contact response");
+  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached,"Dismantled source radar reaches contact capture");check(sim.carrierMagnet(0),"Original switch-off drops radar over the remaining assembly");sim.step();
+  for(int tick=0;tick<400&&c.pieces[radar].group!=tracks;tick++)sim.step();sim.refresh();check(c.pieces[radar].group==tracks&&sim.activation.playerOrders(tracks,0)&&sim.drive.select(tracks),"Contact drop reassembles source tank and restores local ownership/readiness");
+  check(sim.destination(origin.x,origin.z),"Reassembled tank accepts a fresh destination after magnet dismantling");for(int tick=0;tick<600;tick++){sim.step();if(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.2)break;}check(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.3,"Magnet-modified source tank moves through the shared driver again");
  }
  level.components.pieces=pieces;level.components.stacks=stacks;level.syncComponents();std::cout<<checks<<" source carrier/component lifecycle checks passed\n";
 }

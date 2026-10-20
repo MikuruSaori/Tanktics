@@ -1,4 +1,29 @@
 #pragma once
+void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.eligible={};crane.tutorial=false;crane.x=crane.z=20.5;crane.y=7;crane.visible=true;};
+ auto add=[&](int id,double x,double z,double y){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=y;part.airborne=true;c.stacks[id]={id};};
+ reset();check(crane.queueMagnet()&&!crane.magnetArmed&&crane.pendingMagnet,"Original magnet request waits for entity phase");check(crane.queueMagnet(),"Repeated request occupies the same pending flag");crane.step();check(crane.magnetArmed&&crane.held<0&&crane.magnetEnabled(),"Empty magnet arms once and remains active without a pixel target");
+ auto visual=bird;Scenery scene;visual.install(scene);visual.step();check(visual.magnetOn&&visual.magnetFrame==0,"Existing magnet transform starts when armed empty");visual.step();check(visual.magnetFrame==1,"Armed empty magnet advances the existing transform sequence");
+ crane.queueMagnet();crane.prepareMagnet();check(!crane.magnetArmed&&crane.held<0,"Empty magnet can be switched off");
+ for(int yaw:{0,512,1024,2048}){crane.yaw=yaw;const auto seek=crane.magnetSeekPoint();check(seek.x==crane.x&&seek.z==crane.z&&seek.y==crane.y-50176/65536.0,"Original composed columnY points below the magnet at every carrier heading");}
+ reset();add(1,21,20.5,3);add(2,19.5,20.5,3);add(3,20.5,20.5,7);add(4,22.5,20.5,3);check(crane.nearestMagnetPart()==1,"Candidate selection ranks horizontal distance and rejects equal-height parts");p.protectedParts[1]=true;check(crane.nearestMagnetPart()==2,"Protected nearer component cannot steal selection");crane.eligible=[](int id){return id!=2;};check(crane.nearestMagnetPart()<0,"Ownership/eligibility restrictions and strict two-unit radius are preserved");p.protectedParts[1]=false;crane.eligible={};add(1,21.5,20.5,3);check(crane.nearestMagnetPart()==1,"Equal-distance candidates preserve source registry order");
+ for(int id=0;id<7;id++){
+  reset();add(id,20.5,20.5,3);const int sourceYaw=c.pieces[id].yaw;const auto root=ContactVector{crane.x,crane.y,crane.z};crane.queueMagnet();crane.prepareMagnet();
+  check(crane.held==id&&!crane.attached&&(ContactVector{crane.x,crane.y,crane.z}-root).length()==0,"Magnet selects original component without moving the carrier to it");
+  for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();if(!crane.attached){const auto pos=p.position(id);throw std::runtime_error("Magnet capture failed for component "+std::to_string(id)+" at "+std::to_string(pos.x)+","+std::to_string(pos.y)+","+std::to_string(pos.z));}check(crane.attached&&crane.loadFrame,"Every component captures by actual magnet contact through shared seeking");
+  check(crane.rigMass==crane.art.mass+p.world.parts[id].mass&&c.pieces[id].yaw==sourceYaw&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact capture preserves source yaw and initializes one parent/combined mass");
+  check(crane.tryPhysicalPose({crane.x+.25,crane.y,crane.z},crane.yaw)&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact-captured load uses the same swept physical carry path");
+  const auto position=p.position(id),velocity=crane.motion.velocity;crane.queueMagnet();crane.prepareMagnet();
+  check(!crane.attached&&crane.held<0&&!crane.magnetArmed&&crane.rigMass==crane.art.mass&&std::abs(p.position(id).y-position.y+.25)<1.0/65536,"Switch-off releases attached load at original offset without a pointer target");
+  check((p.states[c.pieces[id].group].velocity-velocity).length()==0,"Magnet release inherits resolved parent velocity");
+ }
+ reset();add(1,20.5,20.5,3);add(2,30,30,3);p.launch(2,{.125,.25,.375});const auto unrelated=p.states[2].velocity;crane.queueMagnet();crane.prepareMagnet();crane.step();const auto before=p.position(1);crane.queueMagnet();const auto other=p.states[2].velocity;crane.prepareMagnet();check(crane.held<0&&!crane.magnetArmed&&(p.position(1)-before).length()==0&&p.states[1].velocity.length()==0,"Switch-off cancels seeking without the attached release offset or position reset");check((p.states[2].velocity-other).length()==0&&unrelated.length()>0,"Seeking cancellation does not reset unrelated physics");
+ reset();add(1,20.5,20.5,3);crane.queueMagnet();crane.prepareMagnet();crane.eligible=[](int){return false;};crane.prepareMagnet();check(crane.held<0&&crane.magnetArmed,"Invalidated candidate is cleared while magnet remains armed");
+ reset();add(1,20.5,20.5,3);ContactObstacle ceiling{};ceiling.kind=3;ceiling.gate=-1;ceiling.mass=65536;ceiling.flags=4;ceiling.position={int(20.5*65536),5*65536,int(20.5*65536)};ceiling.bounds={-3*65536,3*65536,-8192,8192,-3*65536,3*65536};p.world.obstacles={ceiling};crane.queueMagnet();for(int tick=0;tick<30;tick++)crane.step();check(!crane.attached&&p.contacts>0&&p.position(1).y<5,"An intervening solid blocks contact capture rather than being skipped");p.world.obstacles.clear();for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();check(crane.attached,"Seeking resumes and contact-captures after the obstruction clears");
+ reset();crane.queueMagnet();crane.reset();check(!crane.magnetControl&&!crane.magnetArmed&&!crane.pendingMagnet,"Reset/menu re-entry clears magnet mode and pending requests");
+ crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();crane.eligible=eligible;std::cout<<checks<<" shared armed-magnet contact/lifecycle checks passed\n";
+}
 void carrierInputTests(Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
  const auto tables=loadCarrierInput();check(tables.ready&&tables.angles[0]==0&&tables.angles[127]==1023&&tables.angles[128]==1023,"Original input tables decode with distinct sine/cosine and inverse-angle layouts");
@@ -175,7 +200,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){
