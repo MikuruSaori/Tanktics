@@ -170,23 +170,28 @@ struct Crane {
   // select columnY, so the nominal upright magnet attracts downward.
   const auto rotation=partRotation(0,(yaw+1024)&4095,0);return {x-partAngularMul(radius,rotation[0][1])/65536.0,y-partAngularMul(radius,rotation[1][1])/65536.0,z-partAngularMul(radius,rotation[2][1])/65536.0};
  }
+ std::function<int()> findMagnetCandidate;
+ bool magnetDistance(ContactVector position,int& distance)const{
+  if(position.y>=y)return false;const double dx=ContactPhysics::quant(x-position.x)*65536,dz=ContactPhysics::quant(z-position.z)*65536;int xx=0,zz=0;
+  if(!CarrierInputFilter::integer(float(float(dx)*float(dx))*float(1.0/65536),xx)||!CarrierInputFilter::integer(float(float(dz)*float(dz))*float(1.0/65536),zz))return false;
+  const int64_t squared=int64_t(xx)+zz;if(squared>=262144)return false;distance=int(squared);return true;
+ }
  int nearestMagnetPart()const{
   if(!physics)return -1;int found=-1,best=262144;
   for(const auto& group:c.stacks){if(group.empty())continue;const int root=group.front(),top=group.back();if(!c.pieces[root].active||!allowed(top)||physics->protectedParts[top]||physics->protectedParts[root])continue;const auto pos=physics->position(root);if(pos.y>=y)continue;
-   const double dx=ContactPhysics::quant(x-pos.x)*65536,dz=ContactPhysics::quant(z-pos.z)*65536;int xx=0,zz=0;
-   if(!CarrierInputFilter::integer(float(float(dx)*float(dx))*float(1.0/65536),xx)||!CarrierInputFilter::integer(float(float(dz)*float(dz))*float(1.0/65536),zz))continue;
-   const int64_t distance=int64_t(xx)+zz;if(distance<best){best=int(distance);found=root;}
+   int distance=0;if(magnetDistance(pos,distance)&&distance<best){best=distance;found=root;}
   }return found;
  }
  void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
  void prepareMagnet(){
+  c.stepComponentState();
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
   if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
   }
   if(!magnetArmed)return;
   if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
-  if(held<0){const int id=nearestMagnetPart();if(id>=0)grab(id,true);}
+  if(held<0){const int id=findMagnetCandidate?findMagnetCandidate():nearestMagnetPart();if(id>=0)grab(id,true);}
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
  }
  bool captureMagnet(int id){
@@ -217,7 +222,9 @@ struct Crane {
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
+  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
+  if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
+  held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
  bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}

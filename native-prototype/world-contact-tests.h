@@ -1,6 +1,13 @@
 #pragma once
 void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;
+ {
+  const auto saved=c.pieces;auto& part=c.pieces[1];part.state=0x39;part.assemblyLockTicks=12;
+  for(int tick=0;tick<11;tick++)c.stepComponentState();check((part.state&1)&&part.assemblyLockTicks==1,"Original dismantle lock lasts eleven complete entity ticks");c.stepComponentState();check(part.state==0x38&&!part.assemblyLockTicks,"Twelfth tick clears only the assembly-lock bit");
+  part.state|=1;part.assemblyLockTicks=255;for(int tick=0;tick<20;tick++)c.stepComponentState();check(part.assemblyLockTicks==255&&(part.state&1),"255 lock timer remains permanent");
+  part.assemblyLockTicks=0;c.stepComponentState();check(part.state&1,"Zero countdown is not an instruction to unlock serialized state");part.assemblyLockTicks=4;part.active=false;c.stepComponentState();check(part.assemblyLockTicks==4,"Removed component does not advance entity state");
+  part.active=true;part.entityType=9;c.stepComponentState();check(part.assemblyLockTicks==4,"Resource private state is not interpreted as component lock state");c.pieces=saved;
+ }
  auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.eligible={};crane.tutorial=false;crane.x=crane.z=20.5;crane.y=7;crane.visible=true;};
  auto add=[&](int id,double x,double z,double y){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=y;part.airborne=true;c.stacks[id]={id};};
  reset();check(crane.queueMagnet()&&!crane.magnetArmed&&crane.pendingMagnet,"Original magnet request waits for entity phase");check(crane.queueMagnet(),"Repeated request occupies the same pending flag");crane.step();check(crane.magnetArmed&&crane.held<0&&crane.magnetEnabled(),"Empty magnet arms once and remains active without a pixel target");

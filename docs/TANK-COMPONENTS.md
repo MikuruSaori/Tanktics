@@ -60,3 +60,9 @@ G is a temporary reset-and-assemble demonstration, using the same tested stack o
 ## Crane grabbing working slice
 
 The `feature/crane-grabbing` branch now adds original-mesh claw rendering and mouse pickup/carry/drop for these seven parts, including top-only dismantling and drop assembly. The earlier inspection-only limitations above describe the accepted v0.3.8 milestone. See [crane controls, evidence and current limits](CRANE-GRABBING.md). Full original crane motion/physics and articulated animation remain unported.
+
+## Runtime components and resource bodies (2026-10-19)
+
+Shared storage now records original entity type separately from tank component kind. Original type0 components retain kind0..3; supported type9 boulders/sheep have no tank kind and cannot be stacked on either side of an assembly. Resource registration extends existing mesh/contact/order storage without resetting other actors; source grouping and the original72 component bindings are not rewritten. Resources are registered only at actual magnet selection, preserving accepted initial scene placements. The normal source query covers14 boulders and15 sheep; unrelated crate/powerup/resource classes remain unsupported.
+
+Recovered4429d0 ticks component lock bit1's countdown:1..254 decrement, zero after decrement clears only the lock, and0/255 do not expire.477980 clears a selected free component's lock/countdown, but detaching a tank top starts12 ticks and sets seeking state8. Generic resource state is excluded from this component-private interpretation. Existing Training pointer controls remain unchanged. The600-step era-mismatch path is now identified as conditional destruction/blinking, not a harmless lock timer; it remains deferred until constructor ownership and complete removal behavior are supported. Grounded self-attraction and other state-bit effects are also still incomplete.

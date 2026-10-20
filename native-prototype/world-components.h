@@ -2,7 +2,7 @@
 // Shared component storage; Training cache decoding remains a separate adapter.
 struct PartPose {int sprite,x,y;};
 struct TankPiece {
- int era=0,state=0;
+ int era=0,state=0,entityType=0;uint8_t assemblyLockTicks=0;
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
  bool active=true,airborne=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;
 };
@@ -11,18 +11,25 @@ struct Components {
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
  PartMeshes* meshes=nullptr;std::vector<int> dynamicSlots,meshBindings;std::vector<std::array<int,3>> cachedAngles;std::vector<PartPose> dynamicPartPose;
+ void stepComponentState(){for(auto& p:pieces)if(p.active&&p.entityType==0&&(p.state&1)&&p.assemblyLockTicks&&p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}
+ int appendBody(TankPiece body,int mesh,Scenery& scene){
+  if(!meshes||mesh<0||mesh>=int(meshes->parts.size())||meshes->parts[mesh].model!=body.model)throw std::runtime_error("Invalid runtime body mesh");
+  const int id=int(pieces.size()),slot=int(scene.sprites.size());body.group=id;
+  artwork.sprites.resize(scene.sprites.size());ScenerySprite empty{1,1,{0},{0}};scene.sprites.push_back(empty);artwork.sprites.push_back(empty);
+  pieces.push_back(std::move(body));stacks.push_back({id});meshBindings.push_back(mesh);dynamicSlots.push_back(slot);cachedAngles.push_back({-1,-1,-1});dynamicPartPose.push_back({slot,0,0});return id;
+ }
  void installMeshes(PartMeshes& source,Scenery& targetScene,std::vector<int> bindings={}){if(bindings.empty()){for(size_t i=0;i<pieces.size();i++)bindings.push_back(int(i));}if(bindings.size()!=pieces.size()||artwork.sprites.size()>targetScene.sprites.size())throw std::runtime_error("Invalid component mesh installation");for(size_t i=0;i<bindings.size();i++)if(bindings[i]<0||size_t(bindings[i])>=source.parts.size()||source.parts[bindings[i]].model!=pieces[i].model)throw std::runtime_error("Invalid component mesh binding");meshes=&source;meshBindings=std::move(bindings);dynamicSlots.resize(pieces.size());cachedAngles.assign(pieces.size(),{-1,-1,-1});dynamicPartPose.resize(pieces.size());artwork.sprites.resize(targetScene.sprites.size());for(size_t i=0;i<pieces.size();i++){dynamicSlots[i]=int(targetScene.sprites.size());ScenerySprite empty{1,1,{0},{0}};targetScene.sprites.push_back(empty);artwork.sprites.push_back(empty);dynamicPartPose[i]={dynamicSlots[i],0,0};}}
  void updateMeshImages(Scenery& targetScene){if(!meshes)return;for(size_t i=0;i<pieces.size();i++){const auto& p=pieces[i];if(!p.active||(!p.pitch&&!p.roll&&!p.spinYaw&&!p.localYaw))continue;const std::array<int,3> angles{p.pitch,(p.yaw+p.turn*256+p.spinYaw+p.localYaw)&4095,p.roll};if(cachedAngles[i]==angles)continue;const auto im=rasterPartMesh(*meshes,meshBindings.at(i),angles[0],angles[1],angles[2]);const int slot=dynamicSlots[i];artwork.sprites.at(slot)=im.sprite;targetScene.sprites.at(slot)=im.sprite;dynamicPartPose[i]={slot,im.x,im.y};cachedAngles[i]=angles;}}
- void reset(){staticVisible.assign(staticDepths.size(),1);stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];p.active=true;p.airborne=false;p.offsetX=p.offsetZ=0;p.pitch=p.roll=p.spinYaw=p.localYaw=0;p.stackOffsetY=0;p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
+ void reset(){staticVisible.assign(staticDepths.size(),1);stacks.assign(pieces.size(),{});for(size_t i=0;i<pieces.size();i++){auto& p=pieces[i];if(p.entityType==0&&p.assemblyLockTicks&&p.assemblyLockTicks!=255)p.state&=~1;p.assemblyLockTicks=0;p.active=true;p.airborne=false;p.offsetX=p.offsetZ=0;p.pitch=p.roll=p.spinYaw=p.localYaw=0;p.stackOffsetY=0;p.x=p.sourceX/65536;p.z=p.sourceZ/65536;p.y=p.sourceY/65536.0;p.turn=0;p.group=int(i);stacks[i].push_back(int(i));}}
  void remove(int id){auto& p=pieces.at(id);auto& g=stacks.at(p.group);g.erase(std::remove(g.begin(),g.end(),id),g.end());p.active=false;}
  void unstack(int selected){if(!pieces.at(selected).active||pieces.at(selected).airborne)return;const auto group=stacks.at(pieces.at(selected).group);stacks.at(pieces.at(selected).group).clear();for(int id:group){auto& p=pieces[id];p.group=id;p.stackOffsetY=0;stacks[id]={id};p.y=(ground.at(p.x*dimension+p.z)-p.collisionMinY)/65536.0;}}
  bool detachTop(int selected){auto& p=pieces.at(selected);auto& group=stacks.at(p.group);if(!p.active||group.empty()||group.back()!=selected)return false;group.pop_back();stacks.at(selected)={selected};p.group=selected;p.stackOffsetY=0;return true;}
  bool move(int selected,int dx,int dz){if(!pieces.at(selected).active||pieces.at(selected).airborne)return false;auto& group=stacks.at(pieces.at(selected).group);if(group.empty())return false;auto& base=pieces.at(group.front());const int x=base.x+dx,z=base.z+dz;if(x<0||z<0||x>=dimension-1||z>=dimension-1)return false;const double newY=(ground.at(x*dimension+z)-base.collisionMinY)/65536.0,delta=newY-base.y;for(int id:group){auto& p=pieces[id];p.x=x;p.z=z;p.y+=delta;}return true;}
  void turn(int selected,int step){if(!pieces.at(selected).active||pieces.at(selected).airborne)return;for(int id:stacks.at(pieces.at(selected).group)){auto& p=pieces[id];p.turn=(p.turn+step+16)%16;}}
  bool demo(){reset();for(int id:{1,5,2}){const auto base=pieces[0],part=pieces[id];if(!move(id,base.x-part.x,base.z-part.z)||!stack(id))return false;}return true;}
- bool stack(int selected,int targetGroup=-1,bool contact=false){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne)return false;if(stacks.at(upper.group).size()!=1)return false;
+ bool stack(int selected,int targetGroup=-1,bool contact=false){auto& upper=pieces.at(selected);if(!upper.active||upper.airborne||upper.entityType!=0)return false;if(stacks.at(upper.group).size()!=1)return false;
   for(size_t i=0;i<stacks.size();i++){auto& lower=stacks[i];if((targetGroup>=0&&int(i)!=targetGroup)||lower.empty()||int(i)==upper.group||lower.size()>=10)continue;const auto& base=pieces[lower.front()];const auto& top=pieces[lower.back()];if(!contact&&(base.x!=upper.x||base.z!=upper.z))continue;
-   if((upper.state&1)||(top.state&1)||(allowStack&&!allowStack(selected,int(i))))continue;
+   if(base.entityType!=0||top.entityType!=0||(upper.state&1)||(top.state&1)||(allowStack&&!allowStack(selected,int(i))))continue;
    if(upper.era!=5&&std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].era!=5&&pieces[id].era!=upper.era;}))continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
    if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
