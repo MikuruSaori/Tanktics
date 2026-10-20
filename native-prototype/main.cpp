@@ -138,7 +138,7 @@ int levelIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_W
   check(enterScene(menu,audio,home,window,renderer,true),"Campaign-launched source simulation runs and exits");
   check(menu.screen==0&&menu.requestedLevel<0&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Source exit restores clean main menu input and consumes request");
   check(menu.progress==progress&&menu.fxVolume==37&&menu.musicVolume==43&&menu.tough,"Source visits preserve progression/settings without awarding completion");
-  check(SDL_GetWindowID(window)==id&&audio.ready()&&!SDL_CursorVisible(),"Source visits retain frontend window/audio/custom cursor");
+  check(SDL_GetWindowID(window)==id&&audio.ready()&&!SDL_CursorVisible()&&!SDL_GetWindowRelativeMouseMode(window),"Source visits retain frontend window/audio/custom cursor and restore absolute menu input");
   check(SDL_UpdateTexture(probe,nullptr,"\0\0\0\0",4)&&SDL_RenderTexture(renderer,probe,nullptr,nullptr)&&SDL_RenderPresent(renderer),"Frontend texture survives source exit/re-entry");
  }
  check(!enterScene(menu,audio,home,window,renderer)&&menu.requestedLevel<0&&audio.ready(),"Empty scene request cannot reopen a stale source/Training level");

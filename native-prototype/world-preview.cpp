@@ -8,6 +8,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <iomanip>
 #include <stdexcept>
 #include <string>
