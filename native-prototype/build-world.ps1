@@ -21,6 +21,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Training preparation failed'}
  node .\prepare-crane.cjs
  if($LASTEXITCODE -ne 0){throw 'Crane preparation failed'}
+ node .\prepare-health.cjs
+ if($LASTEXITCODE -ne 0){throw 'Health preparation failed'}
  node .\prepare-gameplay-sidebar.cjs
  if($LASTEXITCODE -ne 0){throw 'Gameplay sidebar preparation failed'}
  node .\prepare-training-font.cjs
@@ -40,6 +42,7 @@ try {
  node .\prepare-world-audio.cjs
  if($LASTEXITCODE -ne 0){throw 'World audio preparation failed'}
  New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null
+ Copy-Item -LiteralPath .\world-assets\shared-health.bin -Destination .\bin\world-assets\shared-health.bin
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-world.exe'
  if($LASTEXITCODE -ne 0){throw 'World compilation failed'}
  Copy-Item -LiteralPath .\world-assets\training1.bin -Destination .\bin\world-assets\training1.bin

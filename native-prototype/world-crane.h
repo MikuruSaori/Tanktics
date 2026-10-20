@@ -140,6 +140,7 @@ struct Crane {
   motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;motion.velocity.y=0;
   const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
+  for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
   if(!hit.hit)return tryPhysicalPose(destination,heading);
   motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
   if(recovering){
@@ -151,6 +152,7 @@ struct Crane {
   }
   const auto delta=destination-origin;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
   if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading,recovering))return false;
+  if(hit.group>=0&&c.stacks[hit.group].size()>1){physics->carrierTankImpulse(hit.group,rigMass,motion.velocity,{x,y,z});return (ContactVector{x,y,z}-origin).length()>0;}
   const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
   if((motion.velocity-other).dot(hit.normal)<0){
    if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
@@ -245,7 +247,11 @@ struct Crane {
    // contacts too. A part above the magnet's lower plane cannot be captured.
    if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
   }
-  if(magnetControl)physics->step(held,seeking,seek,[this](int id){return captureMagnet(id);});else physics->step(held,seeking,seek);
+  // Physical carriers own a captured load's response. Pointer-only Training
+  // has no simulated flying root and keeps its accepted contact adapter.
+  if(seeking>=0)physics->requestRootMotion(c.pieces[seeking].group,true);
+  auto parent=[this](){return attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
+  if(magnetControl)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
   if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain

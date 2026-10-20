@@ -58,9 +58,20 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
  out.distance+=1.0/65536;return out;
 }
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;bool attracted=false;};
+// A carried child still supplies contact geometry/type, but 496130 walks its
+// parent chain before reading response mass, composed position and velocity.
+struct ContactParentBody {int group=-1,mass=0;ContactVector position;ContactVector* velocity=nullptr;bool* contacted=nullptr;};
+// Only recovered motion bits become known. Source snapshots do not serialize
+// entity18e, so an unexplained resting/visual pose cannot initialize this bit.
+struct ContactMotionMode {
+ uint16_t bits=0,known=0;
+ void request(uint32_t flags,bool free){if(free&&!(flags&0x100000)){bits|=1;known|=1;}else if(!(flags&0x80000)){bits&=uint16_t(~1);known|=1;}}
+ bool isFree()const{return (bits&1)!=0;}
+ bool freeKnown()const{return (known&1)!=0;}
+};
 // Continuous translational SAT against the portable oriented boxes. Open
 // intervals preserve existing non-penetrating edge contact and tangential travel.
-struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;};
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;};
 struct ContactSweepWindow {
  double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
  bool slab(double distance,double speed,double extent,ContactVector axis){
@@ -86,14 +97,52 @@ struct ContactPhysics {
  // source assemblies as anchored collision participants. Training advances all.
  std::function<bool(int)> integrateGroup;
  bool componentAttraction=false;
+ // Promotion runs before integration takes references into body storage.
+ // Typed outcomes may queue singleton retirement, never resize that storage.
+ std::function<bool(const ContactObstacle&)> activateObstacle;
+ std::function<bool(int,int)> contactOutcome;
+ bool resourceDynamics=false;std::vector<int> removals;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
+ std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
+ ContactMotionMode motion(int id)const{return leafMotion.at(id);}
+ ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
+ ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
+ void requestRootMotion(int group,bool free){if(motionRootFlags&&!c.stacks[group].empty())rootMotion(group).request(motionRootFlags(group),free);}
+ void updateRootMotion(int group){
+  if(!motionRootFlags||c.stacks[group].empty())return;auto& mode=rootMotion(group);const int id=c.stacks[group].front();const auto pos=position(id);const double distance=pos.y+world.parts[id].bounds[2]/65536.0-world.height(pos.x,pos.z)/65536.0,vy=states[group].velocity.y;
+  // 49dad0's two thresholds are8192 fixed units. A near-rest sample
+  // converges to grounded from either branch; other unknown modes stay unknown.
+  if(!mode.freeKnown()){if(std::abs(vy)<.125&&std::abs(distance)<.125)mode.request(motionRootFlags(group),false);return;}
+  if(!mode.isFree()){if(vy>.125||distance>.125)mode.request(motionRootFlags(group),true);}
+  else if(std::abs(vy)<.125&&std::abs(distance)<.125)mode.request(motionRootFlags(group),false);
+ }
+ void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.pieces.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
+ bool parented(int group)const{return group>=0&&group==parentBody.group&&parentBody.mass>0&&parentBody.velocity;}
+ int responseMass(int group)const{return parented(group)?parentBody.mass:mass(group);}
+ ContactVector responsePosition(int group)const{return parented(group)?parentBody.position:position(c.stacks[group].front());}
+ ContactVector responseVelocity(int group)const{return parented(group)?*parentBody.velocity:states[group].velocity;}
+ bool activateContact(const ContactSweep& hit){return hit.hit&&hit.obstacle&&activateObstacle&&activateObstacle(*hit.obstacle);}
+ bool retireSingleton(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||c.stacks[c.pieces[id].group].size()!=1)return false;protectedParts[id]=1;removals.push_back(id);return true;}
+ bool retireDamagedMember(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id])return false;protectedParts[id]=1;removals.push_back(id);return true;}
+ void flushRemovals(){
+  if(removals.empty())return;std::vector<int> groups;
+  for(int id:removals){const int group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);}
+  for(int group:groups){auto& members=c.stacks[group];states[group]={};driven[group]=0;driveVelocity[group]={};if(members.empty())continue;
+   // 48a350 retains a wrapper while any adjacent tracks/engine or
+   // engine/weapon pair remains;48a410 releases the others independently.
+   bool valid=false;for(size_t i=1;i<members.size();i++){const int a=c.pieces[members[i-1]].kind,b=c.pieces[members[i]].kind;valid|=(a==0&&b==1)||(a==1&&b==2);}
+   const double baseOffset=c.pieces[members.front()].stackOffsetY;
+   if(valid){for(int id:members){c.pieces[id].stackOffsetY-=baseOffset;c.pieces[id].airborne=true;}states[group].moving=true;requestRootMotion(group,true);}
+   else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=id;part.stackOffsetY=0;part.airborne=true;c.stacks[id]={id};states[id]={};states[id].moving=true;driven[id]=0;driveVelocity[id]={};requestRootMotion(id,true);}}
+  }removals.clear();lifecycleRevision++;
+ }
  bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
  WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::vector<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
- void reset(){protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";}
+ void reset(){removals.clear();protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";initializeMotion();}
  void appendBody(ContactPart body){
   if(world.parts.size()+1!=c.pieces.size()||states.size()!=world.parts.size())throw std::runtime_error("Invalid runtime contact registration order");
-  world.parts.push_back(body);states.emplace_back();protectedParts.push_back(0);driven.push_back(0);driveVelocity.emplace_back();angularVisible.push_back(1);
+  world.parts.push_back(body);states.emplace_back();protectedParts.push_back(0);driven.push_back(0);driveVelocity.emplace_back();angularVisible.push_back(1);leafMotion.emplace_back();wrapperMotion.emplace_back();updateRootMotion(int(c.pieces.size()-1));
  }
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
@@ -138,7 +187,7 @@ struct ContactPhysics {
  ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=mass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
@@ -187,16 +236,21 @@ struct ContactPhysics {
  }
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
  bool owned(int group)const{return c.stacks[group].size()>1&&std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return c.pieces[id].kind==3;});}
- void launch(int id,ContactVector velocity={}){int group=c.pieces.at(id).group;states[group].velocity=velocity;states[group].moving=true;states[group].grounded=false;states[group].treeSliding=false;for(int member:c.stacks[group])c.pieces[member].airborne=true;}
+ void launch(int id,ContactVector velocity={}){int group=c.pieces.at(id).group;states[group].velocity=velocity;states[group].moving=true;states[group].grounded=false;states[group].treeSliding=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}
  void forget(int id){states.at(id)={};}
  bool moving(int id)const{return c.pieces.at(id).active&&states.at(c.pieces.at(id).group).moving;}
  int submergedCount()const{int n=0;for(size_t i=0;i<states.size();i++)if(!c.stacks[i].empty()&&states[i].submerged)n++;return n;}
  void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;}
  void impactSound(int group,double speed,double threshold){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const auto p=position(c.stacks[group].front());worldSound(sound,4,26,p.x,p.y,p.z,80);}
  ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?0x1999:material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};if(snap&&v.length()<6553/65536.0)v={};return v;}
- void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?states[b].velocity:ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
- void impulse(int a,int b,ContactVector normal,int targetMass){impulseBody(mass(a),states[a].velocity,b,normal,targetMass);}
- void repel(int group,ContactVector toward){auto& v=states[group].velocity;v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
+ void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(parented(b))targetMass=parentBody.mass;else if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?responseVelocity(b):ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(parented(b)){*parentBody.velocity=other+normal*(result[1]/65536.0-other.dot(normal));if(parentBody.contacted)*parentBody.contacted=true;}else if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;requestRootMotion(b,true);for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
+ ContactVector bodyResponseNormal(int a,int b,ContactVector normal)const{if(b>=0&&(c.pieces[c.stacks[a].front()].entityType==9||c.pieces[c.stacks[b].front()].entityType==9)){const auto delta=responsePosition(a)-responsePosition(b);if(delta.length()>1.0/65536)return delta.unit();}return normal;}
+ void impulse(int a,int b,ContactVector normal,int targetMass){if(parented(b)&&c.stacks[a].size()>1){carrierTankImpulse(a,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}if(parented(a)&&b>=0&&c.stacks[b].size()>1){carrierTankImpulse(b,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}auto& velocity=parented(a)?*parentBody.velocity:states[a].velocity;impulseBody(responseMass(a),velocity,b,bodyResponseNormal(a,b,normal),targetMass);if(!parented(a))requestRootMotion(a,true);if(parented(a)&&parentBody.contacted)*parentBody.contacted=true;}
+ void repelVelocity(ContactVector& v,ContactVector toward){v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
+ void repel(int group,ContactVector toward){repelVelocity(states[group].velocity,toward);}
+ // 49d100 aligns the tank/carrier normal horizontally, then restores every
+ // tank velocity word. Only the carrier retains impulse and496920 repulsion.
+ void carrierTankImpulse(int tank,int carrierMass,ContactVector& velocity,ContactVector carrierPosition){const auto away=carrierPosition-responsePosition(tank);auto normal=away;normal.y=0;if(normal.length()>1.0/65536){normal=normal.unit();const auto other=responseVelocity(tank);const auto result=contactImpulse(responseMass(tank),int(std::trunc(other.dot(normal)*65536)),carrierMass,int(std::trunc(velocity.dot(normal)*65536)),53083);velocity=velocity+normal*(result[1]/65536.0-velocity.dot(normal));}repelVelocity(velocity,away);requestRootMotion(tank,true);}
  bool attach(int upper,int lowerGroup,ContactVector movement={}){
   auto& p=c.pieces[upper];if(c.stacks[p.group].size()!=1||c.stacks[lowerGroup].empty())return false;
   const int top=c.stacks[lowerGroup].back();auto a=box(upper),b=box(top);
@@ -211,7 +265,7 @@ struct ContactPhysics {
    if(fraction<=1){auto entry=a;entry.center=a.center-movement*(1-fraction);entry.center.y=targetTop+a.half.y-1.0/65536;enteredFromAbove=contactOverlap(entry,b);}
   }
   if(a.center.y<=b.center.y&&!enteredFromAbove)return false;
-  int oldGroup=p.group;bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity={};states[lowerGroup].moving=false;for(int id:c.stacks[lowerGroup])c.pieces[id].airborne=false;auto point=position(upper);worldSound(sound,4,27,point.x,point.y,point.z);status="Compatible contact assembled tank";}return ok;
+  int oldGroup=p.group;bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity={};states[lowerGroup].moving=false;for(int id:c.stacks[lowerGroup]){c.pieces[id].airborne=false;if(motionRootFlags)leafMotion[id].request(world.parts[id].flags,false);}if(c.stacks[lowerGroup].size()==2){wrapperMotion[lowerGroup]={};requestRootMotion(lowerGroup,true);}updateRootMotion(lowerGroup);auto point=position(upper);worldSound(sound,4,27,point.x,point.y,point.z);status="Compatible contact assembled tank";}return ok;
  }
  bool treeContact(int group,ContactVector delta={},ContactVector* normal=nullptr,const ContactObstacle** hit=nullptr)const{for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;for(int id:c.stacks[group]){auto b=box(id,delta);double radius=owned(group)?1.0:std::sqrt(b.half.dot(b.half))+0.5;double dx=b.center.x-o.position[0]/65536.0,dz=b.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&b.center.y-b.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1){if(normal)*normal=ContactVector{dx,0,dz}.unit();if(hit)*hit=&o;return true;}}}return false;}
  bool solidFree(int group,ContactVector delta={})const{
@@ -265,7 +319,7 @@ struct ContactPhysics {
  }
  ContactVector groundNormal(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return {0,1,0};return (ContactVector{0,d.dot(d),0}-d*d.y).unit();}
  void ground(int group){
-  int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;
+  int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;updateRootMotion(group);
   if(bottom>h+0.25){state.grounded=false;return;}
   if(bottom>h&&!state.grounded)return;
   if(!state.grounded&&state.velocity.y<0&&bottom<h&&c.stacks[group].size()==1){const int material=world.material(p.x,p.z);const std::array<int,5> samples{{24,23,22,26,25}};if(material>=0&&material<5)worldSound(sound,4,samples[material],p.x,p.y,p.z,std::min(128,int(std::abs(state.velocity.y)*128)));}
@@ -275,7 +329,7 @@ struct ContactPhysics {
   if(state.grounded)state.velocity=state.velocity-normal*rebound;
   if(state.grounded){auto crease=creaseAxis(p.x,p.z);if(crease.length()){crease=(crease-normal*crease.dot(normal)).unit();const double speed=state.velocity.dot(crease);if(std::abs(speed)<.25)state.velocity=state.velocity-crease*((1-restitution)*speed);}}
   if(state.velocity.length()<6553/65536.0&&!freeDownhill(group)){state.velocity={};state.moving=false;state.grounded=true;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
-  status="Terrain contact";
+  updateRootMotion(group);status="Terrain contact";
  }
  void align(int group){
   if(!alignmentAtan||c.stacks[group].empty())return;const int root=c.stacks[group].front();auto& base=c.pieces[root];auto pos=position(root);
@@ -300,31 +354,52 @@ struct ContactPhysics {
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int part:c.stacks[other])if(!protectedParts[part]&&contactOverlap(b,box(part)))return false;
   return true;
  }
- void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={}){
+ void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={},ContactParentBody parent={}){
+  // The alias is valid only for this phase. Restore it even if a callback
+  // throws; no pointer into a carrier may survive the physics call.
+  struct ParentScope{ContactParentBody& target;ContactParentBody saved;~ParentScope(){target=saved;}} parentScope{parentBody,parentBody};parentBody=parent;
+  if(activateObstacle){
+   // Query the next real segment before taking state/part references. Retry
+   // only when its first static hit becomes a body; intervening solids win.
+   for(size_t group=0;group<states.size();group++){
+    if(c.stacks[group].empty()||!integrates(int(group)))continue;const int id=c.stacks[group].front();if(protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&id!=seeking)||(!states[group].moving&&id!=seeking&&!driven[group]))continue;
+    auto velocity=id==seeking?seekVelocity:driven[group]&&states[group].grounded?driveVelocity[group]:states[group].velocity;
+    if(id!=seeking&&!(driven[group]&&states[group].grounded)){const auto pos=position(id);if(states[group].grounded)velocity=velocity+downhill(pos.x,pos.z)*.125;velocity=forces(velocity,states[group].submerged,!states[group].grounded,states[group].grounded?world.material(pos.x,pos.z):-1,!(states[group].grounded&&world.slope(pos.x,pos.z)));}
+    for(size_t tries=0;tries<world.obstacles.size();tries++){const auto hit=worldSweep(box(id),velocity,int(group),true);if(!activateContact(hit))break;}
+   }
+  }
   // Original protected children are parented to a stationary wrapper and do
   // not run independent terrain alignment or free-body integration.
   for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()&&protectedParts[c.stacks[group].front()]){states[group]={};driven[group]=false;}
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){align(int(group));continue;}// Magnet seeking and component attraction use substeps; other integration stays unchanged.
-   const bool isAttracted=state.attracted&&!isSeeking;state.attracted=false;
-   if(isAttracted){state.velocity=forces(state.velocity,state.submerged);angular(int(group),state.velocity);}
-   const int steps=isSeeking||isAttracted?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
-   for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!isAttracted&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}const auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity*(isAttracted?1.0/steps:1.0);
-   if(isAttracted){
-    // Attraction assigns velocity, never permission to cross a collider. Reuse
+  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
+   const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType==9))&&!isSeeking;state.attracted=false;
+   if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+downhill(pos.x,pos.z)*.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));if(!state.grounded)angular(int(group),state.velocity);}
+   const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
+   for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!sweptBody&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+downhill(old.x,old.z)*0.125;state.velocity=forces(state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}const auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity*(sweptBody?1.0/steps:1.0);
+   if(sweptBody){
+    // Controlled approach and resource motion cannot cross a collider. Reuse
     // continuous world queries, including thin solids between sample poses.
     const auto hit=worldSweep(box(id),movement,int(group),true);
-    if(hit.hit){
+    if(hit.hit&&!(c.pieces[id].entityType==9&&hit.obstacle&&hit.obstacle->kind==4)){
+     if(hit.piece>=0&&!parented(int(group))&&!parented(hit.group)&&contactOutcome&&contactOutcome(id,hit.piece)){contacts++;break;}
      const bool heldContact=held>=0&&hit.group==c.pieces[held].group;
      if(!hit.initial&&hit.group>=0&&!heldContact){const int top=c.stacks[hit.group].back();const auto entry=contactSweep(box(id),movement,box(top));
       if(entry.hit&&!entry.initial&&std::abs(entry.fraction-hit.fraction)<1e-9){translate(int(group),movement*hit.fraction);if(attach(id,hit.group,position(id)-old))break;translate(int(group),old-position(id));}
      }
      const double skin=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5?0:3.0/65536/std::max(movement.length(),1.0/65536);translate(int(group),movement*std::max(0.0,hit.fraction-skin));contacts++;
-     if(state.velocity.dot(hit.normal)<0){const int target=heldContact?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?mass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
-     ground(int(group));water(int(group));status="Component attraction contact";break;
+     if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
+     if(c.pieces[id].entityType==9&&!hit.initial){
+      // The old first-hit adapter discarded tangential response each tick,
+      // turning offset boulder contacts into permanent box-top supports.
+      // Spend remaining time only on a checked, non-inward response segment.
+      const auto slideVelocity=state.velocity-hit.normal*std::min(0.0,state.velocity.dot(hit.normal));const auto slide=slideVelocity*((steps-substep-hit.fraction)/steps);
+      const auto next=worldSweep(box(id),slide,int(group),true);const double f=next.hit?std::max(0.0,next.fraction-3.0/65536/std::max(slide.length(),1.0/65536)):1;translate(int(group),slide*f);
+     }
+     ground(int(group));water(int(group));status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
-   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a),box(b))){contacts++;if(!isSeeking&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-states[other].velocity).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,mass(int(other)));repel(int(group),position(id)-position(c.stacks[other].front()));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
+   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)&&!parented(int(other))))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a),box(b))){contacts++;if(!parented(int(group))&&!parented(int(other))&&contactOutcome&&contactOutcome(a,b)){joined=collided=true;break;}if(!isSeeking&&!parented(int(other))&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(int(other))).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,responseMass(int(other)));if(!(parented(int(other))&&c.stacks[group].size()>1))repel(int(group),position(id)-responsePosition(int(other)));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)break;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int a:c.stacks[group])if(contactOverlap(box(a),box(o))){
@@ -371,6 +446,7 @@ struct ContactPhysics {
    if(isSeeking&&capture&&capture(id))break;
    }
   }
+  flushRemovals();
  }
  bool move(int selected,int dx,int dz){if(!c.pieces.at(selected).active||c.pieces[selected].airborne)return false;int group=c.pieces[selected].group;auto p=position(c.stacks[group].front());double newY=world.height(p.x+dx,p.z+dz)/65536.0-world.parts[c.stacks[group].front()].bounds[2]/65536.0;ContactVector delta{double(dx),newY-p.y,double(dz)};for(int sample=1;sample<=16;sample++){auto part=delta*(sample/16.0);for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(!protectedParts[b]&&contactOverlap(box(a,part),box(b))){status="Movement blocked by tank component";return false;}}for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,part),box(o))){status="Movement blocked by scene prop";return false;}}if(treeContact(group,part)){status="Movement blocked by grid scenery";return false;}}if(p.x+dx<0||p.z+dz<0||p.x+dx>=world.dimension-1||p.z+dz>=world.dimension-1)return false;translate(group,delta);align(group);water(group);return true;}
 };
