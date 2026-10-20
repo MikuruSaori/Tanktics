@@ -74,3 +74,6 @@ integration workflow; they are not inferred from this JavaScript runner.
 
 
 Factory binding dependency update (2026-10-20): the user confirms original sheep at the base accelerate production and the left resource/production meters and output order reflect the Part-o-Matic. Recovered419c60 scales unsigned stock over20 units;419640/4196b0 maps400-unit production progress horizontally. The new shared FactoryProduction backend and source-bound59-entry queue retain the authoritative stock/progress/order state. The source gameplay loop does not yet spend stock or advance that queue because actual output body/powerup registration is incomplete. Source HUD remains unbound; this is not permission to render an artificial production value or add guessed order controls. Clarify preview versus editable output order before connecting interaction handlers. See CRANE-GRABBING.md for evidence and lifecycle dependencies.
+
+
+User original-game clarification (2026-10-20): output order is a read-only preview for the small tower beside the Part-o-Matic. Entries progress top-to-bottom; bottom is the next dispense. The top-left meter is progress toward that output. This resolves the earlier preview-versus-editable question; do not add queue editing commands.

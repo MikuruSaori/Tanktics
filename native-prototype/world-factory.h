@@ -1,6 +1,12 @@
 #pragma once
 // Recovered factory queue/clock; output creation and sheep parenting are adapters.
 using FactoryOrder=std::array<uint8_t,4>;
+struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
+std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){
+ if(b.size()<16||std::memcmp(b.data(),"TNFO",4)||le32(b.data()+4)!=1||!le32(b.data()+8)||le32(b.data()+8)>128||le32(b.data()+12)!=le32(b.data()+8)||b.size()!=16+le32(b.data()+8)*64)throw std::runtime_error("Invalid factory output catalog");std::vector<FactoryOutput> out;
+ for(size_t p=16;p<b.size();p+=64){int v[16];for(int i=0;i<16;i++)v[i]=int32_t(le32(b.data()+p+i*4));if((v[0]!=0&&v[0]!=20)||(v[0]==0?(v[1]<0||v[1]>3||v[2]<0||v[2]>(v[1]==0?24:v[1]==1?13:v[1]==2?79:3)||v[3]<0||v[3]>5):(v[1]!=-1||v[2]<0||v[2]>11||v[3]!=-1))||v[4]<0||v[4]>=982||!(v[5]&4)||v[6]<=0||v[6]>100*65536||v[13]>v[14]||v[15]!=int(out.size()))throw std::runtime_error("Invalid factory output definition");for(int i=7;i<13;i++)if(std::abs(int64_t(v[i]))>8*65536)throw std::runtime_error("Invalid factory output bound");for(int i=7;i<13;i+=2)if(v[i]>v[i+1])throw std::runtime_error("Invalid factory output span");for(const auto& old:out)if(old.type==v[0]&&old.kind==v[1]&&old.variant==v[2])throw std::runtime_error("Duplicate factory output");out.push_back({v[0],v[1],v[2],v[3],v[4],{uint32_t(v[5]),v[6],{v[7],v[8],v[9],v[10],v[11],v[12]}},v[13],v[14],v[15],{}});}
+ return out;
+}
 struct FactorySetup {int source=-1,offset=0,owner=-1,era=-1;uint8_t flags=0;std::vector<FactoryOrder> orders;};
 std::vector<FactorySetup> decodeFactorySetup(const std::vector<uint8_t>& b,int level,int dimension){
  if(b.size()<20||b.size()>4096||std::memcmp(b.data(),"TNFP",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(level)||le32(b.data()+12)!=uint32_t(dimension)||le32(b.data()+16)>4)throw std::runtime_error("Invalid factory setup identity");
