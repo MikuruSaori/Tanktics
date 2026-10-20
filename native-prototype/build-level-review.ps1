@@ -44,6 +44,12 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Shared health preparation failed'}
   Copy-Item -LiteralPath 'world-assets/shared-health.bin' -Destination 'bin/world-assets/shared-health.bin'
  }
+ # Era0 sidebar art is shared source resource0:0, independent of Training data.
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-gameplay-sidebar.bin')){
+  node .\prepare-gameplay-sidebar.cjs
+  if($LASTEXITCODE -ne 0){throw 'Shared era0 sidebar preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/training1-gameplay-sidebar.bin' -Destination 'bin/world-assets/training1-gameplay-sidebar.bin'
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}

@@ -77,3 +77,16 @@ Factory binding dependency update (2026-10-20): the user confirms original sheep
 
 
 User original-game clarification (2026-10-20): output order is a read-only preview for the small tower beside the Part-o-Matic. Entries progress top-to-bottom; bottom is the next dispense. The top-left meter is progress toward that output. This resolves the earlier preview-versus-editable question; do not add queue editing commands.
+
+
+## Live source factory view (2026-10-20)
+
+The Stone Age source simulation now shares the era0 STON frame with Training and binds actual local factory stock/progress. The historical cache name is shared artwork only. SidebarReadouts keeps -1 for unknown values; source stock is explicitly converted from signed16 storage to unsigned16 display before scaling over20. The production marker uses4196b0's staged float/fixed conversions, including truncation; the original fill image is submitted beneath it. The current draw omits the original dirty/blinking refresh cadence. Default readouts preserve the existing Training artwork path. Selected/factory health and minimap state are still unbound; static artwork is not measured health.
+
+Recovered416920 ->46c1c0/46c1e0 reads ten descriptors from the live cursor without mutation and wraps only when the source repeat flag permits it.46c380 draws successive models at18-pixel steps. The user confirms the next item is at the bottom and the preview is read-only. FactoryProduction.preview preserves descriptor bytes, finite exhaustion and wrapping. FactorySidebar reuses the same source model catalog as live output and never registers bodies or alters stock. Its half-scale native orthographic model projection and widget clipping are explicit portable presentation approximations; original small-model matrices, sprite-special conversion, palette/shadows and temporal refresh are incomplete. No output editor or artificial queue was introduced.
+
+The source world uses the original aperture168,8 through632,472 and existing Camera bounds. Source focus and physical crane follow use that center,400,240; original-scale world rendering, terrain/picking coordinates and relative/body input remain shared. Frame composition masks world pixels outside the aperture. Live diagnostic overlays are omitted; existing automated captures retain them. Alt+WASD is unchanged; zoom remains deferred.
+
+Evidence: factory-preview-render.json (416920/4169d0/416a50); factory-preview-content.json (46c1c0,41b470/41b5e0,41ab90); factory-preview-layout.json ev_0cdf5501dda5b4359ba184efdc28aa0d5cba3742e0f166329d1de84cd68d3469 (46c1e0); factory-preview-slots.json ev_40e38b6a0f6507c1dc4965385ab12d4e91303d97c47d9aaf580bcd1a879f7636 (46c380); factory-preview-projection.json (46c760/46c8a0); factory-preview-setup.json ev_066a282010438f5496b880176f9898f25bcdb13a12fc602713a7c314b8530a07 (46c290/46c630).52c5e0 is uninitialized data; its zero-byte static read did not recover runtime values. Closed factory-sidebar-* preserves49 UI records separately from the worker gameplay snapshot. See PROGRESS.md for actual tests and remaining dependencies.
+
+Shared blitting now validates horizontal spans as well as rows, including the moved production marker. Focused pixel checks assert source marker offsets0/63/127 for progress0/200/399 and reject an out-of-bounds draw; complete current validation is recorded in PROGRESS.md.

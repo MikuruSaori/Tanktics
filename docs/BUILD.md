@@ -179,3 +179,6 @@ The existing native executable accepts --world-seeking-test for the focused shar
 
 
 Acceptance update (2026-10-19): the user confirmed in the original game that three boulders destroy all tank parts and approved merging implementation975f255. The earlier tentative top-only recollection and requests for that comparison are resolved. Prior native suites remain valid; no unchanged tests were rerun for this acceptance record.
+
+
+Source factory sidebar (2026-10-20): the existing Stone Age target now uses the original era0 sidebar cache, bin/world-assets/training1-gameplay-sidebar.bin. Its historical Training filename identifies shared resource0:0 artwork, not Training scene/collision data. build-level-review.ps1 prepares/copies it only when missing. Existing factory definitions/meshes and accepted world/contact caches are reused; this HUD integration requires no asset regeneration. The source loop uses the original sidebar aperture with live stock/progress and a read-only queue preview.

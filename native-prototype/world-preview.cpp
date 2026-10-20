@@ -107,6 +107,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
  for(int row=0;row<H;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);std::fill(target,target+W,0xff000000u);const int sy=y+row,lo=std::max(0,-x),hi=std::min(W,world.w-x);if(sy>=0&&sy<world.h&&hi>lo)std::memcpy(target+lo,world.rgb.data()+size_t(sy)*world.w+x+lo,size_t(hi-lo)*4);}
 }
 #include "world-factory.h"
+#include "world-factory-sidebar.h"
 #include "world-level.h"
 void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
 void tests(const World& world){
