@@ -116,6 +116,8 @@
     "native-prototype/test-world-training.cjs",
     "docs/CRANE-GRABBING.md",
     "native-prototype/prepare-crane.cjs",
+    "native-prototype/prepare-health.cjs",
+    "native-prototype/world-health.h",
     "native-prototype/world-crane.h",
     "native-prototype/world-bird.h",
     "native-prototype/test-world-crane.cjs",

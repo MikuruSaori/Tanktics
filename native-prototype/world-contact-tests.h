@@ -1,4 +1,19 @@
 #pragma once
+void healthDamageTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto data=loadHealth();
+ check(data.models[657].maximum==10&&data.models[942].maximum==10240,"Shared constructor data retains original low and high health values instead of a universal default");
+ check(data.models[575].kind==1&&data.models[593].kind==0,"Boulder and sheep retain distinct original damage classes");
+ for(int model:{0,8,60,575,593}){const auto h=initializeHealth(data,model);check(h.known&&h.value==1024&&h.maximum==1024&&h.armor==0,"Current source constructors initialize recovered model health");}
+ auto h=initializeHealth(data,575);DamagePacket packet{};packet[0]=100;check(applyHealthDamage(h,0,false,packet)==150&&h.value==874,"Original impact damage uses class-one factor1.5");h.value=150;applyHealthDamage(h,0,false,packet);check(h.value==0,"Zero health is not the original strictly negative destruction threshold");packet[0]=1;applyHealthDamage(h,0,false,packet);check(h.value==-1,"Fractional damage truncates before crossing the negative threshold");
+ h=initializeHealth(data,575);h.armor=32768;packet[0]=100;check(applyHealthDamage(h,0,false,packet)==100&&h.value==924,"Armor subtracts from the per-channel multiplier");h.armor=65536;packet={};packet[2]=100;check(applyHealthDamage(h,0,false,packet)==0&&h.value==924,"Armor clamps a negative multiplier to zero");
+ h=initializeHealth(data,575);packet={};packet[0]=100;check(applyHealthDamage(h,0x840000,false,packet)==0&&h.value==1024&&packet[0]==100,"Immunity precedes packet mutation");check(applyHealthDamage(h,0x800000,false,packet)==600&&packet[0]==400,"Damage vulnerability mutates the reused signed packet");auto next=initializeHealth(data,575);check(applyHealthDamage(next,0,false,packet)==600,"Subsequent recipients see the original shared-packet mutation");
+ h=initializeHealth(data,575);packet={};packet[0]=10;packet[1]=20;check(applyHealthDamage(h,0,true,packet)==0&&h.value==1024&&h.temporary==-30,"Component state-two damage diverts into its private counter");
+ packet={};packet[0]=-100;check(applyHealthDamage(h,0,false,packet)==0&&h.value==1024,"Negative damage cannot heal an ordinary body");h.kind=6;packet={};packet[0]=100;check(applyHealthDamage(h,0,false,packet)==0,"Special armor class ignores ordinary channels");packet[6]=100;check(applyHealthDamage(h,0,false,packet)==100,"Seventh channel retains its distinct original class response");
+ check(healthShort(65535)==-1&&healthShort(65536)==0&&healthShort(-32769)==32767,"Signed health and packet words wrap deterministically");
+ const auto file=std::string(SDL_GetBasePath())+"world-assets/shared-health.bin";std::ifstream f(file,std::ios::binary);const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});
+ for(int mode=0;mode<6;mode++){auto bad=bytes;if(mode==0)bad.pop_back();if(mode==1)bad[4]=2;if(mode==2)bad[8]=0;if(mode==3)std::fill_n(bad.begin()+12,4,0);if(mode==4)std::fill_n(bad.begin()+16,4,255);if(mode==5)bad[20]=7;bool rejected=false;try{decodeHealth(bad);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed health packages are rejected");}
+ std::cout<<checks<<" shared original health and damage checks passed\n";
+}
 void componentAttractionTests(ContactPhysics& p,Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto world=p.world;const auto pieces=c.pieces;const auto policy=c.allowStack;const bool enabled=p.componentAttraction;
  auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();c.pieces=pieces;p.world=world;p.reset();p.componentAttraction=true;c.allowStack={};p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;};
@@ -241,7 +256,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

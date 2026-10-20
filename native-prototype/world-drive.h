@@ -23,6 +23,7 @@ struct TankDrive {
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}
  DriveStats stats(int group)const{auto s=tankStats(c,data,group,crane.held);s.active=s.active&&(!eligible||eligible(group));return s;}
  void reset(){orders.assign(c.pieces.size(),{});selected=-1;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
+ void revalidate(){for(size_t group=0;group<orders.size();group++){const bool ready=stats(int(group)).active;if(!ready||(!orders[group].members.empty()&&orders[group].members!=c.stacks[group])){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!ready&&selected==int(group))selected=-1;}}}
  bool controls()const{return !crane.tutorial||crane.training.control;}
  bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}const bool changed=selected!=g;selected=g;if(changed&&response)response(g,0);status="Tank selected - left-click terrain to move";return true;}
  double maxSpeed(int group,double x,double z)const{

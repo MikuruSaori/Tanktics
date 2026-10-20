@@ -159,12 +159,14 @@ struct LevelSimulation {
  CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;
  std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false;
  std::vector<uint8_t> ordered,supported;std::vector<int> sceneBodies;
+ HealthData healthData=loadHealth();
  explicit LevelSimulation(LoadedLevel& l):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0){
   // The empty compatibility host never runs a Training VM or imports its scene.
   physics.alignmentAtan=&l.meshes.terrainAtan;physics.componentAttraction=true;carrier.physics=&physics;
   const auto found=std::find_if(activation.carriers.begin(),activation.carriers.end(),[](const auto& c){return c.initialized&&c.owner==0&&c.control==0&&c.era==0;});
   if(found==activation.carriers.end())throw std::runtime_error("Supported local carrier initialization unavailable");playerCarrier=*found;
   for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
+  for(auto& part:l.components.pieces)part.health=initializeHealth(healthData,part.model);
   carrier.eligible=[this](int id){return supported.at(id)&&pickupOwner(level.components.pieces[id].group);};
   sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return magnetCandidate();};
   physics.resourceDynamics=true;
@@ -191,7 +193,7 @@ struct LevelSimulation {
   const auto& o=physics.world.obstacles[obstacle];const int source=physics.world.sourceObstacles[obstacle][1];const auto& e=level.data.entities[source];const auto pose=level.poses[source];TankPiece p{};
   p.entityType=9;p.kind=-1;p.variant=e.subtype;p.state=e.state;p.sourceX=e.source[0];p.sourceY=e.source[1];p.sourceZ=e.source[2];p.x=int(std::floor(e.source[0]/65536.0));p.z=int(std::floor(e.source[2]/65536.0));p.offsetX=e.source[0]/65536.0-p.x;p.offsetZ=e.source[2]/65536.0-p.z;p.y=e.source[1]/65536.0;p.yaw=e.angles[1];p.pitch=e.angles[0];p.roll=e.angles[2];p.model=e.model;
   double lo=1e20,hi=-1e20;for(const auto& v:level.meshes.parts[e.mesh].vertices){lo=std::min(lo,v.y);hi=std::max(hi,v.y);}p.minY=int(std::lround(lo*65536));p.maxY=int(std::lround(hi*65536));p.collisionMinY=o.bounds[2];p.frames.assign(16,{pose.sprite,pose.x,pose.y});
-  const int id=level.components.appendBody(p,e.mesh,level.scene);physics.appendBody({o.flags,o.mass,o.bounds});
+  p.health=initializeHealth(healthData,p.model);const int id=level.components.appendBody(p,e.mesh,level.scene);physics.appendBody({o.flags,o.mass,o.bounds});
   level.sourceIndices.push_back(source);level.componentMeshes.push_back(e.mesh);level.entityToPiece[source]=level.entityToGroup[source]=id;
   activation.parts.push_back({e.flags,e.state,e.parent,e.state,255,true,true});supported.push_back(1);ordered.push_back(0);drive.orders.emplace_back();
   // Retire only this source collider/draw instance. Existing moving groups,
@@ -200,12 +202,20 @@ struct LevelSimulation {
   auto& fixed=level.staticScene;fixed.erase(std::remove_if(fixed.begin(),fixed.end(),[&](const auto& item){return item.second.second==source;}),fixed.end());return id;
  }
  bool resourceContact(int a,int b){
-  const auto& c=level.components;int rock=-1,lower=-1;
+  auto& c=level.components;int rock=-1,lower=-1;
+  for(const auto pair:{std::array<int,2>{a,b},{b,a}}){const auto& body=c.pieces[pair[0]];const int group=c.pieces[pair[1]].group;
+   if(body.entityType==9&&body.variant==0&&c.stacks[body.group].size()==1&&c.stacks[group].size()>1){
+    const auto members=c.stacks[group];DamagePacket packet{};packet[0]=healthShort(body.health.value/int(members.size()));
+    for(auto it=members.rbegin();it!=members.rend();++it)damagePart(*it,packet);
+    packet[0]=4096;damagePart(pair[0],packet);return true;
+   }
+  }
   for(const auto pair:{std::array<int,2>{a,b},{b,a}}){const auto& upper=c.pieces[pair[0]];const auto& target=c.pieces[pair[1]];
    if(upper.entityType==9&&upper.variant==0&&c.stacks[upper.group].size()==1&&c.stacks[target.group].size()==1&&(target.entityType==0||(target.entityType==9&&target.variant==4))){rock=pair[0];lower=pair[1];break;}}
   if(rock<0||!c.pieces[rock].airborne||physics.states[c.pieces[rock].group].grounded||(c.pieces[lower].airborne&&!physics.states[c.pieces[lower].group].grounded)||physics.position(rock).y<=physics.position(lower).y)return false;
   if(!physics.retireSingleton(lower))return false;const auto point=physics.position(lower);worldSound(physics.sound,4,0x32,point.x,point.y,point.z);return true;
  }
+ void damagePart(int id,DamagePacket& packet){auto& part=level.components.pieces[id];if(!part.active||physics.protectedParts[id])return;applyHealthDamage(part.health,physics.world.parts[id].flags,part.entityType==0&&(part.state&2),packet);if(part.health.known&&part.health.value<0)physics.retireDamagedMember(id);}
  int magnetCandidate(){
   int chosen=carrier.nearestMagnetPart(),distance=262144,source=INT32_MAX,obstacle=-1;
   if(chosen>=0){carrier.magnetDistance(physics.position(chosen),distance);source=level.sourceIndices[chosen];const auto& p=level.components.pieces[chosen];if(level.components.stacks[p.group].size()>1&&level.data.entities[source].parent>=0)source=level.data.entities[source].parent;}
@@ -305,7 +315,7 @@ struct LevelSimulation {
   // legacy pointer adapter remains available to existing isolated checks.
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
-  carrier.step(true);refresh();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  const auto revision=physics.lifecycleRevision;carrier.step(true);refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
   if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
  }
  void render(){bird.update(level.scene);auto extra=bird.instances();if(contextMarkers){contextMarkers->update(level.scene);const auto markers=contextMarkers->instances();extra.insert(extra.end(),markers.begin(),markers.end());}level.syncComponents(extra,playerCarrier.source);}
@@ -502,6 +512,35 @@ void levelResourceContactTests(){
  check(sim.registerResource(obstacle)==sheep&&!c.pieces[sheep].active&&p.removals.empty(),"Source identity remains idempotent and retired bodies are not resurrected");
  std::cout<<checks<<" source resource contact-activation and retirement checks passed\n";
 }
+void levelResourceDamageTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& c=level.components;
+ auto nextRock=[&](){for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==0)return sim.registerResource(int(i));return -1;};
+ int group=-1,rock=nextRock();check(rock>=0,"Damage regression uses an original boulder body");
+ for(const auto& a:sim.activation.assemblies)if(a.owner==0){const auto pos=p.position(c.stacks[a.group].front());const int top=c.stacks[a.group].back();const double y=p.box(top).center.y+p.box(top).half.y-p.world.parts[rock].bounds[2]/65536.0+2;const auto hit=p.worldSweep(p.box(rock,ContactVector{pos.x,y,pos.z}-p.position(rock)),{0,-3,0},rock);if(hit.group==a.group){group=a.group;break;}}
+ check(group>=0,"Actual player assembly has a clear original-world boulder approach");const auto members=c.stacks[group];std::vector<int> health;for(int id:members){check(c.pieces[id].health.known&&c.pieces[id].health.value==c.pieces[id].health.maximum,"Source members receive original constructor health");health.push_back(c.pieces[id].health.value);}
+ auto drop=[&](int id){const auto point=p.position(c.stacks[group].front());const auto top=p.box(c.stacks[group].back());p.translate(id,ContactVector{point.x,top.center.y+top.half.y-p.world.parts[id].bounds[2]/65536.0+2,point.z}-p.position(id));p.launch(id);for(int tick=0;tick<100&&c.pieces[id].active;tick++)sim.step();};
+ const auto source=level.data.entities[level.sourceIndices[rock]].source;drop(rock);check(!c.pieces[rock].active&&c.stacks[rock].empty(),"A boulder breaks on actual assembled-tank contact instead of staying on its top");
+ for(size_t i=0;i<members.size();i++)check(c.pieces[members[i]].health.value<health[i]&&c.pieces[members[i]].health.value>0,"One original boulder distributes persistent nonlethal damage across tank members");
+ check(c.stacks[group]==members&&sim.drive.select(members.front()),"First nonlethal impact preserves original assembly grouping and player readiness");check(level.data.entities[level.sourceIndices[rock]].source==source,"Boulder breakage does not rewrite its serialized record");
+ int radar=-1,engine=-1;for(int id:members){if(c.pieces[id].kind==3)radar=id;if(c.pieces[id].kind==1)engine=id;}
+ check(radar>=0&&engine>=0,"Original assembly supplies its radar and engine for lifecycle cases");c.pieces[radar].health.value=1;const auto point=p.position(members.front());check(sim.destination(point.x,point.z),"A real tank order exists before damage changes readiness");rock=nextRock();check(rock>=0,"Second impact reuses another original source boulder");drop(rock);
+ check(!c.pieces[radar].active&&sim.drive.selected<0&&sim.drive.orders[group].route.empty()&&!p.driven[group],"Lethal radar damage clears selection, stale orders and propulsion in the same source tick");
+ check(c.stacks[group].size()==members.size()-1&&c.pieces[engine].active,"A valid adjacent tracks/engine pair keeps the surviving wrapper");
+ c.pieces[engine].health.value=1;DamagePacket lethal{};lethal[0]=4096;std::vector<std::pair<int,ContactVector>> survivors;for(int id:c.stacks[group])if(id!=engine)survivors.push_back({id,p.position(id)});sim.damagePart(engine,lethal);p.flushRemovals();sim.refresh();sim.drive.revalidate();
+ check(!c.pieces[engine].active,"Shared health retirement removes the damaged engine");for(const auto& item:survivors){check(c.pieces[item.first].active&&c.pieces[item.first].group==item.first&&c.stacks[item.first]==std::vector<int>{item.first},"Loss of the last valid adjacent assembly pair releases independent survivors");check((p.position(item.first)-item.second).length()==0,"Wrapper breakup preserves composed world positions");}
+ sim.render();check(level.poses[level.sourceIndices[radar]].sprite<0&&level.poses[level.sourceIndices[engine]].sprite<0,"Destroyed members leave shared rendering");
+ // Real original boulders, with deliberately offset releases. The old box
+ // first-hit response kept these on the lower boulder indefinitely.
+ int lower=-1;ContactVector base;rock=nextRock();check(rock>=0,"Rock-support regression uses another original boulder");
+ for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==0){const auto box=p.box(p.world.obstacles[i]);const ContactVector start{box.center.x+.35,box.center.y+box.half.y-p.world.parts[rock].bounds[2]/65536.0+2,box.center.z};const auto hit=p.worldSweep(p.box(rock,start-p.position(rock)),{0,-3,0},rock);if(hit.obstacle==&p.world.obstacles[i]){lower=sim.registerResource(int(i));base=p.position(lower);break;}}
+ check(lower>=0,"Actual source boulder pair has a clear offset release path");const auto upperPose=c.pieces[rock],lowerPose=c.pieces[lower];
+ for(double offset:{.05,.65,-.4}){c.pieces[rock]=upperPose;c.pieces[lower]=lowerPose;p.states[rock]={};p.states[lower]={};const auto top=p.box(lower);p.translate(rock,ContactVector{base.x+offset,top.center.y+top.half.y-p.world.parts[rock].bounds[2]/65536.0+2,base.z}-p.position(rock));const auto normal=p.bodyResponseNormal(rock,lower,{0,1,0});check(normal.x*offset>0&&normal.y>0,"Recovered root-to-root resource response retains the lateral offset");p.launch(rock);double movement=0;
+  for(int tick=0;tick<600;tick++){const auto before=p.position(rock);sim.step();movement=std::max(movement,(p.position(rock)-before).length());if(!p.moving(rock)&&p.position(rock).y+p.world.parts[rock].bounds[2]/65536.0<p.box(lower).center.y+p.box(lower).half.y-.2)break;}
+  const auto upper=p.box(rock),bottom=p.box(lower);if(!(upper.center.y-upper.half.y<bottom.center.y+bottom.half.y-.2))std::cerr<<"Boulder support diagnostic: offset="<<offset<<" upper="<<p.position(rock).x<<","<<p.position(rock).y<<" lower="<<p.position(lower).x<<","<<p.position(lower).y<<" velocity="<<p.states[rock].velocity.x<<","<<p.states[rock].velocity.y<<'\n';
+  check(c.pieces[rock].active&&c.pieces[lower].active,"Boulder-on-boulder collision does not invoke tank destruction damage");check(upper.center.y-upper.half.y<bottom.center.y+bottom.half.y-.2&&!contactOverlap(upper,bottom),"An offset dropped boulder rolls away instead of remaining stacked");check(movement<2,"Boulder support recovery advances through bounded physics motion");
+ }
+ std::cout<<checks<<" source boulder damage, breakup and support checks passed\n";
+}
 void levelLoadingTests(const LoadedLevel& l){
  int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};
  check(l.def.index==0&&l.data.dimension==127&&l.data.sceneryCount==491,"Stone Age source identity");
@@ -627,7 +666,7 @@ void levelMovementTests(LoadedLevel& level){
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();levelResourceContactTests();}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();levelResourceContactTests();levelResourceDamageTests();}LevelSimulation simulation(level);simulation.physicalInput();LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
   auto key=[&](SDL_Keycode k){SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=SDL_GetWindowID(host.window);e.key.key=k;if(!SDL_PushEvent(&e))throw std::runtime_error(SDL_GetError());};
   auto inspectCategory=[&](int category){const int roles[]={10,9,2,11,9};for(size_t n=1;n<=level.data.entities.size();n++){const int id=(std::max(-1,selected)+int(n))%int(level.data.entities.size());const auto& r=level.data.entities[id];if(r.role!=roles[category]||((category==1||category==4)&&r.subtype!=(category==1?4:0))||(category==2&&r.owner!=1))continue;selected=id;level.focus(camera,id);break;}};

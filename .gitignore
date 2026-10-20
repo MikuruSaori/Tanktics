@@ -80,6 +80,7 @@
 !/native-prototype/prepare-crane.cjs
 !/native-prototype/prepare-forcefields.cjs
 !/native-prototype/prepare-gameplay-sidebar.cjs
+!/native-prototype/prepare-health.cjs
 !/native-prototype/prepare-highlights.cjs
 !/native-prototype/prepare-idle.cjs
 !/native-prototype/prepare-interactions.cjs
@@ -144,6 +145,7 @@
 !/native-prototype/world-forcefields.cjs
 !/native-prototype/world-forcefields.h
 !/native-prototype/world-gameplay-sidebar.h
+!/native-prototype/world-health.h
 !/native-prototype/world-highlights-tests.h
 !/native-prototype/world-highlights.h
 !/native-prototype/world-idle.cjs

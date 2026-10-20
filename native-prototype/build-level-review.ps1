@@ -34,6 +34,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Shared carrier contact preparation failed'}
   Copy-Item -LiteralPath 'world-assets/training1-carrier-contact.bin' -Destination 'bin/world-assets/training1-carrier-contact.bin'
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-health.bin')){
+  node .\prepare-health.cjs
+  if($LASTEXITCODE -ne 0){throw 'Shared health preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-health.bin' -Destination 'bin/world-assets/shared-health.bin'
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
