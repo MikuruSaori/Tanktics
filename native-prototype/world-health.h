@@ -3,6 +3,7 @@
 struct ModelHealth {int maximum=0,armor=0,kind=0;};
 struct HealthData {std::array<ModelHealth,982> models;};
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;};
+struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
 HealthData decodeHealth(const std::vector<uint8_t>& b){
  if(b.size()!=12+982*12||std::memcmp(b.data(),"TNHD",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=982)throw std::runtime_error("Invalid shared health data");HealthData data;
@@ -10,6 +11,9 @@ HealthData decodeHealth(const std::vector<uint8_t>& b){
 }
 HealthData loadHealth(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-health.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing shared health data; run prepare-health.cjs");return decodeHealth(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 PartHealth initializeHealth(const HealthData& data,int model){const auto& m=data.models.at(model);return {m.maximum,m.maximum,m.armor,m.kind,0,true};}
+// 487b90/487d30/487e90/488090 halve initial component health across eras
+// when437920's alternate-mode byte is zero. Model maximum stays unchanged.
+PartHealth initializeComponentHealth(const HealthData& data,int model,int componentEra,int playerEra,bool alternateMode){if(componentEra<0||componentEra>5||playerEra<0||playerEra>4)throw std::runtime_error("Invalid component health era");auto h=initializeHealth(data,model);if(!alternateMode&&componentEra!=playerEra)h.value>>=1;return h;}
 int16_t healthShort(int64_t n){const auto v=uint16_t(uint64_t(n)&65535);return v<32768?int16_t(v):int16_t(int(v)-65536);}
 // 41ec80 initializes these fixed-point class/channel multipliers.
 constexpr int HealthFactors[7][7]={{65536,65536,65536,65536,65536,65536,0},{98304,49152,32768,81920,65536,65536,0},{32768,81920,98304,49152,65536,65536,0},{32768,49152,98304,81920,65536,65536,0},{98304,81920,32768,49152,65536,65536,0},{32768,32768,32768,32768,32768,32768,0},{0,0,0,0,0,0,65536}};

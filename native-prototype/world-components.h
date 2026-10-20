@@ -11,6 +11,7 @@ struct Components {
  std::function<bool(int,int)> allowStack;
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
+ HealthTotals health(int group)const{HealthTotals total;for(int id:stacks.at(group))if(pieces[id].active)total.include(pieces[id].health);return total;}
  PartMeshes* meshes=nullptr;std::vector<int> dynamicSlots,meshBindings;std::vector<std::array<int,3>> cachedAngles;std::vector<PartPose> dynamicPartPose;
  void stepComponentState(const std::function<void(int)>& attraction={}){for(size_t id=0;id<pieces.size();id++){auto& p=pieces[id];if(!p.active||p.entityType!=0)continue;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(int(id));}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}}
  // 442dd0 attraction is narrower than contact assembly: equal eras only,

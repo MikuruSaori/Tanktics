@@ -21,6 +21,7 @@ struct PartActivation {
 struct AssemblyActivation {
  int source=-1,group=-1,owner=-1,control=-1,tracks=-1,radar=-1,power=0,load=0,radarSpeed=0;
  uint32_t commandFlags=0;bool initialized=false,registered=false,ready=false;
+ HealthTotals health;
  bool playerOrders(int player,bool controlsEnabled=true,bool carried=false)const{return initialized&&registered&&ready&&owner==player&&control==0&&controlsEnabled&&!carried;}
 };
 struct EntityActivation {
