@@ -77,10 +77,10 @@ struct Camera {
  void reset(const World& w){x=w.startX-left;y=w.startY-top;}
  void move(const World& w,double dx,double dy){x=std::clamp(x+dx,-double(left),double(w.w-right));y=std::clamp(y+dy,-double(top),double(w.h-bottom));}
  // User-requested modernization. Arrow-only input retains its existing speed.
- void pan(const World& w,const bool* keys,SDL_Keymod modifiers,double dt,double speed){
-  const int dx=int(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])-int(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]);
-  const int dy=int(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])-int(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]);
-  const bool alt=(modifiers&SDL_KMOD_ALT)!=0;
+ void pan(const World& w,const bool* keys,SDL_Keymod modifiers,double dt,double speed,bool wasd=true){
+  const int dx=int((wasd&&keys[SDL_SCANCODE_D])||keys[SDL_SCANCODE_RIGHT])-int((wasd&&keys[SDL_SCANCODE_A])||keys[SDL_SCANCODE_LEFT]);
+  const int dy=int((wasd&&keys[SDL_SCANCODE_S])||keys[SDL_SCANCODE_DOWN])-int((wasd&&keys[SDL_SCANCODE_W])||keys[SDL_SCANCODE_UP]);
+  const bool alt=wasd&&(modifiers&SDL_KMOD_ALT)!=0;
   move(w,dx*speed*dt*(alt&&(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_A])?3:1),dy*speed*dt*(alt&&(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_S])?3:1));
  }
 };

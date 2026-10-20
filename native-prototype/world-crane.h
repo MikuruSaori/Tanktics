@@ -9,19 +9,19 @@ CarrierInputTables decodeCarrierInput(const std::vector<uint8_t>& bytes){
  if(out.sine[0]||out.sine[1024]<65000||out.sine[3072]>-65000)throw std::runtime_error("Invalid carrier trig orientation");for(int i=0;i<1024;i++)if(out.sine[i]!=out.sine[i+4096])throw std::runtime_error("Invalid carrier cosine extension");out.ready=true;return out;
 }
 CarrierInputTables loadCarrierInput(){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-carrier-input.bin",std::ios::binary);return file?decodeCarrierInput(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{})):CarrierInputTables{};}
-// Normal4254c0 mode only. Alternate accelerate/hold-speed modes remain unported.
+// 4254c0: normal, C hold-speed and V acceleration modes.
 struct CarrierInputFilter {
  int speed=0,previousX=0,previousY=0,heading=4096;
  static bool integer(float value,int& out){if(!std::isfinite(value)||value>=2147483648.0f||value< -2147483648.0f)return false;out=int(std::trunc(value));return true;}
- bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical){
-  if(!tables.ready)return false;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
-  const int magnitude=int(std::sqrt(double(xx+yy)))*256,usedSpeed=std::max(magnitude,speed);int angle=heading;
-  if(!x&&!y){if(angle==4096)angle=(1536-bodyYaw)&4095;}
+ bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical,int mode=0){
+  if(!tables.ready||mode<0||mode>2)return false;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
+  const int magnitude=int(std::sqrt(double(xx+yy)))*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,0x140000);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=heading;
+  if(!x&&!y&&mode!=1){if(angle==4096)angle=(1536-bodyYaw)&4095;}
   else{
-   const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX||!usedSpeed)return false;
+   const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX)return false;
    if(!sx&&!sy)angle=4096;
    else{
-    const bool cosine=std::abs(sx)<std::abs(sy);const int minor=int(cosine?std::abs(sx):std::abs(sy));int fixed=0,scaled=0;
+    if(!usedSpeed)return false;const bool cosine=std::abs(sx)<std::abs(sy);const int minor=int(cosine?std::abs(sx):std::abs(sy));int fixed=0,scaled=0;
     if(!integer((float(minor)/float(usedSpeed))*65536.0f,fixed)||!integer(float(fixed)*127.0f,scaled))return false;const int index=scaled/65536;
     // The original helper does unchecked runtime table addressing outside
     // this domain. Refuse that unresolved case rather than read unrelated BSS.
@@ -29,10 +29,10 @@ struct CarrierInputFilter {
    }
   }
   int hx=0,vy=0;if(angle!=4096&&usedSpeed){if(!integer(float(float(tables.sine[angle+1024])*float(usedSpeed))*float(1.0/65536),hx)||!integer(float(float(tables.sine[angle])*float(usedSpeed))*float(1.0/65536),vy))return false;}
-  int nextSpeed=0;if(!integer(float(speed)*0.59999084f,nextSpeed))return false;
+  int nextSpeed=retained;if(!mode&&!integer(float(speed)*0.59999084f,nextSpeed))return false;
   // 4254c0 decays the retained speed, not the current input magnitude.
   horizontal=hx;vertical=vy;previousX=hx;previousY=vy;heading=angle;speed=nextSpeed;
-  if(speed<65536){speed=0;heading=4096;previousX=previousY=0;}return true;
+  if(!mode&&speed<65536){speed=0;heading=4096;previousX=previousY=0;}return true;
  }
 };
 // Recovered carrier/top-part rules with temporary mouse targeting and simple falling.

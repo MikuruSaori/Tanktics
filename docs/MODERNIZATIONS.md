@@ -4,7 +4,7 @@ Keep recovered original behavior separate from requested changes and temporary a
 
 | Change | Classification | Status |
 |---|---|---|
-| Alt + WASD pans the shared world camera at three times its normal speed | **Modernization, explicitly requested by the user** | Implemented on unmerged feature/stoneage-1-opening; pending manual acceptance |
+| Alt + WASD pans the shared world camera at three times its normal speed | **Modernization, explicitly requested by the user** | Historical adapter retained in Training; removed from Stone Age on2026-10-20 at the user?s direction after checking original input bindings |
 | Mouse-wheel world zoom, with fixed-size HUD and cursor anchoring | **Modernization, explicitly requested by the user** | Deferred: needs variable world viewport rendering and a shared inverse input transform; no partial zoom installed |
 | Enter skips the current Training dialogue/camera sequence to the next playable control handoff | **Modernization, explicitly requested by the user** | Accepted in v0.3.12; feature retained |
 | Music/FX knob dragging remains active when the pointer leaves the knob's vertical hitbox; ends on release, focus loss or screen change | **Modernization, explicitly confirmed by the user** | Accepted in v0.1.1; retained in v0.2.0 |
@@ -60,3 +60,5 @@ Enter-to-playable-scene (2026-10-16): Enter/keypad Enter silently advances the e
 2026-10-19 physical source-control integration: Stone Age relative mouse input, armed magnet toggling, body-context commands and source quarter-error camera preparation replace the prior live pointer-placement adapter. Training remains on its accepted controls. No zoom refactor was made. Native device-burst saturation, safety refusal of unsupported input arithmetic, nominal collision envelopes and keyboard-pan suspension of follow are documented portable boundaries/compatibility policy in CRANE-GRABBING.md; they are not newly classified user-approved modernizations. Existing Alt+WASD speed logic is unchanged. A focused original/native comparison is pending for this significant live control change.
 
 2026-10-19 acceptance: the user confirmed physical crane/magnet/context controls and camera following functional and similar to the original, and authorized merging the milestone. This does not establish exact animated collision equivalence or accept the entire mission. Zoom remains deferred.
+
+2026-10-20 input correction: the user requested original pause/C/V behavior and removal of WASD if it is not part of the base game. Stone Age now restores original P pause, C hold-speed and V acceleration; these are recovered behavior, not new modernizations. SDL mouse release/recapture and queued-input clearing are explicit portable lifecycle adapters. The Stone Age WASD/Alt+WASD modernization is withdrawn; Training retains its earlier camera adapter. Arrow/inspection panning remains an identified compatibility path.
