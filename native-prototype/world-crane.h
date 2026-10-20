@@ -182,9 +182,10 @@ struct Crane {
    int distance=0;if(magnetDistance(pos,distance)&&distance<best){best=distance;found=root;}
   }return found;
  }
- void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
+ void forgetMagnetCandidate(int id){if(magnetControl&&id>=0&&size_t(id)<c.pieces.size()&&c.pieces[id].entityType==0)c.pieces[id].state&=~8;}
+ void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;forgetMagnetCandidate(id);physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
  void prepareMagnet(){
-  c.stepComponentState();
+  c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
   if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
@@ -226,7 +227,7 @@ struct Crane {
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
   held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  // The source input produces a request; entity mutation happens on the shared
  // clock. Covered-pixel coordinates remain a temporary targeting adapter:

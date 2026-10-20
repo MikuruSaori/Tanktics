@@ -11,7 +11,17 @@ struct Components {
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
  std::vector<TankPiece> pieces;std::vector<std::vector<int>> stacks;
  PartMeshes* meshes=nullptr;std::vector<int> dynamicSlots,meshBindings;std::vector<std::array<int,3>> cachedAngles;std::vector<PartPose> dynamicPartPose;
- void stepComponentState(){for(auto& p:pieces)if(p.active&&p.entityType==0&&(p.state&1)&&p.assemblyLockTicks&&p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}
+ void stepComponentState(const std::function<void(int)>& attraction={}){for(size_t id=0;id<pieces.size();id++){auto& p=pieces[id];if(!p.active||p.entityType!=0)continue;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(int(id));}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}}
+ // 442dd0 attraction is narrower than contact assembly: equal eras only,
+ // and a radar needs a tank wrapper rather than an independent engine.
+ int attractionTarget(int upper,int lowerGroup)const{
+  const auto& p=pieces.at(upper);const auto& lower=stacks.at(lowerGroup);
+  if(!p.active||p.entityType!=0||lower.empty()||lowerGroup==p.group||lower.size()>=10)return -1;
+  const int top=lower.back();const auto& target=pieces[top];
+  if(!target.active||target.entityType!=0||p.era!=target.era||(allowStack&&!allowStack(upper,lowerGroup)))return -1;
+  const bool compatible=lower.size()==1?((p.kind==1&&target.kind==0)||(p.kind==2&&target.kind==1)):((p.kind==1&&target.kind==1)||((p.kind==2||p.kind==3)&&(target.kind==1||target.kind==2)));
+  return compatible?top:-1;
+ }
  int appendBody(TankPiece body,int mesh,Scenery& scene){
   if(!meshes||mesh<0||mesh>=int(meshes->parts.size())||meshes->parts[mesh].model!=body.model)throw std::runtime_error("Invalid runtime body mesh");
   const int id=int(pieces.size()),slot=int(scene.sprites.size());body.group=id;

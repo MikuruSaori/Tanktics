@@ -161,7 +161,7 @@ struct LevelSimulation {
  std::vector<uint8_t> ordered,supported;std::vector<int> sceneBodies;
  explicit LevelSimulation(LoadedLevel& l):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0){
   // The empty compatibility host never runs a Training VM or imports its scene.
-  physics.alignmentAtan=&l.meshes.terrainAtan;carrier.physics=&physics;
+  physics.alignmentAtan=&l.meshes.terrainAtan;physics.componentAttraction=true;carrier.physics=&physics;
   const auto found=std::find_if(activation.carriers.begin(),activation.carriers.end(),[](const auto& c){return c.initialized&&c.owner==0&&c.control==0&&c.era==0;});
   if(found==activation.carriers.end())throw std::runtime_error("Supported local carrier initialization unavailable");playerCarrier=*found;
   for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
@@ -423,7 +423,14 @@ void levelCraneTests(LoadedLevel& level){
   check(sim.destination(gx,gz)&&sim.carrierMagnet(0),"Moving-ready source tank receives an original magnet dismantle request");sim.step();
   check(crane.held==radar&&c.pieces[radar].group!=tracks&&!sim.activation.playerOrders(tracks,0)&&sim.drive.selected<0&&sim.drive.orders[tracks].route.empty(),"Magnet detaches only the top radar and invalidates stale tank orders in the same phase");
   check(!physics.driven[tracks]&&physics.driveVelocity[tracks].length()==0,"Dismantled source tank loses propulsion while retaining independent slope/contact response");
-  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached,"Dismantled source radar reaches contact capture");check(sim.carrierMagnet(0),"Original switch-off drops radar over the remaining assembly");sim.step();
+  for(int tick=0;tick<120&&!crane.attached;tick++)sim.step();check(crane.attached,"Dismantled source radar reaches contact capture");
+  check(c.pieces[radar].state&8,"Original source magnet retains seeking suppression while carrying");
+  for(int tick=0;tick<12&&c.pieces[radar].assemblyLockTicks;tick++)sim.step();check(!(c.pieces[radar].state&1),"Source dismantling lock expires on the shared clock while the part is carried");
+  bool offset=false;for(const auto delta:{std::array<double,2>{1.5,0},{-1.5,0},{0,1.5},{0,-1.5}})if(crane.tryPhysicalPose({crane.x+delta[0],crane.y+1,crane.z+delta[1]},crane.yaw)){offset=true;break;}
+  check(offset,"Shared rig/load sweep permits an off-center release near the actual source tank");const auto releasePoint=physics.position(radar);
+  check(sim.carrierMagnet(0),"Original switch-off drops radar beside the remaining assembly");sim.step();
+  check(!(c.pieces[radar].state&8)&&c.pieces[radar].group!=tracks,"Source switch-off restores independent component state before attraction");
+  sim.step();check(std::hypot(physics.position(radar).x-physics.position(tracks).x,physics.position(radar).z-physics.position(tracks).z)<std::hypot(releasePoint.x-physics.position(tracks).x,releasePoint.z-physics.position(tracks).z),"Normal source entity clock attracts an off-center airborne radar toward its assembly");
   for(int tick=0;tick<400&&c.pieces[radar].group!=tracks;tick++)sim.step();sim.refresh();check(c.pieces[radar].group==tracks&&sim.activation.playerOrders(tracks,0)&&sim.drive.select(tracks),"Contact drop reassembles source tank and restores local ownership/readiness");
   check(sim.destination(origin.x,origin.z),"Reassembled tank accepts a fresh destination after magnet dismantling");for(int tick=0;tick<600;tick++){sim.step();if(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.2)break;}check(std::hypot(physics.position(tracks).x-origin.x,physics.position(tracks).z-origin.z)<.3,"Magnet-modified source tank moves through the shared driver again");
  }
