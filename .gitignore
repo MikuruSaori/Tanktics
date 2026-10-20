@@ -155,6 +155,7 @@
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
 !/native-prototype/world-part-meshes.h
+!/native-prototype/world-powerups.h
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h

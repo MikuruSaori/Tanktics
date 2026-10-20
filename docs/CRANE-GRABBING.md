@@ -362,3 +362,14 @@ Final source checks pass16 worker lifecycle cases per visit alongside existing n
 
 
 Worker acceptance and bounded ground-state update (2026-10-20): the user confirms core worker behavior and requests fewer manual checks. No repeat comparison is pending; implementation1e61587 is accepted on mainaf02846. New423c40 (factory-sheep-ground-state.json, ev_4a9dd82554ba0c609076c20a28ad6e1fe604bb6a7d99eb3443c6b3e6ce421a88) refuses ordinary grounded progression when private28<1 except the separate mode80 countdown branch. Do not infer automatic work regeneration from423b20 resetting eligibility in another mode. Full rest/ownership/AI transitions remain unresolved; no worker behavior was changed by this finding.
+
+
+## Produced powerup lifecycle (2026-10-20)
+
+Factory type20 bodies now share crane pickup: retained477980 sets private+4 on selection,40cbc0 also sets it while parented to type11, and43c130 starts factory output unarmed. PowerupRuntime is separate from component bits and source provenance. Existing seeking, captured transforms/mass, drop and falling are reused. Captured loads cannot invoke independent repair, including the pointer compatibility path between contact phases.
+
+40cd20 dispatches armed subtype1 through40d0c0 ->40d0e0: consume once and restore every member model maximum. Native supported wrappers preflight active/known health and pending removal, update existing health and retire the powerup through shared cleanup. Grouping, armor, maxima/source data persist; totals refresh on the normal clock. Anchored enemies remain outside this portable simulation adapter; the original handler itself does not impose friendly-only repair. Unarmed contact and independent components do not heal. Original4:86 uses the shared sound sink.
+
+40cca0/408c80 attracts only in free-motion mode, excluding3/5/6/9. Nearest local-player registered tank must have strictly positive horizontal distance below2; Y is irrelevant. Staged XZ squares/integer square root and signed half-displacement velocity addition are retained. Native held/seeking control owns its motion instead of independent attraction. Other produced classes are carryable but unsupported effects remain bodies rather than being discarded. Rank2, timed4, factory repair9, source scene powerups and complete expiry/status interactions remain incomplete. See PROGRESS.md for dependencies and22 source cases.
+
+Evidence: powerup-update.json ev_974fe612f29f23d5a0f59021a314c0441a3cad7b03401b123cecaba7219ad71ff; powerup-contact.json ev_26ba9fb89ba941952d86fcd8b5f7bb10d66ddc0c6991fd422723ec614a71747e; powerup-delivery-effects.json ev_02e313433be6fb3a54bc8cc25dd695247d91709b41922294a99e7fbe6e5cf5a4; powerup-tank-state.json ev_e7dd24fe18457f6ff999fdbc9b8fd804860feb8aa8bd1fad7217288aae179df11; powerup-attraction-query.json ev_ff5c4ab6b68ec39be3c1f88aa47d9a415755d9d6a9fb154652b9ee99c2ad4ff8. Closed powerup-lifecycle-* retains135 records; raw commercial evidence remains excluded.
