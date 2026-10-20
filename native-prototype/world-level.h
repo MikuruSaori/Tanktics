@@ -191,6 +191,37 @@ struct LevelSimulation {
  bool carrierCommand(int owner,int32_t horizontal,int32_t vertical){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.motion.queueViewVector(horizontal,vertical);}
  bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  bool carrierMagnet(int owner){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.queueMagnet();}
+ std::vector<BodyTargetCandidate> bodyCandidates()const{
+  std::vector<BodyTargetCandidate> out;const auto& c=level.components;
+  for(size_t group=0;group<c.stacks.size();group++){
+   const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;
+   const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));
+   auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);
+   // Attached tank members are represented by their runtime assembly, never
+   // independent targets. Captured components have a carrier parent instead.
+   const bool carried=carrier.held==root&&carrier.attached;
+   const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,0,carried?11:-1);
+   out.push_back({1,int(group),physics.position(root),point,radius,enabled});
+  }
+  for(size_t id=0;id<physics.world.obstacles.size();id++){
+   const auto& o=physics.world.obstacles[id];if(!physics.obstacleAlive[id])continue;const auto& binding=physics.world.sourceObstacles[id];
+   ContactVector p{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0};auto point=p;point.y+=o.bounds[3]/65536.0;
+   if(binding[0]==0){out.push_back({2,int(id),p,point,0,(o.flags&1)!=0});continue;}
+   // The supported source scene wrappers are targetable separately from their
+   // solidity. Raw readers still lack entity-type/context adapters; do not
+   // infer those from a visible model or collision box.
+   if(binding[0]!=1&&binding[0]!=3)continue;
+   out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});
+  }
+  return out;
+ }
+ BodyTarget bodyTarget()const{
+  // 488b40 obtains the flying body's nominal original bounds. As with the
+  // current physical rig, animated tilt/scale collision is not reconstructed.
+  std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};
+  for(const auto& v:bird.meshes.parts[2].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
+  return BodyTargetQuery::find({carrier.x,bird.bodyY(),carrier.z},bounds,bodyCandidates(),physics.world);
+ }
  bool pointer(float x,float y,const Camera& camera){
   if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
@@ -217,6 +248,20 @@ struct LevelSimulation {
 };
 void levelCraneTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
+ {
+  LevelSimulation sim(level);auto& crane=sim.carrier;auto& c=level.components;
+  for(const auto& a:sim.activation.assemblies){const auto position=sim.physics.position(c.stacks[a.group].front());crane.x=position.x;crane.z=position.z;const auto target=sim.bodyTarget();
+   check(target.kind==1&&target.id==a.group,"Original source assembly is one body-context target rather than its children");
+   const int top=c.stacks[a.group].back();check(target.point.y==sim.physics.position(top).y+sim.physics.world.parts[top].bounds[3]/65536.0,"Assembly cursor point follows current top member");
+   if(a.owner!=0)check(!sim.drive.select(top),"Context visibility does not grant enemy control");
+  }
+  const int engine=level.entityToPiece[8];const auto position=sim.physics.position(engine);crane.x=position.x;crane.z=position.z;auto target=sim.bodyTarget();
+  check(target.kind==1&&target.id==engine,"Source loose engine has independent world context");
+  check(target.point.y==position.y+sim.physics.world.parts[engine].bounds[3]/65536.0+.5,"Loose component context includes original half-unit marker clearance");
+  crane.held=engine;crane.attached=true;const auto candidates=sim.bodyCandidates();const auto held=std::find_if(candidates.begin(),candidates.end(),[&](const auto& v){return v.kind==1&&v.id==engine;});
+  check(held!=candidates.end()&&!held->eligible,"Carrier-parented load cannot become an independent body target");
+  check(std::count_if(candidates.begin(),candidates.end(),[](const auto& v){return v.kind==2;})==level.data.sceneryCount,"Original scenery identities participate independently of entity context");
+ }
  {
   LevelSimulation sim(level);auto& crane=sim.carrier;const auto source=sim.playerCarrier.sourcePosition;const auto initial=ContactVector{crane.x,crane.y,crane.z};
   check(!sim.carrierCommand(1,65536,65536)&&!sim.carrierRelative(1,8,8)&&!crane.motion.pending&&!sim.relativePending,"Foreign owner cannot queue a local carrier command");
