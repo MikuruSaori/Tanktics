@@ -246,7 +246,10 @@ struct Crane {
    // contacts too. A part above the magnet's lower plane cannot be captured.
    if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
   }
-  if(magnetControl)physics->step(held,seeking,seek,[this](int id){return captureMagnet(id);});else physics->step(held,seeking,seek);
+  // Physical carriers own a captured load's response. Pointer-only Training
+  // has no simulated flying root and keeps its accepted contact adapter.
+  auto parent=[this](){return attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
+  if(magnetControl)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
   if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain

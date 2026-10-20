@@ -140,6 +140,17 @@ void carrierContactTests(ContactPhysics& p,Crane& crane){
   check(crane.attached&&std::abs(p.position(id).x-crane.x)<1.0/65536&&std::abs(p.position(id).y-crane.y-crane.loadLocalY)<1.0/65536,"Recovery advances parent and actual child together");
   const auto releasedVelocity=crane.motion.velocity;check(crane.release()&&(p.states[id].velocity-releasedVelocity).length()==0,"Dropped load inherits resolved root collision velocity");
  }
+ for(int side:{-1,1}){
+  reset();auto& load=c.pieces[1];load.active=true;load.group=1;load.x=load.z=20;load.offsetX=load.offsetZ=.5;load.y=3;c.stacks[1]={1};check(crane.grab(1),"Parent response starts with shared crane pickup");for(int tick=0;tick<30;tick++)crane.step();check(crane.attached&&crane.loadFrame,"Parent response uses an actual captured child");crane.motion.commanded=true;
+  auto& incoming=c.pieces[2];const int type=incoming.entityType;incoming.entityType=9;incoming.active=true;incoming.group=2;incoming.x=incoming.z=20;incoming.offsetX=incoming.offsetZ=.5;incoming.y=5;c.stacks[2]={2};const auto heldBox=p.box(1),incomingBox=p.box(2);p.translate(2,{heldBox.center.x+side*(heldBox.half.x+incomingBox.half.x+.05)-incomingBox.center.x,heldBox.center.y-incomingBox.center.y,heldBox.center.z-incomingBox.center.z});const bool resources=p.resourceDynamics;p.resourceDynamics=true;p.launch(2,{-side*.75,0,0});const auto heldPose=p.position(1);
+  const auto v=p.forces(p.states[2].velocity,false,true);const auto momentum=v*double(p.mass(2));crane.step();
+  check(crane.motion.contacted&&crane.motion.velocity.x*side<0,"Incoming resource wakes the physical carrier through its captured child in either direction");
+  check(!p.states[1].moving&&p.states[1].velocity.length()==0&&crane.attached&&crane.held==1,"Captured child cannot acquire independent velocity or detach under a root impulse");
+  check((p.position(1)-heldPose).length()==0&&p.parentBody.group<0&&!p.parentBody.velocity,"Impulse changes parent velocity without teleporting its child or retaining a phase-local alias");
+  const auto after=p.states[2].velocity*double(p.mass(2))+crane.motion.velocity*double(crane.rigMass);check((after-momentum).length()<p.mass(2)*.001,"Two-body response uses the complete carrier/load mass and conserves momentum within fixed rounding");
+  const auto response=crane.motion.velocity;check(crane.release()&&(p.states[1].velocity-response).length()==0,"Release inherits the carrier response received through child contact");
+  incoming.entityType=type;p.resourceDynamics=resources;
+ }
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
 }
 
