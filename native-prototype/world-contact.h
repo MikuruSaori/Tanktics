@@ -60,7 +60,7 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
 struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;bool attracted=false;};
 // Continuous translational SAT against the portable oriented boxes. Open
 // intervals preserve existing non-penetrating edge contact and tangential travel.
-struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;};
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;};
 struct ContactSweepWindow {
  double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
  bool slab(double distance,double speed,double extent,ContactVector axis){
@@ -158,7 +158,7 @@ struct ContactPhysics {
  ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.targetMass=mass(int(group));consider(hit);}}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=mass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
@@ -345,7 +345,7 @@ struct ContactPhysics {
     // continuous world queries, including thin solids between sample poses.
     const auto hit=worldSweep(box(id),movement,int(group),true);
     if(hit.hit&&!(c.pieces[id].entityType==9&&hit.obstacle&&hit.obstacle->kind==4)){
-     if(hit.group>=0&&contactOutcome&&contactOutcome(id,c.stacks[hit.group].front())){contacts++;break;}
+     if(hit.piece>=0&&contactOutcome&&contactOutcome(id,hit.piece)){contacts++;break;}
      const bool heldContact=held>=0&&hit.group==c.pieces[held].group;
      if(!hit.initial&&hit.group>=0&&!heldContact){const int top=c.stacks[hit.group].back();const auto entry=contactSweep(box(id),movement,box(top));
       if(entry.hit&&!entry.initial&&std::abs(entry.fraction-hit.fraction)<1e-9){translate(int(group),movement*hit.fraction);if(attach(id,hit.group,position(id)-old))break;translate(int(group),old-position(id));}
