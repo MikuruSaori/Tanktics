@@ -1,6 +1,18 @@
 #pragma once
 // Recovered factory queue/clock; output creation and sheep parenting are adapters.
 using FactoryOrder=std::array<uint8_t,4>;
+// 43cc30 keeps three independent child health words. The wrapper initially
+// copies the intake;40d5d0 recomputes its minimum after repairing all children.
+struct FactoryHealth {
+ enum Child {Intake,Satellite,Base};
+ std::array<PartHealth,3> children{};int wrapper=0;
+ void initialize(const HealthData& data,const std::array<int,3>& models){for(size_t i=0;i<children.size();i++)children[i]=initializeHealth(data,models[i]);wrapper=children[Intake].value;}
+ bool known()const{return std::all_of(children.begin(),children.end(),[](const auto& h){return h.known;});}
+ // Original x87 subtracts double(-1536), truncates, stores a signed short,
+ // then compares against1024 and substitutes6144. Preserve that unusual
+ // threshold and short wrap instead of inventing a percentage/clamp rule.
+ bool repair(){if(!known())return false;for(auto& h:children){h.value=healthShort(h.value+1536);if(h.value>1024)h.value=6144;}wrapper=std::min({children[0].value,children[1].value,children[2].value});return true;}
+};
 // 422900/422950 initialize both source sheep variants with private28=32767.
 // This state is separate from the serialized sheep mode and tank-part state.
 struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0;double radius=0;};
@@ -31,7 +43,15 @@ struct FactoryProduction {
  // not completion; one output per tick, residual progress and queue repeat.
  bool step(FactoryOrder& output){if(!pending())return false;if(uint16_t(stock)<=1){meter=0;return false;}progress=uint16_t(progress+speed+1);if(progress<400)meter=progress;if(progress<=400)return false;stock=healthShort(stock-2);output=orders[cursor++];progress=uint16_t(progress-400);if(cursor>=orders.size()&&(flags&1))cursor=0;return true;}
 };
+void factoryHealthTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};FactoryHealth health;check(!health.repair(),"Uninitialized factory health cannot receive an invented repair");const auto data=loadHealth();health.initialize(data,{61,63,62});check(health.known()&&health.wrapper==6144,"Factory wrapper copies original intake health rather than model981 maximum");
+ for(const auto& child:health.children)check(child.value==6144&&child.maximum==6144&&child.armor==0&&child.kind==1,"All three original factory child models initialize independently");
+ const std::array<int,8> before{{1,6144,-512,-511,-513,31231,31232,32767}},after{{6144,6144,1024,6144,1023,6144,-32768,-31233}};
+ for(size_t i=0;i<before.size();i++){health.initialize(data,{61,63,62});health.children[0].value=before[i];health.children[0].temporary=27;check(health.repair()&&health.children[0].value==after[i]&&health.wrapper==std::min(after[i],6144),"Original factory repair retains signed-short threshold, overflow and wrapper minimum");check(health.children[0].temporary==27&&health.children[0].maximum==6144&&health.children[0].kind==1,"Factory repair does not rewrite model maxima, damage class or temporary damage");}
+ health.initialize(data,{61,63,62});health.children[2].known=false;const auto beforeValue=health.children[0].value;check(!health.repair()&&health.children[0].value==beforeValue,"Unknown child refuses an atomic repair without partial mutation");std::cout<<checks<<" shared original factory child-health and repair checks passed\n";
+}
 void factoryProductionTests(){
+ factoryHealthTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};FactoryProduction f;f.orders={FactoryOrder{176,0,0,0},FactoryOrder{176,20,9,0}};FactoryOrder out{};
  check(!f.step(out)&&f.progress==0&&f.meter==0,"No resource means no production progress");f.credit(2);bool completed=false;for(int i=0;i<400;i++)completed|=f.step(out);check(!completed,"Original strict completion threshold retains the first400 updates");check(f.progress==400&&f.cursor==0&&f.stock==2&&f.meter==399,"Exact400 preserves stock, queue and last drawn meter");check(f.step(out)&&out==f.orders[0]&&f.stock==0&&f.progress==1&&f.cursor==1,"Update401 consumes two and retains one progress unit");check(!f.step(out)&&f.progress==1&&f.meter==0,"Starvation clears the visible meter without resetting partial work");f.credit(2);for(int i=0;i<400;i++)f.step(out);check(out==f.orders[1]&&!f.pending()&&f.stock==0&&f.progress==1,"Source powerup descriptors retain identity and finite queue exhaustion");const auto stopped=f.progress;f.credit(4);check(!f.step(out)&&f.progress==stopped&&f.stock==4,"Empty queue cannot consume accumulated stock");
  f={};f.orders={FactoryOrder{176,0,1,0}};f.flags=1;f.credit(20);for(int i=0;i<8;i++)f.addSheep();check(f.sheep==8&&f.speed==6,"Only the first six attached sheep increase ordinary production speed");completed=false;for(int i=0;i<57;i++)completed|=f.step(out);check(!completed,"Six-sheep production remains below completion through57 updates");check(f.step(out)&&f.progress==6&&f.cursor==0&&f.stock==18,"Six sheep complete on update58 and repeating queue retains overflow");f.removeSheep();f.removeSheep();check(f.sheep==6&&f.speed==6,"Removing excess sheep does not reduce capped speed");f.removeSheep();check(f.sheep==5&&f.speed==5,"Dropping below six updates the actual speed count");f.stock=32767;f.credit(2);check(f.stock==-32767,"Resource credit preserves original signed16 storage");f.orders.clear();check(!f.step(out),"Unbound output queue remains inert");
