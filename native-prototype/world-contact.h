@@ -104,6 +104,10 @@ struct ContactPhysics {
  // A typed scene outcome consumes only the actual actor/first solid hit.
  // Callbacks may queue removal, but must not resize body or obstacle storage.
  std::function<bool(int,const ContactSweep&,ContactVector)> sceneContactOutcome;
+ // Optional constructor-leaf refinement; preserves unrelated scene contacts.
+ std::function<void(int,std::vector<const ContactObstacle*>&)> sceneContactLeaves;
+ // Stationary source parents retain child colliders but own impulse response.
+ std::function<const ContactObstacle*(int)> anchoredParent;
  bool resourceDynamics=false;std::vector<int> removals;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
@@ -120,9 +124,9 @@ struct ContactPhysics {
  }
  void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.pieces.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
  bool parented(int group)const{return group>=0&&group==parentBody.group&&parentBody.mass>0&&parentBody.velocity;}
- int responseMass(int group)const{return parented(group)?parentBody.mass:mass(group);}
- ContactVector responsePosition(int group)const{return parented(group)?parentBody.position:position(c.stacks[group].front());}
- ContactVector responseVelocity(int group)const{return parented(group)?*parentBody.velocity:states[group].velocity;}
+ int responseMass(int group)const{if(parented(group))return parentBody.mass;if(anchoredParent)if(const auto* p=anchoredParent(group))return p->mass;return mass(group);}
+ ContactVector responsePosition(int group)const{if(parented(group))return parentBody.position;if(anchoredParent)if(const auto* p=anchoredParent(group))return {p->position[0]/65536.0,p->position[1]/65536.0,p->position[2]/65536.0};return position(c.stacks[group].front());}
+ ContactVector responseVelocity(int group)const{if(parented(group))return *parentBody.velocity;if(anchoredParent&&anchoredParent(group))return {};return states[group].velocity;}
  bool activateContact(const ContactSweep& hit){return hit.hit&&hit.obstacle&&activateObstacle&&activateObstacle(*hit.obstacle);}
  bool retireSingleton(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||c.stacks[c.pieces[id].group].size()!=1)return false;protectedParts[id]=1;removals.push_back(id);return true;}
  bool retireDamagedMember(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id])return false;protectedParts[id]=1;removals.push_back(id);return true;}
@@ -182,7 +186,7 @@ struct ContactPhysics {
   std::vector<const ContactObstacle*> out;out.reserve(32+protectionShells.size());
   for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind==4||(i<obstacleAlive.size()&&!obstacleAlive[i])||!solid(o)||(i<protectedObstacles.size()&&protectedObstacles[i]))continue;out.push_back(&o);}
   for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
-  return out;
+  if(sceneContactLeaves)sceneContactLeaves(group,out);return out;
  }
  // Portable scene sweep for a compound body not stored as tank pieces.
  // worldSweep adds terrain and boundaries. Match
@@ -190,7 +194,7 @@ struct ContactPhysics {
  ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false)const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   for(const auto* obstacle:collisionObstacles(excludedGroup)){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=mass(int(group));consider(hit);}}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(c.pieces[id].active&&!protectedParts[id]){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=responseMass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;

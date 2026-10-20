@@ -99,6 +99,7 @@ struct Crane {
  bool pendingClick=false;double clickX=0,clickY=0;
  bool magnetControl=false,magnetArmed=false,pendingMagnet=false;
  std::function<bool(int)> eligible;
+ std::function<void(int)> beforeGrab;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
  void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
@@ -225,7 +226,7 @@ struct Crane {
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
+  const bool wasStacked=group.size()>1;if(beforeGrab)beforeGrab(id);if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
   held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
