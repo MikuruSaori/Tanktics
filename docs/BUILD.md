@@ -170,3 +170,6 @@ Targeted checks on the combined executable: `--training-integration-test` exerci
 Carrier contact metadata (2026-10-19): existing build-world.ps1 now copies generated training1-carrier-contact.bin alongside the unchanged crane artwork. build-level-review.ps1 prepares this small shared companion when missing. It contains source magnet mass/bounds, with no level positions or tutorial records. To regenerate only this metadata/art package, run node native-prototype/prepare-crane.cjs and copy native-prototype/world-assets/training1-carrier-contact.bin into native-prototype/bin/world-assets/. Older artwork caches remain readable, with original rig physics unavailable until the companion is installed.
 
 The existing native executable accepts --world-seeking-test for the focused shared seeking/carrier suite. Use it when only command/capture/release behavior changed; --world-self-test retains the broader shared-engine suite. Neither is a mission playthrough.
+
+
+Acceptance update (2026-10-19): the user confirmed in the original game that three boulders destroy all tank parts and approved merging implementation975f255. The earlier tentative top-only recollection and requests for that comparison are resolved. Prior native suites remain valid; no unchanged tests were rerun for this acceptance record.
