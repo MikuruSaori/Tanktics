@@ -192,6 +192,9 @@
     "native-prototype/test-level-contact.cjs",
     "native-prototype/prepare-level-activation.cjs",
     "native-prototype/world-activation.h",
-    "native-prototype/level-contact-constructors.cjs"
+    "native-prototype/level-contact-constructors.cjs",
+    "native-prototype/prepare-projectiles.cjs",
+    "native-prototype/test-projectiles.cjs",
+    "native-prototype/world-projectiles.h"
   ]
 }

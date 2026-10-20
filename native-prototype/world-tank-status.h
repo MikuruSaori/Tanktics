@@ -10,6 +10,8 @@ struct TankStatus {
  bool demote(){if(!rank)return false;setRank(rank-1);return true;}
  // 4b51f0 increments the byte even at the cap; only equality with4 promotes.
  bool creditKill(){kills=uint8_t(kills+1);return kills==4&&promote();}
+ // 4b5220: undo progress first; crossing zero demotes and leaves three kills.
+ bool creditFriendlyKill(){if(kills){--kills;return false;}if(!demote())return false;kills=3;return true;}
  // 489ec0/489f10 reset nonzero rank when adding an engine or a weapon.
  void attached(int kind){if(rank&&(kind==1||kind==2))setRank(0);}
  bool apply(int subtype){

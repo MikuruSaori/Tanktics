@@ -1,5 +1,6 @@
 #pragma once
 void tankStatusTests(){
+ projectilePayloadTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;
  check(s.rank==0&&s.kills==0&&s.experience==0&&!s.flags&&s.step().modelMode==-1,"Fresh wrapper has zeroed rank/status and no model write");
  for(int rank=1;rank<=5;rank++){s.kills=3;s.experience=900;check(s.promote()&&s.rank==rank&&!s.kills&&!s.experience,"Promotion resets rank progress through cap5");}
@@ -13,6 +14,7 @@ void tankStatusTests(){
  s.apply(8);s.flags|=0x18;update=s.step();check(s.flags==6&&!s.remaining[1]&&!s.remaining[2]&&update.expired==0&&update.modelMode==0,"Cancellation schedules teardown after ordinary status ticks");update=s.step();check(!s.flags&&update.expired==6&&update.restoreComponentRate,"Scheduled effects expire together on next tick");
  s.flags=0x10;check(s.projectileStatusMultiplier()==3&&s.step().expired==0&&s.flags==0x10,"Unrelated status bit remains live and affects projectile creation");s={};s.kills=255;check(!s.creditKill()&&s.kills==0,"Kill byte wraps deterministically");
  const int factors[]={65536,68812,72089,75366,78643,85196};for(int rank=0;rank<=5;rank++){s={};s.setRank(uint8_t(rank));check(s.projectileFactor()==factors[rank],"Projectile creation retains exact initialized rank coefficient");s.flags=0x10;check(s.projectileFactor()==factors[rank]*3,"Any original status byte triples the rank coefficient");}s.setRank(6);bool rejected=false;try{s.projectileFactor();}catch(const std::exception&){rejected=true;}check(rejected,"Unsupported rank cannot index past the original table");
+ s={};s.setRank(2);s.kills=1;s.experience=91;check(!s.creditFriendlyKill()&&s.rank==2&&s.kills==0&&s.experience==91,"Friendly loss first decrements kill progress without resetting experience");check(s.creditFriendlyKill()&&s.rank==1&&s.kills==3&&s.experience==0,"Friendly loss at zero demotes and restores three-kill progress");s={};s.experience=91;check(!s.creditFriendlyKill()&&s.rank==0&&s.kills==0&&s.experience==91,"Rank-zero friendly loss has no invented negative rank or progress");
  std::cout<<checks<<" shared tank rank and temporary-status checks passed\n";
 }
 void healthDamageTests(){

@@ -50,6 +50,10 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Shared era0 sidebar preparation failed'}
   Copy-Item -LiteralPath 'world-assets/training1-gameplay-sidebar.bin' -Destination 'bin/world-assets/training1-gameplay-sidebar.bin'
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-projectiles.bin')){
+  node .\prepare-projectiles.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original projectile table preparation failed'}
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerup-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-powerup-art.bin')){
   node .\prepare-scene-powerups.cjs

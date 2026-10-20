@@ -89,6 +89,7 @@
 !/native-prototype/prepare-level-contact.cjs
 !/native-prototype/prepare-level.cjs
 !/native-prototype/prepare-part-meshes.cjs
+!/native-prototype/prepare-projectiles.cjs
 !/native-prototype/prepare-scene-powerups.cjs
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
@@ -105,6 +106,7 @@
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-contact-terrain.cjs
 !/native-prototype/test-level-contact.cjs
+!/native-prototype/test-projectiles.cjs
 !/native-prototype/test-scene-powerups.cjs
 !/native-prototype/test-stoneage-world.cjs
 !/native-prototype/test-terrain-materials.cjs
@@ -159,6 +161,7 @@
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-powerups.h
 !/native-prototype/world-preview.cpp
+!/native-prototype/world-projectiles.h
 !/native-prototype/world-scene-powerups.h
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
