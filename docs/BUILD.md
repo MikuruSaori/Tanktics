@@ -1,5 +1,7 @@
 # Reproduce the native Windows build
 
+2026-10-19 normal carrier-filter checkpoint: existing executable SHA256482C6388796D54639EE6C58EF6C46B7BE854A64BAE1488CF320C427FDE9DCB24. The build now prepares the source1:0 input-table companion independently when missing. Existing art/contact caches need no regeneration. Normal filter/backend integration is verified; live SDL mouse positioning still uses the current pointer adapter. No manual replay is requested for this backend change. Earlier hashes below are historical.
+
 2026-10-19 carrier input-phase checkpoint: existing executable SHA256073D69F030EA9AA7DEB49B82B5350162F976BD905D4F7D791C01D674C0C202B0. Stone Age right-click pickup/drop now applies on the next normal49ms simulation tick. Live mouse positioning remains the current adapter; physical input stages are integrated separately, without a camera or zoom change. No assets need regeneration or new manual replay for this checkpoint. Earlier hashes below are historical.
 
 Normal menu launch/re-entry (2026-10-19): launch the existing updated executable without preview arguments, then use Main Menu -> Campaign -> Stone Age -> level1. Escape returns to Main Menu; the same menu path opens a fresh source-loaded scene again. This shares the verified window/audio/input handoff with Training1. Exact executable SHA256:BEA9698EEA9ECE0E319913434FBF6CC831269C31678D42E99FC7387D651076B0. No asset regeneration or additional manual gameplay replay is needed for this frontend-only change.

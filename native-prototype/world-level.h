@@ -156,6 +156,7 @@ ContactWorld levelDriveContacts(const LoadedLevel& level){
 struct LevelSimulation {
  LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
+ CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;
  std::vector<uint8_t> ordered,supported;
  explicit LevelSimulation(LoadedLevel& l):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0){
   // The empty compatibility host never runs a Training VM or imports its scene.
@@ -188,6 +189,7 @@ struct LevelSimulation {
  }
  bool destination(double x,double z){refresh();if(!drive.destination(x,z))return false;ordered.at(drive.selected)=1;return true;}
  bool carrierCommand(int owner,int32_t horizontal,int32_t vertical){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.motion.queueViewVector(horizontal,vertical);}
+ bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  bool pointer(float x,float y,const Camera& camera){
   if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
@@ -196,8 +198,14 @@ struct LevelSimulation {
  bool cranePointer(float x,float y,const Camera& camera,bool click=false){if(x<0||x>=W||y<52||y>=H)return false;
   // This is the legacy position adapter, not a physical command producer.
   // Returning to it must retire pending packets/response from the root path.
-  carrier.motion={};const double px=x+camera.x,py=y+camera.y;if(click)return carrier.queueClick(px,py);carrier.pointer(px,py);return true;}
- void step(){carrier.consumeClick();refresh();drive.step();
+  carrier.motion={};carrierInput={};relativeActive=relativePending=false;const double px=x+camera.x,py=y+camera.y;if(click)return carrier.queueClick(px,py);carrier.pointer(px,py);return true;}
+ void step(){
+  if(relativeActive){int horizontal=0,vertical=0;const auto saved=carrierInput;
+   if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bird.yaw,horizontal,vertical))carrierCommand(playerCarrier.owner,horizontal,vertical);
+   else{carrierInput=saved;relativeActive=false;carrier.motion.pending=false;carrier.status="Unsupported original carrier input arithmetic";}
+   relativePending=false;
+  }
+  carrier.consumeClick();refresh();drive.step();
   // Source command execution belongs to the same clock as independent parts,
   // before their contact pass. Until device calibration is recovered, ordinary
   // mouse input still uses pointer(); no synthetic flight packet is generated.
@@ -210,8 +218,8 @@ void levelCraneTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
  {
   LevelSimulation sim(level);auto& crane=sim.carrier;const auto source=sim.playerCarrier.sourcePosition;const auto initial=ContactVector{crane.x,crane.y,crane.z};
-  check(!sim.carrierCommand(1,65536,65536)&&!crane.motion.pending,"Foreign owner cannot queue a local carrier command");
-  check(sim.carrierCommand(0,CarrierMotion::relativeAxis(8),CarrierMotion::relativeAxis(8)),"Source input stages accept calibrated view vectors from the local owner");sim.step();
+  check(!sim.carrierCommand(1,65536,65536)&&!sim.carrierRelative(1,8,8)&&!crane.motion.pending&&!sim.relativePending,"Foreign owner cannot queue a local carrier command");
+  check(sim.carrierRelative(0,8,8)&&sim.relativePending&&crane.x==initial.x,"Normal relative mouse sample waits for the shared source clock");sim.step();
   check(!crane.motion.pending&&crane.motion.commanded,"Normal source simulation clock consumes the local carrier packet");
   check(crane.x>initial.x&&crane.x<=initial.x+.25&&crane.z==initial.z,"Source carrier advances on its actual terrain through the shared root solver");
   check(sim.playerCarrier.sourcePosition==source&&sim.playerCarrier.source==82&&sim.playerCarrier.owner==0,"Root clock preserves original spawn identity and ownership");

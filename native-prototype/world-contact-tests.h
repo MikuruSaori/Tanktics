@@ -1,6 +1,22 @@
 #pragma once
 void carrierInputTests(Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
+ const auto tables=loadCarrierInput();check(tables.ready&&tables.angles[0]==0&&tables.angles[127]==1023&&tables.angles[128]==1023,"Original input tables decode with distinct sine/cosine and inverse-angle layouts");
+ CarrierInputFilter filter;int horizontal=0,vertical=0;
+ check(!filter.step({},65536,0,0,horizontal,vertical),"Unknown input tables cannot fabricate control math");
+ for(const auto axis:{std::array<int,2>{65536,0},{-65536,0},{0,65536},{0,-65536},{65536,65536},{-65536,65536},{65536,-65536},{-65536,-65536}}){
+  filter={};check(filter.step(tables,axis[0],axis[1],0,horizontal,vertical),"Normal source filter supports eight input directions");
+  check((axis[0]==0||int64_t(horizontal)*axis[0]>0)&&(axis[1]==0||int64_t(vertical)*axis[1]>0),"Original lookup quadrant preserves mouse direction");
+  CarrierMotion first;check(first.queueViewVector(horizontal,vertical),"Filtered view output enters the shared packet producer");const auto x=first.pendingX,z=first.pendingZ;
+  check(filter.speed==0&&filter.previousX==0&&filter.previousY==0&&filter.heading==4096,"Normal input does not invent retained speed or coasting");
+  check(filter.step(tables,axis[0],axis[1],0,horizontal,vertical),"Repeated diagonal/cardinal input remains in the valid source lookup domain");CarrierMotion repeated;check(repeated.queueViewVector(horizontal,vertical)&&repeated.pendingX==x&&repeated.pendingZ==z,"Repeated normal sample retains exact source packet rounding");
+  check(filter.step(tables,0,0,0,horizontal,vertical)&&horizontal==0&&vertical==0,"Normal no-input sample stops without residual cursor drift");
+ }
+ filter={};check(filter.step(tables,65536,0,0,horizontal,vertical)&&horizontal==tables.sine[1024]&&vertical==0,"Horizontal input uses exact original sine/cosine coefficients");
+ filter.speed=4*65536;filter.heading=0;check(filter.step(tables,0,0,0,horizontal,vertical)&&horizontal==tables.sine[1024]*4&&vertical==0&&filter.speed==157284,"Inherited speed mode decays by the recovered fixed float constant");
+ filter={};filter.speed=65536;filter.heading=4096;check(filter.step(tables,0,0,512,horizontal,vertical)&&filter.speed==0&&filter.heading==4096,"Inherited stop uses body-relative fallback heading and original sleep threshold");
+ filter={};filter.previousX=filter.previousY=10*65536;const auto unchanged=filter;check(!filter.step(tables,65536,65536,0,horizontal,vertical)&&filter.previousX==unchanged.previousX&&filter.previousY==unchanged.previousY,"Unrecovered out-of-domain inverse lookup fails without partial state mutation");
+ filter={};check(!filter.step(tables,INT32_MAX,INT32_MAX,0,horizontal,vertical)&&filter.speed==0,"Unsupported fixed arithmetic cannot overflow the input state");
  check(CarrierMotion::relativeAxis(0)==0&&CarrierMotion::relativeAxis(7)==0&&CarrierMotion::relativeAxis(8)==65536,"Original descriptor gain8 retains the six-bit positive threshold");
  check(CarrierMotion::relativeAxis(-1)==-65536&&CarrierMotion::relativeAxis(-8)==-65536&&CarrierMotion::relativeAxis(-9)==-131072,"Original negative descriptor masking rounds down rather than toward zero");
  check(CarrierMotion::relativeAxis(INT16_MIN)==-268435456&&CarrierMotion::relativeAxis(INT16_MAX)==268369920,"Signed descriptor limits use defined intermediate arithmetic");

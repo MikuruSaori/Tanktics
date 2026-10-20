@@ -24,6 +24,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Level activation setup preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-activation.bin' -Destination 'bin/world-assets/stoneage1-content-activation.bin'
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-input.bin')){
+  node -e "require('./prepare-crane.cjs').prepareCarrierInput()"
+  if($LASTEXITCODE -ne 0){throw 'Carrier input preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-carrier-input.bin' -Destination 'bin/world-assets/shared-carrier-input.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/training1-carrier-contact.bin')){
   node .\prepare-crane.cjs
   if($LASTEXITCODE -ne 0){throw 'Shared carrier contact preparation failed'}
