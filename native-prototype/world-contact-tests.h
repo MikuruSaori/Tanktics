@@ -1,4 +1,38 @@
 #pragma once
+void componentAttractionTests(ContactPhysics& p,Crane& crane){
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto world=p.world;const auto pieces=c.pieces;const auto policy=c.allowStack;const bool enabled=p.componentAttraction;
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();c.pieces=pieces;p.world=world;p.reset();p.componentAttraction=true;c.allowStack={};p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;};
+ auto add=[&](int id,double x,double z,double y){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=y;part.state=0;part.assemblyLockTicks=0;part.era=0;part.airborne=false;c.stacks[id]={id};};
+ auto pair=[&](double dx=1.5,double dz=0){reset();add(0,22,22,-p.world.parts[0].bounds[2]/65536.0);const double top=p.position(0).y+p.world.parts[0].bounds[3]/65536.0;add(1,22-dx,22-dz,top-p.world.parts[1].bounds[2]/65536.0+3);p.launch(1);};
+ auto tick=[&](){c.stepComponentState([&](int id){p.attractComponent(id,crane.held);});p.step();};
+ check(ContactPhysics::componentDistance({1,0,0})==65536&&ContactPhysics::componentDistance({0,2,0})==131072,"Recovered component distance uses all three axes and fixed square-root scale");
+ pair();const int soloMasks[4]={0,1,2,0},stackMasks[4]={0,2,6,6};
+ for(int upper=0;upper<4;upper++)for(int lower=0;lower<4;lower++){c.pieces[1].kind=upper;c.pieces[0].kind=lower;check((c.attractionTarget(1,0)>=0)==bool(soloMasks[upper]&(1<<lower)),"Original independent attraction kind compatibility");}
+ add(3,22,22,4);c.stacks[3].clear();c.pieces[3].group=0;c.stacks[0].push_back(3);
+ for(int upper=0;upper<4;upper++)for(int lower=0;lower<4;lower++){c.pieces[1].kind=upper;c.pieces[3].kind=lower;check((c.attractionTarget(1,0)==3)==bool(stackMasks[upper]&(1<<lower)),"Original wrapper attraction resolves its last member");}
+ pair();c.pieces[1].era=5;check(p.attractComponent(1)<0,"Contact-era wildcard does not widen original attraction eligibility");c.pieces[1].era=0;
+ c.allowStack=[](int,int){return false;};check(p.attractComponent(1)<0,"Source ownership/unsupported-target policy also gates attraction");c.allowStack={};p.protectedParts[0]=1;check(p.attractComponent(1)<0,"Protected lower body cannot attract a part");p.protectedParts[0]=0;
+ c.pieces[1].state=8;check(p.attractComponent(1)<0,"Active magnet seeking suppresses assembly attraction");c.pieces[1].state=0;check(p.attractComponent(1,1)<0,"Held part cannot independently attract");c.pieces[1].entityType=9;check(p.attractComponent(1)<0,"Resources are excluded from component-private attraction");c.pieces[1].entityType=0;
+ p.states[1].grounded=true;check(p.attractComponent(1)<0,"Grounded component is not pulled into ground-level assembly");p.states[1].grounded=false;c.pieces[1].airborne=false;check(p.attractComponent(1)<0,"Airborne eligibility comes from simulation state");
+ pair(2,0);check(p.attractComponent(1)<0,"Axis-aligned two-unit attraction radius is strict");pair(1.5,1.5);check(p.attractComponent(1)==0,"Same-sign diagonal uses recovered three-unit threshold");pair(1.5,-1.5);check(p.attractComponent(1)<0,"Opposite-sign diagonal retains original two-unit threshold");
+ pair();check(p.attractComponent(1,0)<0,"A carried lower component cannot attract an independent part");
+ pair();p.translate(1,{0,-4,0});check(p.attractComponent(1)<0,"A lower part cannot seek upward into a higher target");
+ pair();const auto before=p.position(1);check(p.attractComponent(1)==0&&(p.position(1)-before).length()==0,"Attraction chooses a lower target without translating or parenting");check(p.states[1].velocity.x==.75&&p.states[1].velocity.y==-1.5,"Original component attraction assigns half the XYZ delta");
+ add(3,before.x+1,before.z,before.y+p.world.parts[1].bounds[2]/65536.0-p.world.parts[3].bounds[3]/65536.0-.25);c.pieces[3].kind=0;check(p.attractComponent(1)==3,"Nearest compatible target is ranked by full three-dimensional separation");
+ pair();c.pieces[1].state=1;c.pieces[1].assemblyLockTicks=0;c.stepComponentState([&](int id){p.attractComponent(id);});check(p.states[1].attracted&&(c.pieces[1].state&1),"Zero lock timer allows the original attraction query without clearing contact lock");pair();
+ p.translate(1,{1.0/65536,0,0});p.attractComponent(1);check(p.states[1].velocity.x==49151/65536.0,"Positive odd fixed delta truncates when halved");pair(-1.5,0);p.translate(1,{-1.0/65536,0,0});p.attractComponent(1);check(p.states[1].velocity.x==-49151/65536.0,"Negative odd fixed delta truncates toward zero rather than shifting");
+ pair();c.pieces[1].state=1;c.pieces[1].assemblyLockTicks=1;c.stepComponentState([&](int id){p.attractComponent(id);});check(!p.states[1].attracted&&c.pieces[1].state==0,"Lock-expiry tick does not also perform attraction");c.stepComponentState([&](int id){p.attractComponent(id);});check(p.states[1].attracted,"Attraction resumes on the entity tick following lock expiry");
+ pair();for(int i=0;i<100&&c.pieces[1].group!=0;i++)tick();check(c.stacks[0]==std::vector<int>({0,1}),"Airborne offset engine approaches and contact-assembles through shared physics");check(!p.states[1].moving&&!c.pieces[1].airborne,"Successful attachment retires independent motion");
+ pair();c.pieces[1].state=8;crane.magnetControl=true;crane.held=1;crane.attached=false;crane.cancelMagnetSeek();check(!(c.pieces[1].state&8)&&crane.held<0,"Original candidate cancellation clears only the seeking state");
+ c.pieces[1].state=0x3b;crane.held=1;crane.attached=true;check(crane.release(false)&&c.pieces[1].state==0x33,"Physical drop clears seeking bit while preserving lock and unrelated state");
+ pair(2.25,1);const double wallX=(p.box(1).center.x+p.box(1).half.x+p.box(0).center.x-p.box(0).half.x)/2;ContactObstacle wall{3,-1,{int(wallX*65536),5*65536,22*65536},0,{-1,1,-5*65536,5*65536,-4*65536,4*65536},4,65536};p.world.obstacles={wall};
+ check(p.attractComponent(1)==0,"Thin-wall case starts with a real compatible attraction target");for(int i=0;i<40;i++){tick();check(c.pieces[1].group==1&&p.position(1).x<wallX,"Continuous shared contact prevents thin-wall assembly tunneling");}
+ reset();add(3,22.25,21,-p.world.parts[3].bounds[2]/65536.0);add(0,21.125,20.5,3.5);add(1,20,20,6);p.launch(1);
+ check(p.attractComponent(1,0)==3,"Attraction can seek a supported lower part past an unrelated carried body");for(int i=0;i<20;i++){c.stepComponentState([&](int id){p.attractComponent(id,0);});p.step(0);}
+ check(p.contacts>0&&c.stacks[0]==std::vector<int>{0}&&c.pieces[1].group!=0&&p.states[0].velocity.length()==0,"Carried-body contact cannot steal assembly parenting or wake an independently held child");
+ p.world.obstacles.clear();pair();p.componentAttraction=false;check(p.attractComponent(1)<0,"Legacy Training adapter does not silently enable new source entity behavior");
+ crane.physics=nullptr;p.world=world;crane.training.reset();crane.reset();c.pieces=pieces;c.allowStack=policy;p.reset();p.componentAttraction=enabled;crane.physics=&p;std::cout<<checks<<" shared airborne component attraction/state checks passed\n";
+}
 void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;
  {
@@ -207,7 +241,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){
