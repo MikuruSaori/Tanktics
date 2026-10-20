@@ -156,7 +156,7 @@ ContactWorld levelDriveContacts(const LoadedLevel& level){
 // 496000: recycling is independent of current health, owner and part kind.
 // Only the resource family/subtypes already adapted to native bodies are used.
 int recyclingValue(const TankPiece& part,int factoryEra){if(factoryEra<0||factoryEra>4)return -1;if(part.entityType==0)return part.era<0||part.era>5?-1:1+int(part.era!=factoryEra);if(part.entityType==9)return part.variant==0?2:part.variant==4?6:-1;return -1;}
-struct FactoryRuntime {int source=-1,owner=-1,era=-1,obstacle=-1,intakeSource=-1,stock=0,accepted=0;ContactObstacle intake;};
+struct FactoryRuntime : FactoryProduction {int source=-1,owner=-1,era=-1,obstacle=-1,intakeSource=-1,accepted=0;ContactObstacle intake;};
 struct LevelSimulation {
  LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
@@ -191,8 +191,10 @@ struct LevelSimulation {
  ~LevelSimulation(){level.components.allowStack={};}
  bool supportedGroup(int group)const{if(group<0||size_t(group)>=level.components.stacks.size()||level.components.stacks[group].empty())return false;for(int id:level.components.stacks[group])if(!supported[id])return false;return true;}
  void initializeFactories(){
+  const auto setup=decodeFactorySetup(levelBytes(level.def.name,"-factory.bin"),level.def.index,level.def.dimension);
   for(size_t source=0;source<level.data.entities.size();source++){const auto& e=level.data.entities[source];if(e.role!=5)continue;
    if(e.subtype!=0||e.angles[0]||e.angles[2]||(e.angles[1]&1023))throw std::runtime_error("Unsupported factory initialization");FactoryRuntime f;f.source=int(source);f.owner=e.owner;f.era=e.subtype;
+   const auto saved=std::find_if(setup.begin(),setup.end(),[&](const auto& s){return s.source==f.source;});if(saved==setup.end()||saved->offset!=e.offset||saved->owner!=e.owner||saved->era!=e.subtype||saved->orders.size()!=size_t(e.production))throw std::runtime_error("Mixed factory source queue");f.flags=saved->flags;f.orders=saved->orders;
    for(size_t i=0;i<physics.world.sourceObstacles.size();i++)if(physics.world.sourceObstacles[i][0]==1&&physics.world.sourceObstacles[i][1]==int(source)){f.obstacle=int(i);break;}
    for(size_t i=0;i<level.data.entities.size();i++){const auto& child=level.data.entities[i];if(child.role==7&&child.parent==int(source)&&child.model==61){f.intakeSource=int(i);break;}}
    if(f.obstacle<0||f.intakeSource<0)throw std::runtime_error("Missing original factory contact children");const auto& child=level.data.entities[f.intakeSource];if(child.source[0]||child.source[2]||child.angles!=std::array<int,3>{0,0,0})throw std::runtime_error("Unsupported factory child transform");
@@ -200,13 +202,14 @@ struct LevelSimulation {
    // retained mesh vertices are original fixed-grid data, not sprite bounds.
    f.intake=physics.world.obstacles[f.obstacle];f.intake.position[1]+=child.source[1];f.intake.bounds={-0x18000,0x18000,INT32_MAX,INT32_MIN,-0x18000,0x18000};for(const auto& v:level.meshes.parts.at(child.mesh).vertices){const int y=int(std::lround(v.y*65536));f.intake.bounds[2]=std::min(f.intake.bounds[2],y);f.intake.bounds[3]=std::max(f.intake.bounds[3],y);}if(f.intake.bounds[2]>f.intake.bounds[3])throw std::runtime_error("Missing factory intake geometry");factories.push_back(f);
   }
+  if(factories.size()!=setup.size())throw std::runtime_error("Unbound factory setup");
  }
  bool factoryContact(int id,const ContactSweep& hit,ContactVector movement){
   auto& part=level.components.pieces.at(id);const int group=part.group;if(!hit.hit||!hit.obstacle||!part.active||physics.protectedParts[id]||physics.parented(group)||level.components.stacks[group].size()!=1||(id==carrier.held&&carrier.attached))return false;
   for(auto& f:factories)if(hit.obstacle==&physics.world.obstacles[f.obstacle]){const int value=recyclingValue(part,f.era);if(value<0)return false;const auto leaf=contactSweep(physics.box(id),movement,physics.box(f.intake),true);
    // The existing conservative wrapper remains the safety boundary. Do not
    // consume on base contact or through an earlier intervening collider.
-   if(!leaf.hit||leaf.fraction>hit.fraction+1e-9||!physics.retireSingleton(id))return false;f.stock=healthShort(f.stock+value);f.accepted++;return true;
+   if(!leaf.hit||leaf.fraction>hit.fraction+1e-9||!physics.retireSingleton(id))return false;f.credit(value);f.accepted++;return true;
   }
   return false;
  }
@@ -623,7 +626,11 @@ void levelFactoryTests(){
  hit.obstacle=&p.world.obstacles.back();check(!sim.factoryContact(rock,hit,{})&&f.stock==9,"Unrelated scene records cannot collect resources");const int tank=std::find_if(sim.activation.assemblies.begin(),sim.activation.assemblies.end(),[](const auto& a){return a.owner==0;})->group;hit.obstacle=&p.world.obstacles[f.obstacle];check(!sim.factoryContact(c.stacks[tank].front(),hit,{})&&sim.drive.stats(tank).active,"A complete player tank cannot be recycled as a loose member");
  // Removal can also occur while a component is seeking, before capture.
  int radar=-1;for(size_t i=0;i<c.pieces.size();i++)if(c.pieces[i].active&&c.stacks[c.pieces[i].group].size()==1&&c.pieces[i].entityType==0&&c.pieces[i].kind==3){radar=int(i);break;}check(radar>=0,"Seeking case uses an original loose radar");const auto top=p.box(f.intake);p.translate(radar,ContactVector{top.center.x,top.center.y+top.half.y-p.world.parts[radar].bounds[2]/65536.0+.1,top.center.z}-p.position(radar));sim.carrier.magnetControl=sim.carrier.magnetArmed=true;check(sim.carrier.grab(radar,true)&&bool(c.pieces[radar].state&8),"Original loose component begins armed shared crane seeking");sim.carrier.attachmentPoint=p.position(radar)+ContactVector{0,-1,0};for(int tick=0;tick<10&&c.pieces[radar].active;tick++)sim.carrier.step(true);check(!c.pieces[radar].active&&sim.carrier.held<0&&!sim.carrier.attached&&(c.pieces[radar].state&8)==0&&f.stock==10,"Intake retirement clears seeking and prevents capture of a removed component in the same tick");
- check(level.data.entities[f.source].source==original&&sim.factories.front().owner==0,"Resource accounting does not rewrite factory identity or ownership");std::cout<<checks<<" source factory initialization, intake and recycling checks passed\n";
+ check(level.data.entities[f.source].source==original&&sim.factories.front().owner==0,"Resource accounting does not rewrite factory identity or ownership");
+ check(f.orders.size()==59&&f.flags==1&&f.cursor==0&&f.progress==0&&f.sheep==0&&f.speed==0,"Original59-entry repeating queue initializes independently of inactive output/parent adapters");
+ FactoryProduction clock=f;clock.stock=118;for(int i=0;i<6;i++)clock.addSheep();for(size_t i=0;i<f.orders.size();i++){FactoryOrder produced{};int ticks=0;while(ticks++<60&&!clock.step(produced)){}check(ticks<=59&&produced==f.orders[i],"Recovered clock preserves every actual source output descriptor, including powerups");}check(clock.stock==0&&clock.cursor==0&&f.stock==10&&f.cursor==0,"Source sequence repeats and consumes exact costs without enabling an unbound live output adapter");
+ const auto setupBytes=levelBytes(level.def.name,"-factory.bin");for(int mode=0;mode<8;mode++){auto b=setupBytes;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)b[8]=24;if(mode==3)b[12]=63;if(mode==4)b[16]=5;if(mode==5)b[28]=4;if(mode==6)b[32]=5;if(mode==7)b[40]=129;bool rejected=false;try{decodeFactorySetup(b,0,127);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed or mixed source factory setup is rejected");}
+ std::cout<<checks<<" source factory initialization, intake and recycling checks passed\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
  int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};

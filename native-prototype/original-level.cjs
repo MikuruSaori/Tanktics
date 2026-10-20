@@ -26,7 +26,8 @@ function decodeLevel(data,level,inventory=inspect(data)){
  for(const r of records('0x436c10')){const v=Buffer.from(r.bytes,'hex');add(r,4,{...transform(v,0,12),owner:v[25]});}
  // 0x430820 -> 0x43cc30: owner byte0, era byte1, production list count byte2.
  for(const reader of ['0x436cc0','0x436d80','0x436dc0'])for(const r of records(reader)){const v=Buffer.from(r.bytes,'hex'),p=reader==='0x436cc0'?12:8,o=reader==='0x436cc0'?24:20;
-  add(r,5,{...transform(v,p,o),owner:v[0],subtype:v[1],productionCount:v[2],reader});}
+  assert(v[2]<=128&&32+v[2]*4<=v.length,'Invalid original production queue');
+  add(r,5,{...transform(v,p,o),owner:v[0],subtype:v[1],productionCount:v[2],productionFlags:v[3],productionEntries:Array.from({length:v[2]},(_,i)=>Array.from(v.subarray(32+i*4,36+i*4))),reader});}
  // 0x430990 branches to single class17 or compound classes31/32/33.
  // Their receiver identity is inferred from the mission/layout, not proven here.
  for(const r of records('0x437480')){const v=Buffer.from(r.bytes,'hex');add(r,6,{...transform(v,0,12),owner:-1,kind:v[24],subtype:v[26],state:v[25]});}

@@ -4,10 +4,13 @@ const {prepareLevelContact}=require('./prepare-level-contact.cjs');
 const {prepareContact}=require('./prepare-contact.cjs');
 const {trainingComponents}=require('../scripts/tank-components.cjs');
 const {prepareLevelActivation}=require('./prepare-level-activation.cjs');
+const {prepareFactory}=require('./prepare-factory.cjs');
 const {rollEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
 const root=path.dirname(__dirname),read=p=>fs.readFileSync(path.join(root,p));
 const result=prepareLevelContact({write:false,quiet:true}),{bytes,world,source,report}=result;
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
+const factory=prepareFactory({write:false,quiet:true,source});eq(factory.bytes,read('native-prototype/bin/world-assets/stoneage1-content-factory.bin'));eq(factory.factories.length,1);eq(factory.factories[0].orders.length,59);eq(factory.factories[0].flags,1);eq(factory.factories[0].orders[0],[176,0,0,0]);eq(factory.factories[0].orders[13],[176,20,9,0]);eq(factory.factories[0].orders[58],[176,20,4,0]);
+for(const f of factory.factories){const e=source.entities[f.entity],r=source.scene.objectGroups.groups.find(g=>g.reader===e.reader).records.find(r=>r.offset===e.offset),raw=Buffer.from(r.bytes,'hex');eq([f.offset,f.owner,f.era,f.flags],[r.offset,raw[0],raw[1],raw[3]]);for(let i=0;i<f.orders.length;i++)eq(f.orders[i],Array.from(raw.subarray(32+i*4,36+i*4)));}
 eq(bytes,read('native-prototype/bin/world-assets/stoneage1-content-contact.bin'));
 eq(report.simulationReady,false);eq(report.missingObstacleRecords,0);eq(report.parts.length,72);eq(report.unverifiedActivationRecords,0);
 eq(report.obstacles.length,562);eq(report.obstacleBindings.length,562);
