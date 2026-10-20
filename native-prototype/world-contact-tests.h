@@ -1,4 +1,20 @@
 #pragma once
+void tankStatusTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;
+ check(s.rank==0&&s.kills==0&&s.experience==0&&!s.flags&&s.step().modelMode==-1,"Fresh wrapper has zeroed rank/status and no model write");
+ for(int rank=1;rank<=5;rank++){s.kills=3;s.experience=900;check(s.promote()&&s.rank==rank&&!s.kills&&!s.experience,"Promotion resets rank progress through cap5");}
+ s.kills=3;s.experience=900;check(!s.promote()&&s.rank==5&&s.kills==3&&s.experience==900,"Capped promotion preserves progress");check(!s.creditKill()&&s.kills==4&&s.rank==5,"Fourth kill at cap cannot reset progress");
+ s.setRank(0);check(!s.demote(),"Rank cannot fall below zero");for(int i=0;i<3;i++)check(!s.creditKill(),"First three kills retain rank");check(s.creditKill()&&s.rank==1&&s.kills==0,"Fourth kill promotes and resets counter");check(s.demote()&&s.rank==0,"Demotion shares rank setter");
+ s.setRank(2);s.kills=2;s.experience=70;s.attached(3);check(s.rank==2&&s.kills==2&&s.experience==70,"Radar attachment preserves rank progress");s.attached(1);check(!s.rank&&!s.kills&&!s.experience,"Engine attachment resets nonzero rank");s.setRank(3);s.attached(2);check(!s.rank,"Weapon attachment resets nonzero rank");s.kills=2;s.attached(1);check(s.kills==2,"Rank-zero attachment does not invoke rank setter");
+ s={};check(!s.apply(9)&&!s.flags,"Factory health subtype cannot become a tank status");
+ for(int subtype:{4,0,8}){s={};check(s.apply(subtype)&&s.projectileStatusMultiplier()==3,"Verified tank status changes future projectile multiplier");TankStatus::Update update;for(int tick=0;tick<400;tick++)update=s.step();check(s.flags&&update.expired==0&&s.remaining==std::array<uint16_t,3>{},"Four hundred decrements retain status on the zero boundary");update=s.step();check(!s.flags&&update.expired&&update.modelMode==0&&update.restoreComponentRate==(subtype==0)&&s.projectileStatusMultiplier()==1,"Following tick expires status and requests exact teardown");}
+ s={};s.apply(4);for(int tick=0;tick<399;tick++)s.step();s.apply(4);check(s.remaining[0]==400&&s.step().modelMode==3&&s.remaining[0]==399,"Repeated delivery restarts the original400 counter");
+ s={};s.apply(0);s.apply(4);s.remaining[0]=0;auto update=s.step();check(s.flags==2&&s.remaining[1]==399&&update.expired==1&&update.modelMode==0,"Later bit1 expiry overrides bit2 model write in original order");
+ s.apply(8);s.flags|=0x18;update=s.step();check(s.flags==6&&!s.remaining[1]&&!s.remaining[2]&&update.expired==0&&update.modelMode==0,"Cancellation schedules teardown after ordinary status ticks");update=s.step();check(!s.flags&&update.expired==6&&update.restoreComponentRate,"Scheduled effects expire together on next tick");
+ s.flags=0x10;check(s.projectileStatusMultiplier()==3&&s.step().expired==0&&s.flags==0x10,"Unrelated status bit remains live and affects projectile creation");s={};s.kills=255;check(!s.creditKill()&&s.kills==0,"Kill byte wraps deterministically");
+ const int factors[]={65536,68812,72089,75366,78643,85196};for(int rank=0;rank<=5;rank++){s={};s.setRank(uint8_t(rank));check(s.projectileFactor()==factors[rank],"Projectile creation retains exact initialized rank coefficient");s.flags=0x10;check(s.projectileFactor()==factors[rank]*3,"Any original status byte triples the rank coefficient");}s.setRank(6);bool rejected=false;try{s.projectileFactor();}catch(const std::exception&){rejected=true;}check(rejected,"Unsupported rank cannot index past the original table");
+ std::cout<<checks<<" shared tank rank and temporary-status checks passed\n";
+}
 void healthDamageTests(){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto data=loadHealth();
  check(data.models[657].maximum==10&&data.models[942].maximum==10240,"Shared constructor data retains original low and high health values instead of a universal default");
@@ -289,7 +305,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();motionModeTests();
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();tankStatusTests();motionModeTests();
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

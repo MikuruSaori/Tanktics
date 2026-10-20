@@ -118,6 +118,7 @@
     "native-prototype/prepare-crane.cjs",
     "native-prototype/prepare-health.cjs",
     "native-prototype/world-health.h",
+    "native-prototype/world-tank-status.h",
     "native-prototype/world-factory.h",
     "native-prototype/world-powerups.h",
     "native-prototype/world-factory-sidebar.h",
