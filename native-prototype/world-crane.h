@@ -215,7 +215,7 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
- void sync(){if(held>=0&&!c.pieces[held].active){held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed by tutorial";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ void sync(){if(held>=0&&!c.pieces[held].active){forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
  void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=magnetArmed=pendingMagnet=false;if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
@@ -252,7 +252,7 @@ struct Crane {
   if(seeking>=0)physics->requestRootMotion(c.pieces[seeking].group,true);
   auto parent=[this](){return attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
   if(magnetControl)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
-  if(seeking>=0&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
+  sync();if(seeking>=0&&c.pieces[seeking].active&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
    // unported; proximity alone must not attach an obstructed or underside part.
