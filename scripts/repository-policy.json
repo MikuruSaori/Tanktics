@@ -201,6 +201,7 @@
     "native-prototype/world-source-combat.h",
     "native-prototype/prepare-destruction-effects.cjs",
     "native-prototype/world-effects.h",
-    "native-prototype/world-scene-effects.h"
+    "native-prototype/world-scene-effects.h",
+    "native-prototype/world-sprite-effects.h"
   ]
 }
