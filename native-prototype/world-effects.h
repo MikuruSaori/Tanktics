@@ -18,8 +18,9 @@ struct ModelEffect {
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
 };
 struct ModelEffects {
- // Native bound, not a recovered original pool capacity.
- std::array<ModelEffect,256> slots;std::vector<int> order,pending;
+ // 47acc0 initializes the original shared transient pool to0x390 slots.
+ static constexpr size_t Capacity=912;
+ std::array<ModelEffect,Capacity> slots;std::vector<int> order,pending;
  int spawn(int model,uint16_t life=0xffff){if(model<0)return -1;for(size_t i=0;i<slots.size();i++)if(!slots[i].active){slots[i]={};slots[i].active=true;slots[i].model=model;slots[i].life=life;order.insert(order.begin(),int(i));return int(i);}return -1;}
  bool retire(int id){if(id<0||id>=int(slots.size())||!slots[id].active||(slots[id].flags&0x100))return false;slots[id].flags|=0x100;pending.push_back(id);return true;}
  void step(const std::function<int32_t(int32_t,int32_t)>& height,int baselineShade=16){
@@ -52,7 +53,7 @@ void modelEffectTests(){
  const int next=pool.spawn(127);check(next==id&&!pool.slots[next].update&&!pool.slots[next].removed&&pool.slots[next].flags==0x14,"Reused slot clears callbacks, flags and stale state");auto& n=pool.slots[next];n.flags=0;n.velocity={65536,65536,-65536};pool.step({});check(n.velocity==std::array<int32_t,3>{63898,55706,-63898}&&n.position==n.velocity&&n.life==0xffff,"Original float damping precedes8192 gravity and fixed-point translation");n.flags=0x80;const auto pos=n.position,vel=n.velocity;n.update=[&](auto&){++updated;};pool.step({});check(updated==4&&n.position==pos&&n.velocity==vel,"Motion-suppressed effects still run their update callback");
  n.update={};n.flags=0x16;n.position={0,1,0};n.velocity={0,-2,0};int ground=0;n.ground=[&](auto& effect){++ground;check(effect.position[1]==0,"Ground callback receives clamped position");};pool.step([](int32_t,int32_t){return 0;});check(ground==1&&n.velocity[1]==2&&pool.pending.empty(),"Terrain model bounces after callback without implicit removal");n.flags=0x36;n.position[1]=1;n.velocity[1]=-2;pool.step([](int32_t,int32_t){return 0;});check(ground==2&&(n.flags&0x100)&&n.velocity[1]==-2,"Terrain-removal flag queues death without a bounce");pool.flush();
  const int parent=pool.spawn(133,0);int child=-1;pool.slots[parent].update=[&](auto&){child=pool.spawn(127,1);};pool.slots[parent].removed=[&](auto&){check(pool.slots[parent].active,"Dying slot is reserved during its removal callback");};pool.step({});check(child>=0&&child!=parent&&pool.slots[child].life==1,"Callback-created effect waits until the next update pass");pool.flush();check(!pool.slots[parent].active&&pool.slots[child].active,"Child effect survives the spawning effect's cleanup");pool.step({});check(pool.slots[child].life==0,"New effect joins the next pass normally");pool.retire(child);pool.flush();
- for(size_t i=0;i<pool.slots.size();i++)check(pool.spawn(133)>=0,"Bounded effect pool admits each independent slot");const auto order=pool.order;check(pool.spawn(133)<0&&pool.order==order,"Pool exhaustion refuses allocation without disturbing live effects");check(!pool.retire(-1)&&!pool.retire(256)&&pool.spawn(-1)<0,"Invalid effects cannot index or mutate the pool");
+ for(size_t i=0;i<pool.slots.size();i++)check(pool.spawn(133)>=0,"Original912-slot effect pool admits each independent slot");const auto order=pool.order;check(pool.spawn(133)<0&&pool.order==order,"Pool exhaustion refuses allocation without disturbing live effects");check(!pool.retire(-1)&&!pool.retire(int(ModelEffects::Capacity))&&pool.spawn(-1)<0,"Invalid effects cannot index or mutate the pool");
  std::cout<<checks<<" shared model-effect lifecycle and motion checks passed\n";
 }
 void modelEffectMatrixTests(const std::array<int,5120>& sine){
