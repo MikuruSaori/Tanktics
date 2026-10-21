@@ -28,7 +28,9 @@ struct SceneEffects {
  int spawnSprite(int subtype){if(subtype<0||subtype>=11)return -1;const int id=pool.spawn(623+subtype);if(id>=0){meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=true;spriteKinds[id]=subtype;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[subtype]);auto& e=pool.slots[id];e.flags=4;e.update=[this,id](ModelEffect&){if(!clocks[id].active)pool.retire(id);};}return id;}
  // 480b90 creates a type10 model effect: its finite lifetime survives the
  // stopped sprite clock, whose static alias210 matches the first frame621.
- int spawnSheepDeath(){if(spriteArt.programs.size()!=12||spriteArt.programs[11].sequence!=93)return -1;const int id=pool.spawn(975,10);if(id>=0){meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=false;spriteKinds[id]=11;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[11]);}return id;}
+ int spawnSheepDeath(){if(spriteArt.programs.size()<12||spriteArt.programs[11].sequence!=93)return -1;const int id=pool.spawn(975,10);if(id>=0){meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=false;spriteKinds[id]=11;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[11]);}return id;}
+ // Original type0 retires after its sequence0 clock becomes inactive.
+ int spawnHeatDistortion(){if(spriteArt.programs.size()!=13||spriteArt.programs[12].sequence!=0)return -1;const int id=pool.spawn(622);if(id>=0){meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=true;spriteKinds[id]=12;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[12]);auto& e=pool.slots[id];e.flags=4;e.update=[this,id](ModelEffect&){if(!clocks[id].active)pool.retire(id);};}return id;}
  int spawnGround(int variant,const std::array<int32_t,3>& origin,int radius,uint16_t life,const std::array<int,5120>& sine,const std::function<int32_t(int32_t,int32_t)>& height){
   // The current512-pixel raster guard covers the actual source factory/base
   // spans (largest radius7.5234375). Refuse wider unsupported patches atomically.

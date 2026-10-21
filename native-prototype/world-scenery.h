@@ -1,7 +1,7 @@
 #pragma once
 #include <unordered_map>
 
-struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};const std::vector<uint8_t>* paletteBlend=nullptr;};
+struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};const std::vector<uint8_t>* paletteBlend=nullptr;std::vector<int16_t> displacement{};};
 struct SceneryInstance {int x,y,sprite;};
 struct Scenery {std::vector<ScenerySprite> sprites;std::vector<SceneryInstance> instances;};
 int switchBlinkFrame(Uint64 elapsedMs){return int((elapsedMs/(3*49))%2);}
@@ -36,9 +36,17 @@ Scenery loadIdle(const World& world,const char* layer){
  if(!f)throw std::runtime_error("Missing idle assets; run build-world.ps1");
  return decodeScenery(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world.w,world.h);
 }
+// Original4613fe stages the complete displacement sprite before copying back.
+// Its atlas encodes signed offsets in the736-byte indexed source framebuffer.
+// Native RGB has no original offscreen gutter: refuse any unavailable sample.
+bool sceneryDistortion(const ScenerySprite& s,int x,int y,void* pixels,int pitch){
+ if(s.width<=0||s.height<=0||s.displacement.size()!=size_t(s.width)*s.height)throw std::runtime_error("Invalid displacement sprite");if(x<0||y<0||x+2*s.width>=W||y+s.height>=H)return false;std::vector<uint32_t> staged(s.displacement.size());
+ for(int row=0;row<s.height;row++)for(int column=0;column<s.width;column++){const size_t at=size_t(row)*s.width+column;const int offset=s.displacement[at],sy=int(std::lround(offset/736.0)),sx=offset-sy*736,sampleX=x+column+sx,sampleY=y+row+sy;if(sampleX<0||sampleX>=W||sampleY<0||sampleY>=H)return false;const auto* source=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(pixels)+size_t(sampleY)*pitch);staged[at]=source[sampleX];}
+ for(int row=0;row<s.height;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y+row)*pitch);std::copy_n(staged.data()+size_t(row)*s.width,s.width,target+x);}return true;
+}
 void sceneryFrame(const Scenery& scene,const std::vector<uint32_t>& palette,int cameraX,int cameraY,void* pixels,int pitch){
  std::unordered_map<uint32_t,uint8_t> indices;
- for(const auto& o:scene.instances){const auto& s=scene.sprites[o.sprite];const int dx=o.x-cameraX,dy=o.y-cameraY;
+ for(const auto& o:scene.instances){const auto& s=scene.sprites[o.sprite];const int dx=o.x-cameraX,dy=o.y-cameraY;if(!s.displacement.empty()){sceneryDistortion(s,dx,dy,pixels,pitch);continue;}
   if(s.paletteBlend&&indices.empty()){if(s.paletteBlend->size()!=65536)throw std::runtime_error("Invalid scenery blend table");for(size_t i=0;i<palette.size();i++)indices.emplace(palette[i],uint8_t(i));}
   for(int y=std::max(0,-dy);y<std::min(s.height,H-dy);y++){
    auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y+dy)*pitch);
