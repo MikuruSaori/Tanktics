@@ -1,10 +1,18 @@
 #pragma once
 // Unbound, non-fading model-effect core: 479d60, 47b110, 479cd0,
-// 479b30/479bb0/479ad0 and deferred 479c50 cleanup. Matrix/parent and
+// 479b30/479bb0/479ad0 and deferred 479c50 cleanup. Parent following and
 // palette-fade programs remain separate adapters, not implicit approximations.
+// 483bd0 mode2 uses full16-bit float products to build the initial increment;
+// 47e2e0 then composes each live matrix with arithmetic8-bit shifted products.
+PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int,5120>& sine){
+ const int sx=sine[pitch&4095],cx=sine[(pitch&4095)+1024],sy=sine[yaw&4095],cy=sine[(yaw&4095)+1024],sz=sine[roll&4095],cz=sine[(roll&4095)+1024];
+ const PartRotation x{{{{65536,0,0}},{{0,cx,-sx}},{{0,sx,cx}}}},y{{{{cy,0,sy}},{{0,65536,0}},{{-sy,0,cy}}}},z{{{{cz,-sz,0}},{{sz,cz,0}},{{0,0,65536}}}};
+ auto product=[](const PartRotation& a,const PartRotation& b){PartRotation out{};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int k=0;k<3;k++)out[row][column]+=int(std::trunc(float(float(a[row][k])*float(b[k][column]))/65536.0f));return out;};return product(product(z,x),y);
+}
 struct ModelEffect {
  bool active=false;int model=-1;uint16_t flags=0x14,life=0xffff;
  std::array<int32_t,3> position{},velocity{};
+ PartRotation rotation=partRotation(0,0,0),increment=partRotation(0,0,0);bool rotates=false;
  std::function<void(ModelEffect&)> update,ground,removed;
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
 };
@@ -17,6 +25,7 @@ struct ModelEffects {
   // New effects join the head of the original active list; they start updating
   // on the next pass. Fixed slots also keep callback references stable.
   const auto active=order;for(int id:active){auto& e=slots[id];if(!e.active)continue;
+   if(e.rotates)e.rotation=multiplyPartRotation(e.rotation,e.increment);
    if(e.life!=0xffff){if(e.life)--e.life;else retire(id);}
    if(e.update)e.update(e);
    // Queued (0x100) is distinct from motion suppression (0x80): even a
@@ -44,6 +53,11 @@ void modelEffectTests(){
  const int parent=pool.spawn(133,0);int child=-1;pool.slots[parent].update=[&](auto&){child=pool.spawn(127,1);};pool.slots[parent].removed=[&](auto&){check(pool.slots[parent].active,"Dying slot is reserved during its removal callback");};pool.step({});check(child>=0&&child!=parent&&pool.slots[child].life==1,"Callback-created effect waits until the next update pass");pool.flush();check(!pool.slots[parent].active&&pool.slots[child].active,"Child effect survives the spawning effect's cleanup");pool.step({});check(pool.slots[child].life==0,"New effect joins the next pass normally");pool.retire(child);pool.flush();
  for(size_t i=0;i<pool.slots.size();i++)check(pool.spawn(133)>=0,"Bounded effect pool admits each independent slot");const auto order=pool.order;check(pool.spawn(133)<0&&pool.order==order,"Pool exhaustion refuses allocation without disturbing live effects");check(!pool.retire(-1)&&!pool.retire(256)&&pool.spawn(-1)<0,"Invalid effects cannot index or mutate the pool");
  std::cout<<checks<<" shared model-effect lifecycle and motion checks passed\n";
+}
+void modelEffectMatrixTests(const std::array<int,5120>& sine){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto identity=partRotation(0,0,0);check(modelEffectRotation(0,0,0,sine)==identity,"Original sine table preserves exact identity matrix");const PartRotation golden{{{{29407,-52535,25885}},{{49273,37850,20838}},{{-31655,10113,56485}}}};check(modelEffectRotation(101,333,617,sine)==golden,"Mixed-axis initial increment preserves full16-bit product staging");
+ ModelEffects pool;const int id=pool.spawn(133);auto& e=pool.slots[id];e.rotates=true;e.increment=modelEffectRotation(0,1024,0,sine);for(int step=0;step<4;step++)pool.step({});check(e.rotation==identity,"Four cardinal incremental turns preserve exact matrix identity");e.rotation=modelEffectRotation(0,1024,0,sine);e.increment=modelEffectRotation(1024,0,0,sine);const PartRotation composed{{{{0,65536,0}},{{0,0,-65536}},{{-65536,0,0}}}};e.flags=0x80;bool observed=false;e.update=[&](auto& effect){observed=effect.rotation==composed;};pool.step({});check(e.rotation==composed&&observed,"Rotation composes on the right before callback even when motion is suppressed");e.update={};e.rotation=identity;e.increment=golden;pool.step({});const PartRotation shifted{{{{29184,-52736,25856}},{{49152,37632,20736}},{{-31744,9984,56320}}}};check(e.rotation==shifted,"Per-tick matrix multiplication retains arithmetic shift behavior for negative entries");
+ std::cout<<checks<<" original model-effect incremental matrix checks passed\n";
 }
 void destructionEffectCatalogTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto bytes=destructionEffectBytes(".bin");const auto data=decodeDestructionEffects(bytes);const auto meshes=decodePartMeshes(destructionEffectBytes("-meshes.bin"),12);

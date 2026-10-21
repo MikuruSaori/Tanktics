@@ -1,6 +1,7 @@
 #pragma once
 void tankStatusTests(){
  modelEffectTests();
+ modelEffectMatrixTests(loadCarrierInput().sine);
  projectilePayloadTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;
  check(s.rank==0&&s.kills==0&&s.experience==0&&!s.flags&&s.step().modelMode==-1,"Fresh wrapper has zeroed rank/status and no model write");

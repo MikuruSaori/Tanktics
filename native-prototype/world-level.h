@@ -139,7 +139,7 @@ struct LoadedLevel {
  }
  // Keep the same component renderer used by Training. Source records and the
  // non-component scene stay immutable; moving artwork and picking share one list.
- void syncComponents(const std::vector<std::pair<double,SceneryInstance>>& extra={},int extraEntity=-1){
+ void syncComponents(const std::vector<std::pair<double,SceneryInstance>>& extra={},int extraEntity=-1,const std::vector<std::pair<double,SceneryInstance>>& transient={}){
   if(!components.meshes)components.installMeshes(meshes,scene,componentMeshes);
   components.updateMeshImages(scene);auto order=staticScene;
   for(auto& item:order){const int source=item.second.second;if(source<0||source>=int(data.entities.size())||data.entities[source].role!=12)continue;const auto& e=data.entities[source];const auto pose=powerupPose(e.subtype,{e.source[0]/65536.0,e.source[1]/65536.0,e.source[2]/65536.0},0);item.second.first=pose;poses[source]=pose;}
@@ -148,6 +148,7 @@ struct LoadedLevel {
    order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,{pose,entity}});
   }
   for(const auto& e:extra)order.push_back({e.first,{e.second,extraEntity}});
+  for(const auto& e:transient)order.push_back({e.first,{e.second,-1}});
   std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});scene.instances.clear();entityAt.clear();
   for(const auto& o:order){scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
  }
@@ -161,7 +162,7 @@ struct LoadedLevel {
   staticScene.erase(std::remove_if(staticScene.begin(),staticScene.end(),[&](const auto& item){return sourceRetired(item.second.second);}),staticScene.end());focusable.erase(std::remove_if(focusable.begin(),focusable.end(),[&](int id){return sourceRetired(id);}),focusable.end());return true;
  }
  int sourceInspection(int entity)const{return entity>=0&&entity<int(data.entities.size())&&!sourceRetired(entity)?entity:-1;}
- int pick(int x,int y)const{for(size_t k=scene.instances.size();k-->0;){if(sourceRetired(entityAt[k]))continue;const auto& o=scene.instances[k];const auto& s=scene.sprites[o.sprite];int px=x-o.x,py=y-o.y;if(px>=0&&py>=0&&px<s.width&&py<s.height){const size_t at=size_t(py)*s.width+px;if(s.coverage.empty()?s.pixels[at]!=0:s.coverage[at]!=0)return entityAt[k];}}return -1;}
+ int pick(int x,int y)const{for(size_t k=scene.instances.size();k-->0;){if(entityAt[k]<0||sourceRetired(entityAt[k]))continue;const auto& o=scene.instances[k];const auto& s=scene.sprites[o.sprite];int px=x-o.x,py=y-o.y;if(px>=0&&py>=0&&px<s.width&&py<s.height){const size_t at=size_t(py)*s.width+px;if(s.coverage.empty()?s.pixels[at]!=0:s.coverage[at]!=0)return entityAt[k];}}return -1;}
  void focus(Camera& camera,int id)const{if(sourceRetired(id))return;const int piece=entityToPiece.at(id),group=piece>=0?components.pieces[piece].group:entityToGroup.at(id);if(group>=0&&!components.stacks[group].empty()){const auto point=components.focus(components.stacks[group].front());camera.x=point[0]-(camera.left+camera.right)/2;camera.y=point[1]-(camera.top+camera.bottom)/2;}else{const auto& p=data.entities.at(id).source;camera.x=(p[0]/65536.0-p[2]/65536.0)*24+(def.dimension-1)*24+48-(camera.left+camera.right)/2;camera.y=(p[0]/65536.0+p[2]/65536.0)*12+234-p[1]/65536.0*(6*7.9289566e-05*65536)-(camera.top+camera.bottom)/2;}camera.move(world,0,0);}
 };
 // Composition/ownership selection reuses Training's readiness predicate. This
@@ -198,7 +199,7 @@ struct LevelSimulation {
  std::vector<uint8_t> ordered,supported;std::vector<int> sceneBodies;bool paused=false;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- std::unique_ptr<SourceCombat> combat;
+ std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneModelEffects> effects;
  std::vector<FactoryRuntime> factories;
  std::vector<FactorySheep> factorySheep;
  std::vector<PowerupRuntime> powerups;
@@ -234,6 +235,7 @@ struct LevelSimulation {
   combat->eligible=[this](int group){return supportedGroup(group)&&drive.eligible(group)&&drive.stats(group).active;};
   combat->payload=[this](int emitter,int type){return projectilePayload(emitter,type);};
   combat->impact=[this](const ProjectilePayload& shot,int target){return projectileHit(shot,target);};
+  effects=std::make_unique<SceneModelEffects>(l.components,l.meshes,l.scene);
   l.syncComponents();bird.install(l.scene);carrier.x=playerCarrier.sourcePosition[0]/65536.0;carrier.z=playerCarrier.sourcePosition[2]/65536.0;
   // 477000 ignores the saved rotation/Y: body starts at fixed 504480; the
   // carrier meets the nominal body model's lower visual bound.
@@ -509,9 +511,10 @@ struct LevelSimulation {
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
   const auto revision=physics.lifecycleRevision;carrier.step(true);combat->step();stepFactories();flushFactoryRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  effects->pool.step([this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});effects->pool.flush();
   if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
  }
- void render(){bird.update(level.scene);auto extra=bird.instances();const auto projectiles=combat->instances(level.scene);extra.insert(extra.end(),projectiles.begin(),projectiles.end());if(contextMarkers){contextMarkers->update(level.scene);const auto markers=contextMarkers->instances();extra.insert(extra.end(),markers.begin(),markers.end());}level.syncComponents(extra,playerCarrier.source);}
+ void render(){bird.update(level.scene);auto extra=bird.instances();const auto projectiles=combat->instances(level.scene);extra.insert(extra.end(),projectiles.begin(),projectiles.end());if(contextMarkers){contextMarkers->update(level.scene);const auto markers=contextMarkers->instances();extra.insert(extra.end(),markers.begin(),markers.end());}level.syncComponents(extra,playerCarrier.source,effects->instances(level.scene));}
 };
 // Relative SDL counts are accumulated before render-coordinate conversion.
 // A device poll drains once per source tick; fractional counts survive. Huge
@@ -873,6 +876,15 @@ void levelFactoryTests(){
  const auto setupBytes=levelBytes(level.def.name,"-factory.bin");for(int mode=0;mode<8;mode++){auto b=setupBytes;if(mode==0)b.pop_back();if(mode==1)b.push_back(0);if(mode==2)b[8]=24;if(mode==3)b[12]=63;if(mode==4)b[16]=5;if(mode==5)b[28]=4;if(mode==6)b[32]=5;if(mode==7)b[40]=129;bool rejected=false;try{decodeFactorySetup(b,0,127);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed or mixed source factory setup is rejected");}
  std::cout<<checks<<" source factory initialization, intake and recycling checks passed\n";
 }
+void levelModelEffectTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);auto& effects=*sim.effects;const auto count=level.components.pieces.size(),sources=level.data.entities.size();const auto obstacles=sim.physics.obstacleAlive;sim.render();int px=0,py=0,under=-1;
+ for(size_t i=level.scene.instances.size();i-->0&&under<0;){if(level.entityAt[i]<0||level.entityAt[i]==sim.playerCarrier.source)continue;const auto& o=level.scene.instances[i];const auto& image=level.scene.sprites[o.sprite];for(size_t k=0;k<image.pixels.size();k++)if(image.coverage.empty()?image.pixels[k]!=0:image.coverage[k]!=0){const int x=o.x+int(k%image.width),y=o.y+int(k/image.width),target=level.pick(x,y);if(target>=0&&target!=sim.playerCarrier.source){px=x;py=y;under=target;break;}}}check(under>=0,"Effect picking fixture uses an existing covered source actor");check(effects.pool.order.empty()&&effects.spawn(-1)<0&&effects.spawn(981)<0,"Transient adapter starts empty and refuses unknown visual models");
+ const int id=effects.spawn(133,2);check(id>=0,"Original factory fragment enters the shared visual-only pool");auto& e=effects.pool.slots[id];e.position={sim.factories.front().base.position[0],20*65536,sim.factories.front().base.position[2]};e.velocity={65536,0,0};sim.render();const int rasters=effects.rasterizations,sprite=effects.frames[id].sprite;check(rasters==1&&std::any_of(level.entityAt.begin(),level.entityAt.end(),[](int target){return target<0;}),"Visual model enters shared depth drawing with no source identity");
+ const auto& image=level.scene.sprites[sprite];const auto mesh=rasterPartMesh(level.meshes,effects.mesh(133),0,0,0);check(image.pixels==mesh.sprite.pixels&&image.coverage==mesh.sprite.coverage&&image.width==mesh.sprite.width&&image.height==mesh.sprite.height,"Identity matrix renders exactly the existing original mesh path");size_t covered=0;while(covered<image.coverage.size()&&!image.coverage[covered])++covered;check(covered<image.coverage.size(),"Effect uses covered original artwork");level.syncComponents({},-1,{{1e12,{px-int(covered%image.width),py-int(covered/image.width),sprite}}});check(level.pick(px,py)==under,"Covered transient artwork cannot intercept underlying source picking");sim.render();check(effects.rasterizations==rasters,"Repeated unchanged render reuses its sprite image");
+ const auto old=e.position;sim.step();sim.render();check(e.position[0]==old[0]+65536&&e.life==1&&effects.rasterizations==rasters,"Normal49ms source clock advances position without rerasterizing fixed orientation");sim.paused=true;const auto paused=e.position;sim.step();check(e.position==paused&&e.life==1,"Source pause freezes transient lifetime and motion");sim.paused=false;e.rotation=modelEffectRotation(101,333,617,sim.carrierInputTables.sine);sim.render();check(effects.rasterizations==rasters+1,"Changed full rotation matrix invalidates only its effect image");sim.step();check(e.active&&e.life==0,"Source effect remains alive through its zero-reaching update");sim.step();sim.render();check(!e.active&&effects.pool.order.empty()&&std::none_of(level.scene.instances.begin(),level.scene.instances.end(),[&](const auto& o){return o.sprite==sprite;}),"Deferred source cleanup removes the transient draw without stale sprites");
+ const int reused=effects.spawn(127);sim.render();check(reused==id&&effects.frames[id].model==127&&effects.rasterizations==rasters+2,"Reused effect sprite refreshes for a different original model");check(level.components.pieces.size()==count&&level.data.entities.size()==sources&&sim.physics.obstacleAlive==obstacles&&level.generated.empty(),"Transient lifecycle cannot create gameplay bodies, source IDs, colliders or factory output");
+ std::cout<<checks<<" source transient model drawing, pause and identity checks passed\n";
+}
 void levelFactoryRetirementTests(){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& f=sim.factories.front();int sheep=-1;
  for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==4){sheep=sim.registerResource(int(i));break;}check(sheep>=0,"Retirement uses an original worker");
@@ -1107,7 +1119,7 @@ void levelMovementTests(LoadedLevel& level){
 }
 int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
  SDL_Texture* texture=nullptr;host.quitRequested=false;host.error.clear();host.winner=-1;
- try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();levelResourceContactTests();levelResourceDamageTests();levelParentResourceTests();levelWheelSheepTests();levelHealthLifecycleTests();levelProjectileTests();levelSourceCombatTests();levelCombatFeedbackTests();levelDeferredRouteTests();levelFactoryHealthTests();levelFactoryTests();levelFactoryRetirementTests();destructionEffectCatalogTests();levelFactorySheepTests();levelPowerupTests();levelTankRankTests();levelScenePowerupTests();levelFactorySidebarTests();levelFactoryOutputTests();}LevelSimulation simulation(level,!test);simulation.physicalInput();FactorySidebar sidebar(level.meshes,simulation.factoryOutputs,&level.powerupArtwork);LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;sidebar.camera(camera);camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
+ try{LoadedLevel level(selector);LevelTankSelection tankSelection(level);if(test){cameraPanTests(level.world);levelLoadingTests(level);levelContactTests(level);levelActivationTests(level);levelComponentTests(level,tankSelection);levelPointerTests(host,level,tankSelection);levelMovementTests(level);levelCraneTests(level);levelPhysicalInputTests(level);levelResourceTests();levelResourceContactTests();levelResourceDamageTests();levelParentResourceTests();levelWheelSheepTests();levelHealthLifecycleTests();levelProjectileTests();levelSourceCombatTests();levelCombatFeedbackTests();levelDeferredRouteTests();levelFactoryHealthTests();levelFactoryTests();levelFactoryRetirementTests();destructionEffectCatalogTests();levelModelEffectTests();levelFactorySheepTests();levelPowerupTests();levelTankRankTests();levelScenePowerupTests();levelFactorySidebarTests();levelFactoryOutputTests();}LevelSimulation simulation(level,!test);simulation.physicalInput();FactorySidebar sidebar(level.meshes,simulation.factoryOutputs,&level.powerupArtwork);LevelCarrierInput input;LevelRelativeMouse relativeMouse(host.window);double simulationTime=0;Camera camera;sidebar.camera(camera);camera.reset(level.world);int selected=-1,next=0,frames=0,gooRegion=0;bool running=true,escaped=false,reset=false;Uint64 last=SDL_GetTicks(),start=last;
   WorldAudio audio;WorldSoundPitch soundPitch;TankAudio tankAudio(simulation.drive,audio);BirdAudio birdAudio(simulation.bird);simulation.drive.response=[&](int group,int event){tankAudio.request(group,event);};
   if(!test&&audio.open()){audio.setVolume(host.fxVolume);simulation.carrier.sound=simulation.controls.sound=simulation.interactions.sound=simulation.physics.sound=[&](const WorldSoundEvent& event){const auto* clip=audio.clip(event.bank,event.sample);if(!clip)return;const auto mix=worldSoundSpatial(event,simulation.carrier.x,simulation.carrier.z);if(mix.volume>0)audio.play(event.bank,event.sample,mix.volume/127.0f,mix.pan,soundPitch.rate(event,clip->rate),mix.distance);};birdAudio.sound=[&](const WorldSoundEvent& event){const auto* clip=audio.clip(event.bank,event.sample);if(!clip)return;const auto mix=worldSoundSpatial(event,simulation.carrier.x,simulation.carrier.z);if(mix.volume>0)audio.play(event.bank,event.sample,BirdAudio::mixGain*mix.volume/127.0f,mix.pan,soundPitch.rate(event,clip->rate),mix.distance);};}
   texture=SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);

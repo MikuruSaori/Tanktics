@@ -166,6 +166,7 @@
 !/native-prototype/world-powerups.h
 !/native-prototype/world-preview.cpp
 !/native-prototype/world-projectiles.h
+!/native-prototype/world-scene-effects.h
 !/native-prototype/world-scene-powerups.h
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
