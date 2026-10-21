@@ -198,6 +198,8 @@
     "native-prototype/world-projectiles.h",
     "native-prototype/prepare-source-combat.cjs",
     "native-prototype/test-source-combat.cjs",
-    "native-prototype/world-source-combat.h"
+    "native-prototype/world-source-combat.h",
+    "native-prototype/prepare-destruction-effects.cjs",
+    "native-prototype/world-effects.h"
   ]
 }

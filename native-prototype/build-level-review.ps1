@@ -58,6 +58,10 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-meshes.bin')){
+  node .\prepare-destruction-effects.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original destruction-effect preparation failed'}
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
  if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerup-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-powerup-art.bin')){
   node .\prepare-scene-powerups.cjs

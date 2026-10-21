@@ -1,0 +1,53 @@
+#pragma once
+// Unbound, non-fading model-effect core: 479d60, 47b110, 479cd0,
+// 479b30/479bb0/479ad0 and deferred 479c50 cleanup. Matrix/parent and
+// palette-fade programs remain separate adapters, not implicit approximations.
+struct ModelEffect {
+ bool active=false;int model=-1;uint16_t flags=0x14,life=0xffff;
+ std::array<int32_t,3> position{},velocity{};
+ std::function<void(ModelEffect&)> update,ground,removed;
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+};
+struct ModelEffects {
+ // Native bound, not a recovered original pool capacity.
+ std::array<ModelEffect,256> slots;std::vector<int> order,pending;
+ int spawn(int model,uint16_t life=0xffff){if(model<0)return -1;for(size_t i=0;i<slots.size();i++)if(!slots[i].active){slots[i]={};slots[i].active=true;slots[i].model=model;slots[i].life=life;order.insert(order.begin(),int(i));return int(i);}return -1;}
+ bool retire(int id){if(id<0||id>=int(slots.size())||!slots[id].active||(slots[id].flags&0x100))return false;slots[id].flags|=0x100;pending.push_back(id);return true;}
+ void step(const std::function<int32_t(int32_t,int32_t)>& height){
+  // New effects join the head of the original active list; they start updating
+  // on the next pass. Fixed slots also keep callback references stable.
+  const auto active=order;for(int id:active){auto& e=slots[id];if(!e.active)continue;
+   if(e.life!=0xffff){if(e.life)--e.life;else retire(id);}
+   if(e.update)e.update(e);
+   // Queued (0x100) is distinct from motion suppression (0x80): even a
+   // lifetime-expired effect completes its final motion before deferred death.
+   if(e.flags&0x80)continue;
+   if(!(e.flags&0x10))for(auto& v:e.velocity)v=int32_t(std::trunc(float(v)*0.9750061f));
+   if(!(e.flags&4))e.velocity[1]=ModelEffect::add(e.velocity[1],-8192);
+   for(int a=0;a<3;a++)e.position[a]=ModelEffect::add(e.position[a],e.velocity[a]);
+   if((e.flags&2)&&height){const auto y=height(e.position[0],e.position[2]);if(e.position[1]<y){e.position[1]=y;if(e.ground)e.ground(e);if(e.flags&0x20)retire(id);else e.velocity[1]=int32_t(0u-uint32_t(e.velocity[1]));}}
+  }
+ }
+ void flush(){while(!pending.empty()){const int id=pending.back();pending.pop_back();auto& e=slots[id];if(!e.active)continue;if(e.removed)e.removed(e);e={};order.erase(std::remove(order.begin(),order.end(),id),order.end());}}
+};
+struct FactoryEffectDefinition {int fragment=-1,cap=-1,satellite=-1,variant=-1;};
+struct DestructionEffectData {std::array<FactoryEffectDefinition,4> factories;};
+std::vector<uint8_t> destructionEffectBytes(const char* suffix){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-destruction-effects"+suffix,std::ios::binary);if(!f)throw std::runtime_error("Missing original destruction effects; run prepare-destruction-effects.cjs");return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});}
+DestructionEffectData decodeDestructionEffects(const std::vector<uint8_t>& b){
+ if(b.size()!=100||std::memcmp(b.data(),"TNDE",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=4||le32(b.data()+12)!=12||le32(b.data()+16)!=20)throw std::runtime_error("Invalid original destruction-effect catalog");DestructionEffectData out;const int expected[4][4]={{133,127,128,4},{282,276,277,0x1001},{421,415,416,0x2001},{558,552,553,0x3000}};
+ for(int era=0;era<4;era++){const auto p=b.data()+20+era*20;if(le32(p)!=uint32_t(era))throw std::runtime_error("Mixed factory effect era");for(int k=0;k<4;k++)if(le32(p+4+k*4)!=uint32_t(expected[era][k]))throw std::runtime_error("Mixed original factory effect binding");out.factories[era]={expected[era][0],expected[era][1],expected[era][2],expected[era][3]};}return out;
+}
+void modelEffectTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};ModelEffects pool;const int id=pool.spawn(133,2);auto& e=pool.slots[id];e.velocity={65536,0,-32768};int updated=0,removed=0;e.update=[&](auto&){++updated;};e.removed=[&](auto&){++removed;};pool.step({});check(e.life==1&&e.position==std::array<int32_t,3>{65536,0,-32768},"Default model effect translates without damping or gravity");pool.step({});check(e.life==0&&e.active&&pool.pending.empty(),"Finite lifetime reaches zero before requesting death");pool.step({});check(updated==3&&e.active&&(e.flags&0x100)&&e.position[0]==3*65536,"Expired model completes callback and motion before deferred cleanup");check(!pool.retire(id)&&removed==0,"Repeated queued retirement cannot duplicate the death callback");pool.flush();check(removed==1&&!e.active&&pool.order.empty(),"Deferred model cleanup invokes death exactly once");pool.flush();check(removed==1,"Empty cleanup cannot repeat death");
+ const int next=pool.spawn(127);check(next==id&&!pool.slots[next].update&&!pool.slots[next].removed&&pool.slots[next].flags==0x14,"Reused slot clears callbacks, flags and stale state");auto& n=pool.slots[next];n.flags=0;n.velocity={65536,65536,-65536};pool.step({});check(n.velocity==std::array<int32_t,3>{63898,55706,-63898}&&n.position==n.velocity&&n.life==0xffff,"Original float damping precedes8192 gravity and fixed-point translation");n.flags=0x80;const auto pos=n.position,vel=n.velocity;n.update=[&](auto&){++updated;};pool.step({});check(updated==4&&n.position==pos&&n.velocity==vel,"Motion-suppressed effects still run their update callback");
+ n.update={};n.flags=0x16;n.position={0,1,0};n.velocity={0,-2,0};int ground=0;n.ground=[&](auto& effect){++ground;check(effect.position[1]==0,"Ground callback receives clamped position");};pool.step([](int32_t,int32_t){return 0;});check(ground==1&&n.velocity[1]==2&&pool.pending.empty(),"Terrain model bounces after callback without implicit removal");n.flags=0x36;n.position[1]=1;n.velocity[1]=-2;pool.step([](int32_t,int32_t){return 0;});check(ground==2&&(n.flags&0x100)&&n.velocity[1]==-2,"Terrain-removal flag queues death without a bounce");pool.flush();
+ const int parent=pool.spawn(133,0);int child=-1;pool.slots[parent].update=[&](auto&){child=pool.spawn(127,1);};pool.slots[parent].removed=[&](auto&){check(pool.slots[parent].active,"Dying slot is reserved during its removal callback");};pool.step({});check(child>=0&&child!=parent&&pool.slots[child].life==1,"Callback-created effect waits until the next update pass");pool.flush();check(!pool.slots[parent].active&&pool.slots[child].active,"Child effect survives the spawning effect's cleanup");pool.step({});check(pool.slots[child].life==0,"New effect joins the next pass normally");pool.retire(child);pool.flush();
+ for(size_t i=0;i<pool.slots.size();i++)check(pool.spawn(133)>=0,"Bounded effect pool admits each independent slot");const auto order=pool.order;check(pool.spawn(133)<0&&pool.order==order,"Pool exhaustion refuses allocation without disturbing live effects");check(!pool.retire(-1)&&!pool.retire(256)&&pool.spawn(-1)<0,"Invalid effects cannot index or mutate the pool");
+ std::cout<<checks<<" shared model-effect lifecycle and motion checks passed\n";
+}
+void destructionEffectCatalogTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto bytes=destructionEffectBytes(".bin");const auto data=decodeDestructionEffects(bytes);const auto meshes=decodePartMeshes(destructionEffectBytes("-meshes.bin"),12);
+ for(int era=0;era<4;era++){const auto& d=data.factories[era];const int ids[]={d.fragment,d.cap,d.satellite};for(int role=0;role<3;role++){const int mesh=era*3+role;check(meshes.parts[mesh].model==ids[role],"Original factory effect mesh preserves era/role binding");for(int yaw:{0,1024}){const auto image=rasterPartMesh(meshes,mesh,0,yaw,0);check(std::any_of(image.sprite.coverage.begin(),image.sprite.coverage.end(),[](auto v){return v!=0;}),"Original effect mesh rasterizes covered artwork at both headings");}}}
+ for(int mode=0;mode<9;mode++){auto bad=bytes;if(mode==0)bad.pop_back();else if(mode==1)bad.push_back(0);else if(mode<6)bad[mode*4]^=1;else bad[20+(mode-6)*4]^=1;bool rejected=false;try{decodeDestructionEffects(bad);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed or mixed original effect catalog is rejected");}
+ std::cout<<checks<<" original destruction-effect catalog and mesh checks passed\n";
+}

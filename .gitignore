@@ -78,6 +78,7 @@
 !/native-prototype/prepare-components.cjs
 !/native-prototype/prepare-contact.cjs
 !/native-prototype/prepare-crane.cjs
+!/native-prototype/prepare-destruction-effects.cjs
 !/native-prototype/prepare-factory.cjs
 !/native-prototype/prepare-forcefields.cjs
 !/native-prototype/prepare-gameplay-sidebar.cjs
@@ -148,6 +149,7 @@
 !/native-prototype/world-drive-tests.h
 !/native-prototype/world-drive.cjs
 !/native-prototype/world-drive.h
+!/native-prototype/world-effects.h
 !/native-prototype/world-factory-sidebar.h
 !/native-prototype/world-factory.h
 !/native-prototype/world-forcefields-tests.h
