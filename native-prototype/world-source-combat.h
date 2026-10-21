@@ -7,10 +7,10 @@ struct SourceWeapon {
 struct SourceProjectileType {int mass=0,model=-1,mesh=-1;uint32_t set=0,clear=0;uint16_t physics=0;uint8_t variant=0;std::array<int,6> bounds{};};
 struct SourceCombatData {std::array<SourceWeapon,80> weapons;std::array<SourceProjectileType,61> types;};
 // 4430c0 binds weapon callbacks, not projectile IDs. Weapon19's 420160
-// callback creates type14 through 4a12f0; its ignition/visual adapter is pending.
+// callback creates invisible type14 through4a12f0 with shared ignition and visuals.
 struct SourceWeaponRecipe {
  int projectile=-1;bool ready=false;
- static SourceWeaponRecipe lookup(int weapon){switch(weapon){case 2:return {2,true};case 8:return {8,true};case 19:return {14,false};default:return {};}}
+ static SourceWeaponRecipe lookup(int weapon){switch(weapon){case 2:return {2,true};case 8:return {8,true};case 19:return {14,true};default:return {};}}
 };
 std::vector<uint8_t> sourceCombatBytes(const char* suffix){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-source-combat"+suffix,std::ios::binary);if(!f)throw std::runtime_error("Missing original source combat companion; run prepare-source-combat.cjs");return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});}
 SourceCombatData decodeSourceCombat(const std::vector<uint8_t>& b){
@@ -21,6 +21,7 @@ SourceCombatData decodeSourceCombat(const std::vector<uint8_t>& b){
  for(int i=0;i<2;i++){const auto p=b.data()+28+80*72+61*17+i*32;const int type=int(le32(p));if(type!=(i?8:2)||int(le32(p+4))!=i)throw std::runtime_error("Mixed source projectile visual binding");auto& t=out.types[type];t.mesh=i;for(int a=0;a<6;a++)t.bounds[a]=int32_t(le32(p+8+a*4));for(int a=0;a<6;a+=2)if(t.bounds[a]>=t.bounds[a+1]||std::abs(int64_t(t.bounds[a]))>65536||std::abs(int64_t(t.bounds[a+1]))>65536)throw std::runtime_error("Invalid original projectile bounds");}
  // 4a1330 gives invisible type14 its collision extent after allocation.
  auto& flame=out.types[14];if(flame.mass!=655||flame.model!=0xffff||flame.physics!=1||flame.variant!=4||flame.set!=0x200000||flame.clear!=0x8040)throw std::runtime_error("Mixed source ignition projectile descriptor");flame.bounds={-65536,65536,-6553,6553,-65536,65536};
+ const auto& flameWeapon=out.weapons[19];if(flameWeapon.minimum!=0||flameWeapon.maximum!=7*65536||flameWeapon.tolerance!=341||flameWeapon.turn!=341||flameWeapon.elevation!=341||flameWeapon.flags()!=17||flameWeapon.raw[22]!=12||flameWeapon.raw[23]!=4||flameWeapon.frames()!=2||flameWeapon.program[0]!=1||flameWeapon.program[1]!=5||flameWeapon.program[2]!=0||flameWeapon.program[3]!=35)throw std::runtime_error("Mixed original weapon19 scheduling descriptor");
  for(int variant:{2,8}){const auto& w=out.weapons[variant];if(w.frames()!=3||w.minimum!=(variant==2?6:0)*65536||w.maximum!=(variant==2?14:7)*65536||w.turn<=0||w.turn>=2048)throw std::runtime_error("Mixed supported weapon data");}return out;
 }
 // 441e10/441bb0: frame-transition updates do not also decrement/fire.
