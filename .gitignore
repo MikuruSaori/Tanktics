@@ -143,6 +143,7 @@
 !/native-prototype/world-camera-shake.h
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-command-markers.h
+!/native-prototype/world-component-effects.h
 !/native-prototype/world-components.h
 !/native-prototype/world-contact-tests.h
 !/native-prototype/world-contact.h
@@ -150,6 +151,7 @@
 !/native-prototype/world-drive-tests.h
 !/native-prototype/world-drive.cjs
 !/native-prototype/world-drive.h
+!/native-prototype/world-effect-emission.h
 !/native-prototype/world-effects.h
 !/native-prototype/world-factory-effects.h
 !/native-prototype/world-factory-sidebar.h

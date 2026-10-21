@@ -206,6 +206,8 @@
     "native-prototype/world-ground-effects.h",
     "native-prototype/world-model-animation.h",
     "native-prototype/world-camera-shake.h",
-    "native-prototype/world-factory-effects.h"
+    "native-prototype/world-factory-effects.h",
+    "native-prototype/world-effect-emission.h",
+    "native-prototype/world-component-effects.h"
   ]
 }
