@@ -1,9 +1,11 @@
 #pragma once
-struct GroundEffectArtwork {PartMeshes meshes;std::vector<uint8_t> shade,blend;};
+struct GroundEffectArtwork {PartMeshes meshes;std::vector<uint8_t> shade,blend,muzzleBlend;};
 std::vector<uint8_t> groundEffectBytes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-destruction-ground.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original ground effects; run prepare-destruction-effects.cjs");return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});}
 GroundEffectArtwork decodeGroundEffects(const std::vector<uint8_t>& b){
  if(b.size()<20+73728+20||b.size()>1024*1024||std::memcmp(b.data(),"TNGF",4)||le32(b.data()+4)!=1||le32(b.data()+12)!=8192||le32(b.data()+16)!=65536||size_t(le32(b.data()+8))!=b.size()-20-73728)throw std::runtime_error("Invalid original ground-effect companion");const size_t end=20+le32(b.data()+8);GroundEffectArtwork out;out.meshes=decodePartMeshes(std::vector<uint8_t>(b.begin()+20,b.begin()+end),2);for(int i=0;i<2;i++){const auto& m=out.meshes.parts[i];if(m.model!=896+i||m.vertices.size()!=4||m.faces.size()!=1||std::any_of(m.vertices.begin(),m.vertices.end(),[](const auto& v){return v.y!=0||std::abs(v.x)!=.5||std::abs(v.z)!=.5;}))throw std::runtime_error("Mixed original terrain-patch geometry");}out.shade.assign(b.begin()+end,b.begin()+end+8192);out.blend.assign(b.begin()+end+8192,b.end());return out;
 }
+std::vector<uint8_t> decodeMuzzleBlend(const std::vector<uint8_t>& b){if(b.size()!=12+65536||std::memcmp(b.data(),"TNMB",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=65536)throw std::runtime_error("Invalid original muzzle blend companion");return {b.begin()+12,b.end()};}
+GroundEffectArtwork loadGroundEffects(){auto out=decodeGroundEffects(groundEffectBytes());out.muzzleBlend=decodeMuzzleBlend(destructionEffectBytes("-muzzle-blend.bin"));return out;}
 struct GroundEffectPose {std::array<int32_t,3> position{};PartRotation matrix{};int pitch=0,roll=0;};
 // 479090: the source's Y is ignored; sample center and +/-radius on X/Z.
 // Retain its maximum opposing-average height and scale*tilt matrix order.

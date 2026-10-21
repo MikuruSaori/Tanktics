@@ -58,7 +58,7 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-sprites.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-ground.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-model-programs.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-sheep.bin')){
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-sprites.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-ground.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-model-programs.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-sheep.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-muzzle-blend.bin')){
   node .\prepare-destruction-effects.cjs
   if($LASTEXITCODE -ne 0){throw 'Original destruction-effect preparation failed'}
  }
