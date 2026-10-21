@@ -119,6 +119,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
 #include "world-factory-sidebar.h"
 #include "world-source-combat.h"
 #include "world-scene-effects.h"
+#include "world-factory-effects.h"
 #include "world-level.h"
 void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
 void tests(const World& world){

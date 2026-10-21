@@ -11,10 +11,12 @@ struct FactoryHealth {
  bool known()const{return std::all_of(children.begin(),children.end(),[](const auto& h){return h.known;});}
  // 482540 dispatches14/15/16 through common damage, then copies the minimum
  // current health to all three children. Wrapper/death side effects are separate.
- DamageResult damage(int child,uint32_t flags,DamagePacket& packet){
+ DamageResult damage(int child,uint32_t flags,DamagePacket& packet,const std::function<void()>& negative={}){
   if(child<Intake||child>Base||!known()||(flags&0x40000))return {};
   auto next=*this;auto nextPacket=packet;const int before=children[child].value;const int amount=applyHealthDamage(next.children[child],flags,false,nextPacket);const int after=next.children[child].value;
-  const int minimum=std::min({next.children[0].value,next.children[1].value,next.children[2].value});for(auto& member:next.children)member.value=minimum;*this=next;packet=nextPacket;
+  // 482540 invokes481b60 after the selected child changes, before sibling
+  // health synchronization. Conversion validation still precedes mutation.
+  *this=next;packet=nextPacket;if(after<0&&negative)negative();const int minimum=std::min({children[0].value,children[1].value,children[2].value});for(auto& member:children)member.value=minimum;
   return {true,before>0&&after<1,after<0,amount};
  }
  // Original x87 subtracts double(-1536), truncates, stores a signed short,
@@ -65,6 +67,7 @@ void factoryHealthTests(){
  health.initialize(data,{61,63,62});DamagePacket amplified{{1,2,0,0,0,0,0}};hit=health.damage(FactoryHealth::Intake,0x800000,amplified);check(hit.accepted&&hit.damage==9&&amplified[0]==4&&amplified[1]==4&&health.children[2].value==6135,"Factory packets retain original flag-based channel amplification exactly once");
  health.initialize(data,{61,63,62});health.children[0].value=2000;DamagePacket guarded{{64,0,0,0,0,0,0}};const auto originalPacket=guarded;check(!health.damage(FactoryHealth::Satellite,0x40000,guarded).accepted&&guarded==originalPacket&&health.children[1].value==6144&&health.children[0].value==2000,"Protected factory hit does not amplify, damage or synchronize children");health.children[2].known=false;check(!health.damage(FactoryHealth::Intake,0,guarded).accepted&&health.children[0].value==2000,"Unknown factory health refuses the whole packet");health.initialize(data,{61,63,62});check(!health.damage(-1,0,guarded).accepted&&!health.damage(3,0,guarded).accepted,"Unsupported factory child cannot index health storage");
  health.initialize(data,{61,63,62});health.children[0].kind=4;DamagePacket overflow{{64,32767,0,0,0,0,0}};const auto overflowPacket=overflow;bool refused=false;try{health.damage(FactoryHealth::Intake,0,overflow);}catch(const std::exception&){refused=true;}check(refused&&overflow==overflowPacket&&health.children[0].value==6144&&health.children[1].value==6144,"Unsupported conversion refuses factory mutation even after an earlier valid channel");
+ health.initialize(data,{61,63,62});DamagePacket callbackHit{{5000,0,0,0,0,0,0}};int callbacks=0;const auto result=health.damage(FactoryHealth::Base,0,callbackHit,[&](){++callbacks;check(health.children[FactoryHealth::Base].value==-1356&&health.children[FactoryHealth::Intake].value==6144&&health.children[FactoryHealth::Satellite].value==6144,"Factory death callback observes selected negative health before sibling synchronization");});check(result.negative&&callbacks==1&&health.children[0].value==-1356&&health.children[1].value==-1356,"Factory callback completes before all child health words synchronize");
  std::cout<<checks<<" shared original factory child-health, damage and repair checks passed\n";
 }
 void factoryProductionTests(){
