@@ -5,6 +5,7 @@ void tankStatusTests(){
  spriteEffectClockTests();
  modelEffectFadeTests();
  modelAnimationClockTests();
+ cameraShakeTests();
  const auto effectTables=loadCarrierInput();std::array<uint16_t,128> effectAtan{};std::copy(effectTables.angles.begin()+256,effectTables.angles.begin()+384,effectAtan.begin());groundEffectPoseTests(effectTables.sine,effectAtan);
  projectilePayloadTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;

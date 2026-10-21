@@ -140,6 +140,7 @@
 !/native-prototype/world-audio.h
 !/native-prototype/world-bird-audio.h
 !/native-prototype/world-bird.h
+!/native-prototype/world-camera-shake.h
 !/native-prototype/world-camera.cjs
 !/native-prototype/world-command-markers.h
 !/native-prototype/world-components.h
