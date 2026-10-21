@@ -5,6 +5,15 @@ struct HealthData {std::array<ModelHealth,982> models;};
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;};
 struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
+// 482dc0/4918f0: a contacted body stores its own delayed status pulses.
+// The projectile's allocation-time factor is reduced to a byte intensity
+// when the status begins; subsequent pulses do not follow the emitter.
+struct IgnitionStatus {
+ uint8_t remaining=0,period=0,delay=0,intensity=0;
+ bool active()const{return remaining!=0;}
+ bool start(uint8_t count,uint8_t interval,uint8_t amount){if(active()||!count||!interval)return false;remaining=count;period=delay=interval;intensity=amount;return true;}
+ bool step(DamagePacket& packet){if(!active())return false;if(delay){--delay;return false;}packet={};packet[2]=intensity;if(remaining>1){--remaining;delay=period;}else *this={};return true;}
+};
 HealthData decodeHealth(const std::vector<uint8_t>& b){
  if(b.size()!=12+982*12||std::memcmp(b.data(),"TNHD",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=982)throw std::runtime_error("Invalid shared health data");HealthData data;
  for(size_t i=0;i<data.models.size();i++){const auto p=b.data()+12+i*12;auto& m=data.models[i];m={int32_t(le32(p)),int32_t(le32(p+4)),int32_t(le32(p+8))};if(m.maximum<=0||m.maximum>32767||m.armor<0||m.armor>65536||m.kind<0||m.kind>6)throw std::runtime_error("Invalid model health/armor");}return data;
