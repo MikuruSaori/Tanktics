@@ -13,7 +13,7 @@ struct SceneEffects {
   animationMeshBase=appendPartMeshBank(meshes,modelArt.meshes);meshBindings.fill(-1);
   for(auto& f:frames){f.sprite=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}spriteKinds.fill(-1);spriteBase=int(scene.sprites.size());for(size_t i=0;i<spriteArt.art.sprites.size();i++){auto image=spriteArt.art.sprites[i];image.paletteBlend=spriteArt.operations[i]=='S'?&spriteArt.blend:nullptr;scene.sprites.push_back(std::move(image));}components.artwork.sprites.resize(scene.sprites.size());for(size_t i=0;i<spriteArt.art.sprites.size();i++)components.artwork.sprites[spriteBase+i]=scene.sprites[spriteBase+i];
  }
- int mesh(int model)const{if(model==896||model==897)return groundMeshBase+model-896;for(int i=0;i<12;i++)if(meshes.parts[meshBase+i].model==model)return meshBase+i;for(int i=0;i<20;i++)if(meshes.parts[animationMeshBase+i].model==model)return animationMeshBase+i;return -1;}
+ int mesh(int model)const{if(model==896||model==897)return groundMeshBase+model-896;for(int i=0;i<12;i++)if(meshes.parts[meshBase+i].model==model)return meshBase+i;for(size_t i=0;i<modelArt.meshes.parts.size();i++)if(meshes.parts[animationMeshBase+i].model==model)return animationMeshBase+int(i);return -1;}
  // A destroyed body may use an owner-colored mesh instance with the same
  // model ID as another body. Retain its exact binding, not a first-model match.
  int spawnMesh(int binding,uint16_t life=0xffff){if(binding<0||binding>=int(meshes.parts.size()))return -1;const int id=pool.spawn(meshes.parts[binding].model,life);if(id>=0){meshBindings[id]=binding;drawFlags[id]=0;spriteClockOwnsLife[id]=false;spriteKinds[id]=-1;clocks[id]={};modelClocks[id]={};}return id;}
