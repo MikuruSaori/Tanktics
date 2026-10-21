@@ -5,9 +5,18 @@ using FactoryOrder=std::array<uint8_t,4>;
 // copies the intake;40d5d0 recomputes its minimum after repairing all children.
 struct FactoryHealth {
  enum Child {Intake,Satellite,Base};
+ struct DamageResult {bool accepted=false,crossedZero=false,negative=false;int damage=0;};
  std::array<PartHealth,3> children{};int wrapper=0;
  void initialize(const HealthData& data,const std::array<int,3>& models){for(size_t i=0;i<children.size();i++)children[i]=initializeHealth(data,models[i]);wrapper=children[Intake].value;}
  bool known()const{return std::all_of(children.begin(),children.end(),[](const auto& h){return h.known;});}
+ // 482540 dispatches14/15/16 through common damage, then copies the minimum
+ // current health to all three children. Wrapper/death side effects are separate.
+ DamageResult damage(int child,uint32_t flags,DamagePacket& packet){
+  if(child<Intake||child>Base||!known()||(flags&0x40000))return {};
+  auto next=*this;auto nextPacket=packet;const int before=children[child].value;const int amount=applyHealthDamage(next.children[child],flags,false,nextPacket);const int after=next.children[child].value;
+  const int minimum=std::min({next.children[0].value,next.children[1].value,next.children[2].value});for(auto& member:next.children)member.value=minimum;*this=next;packet=nextPacket;
+  return {true,before>0&&after<1,after<0,amount};
+ }
  // Original x87 subtracts double(-1536), truncates, stores a signed short,
  // then compares against1024 and substitutes6144. Preserve that unusual
  // threshold and short wrap instead of inventing a percentage/clamp rule.
@@ -48,7 +57,15 @@ void factoryHealthTests(){
  for(const auto& child:health.children)check(child.value==6144&&child.maximum==6144&&child.armor==0&&child.kind==1,"All three original factory child models initialize independently");
  const std::array<int,8> before{{1,6144,-512,-511,-513,31231,31232,32767}},after{{6144,6144,1024,6144,1023,6144,-32768,-31233}};
  for(size_t i=0;i<before.size();i++){health.initialize(data,{61,63,62});health.children[0].value=before[i];health.children[0].temporary=27;check(health.repair()&&health.children[0].value==after[i]&&health.wrapper==std::min(after[i],6144),"Original factory repair retains signed-short threshold, overflow and wrapper minimum");check(health.children[0].temporary==27&&health.children[0].maximum==6144&&health.children[0].kind==1,"Factory repair does not rewrite model maxima, damage class or temporary damage");}
- health.initialize(data,{61,63,62});health.children[2].known=false;const auto beforeValue=health.children[0].value;check(!health.repair()&&health.children[0].value==beforeValue,"Unknown child refuses an atomic repair without partial mutation");std::cout<<checks<<" shared original factory child-health and repair checks passed\n";
+ health.initialize(data,{61,63,62});health.children[2].known=false;const auto beforeValue=health.children[0].value;check(!health.repair()&&health.children[0].value==beforeValue,"Unknown child refuses an atomic repair without partial mutation");
+ const std::array<int,7> expected{{96,48,32,80,64,64,0}};
+ for(auto child:{FactoryHealth::Intake,FactoryHealth::Satellite,FactoryHealth::Base})for(int channel=0;channel<7;channel++){health.initialize(data,{61,63,62});health.children[child].temporary=17;DamagePacket packet{};packet[channel]=64;const auto result=health.damage(child,0,packet);check(result.accepted&&result.damage==expected[channel]&&!result.negative&&!result.crossedZero,"Every original factory child uses recovered seven-channel class damage");for(const auto& member:health.children)check(member.value==6144-expected[channel]&&member.maximum==6144&&member.kind==1,"Factory damage synchronizes all three current child health words to their minimum");check(health.wrapper==6144&&health.children[child].temporary==17,"Factory damage does not invent wrapper-health or temporary-state writes");}
+ health.initialize(data,{61,63,62});health.children[0].value=2000;health.children[1].value=3000;health.children[2].value=4000;DamagePacket empty{};check(health.damage(FactoryHealth::Base,0,empty).accepted&&health.children[0].value==2000&&health.children[1].value==2000&&health.children[2].value==2000,"Factory synchronization also runs when an admitted packet deals zero damage");
+ health.initialize(data,{61,63,62});DamagePacket lethal{};lethal[0]=4096;auto hit=health.damage(FactoryHealth::Satellite,0,lethal);check(hit.accepted&&hit.crossedZero&&!hit.negative&&health.children[0].value==0&&health.children[1].value==0&&health.children[2].value==0,"Exact zero crosses the kill threshold but does not request below-zero factory retirement");DamagePacket last{};last[0]=1;hit=health.damage(FactoryHealth::Base,0,last);check(hit.accepted&&!hit.crossedZero&&hit.negative&&health.children[0].value==-1&&health.children[1].value==-1&&health.children[2].value==-1,"A subsequent below-zero hit distinguishes retirement from kill crossing");
+ health.initialize(data,{61,63,62});DamagePacket amplified{{1,2,0,0,0,0,0}};hit=health.damage(FactoryHealth::Intake,0x800000,amplified);check(hit.accepted&&hit.damage==9&&amplified[0]==4&&amplified[1]==4&&health.children[2].value==6135,"Factory packets retain original flag-based channel amplification exactly once");
+ health.initialize(data,{61,63,62});health.children[0].value=2000;DamagePacket guarded{{64,0,0,0,0,0,0}};const auto originalPacket=guarded;check(!health.damage(FactoryHealth::Satellite,0x40000,guarded).accepted&&guarded==originalPacket&&health.children[1].value==6144&&health.children[0].value==2000,"Protected factory hit does not amplify, damage or synchronize children");health.children[2].known=false;check(!health.damage(FactoryHealth::Intake,0,guarded).accepted&&health.children[0].value==2000,"Unknown factory health refuses the whole packet");health.initialize(data,{61,63,62});check(!health.damage(-1,0,guarded).accepted&&!health.damage(3,0,guarded).accepted,"Unsupported factory child cannot index health storage");
+ health.initialize(data,{61,63,62});health.children[0].kind=4;DamagePacket overflow{{64,32767,0,0,0,0,0}};const auto overflowPacket=overflow;bool refused=false;try{health.damage(FactoryHealth::Intake,0,overflow);}catch(const std::exception&){refused=true;}check(refused&&overflow==overflowPacket&&health.children[0].value==6144&&health.children[1].value==6144,"Unsupported conversion refuses factory mutation even after an earlier valid channel");
+ std::cout<<checks<<" shared original factory child-health, damage and repair checks passed\n";
 }
 void factoryProductionTests(){
  factoryHealthTests();
