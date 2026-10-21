@@ -156,6 +156,7 @@
 !/native-prototype/world-forcefields.cjs
 !/native-prototype/world-forcefields.h
 !/native-prototype/world-gameplay-sidebar.h
+!/native-prototype/world-ground-effects.h
 !/native-prototype/world-health.h
 !/native-prototype/world-highlights-tests.h
 !/native-prototype/world-highlights.h

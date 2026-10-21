@@ -1,7 +1,7 @@
 #pragma once
-// Unbound, non-fading model-effect core: 479d60, 47b110, 479cd0,
-// 479b30/479bb0/479ad0 and deferred 479c50 cleanup. Parent following and
-// palette-fade programs remain separate adapters, not implicit approximations.
+// Unbound model-effect core: 479d60, 47b110, 479cd0,
+// 479b30/479bb0/479ad0 and deferred 479c50 cleanup. Parent following
+// remains a separate adapter, not an implicit approximation.
 // 483bd0 mode2 uses full16-bit float products to build the initial increment;
 // 47e2e0 then composes each live matrix with arithmetic8-bit shifted products.
 PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int,5120>& sine){
@@ -11,6 +11,7 @@ PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int
 }
 struct ModelEffect {
  bool active=false;int model=-1;uint16_t flags=0x14,life=0xffff;
+ int8_t shade=0,fade=0;
  std::array<int32_t,3> position{},velocity{};
  PartRotation rotation=partRotation(0,0,0),increment=partRotation(0,0,0);bool rotates=false;
  std::function<void(ModelEffect&)> update,ground,removed;
@@ -21,12 +22,12 @@ struct ModelEffects {
  std::array<ModelEffect,256> slots;std::vector<int> order,pending;
  int spawn(int model,uint16_t life=0xffff){if(model<0)return -1;for(size_t i=0;i<slots.size();i++)if(!slots[i].active){slots[i]={};slots[i].active=true;slots[i].model=model;slots[i].life=life;order.insert(order.begin(),int(i));return int(i);}return -1;}
  bool retire(int id){if(id<0||id>=int(slots.size())||!slots[id].active||(slots[id].flags&0x100))return false;slots[id].flags|=0x100;pending.push_back(id);return true;}
- void step(const std::function<int32_t(int32_t,int32_t)>& height){
+ void step(const std::function<int32_t(int32_t,int32_t)>& height,int baselineShade=16){
   // New effects join the head of the original active list; they start updating
   // on the next pass. Fixed slots also keep callback references stable.
   const auto active=order;for(int id:active){auto& e=slots[id];if(!e.active)continue;
    if(e.rotates)e.rotation=multiplyPartRotation(e.rotation,e.increment);
-   if(e.life!=0xffff){if(e.life)--e.life;else retire(id);}
+   if(e.life!=0xffff){if(e.life)--e.life;else if(e.fade){const auto next=int8_t(uint8_t(uint8_t(e.shade)+uint8_t(e.fade)));const int row=int(next)+baselineShade;if(row>=0&&row<=31)e.shade=next;else e.fade=0;}else retire(id);}
    if(e.update)e.update(e);
    // Queued (0x100) is distinct from motion suppression (0x80): even a
    // lifetime-expired effect completes its final motion before deferred death.
