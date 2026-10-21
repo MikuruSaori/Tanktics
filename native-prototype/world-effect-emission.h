@@ -1,6 +1,10 @@
 #pragma once
 // Shared original allocation-dependent sprite/patch emission, fixed yaw
 // rotation and random-angle staging, independent of any gameplay actor.
+// 420160 copies the full source transform, then offsets each translation
+// by its forward column times maximum localZ.4227b0 uses FISTP rounding;
+// retain the normal nearest-even mode and the float argument boundary.
+std::array<int32_t,3> effectMuzzlePosition(std::array<int32_t,3> origin,const PartRotation& matrix,int32_t forward){for(int row=0;row<3;row++){const float product=float(double(matrix[row][2])*double(forward)/65536.0);origin[row]=ModelEffect::add(origin[row],int32_t(std::nearbyint(product)));}return origin;}
 struct EffectEmission {
  SceneEffects& scene;const std::array<int,5120>& sine;
  std::function<int()> random;
@@ -12,6 +16,7 @@ struct EffectEmission {
  int bindingExtent(int id)const{int extent=0;for(int value:bindingBounds(id))extent=std::max(extent,int(std::abs(int64_t(value))));return extent;}
  int sprite(int subtype,const std::array<int32_t,3>& origin,bool jitter){const int id=scene.spawnSprite(subtype);if(id>=0){auto& e=scene.pool.slots[id];e.position=origin;if(jitter)for(auto& value:e.position)value=ModelEffect::add(value,(random()&0xffff)-0x8000);}return id;}
  int patch(const std::array<int32_t,3>& origin,int radius,int range){const auto life=uint16_t(random()%range+60);const int variant=(~random())&1;return ground?ground(variant,origin,radius,life):-1;}
+ int weapon19Muzzle(int binding,const std::array<int32_t,3>& origin,const PartRotation& matrix){if(binding<0||binding>=int(scene.meshes.parts.size()))return -1;const int id=scene.spawnAnimated(0x400d,12);if(id>=0){auto& e=scene.pool.slots[id];e.position=effectMuzzlePosition(origin,matrix,bindingBounds(binding)[5]);e.rotation=matrix;scene.shadeMuzzle(id);}return id;}
  int meshRadius(int model)const{return bindingRadius(scene.mesh(model));}
  std::array<int32_t,3> rotateVelocity(std::array<int32_t,3> v,int yaw)const{if(!int16_t(yaw))return v;const int s=sine[yaw&4095],c=sine[(yaw&4095)+1024],x=v[0],z=v[2];auto mul=[](int a,int b){return int(std::trunc(float(float(a)*float(b))*1.52587890625e-5f));};v[0]=ModelEffect::add(mul(x,c),mul(s,z));v[2]=ModelEffect::add(mul(c,z),-mul(s,x));return v;}
  int angle(int start,int count){random();return ((random()%count+start)*4096/360)&4095;}
