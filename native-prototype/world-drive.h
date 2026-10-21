@@ -24,7 +24,7 @@ struct TankDrive {
  // of rebuilding every collider and tank composition at every material sample.
  struct Query {double x,z;bool room;bool operator==(const Query& q)const{return x==q.x&&z==q.z&&room==q.room;}};
  struct QueryHash {size_t operator()(const Query& q)const{return std::hash<double>{}(q.x)^(std::hash<double>{}(q.z)<<1)^size_t(q.room);}};
- struct PlanningScene {int group=-1,n=0;DriveStats stats;std::array<double,5> speeds{};struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;};std::vector<Item> items;std::vector<std::vector<int>> cells;mutable std::unordered_map<Query,bool,QueryHash> poses,land;};
+ struct PlanningScene {int group=-1,n=0;DriveStats stats;std::array<double,5> speeds{};struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;mutable std::unordered_map<Query,bool,QueryHash> poses,land;};
  const PlanningScene* planning=nullptr;
  std::function<void(int,int)> response;std::function<bool(int)> eligible;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}
@@ -44,7 +44,18 @@ struct TankDrive {
   if(x<1||z<1||x>=c.dimension-2||z>=c.dimension-2||maxSpeed(group,x,z)<=0)return false;
   const auto& cell=physics.world.cells.at(physics.world.cell(x,z));return cell.type==7||!cell.water||cell.water/65536.0<=physics.world.height(x,z)/65536.0+.125;
  }
+ // A summed-area table proves entire dry rectangles passable. Uncertain cells
+ // (including partially submerged terrain) retain the exact material sampler.
+ bool provenLand(int group,double ax,double az,double bx,double bz,bool room)const{
+  if(!planning||planning->group!=group||planning->landUnsafe.empty()||!std::isfinite(ax)||!std::isfinite(az)||!std::isfinite(bx)||!std::isfinite(bz))return false;
+  const double margin=(room?1.0/32:0)+1.0/65536;
+  const double lowX=std::min(ax,bx)-margin,lowZ=std::min(az,bz)-margin,highX=std::max(ax,bx)+margin,highZ=std::max(az,bz)+margin;
+  if(!std::isfinite(lowX)||!std::isfinite(lowZ)||!std::isfinite(highX)||!std::isfinite(highZ)||lowX<1||lowZ<1||highX>=c.dimension-2||highZ>=c.dimension-2)return false;
+  const int x0=int(std::floor(lowX)),z0=int(std::floor(lowZ)),x1=int(std::floor(highX))+1,z1=int(std::floor(highZ))+1,stride=planning->n+1;const auto& sum=planning->landUnsafe;
+  return sum[x1*stride+z1]-sum[x0*stride+z1]-sum[x1*stride+z0]+sum[x0*stride+z0]==0;
+ }
  bool landRoomAt(int group,double x,double z)const{
+  if(provenLand(group,x,z,x,z,true))return true;
   if(!planning||planning->group!=group)return landRoomUncached(group,x,z);const Query key{x,z,true};const auto it=planning->land.find(key);if(it!=planning->land.end())return it->second;const bool result=landRoomUncached(group,x,z);if(planning->land.size()<262144)planning->land.emplace(key,result);return result;
  }
  bool landRoomUncached(int group,double x,double z)const{
@@ -55,6 +66,7 @@ struct TankDrive {
  // Visit every crossed 1/32 terrain-material square, including arbitrarily
  // short corner intervals. Geometry sampling must not skip forbidden sectors.
  bool landSegment(int group,double ax,double az,double bx,double bz,bool room=false)const{
+  if(provenLand(group,ax,az,bx,bz,room))return true;
   auto clear=[&](double x,double z){return room?landRoomAt(group,x,z):landAt(group,x,z);};
   if(!clear(ax,az)||!clear(bx,bz)||!clear(coordinate(bx),coordinate(bz)))return false;
   const double dx=bx-ax,dz=bz-az;std::vector<double> cuts{0,1};
@@ -100,6 +112,8 @@ struct TankDrive {
   for(const auto* obstacle:physics.collisionObstacles(group))add({physics.box(*obstacle),false,{},0});
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(c.pieces[id].active&&!physics.protectedParts[id]&&id!=crane.held)add({physics.box(id),false,{},0});
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i])add({physics.box(o),true,{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},(o.position[1]+o.bounds[3])/65536.0});}
+  const int stride=out.n+1;out.landUnsafe.assign(stride*stride,0);
+  for(int x=0;x<out.n;x++)for(int z=0;z<out.n;z++){const auto& cell=physics.world.cells.at(x*out.n+z);bool safe=cell.type==7||!cell.water;for(int material:cell.material)safe=safe&&material>=0&&material<int(out.speeds.size())&&out.speeds[material]>0;out.landUnsafe[(x+1)*stride+z+1]=int(!safe)+out.landUnsafe[x*stride+z+1]+out.landUnsafe[(x+1)*stride+z]-out.landUnsafe[x*stride+z];}
   return out;
  }
  bool plan(int group,double x,double z){

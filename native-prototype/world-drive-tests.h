@@ -74,6 +74,21 @@ void driveTests(TankDrive& d,PartMeshes& meshes,Scenery& scene){
  // Original terrain ray picking: points from every traversable grid node.
  int picked=0;for(int x=2;x<c.dimension-2;x+=3)for(int z=2;z<c.dimension-2;z+=3){auto pixel=d.screen(x,z);double xx=0,zz=0;check(d.terrain(pixel[0],pixel[1],xx,zz),"Original terrain screen ray finds a surface");auto again=d.screen(xx,zz);check(std::hypot(again[0]-pixel[0],again[1]-pixel[1])<=1.01,"Terrain destination reprojects within one pixel");picked++;}check(picked>300,"Terrain picking spans original map");
  std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});for(int mode=0;mode<9;mode++){auto b=bytes;if(mode==0)b.pop_back();else if(mode==1)b.push_back(0);else if(mode<6)b[(mode-2)*4]=127;else if(mode==6)b[20]=4;else if(mode==7)b[24]=b[25]=b[26]=b[27]=0;else b[31]=127;bool rejected=false;try{decodeDrive(b);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed driving cache rejected");}
+ // Differential terrain tests retain the old 1/32 traversal as the oracle.
+ reset();build();uint32_t seed=0x73a961u;auto random=[&](){seed=seed*1664525u+1013904223u;return (seed>>8)/16777216.0;};int proven=0;
+ for(int phase=0;phase<4;phase++){
+  for(int x=18;x<=26;x++)for(int z=18;z<=26;z++){auto& cell=p.world.cells[p.world.cell(x,z)];cell.material={1,1,1,1};cell.water=0;cell.type=1;if(phase==1&&(x+z)%3==0)cell.material[(x+z)%4]=4;if(phase>=2){cell.water=65536;cell.type=phase==3?7:1;}}
+  auto snapshot=d.planningScene(0);
+  for(int sample=0;sample<600;sample++){const double ax=17+random()*11,az=17+random()*11,bx=ax+(random()-.5)*4,bz=az+(random()-.5)*4;for(bool room:{false,true}){const bool expected=d.landSegment(0,ax,az,bx,bz,room);d.planning=&snapshot;proven+=d.provenLand(0,ax,az,bx,bz,room);const bool actual=d.landSegment(0,ax,az,bx,bz,room);d.planning=nullptr;check(actual==expected,"Dry-rectangle acceleration preserves exact mixed-material, water and type7 terrain traversal");}}
+  for(double x:{.99999,1.0,1.03125,18.0,18.03125,26.99999,double(c.dimension-2)})for(bool room:{false,true}){const bool expected=d.landSegment(0,x,20,x,20,room);d.planning=&snapshot;const bool actual=d.landSegment(0,x,20,x,20,room);d.planning=nullptr;check(actual==expected,"Accelerated terrain retains fixed-point endpoints, room guards and map bounds");}
+ }
+ check(proven>1000,"Differential terrain cases exercise the rectangle proof rather than only its fallback");
+ reset();build();wall.kind=0;wall.gate=-1;wall.flags=4;wall.yaw=0;wall.bounds={-6*65536,6*65536,0,5*65536,-16384,16384};
+ for(int z:{34,46}){wall.position={40*65536,0,z*65536};p.world.obstacles.push_back(wall);}wall.bounds={-16384,16384,0,5*65536,-6*65536,6*65536};for(int x:{34,46}){wall.position={x*65536,0,40*65536};p.world.obstacles.push_back(wall);}
+ for(auto goal:{std::array<double,2>{48,48},{40,40}}){
+  auto snapshot=d.planningScene(0);snapshot.landUnsafe.clear();d.planning=&snapshot;const auto begin=SDL_GetPerformanceCounter();const bool expected=d.planUncached(0,goal[0],goal[1]);const double referenceMs=(SDL_GetPerformanceCounter()-begin)*1000.0/SDL_GetPerformanceFrequency();const auto route=d.orders[0].route;d.planning=nullptr;
+  const auto accelerated=SDL_GetPerformanceCounter();const bool actual=d.plan(0,goal[0],goal[1]);const double acceleratedMs=(SDL_GetPerformanceCounter()-accelerated)*1000.0/SDL_GetPerformanceFrequency();check(expected==actual&&route==d.orders[0].route&&!d.planning,"Long detour and enclosed unreachable searches preserve exact routes and previous orders");check(actual==(goal[0]==48),"Heavy routing fixture distinguishes reachable exterior from enclosed destination");std::cout<<"Heavy terrain routing "<<goal[0]<<","<<goal[1]<<": sampled "<<referenceMs<<" ms, proven "<<acceleratedMs<<" ms\n";
+ }
  p.world=original;p.interactions.switches=originalSwitches;d.reset();d.enabled=false;crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.alignmentAtan=nullptr;std::cout<<checks<<" native tank activation/driving checks passed\n";
 }
 void driveInputTests(SDL_Window* window,SDL_Renderer* renderer,TankDrive& drive,Scenery& scene){
