@@ -169,6 +169,7 @@
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
+!/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-pause.h

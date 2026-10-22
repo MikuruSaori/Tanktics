@@ -213,6 +213,7 @@
     "native-prototype/world-tank-targeting.h",
     "native-prototype/world-carrier-controls.h",
     "native-prototype/world-training-carrier.h",
-    "native-prototype/world-pause.h"
+    "native-prototype/world-pause.h",
+    "native-prototype/world-mission-data.h"
   ]
 }
