@@ -45,7 +45,7 @@ v=isolated([27]);v.flags[31]=1;v.timers[1]=1500;v.running[1]=1;v.step({...observ
 v=isolated([251]);check(()=>assert.throws(()=>v.step({}),/Missing original switch/,'Do not treat absent world observations as false'));
 v=isolated([27]);v.flags[31]=1;check(()=>assert.throws(()=>v.step({}),/Missing original input/));
 check(()=>assert.equal(p.records[351].yes[0].args[0].value,66,'Retain the source out-of-table text request for runtime-bound review'));
-console.log(`${checks} Training trigger checks passed; 356 records, 8 condition handlers and 30 action handlers verified.`);
+console.log(`${checks} Training trigger checks passed; 356 records, ${Object.keys(CONDITIONS).length} condition handlers and ${Object.keys(ACTIONS).length} action handlers verified.`);
 
 // Source campaign programs use the same structural decoder as Training.
 const {decodeLevel,parseMission,parseTankTemplates}=require('../native-prototype/original-level.cjs');
@@ -99,3 +99,6 @@ let namedQuery;const bucketContext={namedInBucket:(ref,bucket)=>(namedQuery=[ref
 const sourceOps=[...new Set(stoneMission.triggers.records.flatMap(r=>r.conditions.map(c=>c.opcode)))];check(()=>assert(sourceOps.every(op=>CONDITIONS[op]),'Every Stone Age1 predicate now has a recovered handler mapping'));console.log('11 original campaign comparison and named-bucket predicate checks passed');
 
 const timerCases=[[0,0],[1,0],[19,0],[20,1],[21,1],[-1,0],[-19,0],[-20,-1],[-21,-1],[32767,1638],[32768,-1638],[65535,0],[65536,0],[2147483647,0],[-2147483648,0]];for(const [ticks,seconds]of timerCases){predicates.timers[2]=ticks;predicates.action({opcode:54,args:[{value:2},{value:5}]},0,{});check(()=>assert.equal(predicates.integers[5],seconds));}predicates.timers[2]=40;predicates.action({opcode:54,args:[{value:258},{value:5}]},0,{});check(()=>assert.equal(predicates.integers[5],2));console.log('16 original timer-register conversion checks passed');
+
+// Training2 reuses the mission parser without Training1's pinned named-table offset.
+const training2=inspect(data,'L:25');assert.equal(training2.records.length,303);assert.equal(training2.named.length,31);const ownership=new TriggerReplay(training2.records),ownershipCommand={opcode:78,args:[{value:7}]};assert(!ownership.condition(ownershipCommand,{namedTankUnowned:()=>false}));assert(ownership.condition(ownershipCommand,{namedTankUnowned:ref=>ref===7}));assert(!ownership.condition({...ownershipCommand,inverted:true},{namedTankUnowned:()=>true}));assert.throws(()=>ownership.condition(ownershipCommand,{}));const moves=training2.records.flatMap(r=>[...r.yes,...r.no]).filter(c=>c.opcode===32);assert.equal(moves.length,12);assert(moves.every(c=>c.operation==='move-named-tank'&&c.handler==='0x4bbaa0'&&c.args.length===3));console.log('Training2 original303 records/31 names, twelve move actions and ownership predicate checks passed');
