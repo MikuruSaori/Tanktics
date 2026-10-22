@@ -2,7 +2,7 @@
 const assert=require('assert'),fs=require('fs'),path=require('path');
 const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
 const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
-const {parseWater,initialWaterRegions,buildPolygons,animationProfiles,vertices,renderWater}=require('./world-water.cjs');
+const {parseWater,initialWaterRegions,buildPolygons,animationProfiles,encodeWater,vertices,renderWater}=require('./world-water.cjs');
 let checks=0;const check=f=>{f();checks++;};
 const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));assert.equal(g.sha(data),ARCHIVE_SHA);
 const levels=archive.parse(data).entries.filter(e=>e.kind==='level');let regions=0,outlines=0,cells=0;
@@ -26,6 +26,11 @@ check(()=>{for(let tick=0;tick<168;tick++)for(let x=0;x<2;x++)for(let y=0;y<2;y+
 }});
 check(()=>{const p=polygons.find(p=>p.shape===5);assert.deepEqual(vertices(p,t.outer,profiles,200).map(({u,v})=>[u,v]),vertices(p,t.outer,profiles,212).map(({u,v})=>[u,v]),'Normal UVs repeat after the twelve bands, independent of rotation counter');});
 for(const p of polygons)for(let tick=0;tick<168;tick+=7){const v=vertices(p,t.outer,profiles,tick),base=vertices(p,t.outer,profiles,200);for(let i=0;i<4;i++)if(p.pins&(16<<i))assert.equal(v[i].y,base[i].y,'Shoreline must not wave away from bank');}checks++;
+// Preserve sparse pool identities after material filtering in every original map.
+let identityPolygons=0;
+for(const entry of levels){const bytes=data.subarray(entry.offset,entry.offset+entry.size),terrain=parseTerrain(bytes),water=parseWater(bytes,terrain),active=initialWaterRegions(water);for(const type of [1,3,4,5]){const records=water.regions.filter(r=>r.type===type);if(!records.length)continue;const blend=type===3?Buffer.alloc(65536):null,encoded=encodeWater({...water,regions:records},terrain,texture,profiles,{type,blend,activeRegions:active}),b=encoded.bytes,at=b.length-4-records.length-encoded.polygons.length;check(()=>assert.equal(b.readUInt32LE(4),3));check(()=>assert.equal(b.readUInt32LE(at),water.groups));check(()=>assert.deepEqual(Array.from(b.subarray(at+4,at+4+records.length)),records.map(r=>r.group)));check(()=>assert.deepEqual(Array.from(b.subarray(at+4+records.length)),encoded.polygons.map(p=>records[p.region].group)));identityPolygons+=encoded.polygons.length;}}
+console.log(`${checks} water/package checks passed; ${identityPolygons} original polygon identities verified`);
+if(process.argv.includes('--package-only'))process.exit(0);
 const world=require('./prepare-world.cjs').prepare({quiet:true,write:false}),cp=require('child_process'),dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});let rendered=0,waterPixels=0;
 for(let region=0;region<3;region++)for(const tick of [0,7,11,23,35,200]){
  const focus=world.waterAsset.focus[region],camera=[Math.max(0,Math.min(world.report.width-640,focus[0]-320)),Math.max(0,Math.min(world.report.height-480,focus[1]-240))];

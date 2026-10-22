@@ -190,6 +190,16 @@ void waterTests(const World& world,const Water& water){
  auto zero=waterVertices(water,water.polygons.front(),0),later=waterVertices(water,water.polygons.front(),37);bool pinned=true;for(int i=0;i<4;i++)if(water.polygons.front().pins&(16<<i))pinned&=zero[i].y==later[i].y;check(pinned,"Pinned shoreline vertices remain fixed");
  check(waterWave(water,29,8,200)==0,"Training initial waves decay to calm");
  std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-water.bin",std::ios::binary);const std::vector<uint8_t> valid((std::istreambuf_iterator<char>(f)),{});
+ // Independent TNWW3 fixture also verifies legacy caches remain unbound.
+ const size_t payload=32+water.focus.size()*8+water.polygons.size()*16+12*32+16384;
+ auto legacy=valid;legacy.resize(payload);legacy[4]=1;legacy[5]=legacy[6]=legacy[7]=0;
+ const auto unbound=decodeWater(legacy,world.w,world.h);check(unbound.groupCount==0&&unbound.focusGroups.empty()&&std::all_of(unbound.polygons.begin(),unbound.polygons.end(),[](const WaterPolygon& p){return p.group==-1;}),"Legacy water keeps group identity explicitly unbound");
+ auto identified=legacy;identified[4]=3;identified.resize(payload+4+water.focus.size()+water.polygons.size());identified[payload]=9;
+ for(size_t i=0;i<water.focus.size();i++)identified[payload+4+i]=uint8_t(i*3+1);
+ for(size_t i=0;i<water.polygons.size();i++)identified[payload+4+water.focus.size()+i]=uint8_t((i%water.focus.size())*3+1);
+ const auto bound=decodeWater(identified,world.w,world.h);check(bound.groupCount==9&&bound.focusGroups==std::vector<uint8_t>({1,4,7}),"Filtered water preserves sparse original pool identities");
+ for(size_t i=0;i<bound.polygons.size();i++)check(bound.polygons[i].group==int((i%3)*3+1),"Polygon retains pool independently of material record index");
+ for(int mode=0;mode<6;mode++){auto bad=identified;if(mode==0)bad[payload]=0;if(mode==1)bad[payload+1]=1;if(mode==2)bad[payload+4]=9;if(mode==3)bad[payload+4+water.focus.size()]=9;if(mode==4)bad[payload+4+water.focus.size()]=2;if(mode==5)bad.push_back(0);bool rejected=false;try{decodeWater(bad,world.w,world.h);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject invalid or unbound TNWW3 pool references");}
  for(int mode=0;mode<7;mode++){auto bad=valid;auto set=[&](size_t at,uint32_t v){for(int i=0;i<4;i++)bad[at+i]=uint8_t(v>>(i*8));};const size_t record=32+water.focus.size()*8;
   if(mode==0)bad.pop_back();if(mode==1)set(4,2);if(mode==2)set(8,65536);if(mode==3)set(32,uint32_t(world.w));if(mode==4)set(record,128);if(mode==5)set(record+12,6);if(mode==6)set(record+water.polygons.size()*16,0x7fc00000);
   bool rejected=false;try{decodeWater(bad,world.w,world.h);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Reject malformed water cache");
