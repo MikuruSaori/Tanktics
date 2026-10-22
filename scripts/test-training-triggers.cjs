@@ -57,3 +57,12 @@ const archive=require('../extract_tankdata_fallback.cjs'),entry=archive.parse(da
 check(()=>assert.throws(()=>parseMission(levelBytes.subarray(0,stoneMission.tableEnd-1),stoneMission.offset)));
 const brokenExtent=Buffer.from(levelBytes);brokenExtent.writeUInt32LE(0,stoneMission.triggers.offset+4);check(()=>assert.throws(()=>parseMission(brokenExtent,stoneMission.offset)));
 check(()=>assert.throws(()=>parseMission(levelBytes,-1)));console.log('12 shared campaign mission-structure and original protection-binding checks passed');
+
+// 4bb040/4bafd0 and callback4bb0a0 require rank strictly above the threshold.
+const ranked=new TriggerReplay(stoneMission.triggers.records);ranked.enabled.fill(false);for(const i of [94,95,96,97,101,102,103,104])ranked.enabled[i]=true;
+const rankObservations={...observations,tankRanksInBucket:()=>[]};let release=ranked.step(rankObservations);check(()=>assert.deepEqual(release.filter(e=>e.opcode===51).map(e=>e.args[0]),[0,1,14,16,15]));check(()=>assert(!release.some(e=>e.opcode===52)));
+release=ranked.step({...rankObservations,tankRanksInBucket:(_owner,bucket)=>bucket===(60*64+4)?[0]:[]});check(()=>assert(!release.some(e=>e.opcode===52),'Rank equal to zero does not pass the original strict predicate'));
+release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner===0&&bucket===(60*64+4)?[1]:[]});check(()=>assert.deepEqual(release.filter(e=>e.opcode===52).map(e=>e.args[0]),[0]));check(()=>assert(!ranked.enabled[96]&&ranked.enabled[97]&&ranked.enabled[102],'One item release cannot unlock unrelated items'));
+release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner===0&&bucket===(31*64+11)?[5]:[]});check(()=>assert.deepEqual(release.filter(e=>e.opcode===52).map(e=>e.args[0]),[14]));check(()=>assert(!ranked.enabled[102]&&ranked.enabled[103]&&ranked.enabled[104]));
+check(()=>assert(!ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[4]})));check(()=>assert(ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[5]})));
+check(()=>assert(!ranked.condition({opcode:71,args:[4,1,1,0].map(value=>({value}))},{})));check(()=>assert(!ranked.condition({opcode:71,args:[0,1,64,0].map(value=>({value}))},{})));check(()=>assert.throws(()=>ranked.condition({opcode:71,args:[0,1,1,0].map(value=>({value}))},{tankRanksInBucket:()=>[256]})));console.log('12 original ranked-tank item-protection release checks passed');
