@@ -11,6 +11,18 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
 }
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool active=false;};
+// Native attack goals supply squared 16.16 limits (4b1250). This is a
+// portable search adapter; ordinary point destinations retain their old path.
+struct DriveGoalRegion {
+ bool enabled=false;int minimumSquared=0,maximumSquared=0;
+ bool valid()const{return minimumSquared>=0&&maximumSquared>=minimumSquared;}
+ bool contains(double dx,double dz)const{
+  if(!std::isfinite(dx)||!std::isfinite(dz)||std::abs(dx)>=32768||std::abs(dz)>=32768)return false;
+  auto square=[](double v){const float fixed=float(std::nearbyint(v*65536.0));return double(std::nearbyint(fixed*fixed*float(1.0/65536)));};
+  const double distance=square(dx)+square(dz);return distance>=minimumSquared&&distance<=maximumSquared;
+ }
+ double heuristic(double dx,double dz)const{const double distance=std::hypot(dx,dz),inner=std::sqrt(minimumSquared/65536.0),outer=std::sqrt(maximumSquared/65536.0);return std::max(0.0,std::max(inner-distance,distance-outer)-1.0/128);}
+};
 struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0,arrivalRadius=0;int blocked=0;bool escape=false,reverse=false,waiting=false;int escapeYaw=0,replans=0;uint64_t blockedScene=0,searchSerial=0;int stalled=0;bool commanded=false,actor=false;ContactVector from{},velocity{};std::vector<int> members;};
 DriveStats tankComposition(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
@@ -151,25 +163,27 @@ struct TankDrive {
  // one bounded search transition; callers also impose a soft elapsed-time cap.
  struct Search {
   enum Phase{Validate,Start,Escape,Direct,Seed,Expand,Trace,Smooth,Ready,Failed};Phase phase=Validate;
-  PlanningScene scene;double x,z,sx,sz;bool escape=false,reverse=false;int escapeStep=1,escapeSign=1,seedX=0,seedZ=0,seedMinZ=0,seedMaxX=0,seedMaxZ=0,goal=-1,trace=-1;
+  PlanningScene scene;DriveGoalRegion region;double x,z,sx,sz,directX,directZ;bool escape=false,reverse=false;int escapeStep=1,escapeSign=1,seedX=0,seedZ=0,seedMinZ=0,seedMaxX=0,seedMaxZ=0,goal=-1,trace=-1;
   std::vector<double> cost;std::vector<int> parent;std::vector<int8_t> clear;using Node=std::pair<double,int>;std::priority_queue<Node,std::vector<Node>,std::greater<Node>> queue;
   std::vector<std::array<double,2>> route,smooth;size_t smoothI=0,smoothJ=0;double smoothX=0,smoothZ=0;size_t work=0;
-  Search(PlanningScene snapshot,double targetX,double targetZ):scene(std::move(snapshot)),x(targetX),z(targetZ),sx(scene.origin.x),sz(scene.origin.z){}
+  Search(PlanningScene snapshot,double targetX,double targetZ,DriveGoalRegion goalRegion={}):scene(std::move(snapshot)),region(goalRegion),x(targetX),z(targetZ),sx(scene.origin.x),sz(scene.origin.z),directX(x),directZ(z){}
+  double heuristic(double xx,double zz)const{return region.enabled?region.heuristic(x-xx,z-zz):std::hypot(x-xx,z-zz);}
+  void directGoal(){if(!region.enabled)return;const double dx=sx-x,dz=sz-z,distance=std::hypot(dx,dz);const double inner=std::sqrt(region.minimumSquared/65536.0),outer=std::sqrt(region.maximumSquared/65536.0),margin=std::min(1.0/64,(outer-inner)/2),radius=distance<inner?inner+margin:outer-margin;directX=x+(distance?dx/distance:1)*radius;directZ=z+(distance?dz/distance:0)*radius;}
   bool pending()const{return phase!=Ready&&phase!=Failed;}
   bool open(TankDrive& d,int xx,int zz){const int n=scene.n;if(xx<1||zz<1||xx>=n-2||zz>=n-2)return false;const int id=xx*n+zz;if(clear[id]<0)clear[id]=d.clearAt(scene.group,xx,zz,true);return clear[id]!=0;}
   void finish(){if(escape)route.insert(route.begin(),{sx,sz});phase=Ready;}
   void advance(TankDrive& d,size_t units,double milliseconds=0){
    struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{d.planning,d.planning};d.planning=&scene;const auto begin=SDL_GetPerformanceCounter();const auto ticks=milliseconds>0?Uint64(milliseconds*SDL_GetPerformanceFrequency()/1000):0;
    for(size_t unit=0;unit<units&&pending();unit++){if(unit&&ticks&&SDL_GetPerformanceCounter()-begin>=ticks)break;work++;const int group=scene.group,n=scene.n;
-    if(phase==Validate){if(!std::isfinite(x)||!std::isfinite(z)||!d.freeAt(group,x,z)||!d.landAt(group,coordinate(x),coordinate(z))){phase=Failed;continue;}phase=Start;continue;}
-    if(phase==Start){const int bearing=int(std::lround(std::atan2(x-sx,z-sz)*2048/3.14159265358979323846))&4095;const bool straight=std::abs(((bearing-scene.yaw+6144)&4095)-2048)<=1&&d.segment(group,sx,sz,x,z);if(straight){route.push_back({x,z});finish();continue;}if(!d.clearAt(group,x,z,true)){phase=Failed;continue;}if(d.clearAt(group,sx,sz,true)){phase=Direct;continue;}if(!d.freeAt(group,sx,sz)){phase=Failed;continue;}phase=Escape;continue;}
+    if(phase==Validate){if(!std::isfinite(x)||!std::isfinite(z)||(region.enabled?(!region.valid()||x<0||z<0||x>=n||z>=n):(!d.freeAt(group,x,z)||!d.landAt(group,coordinate(x),coordinate(z))))){phase=Failed;continue;}phase=Start;continue;}
+    if(phase==Start){if(region.enabled&&region.contains(sx-x,sz-z)&&d.freeAt(group,sx,sz)){finish();continue;}directGoal();const int bearing=int(std::lround(std::atan2(directX-sx,directZ-sz)*2048/3.14159265358979323846))&4095;const bool straight=std::abs(((bearing-scene.yaw+6144)&4095)-2048)<=1&&(!region.enabled||region.contains(directX-x,directZ-z))&&d.segment(group,sx,sz,directX,directZ);if(straight){route.push_back({directX,directZ});finish();continue;}if(!region.enabled&&!d.clearAt(group,x,z,true)){phase=Failed;continue;}if(d.clearAt(group,sx,sz,true)){phase=Direct;continue;}if(!d.freeAt(group,sx,sz)){phase=Failed;continue;}phase=Escape;continue;}
     if(phase==Escape){const double angle=scene.yaw*3.14159265358979323846/2048;const double xx=coordinate(scene.origin.x+std::sin(angle)*escapeStep*.125*escapeSign),zz=coordinate(scene.origin.z+std::cos(angle)*escapeStep*.125*escapeSign);if(d.clearAt(group,xx,zz,true)&&d.segment(group,scene.origin.x,scene.origin.z,xx,zz)){sx=xx;sz=zz;reverse=escapeSign<0;escape=true;phase=Direct;continue;}if(escapeSign==1)escapeSign=-1;else{escapeSign=1;if(++escapeStep>64)phase=Failed;}continue;}
-    if(phase==Direct){if(d.segment(group,sx,sz,x,z,true)){route.push_back({x,z});finish();continue;}cost.assign(n*n,1e20);parent.assign(n*n,-2);clear.assign(n*n,-1);seedX=int(std::floor(sx))-1;seedZ=seedMinZ=int(std::floor(sz))-1;seedMaxX=int(std::ceil(sx))+1;seedMaxZ=int(std::ceil(sz))+1;phase=Seed;continue;}
-    if(phase==Seed){const int xx=seedX,zz=seedZ;if(open(d,xx,zz)&&d.segment(group,sx,sz,xx,zz,true)){const int at=xx*n+zz;cost[at]=std::hypot(xx-sx,zz-sz);parent[at]=-1;queue.push({cost[at]+std::hypot(x-xx,z-zz),at});}if(++seedZ>seedMaxZ){seedZ=seedMinZ;if(++seedX>seedMaxX)phase=Expand;}continue;}
-    if(phase==Expand){if(queue.empty()){phase=Failed;continue;}const auto entry=queue.top();queue.pop();const int at=entry.second,ax=at/n,az=at%n;if(entry.first>cost[at]+std::hypot(x-ax,z-az)+.0001)continue;
-     if(std::abs(ax-x)<=1.5&&std::abs(az-z)<=1.5&&d.segment(group,ax,az,x,z,true)){goal=trace=at;phase=Trace;continue;}
-     for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){if((!dx&&!dz)||!open(d,ax+dx,az+dz)||(dx&&dz&&(!open(d,ax+dx,az)||!open(d,ax,az+dz))))continue;const int next=(ax+dx)*n+az+dz;const double trial=cost[at]+std::hypot(dx,dz);if(trial>=cost[next]||!d.segment(group,ax,az,ax+dx,az+dz,true))continue;cost[next]=trial;parent[next]=at;queue.push({trial+std::hypot(x-ax-dx,z-az-dz),next});}continue;}
-    if(phase==Trace){if(trace>=0){route.push_back({double(trace/n),double(trace%n)});trace=parent[trace];continue;}std::reverse(route.begin(),route.end());route.push_back({x,z});smoothX=sx;smoothZ=sz;smoothI=0;smoothJ=route.size()-1;phase=Smooth;continue;}
+    if(phase==Direct){directGoal();if((!region.enabled||region.contains(directX-x,directZ-z))&&d.segment(group,sx,sz,directX,directZ,true)){route.push_back({directX,directZ});finish();continue;}cost.assign(n*n,1e20);parent.assign(n*n,-2);clear.assign(n*n,-1);seedX=int(std::floor(sx))-1;seedZ=seedMinZ=int(std::floor(sz))-1;seedMaxX=int(std::ceil(sx))+1;seedMaxZ=int(std::ceil(sz))+1;phase=Seed;continue;}
+    if(phase==Seed){const int xx=seedX,zz=seedZ;if(open(d,xx,zz)&&d.segment(group,sx,sz,xx,zz,true)){const int at=xx*n+zz;cost[at]=std::hypot(xx-sx,zz-sz);parent[at]=-1;queue.push({cost[at]+heuristic(xx,zz),at});}if(++seedZ>seedMaxZ){seedZ=seedMinZ;if(++seedX>seedMaxX)phase=Expand;}continue;}
+    if(phase==Expand){if(queue.empty()){phase=Failed;continue;}const auto entry=queue.top();queue.pop();const int at=entry.second,ax=at/n,az=at%n;if(entry.first>cost[at]+heuristic(ax,az)+.0001)continue;
+     if(region.enabled?region.contains(ax-x,az-z):(std::abs(ax-x)<=1.5&&std::abs(az-z)<=1.5&&d.segment(group,ax,az,x,z,true))){goal=trace=at;phase=Trace;continue;}
+     for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){if((!dx&&!dz)||!open(d,ax+dx,az+dz)||(dx&&dz&&(!open(d,ax+dx,az)||!open(d,ax,az+dz))))continue;const int next=(ax+dx)*n+az+dz;const double trial=cost[at]+std::hypot(dx,dz);if(trial>=cost[next]||!d.segment(group,ax,az,ax+dx,az+dz,true))continue;cost[next]=trial;parent[next]=at;queue.push({trial+heuristic(ax+dx,az+dz),next});}continue;}
+    if(phase==Trace){if(trace>=0){route.push_back({double(trace/n),double(trace%n)});trace=parent[trace];continue;}std::reverse(route.begin(),route.end());if(!region.enabled)route.push_back({x,z});smoothX=sx;smoothZ=sz;smoothI=0;smoothJ=route.size()-1;phase=Smooth;continue;}
     if(phase==Smooth){if(smoothJ>smoothI&&!d.segment(group,smoothX,smoothZ,route[smoothJ][0],route[smoothJ][1],true)){smoothJ--;continue;}smooth.push_back(route[smoothJ]);smoothX=route[smoothJ][0];smoothZ=route[smoothJ][1];smoothI=smoothJ+1;if(smoothI==route.size()){route=std::move(smooth);finish();continue;}smoothJ=route.size()-1;}
    }
   }

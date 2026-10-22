@@ -104,6 +104,36 @@ void driveTests(TankDrive& d,PartMeshes& meshes,Scenery& scene){
  // collision for contact-time attachment and all unrelated path blockers.
  reset();build();wall.kind=6;wall.gate=-1;wall.position={20*65536,0,24*65536};wall.bounds={-16384,16384,0,65536,-16384,16384};wall.flags=4;p.world.obstacles={wall};p.obstacleAlive.assign(1,1);p.protectedObstacles.assign(1,false);d.select(0);check(!d.freeAt(0,20,24),"Ordinary orders still avoid a collectible prop");const auto ordinaryKey=d.sceneKey(0);int contactGoal=0;d.contactObstacle=[&](int group){return group==0?contactGoal:-1;};check(d.freeAt(0,20,24)&&d.clearAt(0,20,24,true),"Explicit approach goal permits target contact in both clearance modes");check(d.sceneKey(0)!=ordinaryKey,"Approach identity participates in route scene invalidation");const auto approachScene=d.planningScene(0);{const auto* saved=d.planning;d.planning=&approachScene;check(d.freeAt(0,20,24),"Indexed planning agrees on the chosen approach obstacle");d.planning=saved;}check(d.destination(20,24),"Tank can plan to a designated collectible center");check(p.solid(p.world.obstacles[0])&&p.collisionObstacles(0).size()==1,"Navigation exemption does not remove physical contact solidity");
  auto neighbor=wall;neighbor.position[0]+=65536;p.world.obstacles.push_back(neighbor);p.obstacleAlive.push_back(1);p.protectedObstacles.push_back(false);check(!d.freeAt(0,21,24),"Adjacent unrelated crate remains a routing obstacle");contactGoal=1;check(!d.freeAt(0,20,24)&&d.freeAt(0,21,24),"Changing target exempts only the new crate");p.protectionShells.push_back(neighbor);p.protectedObstacles[1]=true;check(d.contactGoal(0)==-1&&!d.freeAt(0,21,24),"Protected target cannot gain an approach exemption");p.protectionShells.clear();p.protectedObstacles[1]=false;p.obstacleAlive[1]=0;check(d.contactGoal(0)==-1,"Retired targets lose their route exemption");contactGoal=999;check(d.contactGoal(0)==-1,"Out-of-range target is safely rejected");d.contactObstacle={};p.obstacleAlive.clear();p.protectedObstacles.clear();
+ // Attack routing must reach a clear annulus around an occupied target rather
+ // than requiring the target center to be a valid destination. Backend only:
+ // no live order/controller is bound until regional recovery is integrated.
+ int regionChecks=0;auto regionCheck=[&](bool ok,const char* why){regionChecks++;check(ok,why);};
+ auto regionalSearch=[&](double x,double z,DriveGoalRegion region,bool expected){
+  std::vector<std::array<double,2>> reference;
+  for(size_t budget:{size_t(1),size_t(31),size_t(4096)}){
+   TankDrive::Search search(d.planningScene(0),x,z,region);size_t slices=0;
+   while(search.pending()&&slices++<50000){const auto before=search.work;search.advance(d,budget);regionCheck(search.work-before<=budget&&!d.planning,"Regional search preserves work limits and snapshot scope");}
+   regionCheck(!search.pending()&&(search.phase==TankDrive::Search::Ready)==expected,"Regional search reaches the expected terminal outcome");
+   if(!expected){DriveOrder order;order.route={{17,18}};regionCheck(!search.apply(order)&&order.route==std::vector<std::array<double,2>>({{17,18}}),"Failed regional search preserves the existing route");continue;}
+   if(budget==1)reference=search.route;else regionCheck(reference==search.route,"Annular route is independent of search slice size");
+   double fromX=search.scene.origin.x,fromZ=search.scene.origin.z;
+   for(auto point:search.route){regionCheck(d.segment(0,fromX,fromZ,point[0],point[1],true),"Every regional route segment preserves physical obstacle and terrain clearance");fromX=point[0];fromZ=point[1];}
+   regionCheck(region.contains(fromX-x,fromZ-z),"Regional endpoint respects both native squared bounds");
+   DriveOrder order;regionCheck(search.apply(order)&&order.x==x&&order.z==z,"Regional route retains the logical actor target center");
+  }
+ };
+ reset();build();DriveGoalRegion attackRegion{true,4*65536,16*65536};
+ wall.kind=0;wall.gate=-1;wall.flags=4;wall.yaw=0;wall.position={20*65536,0,30*65536};wall.bounds={-32768,32768,0,5*65536,-32768,32768};p.world.obstacles={wall};
+ regionCheck(!d.freeAt(0,20,30),"Attack target center is genuinely blocked");regionalSearch(20,30,attackRegion,true);
+ // Force A* around a broad intervening wall; the same target remains solid.
+ auto barrier=wall;barrier.position={20*65536,0,24*65536};barrier.bounds={-4*65536,4*65536,0,5*65536,-16384,16384};p.world.obstacles.push_back(barrier);regionalSearch(20,30,attackRegion,true);
+ // A minimum range must cause retreat when the attacker starts too close.
+ reset();build();regionalSearch(20,20,attackRegion,true);
+ reset();build();regionalSearch(20,23,attackRegion,true);
+ reset();build();regionalSearch(20,30,DriveGoalRegion{true,17*65536,16*65536},false);
+ // Surround the entire admissible band rather than just its center.
+ wall.position={40*65536,0,40*65536};wall.bounds={-5*65536,5*65536,0,5*65536,-5*65536,5*65536};p.world.obstacles={wall};regionalSearch(40,40,attackRegion,false);
+ std::cout<<regionChecks<<" shared annular attack route checks passed\n";
  // Reported Training button miss: exercise real contact/movement onto the
  // first two original plates rather than teleporting logical occupancy.
  for(int plate=0;plate<2;plate++)for(int direction=0;direction<16;direction++){reset();p.world=original;p.obstacleAlive.clear();p.protectedObstacles.clear();build();const auto sw=originalSwitches.at(plate);const double angle=direction*3.14159265358979323846/8,x=sw.x+std::cos(angle)*1.2,z=sw.z+std::sin(angle)*1.2;const int yaw=int(std::lround(std::atan2(sw.x-x,sw.z-z)*2048/3.14159265358979323846))&4095;for(int id:c.stacks[0]){auto& part=c.pieces[id];part.yaw=part.turn=part.pitch=part.roll=0;part.spinYaw=yaw;}p.translate(0,ContactVector{x,p.world.height(x,z)/65536.0-p.world.parts[0].bounds[2]/65536.0,z}-p.position(0));p.forget(0);check(d.select(0)&&d.destination(sw.x,sw.z),"Actual Training button admits a direct grounded approach");bool pressed=false;int ticks=0;for(;ticks<180&&!pressed;ticks++){d.step();p.step();pressed=p.interactions.occupied(c,plate);}if(!pressed)std::cerr<<"Training plate approach diagnostic: plate="<<plate<<" direction="<<direction<<" position="<<p.position(0).x<<","<<p.position(0).y<<","<<p.position(0).z<<" airborne="<<c.pieces[0].airborne<<" status="<<d.status<<"\n";check(pressed,"Driving onto either of the first two Training buttons registers without circling");}
