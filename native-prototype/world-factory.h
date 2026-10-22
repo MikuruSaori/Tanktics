@@ -18,7 +18,8 @@ struct FactoryZoneHighlight {
  static int extent(const std::array<int,6>& bounds){int value=0;for(int n:bounds)value=std::max(value,int(std::abs(int64_t(n))));return value;}
  static int zone(ContactVector delta,int held,int intake,int base){auto square=[](double n){const float fixed=float(n*65536.0);return int64_t(std::nearbyint(float(fixed*fixed)*1.5258789e-5f));};const int64_t distance=square(delta.x)+square(delta.z);if(distance<square((int64_t(intake)+held)/65536.0))return 0;if(distance<square((int64_t(base)-held)/65536.0))return 1;return -1;}
  void step(int zone,int phase,const std::array<int,5120>& sine){const int pulse=std::abs(int(std::nearbyint(float(sine[phase&4095])*6.0f))/65536);for(int i=0;i<2;i++)if(remaining[i]){shade[i]=pulse;if(remaining[i]!=128&&!--remaining[i])shade[i]=0;}if(zone>=0&&zone<2)remaining[zone]=2;}
- int row(int child)const{return remaining[child]?1+std::clamp(16+shade[child],0,31):0;}
+ //16:0 row24 is RGB identity for the raw-texture source raster; bank6 damage uses a different origin.
+ int row(int child)const{return remaining[child]?1+std::clamp(24+shade[child],0,31):0;}
 };
 struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;};
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
