@@ -175,6 +175,7 @@
 !/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h
+!/native-prototype/world-native-combat.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-pause.h
 !/native-prototype/world-powerups.h

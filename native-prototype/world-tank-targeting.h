@@ -68,19 +68,16 @@ struct TankExplicitAttack {
  TankAttackPacket pending,active;bool initialized=false;
  struct Target {bool live=true,allowed=true,tank=false,owned=true,moving=false;};
  struct Events {bool supported=true,snapshot=false,cancelMovement=false,resetTarget=false,requestRoute=false,assignTarget=false,finished=false,movingTarget=false;};
- Events step(uint32_t& flags,const TankAttackRange& range,int distance,const Target& target,bool ready=true,bool paused=false){Events e;if(!ready||paused||!(flags&0x30000u))return e;if((flags&0x0f000000u)||((flags&0x10000u)?pending.mode():active.mode())>2){e.supported=false;return e;}
-  auto reset=[&](){flags&=~0x8000u;e.resetTarget=true;};
-  auto route=[&](bool complete){flags&=~0xdc0u;flags|=0x10u;if(complete)flags|=0x1000u;else flags&=~0x1000u;e.cancelMovement=true;};
-  if(flags&0x10000u){flags&=~0x800000u;route(false);flags&=~0x20200000u;reset();flags&=~0x90000u;flags|=0x24000u;active=pending;initialized=true;e.snapshot=e.assignTarget=true;}
-  if(!(flags&0x20000u))return e;if(!initialized){e.supported=false;return e;}
-  if(active.mode()==2)return e; //4b47e0 is empty in the shipped executable.
-  if(active.mode()==1&&(active.actor()>=512||!target.live||!target.allowed||(target.tank&&!target.owned&&!active.forced()))){flags&=~0x20000u;reset();route(false);flags|=0x100000u;e.finished=true;return e;}
-  const bool inRange=range.within(distance);
-  if(!inRange&&(active.mode()==1||!(flags&0x1000u))){if((flags&0x40000000u)&&!(flags&0x20000000u))flags|=0x10000000u;if(!(flags&0x600u)){flags|=0x200u;e.requestRoute=true;e.movingTarget=active.mode()==1&&target.tank&&target.moving;}return e;}
-  if(range.stopApproach(distance))route(true);
-  if(flags&0x20000000u){flags&=~0x20000000u;reset();flags|=0x4000u;e.assignTarget=true;}
-  return e;
+ static void cancelRoute(uint32_t& flags,bool complete){flags&=~0xdc0u;flags|=0x10u;if(complete)flags|=0x1000u;else flags&=~0x1000u;}
+ Events initialize(uint32_t& flags,bool ready=true,bool paused=false){Events e;if(!ready||paused||!(flags&0x10000u))return e;if((flags&0x0f000000u)||pending.mode()>2){e.supported=false;return e;}
+  flags&=~0x800000u;cancelRoute(flags,false);flags&=~0x20200000u;flags&=~0x8000u;flags&=~0x90000u;flags|=0x24000u;active=pending;initialized=true;e.snapshot=e.assignTarget=e.cancelMovement=e.resetTarget=true;return e;
  }
+ Events advance(uint32_t& flags,const TankAttackRange& range,int distance,const Target& target,bool ready=true,bool paused=false){Events e;if(!ready||paused||!(flags&0x20000u))return e;if((flags&0x0f000000u)||active.mode()>2||!initialized){e.supported=false;return e;}if(active.mode()==2)return e;
+  if(active.mode()==1&&(active.actor()>=512||!target.live||!target.allowed||(target.tank&&!target.owned&&!active.forced()))){flags&=~0x20000u;flags&=~0x8000u;cancelRoute(flags,false);flags|=0x100000u;e.resetTarget=e.cancelMovement=e.finished=true;return e;}
+  const bool inRange=range.within(distance);if(!inRange&&(active.mode()==1||!(flags&0x1000u))){if((flags&0x40000000u)&&!(flags&0x20000000u))flags|=0x10000000u;if(!(flags&0x600u)){flags|=0x200u;e.requestRoute=true;e.movingTarget=active.mode()==1&&target.tank&&target.moving;}return e;}
+  if(range.stopApproach(distance)){cancelRoute(flags,true);e.cancelMovement=true;}if(flags&0x20000000u){flags&=~0x20000000u;flags&=~0x8000u;flags|=0x4000u;e.resetTarget=e.assignTarget=true;}return e;
+ }
+ Events step(uint32_t& flags,const TankAttackRange& range,int distance,const Target& target,bool ready=true,bool paused=false){auto e=initialize(flags,ready,paused);if(!e.supported)return e;const auto a=advance(flags,range,distance,target,ready,paused);e.supported=a.supported;e.snapshot=e.snapshot||a.snapshot;e.cancelMovement=e.cancelMovement||a.cancelMovement;e.resetTarget=e.resetTarget||a.resetTarget;e.requestRoute=a.requestRoute;e.assignTarget=e.assignTarget||a.assignTarget;e.finished=a.finished;e.movingTarget=a.movingTarget;return e;}
 };
 // Bounded4b3f60 order-mode backend. Preserve sequential flag tests: a
 // transition may enable a later test during the SAME wrapper update.
@@ -102,19 +99,21 @@ struct TankOrderModes {
  void requestIdle(){flags|=0x40000u;}
  static constexpr uint32_t Unsupported=0x0f030000u;
  bool supported()const{return !(flags&Unsupported);}
- Events step(bool ready,bool routeEnded=false){Events e;if(!ready||!supported()){e.supported=supported();return e;}
+ Events stepPhase(TankOrderPhases::Phase phase,bool routeEnded=false){Events e;
   auto target=[&](){flags&=~0x8000u;e.resetTarget=true;};
   auto route=[&](){flags&=~0x1dc0u;flags|=0x10u;e.cancelMovement=true;}; //13c0(2),14e0(2),14a0(1)
   auto moving=[&](){flags&=~0x800000u;route();};
   auto idle=[&](){flags&=~0x20200000u;target();}; //16a0,1740,15e0
   auto attack=[&](){flags&=~0x20000u;target();route();};
-  if(flags&0x100000u){flags&=~0x80000u;moving();attack();idle();flags&=~0x08100000u;flags|=0x200000u;}
-  if((flags&0x200000u)&&!(flags&0x20000000u))flags|=0x10000000u;
-  if(flags&0x400000u){flags&=~0x80000u;idle();attack();flags&=~0x400000u;flags|=0x800000u;routeInitialized=false;}
-  if(flags&0x800000u){if(routeEnded){flags|=0x1000u;moving();flags|=0x100000u;routeInitialized=false;}else if(!routeInitialized){flags|=0x200u;routeInitialized=true;e.startMovement=true;}else if((flags&0x40000000u)&&!(flags&0x20000000u))flags|=0x10000000u;}
-  if(flags&0x40000u){flags&=~0x40000u;flags|=0x80000u;}
-  if(flags&0x80000u){moving();idle();attack();flags&=~0x08080000u;flags|=0x100000u;routeInitialized=false;}
+  if(phase==TankOrderPhases::IdleInitialize){flags&=~0x80000u;moving();attack();idle();flags&=~0x08100000u;flags|=0x200000u;}
+  if(phase==TankOrderPhases::IdleActive&&!(flags&0x20000000u))flags|=0x10000000u;
+  if(phase==TankOrderPhases::MoveInitialize){flags&=~0x80000u;idle();attack();flags&=~0x400000u;flags|=0x800000u;routeInitialized=false;}
+  if(phase==TankOrderPhases::MoveActive){if(routeEnded){flags|=0x1000u;moving();flags|=0x100000u;routeInitialized=false;}else if(!routeInitialized){flags|=0x200u;routeInitialized=true;e.startMovement=true;}else if((flags&0x40000000u)&&!(flags&0x20000000u))flags|=0x10000000u;}
+  if(phase==TankOrderPhases::StopInitialize){flags&=~0x40000u;flags|=0x80000u;}
+  if(phase==TankOrderPhases::StopActive){moving();idle();attack();flags&=~0x08080000u;flags|=0x100000u;routeInitialized=false;}
   return e;
+ }
+ Events step(bool ready,bool routeEnded=false){Events e;if(!ready||!supported()){e.supported=supported();return e;}TankOrderPhases::visit(flags,[&](auto phase){const auto part=stepPhase(phase,routeEnded);e.cancelMovement=e.cancelMovement||part.cancelMovement;e.resetTarget=e.resetTarget||part.resetTarget;e.startMovement=e.startMovement||part.startMovement;});return e;
  }
 };
 struct AcquisitionTarget {enum Kind {None,Tank,Body};int kind=None,identity=-1;bool valid()const{return (kind==Tank||kind==Body)&&identity>=0;}bool operator==(const AcquisitionTarget& other)const{return kind==other.kind&&identity==other.identity;}bool operator!=(const AcquisitionTarget& other)const{return !(*this==other);}};
