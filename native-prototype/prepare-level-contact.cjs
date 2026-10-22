@@ -10,6 +10,7 @@ const {prepare,offset}=require('./prepare-world.cjs');
 const {lookupFromExecutable,sampleTerrain}=require('./contact-terrain.cjs');
 const {prepareScenery}=require('./prepare-scenery.cjs');
 const {levelSceneContacts,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
+const {initialWaterRegions}=require('./world-water.cjs');
 function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={}){
  assert.equal(level,'L:0','Only Stone Age contact coverage has been reviewed');
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
@@ -27,15 +28,15 @@ function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={})
   parts.push({entity,parent:e.parent,owner:e.owner,state:e.state,offset:e.offset,model,flags:e.flags,runtimeFlags:componentRuntimeFlags(e),mass:mass.readInt32LE(model*4),bounds});
  });
  const dim=world.t.outer;assert.equal(dim,world.t.inner);const water=Array.from({length:dim*dim},()=>[0,7]);
- // Physics uses every serialized region, independent of supported water art.
- for(const r of source.water.regions)for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];}
+ // 445c00/4462b0 initialize contact from each group's active head only.
+ for(const r of initialWaterRegions(source.water))for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];}
  const words=[],put=n=>{assert(Number.isInteger(n)&&n>=-2147483648&&n<=4294967295);words.push(n|0);};
- // TNCT v5 retains source identity separately from constructed runtime flags.
+ // TNCT v6 preserves v5 layout with initial active-state water coverage.
  // Complete initial contact coverage alone does not authorize full simulation.
  // sceneryCount is sourced from the retained grid group below, not an artwork count.
  const ground=(x,z)=>{assert(x%65536===0&&z%65536===0);const q=x/65536*dim+z/65536;return sampleTerrain(world.t.heights[q],world.codes[q],0,0,lookup);};
  const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery,ground),missing=scene.missing;
- for(const n of [5,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
+ for(const n of [6,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let s=0;s<4;s++)put(world.materials.material(Math.floor(q/dim),q%dim,s)>>2);put(water[q][0]);put(water[q][1]);}
  for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));
  for(const p of parts){put(p.flags);put(p.mass);p.bounds.forEach(put);}

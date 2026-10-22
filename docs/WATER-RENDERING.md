@@ -1,5 +1,13 @@
 # Training water rendering
 
+## Initial pool state selection (2026-10-22)
+
+Saved water groups contain alternate states.445c00 installs each group's first record as its current head and links later records for state changes;445040 returns that head.444f50 generates polygons for active heads, and40a820 follows their sibling links.4462b0 initializes contact from the first active record. Every initial head in the40 shipped maps has previous=-1. Selecting these heads makes the portable polygon counts match each map's independent serialized count exactly; drawing all saved records was incorrect.
+
+Stone Age has10 active pools and16 saved states. Its initial render uses1510 polygons rather than2224:372 ordinary water,257 acid,97 material4 and784 material5. Drawing the three nested ordinary-water states together produced the reported shifted strips at curves. A retained before/after crop of the top-left pool changes42785 pixels and removes those strips. Contact now uses the same initial heads, preserving the correct surface height throughout each pool. All saved source records/focus points remain available as provenance; runtime lowering/alternate-state activation is not implemented by this correction.
+
+TNWL v2 marks active-state rendering; TNCT v6 retains the prior binary layout with corrected startup liquid contacts. Builds refresh older caches independently of terrain/meshes. Training has one state per group and its artwork/contact bytes remain unchanged. The expanded water test checks all40 original polygon counts and retains18 Training SDL comparisons. Raw evidence remains excluded in world-research/water-initial-state-rules.json. This is recovered startup behavior, not an invented shoreline blend or new original-runtime observation.
+
 ## Acid composition recovery (2026-10-22)
 
 The shared renderer now supports the original acid material3 as well as opaque water.40bb50 initializes water and calls40be50, which sets the special-render default only for type3.40bb00 applies that default through40a4d0: acid uses flags200a (textured blend), while the other currently represented materials use42 (opaque texture).43d520 selects blend slot1, backed by original archive17:0; inner loop4620e7-4620f3 indexes source texture in the high byte and existing framebuffer ground in the low byte. This explains why rendering grayscale atlas10:3 directly produced the wrong appearance. Source0 also passes through the table; it is not transparent.

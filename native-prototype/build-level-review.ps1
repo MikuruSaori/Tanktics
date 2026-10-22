@@ -20,7 +20,7 @@ try {
  $liquidCache='bin/world-assets/stoneage1-content-water-layers.bin'
  $liquidCurrent=$false
  if(Test-Path -LiteralPath $liquidCache){
-  $liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4
+  $liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,4) -eq 2 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4
   $liquidOffset=12;$acidBlendCurrent=$false
   if($liquidCurrent){for($liquidIndex=0;$liquidIndex -lt 4;$liquidIndex++){
    if($liquidOffset+40 -gt $liquidHeader.Length){$liquidCurrent=$false;break}
@@ -41,7 +41,9 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original gate/wall structure preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-structures.bin' -Destination 'bin/world-assets/stoneage1-content-structures.bin'
  }
- if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
+ $contactCurrent=$false
+ if(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin'){$contactHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'bin/world-assets/stoneage1-content-contact.bin'));$contactCurrent=$contactHeader.Length -ge 48 -and [BitConverter]::ToUInt32($contactHeader,4) -eq 6}
+ if($PrepareAssets -or $PrepareContacts -or !$contactCurrent -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-contact.bin' -Destination 'bin/world-assets/stoneage1-content-contact.bin'

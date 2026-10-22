@@ -4,7 +4,7 @@ const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs');
 const {componentModel,instanceColors,integerGroundHeight}=require('../scripts/tank-components.cjs');
 const {decodeLevel}=require('./original-level.cjs'),{prepare,offset}=require('./prepare-world.cjs');
 const {prepareScenery}=require('./prepare-scenery.cjs'),{encodePartMeshes}=require('./prepare-part-meshes.cjs');
-const {encodeWater,animationProfiles}=require('./world-water.cjs');
+const {encodeWater,animationProfiles,initialWaterRegions}=require('./world-water.cjs');
 const {rotate}=require('./world-idle.cjs');
 const {switchIdleFrames}=require('../scripts/scene-sprites.cjs'),{encodeScenery}=require('./world-scenery.cjs');
 function prepareLevel({level='L:0',write=true,quiet=false}={}){
@@ -48,8 +48,8 @@ function buildWaterLayers(source,data,manifest=archive.parse(data)){
  const entry=id=>{const e=manifest.entries.find(e=>e.selector===id);assert(e,'Missing resource '+id);return data.subarray(e.offset,e.offset+e.size);};
  // 40be50 enables the special material path only for acid3. 40a4d0 then
  // selects textured blending200a, original render slot1 / archive17:0.
- const profiles=animationProfiles(entry('22:0')),layers=[1,3,4,5].filter(type=>supported.some(r=>r.type===type)).map(type=>({type,...encodeWater({...source.water,regions:supported.filter(r=>r.type===type)},source.terrain,entry('10:'+type),profiles,{type,blend:type===3?entry('17:0'):null})})),water=layers[0];
- const layerHeader=Buffer.alloc(12);layerHeader.write('TNWL');layerHeader.writeUInt32LE(1,4);layerHeader.writeUInt32LE(layers.length,8);const layerBytes=Buffer.concat([layerHeader,...layers.flatMap(l=>{const b=Buffer.alloc(8);b.writeUInt32LE(l.type);b.writeUInt32LE(l.bytes.length,4);return [b,l.bytes];})]);
+ const activeRegions=initialWaterRegions(source.water),profiles=animationProfiles(entry('22:0')),layers=[1,3,4,5].filter(type=>supported.some(r=>r.type===type)).map(type=>({type,...encodeWater({...source.water,regions:supported.filter(r=>r.type===type)},source.terrain,entry('10:'+type),profiles,{type,blend:type===3?entry('17:0'):null,activeRegions})})),water=layers[0];
+ const layerHeader=Buffer.alloc(12);layerHeader.write('TNWL');layerHeader.writeUInt32LE(2,4);layerHeader.writeUInt32LE(layers.length,8);const layerBytes=Buffer.concat([layerHeader,...layers.flatMap(l=>{const b=Buffer.alloc(8);b.writeUInt32LE(l.type);b.writeUInt32LE(l.bytes.length,4);return [b,l.bytes];})]);
 
  return {supported,omitted,layers,water,layerBytes};
 }

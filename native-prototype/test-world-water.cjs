@@ -2,11 +2,11 @@
 const assert=require('assert'),fs=require('fs'),path=require('path');
 const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
 const {parseTerrain,ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs');
-const {parseWater,buildPolygons,animationProfiles,vertices,renderWater}=require('./world-water.cjs');
+const {parseWater,initialWaterRegions,buildPolygons,animationProfiles,vertices,renderWater}=require('./world-water.cjs');
 let checks=0;const check=f=>{f();checks++;};
 const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));assert.equal(g.sha(data),ARCHIVE_SHA);
 const levels=archive.parse(data).entries.filter(e=>e.kind==='level');let regions=0,outlines=0,cells=0;
-for(const e of levels){const b=data.subarray(e.offset,e.offset+e.size),t=parseTerrain(b),w=parseWater(b,t);check(()=>assert(w.end<=b.length&&w.start===t.end+8));regions+=w.regions.length;outlines+=w.outlineCount;cells+=w.cellCount;}
+for(const e of levels){const b=data.subarray(e.offset,e.offset+e.size),t=parseTerrain(b),w=parseWater(b,t);check(()=>assert(w.end<=b.length&&w.start===t.end+8));check(()=>assert.equal(initialWaterRegions(w).length,w.groups,'Each original pool has one initial active state'));check(()=>assert.equal(buildPolygons(w,t).length,b.readUInt32LE(w.start+16),'Active polygons match independently serialized original count for '+e.selector));regions+=w.regions.length;outlines+=w.outlineCount;cells+=w.cellCount;}
 check(()=>assert.deepEqual([levels.length,regions,outlines,cells],[40,766,31006,74039]));
 const e=levels.find(e=>e.selector==='L:24'),b=data.subarray(e.offset,e.offset+e.size),t=parseTerrain(b),w=parseWater(b,t);
 check(()=>assert.deepEqual([w.start,w.end,w.groups,w.outlineCount,w.cellCount],[4084,5388,3,114,179]));
