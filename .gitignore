@@ -184,6 +184,7 @@
 !/native-prototype/world-tank-audio-tests.h
 !/native-prototype/world-tank-audio.h
 !/native-prototype/world-tank-status.h
+!/native-prototype/world-tank-targeting.h
 !/native-prototype/world-training-audio-tests.h
 !/native-prototype/world-training-audio.h
 !/native-prototype/world-training-skip-tests.h

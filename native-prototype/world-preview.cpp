@@ -118,6 +118,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
 #include "world-scene-powerups.h"
 #include "world-factory-sidebar.h"
 #include "world-source-combat.h"
+#include "world-tank-targeting.h"
 #include "world-scene-effects.h"
 #include "world-effect-emission.h"
 #include "world-factory-effects.h"
