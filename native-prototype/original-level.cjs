@@ -16,6 +16,20 @@ function parseMission(b,start){
  for(let p=tableEnd;p+8<=b.length;p++){const n=b.readUInt32LE(p);if(n<1||n>1024||b.readUInt32LE(p+4)!==b.length-p)continue;try{candidates.push(parseTriggers(b,p));}catch{/* A matching extent alone is insufficient; every record must validate. */}}
  assert.equal(candidates.length,1,'Mission must contain one structurally valid terminal trigger block');return {offset:start,named,tableEnd,triggers:candidates[0]};
 }
+// Reproduce the recovered successful startup allocation prefix (42fe00).
+// Stop before an unsupported constructor; never shift later identities by guess.
+function missionBindings(source){
+ const objects=[],groups=source.scene.objectGroups.groups,group=id=>groups.find(g=>g.reader===id),byOffset=(offset,role)=>source.entities.findIndex(e=>e.offset===offset&&e.role===role);
+ const add=(type,reader,record,entity,subobject='')=>objects.push({runtime:objects.length,type,reader,offset:record.offset,source:entity,subobject});
+ const finish=reason=>({objects,covered:objects.length,complete:false,reason,named:source.mission.named.map(n=>({reference:n.reference,binding:objects[n.entity]||null}))});
+ for(const r of group('0x436ab0').records){const id=byOffset(r.offset,1);if(id<0)return finish('Unsupported independent component');add('component','0x436ab0',r,id);}
+ for(const r of group('0x436b60').records){const id=byOffset(r.offset,9),e=source.entities[id];if(!e||![0,4].includes(e.subtype))return finish('Unsupported resource allocation');add('resource','0x436b60',r,id);}
+ for(const r of group('0x436c10').records){const id=byOffset(r.offset,4);if(id<0)return finish('Unsupported carrier');for(const subobject of ['wrapper','bird','magnet'])add('carrier','0x436c10',r,id,subobject);}
+ if(group('0x436cc0').count)return finish('Earlier compound constructor requires allocation coverage');
+ for(const r of group('0x436e00').records){const id=byOffset(r.offset,2);if(id<0)return finish('Unsupported tank wrapper');add('tank','0x436e00',r,id);const members=source.entities.map((e,i)=>({e,i})).filter(x=>x.e.role===3&&x.e.parent===id);if(members.length!==source.entities[id].memberCount)return finish('Missing tank member identities');for(const {e,i} of members)add('component','0x436eb0',{offset:e.offset},i);}
+ for(const r of group('0x436f60').records)add('powerup','0x436f60',r,-1);
+ return finish('Later compound gate/panel and factory allocations remain unresolved');
+}
 function decodeLevel(data,level,inventory=inspect(data)){
  const def=definition(level),entry=archive.parse(data).entries.find(e=>e.selector===level);assert(entry,'Missing level');
  const b=data.subarray(entry.offset,entry.offset+entry.size),terrain=parseTerrain(b),water=parseWater(b,terrain),scene=inventory.levels.find(s=>s.selector===level);
@@ -54,6 +68,7 @@ function decodeLevel(data,level,inventory=inspect(data)){
  // Version14 0x4344b0 passes bytes36..39 to 0x4a0040, which stores era at+5.
  const players=Array.from({length:b[13]},(_,i)=>{const p=15+i*44;return {owner:i,era:b[p+36],control:b[p+37],color:b[p+38],team:b[p+39]};});
  const mission=parseMission(b,scene.objectGroups.end);
- return {def,terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
+ const source={def,terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
+ mission.bindings=missionBindings(source);return source;
 }
-module.exports={definition,decodeLevel,parseMission};
+module.exports={definition,decodeLevel,parseMission,missionBindings};

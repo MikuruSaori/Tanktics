@@ -49,7 +49,7 @@ console.log(`${checks} Training trigger checks passed; 356 records, 8 condition 
 
 // Source campaign programs use the same structural decoder as Training.
 const {decodeLevel,parseMission}=require('../native-prototype/original-level.cjs');
-const stoneMission=decodeLevel(data,'L:0').mission,trainingMission=decodeLevel(data,'L:24').mission;
+const stoneSource=decodeLevel(data,'L:0'),stoneMission=stoneSource.mission,trainingMission=decodeLevel(data,'L:24').mission;
 check(()=>assert.equal(stoneMission.named.length,35));check(()=>assert.equal(stoneMission.triggers.count,161));check(()=>assert.equal(stoneMission.triggers.offset,38918));check(()=>assert.deepEqual(trainingMission.named,p.named));check(()=>assert.equal(trainingMission.triggers.count,p.records.length));
 const protectedRefs=stoneMission.triggers.records.filter(r=>!r.conditions.length).flatMap(r=>r.yes.filter(a=>a.opcode===51).map(a=>a.args[0].value));
 check(()=>assert.deepEqual(protectedRefs,[32,33,34,0,1,14,16,15]));check(()=>assert.deepEqual(protectedRefs.filter(r=>r<32).map(r=>stoneMission.named[r].name),['snowtrack','amtrack','power1','power3','power2']));check(()=>assert.deepEqual(stoneMission.triggers.records[96].conditions[0].args.map(a=>a.value),[0,4,60,0]));check(()=>assert.equal(stoneMission.named[14].entity,115));
@@ -66,3 +66,10 @@ release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner
 release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner===0&&bucket===(31*64+11)?[5]:[]});check(()=>assert.deepEqual(release.filter(e=>e.opcode===52).map(e=>e.args[0]),[14]));check(()=>assert(!ranked.enabled[102]&&ranked.enabled[103]&&ranked.enabled[104]));
 check(()=>assert(!ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[4]})));check(()=>assert(ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[5]})));
 check(()=>assert(!ranked.condition({opcode:71,args:[4,1,1,0].map(value=>({value}))},{})));check(()=>assert(!ranked.condition({opcode:71,args:[0,1,64,0].map(value=>({value}))},{})));check(()=>assert.throws(()=>ranked.condition({opcode:71,args:[0,1,1,0].map(value=>({value}))},{tankRanksInBucket:()=>[256]})));console.log('12 original ranked-tank item-protection release checks passed');
+
+const bindings=stoneMission.bindings;check(()=>assert.equal(bindings.covered,120));check(()=>assert.equal(bindings.complete,false));check(()=>assert.deepEqual(bindings.named.slice(0,2).map(n=>n.binding.source),[0,1]));
+for(const reference of [6,7,8,9,10,11,12,13]){const b=bindings.named[reference].binding;check(()=>assert(b&&b.type==='component'&&b.reader==='0x436eb0'&&stoneSource.entities[b.source].kind===0&&stoneSource.entities[stoneSource.entities[b.source].parent].owner===1,'Named enemy tank reference binds its original tracks leaf'));}
+check(()=>assert.deepEqual([14,15,16].map(r=>bindings.named[r].binding.offset),[29392,29476,29560]));check(()=>assert([14,15,16].every(r=>bindings.named[r].binding.source===-1&&bindings.named[r].binding.reader==='0x436f60')));
+check(()=>assert(bindings.named.slice(17).every(n=>n.binding===null),'Unknown compound allocations cannot silently alias source indices'));
+check(()=>assert.deepEqual(bindings.objects.filter(b=>b.type==='carrier').map(b=>b.subobject),['wrapper','bird','magnet']));
+console.log('15 source mission identity-prefix checks passed');
