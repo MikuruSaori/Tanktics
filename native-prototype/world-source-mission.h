@@ -16,7 +16,7 @@ struct SourceProtectionOwners {
  void clear(){for(int ref=0;ref<int(refs.size());ref++)queueRelease(ref);flush();for(const auto h:orphans)ledger.release(h);orphans.clear();}
  ~SourceProtectionOwners(){clear();}
 };
-struct SourceMissionSystems {
+struct SourceMissionSystems : MissionPresentation {
  LevelSimulation& simulation;SourceMissionActors actors;MissionVM vm;Forcefields fields;SourceProtectionOwners fieldOwners;
  std::vector<uint8_t> protectedRefs;std::vector<int> records,pulses;
  explicit SourceMissionSystems(LevelSimulation& sim):simulation(sim),actors(sim,decodeMissionData(missionDataBytes(sim.level.def.name),sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),protectedRefs(actors.data.named.size(),0){
@@ -37,7 +37,7 @@ struct SourceMissionSystems {
   vm.occupied=[this](int owner,int x,int z){return x>=0&&x<64&&z>=0&&z<64&&!ranks(owner,x|(z<<6)).empty();};
   vm.tankRanksInBucket=[this](int owner,int bucket){return ranks(owner,bucket);};
   actors.bind(vm);
-  vm.effect=[this](int op,const std::vector<int>& args,int){const int ref=args.at(0);if(op==31){actors.attack(ref,args.at(1));}else if(op==32){actors.move(ref,args.at(1),args.at(2));}else if(op==51||op==52){if(itemRef(ref)){if(op==51){if(!actors.gone(ref))protectedRefs.at(ref)=fieldOwners.create(ref,actors.sources.at(ref));}else{protectedRefs.at(ref)=0;fieldOwners.queueRelease(ref);}}else if(receiverRef(ref)){if(!actors.gone(ref))simulation.requestReceiver(actors.sources.at(ref),op==52);}else throw std::runtime_error("Unsupported typed protection actor");}else if(op==50){if(!actors.mapped(ref)||simulation.level.data.entities.at(actors.sources.at(ref)).role!=11)throw std::runtime_error("Mission pulse target is not a switch");if(!actors.gone(ref)){if(!simulation.pulseSwitch(actors.sources[ref]))throw std::runtime_error("Unbound live source switch");pulses.push_back(ref);}}else throw std::runtime_error("Unhandled bounded mission effect");};
+  vm.effect=[this](int op,const std::vector<int>& args,int){if(presentationEffect(op,args))return;const int ref=args.at(0);if(op==31){actors.attack(ref,args.at(1));}else if(op==32){actors.move(ref,args.at(1),args.at(2));}else if(op==51||op==52){if(itemRef(ref)){if(op==51){if(!actors.gone(ref))protectedRefs.at(ref)=fieldOwners.create(ref,actors.sources.at(ref));}else{protectedRefs.at(ref)=0;fieldOwners.queueRelease(ref);}}else if(receiverRef(ref)){if(!actors.gone(ref))simulation.requestReceiver(actors.sources.at(ref),op==52);}else throw std::runtime_error("Unsupported typed protection actor");}else if(op==50){if(!actors.mapped(ref)||simulation.level.data.entities.at(actors.sources.at(ref)).role!=11)throw std::runtime_error("Mission pulse target is not a switch");if(!actors.gone(ref)){if(!simulation.pulseSwitch(actors.sources[ref]))throw std::runtime_error("Unbound live source switch");pulses.push_back(ref);}}else throw std::runtime_error("Unhandled bounded mission effect");};
   fields.isProtected=[this](int ref){return protectedRefs.at(ref)!=0&&!actors.gone(ref);};
   fields.resolve=[this](int ref,ForcefieldState& field,std::array<int,6>& bounds){return resolve(ref,field,bounds);};
   fields.enabled=true;fields.install(sim.level.scene);step();

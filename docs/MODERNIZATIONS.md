@@ -79,3 +79,7 @@ Enter-to-playable-scene (2026-10-16): Enter/keypad Enter silently advances the e
 
 
 2026-10-22 control restoration: normal Stone Age1 and Training1 now use the recovered42d490/4254c0 arrow-key direction/acceleration path to move the bird, with shared camera follow. Camera-only arrow panning is confined to historical inspection/capture paths. T restores the original sidebar/wide-aperture toggle (416e40/447f20), retaining the8-pixel border and shared crane framing. Neither restoration is classified as a modernization. The user separately requested a modest C/V direction-smoothing trial that preserves physics/capture; it remains pending and will be documented as a modernization when implemented.
+
+### Queued extension: Enter-to-skip in all levels (2026-10-22)
+
+The user requests the existing Training Enter-to-skip improvement in every level, including the original Stone Age1 briefing when reconstructed. This extends an intentional modernization; it is not claimed as recovered original Enter behavior. Shared mission presentation dependencies are in progress; the all-level extension is not yet implemented.
