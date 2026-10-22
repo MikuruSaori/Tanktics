@@ -25,6 +25,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original liquid preparation failed'}
   foreach($suffix in @('-water-layers.bin','-level.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
  }
+ if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-structures.bin')){
+  node .\prepare-level.cjs L:0 --structures
+  if($LASTEXITCODE -ne 0){throw 'Original gate/wall structure preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-structures.bin' -Destination 'bin/world-assets/stoneage1-content-structures.bin'
+ }
  if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}
