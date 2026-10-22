@@ -1415,3 +1415,30 @@ User trial launch (2026-10-21): launched the verified worker-animation combined 
 
 
 New visual/gameplay evidence (2026-10-21): screenshot codex-clipboard-486bfef6-5189-490b-b2f5-05fd833b7dfd.png shows three black wedges along stepped shoreline terrain next to a red button and arrow sign. Do not assume missing mesh until tracing packed terrain coverage/source pixels and liquid overlap. The user identifies the two omitted liquid categories as lava/quicksand; do not assign3/5 without evidence. Castle walls in the far corner and Stone Age1 forcefields around some items are also reported missing. Forcefields currently adapts Training protected object references0..18, not arbitrary source entities; original saved shield dispatcher4871a0/4871e0 research may supply the source binding. Friendly tank crate collection/transport/deposit into Part-o-Matic is a distinct missing logistics command, not crane recycling. Recover original crate admission, carrying parent, tank return behavior, deposit amount and meter relationship; user states a large dispenser-meter gain, but no numerical value is confirmed. No such feature is implemented by recording it. Continue efficient dependencies while user tests process26412; do not replace that running executable.
+
+
+Terrain seam correction in source (2026-10-21), codex/terrain-liquid-coverage. Traced three repeated black ground wedges at raster3518,834 /3518,858 /3518,882 to uncovered pixels, not runtime object/water sorting. Audited all47 shape dispatches against original4bd500 (REA ev_d97f94846ab5ad0ced02b834fd36cc7d1f8d337a260d6e32272e555d5bb38120). Five table fields differed: shape42 quadrant1 fragment14 (was12), quadrant2/3 offsets12 (were15); shape43 quadrant1 fragment13 (was10), quadrant2 fragment26 (was19). Corrected only those fields. In-memory before/after Stone Age comparison changes13151 pixels, fills3227 previously black pixels, and removes no previously nonzero pixel. Each of the three probes changes0 ->9. Corrected raster SHA2563568b190f079181d2d03e81ab7b2aad013a64fd3b16d08e6f38673cebf57cc07; original before03763301067270b210976bf0ab852dfb977d3ed9d9f1777ff5fc9ba9237f1800. Training terrain/material baseline remains byte-identical (38 existing checks/15376 quadrant selectors); new Stone Age regression adds4 checks. This is verified preparation-source work only: running process26412, executable and bin/world-assets remain unchanged until the user closes the game. No C++ build or full gameplay suite was needed for this preparation-only correction.
+
+## Current user-reported completion checklist (2026-10-21)
+
+Notify the user when every item below is addressed; do not equate retained evidence or a proposed fix with completion. Keep GitHub and this handoff current at useful checkpoints.
+
+- Shared full Stone Age crane/camera controls in Training: implemented, all suites passed, user reports controls work well. Distinct level gameplay loops retained.
+- P/Esc pause with Resume/Main Menu: implemented, tested and user reports works well.
+- Original minimap terrain, view footprint and important icons: pending.
+- Hide Training crane during original cutscenes: original visibility rule unresolved; pending.
+- Original ground shadow under crane: pending original projection/material integration.
+- Original cursor behavior: spin/pulse and empty-ground/no-selection hiding implemented/tested; other original gates and item-specific feedback still need confirmation.
+- Separate Part-o-Matic intake/center and side/treadmill highlights: pending.
+- Sheep treadmill running/bounding plus movement: original nine-frame running cycle implemented/tested in current playable build; base orbit already implemented. Manual visual acceptance pending.
+- Adjacent-rock pickup/collision jam: reproduced and guarded overlap correction implemented/tested in current build; exact user arrangement awaits retry.
+- Black shoreline triangles: original table mistakes corrected and verified in preparation source; playable asset refresh pending game exit.
+- Missing lava and quicksand: pending; numeric3/5 material mapping unconfirmed.
+- Missing far-corner castle walls: pending source placement/render binding investigation.
+- Missing Stone Age1 forcefields around items: pending arbitrary source-entity binding to shared Training field system.
+- Friendly tank crate logistics: pending dedicated crate-command icon, contact attachment, ordinary player-issued transport, proximity launch into Part-o-Matic and original large resource reward. User explicitly clarified manual movement, not automatic return. Reward value unconfirmed.
+- Receiver core drawn in front of shielding: compound occlusion correction pending.
+- Button-linked receiver opening animation and exposed-core vulnerability/tank targeting/destruction: pending original state/mission integration.
+- Receiver enemy beam-in role and victory when all required receivers are destroyed: pending original reinforcement/objective rules.
+
+The earlier flashing bbox note is not a confirmed game bug and is not part of this gameplay acceptance list. Earlier broad requests to audit outside-project material and unfinished build work remain historical context; do not claim a fresh comprehensive audit from the feature fixes above.
