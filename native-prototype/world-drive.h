@@ -25,14 +25,18 @@ struct TankDrive {
  struct Query {double x,z;bool room;bool operator==(const Query& q)const{return x==q.x&&z==q.z&&room==q.room;}};
  struct QueryHash {size_t operator()(const Query& q)const{return std::hash<double>{}(q.x)^(std::hash<double>{}(q.z)<<1)^size_t(q.room);}};
  struct PlanningScene {
-  int group=-1,n=0,yaw=0;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
+  int group=-1,n=0,yaw=0,contactObstacle=-1;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
   struct Member{ContactBox box;double radius=0,treeRadius=0;};std::vector<Member> members;std::vector<int> ids;
   struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
   mutable std::unordered_map<Query,bool,QueryHash> poses,land;
  };
  const PlanningScene* planning=nullptr;
+ // Collection adapters identify one live approach target per tank; physical contacts remain solid.
+ std::function<int(int)> contactObstacle;
  std::function<void(int,int)> response;std::function<bool(int)> eligible;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}
+ int contactGoal(int group)const{const int id=contactObstacle?contactObstacle(group):-1;return id>=0&&id<int(physics.world.obstacles.size())&&id<int(physics.obstacleAlive.size())&&physics.obstacleAlive[id]&&(id>=int(physics.protectedObstacles.size())||!physics.protectedObstacles[id])?id:-1;}
+ bool approachTarget(int group,const ContactObstacle* obstacle)const{const int id=contactGoal(group);return id>=0&&obstacle==&physics.world.obstacles[id];}
  DriveStats stats(int group)const{if(planning&&planning->group==group)return planning->stats;auto s=tankStats(c,data,group,crane.held);s.active=s.active&&(!eligible||eligible(group));return s;}
  void reset(){searches.clear();orders.assign(c.pieces.size(),{});selected=-1;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
  void revalidate(){for(size_t group=0;group<orders.size();group++){const bool ready=stats(int(group)).active;if(!ready||(!orders[group].members.empty()&&orders[group].members!=c.stacks[group])){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!ready&&selected==int(group))selected=-1;}}}
@@ -101,7 +105,7 @@ struct TankDrive {
   for(int id:c.stacks[group]){const auto body=physics.box(id,delta);const double radius=std::hypot(std::max(std::abs(physics.world.parts[id].bounds[0]),std::abs(physics.world.parts[id].bounds[1])),std::max(std::abs(physics.world.parts[id].bounds[4]),std::abs(physics.world.parts[id].bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14;
    auto overlaps=[&](const ContactBox& other){if(!room)return contactOverlap(body,other);if(std::abs(body.center.y-other.center.y)>=body.half.y+other.half.y)return false;const auto d=ContactVector{x,body.center.y,z}-other.center;const double dx=std::max(0.0,std::abs(d.dot(other.axisX))-other.half.x),dz=std::max(0.0,std::abs(d.dot(other.axisZ))-other.half.z);return dx*dx+dz*dz<radius*radius;};
    if(room){const double centerOffset=std::hypot(body.center.x-x,body.center.z-z),treeRadius=1+centerOffset+.14;for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i]&&body.center.y-body.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::hypot(x-o.position[0]/65536.0,z-o.position[2]/65536.0)<treeRadius)return false;}}
-   for(const auto* obstacle:obstacles)if(overlaps(physics.box(*obstacle)))return false;
+   for(const auto* obstacle:obstacles)if(!approachTarget(group,obstacle)&&overlaps(physics.box(*obstacle)))return false;
    for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int b:c.stacks[other])if(c.pieces[b].active&&!physics.protectedParts[b]&&b!=crane.held&&overlaps(physics.box(b)))return false;}
   }return true;
  }
@@ -112,11 +116,11 @@ struct TankDrive {
   return clearAt(group,coordinate(bx),coordinate(bz),room);
  }
  PlanningScene planningScene(int group)const{
-  PlanningScene out;out.group=group;out.n=c.dimension;out.stats=stats(group);if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
+  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=stats(group);if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
   out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
-  for(const auto* obstacle:physics.collisionObstacles(group))add({physics.box(*obstacle),false,{},0});
+  for(const auto* obstacle:physics.collisionObstacles(group))if(out.contactObstacle<0||obstacle!=&physics.world.obstacles[out.contactObstacle])add({physics.box(*obstacle),false,{},0});
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(c.pieces[id].active&&!physics.protectedParts[id]&&id!=crane.held)add({physics.box(id),false,{},0});
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i])add({physics.box(o),true,{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},(o.position[1]+o.bounds[3])/65536.0});}
   const int stride=out.n+1;out.landUnsafe.assign(stride*stride,0);
@@ -202,7 +206,7 @@ struct TankDrive {
   if(escape)route.insert(route.begin(),{sx,sz});o.route=std::move(route);o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=c.stacks[group];return true;
  }
  uint64_t sceneKey(int group)const{
-  uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));
+  uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};add(contactGoal(group));const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));
   for(const auto& cell:physics.world.cells){add(cell.base);add(cell.shape);for(int material:cell.material)add(material);add(cell.water);add(cell.type);}
   for(int sample:physics.world.samples)add(sample);const auto s=stats(group);add(s.active);add(s.power);add(s.load);add(s.weapons);add(std::llround(s.engineWeight*65536));if(s.tracks>=0){const auto& track=data.tracks.at(c.pieces[s.tracks].variant);add(track.speed);for(int speed:track.surfaces)add(speed);}
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];add(physics.obstacleAlive[i]);add(physics.solid(o));for(int v:o.position)add(v);for(int v:o.bounds)add(v);add(o.yaw);}
