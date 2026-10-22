@@ -9,16 +9,16 @@ struct Water {
  std::vector<uint8_t> texture,blend;
 };
 Water decodeWater(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
- if(b.size()<32||std::memcmp(b.data(),"TNWW",4)||(le32(b.data()+4)<1||le32(b.data()+4)>3))throw std::runtime_error("Invalid water header");
- const uint32_t version=le32(b.data()+4);const bool identified=version==3,blended=version==2||(identified&&le32(b.data()+28)==3);
+ if(b.size()<32||std::memcmp(b.data(),"TNWW",4)||(le32(b.data()+4)<1||le32(b.data()+4)>4))throw std::runtime_error("Invalid water header");
+ const uint32_t version=le32(b.data()+4);const bool identified=version>=3,blended=version==2||(identified&&le32(b.data()+28)==3);
  const uint32_t count=le32(b.data()+8),regions=le32(b.data()+12),tex=le32(b.data()+16),dim=le32(b.data()+20),profiles=le32(b.data()+24);
  if(count>65535||regions>255||!regions||dim<2||dim>128||profiles!=12||tex!=16384||b.size()!=32+size_t(regions)*8+size_t(count)*16+size_t(profiles)*32+tex+(blended?65536:0)+(identified?4+size_t(regions)+size_t(count):0))throw std::runtime_error("Invalid water dimensions or length");
- Water w;w.dimension=int(dim);w.type=int(le32(b.data()+28));if(w.type==0)w.type=1;if(w.type!=1&&w.type!=3&&w.type!=4&&w.type!=5)throw std::runtime_error("Unsupported water material");size_t p=32;
+ Water w;w.dimension=int(dim);w.type=int(le32(b.data()+28));if(w.type==0&&version<4)w.type=1;if(w.type<0||w.type>6)throw std::runtime_error("Unsupported water material");size_t p=32;
  for(uint32_t i=0;i<regions;i++,p+=8){const uint32_t x=le32(b.data()+p),y=le32(b.data()+p+4);if(x>=uint32_t(worldWidth)||y>=uint32_t(worldHeight))throw std::runtime_error("Invalid water focus");w.focus.push_back({int(x),int(y)});}
  for(uint32_t i=0;i<count;i++,p+=16){const uint32_t x=le32(b.data()+p),y=le32(b.data()+p+4),height=le32(b.data()+p+8),flags=le32(b.data()+p+12);if(x>=dim-1||y>=dim-1||height>31||(flags&255)<1||(flags&255)>5||(flags&~0xf0ffu))throw std::runtime_error("Invalid water polygon");w.polygons.push_back({int(x),int(y),int(height),int(flags&255),int(flags>>8)});}
  for(uint32_t i=0;i<profiles;i++){std::array<float,8> a{};for(int j=0;j<8;j++,p+=4){uint32_t bits=le32(b.data()+p);std::memcpy(&a[j],&bits,4);if(!std::isfinite(a[j])||std::abs(a[j])>10000)throw std::runtime_error("Invalid water animation value");}if(a[4]<1||a[4]>20||a[5]<1||a[5]>20)throw std::runtime_error("Invalid water animation period");w.profiles.push_back(a);}
  if(blended&&w.type!=3)throw std::runtime_error("Mixed water blending material");w.texture.assign(b.begin()+p,b.begin()+p+tex);p+=tex;if(blended){w.blend.assign(b.begin()+p,b.begin()+p+65536);p+=65536;}
- // TNWW3 retains original pool IDs even after material filtering. Older caches
+ // TNWW3/4 retain original pool IDs even after material filtering. Older caches
  // remain explicitly unbound; their record indices cannot stand in for groups.
  if(identified){const uint32_t groups=le32(b.data()+p);p+=4;if(!groups||groups>255)throw std::runtime_error("Invalid water group count");w.groupCount=int(groups);for(uint32_t i=0;i<regions;i++){const uint8_t group=b[p++];if(group>=groups)throw std::runtime_error("Invalid water focus group");w.focusGroups.push_back(group);}for(auto& polygon:w.polygons){const uint8_t group=b[p++];if(group>=groups||std::find(w.focusGroups.begin(),w.focusGroups.end(),group)==w.focusGroups.end())throw std::runtime_error("Invalid water polygon group");polygon.group=int(group);}}
  return w;

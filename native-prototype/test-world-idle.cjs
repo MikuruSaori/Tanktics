@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareIdle}=require('./prepare-idle.cjs'),{prepare}=require('./prepare-world.cjs'),{prepareScenery}=require('./prepare-scenery.cjs');
-const {project,rotate,meshImage,switchBlinkFrame}=require('./world-idle.cjs'),{renderScenery,encodeScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs');
+const {project,rotate,meshImage,switchBlinkFrame}=require('./world-idle.cjs'),{renderScenery,encodeScenery}=require('./world-scenery.cjs'),{renderWater,textureBytes}=require('./world-water.cjs');
 const {candidates}=require('../scripts/training-idle-assets.cjs'),g=require('../decode_graphics.cjs');
 let checks=0,pixels=0;const check=f=>{f();checks++;};
 check(()=>assert.deepEqual(project([1,0,0],63),{x:1560,y:246,depth:156}));
@@ -44,7 +44,7 @@ check(()=>assert.throws(()=>encodeScenery([{width:1,height:1,pixels:Buffer.from(
 for(const [time,frame] of [[0,0],[48,0],[146,0],[147,1],[293,1],[294,0],[441,1],[1470000,0]])check(()=>assert.equal(switchBlinkFrame(time),frame));
 check(()=>assert.throws(()=>switchBlinkFrame(-1)));check(()=>assert.throws(()=>switchBlinkFrame(NaN)));
 check(()=>assert.deepEqual(idle.report.switchFrames,{resource:'11:25',animation:'stoneswoff',sequence:83,first:606,frames:2,frameTicks:3,loop:true,nominalTickMs:49}));
-const bytes=world.waterAsset.bytes,texture=bytes.subarray(bytes.length-16384),wave=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
+const bytes=world.waterAsset.bytes,texture=textureBytes(bytes),wave=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
 const out=path.join(__dirname,'world-research'),app=path.join(__dirname,'bin/tanktics-world.exe'),captures=[];
 const cameras=[[world.report.camera.startX,world.report.camera.startY],...placements.map(o=>{const s=idle.sprites[o.sprite];return [Math.max(0,Math.min(world.report.width-640,o.x+Math.floor(s.width/2)-320)),Math.max(0,Math.min(world.report.height-480,o.y+Math.floor(s.height/2)-240))];})];
 const samples=cameras.map((camera,index)=>({camera,tick:index%2?37:0}));for(const tick of [4,5,8,9,10000])samples.push({camera:[1800,1040],tick});

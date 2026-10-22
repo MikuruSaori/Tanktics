@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareComponents}=require('./prepare-components.cjs'),{prepare}=require('./prepare-world.cjs'),{prepareIdle}=require('./prepare-idle.cjs');
 const {stackAllowed,stackOffsets,integerGroundHeight,componentModel,instanceColors}=require('../scripts/tank-components.cjs');
-const {renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs'),{switchBlinkFrame,project}=require('./world-idle.cjs');
+const {renderScenery}=require('./world-scenery.cjs'),{renderWater,textureBytes}=require('./world-water.cjs'),{switchBlinkFrame,project}=require('./world-idle.cjs');
 let checks=0,pixels=0;const check=f=>{f();checks++;};
 const c=prepareComponents({write:false,quiet:true}),world=prepare({write:false,quiet:true}),idle=prepareIdle({write:false,quiet:true});
 check(()=>assert.deepEqual(c.parts.map(p=>p.modelId),[0,8,60,2,4,37,6]));
@@ -23,7 +23,7 @@ for(const [lower,upper,expected] of [[[tracks],engine,true],[[engine],weapon,tru
 check(()=>assert.deepEqual(stackOffsets([tracks,engine,weapon,radar]),[0,25856,66048,118528]));
 for(let shape=0;shape<47;shape++)check(()=>assert(Number.isInteger(integerGroundHeight(7,shape,[0,0,31,31,31,-31,-31,-31]))));
 check(()=>assert.equal(integerGroundHeight(7,0,[0,0,31,31,31,-31,-31,-31]),7*0x3144));
-const bytes=world.waterAsset.bytes,texture=bytes.subarray(bytes.length-16384),wave=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
+const bytes=world.waterAsset.bytes,texture=textureBytes(bytes),wave=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
 const app=path.join(__dirname,'bin/tanktics-world.exe'),out=path.join(__dirname,'world-research'),samples=[];
 for(let id=0;id<7;id++)for(const [dx,dz,turn] of [[0,0,0],[1,0,0],[0,1,4]])samples.push({id,dx,dz,turn,tick:37});
 for(let turn=1;turn<16;turn++)samples.push({id:0,dx:0,dz:0,turn,tick:0});

@@ -44,6 +44,18 @@ try {
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }
+ # Prepare genuine later-map liquid resources without enabling their gameplay.
+ foreach($liquidLevel in @(1,3,6)){
+  $campaignLiquidName='original-l'+$liquidLevel+'-water-layers.bin'
+  $campaignLiquidPath=Join-Path 'bin/world-assets' $campaignLiquidName
+  $campaignLiquidCurrent=$false
+  if(Test-Path -LiteralPath $campaignLiquidPath){$campaignLiquidBytes=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $campaignLiquidPath));$campaignLiquidCurrent=$campaignLiquidBytes.Length -ge 28 -and [BitConverter]::ToUInt32($campaignLiquidBytes,24) -eq 4}
+  if($PrepareAssets -or !$campaignLiquidCurrent){
+   node .\prepare-level.cjs ('L:'+$liquidLevel) --water-assets
+   if($LASTEXITCODE -ne 0){throw 'Original campaign liquid asset preparation failed'}
+   Copy-Item -LiteralPath (Join-Path 'world-assets' $campaignLiquidName) -Destination $campaignLiquidPath
+  }
+ }
  # Refresh liquid coverage independently of unchanged terrain, meshes and contacts.
  $liquidCache='bin/world-assets/stoneage1-content-water-layers.bin'
  $liquidCurrent=$false
@@ -54,7 +66,8 @@ try {
    if($liquidOffset+40 -gt $liquidHeader.Length){$liquidCurrent=$false;break}
    $liquidType=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset);$liquidLength=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+4)
    if($liquidLength -gt $liquidHeader.Length-$liquidOffset-8){$liquidCurrent=$false;break}
-   if($liquidType -eq 3){$acidBlendCurrent=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 2}
+   if($liquidType -eq 3){$acidBlendCurrent=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 4}
+   $liquidCurrent=$liquidCurrent -and [BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 4
    $liquidOffset+=8+$liquidLength
   }}
   $liquidCurrent=$liquidCurrent -and $acidBlendCurrent -and $liquidOffset -eq $liquidHeader.Length
@@ -70,7 +83,7 @@ try {
   Copy-Item -LiteralPath 'world-assets/stoneage1-structures.bin' -Destination 'bin/world-assets/stoneage1-content-structures.bin'
  }
  $contactCurrent=$false
- if(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin'){$contactHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'bin/world-assets/stoneage1-content-contact.bin'));$contactCurrent=$contactHeader.Length -ge 48 -and [BitConverter]::ToUInt32($contactHeader,4) -eq 6}
+ if(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin'){$contactHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'bin/world-assets/stoneage1-content-contact.bin'));$contactCurrent=$contactHeader.Length -ge 48 -and [BitConverter]::ToUInt32($contactHeader,4) -eq 7}
  if($PrepareAssets -or $PrepareContacts -or !$contactCurrent -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}

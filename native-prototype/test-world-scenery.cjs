@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareScenery}=require('./prepare-scenery.cjs'),{prepare}=require('./prepare-world.cjs');
-const {centerHeight,placement,renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs');
+const {centerHeight,placement,renderScenery}=require('./world-scenery.cjs'),{renderWater,textureBytes}=require('./world-water.cjs');
 let checks=0;const check=f=>{f();checks++;};
 const scene=prepareScenery({write:false,quiet:true}),world=prepare({write:false,quiet:true});
 check(()=>assert.equal(scene.instances.length,200));check(()=>assert.equal(scene.sprites.length,11));
@@ -20,7 +20,7 @@ check(()=>assert.deepEqual([...renderScenery(Buffer.alloc(4,3),sample,[0,0],{wid
 check(()=>{sample.instances=[{x:1,y:1,sprite:0}];assert.deepEqual([...renderScenery(Buffer.alloc(4,3),sample,[0,0],{width:2,height:2}).view],[3,3,3,7]);});
 check(()=>{sample.instances=[{x:2,y:2,sprite:0}];assert.deepEqual([...renderScenery(Buffer.alloc(4,3),sample,[0,0],{width:2,height:2}).view],[3,3,3,3]);});
 check(()=>{const s={sprites:[{width:1,height:1,pixels:Buffer.from([7])},{width:1,height:1,pixels:Buffer.from([9])}],instances:[{x:0,y:0,sprite:0},{x:0,y:0,sprite:1}]};assert.equal(renderScenery(Buffer.alloc(1),s,[0,0],{width:1,height:1}).view[0],9);});
-const asset=world.waterAsset.bytes,texture=asset.subarray(asset.length-16384),waveOffset=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>asset.readFloatLE(waveOffset+i*32+j*4)));
+const asset=world.waterAsset.bytes,texture=textureBytes(asset),waveOffset=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>asset.readFloatLE(waveOffset+i*32+j*4)));
 const dir=path.join(__dirname,'world-assets'),app=path.join(__dirname,'bin/tanktics-world.exe');fs.mkdirSync(dir,{recursive:true});
 let pixels=0,changed=0;const captures=[];
 function capture(type,tick){
