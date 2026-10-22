@@ -9,6 +9,10 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-switch-art.bin')){
+  node .\prepare-level.cjs L:0 --switch-art
+  if($LASTEXITCODE -ne 0){throw 'Shared original switch art preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-receiver-models.bin')){
   node .\prepare-level.cjs L:0 --receivers
   if($LASTEXITCODE -ne 0){throw 'Original receiver model sequence preparation failed'}

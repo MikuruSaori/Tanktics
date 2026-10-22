@@ -218,7 +218,8 @@
     "native-prototype/world-ground-shadow.h",
     "native-prototype/prepare-minimap.cjs",
     "native-prototype/world-minimap.h",
-    "native-prototype/world-source-protection.h",
-    "native-prototype/world-receivers.h"
+    "native-prototype/world-source-mission.h",
+    "native-prototype/world-receivers.h",
+    "native-prototype/world-switches.h"
   ]
 }
