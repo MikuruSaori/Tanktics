@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <string>
+#include <functional>
 
 // The frontend owns SDL/window/renderer; each visit owns fresh Training state.
 struct TrainingSceneHost {
@@ -10,7 +11,9 @@ struct TrainingSceneHost {
  bool verifyOpening=false,quitRequested=false,flamethrowerDemo=false;
  int winner=-1;
  std::string error;
- bool smoothMotion=false;
+ bool smoothMotion=true;
+ std::function<void(bool)> smoothMotionChanged{};
+ void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
 };
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
