@@ -22,6 +22,7 @@ struct BirdMagnet {
   pitch=partAngularSigned(approach(pitch,int(std::min(speed,1.0)*64*4096/360)));
  }
  double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
+ void shadow(const std::vector<uint32_t>& palette,double x,double z,int cameraX,int cameraY,void* pixels,int pitch)const{if(enabled&&(crane.visible||crane.held>=0)&&crane.physics)carrierShadowFrame(crane.physics->world,meshes.parts.at(2),palette,x,z,yaw,cameraX,cameraY,pixels,pitch);}
  void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
