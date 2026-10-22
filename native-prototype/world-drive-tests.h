@@ -134,6 +134,34 @@ void driveTests(TankDrive& d,PartMeshes& meshes,Scenery& scene){
  // Surround the entire admissible band rather than just its center.
  wall.position={40*65536,0,40*65536};wall.bounds={-5*65536,5*65536,0,5*65536,-5*65536,5*65536};p.world.obstacles={wall};regionalSearch(40,40,attackRegion,false);
  std::cout<<regionChecks<<" shared annular attack route checks passed\n";
+ // Exercise the same region through queued orders, physical driving and
+ // scene invalidation/recovery without impersonating a fresh movement command.
+ const auto previousActorEligible=d.actorEligible;const auto previousAdmission=d.orderAccepted;const bool previousDeferred=d.deferredRoutes;
+ int regionalOrderChecks=0,admissions=0;auto orderCheck=[&](bool ok,const char* why){regionalOrderChecks++;check(ok,why);};
+ d.actorEligible=[](int group){return group==0;};d.orderAccepted=[&](int,bool){admissions++;};
+ for(bool deferred:{false,true}){
+  reset();build();d.deferredRoutes=deferred;admissions=0;d.select(0);
+  wall.position={20*65536,0,30*65536};wall.bounds={-32768,32768,0,5*65536,-32768,32768};p.world.obstacles={wall};p.obstacleAlive.assign(1,1);p.protectedObstacles.assign(1,false);
+  orderCheck(d.destinationRegionFor(0,20,30,attackRegion),"Actor attack approach admits an occupied-center annular goal");
+  orderCheck(!admissions&&d.selected==0,"Internal attack approach preserves selection and does not request native move mode");
+  if(deferred){const auto serial=d.orders[0].searchSerial;orderCheck(serial!=0,"Deferred region starts as a pending search");orderCheck(!d.destinationRegionFor(0,20,30,DriveGoalRegion{true,20*65536,16*65536})&&d.orders[0].searchSerial==serial,"Invalid replacement preserves the original regional search");
+   p.world.cells[p.world.cell(23,23)].material={4,4,4,4};
+   for(int i=0;i<50000&&!d.searches.empty()&&!d.searches.begin()->second.restarts;i++)d.advancePlanning(1,0);
+   orderCheck(!d.searches.empty()&&d.searches.begin()->second.restarts&&d.searches.begin()->second.search->region.enabled,"Scene-change restart retains annular bounds");drain();}
+  orderCheck(d.orders[0].region.enabled&&d.orders[0].region.minimumSquared==attackRegion.minimumSquared&&d.orders[0].x==20&&d.orders[0].z==30,"Installed approach retains logical target and both range bounds");
+  auto obstacle=wall;obstacle.position={20*65536,0,24*65536};obstacle.bounds={-4*65536,4*65536,0,5*65536,-16384,16384};p.world.obstacles.push_back(obstacle);p.obstacleAlive.assign(2,1);p.protectedObstacles.assign(2,false);
+  for(int i=0;i<10;i++)d.recover(0);if(deferred)drain();
+  orderCheck(d.orders[0].region.enabled&&!d.orders[0].waiting&&!d.orders[0].route.empty()&&!admissions,"Blocked regional route replans without losing bounds or changing native order mode");
+  bool reached=false;for(int i=0;i<1200&&!reached;i++){if(deferred)d.advancePlanning(31,0);tick();reached=d.inArrivalArea(0,20,30,0,attackRegion);}d.step();
+  orderCheck(reached&&d.orders[0].route.empty()&&d.orders[0].region.enabled,"Physical approach stops inside the admissible band, not short of its outer edge");
+  orderCheck(d.orders[0].x==20&&d.orders[0].z==30&&!admissions,"Completed regional navigation preserves actor target center and command provenance");
+  const auto before=p.position(0);for(int i=0;i<20;i++)tick();orderCheck((p.position(0)-before).length()<.0001,"Arrived attack approach remains stationary");
+  orderCheck(d.destination(20,22),"Player point order can replace a completed attack approach");if(deferred)drain();
+  orderCheck(!d.orders[0].region.enabled&&admissions==1,"Ordinary destination clears the old annulus and emits one real move order");
+ }
+ reset();build();d.deferredRoutes=true;orderCheck(d.destinationRegionFor(0,20,30,attackRegion),"Regional readiness-loss case queues work");c.remove(2);d.revalidate();d.advancePlanning(31,0);orderCheck(d.searches.empty()&&!d.orders[0].region.enabled&&!d.orders[0].searchSerial,"Radar loss clears pending regional routes without resurrection");
+ d.actorEligible=previousActorEligible;d.orderAccepted=previousAdmission;d.deferredRoutes=previousDeferred;
+ std::cout<<regionalOrderChecks<<" shared regional attack-order recovery checks passed\n";
  // Reported Training button miss: exercise real contact/movement onto the
  // first two original plates rather than teleporting logical occupancy.
  for(int plate=0;plate<2;plate++)for(int direction=0;direction<16;direction++){reset();p.world=original;p.obstacleAlive.clear();p.protectedObstacles.clear();build();const auto sw=originalSwitches.at(plate);const double angle=direction*3.14159265358979323846/8,x=sw.x+std::cos(angle)*1.2,z=sw.z+std::sin(angle)*1.2;const int yaw=int(std::lround(std::atan2(sw.x-x,sw.z-z)*2048/3.14159265358979323846))&4095;for(int id:c.stacks[0]){auto& part=c.pieces[id];part.yaw=part.turn=part.pitch=part.roll=0;part.spinYaw=yaw;}p.translate(0,ContactVector{x,p.world.height(x,z)/65536.0-p.world.parts[0].bounds[2]/65536.0,z}-p.position(0));p.forget(0);check(d.select(0)&&d.destination(sw.x,sw.z),"Actual Training button admits a direct grounded approach");bool pressed=false;int ticks=0;for(;ticks<180&&!pressed;ticks++){d.step();p.step();pressed=p.interactions.occupied(c,plate);}if(!pressed)std::cerr<<"Training plate approach diagnostic: plate="<<plate<<" direction="<<direction<<" position="<<p.position(0).x<<","<<p.position(0).y<<","<<p.position(0).z<<" airborne="<<c.pieces[0].airborne<<" status="<<d.status<<"\n";check(pressed,"Driving onto either of the first two Training buttons registers without circling");}
