@@ -3,7 +3,7 @@
 //485820 pushes retired slots onto that head. Private class registries remain
 // independent. Semantic provenance below is port metadata, not a native class.
 struct ActorProvenance {
- enum Kind {RotateFree=0,Component,Resource,Carrier,Tank,Powerup,Object,Projectile};
+ enum Kind {RotateFree=0,Component,Resource,Carrier,Tank,Powerup,Object,Projectile,ProtectionShell,ProtectionWrapper};
  int kind=Object,source=-1;uint32_t reader=0;int offset=-1,subobject=0;
 };
 struct ActorStartupEvent {int slot=-1;ActorProvenance provenance;};
