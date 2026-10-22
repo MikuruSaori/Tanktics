@@ -2,7 +2,11 @@
 // Recovered model health/armor and seven-channel damage arithmetic.
 struct ModelHealth {int maximum=0,armor=0,kind=0;};
 struct HealthData {std::array<ModelHealth,982> models;};
-struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;};
+//482bc0/491890: damage strength refreshes a private timer; actor phase sets shade before decrement.
+struct DamageFlash {uint8_t remaining=0,shade=0;void hit(int damage){const int n=damage?std::min(31,(int(healthShortValue(damage))>>5)+1):0;if(n>0)remaining=uint8_t(n);}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
+std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
+const std::vector<uint8_t>& damageShade(){static const auto shade=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-damage-shade.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original damage shade; run prepare-health.cjs");return decodeDamageShade(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return shade;}
+struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};};
 struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
 // 49ee20 material table; 49dcf0 refreshes exposure and491d10 applies damage.
@@ -54,7 +58,7 @@ int applyHealthDamage(PartHealth& health,uint32_t flags,bool temporary,DamagePac
   // future unsupported packet instead of invoking a native conversion UB.
   if(!std::isfinite(scaled)||double(scaled)<INT32_MIN||double(scaled)>=2147483648.0)throw std::runtime_error("Unsupported original damage arithmetic");
   const int damage=int(scaled)/65536;const int16_t signedDamage=healthShort(damage);if(signedDamage>0){health.value=healthShort(health.value-signedDamage);total+=damage;}
- }return total;
+ }health.flash.hit(total);return total;
 }
 
 // 482540 shares minimum child health across factory and receiver compounds.

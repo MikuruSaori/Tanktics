@@ -9,6 +9,7 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-damage-shade.bin')){node -e "require('./prepare-health.cjs').prepareDamageShade({quiet:true})";if($LASTEXITCODE -ne 0){throw 'Original damage shade preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-receiver-effects.bin')){
   node .\prepare-level.cjs L:0 --receiver-effects
   if($LASTEXITCODE -ne 0){throw 'Original receiver destruction preparation failed'}

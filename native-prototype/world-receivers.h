@@ -16,5 +16,5 @@ struct ReceiverMechanicalState {
 };
 struct ReceiverRuntime {
  int obstacle=-1;bool retiring=false,effectsEmitted=false;CompoundHealth health;IgnitionStatus ignition;std::array<ContactObstacle,3> contacts{};
- int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;ReceiverMechanicalState state;std::array<int,3> cached{-1,-1,-1};SceneryInstance pose{};
+ int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
 };
