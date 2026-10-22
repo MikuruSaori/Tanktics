@@ -25,23 +25,23 @@ Water decodeWater(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
 }
 struct WaterVertex {double x,y,u,v;};
 double waterSine(double degrees){const int angle=int(degrees*4096/360);return std::sin((angle&4095)*(6.2831853071795864769/4096));}
-int waterWave(const Water& w,int x,int y,int tick){
+int waterWave(const Water& w,int x,int y,int tick,int selectedProfile=-1){
  // 0x40beb0 / 0x40b6e0: counter20 for type1, counter80 for type4, counter100 for types3/5.
- const int interval=w.type==4?81:w.type==1?21:101,profile=tick?std::max(0,7-(tick-1)/interval):11;const auto& a=w.profiles[profile];
+ const int interval=w.type==4?81:w.type==1?21:101,profile=selectedProfile>=0?selectedProfile:tick?std::max(0,7-(tick-1)/interval):11;const auto& a=w.profiles[profile];
  if(a[6]==0&&a[7]==0)return 0;
  const int nx=int(a[4]),ny=int(a[5]);
  const double sx=waterSine(a[0]+a[2]*tick+(nx-1-x%nx)*(360/ny));
  const double sy=waterSine(a[1]+a[3]*tick+(ny-1-y%ny)*(360/nx));
  return (int(sx*a[6])+int(sy*a[7]))>>1;
 }
-std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int tick){
- const int cycle[]={2,3,4,5,6,7,10,11,12,13,14,15};const int band=cycle[tick%12];
+std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int tick,int selectedProfile=-1,int selectedBand=-1){
+ const int cycle[]={2,3,4,5,6,7,10,11,12,13,14,15};const int band=selectedBand>=0?selectedBand:cycle[tick%12];
  // 0x40a820 normal path: the 14-step counter is used only for rotated UVs.
  const int u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
  const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;
  const int dx[]={0,1,1,0},dy[]={0,0,1,1},px[]={0,24,0,-24},py[]={-12,0,12,0},tu[]={u,u+15,u+15,u},tv[]={v,v,v+15,v+15};
  std::array<WaterVertex,4> out{};
- for(int i=0;i<4;i++)out[i]={double(cx+px[i]),double(cy+py[i]-((p.pins&(16<<i))?0:waterWave(w,p.x+dx[i],p.y+dy[i],tick))),double(tu[i]),double(tv[i])};
+ for(int i=0;i<4;i++)out[i]={double(cx+px[i]),double(cy+py[i]-((p.pins&(16<<i))?0:waterWave(w,p.x+dx[i],p.y+dy[i],tick,selectedProfile))),double(tu[i]),double(tv[i])};
  return out;
 }
 double waterEdge(const WaterVertex& a,const WaterVertex& b,double x,double y){return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);}

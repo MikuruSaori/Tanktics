@@ -20,6 +20,16 @@ struct LiquidDisturbanceClock {
  bool step(bool paused=false){if(paused||material==7)return false;if(remaining){--remaining;return false;}if(!strength)return false;--strength;remaining=period;return true;}
  bool observeVisible(LiquidRegionKnowledge& knowledge,int group,int owner,bool visible)const{return material==6&&strength&&visible&&knowledge.observe(group,owner);}
 };
+//40beb0/40c160/40b6e0: separate per-pool wave profile, UV-band dwell and
+// fourteen-frame texture timer. Global wave phases are advanced by the scene.
+struct LiquidSurfaceClock {
+ LiquidDisturbanceClock disturbance;int profile=11,band=2,uvDwell=0,uvRemaining=0,textureFrame=0;
+ explicit LiquidSurfaceClock(int material=7):disturbance(material){reset(material);}
+ void reset(int material){disturbance.reset(material);profile=material==6?0:11;band=material==6?15:2;uvDwell=material==6?-1:0;uvRemaining=0;textureFrame=0;}
+ void selectProfile(bool restartUV){static constexpr int sandProfiles[]={0,3,4,5,6,7,8,9,10},sandDwell[]={-1,20,15,10,5,3,2,1,0};const int strength=disturbance.strength;profile=disturbance.material==6?sandProfiles[strength]:strength;uvDwell=disturbance.material==6?sandDwell[strength]:0;if(restartUV)uvRemaining=uvDwell;if(uvDwell==-1)band=15;}
+ bool add(int amount){if(!disturbance.add(amount))return false;selectProfile(true);return true;}
+ bool step(bool paused=false){if(paused||disturbance.material==7)return false;textureFrame=(textureFrame+1)%14;const bool changed=disturbance.step();if(changed)selectProfile(false);if(uvRemaining!=-1){if(uvRemaining==0){++band;if(band==8)band=10;else if(band==16)band=2;uvRemaining=uvDwell;}else --uvRemaining;}return changed;}
+};
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
 struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;};
 struct ContactWorld {
