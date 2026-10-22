@@ -57,8 +57,8 @@ void waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVert
   const int u=int(std::floor((e0*a.u+e1*b.u+e2*c.u)/area)),v=int(std::floor((e0*a.v+e1*b.v+e2*c.v)/area));const uint8_t source=w.texture[(v&63)*256+(u&255)];if(indices){const auto background=indices->find(row[x]);if(background==indices->end())throw std::runtime_error("Non-indexed water blend background");row[x]=palette[w.blend[(size_t(source)<<8)|background->second]];}else row[x]=palette[source];
  }}
 }
-void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch){
+void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr){
  const int shapes[][4]={{0,0,0,0},{3,0,2,0},{1,2,0,0},{0,1,3,0},{2,3,1,0},{0,1,2,3}};
  std::unordered_map<uint32_t,uint8_t> indices;if(!w.blend.empty()){if(w.blend.size()!=65536)throw std::runtime_error("Invalid water blend table");for(size_t i=0;i<palette.size();i++)indices.emplace(palette[i],uint8_t(i));}
- for(const auto& p:w.polygons){const auto v=waterVertices(w,p,tick);const int* s=shapes[p.shape];waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);if(p.shape==5)waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);}
+ for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);if(p.shape==5)waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);}
 }
