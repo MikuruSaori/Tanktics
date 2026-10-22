@@ -267,6 +267,10 @@ struct ContactPhysics {
  void forget(int id){states.at(id)={};}
  bool moving(int id)const{return c.pieces.at(id).active&&states.at(c.pieces.at(id).group).moving;}
  int submergedCount()const{int n=0;for(size_t i=0;i<states.size();i++)if(!c.stacks[i].empty()&&states[i].submerged)n++;return n;}
+ //46a600/40be50/40bb30: default acid3 is blended; other liquids clip
+ // immersed polygon models at the unanimated world surface. Sprites have
+ // their separate native path and are deliberately excluded here.
+ double modelClipPlane(int id)const{const double none=-std::numeric_limits<double>::infinity();if(id<0||id>=int(c.pieces.size())||id>=int(world.parts.size()))return none;const auto& body=c.pieces[id];if(!body.active||body.entityType==20||body.group<0||body.group>=int(states.size())||!states[body.group].submerged)return none;const auto p=position(id);const auto& cell=world.cells.at(world.cell(p.x,p.z));if(cell.type<0||cell.type>6||cell.type==3||!cell.water)return none;return cell.water/65536.0-p.y;}
  void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;if(sub&&liquidLift(group)>0){state.moving=true;state.grounded=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}}
  void impactSound(int group,double speed,double threshold){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const auto p=position(c.stacks[group].front());worldSound(sound,4,26,p.x,p.y,p.z,80);}
  //49ee20: seven liquid resistances, independent from ground materials.
