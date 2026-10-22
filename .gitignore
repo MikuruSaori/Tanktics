@@ -137,6 +137,7 @@
 !/native-prototype/validate-sound-options.cjs
 !/native-prototype/verify-initial-capture.cjs
 !/native-prototype/world-activation.h
+!/native-prototype/world-actor-ledger.h
 !/native-prototype/world-alignment.h
 !/native-prototype/world-audio.h
 !/native-prototype/world-bird-audio.h

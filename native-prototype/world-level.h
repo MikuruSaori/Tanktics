@@ -49,6 +49,7 @@ SourceStructures decodeSourceStructures(const std::vector<uint8_t>& bytes,int le
 }
 struct LoadedLevel {
  struct GeneratedOrigin {int factory,queue;uint64_t serial;FactoryOrder order;};
+ std::vector<ActorStartupEvent> actorStartup;
  std::vector<GeneratedOrigin> generated;
  std::vector<ScenePowerup> scenePowerups;
  PowerupArtwork powerupArtwork;SpriteEffectArtwork effectArtwork=loadSpriteEffects();GroundEffectArtwork groundArtwork=loadGroundEffects();ModelEffectAnimations effectModelArtwork=decodeModelEffectAnimations(modelEffectAnimationBytes());int powerupSpriteBase=-1;uint64_t powerupTicks=0;
@@ -61,7 +62,7 @@ struct LoadedLevel {
   size_t waterRegions=0;for(const auto& w:waters){if(w.dimension!=def.dimension)throw std::runtime_error("Mixed water dimensions");waterRegions+=w.focus.size();}
   if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||waterRegions!=size_t(data.supportedWater))throw std::runtime_error("Mixed level assets");
   meshes.normalShade=groundArtwork.shade;
-  if(def.index==0)appendScenePowerups();
+  if(def.index==0){actorStartup=decodeActorStartup(levelBytes(def.name,"-actor-ledger.bin"),def.index,data.entities.size());appendScenePowerups();}
   const Scenery sprites=decodeScenery(levelBytes(def.name,"-sprites.bin"),world.w,world.h);
   std::vector<std::pair<double,std::pair<SceneryInstance,int>>> order;
   for(const auto& o:scene.instances)order.push_back({double(o.y+scene.sprites[o.sprite].height/2),{o,-1}});
@@ -225,7 +226,7 @@ struct LevelSimulation : CarrierControls {
  std::vector<uint8_t> ordered,supported;std::vector<IgnitionStatus> ignition;std::vector<LiquidExposure> liquidExposure;std::vector<int> sceneBodies;std::vector<TankCargo> cargo;std::vector<int> cargoParents,cargoGoals;bool paused=false;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
+ WorldActorLedger actors;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
  ReceiverModelCatalog receiverModels;int receiverMeshBase=0;std::vector<ReceiverRuntime> receivers;
@@ -236,6 +237,7 @@ struct LevelSimulation : CarrierControls {
  std::vector<FactoryOutput> factoryOutputs;
  explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),ignition(ordered.size()){
   // The empty compatibility host never runs a Training VM or imports its scene.
+  actors.initialize(l.actorStartup);
   drive.deferredRoutes=deferredRoutes;
   physics.alignmentAtan=&l.meshes.terrainAtan;physics.componentAttraction=true;carrier.physics=&physics;
   const auto found=std::find_if(activation.carriers.begin(),activation.carriers.end(),[](const auto& c){return c.initialized&&c.owner==0&&c.control==0&&c.era==0;});
@@ -1508,6 +1510,7 @@ void levelStructureTests(const LoadedLevel& level){
  const auto bytes=levelBytes(level.def.name,"-structures.bin");for(int mode=0;mode<8;mode++){auto bad=bytes;auto set=[&](size_t at,uint32_t value){for(int j=0;j<4;j++)bad[at+j]=uint8_t(value>>(j*8));};const size_t part=32+art.gates.size()*28;if(mode==0)bad.pop_back();if(mode==1)set(4,2);if(mode==2)set(8,24);if(mode==3)set(12,33);if(mode==4)set(32+8,4);if(mode==5)set(part+16,128);if(mode==6)set(part+20,511);if(mode==7)set(part+40,4096);bool rejected=false;try{decodeSourceStructures(bad,0,127);}catch(const std::runtime_error&){rejected=true;}check(rejected,"Malformed/mixed gate and wall packages refuse loading");}std::cout<<checks<<" original castle gate/wall scene, contact and package checks passed ("<<covered<<" covered pixels)\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
+ actorLedgerTests(l.actorStartup,levelBytes(l.def.name,"-actor-ledger.bin"),l.data.entities.size());
  int checks=0;auto check=[&](bool b,const char* why){if(!b)throw std::runtime_error(why);++checks;};
  check(l.def.index==0&&l.data.dimension==127&&l.data.sceneryCount==491,"Stone Age source identity");
  check(l.world.w==6192&&l.world.h==3330&&l.world.startX==2844&&l.world.startY==1425,"Stone Age map/setup camera");

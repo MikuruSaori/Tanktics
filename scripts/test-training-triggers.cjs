@@ -74,7 +74,7 @@ check(()=>assert(bindings.named.every(n=>n.binding),'All source named objects re
 check(()=>assert.deepEqual(bindings.objects.filter(b=>b?.type==='carrier').map(b=>b.subobject),['wrapper','bird','magnet']));
 console.log('15 source mission identity-prefix checks passed');
 
-check(()=>assert.equal(bindings.objects[51],null,'Original carrier reservation cannot be assigned an actor'));check(()=>assert.equal(bindings.named[6].binding.runtime,53));console.log('2 original carrier reserved-slot checks passed');
+check(()=>assert.equal(bindings.objects[51],null,'Original carrier free-head rotation leaves no startup actor in slot51'));check(()=>assert.equal(bindings.named[6].binding.runtime,53));console.log('2 original carrier rotated-free-slot checks passed');
 
 for(const r of [17,18])check(()=>assert.equal(bindings.named[r].binding.reader,'0x437180'));
 for(let r=19;r<=29;r++)check(()=>assert.equal(stoneSource.entities[bindings.named[r].binding.source].role,11));

@@ -221,6 +221,7 @@
     "native-prototype/world-source-mission.h",
     "native-prototype/world-receivers.h",
     "native-prototype/world-switches.h",
-    "native-prototype/world-receiver-effects.h"
+    "native-prototype/world-receiver-effects.h",
+    "native-prototype/world-actor-ledger.h"
   ]
 }

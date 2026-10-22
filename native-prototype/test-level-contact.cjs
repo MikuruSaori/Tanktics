@@ -38,6 +38,10 @@ for(const x of [shape[0],shape[1]])for(const y of [shape[2],shape[3]])for(const 
 }
 // Quarter-turn envelope is independent of the source model: axes must swap.
 eq(rollEnvelope([-65536,131072,-196608,262144,-32768,32768],1024),[-262144,196608,-65536,131072,-32768,32768]);
+const actors=require('./prepare-level-activation.cjs').prepareActorLedger({write:false,quiet:true,source});
+eq(actors.bytes,read('native-prototype/bin/world-assets/stoneage1-content-actor-ledger.bin'));eq([actors.events.length,actors.occupied],[172,171]);eq(actors.events.filter(e=>!e.kind).map(e=>e.slot),[51]);
+for(const event of actors.events){const binding=source.mission.bindings.objects[event.slot];if(binding)eq([event.source,event.offset,event.reader],[binding.source,binding.offset,parseInt(binding.reader,16)]);else eq([event.kind,event.reader,event.source],[0,0x436c10,82]);}
+let rejected=false;try{require('./prepare-level-activation.cjs').prepareActorLedger({write:false,quiet:true,source:{...source,mission:{...source.mission,bindings:{...source.mission.bindings,complete:false}}}});}catch{rejected=true;}eq(rejected,true);
 const setup=prepareLevelActivation({write:false,quiet:true,source}),originalPlayers=source.playerRecords.map(p=>Buffer.from(p,'hex'));
 eq(setup.bytes,read('native-prototype/bin/world-assets/stoneage1-content-activation.bin'));
 for(let i=0;i<originalPlayers.length;i++){eq([0,1,2,3].map(k=>setup.bytes.readUInt32LE(24+i*20+k*4)),Array.from(originalPlayers[i].subarray(36,40)));}
