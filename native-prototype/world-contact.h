@@ -47,16 +47,17 @@ struct ContactWorld {
  int slope(double x,double z)const{int fx=std::clamp(int((x-std::floor(x))*32),0,31),fz=std::clamp(int((z-std::floor(z))*32),0,31);return slopes.at(cells.at(cell(x,z)).shape*4+sector(fx,fz));}
  int material(double x,double z)const{int fx=std::clamp(int((x-std::floor(x))*32),0,31),fz=std::clamp(int((z-std::floor(z))*32),0,31);return cells.at(cell(x,z)).material[sector(fx,fz)];}
 };
-ContactWorld decodeContact(const std::vector<uint8_t>& b){
+ContactWorld decodeContact(const std::vector<uint8_t>& b,int expectedLevel=-1,int expectedDimension=-1){
  if(b.size()<32||b.size()>4*1024*1024||std::memcmp(b.data(),"TNCT",4))throw std::runtime_error("Invalid contact cache header");
  const uint32_t version=le32(b.data()+4),dim=le32(b.data()+8),parts=le32(b.data()+12),obstacles=le32(b.data()+16);
  if((version<2||version>7)||(version>=3&&b.size()<48)||dim<2||dim>127||parts>2048||obstacles>4096||le32(b.data()+20)!=47*1024||le32(b.data()+24)!=dim*dim||le32(b.data()+28)!=189)throw std::runtime_error("Invalid contact cache counts");
+ const int level=expectedLevel<0?(version==2?24:0):expectedLevel,dimension=expectedDimension<0?(version==2?63:127):expectedDimension;if(level<0||level>=40||dimension<2||dimension>127)throw std::runtime_error("Invalid requested contact identity");
  ContactWorld out;size_t p=version>=3?48:32;
- if(version==2){if(dim!=63||parts!=7||obstacles!=227)throw std::runtime_error("Invalid Training contact identity");}
+ if(version==2){if(level!=24||dimension!=63||dim!=63||parts!=7||obstacles!=227)throw std::runtime_error("Invalid Training contact identity");}
  else{out.levelIndex=int(le32(b.data()+32));out.missingObstacles=int(le32(b.data()+36));out.unverifiedActivation=int(le32(b.data()+40));
   // v3 is the explicitly incomplete Stone Age preparation format. Enabling
   // simulation requires a reviewed successor, not clearing coverage counters.
-  if(out.levelIndex!=0||dim!=127||out.missingObstacles<(version>=5?0:1)||out.missingObstacles>4096||!parts||le32(b.data()+44)!=parts||(version==3?(out.unverifiedActivation!=int(parts)||obstacles):(out.unverifiedActivation!=0||!obstacles)))throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
+  if(out.levelIndex!=level||dim!=uint32_t(dimension)||out.missingObstacles<(version>=5?0:1)||out.missingObstacles>4096||!parts||le32(b.data()+44)!=parts||(version==3?(out.unverifiedActivation!=int(parts)||obstacles):(out.unverifiedActivation!=0||!obstacles)))throw std::runtime_error("Invalid level contact identity/coverage");out.simulationReady=false;}
  if(b.size()!=p+size_t(dim)*dim*32+47*1024*4+size_t(parts)*32+size_t(obstacles)*56+56+189*4+(version>=3?size_t(parts)*24:0)+(version>=4?size_t(obstacles)*16:0)+(version>=5?size_t(parts)*4:0)+(version>=7?4+size_t(dim)*dim:0))throw std::runtime_error("Invalid contact cache length");
  out.dimension=int(dim);auto read=[&](){int v=int32_t(le32(b.data()+p));p+=4;return v;};
  for(uint32_t i=0;i<dim*dim;i++){ContactCell c{};c.base=read();c.shape=read();for(auto& m:c.material){m=read();if(m<0||m>6)throw std::runtime_error("Invalid contact material");}c.water=read();c.type=read();if(c.base<0||c.base>31||c.shape<0||c.shape>=47||c.water<0||c.water>31*0x3144||(version==2?(c.type!=1&&c.type!=7):(c.type<0||c.type>7)))throw std::runtime_error("Invalid contact cell");out.cells.push_back(c);}

@@ -9,6 +9,14 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin')
+ $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }
+ if($training2Missing){
+  node .\prepare-level.cjs L:25 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Training2 source foundation preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  foreach($training2Suffix in $training2Companions){Copy-Item -LiteralPath ('world-assets/training2'+$training2Suffix) -Destination ('bin/world-assets/training2'+$training2Suffix) -Force}
+ }
  if(!(Test-Path -LiteralPath 'assets/newhead-glyphs.bin') -or !(Test-Path -LiteralPath 'assets/newhead-pixels.idx')){
   node .\prepare-assets.cjs
   if($LASTEXITCODE -ne 0){throw 'Original menu font preparation failed'}
