@@ -9,6 +9,11 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-receiver-models.bin')){
+  node .\prepare-level.cjs L:0 --receivers
+  if($LASTEXITCODE -ne 0){throw 'Original receiver model sequence preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-receiver-models.bin' -Destination 'bin/world-assets/stoneage1-content-receiver-models.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-mesh.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-shading.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-chrome.bin')){
   node -e "require('./prepare-forcefields.cjs').prepareForcefields({quiet:true})"
   if($LASTEXITCODE -ne 0){throw 'Shared original item protection preparation failed'}

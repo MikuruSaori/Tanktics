@@ -130,6 +130,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
 #include "world-component-effects.h"
 #include "world-boulder-effects.h"
 #include "world-minimap.h"
+#include "world-receivers.h"
 #include "world-level.h"
 #include "world-training-carrier.h"
 void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
