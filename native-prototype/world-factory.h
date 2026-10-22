@@ -26,7 +26,7 @@ struct FactoryHealth {
 };
 // 422900/422950 initialize both source sheep variants with private28=32767.
 // This state is separate from the serialized sheep mode and tank-part state.
-struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0;double radius=0;};
+struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0;double radius=0;};
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
 struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
 std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){

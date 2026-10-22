@@ -29,6 +29,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original factory queue preparation failed'}
   foreach($suffix in @('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-worker-meshes.bin')){
+  node -e "require('./prepare-factory.cjs').prepareFactoryWorker()"
+  if($LASTEXITCODE -ne 0){throw 'Original worker animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-sheep-worker-meshes.bin' -Destination 'bin/world-assets/shared-sheep-worker-meshes.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-input.bin')){
   node -e "require('./prepare-crane.cjs').prepareCarrierInput()"
   if($LASTEXITCODE -ne 0){throw 'Carrier input preparation failed'}

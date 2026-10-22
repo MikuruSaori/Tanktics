@@ -20,5 +20,12 @@ function prepareFactory({level='L:0',write=true,quiet=false,source=null}={}){
  if(write){const dir=path.join(__dirname,'world-assets');fs.writeFileSync(path.join(dir,source.def.name+'-factory.bin'),bytes);fs.writeFileSync(path.join(dir,source.def.name+'-factory-outputs.bin'),outputBytes);fs.writeFileSync(path.join(dir,source.def.name+'-factory-meshes.bin'),meshBytes);}
  if(!quiet)console.log(JSON.stringify({level,factories:factories.length,orders:factories.reduce((n,f)=>n+f.orders.length,0),bytes:bytes.length,outputModels:definitions.length,meshBytes:meshBytes.length}));return {bytes,factories,source,definitions,outputBytes,meshBytes};
 }
+//4233e0 starts the repeating nine-update worker model program4018.
+function prepareFactoryWorker({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),{offset}=require('./prepare-world.cjs');
+ assert.equal(crypto.createHash('sha256').update(data).digest('hex'),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');assert.equal(crypto.createHash('sha256').update(exe).digest('hex'),'efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10');
+ const at=offset(exe,0x6253b0+24*5);assert.equal(exe[at],19);const pointer=exe.readUInt32LE(at+1);assert.equal(pointer,0x625068);const inventory=inspect(data),frames=Array.from({length:9},(_,i)=>{const p=offset(exe,pointer+i*3),model=exe.readUInt16LE(p);assert.equal(model,734+i);assert.equal(exe[p+2],1);const loc=modelLocation(model);return {modelId:model,textureBase:[0,21,27,34,41][Number(loc.selector.slice(3))],model:inventory.banks.find(b=>b.selector===loc.selector).models[loc.index]};}),bytes=encodePartMeshes(data,frames).bytes;
+ if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-sheep-worker-meshes.bin'),bytes);if(!quiet)console.log(JSON.stringify({workerModels:frames.map(f=>f.modelId),bytes:bytes.length}));return {bytes,frames};
+}
 if(require.main===module)prepareFactory({level:process.argv[2]||'L:0'});
-module.exports={prepareFactory};
+module.exports={prepareFactory,prepareFactoryWorker};
