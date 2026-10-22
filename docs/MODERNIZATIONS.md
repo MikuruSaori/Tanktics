@@ -76,3 +76,6 @@ Enter-to-playable-scene (2026-10-16): Enter/keypad Enter silently advances the e
 
 
 2026-10-21 shared pause implemented: user confirmed P and Esc should both toggle pause/resume in Training and Stone Age, replacing Esc immediate gameplay exit, with Resume/Main Menu while paused. Keyboard/mouse navigation and the native panel are intentional modernizations; original P pause state/clock behavior remains recovered behavior. Water/blink presentation clocks now freeze with simulation, and pending input/transition elapsed time are discarded at pause handoffs. Original pause artwork remains unported. Automated verification passes; manual acceptance is pending.
+
+
+2026-10-22 control restoration: normal Stone Age1 and Training1 now use the recovered42d490/4254c0 arrow-key direction/acceleration path to move the bird, with shared camera follow. Camera-only arrow panning is confined to historical inspection/capture paths. T restores the original sidebar/wide-aperture toggle (416e40/447f20), retaining the8-pixel border and shared crane framing. Neither restoration is classified as a modernization. The user separately requested a modest C/V direction-smoothing trial that preserves physics/capture; it remains pending and will be documented as a modernization when implemented.

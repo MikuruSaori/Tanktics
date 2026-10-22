@@ -131,7 +131,7 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Carrier input preparation failed'}
   Copy-Item -LiteralPath 'world-assets/shared-carrier-input.bin' -Destination 'bin/world-assets/shared-carrier-input.bin'
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-shadow.bin')){
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-shadow.bin') -or (Get-FileHash -LiteralPath 'bin/world-assets/shared-carrier-shadow.bin' -Algorithm SHA256).Hash -ne 'F4700757118A75D6F7BF26816F4A0E0041A9A22DA7E7D0683A5D195EC29A32B4'){
   node .\prepare-crane.cjs --shadow
   if($LASTEXITCODE -ne 0){throw 'Original shared carrier shadow preparation failed'}
  }
