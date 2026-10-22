@@ -12,7 +12,7 @@ int campaignCreditsTests(const fs::path&home){
  auto enabled=[&](int id){auto d=m.widget(id).d;return m.clickable(m.hit(float(d.x+1),float(d.y+1)));};
  // Exercise pending requests through menu actions, including a second release
  // in the same frontend event batch, rather than duplicating the route table.
- {Menu pending(home/"assets");pending.loadScreen(2);pending.action(21);const bool trainingQueued=pending.requestedLevel==24;pending.action(22);check(trainingQueued&&pending.requestedLevel<0&&!pending.notice.empty(),"Unsupported Training selection cancels a queued Training request");
+ {Menu pending(home/"assets");pending.loadScreen(2);pending.action(21);const bool trainingQueued=pending.requestedLevel==24;pending.action(23);check(trainingQueued&&pending.requestedLevel<0&&!pending.notice.empty(),"Unsupported Training selection cancels a queued Training request");
   pending.loadScreen(3);pending.action(41);const bool sourceQueued=pending.requestedLevel==0;pending.action(47);check(sourceQueued&&pending.screen==1&&pending.requestedLevel<0,"Leaving level selection clears a queued source request");
   pending.progress[0]=1;pending.loadScreen(3);const auto progress=pending.progress;pending.action(42);check(pending.requestedLevel<0&&!pending.notice.empty()&&pending.progress==progress,"Unlocked but unimplemented Stone Age 2 cannot fall back to Stone Age 1");
   pending.loadScreen(24);pending.action(315);check(pending.requestedLevel<0&&!pending.notice.empty(),"Time Trial cannot alias the supported original levels");}

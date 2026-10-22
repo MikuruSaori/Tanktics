@@ -27,14 +27,14 @@ struct Menu {
  // Fresh-game progression: no completed era levels; training/time-trial use bit masks.
  std::array<unsigned,6> progress{{0,0,0,0,8,0}};int selectedCampaign=4,selectedLevel=-1;int requestedLevel=-1;
  // The recovered Training level-select mask uses bit zero for level one.
- bool recordTrainingResult(int level,int winner,bool demo){if(demo||level!=0||winner!=0)return false;progress[4]|=1u;return true;}
+ bool recordTrainingResult(int level,int winner,bool demo){if(demo||level<0||level>1||winner!=0)return false;progress[4]|=1u<<(level*4);return true;}
  struct CreditRow{int id=-1,y=0;};std::array<CreditRow,15>creditRows{};int nextCredit=360;Uint64 creditElapsed=0;
  // Fixed 16px baseline spacing for the temporary 8px font, including blank rows.
  static constexpr int creditPitch=16,creditTop=163;
  void resetCredits(){for(int i=0;i<15;i++)creditRows[i]={i<7?-1:352+i-7,creditTop+i*creditPitch};nextCredit=360;creditElapsed=0;}
  void advanceCredits(Uint64 elapsed){if(screen!=21)return;creditElapsed+=elapsed;while(creditElapsed>=50){creditElapsed-=50;for(auto&r:creditRows)--r.y;if(creditRows[0].y<=creditTop){if(nextCredit<546){for(int i=0;i<14;i++)creditRows[i]=creditRows[i+1];creditRows[14]={nextCredit++,creditRows[13].y+creditPitch};}else if(creditRows[14].y<=creditTop){const auto remainder=creditElapsed;resetCredits();creditElapsed=remainder;}}}}
  // Original level IDs identify supported scenes; progression stays independent.
- static int implementedLevel(int campaign,int level){return level==0?(campaign==4?24:campaign==0?0:-1):-1;}
+ static int implementedLevel(int campaign,int level){return campaign==4&&level>=0&&level<2?24+level:level==0&&campaign==0?0:-1;}
  static int campaignForScreen(int n){return n==2?4:n==24?5:n>=3&&n<=6?n-3:-1;}
  bool campaignEnabled(int era)const{if(era==4||era==5||era==0)return true;for(int i=era-1;i<3;i++)if(progress[i]>0)return true;return false;}
  void setupProgression(){if(screen==1){for(auto&w:widgets)if(w.d.type==13){int era=w.d.id==10?5:w.d.id==15?4:w.d.id-11;w.enabled=campaignEnabled(era);w.normalFrame=w.frame=w.enabled?0:3;}}
@@ -111,12 +111,12 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
 #include "campaign-credits-tests.h"
 bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false,const std::string& preview="",int smoothMotion=-1){
- const bool training=preview.empty()&&menu.requestedLevel==24;
- const std::string source=preview.empty()?(menu.requestedLevel==0?"L:0":""):preview;
+ const bool training=preview.empty()&&menu.requestedLevel==24;const bool training2=preview.empty()&&menu.requestedLevel==25;
+ const std::string source=preview.empty()?(menu.requestedLevel==0?"L:0":training2?"L:25":""):preview;
  if(!training&&source.empty()){menu.requestedLevel=-1;menu.notice="This mission is not reconstructed yet.";return false;}
  menu.requestedLevel=-1;menu.cancelDrag();audio.close();
  TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,-1,{}};host.smoothMotion=smoothMotion<0?menu.smoothMotion:bool(smoothMotion);host.smoothMotionChanged=[&](bool enabled){menu.smoothMotion=enabled;if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};
- SDL_SetWindowTitle(window,!source.empty()?"Tanktics - Stone Age 1":flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
+ SDL_SetWindowTitle(window,training2?"Tanktics - Training 2":!source.empty()?"Tanktics - Stone Age 1":flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
  // Temporary pointer until the original crane ground-shadow targeting is ported.
  require(SDL_ShowCursor(),SDL_GetError());
  const int result=training?playTrainingScene(host):playLevelPreview(host,source,verifyOpening);menu.smoothMotion=host.smoothMotion;
@@ -125,7 +125,7 @@ bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* win
  require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
  SDL_SetWindowTitle(window,"Tanktics");SDL_HideCursor();
  SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
- if(result==0&&training)menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);
+ if(result==0&&(training||training2))menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);
  menu.loadScreen(0);menu.motion(-1,-1);menu.quit=host.quitRequested;
  audio.open(home/"assets/audio");audio.setVolume(menu.fxVolume);
  if(result)menu.notice="World could not start: "+host.error;
@@ -156,7 +156,7 @@ int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SD
  menu.fxVolume=37;menu.musicVolume=43;menu.tough=true;const auto progress=menu.progress;
  const Uint32 id=SDL_GetWindowID(window);SDL_Texture* probe=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,1,1);require(probe,SDL_GetError());
  for(int visit=0;visit<2;visit++){
-  click(0);click(15);click(22);check(menu.requestedLevel<0&&!menu.notice.empty(),"Unimplemented Training levels do not launch Training 1");
+  click(0);click(15);click(23);check(menu.requestedLevel<0&&!menu.notice.empty(),"Unimplemented Training levels do not launch another supported scene");
   click(21);check(menu.requestedLevel==24&&menu.selectedCampaign==4&&menu.selectedLevel==0,"Campaign menu requests only Training 1");
   check(enterScene(menu,audio,home,window,renderer,true,false,"",smoothMotion),"Embedded Training opening and Escape return");
   check(menu.screen==0&&menu.requestedLevel<0&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Return restores clean main menu input");
@@ -166,12 +166,13 @@ int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SD
   check(SDL_UpdateTexture(probe,nullptr,"\0\0\0\0",4)&&SDL_RenderTexture(renderer,probe,nullptr,nullptr)&&SDL_RenderPresent(renderer),"Frontend texture survives scene exit");
   check(audio.ready()&&audio.playClip(0),"Menu audio restored after scene audio closes");
  }
+ for(int visit=0;visit<2;visit++){click(0);click(15);click(22);check(menu.requestedLevel==25&&menu.selectedCampaign==4&&menu.selectedLevel==1,"Original Training2 widget requests its own source mission");check(enterScene(menu,audio,home,window,renderer,true,false,"",smoothMotion),"Training2 original opening, shared sidebar/pause/Enter and menu handoff");check(menu.screen==0&&menu.requestedLevel<0&&!menu.quit&&!menu.left&&menu.dragKnob==-1&&SDL_GetWindowID(window)==id,"Training2 exit restores same frontend window and clean menu input");check(menu.progress==progress&&menu.fxVolume==37&&menu.musicVolume==43&&menu.tough&&audio.ready()&&!SDL_GetWindowRelativeMouseMode(window)&&!SDL_CursorVisible(),"Training2 review visits preserve progression/settings and frontend audio/cursor ownership");}
  SDL_Event close{};close.type=SDL_EVENT_QUIT;require(SDL_PushEvent(&close),SDL_GetError());
  menu.requestedLevel=24;menu.selectedCampaign=4;menu.selectedLevel=0;
  check(enterScene(menu,audio,home,window,renderer)&&menu.quit,"Window close requests application exit instead of reopening gameplay");
  check(menu.progress==progress&&SDL_GetWindowID(window)==id,"Window-close handoff preserves progress and frontend ownership");
   Menu outcome(home/"assets");const auto initial=outcome.progress[4];check(!outcome.recordTrainingResult(0,-1,false)&&!outcome.recordTrainingResult(0,1,false)&&!outcome.recordTrainingResult(0,0,true)&&outcome.progress[4]==initial,"Exit, loss and explicit combat demo award no Training progress");
-  check(outcome.recordTrainingResult(0,0,false)&&outcome.progress[4]==(initial|1u),"Recovered player-zero win marks Training 1 complete in the source mask");outcome.loadScreen(2);check(outcome.widget(21).normalFrame==0,"Training 1 shows completed artwork after a genuine win result");
+  check(outcome.recordTrainingResult(0,0,false)&&outcome.progress[4]==(initial|1u),"Recovered player-zero win marks Training 1 complete in the source mask");outcome.loadScreen(2);check(outcome.widget(21).normalFrame==0,"Training 1 shows completed artwork after a genuine win result");check(!outcome.recordTrainingResult(1,-1,false)&&!outcome.recordTrainingResult(1,1,false)&&!outcome.recordTrainingResult(1,0,true),"Training2 exits/loss/demo cannot award completion");check(outcome.recordTrainingResult(1,0,false)&&outcome.progress[4]==(initial|0x11u),"Training2 genuine player-zero result marks its own original completion bit");outcome.loadScreen(2);check(outcome.widget(22).normalFrame==0,"Training2 completion uses original completed widget artwork");
  SDL_DestroyTexture(probe);std::cout<<checks<<" menu/Training lifecycle checks passed\n";return 0;
 }
 // Interactive launches log locally; test/capture modes retain their piped output.
