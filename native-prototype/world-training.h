@@ -9,7 +9,7 @@ struct MissionProgram {std::vector<TrainingRecord> records;std::vector<std::stri
 using TrainingProgram=MissionProgram;
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 0:case 1:case 45:case 46:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 36:return 0;default:return -1;}}
- switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
+ switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
  case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:return 1;default:return -1;}
 }
 void validateTrainingOperands(const TrainingCommand& c,bool condition){
@@ -17,7 +17,7 @@ void validateTrainingOperands(const TrainingCommand& c,bool condition){
  if(condition){switch(c.opcode){case 0:below(0,19);break;case 1:below(0,32);break;case 2:below(0,2);below(1,32);below(2,32);break;case 6:below(0,19);below(1,256);below(2,256);break;case 33:case 34:case 35:below(0,64);below(1,64);break;case 45:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 46:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;case 85:below(0,15);break;}return;}
  switch(c.opcode){case 13:below(0,64);break;case 14:case 15:below(0,32);break;case 17:case 18:case 19:case 20:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
  case 48:case 49:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 50:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;
- case 10:case 25:case 51:case 52:case 63:case 64:below(0,19);break;case 53:case 55:case 56:below(0,15);break;case 59:below(0,2);below(1,64);break;case 26:below(0,63);below(1,63);break;case 27:case 38:below(0,2);break;
+ case 10:case 25:case 51:case 52:case 63:case 64:below(0,19);break;case 53:case 55:case 56:below(0,15);break;case 54:below(0,15);below(1,64);break;case 59:below(0,2);below(1,64);break;case 26:below(0,63);below(1,63);break;case 27:case 38:below(0,2);break;
  }
 }
 TrainingProgram decodeTraining(const std::vector<uint8_t>& b){
@@ -32,6 +32,8 @@ TrainingProgram decodeTraining(const std::vector<uint8_t>& b){
  if(p!=b.size())throw std::runtime_error("Trailing Training bytes");return out;
 }
 TrainingProgram loadTraining(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-triggers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing Training cache; run build-world.ps1");return decodeTraining(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+// 4bbdc0 preserves the original32-bit shift before float seconds conversion.
+int32_t missionTimerSeconds(int32_t ticks){const int32_t wrapped=int32_t(uint32_t(ticks)<<16);const int32_t fixed=int32_t(float(double(wrapped)*double(.05f)));return fixed/65536;}
 struct MissionVM {
  const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
  int32_t clock=0;bool clockRunning=false;int tick=0,pc=0,returnCount=0,pendingTarget=0;std::array<int,32> returnStack{};bool jumpPending=false,halted=false;
@@ -49,7 +51,7 @@ struct MissionVM {
  case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 17:enabled.at(a.at(0))=true;break;case 18:enabled.at(a.at(0))=false;break;case 19:pendingTarget=a.at(0);jumpPending=true;break;case 20:if(returnCount<32)returnStack[returnCount++]=trigger+1;pendingTarget=a.at(0);jumpPending=true;break;case 21:pendingTarget=returnCount?returnStack[--returnCount]:-1;jumpPending=true;break;case 39:halted=true;break;
  case 23:if(clockRunning)clock=int32_t(uint32_t(clock)+uint32_t(a.at(0)));break;case 37:clock=a.at(0)*20;break;
  case 40:case 41:for(int i=a.at(0);i<=a.at(1);i++)enabled.at(i)=c.opcode==40;break;case 42:clockRunning=false;break;case 43:clockRunning=true;break;
- case 53:timers.at(a.at(0))=a.at(1)*20;break;case 55:running.at(a.at(0))=true;break;case 56:running.at(a.at(0))=false;break;
+ case 53:timers.at(a.at(0))=a.at(1)*20;break;case 54:integers.at(a.at(1))=missionTimerSeconds(timers.at(uint8_t(a.at(0))));break;case 55:running.at(a.at(0))=true;break;case 56:running.at(a.at(0))=false;break;
  case 59:integers.at(a.at(1))=tankCount(a.at(0));break;default:effect(c.opcode,a,trigger);break;
  }}
  void step(int input=0){pc=0;halted=false;for(size_t attempts=0;attempts<program.records.size()&&!halted;attempts++){if(pc<0||pc>=int(program.records.size()))break;const int i=pc;if(enabled[i]){const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,i);}pc=jumpPending?pendingTarget:i+1;jumpPending=false;}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
@@ -132,4 +134,8 @@ void trainingTrace(const TrainingProgram& program,const char* source,const char*
  auto array=[&](const auto& values){output<<'[';bool first=true;for(auto v:values){if(!first)output<<',';first=false;output<<int(v);}output<<']';};
  while(input>>count>>x>>z>>keys>>gate>>sw>>goneMask){effects.clear();vm.step(keys);output<<"{\"flags\":";array(vm.flags);output<<",\"integers\":";array(vm.integers);output<<",\"timers\":";array(vm.timers);output<<",\"running\":";array(vm.running);output<<",\"enabled\":";array(vm.enabled);output<<",\"clock\":"<<vm.clock<<",\"clockRunning\":"<<int(vm.clockRunning)<<",\"effects\":[";bool first=true;for(const auto& e:effects){if(!first)output<<',';first=false;array(e);}output<<"]}\n";}
  if(!input.eof())throw std::runtime_error("Malformed Training trace input");
+}
+
+void missionTimerRegisterTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){if(!ok)throw std::runtime_error(why);++checks;};const int32_t ticks[]={0,1,19,20,21,-1,-19,-20,-21,32767,32768,65535,65536,INT32_MAX,INT32_MIN},expected[]={0,0,0,1,1,0,0,-1,-1,1638,-1638,0,0,0,0};MissionProgram program;MissionVM vm(program);for(size_t i=0;i<15;i++){check(missionTimerSeconds(ticks[i])==expected[i],"Original timer conversion retains signed truncation and shift wrapping");vm.timers[2]=ticks[i];vm.action({54,false,{2,5}},0);check(vm.integers[5]==expected[i],"Shared opcode54 writes the destination integer register");}vm.timers[2]=40;vm.action({54,false,{258,5}},0);check(vm.integers[5]==2,"Original timer operand uses its low byte");std::cout<<checks<<" shared original timer-register checks passed\n";
 }
