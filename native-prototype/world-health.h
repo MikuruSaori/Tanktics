@@ -5,6 +5,23 @@ struct HealthData {std::array<ModelHealth,982> models;};
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;};
 struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
+// 49ee20 material table; 49dcf0 refreshes exposure and491d10 applies damage.
+// Semantic names remain outside this numeric original-material policy.
+struct LiquidDamageRule {uint8_t flags,channel;int16_t amount;};
+constexpr LiquidDamageRule LiquidDamageRules[7]={{1,2,20},{0,0,0},{2,0,0},{3,1,10},{2,0,0},{0,0,0},{1,0,0}};
+struct LiquidExposure {
+ uint8_t material=7,remaining=0;bool active=false,immersed=false;
+ // The original strict lower-bound test is per actor, including stack members.
+ static bool belowSurface(int32_t y,int32_t lower,int32_t surface){return surface!=0&&int64_t(y)+lower<surface;}
+ void contact(uint8_t type,bool sheep=false){if(type>=7)throw std::runtime_error("Invalid original liquid exposure material");material=type;remaining=sheep?64:16;active=immersed=true;}
+ void leave(){immersed=false;}
+ bool clearsIgnition()const{return active&&remaining&&material!=0&&material!=7;}
+ bool step(DamagePacket& packet){
+  packet={};if(!active)return false;if(!remaining){active=false;return false;}
+  const auto& rule=LiquidDamageRules[material];const bool damaging=(rule.flags&1)&&rule.amount!=0;
+  if(damaging)packet[rule.channel]=rule.amount;if(!immersed)--remaining;return damaging;
+ }
+};
 // 482dc0/4918f0: a contacted body stores its own delayed status pulses.
 // The projectile's allocation-time factor is reduced to a byte intensity
 // when the status begins; subsequent pulses do not follow the emitter.
