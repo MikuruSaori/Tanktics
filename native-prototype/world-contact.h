@@ -172,8 +172,12 @@ struct ContactPhysics {
  bool quicksandContact(int id,bool wrapper,int owner,bool parented=false){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||(world.parts[id].flags&0x10000000u))return false;const auto point=position(id);if(point.x<0||point.z<0||point.x>=world.dimension||point.z>=world.dimension)return false;const auto& cell=world.cells[world.cell(point.x,point.z)];if(cell.type!=6||!cell.water||int64_t(std::llround(point.y*65536))+world.parts[id].bounds[2]>=cell.water)return false;
   if(wrapper){liquidKnowledge.observe(world.liquidRegion(point.x,point.z),owner);return c.pieces[id].entityType==0&&c.pieces[id].kind==0&&retireDamagedMember(id);}return !parented&&c.stacks[c.pieces[id].group].size()==1&&retireSingleton(id);
  }
- bool retireSingleton(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||c.stacks[c.pieces[id].group].size()!=1)return false;protectedParts[id]=1;removals.push_back(id);return true;}
- bool retireDamagedMember(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id])return false;protectedParts[id]=1;removals.push_back(id);return true;}
+ //480190 marks actor flag0x10 unconditionally; scripted removal bypasses damage
+ // protection, while both routes share the existing deferred body cleanup.
+ bool queueBodyRetirement(int id,bool scripted){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||(protectedParts[id]&1)||(!scripted&&protectedParts[id]))return false;protectedParts[id]|=1;removals.push_back(id);return true;}
+ bool retireSingleton(int id){return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&c.stacks[c.pieces[id].group].size()==1&&queueBodyRetirement(id,false);}
+ bool retireDamagedMember(int id){return queueBodyRetirement(id,false);}
+ bool retireScriptedMember(int id){return queueBodyRetirement(id,true);}
  // 49c440: top-down vertical member motion continues inside a surviving tank.
  // These local velocities are distinct from the wrapper's world velocity.
  static void stackExchange(int massA,int& a,int massB,int& b){

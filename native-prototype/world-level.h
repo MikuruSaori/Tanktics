@@ -805,6 +805,8 @@ struct SourceMissionActors {
  void capture(){for(size_t ref=0;ref<sources.size();ref++)if(mapped(int(ref))&&!retired[ref]&&!live(int(ref)))retired[ref]=1;}
  bool gone(int ref)const{if(!mapped(ref))throw std::runtime_error("Missing named lifecycle observation");return retired.at(ref)!=0;}
  uint32_t runtime(int ref)const{return gone(ref)?0xffff:data.named.at(ref).runtime;}
+ //4bba60 narrows the named reference to16 bits, then marks through480190.
+ bool removeComponent(int input){const int ref=uint16_t(input);if(!mapped(ref)||data.named.at(ref).type!=1)throw std::runtime_error("Scripted removal adapter requires a named component");if(simulation.paused||gone(ref))return false;const int body=simulation.level.entityToPiece.at(sources.at(ref));if(body<0)throw std::runtime_error("Missing named component body");return simulation.physics.retireScriptedMember(body);}
  bool gateCommand(int ref,bool open){if(!mapped(ref)||gateRefs.at(ref)<0)throw std::runtime_error("Named mission object is not a source gate");return !gone(ref)&&simulation.requestGate(gateRefs[ref],open);}
  //4bbaa0 uses literal world XZ, zero radius, and existing named actor identity.
  int tankGroup(int ref)const{if(!mapped(ref)||data.named.at(ref).type!=6)throw std::runtime_error("Named mission actor is not a tank");return gone(ref)||!live(ref)?-1:simulation.level.entityToGroup.at(sources.at(ref));}
