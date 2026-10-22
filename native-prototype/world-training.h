@@ -119,7 +119,8 @@ struct TrainingSession : MissionPresentation {
  }
  bool assemble(){reset();for(int id:{1,2}){const auto base=components.pieces[0],part=components.pieces[id];if(!components.move(id,base.x-part.x,base.z-part.z)||!components.stack(id))return false;}return true;}
 };
-bool trainingSkipEvent(const SDL_Event& event,bool tutorial){return tutorial&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_RETURN||event.key.key==SDLK_KP_ENTER);}
+bool missionSkipEvent(const SDL_Event& event,bool active=true){return active&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_RETURN||event.key.key==SDLK_KP_ENTER);}
+bool trainingSkipEvent(const SDL_Event& event,bool tutorial){return missionSkipEvent(event,tutorial);}
 void trainingTests(const TrainingProgram& program,Components& components,Interactions& interactions){
  int checks=0;auto check=[&](bool ok,const char* name){checks++;if(!ok)throw std::runtime_error(name);};TrainingSession s(program,components,interactions);
  s.step();check(s.vm.timers[1]==1599&&!s.vm.enabled[83],"Training boot and timer order");check(s.protectedObjects[6]&&s.protectedObjects[10],"Training protected objects");
