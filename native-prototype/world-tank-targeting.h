@@ -25,6 +25,7 @@ struct TankOrderModes {
  uint32_t flags=0x40040010u;bool routeInitialized=false;
  struct Events {bool supported=true,cancelMovement=false,resetTarget=false,startMovement=false;};
  void requestMove(){flags|=0x400000u;routeInitialized=false;}
+ void requestAttack(){flags|=0x10000u;}
  void requestIdle(){flags|=0x40000u;}
  static constexpr uint32_t Unsupported=0x0f030000u;
  bool supported()const{return !(flags&Unsupported);}
