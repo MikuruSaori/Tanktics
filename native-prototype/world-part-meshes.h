@@ -63,8 +63,8 @@ PartMeshes decodePartMeshes(const std::vector<uint8_t>& b,int expectedCount=7){
 }
 PartMeshes loadPartMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-part-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing part mesh cache; run build-world.ps1");return decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct PartMeshImage {ScenerySprite sprite;int x,y;};
-PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false,int maxExtent=256,const PartRotation* matrix=nullptr){
- const auto& mesh=meshes.parts.at(id);struct Vertex {double x,y,depth,u=0,v=0;};std::vector<Vertex> vertices;double minX=1e30,minY=1e30,maxX=-1e30,maxY=-1e30;
+PartMeshImage rasterPartMeshGeometry(const PartMeshes& meshes,const PartMesh& mesh,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false,int maxExtent=256,const PartRotation* matrix=nullptr){
+ struct Vertex {double x,y,depth,u=0,v=0;};std::vector<Vertex> vertices;double minX=1e30,minY=1e30,maxX=-1e30,maxY=-1e30;
  for(const auto& v:mesh.vertices){std::array<double,3> r;if(matrix){const double point[]={v.x*scale.x,v.y*scale.y,v.z*scale.z};for(int row=0;row<3;row++){r[row]=0;for(int column=0;column<3;column++)r[row]+=(*matrix)[row][column]*point[column]/65536.0;}}else r=(birdMode?transformBirdVector:transformPartVector)(v.x*scale.x,v.y*scale.y,v.z*scale.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
  const int x=int(std::floor(minX)),y=int(std::floor(minY)),width=int(std::ceil(maxX))-x+1,height=int(std::ceil(maxY))-y+1;if(maxExtent<1||maxExtent>512||width<=0||width>maxExtent||height<=0||height>maxExtent)throw std::runtime_error("Unsupported projected part mesh bounds");
  PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());
@@ -73,4 +73,14 @@ PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,i
    const double wa=edge(b,c,px+.5,py+.5),wb=edge(c,a,px+.5,py+.5),wc=edge(a,b,px+.5,py+.5);if(wa<0||wb<0||wc<0)continue;const size_t at=size_t(py-y)*width+px-x;const double depth=(wa*a.depth+wb*b.depth+wc*c.depth)/area;if(depth<depths[at])continue;uint8_t color=uint8_t(face.color);if(face.flags&2){const int u=int(std::floor((wa*a.u+wb*b.u+wc*c.u)/area))&255,v=int(std::floor((wa*a.v+wb*b.v+wc*c.v)/area))&255;color=meshes.textures[face.texture][size_t(v)*256+u];}out.sprite.pixels[at]=color;out.sprite.coverage[at]=1;depths[at]=depth;
   }};
  for(const auto& face:mesh.faces){std::array<Vertex,4> v;for(int i=0;i<face.count;i++){v[i]=vertices[face.indices[i]];v[i].u=face.uv[i][0];v[i].v=face.uv[i][1];}triangle(v[0],v[1],v[2],face);if(face.count==4)triangle(v[0],v[2],v[3],face);}return out;
+}
+
+PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false,int maxExtent=256,const PartRotation* matrix=nullptr){return rasterPartMeshGeometry(meshes,meshes.parts.at(id),pitch,yaw,roll,scale,birdMode,maxExtent,matrix);}
+// Share one face-depth buffer across articulated children. Texture indices
+// stay in the source bank; visual composition never changes collision bodies.
+struct CompoundMeshPart {int mesh;PartVector position;std::array<int,3> angles{};};
+PartMesh compoundPartMesh(const PartMeshes& meshes,const std::vector<CompoundMeshPart>& parts){
+ if(parts.empty()||parts.size()>64)throw std::runtime_error("Invalid compound mesh members");PartMesh out{};out.model=-1;
+ for(const auto& part:parts){const auto& mesh=meshes.parts.at(part.mesh);if(out.vertices.size()+mesh.vertices.size()>65536||out.faces.size()+mesh.faces.size()>65536)throw std::runtime_error("Compound mesh exceeds supported bounds");const int base=int(out.vertices.size());for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x,v.y,v.z,part.angles[0],part.angles[1],part.angles[2]);out.vertices.push_back({r[0]+part.position.x,r[1]+part.position.y,r[2]+part.position.z});}for(auto face:mesh.faces){for(int i=0;i<face.count;i++)face.indices[i]+=base;out.faces.push_back(face);}}
+ return out;
 }
