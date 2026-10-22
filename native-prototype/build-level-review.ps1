@@ -44,6 +44,16 @@ try {
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }
+ # Shared component assets and original reinforcement template recipes.
+ foreach($templateSpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'))){
+  $templateMissing=$PrepareAssets
+  foreach($templateSuffix in @('-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')){if(!(Test-Path -LiteralPath (Join-Path 'bin/world-assets' ($templateSpec[2]+$templateSuffix)))){$templateMissing=$true}}
+  if($templateMissing){
+   node -e "require('./prepare-factory.cjs').prepareTankTemplates({level:'$($templateSpec[0])'})"
+   if($LASTEXITCODE -ne 0){throw 'Original tank template asset preparation failed'}
+   foreach($templateSuffix in @('-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')){Copy-Item -LiteralPath (Join-Path 'world-assets' ($templateSpec[1]+$templateSuffix)) -Destination (Join-Path 'bin/world-assets' ($templateSpec[2]+$templateSuffix))}
+  }
+ }
  # Prepare genuine later-map liquid resources without enabling their gameplay.
  foreach($liquidLevel in @(1,3,6)){
   $campaignLiquidName='original-l'+$liquidLevel+'-water-layers.bin'
