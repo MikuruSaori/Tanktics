@@ -1,8 +1,12 @@
 #pragma once
-// Original script ordering; world observations are supplied by the inspection adapter.
-struct TrainingCommand {int opcode=0;bool inverted=false;std::vector<int> args;};
-struct TrainingRecord {int mode=1;std::vector<TrainingCommand> conditions,yes,no;};
-struct TrainingProgram {std::vector<TrainingRecord> records;std::vector<std::string> text;};
+// Shared original mission script ordering; level adapters supply world observations.
+// The Training cache schema and teaching effects remain specific adapters.
+struct MissionCommand {int opcode=0;bool inverted=false;std::vector<int> args;};
+using TrainingCommand=MissionCommand;
+struct MissionRecord {int mode=1;std::vector<TrainingCommand> conditions,yes,no;};
+using TrainingRecord=MissionRecord;
+struct MissionProgram {std::vector<TrainingRecord> records;std::vector<std::string> text;};
+using TrainingProgram=MissionProgram;
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 0:case 1:case 45:case 46:return 1;case 2:return 3;case 35:case 85:return 2;case 36:return 0;default:return -1;}}
  switch(op){case 24:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
@@ -28,15 +32,18 @@ TrainingProgram decodeTraining(const std::vector<uint8_t>& b){
  if(p!=b.size())throw std::runtime_error("Trailing Training bytes");return out;
 }
 TrainingProgram loadTraining(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-triggers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing Training cache; run build-world.ps1");return decodeTraining(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
-struct TrainingVM {
+struct MissionVM {
  const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
  int32_t clock=0;bool clockRunning=false;int tick=0;
  std::function<bool(int)> gone,gateNotClosed,switchActive;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
  std::function<void(int,const std::vector<int>&,int)> effect;
- explicit TrainingVM(const TrainingProgram& p):program(p){reset();}
+ // 4bafd0 observations contain ranks of owned live type2 tanks in this bucket.
+ std::function<std::vector<uint8_t>(int,int)> tankRanksInBucket;
+ explicit MissionVM(const MissionProgram& p):program(p){reset();}
  void reset(){flags={};integers={};timers={};running={};enabled.assign(program.records.size(),true);clock=0;clockRunning=false;tick=0;}
  bool condition(const TrainingCommand& c,int input){const auto& a=c.args;bool v=false;switch(c.opcode){
  case 0:v=gone(a.at(0));break;case 1:v=flags.at(a.at(0));break;case 2:v=occupied(a.at(0),a.at(1),a.at(2));break;case 35:v=integers.at(a.at(0))==integers.at(a.at(1));break;
+ case 71:{const int player=a.at(0)&255,bucket=uint16_t((uint32_t(a.at(2))<<6)|uint16_t(a.at(1)));if(player<4&&bucket<4096){if(!tankRanksInBucket)throw std::runtime_error("Missing mission tank-rank observations");for(uint8_t rank:tankRanksInBucket(player,bucket))if(uint32_t(rank)>uint32_t(a.at(3))){v=true;break;}}break;}
  case 36:v=input&6;break;case 45:v=gateNotClosed(a.at(0));break;case 46:v=switchActive(a.at(0));break;case 85:v=timers.at(a.at(0))==a.at(1)*20;break;default:throw std::runtime_error("Unknown Training condition");}return c.inverted?!v:v;}
  void action(const TrainingCommand& c,int trigger){const auto& a=c.args;switch(c.opcode){
  case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 18:enabled.at(a.at(0))=false;break;
@@ -47,6 +54,12 @@ struct TrainingVM {
  }}
  void step(int input=0){for(size_t i=0;i<program.records.size();i++){if(!enabled[i])continue;const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,int(i));}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
 };
+using TrainingVM=MissionVM;
+void missionRankPredicateTests(){
+ int checks=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};MissionProgram program;MissionVM vm(program);MissionCommand command{71,false,{0,4,60,0}};int owner=-1,bucket=-1;std::vector<uint8_t> ranks;vm.tankRanksInBucket=[&](int p,int b){owner=p;bucket=b;return ranks;};
+ check(!vm.condition(command,0)&&owner==0&&bucket==3844,"Mission rank predicate queries the original player/bucket");ranks={0};check(!vm.condition(command,0),"Rank equal to threshold cannot release item protection");ranks={1};check(vm.condition(command,0),"Rank above threshold can release item protection");command.args[3]=4;ranks={4};check(!vm.condition(command,0),"Original rank threshold remains strict above zero");ranks={0,5};check(vm.condition(command,0),"Any qualifying owned live tank can satisfy a bucket");command.inverted=true;check(!vm.condition(command,0),"Shared mission inversion applies after rank evaluation");command.inverted=false;vm.tankRanksInBucket={};command.args[0]=4;check(!vm.condition(command,0),"Invalid player refuses before requiring observations");command.args={0,0,64,0};check(!vm.condition(command,0),"Out-of-map bucket refuses before requiring observations");command.args={0,4,60,0};bool missing=false;try{vm.condition(command,0);}catch(const std::runtime_error&){missing=true;}check(missing,"Missing source observations cannot silently pass a mission condition");
+ std::cout<<checks<<" shared native mission ranked-bucket checks passed\n";
+}
 struct TrainingSession {
  Components& components;Interactions& interactions;TrainingVM vm;std::array<bool,19> protectedObjects{},highlighted{};std::array<int,19> highlightSequence{};std::array<uint32_t,19> highlightRevision{};
  std::array<bool,9> pulses{};std::array<bool,2> open{},close{};int message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,soundEvents=0;bool control=true;
