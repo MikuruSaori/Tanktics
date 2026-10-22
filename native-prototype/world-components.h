@@ -62,8 +62,8 @@ struct Components {
  }
  std::array<int,2> focus(int selected)const{const auto& p=pieces.at(selected);return {int((p.x+p.offsetX-p.z-p.offsetZ)*24+(dimension-1)*24+48),int((p.x+p.offsetX+p.z+p.offsetZ)*12+234-p.y*(6*7.9289566e-05*65536))};}
 };
-void componentSelection(Scenery& selection,const Components& c,int id,int style,int cameraX,int cameraY){
- selection.instances.clear();if(id<0||size_t(id)>=c.pieces.size()||!c.pieces[id].active)return;
+void componentSelection(Scenery& selection,const Components& c,int id,int style,int cameraX,int cameraY,bool append=false){
+ if(!append)selection.instances.clear();if(id<0||size_t(id)>=c.pieces.size()||!c.pieces[id].active)return;
  const auto pose=c.pose(id);const auto& sprite=c.artwork.sprites.at(pose.sprite);
  if(pose.x+sprite.width>cameraX&&pose.x<cameraX+640&&pose.y+sprite.height>cameraY&&pose.y<cameraY+480)selection.instances.push_back({c.focus(id)[0]-16,std::max(pose.y,cameraY)-32,style});
 }

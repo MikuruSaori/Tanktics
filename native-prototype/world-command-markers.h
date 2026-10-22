@@ -56,13 +56,14 @@ struct CommandCursorMotion {
 };
 struct CommandMarkers {
  ContactPhysics& physics;CommandMarkerData data;Scenery selection;bool enabled=false,cursorVisible=false;int selected=-1,selectionStyle=0,mode=-1,frame=0,dwell=0,flash=-1,hover=-1,previousHover=-1,ringShade=-16,orbit=0,pulse=0;
- CommandCursorMotion cursorMotion;ContactVector point{},ringOrigin{};std::array<int,41> slots{};std::array<PartMeshImage,41> images;std::array<ContactVector,40> ringPoints{};int ringCount=0;std::array<int,4> cursorCache{-1,-1,-1,-1};int shadeCache=-100;
+ std::vector<std::array<int,2>> selectedMany;std::vector<int> selectionOwners;CommandCursorMotion cursorMotion;ContactVector point{},ringOrigin{};std::array<int,41> slots{};std::array<PartMeshImage,41> images;std::array<ContactVector,40> ringPoints{};int ringCount=0;std::array<int,4> cursorCache{-1,-1,-1,-1};int shadeCache=-100;
  CommandMarkers(ContactPhysics& p,CommandMarkerData source):physics(p),data(std::move(source)),selection(data.selection){slots.fill(-1);}
  void install(Scenery& scene){for(auto& slot:slots){slot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}enabled=true;reset();}
- void reset(){cursorVisible=false;mode=-1;frame=dwell=0;selected=-1;selectionStyle=0;selection.instances.clear();flash=hover=previousHover=-1;ringShade=-16;orbit=pulse=ringCount=0;cursorMotion={};cursorCache={-1,-1,-1,-1};shadeCache=-100;}
+ void reset(){cursorVisible=false;mode=-1;frame=dwell=0;selected=-1;selectionStyle=0;selectedMany.clear();selectionOwners.clear();selection.instances.clear();flash=hover=previousHover=-1;ringShade=-16;orbit=pulse=ringCount=0;cursorMotion={};cursorCache={-1,-1,-1,-1};shadeCache=-100;}
  void setCursor(int selector,ContactVector worldPoint){if(selector<0){cursorVisible=false;return;}if(selector<0x400e||selector>0x4015)throw std::runtime_error("Unsupported command cursor selector");if(mode!=selector){mode=selector;frame=0;dwell=data.sequences.at(mode-0x400e).frames[0][1]&63;}point=worldPoint;cursorVisible=true;}
  void setHover(int ref){hover=ref>=0&&ref<int(physics.c.pieces.size())&&physics.c.pieces[ref].active?ref:-1;}
- void setSelected(int radarRef,int style=0){if(style<0||style>5)throw std::runtime_error("Unsupported selected tank marker style");selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
+ void setSelected(int radarRef,int style=0){if(style<0||style>5)throw std::runtime_error("Unsupported selected tank marker style");selectedMany.clear();selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
+ void setSelectedMany(const std::vector<std::array<int,2>>& values){selectedMany=values;selected=values.empty()?-1:values.back()[0];}
  void click(){flash=0;}
  std::array<int,2> weaponRange(int ref)const{
   if(ref<0||ref>=int(physics.c.pieces.size())||!physics.c.pieces[ref].active)return {0,0};const auto& c=physics.c;const auto& group=c.stacks.at(c.pieces[ref].group);int inner=INT32_MAX,outer=0;
@@ -85,7 +86,7 @@ struct CommandMarkers {
  int cursorModel()const{return cursorVisible?data.sequences.at(mode-0x400e).frames.at(frame)[0]:-1;}
  int cursorColor()const{return flash>=0?data.colors[2+flash]:data.colors[(mode==0x4012||mode==0x4013)?1:0];}
  void update(Scenery& scene,int cameraX=0,int cameraY=0,const CommandCursorMotion* presentation=nullptr){
-  selection.instances.clear();if(!enabled)return;componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);
+  selection.instances.clear();selectionOwners.clear();if(!enabled)return;if(selectedMany.empty()){componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);if(!selection.instances.empty())selectionOwners.push_back(selected);}else for(const auto& value:selectedMany){const auto count=selection.instances.size();componentSelection(selection,physics.c,value[0],value[1],cameraX,cameraY,true);if(selection.instances.size()>count)selectionOwners.push_back(value[0]);}
   if(cursorVisible){const auto& draw=presentation?*presentation:cursorMotion;const int model=cursorModel(),color=cursorColor();const std::array<int,4> key{model,color,draw.yaw,draw.scale};if(key!=cursorCache){cursorCache=key;const int id=model-663;auto& mesh=data.meshes.parts.at(id);const auto original=mesh.faces;for(auto& face:mesh.faces)if(face.color==102)face.color=color;const auto matrix=draw.matrix(data.sine);images[0]=rasterPartMesh(data.meshes,id,0,0,0,{1,1,1},false,256,&matrix);mesh.faces=original;scene.sprites.at(slots[0])=images[0].sprite;}}
   if(ringCount&&shadeCache!=ringShade){shadeCache=ringShade;const auto image=rasterPartMesh(data.meshes,13,0,0,0);for(int i=1;i<=40;i++){images[i]=image;auto& sprite=images[i].sprite;const int shade=std::clamp(24+ringShade,0,31);for(auto& color:sprite.pixels)color=data.shade[shade*256+color];sprite.paletteBlend=&data.blend;scene.sprites.at(slots[i])=sprite;}}
  }

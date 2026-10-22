@@ -10,7 +10,7 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
 }
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool active=false;};
-struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0;int blocked=0;bool escape=false,reverse=false,waiting=false;int escapeYaw=0,replans=0;uint64_t blockedScene=0,searchSerial=0;int stalled=0;bool commanded=false;ContactVector from{},velocity{};std::vector<int> members;};
+struct DriveOrder {std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0,arrivalRadius=0;int blocked=0;bool escape=false,reverse=false,waiting=false;int escapeYaw=0,replans=0;uint64_t blockedScene=0,searchSerial=0;int stalled=0;bool commanded=false;ContactVector from{},velocity{};std::vector<int> members;};
 DriveStats tankComposition(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
   for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
@@ -33,16 +33,24 @@ struct TankDrive {
  const PlanningScene* planning=nullptr;
  // Collection adapters identify one live approach target per tank; physical contacts remain solid.
  std::function<int(int)> contactObstacle,contactBody;
- std::function<void(int,int)> response;std::function<bool(int)> eligible;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
+ std::function<void(int,int)> response;std::function<bool(int)> eligible;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;std::vector<std::array<int,2>> selectionSet;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
  TankDrive(ContactPhysics& p,Crane& k,DriveData d):physics(p),crane(k),c(p.c),data(std::move(d)),orders(c.pieces.size()){}
  int contactGoal(int group)const{const int id=contactObstacle?contactObstacle(group):-1;return id>=0&&id<int(physics.world.obstacles.size())&&id<int(physics.obstacleAlive.size())&&physics.obstacleAlive[id]&&(id>=int(physics.protectedObstacles.size())||!physics.protectedObstacles[id])?id:-1;}
  int contactBodyGoal(int group)const{const int id=contactBody?contactBody(group):-1;return id>=0&&id<int(c.pieces.size())&&physics.collidable(id)?id:-1;}
  bool approachTarget(int group,const ContactObstacle* obstacle)const{const int id=contactGoal(group);return id>=0&&obstacle==&physics.world.obstacles[id];}
  DriveStats stats(int group)const{if(planning&&planning->group==group)return planning->stats;auto s=tankStats(c,data,group,crane.held);s.active=s.active&&(!eligible||eligible(group));return s;}
- void reset(){searches.clear();orders.assign(c.pieces.size(),{});selected=-1;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
- void revalidate(){for(size_t group=0;group<orders.size();group++){const bool ready=stats(int(group)).active;if(!ready||(!orders[group].members.empty()&&orders[group].members!=c.stacks[group])){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!ready&&selected==int(group))selected=-1;}}}
+ void reset(){searches.clear();orders.assign(c.pieces.size(),{});selected=-1;selectionSet.clear();physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
+ void revalidate(){pruneSelection();for(size_t group=0;group<orders.size();group++){const bool ready=stats(int(group)).active;if(!ready||(!orders[group].members.empty()&&orders[group].members!=c.stacks[group])){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!ready&&selected==int(group))selected=-1;}}}
  bool controls()const{return !crane.tutorial||crane.training.control;}
- bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}const bool changed=selected!=g;selected=g;if(changed&&response)response(g,0);status="Tank selected - left-click terrain to move";return true;}
+ bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).active){status="This assembly needs tracks, engine power and radar";return false;}const bool changed=selected!=g;selected=g;selectionSet={{{g,stats(g).radar}}};if(changed&&response)response(g,0);status="Tank selected - left-click terrain to move";return true;}
+ //41a3c0/41a560 keep ordered membership; radar identity prevents stale group reuse.
+ std::vector<int> selectedGroups()const{std::vector<int> out;for(const auto& entry:selectionSet)if(stats(entry[0]).active&&stats(entry[0]).radar==entry[1])out.push_back(entry[0]);if(selectionSet.empty()&&selected>=0&&stats(selected).active)out.push_back(selected);return out;}
+ void pruneSelection(){if(selectionSet.empty())return;selectionSet.erase(std::remove_if(selectionSet.begin(),selectionSet.end(),[&](const auto& e){const auto s=stats(e[0]);return !s.active||s.radar!=e[1];}),selectionSet.end());if(std::none_of(selectionSet.begin(),selectionSet.end(),[&](const auto& e){return e[0]==selected;}))selected=selectionSet.empty()?-1:selectionSet.back()[0];}
+ bool selectClick(int id,bool shift){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;const int group=c.pieces[id].group;const auto s=stats(group);if(!s.active)return false;pruneSelection();const bool member=std::any_of(selectionSet.begin(),selectionSet.end(),[&](const auto& e){return e[0]==group;})||(selectionSet.empty()&&selected==group);if(!shift)selectionSet.clear();else if(selectionSet.empty()&&selected>=0&&stats(selected).active)selectionSet.push_back({selected,stats(selected).radar});if(member){selectionSet.erase(std::remove_if(selectionSet.begin(),selectionSet.end(),[&](const auto& e){return e[0]==group;}),selectionSet.end());selected=selectionSet.empty()?-1:selectionSet.back()[0];if(response)response(group,9);status="Tank deselected";}else{selectionSet.push_back({group,s.radar});selected=group;if(response)response(group,0);status="Tank selected - left-click terrain to move";}return true;}
+ static double selectionRadius(size_t count){return count==1?0:double(362*(count<10?1024:count<26?1536:2048))/65536;}
+ bool commandSelection(const std::function<bool(int,double)>& command){pruneSelection();const auto groups=selectedGroups();const int focus=selected;const double radius=selectionRadius(groups.size());bool applied=false;for(int group:groups){selected=group;applied=command(group,radius)||applied;}selected=focus;return applied;}
+ bool inArrivalArea(int group,double x,double z,double radius)const{if(radius<=0||group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return false;const auto p=physics.position(c.stacks[group].front());return std::hypot(p.x-x,p.z-z)<=radius;}
+ void arrived(int group,double x,double z,double radius){searches.erase(group);auto& o=orders[group];o={};o.x=x;o.z=z;o.arrivalRadius=radius;status="Destination area reached";}
  double maxSpeed(int group,double x,double z)const{
   int material=terrain(group).material(x,z);if(material<0||material>=5)return 0;if(planning&&planning->group==group)return planning->speeds[material];const auto s=stats(group);if(!s.active)return 0;const auto& t=data.tracks.at(c.pieces[s.tracks].variant);
   // 4b23c0 at full throttle; 4b2570/25d0 count weapon and engine load.
@@ -156,12 +164,12 @@ struct TankDrive {
   }
   bool apply(DriveOrder& o)const{if(phase!=Ready)return false;o.route=route;o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=scene.yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=scene.ids;return true;}
  };
- struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;};
+ struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;double radius=0;};
  std::unordered_map<int,PendingSearch> searches;bool deferredRoutes=false;int lastSearch=-1;uint64_t searchSerial=0;
- bool queueSearch(int group,double x,double z,bool recovery=false,int attempts=0){
+ bool queueSearch(int group,double x,double z,bool recovery=false,int attempts=0,double radius=0){
   if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty()||!stats(group).active)return false;
   auto search=std::make_unique<Search>(planningScene(group),x,z);search->advance(*this,1);if(search->phase==Search::Failed)return false;
-  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
+  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0,radius};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
  }
  size_t advancePlanning(size_t units=256,double milliseconds=3){
   if(!enabled||!controls())return 0;const auto begin=SDL_GetPerformanceCounter();const auto ticks=milliseconds>0?Uint64(milliseconds*SDL_GetPerformanceFrequency()/1000):0;size_t used=0;
@@ -169,7 +177,7 @@ struct TankDrive {
    if(o.searchSerial!=job.serial||!stats(group).active||c.stacks[group]!=job.search->scene.ids){if(o.searchSerial==job.serial)o.searchSerial=0;searches.erase(it);continue;}
    job.search->advance(*this,1);if(job.search->pending())continue;
    const auto key=sceneKey(group);if(key!=job.key){const double x=job.search->x,z=job.search->z;job.search=std::make_unique<Search>(planningScene(group),x,z);job.key=key;job.restarts++;continue;}
-   const bool success=job.search->apply(o);o.searchSerial=0;if(job.recovery){o.replans=job.attempts;o.blockedScene=key;if(!success){o.waiting=true;o.route.clear();o.next=0;}status=success?"Route replanned":"Route blocked - waiting for clearance or a new destination";}else{if(success){o.replans=0;if(response)response(group,3);}status=success?"Moving to destination":"Destination blocked or no land route - previous order retained";}searches.erase(it);
+   bool success=job.search->apply(o);if(success)o.arrivalRadius=job.radius;else if(inArrivalArea(group,job.search->x,job.search->z,job.radius)){const double x=job.search->x,z=job.search->z;o={};o.x=x;o.z=z;o.arrivalRadius=job.radius;success=true;}o.searchSerial=0;if(job.recovery){o.replans=job.attempts;o.blockedScene=key;if(!success){o.waiting=true;o.route.clear();o.next=0;}status=success?"Route replanned":"Route blocked - waiting for clearance or a new destination";}else{if(success){o.replans=0;if(response)response(group,3);}status=success?"Moving to destination":"Destination blocked or no land route - previous order retained";}searches.erase(it);
   }return used;
  }
  bool plan(int group,double x,double z){
@@ -215,8 +223,10 @@ struct TankDrive {
   for(size_t id=0;id<c.pieces.size();id++){const auto& p=c.pieces[id];if(!p.active||physics.protectedParts[id]||int(id)==crane.held)continue;add(id);add(physics.collidable(int(id)));add(p.group);const auto v=physics.position(int(id));add(std::llround(v.x*65536));add(std::llround(v.y*65536));add(std::llround(v.z*65536));add(p.yaw+p.turn*256+p.spinYaw);for(int bound:physics.world.parts[id].bounds)add(bound);}
   return key;
  }
- void recover(int group){auto& o=orders[group];o.speed=0;o.commanded=false;if(++o.blocked<10)return;const auto key=sceneKey(group);if(key==o.blockedScene&&o.replans){o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";return;}const double x=o.x,z=o.z;const int attempts=o.replans+1;if(deferredRoutes&&queueSearch(group,x,z,true,attempts))return;if(!deferredRoutes&&plan(group,x,z)){o.replans=attempts;o.blockedScene=key;status="Route replanned";return;}o.replans=attempts;o.blockedScene=key;o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";}
- bool destination(double x,double z){if(!enabled||!controls()||selected<0||!stats(selected).active)return false;if(deferredRoutes)return queueSearch(selected,x,z);if(!plan(selected,x,z)){status="Destination blocked or no land route - previous order retained";return false;}orders[selected].replans=0;if(response)response(selected,3);status="Moving to destination";return true;}
+ void recover(int group){auto& o=orders[group];o.speed=0;o.commanded=false;if(++o.blocked<10)return;if(inArrivalArea(group,o.x,o.z,o.arrivalRadius)){const double x=o.x,z=o.z,r=o.arrivalRadius;arrived(group,x,z,r);return;}const auto key=sceneKey(group);if(key==o.blockedScene&&o.replans){o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";return;}const double x=o.x,z=o.z;const int attempts=o.replans+1;if(deferredRoutes&&queueSearch(group,x,z,true,attempts,o.arrivalRadius))return;if(!deferredRoutes&&plan(group,x,z)){o.replans=attempts;o.blockedScene=key;status="Route replanned";return;}o.replans=attempts;o.blockedScene=key;o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";}
+ bool destination(double x,double z,double radius=0){if(!enabled||!controls()||selected<0||!stats(selected).active||!std::isfinite(x)||!std::isfinite(z))return false;if(deferredRoutes){if(queueSearch(selected,x,z,false,0,radius))return true;}else if(plan(selected,x,z)){orders[selected].arrivalRadius=radius;orders[selected].replans=0;if(response)response(selected,3);status="Moving to destination";return true;}if(inArrivalArea(selected,x,z,radius)){arrived(selected,x,z,radius);return true;}status="Destination blocked or no land route - previous order retained";return false;}
+ bool destinationSelected(double x,double z){return commandSelection([&](int,double radius){return destination(x,z,radius);});}
+
  bool terrain(double px,double py,double& x,double& z)const{
   if(!std::isfinite(px)||!std::isfinite(py))return false;const double scale=6*7.9289566e-05*65536,difference=(px-((c.dimension-1)*24+48))/24;double best=1e20;
   // Intersect the screen ray with the retained terrain, checking reprojection.
@@ -225,6 +235,7 @@ struct TankDrive {
  }
  bool click(double px,double py){if(!enabled||!controls())return false;int id=crane.pick(px,py);if(id>=0){if(stats(c.pieces[id].group).active)return select(id);status="Loose parts are handled with right-click";return false;}double x=0,z=0;return terrain(px,py,x,z)&&destination(x,z);}
  void step(){
+  pruneSelection();
   const auto previously=physics.driven;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});if(!enabled)return;
   for(size_t g=0;g<c.stacks.size();g++){auto s=stats(int(g));auto& o=orders[g];if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(selected==int(g)){selected=-1;status="Tank inactive - reassemble before selecting";}continue;}
    if(!physics.integrates(int(g)))continue;
