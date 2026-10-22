@@ -1427,6 +1427,11 @@ Terrain seam correction in source (2026-10-21), codex/terrain-liquid-coverage. T
 
 Notify the user when every item below is addressed; do not equate retained evidence or a proposed fix with completion. Keep GitHub and this handoff current at useful checkpoints.
 
+Milestone selection clarification (2026-10-21): the user authorizes moving to other integral systems or full-game gaps when this list is exhausted or an individual item is particularly daunting. Choose by shared dependencies and faithful original behavior; retain unresolved items and explain deferrals rather than treating them as completed. This does not authorize invented gameplay, merging unaccepted changes or release promotion.
+
+- Enemy tank salvage after radar loss: user recalls surviving enemy parts should become grabbable. Confirm original ownership/protection and wrapper/component transitions, then adapt shared pickup rules. This is an unresolved behavior report, not proof that radar loss always destroys the logical tank.
+- Catapult animation regression: user suspects the animation is broken in the latest playable build. Reproduce and distinguish firing/sequence timing, mesh binding and playback from projectile operation; earlier acceptance of catapult firing does not close this new report.
+- Boulders placed on other boulders: user reports abnormal stacking/contact behavior in the latest build. Reproduce overlap, resting/support, separation and repeated-contact behavior against original rules; keep this separate from adjacent-rock simultaneous pickup and previously verified boulder damage/destruction.
 - Shared full Stone Age crane/camera controls in Training: implemented, all suites passed, user reports controls work well. Distinct level gameplay loops retained.
 - P/Esc pause with Resume/Main Menu: implemented, tested and user reports works well.
 - Original minimap terrain, view footprint and important icons: pending.
