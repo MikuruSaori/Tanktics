@@ -10,6 +10,16 @@ struct LiquidRegionKnowledge {
  bool known(int group,int owner)const{return group>=0&&group<int(masks.size())&&owner>=0&&owner<4&&(masks[group]&(1u<<owner));}
  bool observe(int group,int owner){if(group<0||group>=int(masks.size())||owner<0||owner>=4||known(group,owner))return false;masks[group]|=uint8_t(1u<<owner);++revision;if(routesChanged)routesChanged();return true;}
 };
+//40beb0/40b6e0/40c0f0: per-active-group disturbance strength and countdown.
+// Render-profile/texture tables and body-entry adapters remain separate.
+struct LiquidDisturbanceClock {
+ int material=7;uint8_t strength=0,remaining=0,period=0;
+ explicit LiquidDisturbanceClock(int type=7){reset(type);}
+ void reset(int type){if(type<0||type>7)throw std::runtime_error("Invalid original disturbance material");material=type;strength=uint8_t(type<6?8:0);remaining=0;period=uint8_t(type==7?0:type==1?20:(type==2||type==4)?80:100);}
+ bool add(int amount){if(material==7||amount<0||amount>255)return false;strength=uint8_t(std::min(8,int(strength)+amount));remaining=period;return true;}
+ bool step(bool paused=false){if(paused||material==7)return false;if(remaining){--remaining;return false;}if(!strength)return false;--strength;remaining=period;return true;}
+ bool observeVisible(LiquidRegionKnowledge& knowledge,int group,int owner,bool visible)const{return material==6&&strength&&visible&&knowledge.observe(group,owner);}
+};
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
 struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;};
 struct ContactWorld {
