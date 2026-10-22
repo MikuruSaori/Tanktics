@@ -1,4 +1,13 @@
 'use strict';
+// Focused preparation gate; no accepted terrain/art caches need rebuilding.
+function receiverAnimationChecks(){
+ const assert=require('assert'),fs=require('fs'),path=require('path'),pack=require('./prepare-level.cjs').prepareReceiverAnimations({write:false,quiet:true});
+ assert.equal(pack.bytes.toString('ascii',0,4),'TNRA');assert.deepEqual(pack.bindings,[{era:1,open:0,close:1,sound:11}]);assert.deepEqual(pack.programs.map(p=>[p.selector,p.flags,p.frames.length]),[[0x1005,20,10],[0x1006,20,10]]);assert.deepEqual(pack.parts.map(p=>p.modelId),Array.from({length:10},(_,i)=>256+i));
+ for(let i=0;i<10;i++){assert.deepEqual(pack.programs[0].frames[i],{model:256+i,dwell:1,mesh:i});assert.deepEqual(pack.programs[1].frames[i],{model:265-i,dwell:1,mesh:9-i});}
+ assert.equal(pack.bytes.readUInt32LE(20),pack.meshes.length);assert(pack.bytes.subarray(-pack.meshes.length).equals(pack.meshes));assert.equal(pack.meshes.toString('ascii',0,4),'TNPM');assert.equal(pack.bytes.length,24+16+2*(12+10*12)+pack.meshes.length);
+ const file=path.join(__dirname,'world-assets/stoneage1-receiver-models.bin');if(fs.existsSync(file))assert(pack.bytes.equals(fs.readFileSync(file)),'Prepared receiver companion preserves all original frame geometry');console.log('Original receiver era, opening/closing programs, ten mesh identities, dwell and companion checks passed');
+}
+if(process.argv.includes('--receivers')){receiverAnimationChecks();process.exit(0);}
 const assert=require('assert');
 const {prepare}=require('./prepare-world.cjs');
 const fs=require('fs'),path=require('path');
