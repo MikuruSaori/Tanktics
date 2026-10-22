@@ -189,6 +189,7 @@
 !/native-prototype/world-sound-events.h
 !/native-prototype/world-sound-tests.h
 !/native-prototype/world-source-combat.h
+!/native-prototype/world-source-highlights.h
 !/native-prototype/world-source-mission.h
 !/native-prototype/world-sprite-effects.h
 !/native-prototype/world-switches.h

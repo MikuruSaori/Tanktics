@@ -25,6 +25,12 @@ try {
    Copy-Item -LiteralPath ('world-assets/'+$missionTextSetup.Source+'-mission-text.bin') -Destination ('bin/world-assets/'+$missionTextSetup.Target+'-mission-text.bin') -Force
   }
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-highlights.bin')){
+  node .\prepare-highlights.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared mission arrow preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  Copy-Item -LiteralPath 'world-assets/training1-highlights.bin' -Destination 'bin/world-assets/training1-highlights.bin' -Force
+ }
  if(!(Test-Path -LiteralPath 'assets/newhead-glyphs.bin') -or !(Test-Path -LiteralPath 'assets/newhead-pixels.idx')){
   node .\prepare-assets.cjs
   if($LASTEXITCODE -ne 0){throw 'Original menu font preparation failed'}
