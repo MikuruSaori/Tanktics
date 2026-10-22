@@ -12,10 +12,13 @@ CarrierInputTables loadCarrierInput(){std::ifstream file(std::string(SDL_GetBase
 // 4254c0: normal, C hold-speed and V acceleration modes.
 struct CarrierInputFilter {
  int speed=0,previousX=0,previousY=0,heading=4096;
+ //42d490 polls left before right and up before down;4254c0 forces acceleration.
+ static int directionBits(bool left,bool right,bool up,bool down){return (left?1:right?2:0)|(up?4:down?8:0);}
+ static int directionAngle(int bits){switch(bits){case 0:return 4096;case 1:return 2048;case 2:return 0;case 4:return 3072;case 5:return 2560;case 6:return 3584;case 8:return 1024;case 9:return 1536;case 10:return 512;default:return -1;}}
  static bool integer(float value,int& out){if(!std::isfinite(value)||value>=2147483648.0f||value< -2147483648.0f)return false;out=int(std::trunc(value));return true;}
- bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical,int mode=0){
-  if(!tables.ready||mode<0||mode>2)return false;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
-  const int magnitude=int(std::sqrt(double(xx+yy)))*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,0x140000);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=heading;
+ bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical,int mode=0,int direction=0){
+  if(!tables.ready||mode<0||mode>2||directionAngle(direction)<0)return false;if(direction)mode=2;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
+  const int magnitude=int(std::sqrt(double(xx+yy)))*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,0x140000);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=direction?directionAngle(direction):heading;
   if(!x&&!y&&mode!=1){if(angle==4096)angle=(1536-bodyYaw)&4095;}
   else{
    const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX)return false;
