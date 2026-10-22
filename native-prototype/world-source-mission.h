@@ -19,7 +19,7 @@ struct SourceProtectionOwners {
 struct SourceMissionSystems : MissionPresentation {
  LevelSimulation& simulation;SourceMissionActors actors;MissionVM vm;Forcefields fields;SourceProtectionOwners fieldOwners;
  std::vector<uint8_t> protectedRefs;std::vector<int> records,pulses;
- explicit SourceMissionSystems(LevelSimulation& sim):simulation(sim),actors(sim,decodeMissionData(missionDataBytes(sim.level.def.name),sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),protectedRefs(actors.data.named.size(),0){
+ explicit SourceMissionSystems(LevelSimulation& sim):simulation(sim),actors(sim,loadMissionData(sim.level.def.name,sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),protectedRefs(actors.data.named.size(),0){
   if(sim.missionStep||sim.missionVisuals)throw std::runtime_error("Source mission phase already bound");
   std::fill(vm.enabled.begin(),vm.enabled.end(),false);
   for(size_t index=0;index<actors.data.program.records.size();index++){
