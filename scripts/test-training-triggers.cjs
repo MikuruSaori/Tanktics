@@ -48,7 +48,7 @@ check(()=>assert.equal(p.records[351].yes[0].args[0].value,66,'Retain the source
 console.log(`${checks} Training trigger checks passed; 356 records, 8 condition handlers and 30 action handlers verified.`);
 
 // Source campaign programs use the same structural decoder as Training.
-const {decodeLevel,parseMission}=require('../native-prototype/original-level.cjs');
+const {decodeLevel,parseMission,parseTankTemplates}=require('../native-prototype/original-level.cjs');
 const stoneSource=decodeLevel(data,'L:0'),stoneMission=stoneSource.mission,trainingMission=decodeLevel(data,'L:24').mission;
 check(()=>assert.equal(stoneMission.named.length,35));check(()=>assert.equal(stoneMission.triggers.count,161));check(()=>assert.equal(stoneMission.triggers.offset,38918));check(()=>assert.deepEqual(trainingMission.named,p.named));check(()=>assert.equal(trainingMission.triggers.count,p.records.length));
 const protectedRefs=stoneMission.triggers.records.filter(r=>!r.conditions.length).flatMap(r=>r.yes.filter(a=>a.opcode===51).map(a=>a.args[0].value));
@@ -57,6 +57,14 @@ const archive=require('../extract_tankdata_fallback.cjs'),entry=archive.parse(da
 check(()=>assert.throws(()=>parseMission(levelBytes.subarray(0,stoneMission.tableEnd-1),stoneMission.offset)));
 const brokenExtent=Buffer.from(levelBytes);brokenExtent.writeUInt32LE(0,stoneMission.triggers.offset+4);check(()=>assert.throws(()=>parseMission(brokenExtent,stoneMission.offset)));
 check(()=>assert.throws(()=>parseMission(levelBytes,-1)));console.log('12 shared campaign mission-structure and original protection-binding checks passed');
+check(()=>assert.deepEqual([stoneMission.catalog.offset,stoneMission.catalog.end,stoneMission.catalog.templates.length],[38804,38918,11]));check(()=>assert.deepEqual([trainingMission.catalog.offset,trainingMission.catalog.end,trainingMission.catalog.templates.length],[9728,9747,2]));check(()=>assert.equal(stoneMission.catalog.templates.reduce((n,t)=>n+t.parts.length,0),51));check(()=>assert.deepEqual(stoneMission.catalog.templates[0].parts.map(p=>p.kind),[0,1,2,3]));check(()=>assert(stoneMission.catalog.templates.every((t,i)=>t.index===i&&t.parts.length<=10)));
+for(let end=stoneMission.tableEnd;end<stoneMission.catalog.end;end++)check(()=>assert.throws(()=>parseTankTemplates(levelBytes.subarray(0,end),stoneMission.tableEnd)));
+check(()=>assert.deepEqual(parseTankTemplates(Buffer.from([1,2,7,0,255,2]),0).templates[0].parts,[{kind:0,subtype:7},{kind:2,subtype:255}]));check(()=>assert.equal(parseTankTemplates(Buffer.from([0]),0).end,1));check(()=>assert.equal(parseTankTemplates(Buffer.from([1,0]),0).templates[0].parts.length,0));check(()=>assert.equal(parseTankTemplates(Buffer.concat([Buffer.from([64]),Buffer.alloc(64)]),0).templates.length,64));
+for(const bytes of [Buffer.from([65]),Buffer.from([1]),Buffer.from([1,11]),Buffer.from([1,1,0]),Buffer.from([1,1,0,4])])check(()=>assert.throws(()=>parseTankTemplates(bytes,0)));
+check(()=>{const bad=Buffer.from(levelBytes);bad[stoneMission.tableEnd]=65;assert.throws(()=>parseMission(bad,stoneMission.offset));});check(()=>{const bad=Buffer.from(levelBytes);bad[stoneMission.tableEnd+3]=4;assert.throws(()=>parseMission(bad,stoneMission.offset));});check(()=>assert.throws(()=>parseMission(Buffer.concat([levelBytes.subarray(0,stoneMission.catalog.end),Buffer.from([0]),levelBytes.subarray(stoneMission.catalog.end)]),stoneMission.offset)));
+const templateInventory=require('./inspect-scene-models.cjs').inspect(data),archiveEntries=archive.parse(data).entries;let templateCount=0,templateParts=0;for(const scene of templateInventory.levels){const e=archiveEntries.find(e=>e.selector===scene.selector),bytes=data.subarray(e.offset,e.offset+e.size),mission=parseMission(bytes,scene.objectGroups.end);check(()=>assert.equal(mission.catalog.end,mission.triggers.offset,'Native catalog ends exactly at trigger program '+scene.selector));templateCount+=mission.catalog.templates.length;templateParts+=mission.catalog.templates.reduce((n,t)=>n+t.parts.length,0);}check(()=>assert.deepEqual([templateInventory.levels.length,templateCount,templateParts],[40,484,2530]));
+console.log('Native tank-template stream order, identities, bounds, truncation and exact trigger positions verified across40 maps/484 templates/2530 components');
+
 
 // 4bb040/4bafd0 and callback4bb0a0 require rank strictly above the threshold.
 const ranked=new TriggerReplay(stoneMission.triggers.records);ranked.enabled.fill(false);for(const i of [94,95,96,97,101,102,103,104])ranked.enabled[i]=true;

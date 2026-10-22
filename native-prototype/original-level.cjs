@@ -7,14 +7,16 @@ const {parseWater}=require('./world-water.cjs');
 const definitions={ 'L:0':{index:0,campaign:0,mission:0,name:'stoneage1',text:'33:0'},'L:24':{index:24,campaign:4,mission:0,name:'training1',text:'33:24'} };
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
+//431780 ->4b7c00/4b7c40: count byte, then member-count byte and
+// little-endian words whose high byte is component kind and low byte subtype.
+function parseTankTemplates(b,start){assert(Buffer.isBuffer(b)&&Number.isInteger(start)&&start>=0&&start<b.length,'Invalid tank template catalog offset');let p=start;const count=b[p++];assert(count<=64,'Tank template catalog exceeds native64 slots');const templates=[];for(let index=0;index<count;index++){assert(p<b.length,'Truncated tank template count');const offset=p,members=b[p++];assert(members<=10,'Tank template exceeds native ten-component buffer');assert(members*2<=b.length-p,'Truncated tank template members');const parts=[];for(let member=0;member<members;member++){const word=b.readUInt16LE(p);p+=2;const kind=word>>>8,subtype=word&255;assert(kind<=3,'Unsupported tank template component kind');parts.push({kind,subtype});}templates.push({index,offset,parts});}return {offset:start,end:p,templates};}
 // Parse source mission data without interpreting unknown predicates or equating
 // saved runtime object references with the port's semantic entity indices.
 function parseMission(b,start){
  assert(Buffer.isBuffer(b)&&Number.isInteger(start)&&start>=0&&start+4<=b.length,'Invalid mission section');const count=b.readUInt32LE(start);assert(count<=1024&&count*44<=b.length-start-4,'Truncated named-object table');
  const named=Array.from({length:count},(_,reference)=>{const p=start+4+reference*44,bytes=b.subarray(p,p+40),end=bytes.indexOf(0),text=bytes.subarray(0,end<0?40:end);assert([...text].every(c=>c>=32&&c<=126),'Invalid named-object text');return {reference,name:text.toString('ascii'),entity:b.readUInt32LE(p+40)};});
- const tableEnd=start+4+count*44,candidates=[];const {parseTriggers}=require('../scripts/inspect-starting-camera.cjs');
- for(let p=tableEnd;p+8<=b.length;p++){const n=b.readUInt32LE(p);if(n<1||n>1024||b.readUInt32LE(p+4)!==b.length-p)continue;try{candidates.push(parseTriggers(b,p));}catch{/* A matching extent alone is insufficient; every record must validate. */}}
- assert.equal(candidates.length,1,'Mission must contain one structurally valid terminal trigger block');return {offset:start,named,tableEnd,triggers:candidates[0]};
+ const tableEnd=start+4+count*44,catalog=parseTankTemplates(b,tableEnd);const {parseTriggers}=require('../scripts/inspect-starting-camera.cjs');
+ const triggers=parseTriggers(b,catalog.end);return {offset:start,named,tableEnd,catalog,triggers};
 }
 // Reproduce the recovered successful startup allocation prefix (42fe00).
 // Stop before an unsupported constructor; never shift later identities by guess.
@@ -80,4 +82,4 @@ function decodeLevel(data,level,inventory=inspect(data)){
  const source={def,terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
  mission.bindings=missionBindings(source);return source;
 }
-module.exports={definition,decodeLevel,parseMission,missionBindings};
+module.exports={definition,decodeLevel,parseMission,parseTankTemplates,missionBindings};
