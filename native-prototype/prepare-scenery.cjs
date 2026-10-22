@@ -6,7 +6,7 @@ const {parseSpriteTable,spriteAliases,spriteTexture,extractSprite}=require('../s
 const {prepare,offset}=require('./prepare-world.cjs');
 const {centerHeight,placement,encodeScenery}=require('./world-scenery.cjs');
 function prepareScenery({write=true,quiet=false,level='L:24',world=null}={}){
- assert(['L:0','L:24'].includes(level),'Unsupported scenery level');
+ const def=require('./original-level.cjs').definition(level);
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),manifest=archive.parse(data),scene=inspect(data).levels.find(l=>l.selector===level);world=world||prepare({write:false,quiet:true,level});
  assert.equal(world.report.level,level,'Scenery/terrain level mismatch');
  const aliases=spriteAliases(exe),e=manifest.entries.find(e=>e.selector==='21:0'),table=parseSpriteTable(data.subarray(e.offset,e.offset+e.size)),ids=[...new Set(scene.scenery.map(o=>aliases[o.modelId]))].sort((a,b)=>a-b);
@@ -16,7 +16,7 @@ function prepareScenery({write=true,quiet=false,level='L:24',world=null}={}){
  // Renderer list insertion is at the head: reverse serialized creation order.
  instances.reverse();instances.sort((a,b)=>a.depth-b.depth);
  const bytes=encodeScenery(sprites,instances),report={level,instances:instances.length,sprites:sprites.length,assetSha256:g.sha(bytes),lookup,limitations:['Original grid scenery only; dynamic entities and other mesh objects are separate.','Portable float32/nearest-even anchoring and fractional view-Z sort; exact original x87 precision, integer depth quantization and equal-key quicksort ordering remain unverified.','Terrain is precomposed before water and queue-3 scenery, following the recovered frame order; no invented terrain Z buffer.']};
- if(write){const dir=path.join(__dirname,'world-assets'),name=level==='L:24'?'training1':'stoneage1';fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'-scenery.bin'),bytes);fs.writeFileSync(path.join(dir,level==='L:24'?'scenery-manifest.json':name+'-scenery-manifest.json'),JSON.stringify({...report,placements:instances,sprites:sprites.map(({pixels,...s})=>s)},null,2)+'\n');}
+ if(write){const dir=path.join(__dirname,'world-assets'),name=def.name;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'-scenery.bin'),bytes);fs.writeFileSync(path.join(dir,level==='L:24'?'scenery-manifest.json':name+'-scenery-manifest.json'),JSON.stringify({...report,placements:instances,sprites:sprites.map(({pixels,...s})=>s)},null,2)+'\n');}
  if(!quiet)console.log(JSON.stringify(report));return {sprites,instances,bytes,report};
 }
 if(require.main===module)prepareScenery();
