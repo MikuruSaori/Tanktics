@@ -702,8 +702,15 @@ struct LevelSimulation : CarrierControls {
   if(context.id>=0&&context.id<int(level.components.stacks.size())){const int id=combat->targetMember(context.id);return context.id!=drive.selected&&combat->targetable(id);}
   return context.id>=count&&resourceObstacle(context.id-count);
  }
+ //43ffc0/440190: ordinary clicks attack owned hostile type2 tanks;
+ // owner255 salvage and friendly selection use separate paths.
+ bool hostileTankContext()const{
+  if(context.kind!=1||context.id<0||context.id>=int(level.components.stacks.size()))return false;
+  for(int id:level.components.stacks[context.id]){const auto& part=level.components.pieces[id];if(part.active&&part.kind==3)return part.variant!=255&&part.variant!=playerCarrier.owner;}
+  return false;
+ }
  bool applyContext(){
-  if(attackPending||(contextReceiver()>=0&&canAttackContext())){attackPending=false;if(!canAttackContext())return false;const int count=int(level.components.pieces.size());const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return combat->command(drive.selected,target);}
+  if(attackPending||((contextReceiver()>=0||hostileTankContext())&&canAttackContext())){attackPending=false;if(!canAttackContext())return false;const int count=int(level.components.pieces.size());const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return combat->command(drive.selected,target);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
   if(context.kind==0)return drive.commandSelection([&](int,double radius){return destination(context.point.x,context.point.z,radius);});
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())){const auto& members=level.components.stacks[context.id];return !members.empty()&&drive.selectClick(members.back(),shiftPending);}
@@ -719,7 +726,7 @@ struct LevelSimulation : CarrierControls {
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
   if(contextFactory()>=0)selector=-1;
   if(canCollect(drive.selected,contextCrate()))selector=0x4015;
-  if(contextReceiver()>=0&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=0x4012;
+  if((contextReceiver()>=0||hostileTankContext())&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=0x4012;
   return selector;
  }
  void follow(Camera& camera){if(!paused)CarrierControls::follow(level.world,camera,carrier,bird,physics,&cameraShake);}
@@ -1279,8 +1286,16 @@ void levelSourceCombatTests(){
  check(c.pieces[emitter].variant==8&&c.pieces[target].variant==2&&combat.targetMember(other)==target,"Original source tank target resolves its weakest weapon first");
  check(!combat.command(group,emitter)&&!combat.command(-1,target),"Self and missing shooter commands cannot mutate source attack state");
  check(combat.command(other,emitter),"Original artillery accepts a target for range gating");for(int tick=0;tick<10;tick++)combat.step();check(combat.fired==0,"Artillery cannot fire inside its recovered six-unit minimum range");combat.cancel(other);
- sim.physicalInput();check(sim.drive.select(emitter),"Live player tank can be selected for physical attack context");sim.context={1,other,p.position(target)};sim.attackPending=true;
- check(sim.canAttackContext()&&sim.applyContext()&&combat.attacks[emitter].target==target,"Ctrl body command acquires a real source target without changing selection");
+ sim.physicalInput();check(sim.drive.select(emitter),"Live player tank can be selected for physical attack context");sim.context={1,other,p.position(target)};sim.attackPending=false;
+ const int targetRadar=tankComposition(c,sim.drive.data,other).radar;check(targetRadar>=0,"Context fixture has an original ownership radar");const int originalTargetOwner=c.pieces[targetRadar].variant;c.pieces[targetRadar].variant=1;sim.refresh();
+ check(sim.hostileTankContext()&&sim.contextCursorSelector()==0x4013&&sim.canAttackContext()&&sim.applyContext()&&combat.attacks[emitter].target==target&&sim.drive.selected==group,"Ordinary enemy click uses native attack cursor and acquires a real target without Ctrl or selection change");
+ combat.cancel(group);
+ c.pieces[targetRadar].active=false;check(!sim.hostileTankContext(),"Radar-loss tank salvage is not an ordinary hostile target");c.pieces[targetRadar].active=true;
+ c.pieces[targetRadar].variant=0;sim.refresh();check(!sim.hostileTankContext()&&sim.contextCursorSelector()==0x400f,"Friendly tank retains normal selection cursor");
+ check(sim.applyContext()&&sim.drive.selected==other&&combat.attacks[emitter].target<0,"Ordinary friendly click selects without attacking");
+ check(sim.drive.select(emitter),"Restore selected shooter for force attack");sim.attackPending=true;check(sim.applyContext()&&combat.attacks[emitter].target==target,"Ctrl still permits a deliberate friendly force attack");combat.cancel(group);
+ c.pieces[targetRadar].variant=1;sim.refresh();check(sim.drive.select(emitter)&&sim.hostileTankContext()&&!sim.attackPending&&sim.applyContext()&&combat.attacks[emitter].target==target,"Restored hostile ownership accepts another ordinary attack order");
+ c.pieces[targetRadar].variant=originalTargetOwner;sim.refresh();
  std::vector<std::array<int,2>> sounds;p.sound=[&](const WorldSoundEvent& event){sounds.push_back({event.bank,event.sample});};
  bool rendered=false;for(int tick=0;tick<100&&!combat.hits;tick++){sim.step();if(!combat.instances(level.scene).empty())rendered=true;}
  check(combat.fired>0&&rendered,"Source weapon emits original projectile mesh through the shared scene");
