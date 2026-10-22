@@ -55,7 +55,7 @@ function animationProfiles(bytes){
  return lines.map(line=>{const values=line.slice(line.indexOf(',')+1).split(',').map(Number);assert(values.length===8&&values.every(Number.isFinite),'Invalid water animation profile');assert(values[4]>0&&values[4]<=20&&values[5]>0&&values[5]<=20,'Invalid water wave period');return values;});
 }
 function encodeWater(w,t,texture,profiles,{type=1}={}){
- assert.equal(texture.length,16384,'Unsupported water texture');assert([1,4].includes(type)&&w.regions.every(r=>r.type===type),'Unsupported water material');
+ assert.equal(texture.length,16384,'Unsupported water texture');assert([1,3,4,5].includes(type)&&w.regions.every(r=>r.type===type),'Unsupported water material');
  const polygons=buildPolygons(w,t),header=Buffer.alloc(32);header.write('TNWW');[1,polygons.length,w.regions.length,texture.length,t.outer,profiles.length,type===1?0:type].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));
  const focus=Buffer.alloc(w.regions.length*8);w.regions.forEach((r,i)=>{const x=(r.bounds[0]+r.bounds[1])/2,y=(r.bounds[2]+r.bounds[3])/2;focus.writeUInt32LE(Math.round((x-y)*24+(t.inner-1)*24+48),i*8);focus.writeUInt32LE(Math.round((x+y+1)*12+(31-r.height)*6+48),i*8+4);});
  const records=Buffer.alloc(polygons.length*16);polygons.forEach((p,i)=>[p.x,p.y,p.height,p.shape|(p.pins<<8)].forEach((v,j)=>records.writeUInt32LE(v,i*16+j*4)));
@@ -65,7 +65,7 @@ function encodeWater(w,t,texture,profiles,{type=1}={}){
 function vertices(p,dimension,profiles,tick,type=1){
  // The separate 14-step rotation counter is absent from this ordinary UV path.
  const band=[2,3,4,5,6,7,10,11,12,13,14,15][tick%12],u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
- const interval=type===4?81:21,a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/interval)):11],nx=a[4],ny=a[5];
+ const interval=type===4?81:type===1?21:101,a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/interval)):11],nx=a[4],ny=a[5];
  const sine=degrees=>Math.sin((Math.trunc(degrees*4096/360)&4095)*2*Math.PI/4096);
  const wave=(x,y)=>(Math.trunc(sine(a[0]+a[2]*tick+(nx-1-x%nx)*Math.trunc(360/ny))*a[6])+Math.trunc(sine(a[1]+a[3]*tick+(ny-1-y%ny)*Math.trunc(360/nx))*a[7]))>>1;
  const cx=(p.x-p.y)*24+(dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;

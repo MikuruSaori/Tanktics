@@ -12,7 +12,7 @@ Water decodeWater(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
  if(b.size()<32||std::memcmp(b.data(),"TNWW",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid water header");
  const uint32_t count=le32(b.data()+8),regions=le32(b.data()+12),tex=le32(b.data()+16),dim=le32(b.data()+20),profiles=le32(b.data()+24);
  if(count>65535||regions>255||!regions||dim<2||dim>128||profiles!=12||tex!=16384||b.size()!=32+size_t(regions)*8+size_t(count)*16+size_t(profiles)*32+tex)throw std::runtime_error("Invalid water dimensions or length");
- Water w;w.dimension=int(dim);w.type=int(le32(b.data()+28));if(w.type==0)w.type=1;if(w.type!=1&&w.type!=4)throw std::runtime_error("Unsupported water material");size_t p=32;
+ Water w;w.dimension=int(dim);w.type=int(le32(b.data()+28));if(w.type==0)w.type=1;if(w.type!=1&&w.type!=3&&w.type!=4&&w.type!=5)throw std::runtime_error("Unsupported water material");size_t p=32;
  for(uint32_t i=0;i<regions;i++,p+=8){const uint32_t x=le32(b.data()+p),y=le32(b.data()+p+4);if(x>=uint32_t(worldWidth)||y>=uint32_t(worldHeight))throw std::runtime_error("Invalid water focus");w.focus.push_back({int(x),int(y)});}
  for(uint32_t i=0;i<count;i++,p+=16){const uint32_t x=le32(b.data()+p),y=le32(b.data()+p+4),height=le32(b.data()+p+8),flags=le32(b.data()+p+12);if(x>=dim-1||y>=dim-1||height>31||(flags&255)<1||(flags&255)>5||(flags&~0xf0ffu))throw std::runtime_error("Invalid water polygon");w.polygons.push_back({int(x),int(y),int(height),int(flags&255),int(flags>>8)});}
  for(uint32_t i=0;i<profiles;i++){std::array<float,8> a{};for(int j=0;j<8;j++,p+=4){uint32_t bits=le32(b.data()+p);std::memcpy(&a[j],&bits,4);if(!std::isfinite(a[j])||std::abs(a[j])>10000)throw std::runtime_error("Invalid water animation value");}if(a[4]<1||a[4]>20||a[5]<1||a[5]>20)throw std::runtime_error("Invalid water animation period");w.profiles.push_back(a);}
@@ -21,8 +21,8 @@ Water decodeWater(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
 struct WaterVertex {double x,y,u,v;};
 double waterSine(double degrees){const int angle=int(degrees*4096/360);return std::sin((angle&4095)*(6.2831853071795864769/4096));}
 int waterWave(const Water& w,int x,int y,int tick){
- // 0x40beb0 / 0x40b6e0: counter20 for type1, counter80 for green type4.
- const int interval=w.type==4?81:21,profile=tick?std::max(0,7-(tick-1)/interval):11;const auto& a=w.profiles[profile];
+ // 0x40beb0 / 0x40b6e0: counter20 for type1, counter80 for type4, counter100 for types3/5.
+ const int interval=w.type==4?81:w.type==1?21:101,profile=tick?std::max(0,7-(tick-1)/interval):11;const auto& a=w.profiles[profile];
  if(a[6]==0&&a[7]==0)return 0;
  const int nx=int(a[4]),ny=int(a[5]);
  const double sx=waterSine(a[0]+a[2]*tick+(nx-1-x%nx)*(360/ny));

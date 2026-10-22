@@ -16,6 +16,15 @@ try {
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }
+ # Refresh liquid coverage independently of unchanged terrain, meshes and contacts.
+ $liquidCache='bin/world-assets/stoneage1-content-water-layers.bin'
+ $liquidCurrent=$false
+ if(Test-Path -LiteralPath $liquidCache){$liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4}
+ if(!$liquidCurrent){
+  node .\prepare-level.cjs L:0 --liquids
+  if($LASTEXITCODE -ne 0){throw 'Original liquid preparation failed'}
+  foreach($suffix in @('-water-layers.bin','-level.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
+ }
  if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}

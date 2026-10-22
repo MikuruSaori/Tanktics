@@ -12,7 +12,7 @@ assert.deepEqual([stone.t.outer,stone.t.inner],[127,127]);
 assert.deepEqual([stone.report.width,stone.report.height],[6192,3330]);
 assert.deepEqual([stone.report.camera.startX,stone.report.camera.startY],[2844,1425]);
 assert.equal(stone.report.cells,126*126);
-assert.equal(stone.report.imageSha256,'03763301067270b210976bf0ab852dfb977d3ed9d9f1777ff5fc9ba9237f1800');
+assert.equal(stone.report.imageSha256,'3568b190f079181d2d03e81ab7b2aad013a64fd3b16d08e6f38673cebf57cc07');
 assert.equal(stone.waterAsset,null);
 assert.equal(pack.scenery.instances.length,491);
 assert.equal(new Set(pack.scenery.instances.map(o=>o.index)).size,491);
@@ -28,10 +28,10 @@ assert.deepEqual(pack.source.entities.find(e=>e.role===4).position,[106*65536,65
 const factory=pack.source.entities.find(e=>e.role===5);assert.equal(factory.owner,0);assert.equal(factory.productionCount,59);assert.equal(factory.position[0],110*65536);assert.equal(factory.position[2],112*65536);
 assert.equal(pack.source.entities.filter(e=>e.role===6).length,4);
 assert.deepEqual(pack.source.players,[{owner:0,era:0,control:0,color:0,team:0},{owner:1,era:1,control:2,color:1,team:1}]);
-assert.equal(pack.report.water.supported,11);assert.equal(pack.report.water.omitted.length,5);
-assert.deepEqual([...new Set(pack.report.water.omitted.map(r=>r.type))],[3,5]);
-assert.deepEqual(pack.report.water.layers,[{type:1,resource:'10:1',regions:7,polygons:718},{type:4,resource:'10:4',regions:4,polygons:97}]);
-assert.equal(require('../decode_graphics.cjs').sha(pack.layers[1].bytes.subarray(-16384)),'3073e4262009e2af608657e66c5e98d65579f92edaee956dfa486dab0cb0f4c2');
+assert.equal(pack.report.water.supported,16);assert.equal(pack.report.water.omitted.length,0);
+assert.deepEqual([...new Set(pack.report.water.omitted.map(r=>r.type))],[]);
+assert.deepEqual(pack.report.water.layers,[{type:1,resource:'10:1',regions:7,polygons:718},{type:3,resource:'10:3',regions:3,polygons:625},{type:4,resource:'10:4',regions:4,polygons:97},{type:5,resource:'10:5',regions:2,polygons:784}]);
+assert.equal(require('../decode_graphics.cjs').sha(pack.layers.find(l=>l.type===4).bytes.subarray(-16384)),'3073e4262009e2af608657e66c5e98d65579f92edaee956dfa486dab0cb0f4c2');
 const enemyRadars=pack.entities.filter(e=>e.role===3&&e.kind===3&&e.owner===1);
 assert.equal(enemyRadars.length,8);assert(enemyRadars.every(e=>e.modelId===199&&e.mesh>=0&&pack.entities[e.parent].owner===1));
 const crates=pack.entities.filter(e=>e.role===10),sheep=pack.entities.filter(e=>e.role===9&&e.subtype===4),rocks=pack.entities.filter(e=>e.role===9&&e.subtype===0),switches=pack.entities.filter(e=>e.role===11);
@@ -56,7 +56,7 @@ const original=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'))
 assert.equal(decodeLevel(original,'L:24').entities.length,17);
 assert(preparePartMeshes({write:false,quiet:true}).bytes.equals(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-part-meshes.bin'))),'Accepted Training mesh cache must remain byte-identical');
 const {vertices,renderWater}=require('./world-water.cjs');
-const green=pack.layers[1],waveOffset=32+green.focus.length*8+green.polygons.length*16,texture=green.bytes.subarray(-16384),profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>green.bytes.readFloatLE(waveOffset+i*32+j*4)));
+const green=pack.layers.find(l=>l.type===4),waveOffset=32+green.focus.length*8+green.polygons.length*16,texture=green.bytes.subarray(-16384),profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>green.bytes.readFloatLE(waveOffset+i*32+j*4)));
 for(let tick=0;tick<168;tick++)for(let x=0;x<2;x++)for(let y=0;y<2;y++){
  const vs=vertices({x,y,height:4,shape:5,pins:0},127,profiles,tick,4),us=vs.map(v=>v.u),ys=vs.map(v=>v.v);
  for(let v=Math.min(...ys);v<=Math.max(...ys);v++)for(let u=Math.min(...us);u<=Math.max(...us);u++)assert.notEqual(texture[(v&63)*256+(u&255)],0,'Green water sampled an unused atlas texel');
