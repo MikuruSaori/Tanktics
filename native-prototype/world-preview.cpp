@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include <queue>
+#include <unordered_map>
 #include "world-audio.h"
 #include "world-sound-events.h"
 #include "training-scene.h"

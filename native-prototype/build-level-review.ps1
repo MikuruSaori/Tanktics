@@ -19,7 +19,18 @@ try {
  # Refresh liquid coverage independently of unchanged terrain, meshes and contacts.
  $liquidCache='bin/world-assets/stoneage1-content-water-layers.bin'
  $liquidCurrent=$false
- if(Test-Path -LiteralPath $liquidCache){$liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4}
+ if(Test-Path -LiteralPath $liquidCache){
+  $liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4
+  $liquidOffset=12;$acidBlendCurrent=$false
+  if($liquidCurrent){for($liquidIndex=0;$liquidIndex -lt 4;$liquidIndex++){
+   if($liquidOffset+40 -gt $liquidHeader.Length){$liquidCurrent=$false;break}
+   $liquidType=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset);$liquidLength=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+4)
+   if($liquidLength -gt $liquidHeader.Length-$liquidOffset-8){$liquidCurrent=$false;break}
+   if($liquidType -eq 3){$acidBlendCurrent=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 2}
+   $liquidOffset+=8+$liquidLength
+  }}
+  $liquidCurrent=$liquidCurrent -and $acidBlendCurrent -and $liquidOffset -eq $liquidHeader.Length
+ }
  if(!$liquidCurrent){
   node .\prepare-level.cjs L:0 --liquids
   if($LASTEXITCODE -ne 0){throw 'Original liquid preparation failed'}

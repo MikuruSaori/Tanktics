@@ -1,5 +1,13 @@
 # Training water rendering
 
+## Acid composition recovery (2026-10-22)
+
+The shared renderer now supports the original acid material3 as well as opaque water.40bb50 initializes water and calls40be50, which sets the special-render default only for type3.40bb00 applies that default through40a4d0: acid uses flags200a (textured blend), while the other currently represented materials use42 (opaque texture).43d520 selects blend slot1, backed by original archive17:0; inner loop4620e7-4620f3 indexes source texture in the high byte and existing framebuffer ground in the low byte. This explains why rendering grayscale atlas10:3 directly produced the wrong appearance. Source0 also passes through the table; it is not transparent.
+
+TNWW version2 appends the complete65536-byte blend table to acid data, while type1/4/5 and the accepted Training cache retain version1. Preparation reads original resources without recoloring them. The existing build refreshes stale acid data independently of terrain, meshes and contacts. The reference indexed renderer and native framebuffer renderer implement the same source-first composition. Native source tests exercise the three actual atlas shades, original known blend probes, uncovered ground/pitch padding, opaque material preservation and malformed cache rejection. Actual-pool reference renders show a brown/gold interior and green rim. This is static-source reconstruction with automated checks and a visual inspection of reconstructed output; no new original-runtime comparison is claimed.
+
+The native framebuffer reconstructs palette indices from RGB, as existing scenery blending does. Duplicate RGB palette entries can therefore alias; exact indexed-framebuffer equivalence and original scanline rounding remain unverified. Acid damage particles/possible white part feedback and the separately reported water-edge texture seam are still unresolved. Earlier notes below describe the original Training-only milestone and its historical limits. Retained evidence: excluded world-research/liquid-presentation-rules.json.
+
 Accepted milestone: `v0.3.3` on `main`, application source `8e049f2`, developed from `v0.3.2`. This restores the first Training map's water using original scenario records, texture and animation configuration. The user accepted the corrected water preview. Static objects, gameplay and the briefing tour are outside this change.
 
 ## Recovered path
