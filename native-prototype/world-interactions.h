@@ -28,16 +28,9 @@ struct Interactions {
  void reset(){for(auto& s:switches){s.remaining=0;s.on=false;s.consumed=false;}gates={};}
  void install(Scenery& front,Scenery& back,Scenery& blink){frontOffset=int(front.sprites.size());front.sprites.insert(front.sprites.end(),artwork.sprites.begin(),artwork.sprites.end());backGreen=int(back.sprites.size());back.sprites.push_back(artwork.sprites[0]);blink.sprites.push_back(artwork.sprites[0]);}
  bool occupied(const Components& c,int index)const{
-  // Inspection boundary requested by the user: the plate center must be
-  // underneath the tracks. Original script condition2 uses coarse buckets.
-  const auto& sw=switches.at(index);
-  for(const auto& group:c.stacks){if(group.empty())continue;const auto& base=c.pieces.at(group.front());
-   if(!base.active||base.airborne||base.kind!=0)continue;bool engine=false,radar=false,grounded=true;
-   for(int id:group){const auto& p=c.pieces.at(id);grounded=grounded&&p.active&&!p.airborne;engine=engine||p.kind==1;radar=radar||p.kind==3;}if(!grounded||!engine||!radar)continue;
-   const auto& b=bounds.at(group.front());const double angle=(base.yaw+base.turn*256+base.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);
-   const double dx=sw.x-base.x-base.offsetX,dz=sw.z-base.z-base.offsetZ,lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;
-   if(lx>=b[0]/65536.0&&lx<=b[1]/65536.0&&lz>=b[2]/65536.0&&lz<=b[3]/65536.0)return true;
-  }return false;
+  // Original Training condition2 queries the tank spatial bucket, not plate
+  // center coverage. Restored at the user's request after strict-contact misses.
+  const auto& sw=switches.at(index);return occupiedBucket(c,sw.x/2,sw.z/2);
  }
  bool occupiedBucket(const Components& c,int bucketX,int bucketZ)const{
   for(const auto& group:c.stacks){if(group.size()<2||!std::any_of(group.begin(),group.end(),[&](int id){return c.pieces[id].kind==3;}))continue;

@@ -157,29 +157,22 @@ void switchReachTests(TrainingSession& s){
  auto& c=s.components;auto& interactions=s.interactions;const auto sw=interactions.switches.at(0);
  auto position=[&](double x,double z,int turn=0){for(int id:c.stacks[0]){auto& p=c.pieces[id];p.x=int(std::floor(x));p.z=int(std::floor(z));p.offsetX=x-p.x;p.offsetZ=z-p.z;p.turn=turn;}};
  check(s.assemble(),"Switch reach complete-tank fixture");
- const auto bounds=interactions.bounds.at(0);const double minX=bounds[0]/65536.0,maxX=bounds[1]/65536.0,minZ=bounds[2]/65536.0,maxZ=bounds[3]/65536.0;
- for(int turn=0;turn<16;turn++){
-  const auto& base=c.pieces[0];const double angle=(base.yaw+turn*256+base.spinYaw)*3.14159265358979323846/2048,cs=std::cos(angle),sn=std::sin(angle);
-  for(int edge=0;edge<4;edge++)for(bool inside:{true,false}){
-   double lx=(minX+maxX)/2,lz=(minZ+maxZ)/2;const double delta=inside?.002:-.002;
-   if(edge==0)lx=minX+delta;if(edge==1)lx=maxX-delta;if(edge==2)lz=minZ+delta;if(edge==3)lz=maxZ-delta;
-   position(sw.x-lx*cs-lz*sn,sw.z+lx*sn-lz*cs,turn);
-   check(interactions.occupied(c,0)==inside,"All headings require switch center inside actual track footprint");
-  }
+ for(int plate=0;plate<int(interactions.switches.size());plate++)for(int turn=0;turn<16;turn++){
+  const auto target=interactions.switches[plate];position(target.x,target.z,turn);
+  check(interactions.occupied(c,plate),"Each original Training plate accepts a centered assembled tank in every heading");
+  position(target.x+6,target.z+6,turn);
+  check(!interactions.occupied(c,plate),"Original bucket occupancy still rejects a distant assembled tank");
  }
- position(sw.x,sw.z);check(interactions.occupied(c,0),"Complete grounded tank centered on switch activates");
- for(int id:{0,1,2}){c.pieces[id].airborne=true;check(!interactions.occupied(c,0),"Any airborne member prevents switch occupancy");c.pieces[id].airborne=false;}
- c.pieces[1].active=false;check(!interactions.occupied(c,0),"Inactive engine prevents switch occupancy");c.pieces[1].active=true;
  s.reset();position(sw.x,sw.z);check(!interactions.occupied(c,0),"Bare treads centered on switch remain inactive");
  check(s.assemble(),"Switch reach first-lesson fixture");s.step();check(s.vm.flags[1]&&!s.protectedObjects[10],"First-lesson construction releases switch");
  check(c.move(0,3-c.pieces[0].x,50-c.pieces[0].z),"First-lesson tank moves close to first switch");
  check(interactions.occupiedBucket(c,sw.x/2,sw.z/2),"Nearby tank overlaps original coarse switch bucket");
- check(!interactions.occupied(c,0)&&!s.vm.occupied(0,sw.x/2,sw.z/2),"Coarse bucket overlap alone cannot press or script-activate switch");
+ check(interactions.occupied(c,0)&&s.vm.occupied(0,sw.x/2,sw.z/2),"Original coarse bucket overlap activates both physical and scripted switch observations");
  check(s.vm.occupied(0,1,25),"Non-switch approach bucket preserves original coarse occupancy");
  check(!s.vm.occupied(1,sw.x/2,sw.z/2),"Other player cannot satisfy Training occupancy");
- s.step();check(!interactions.switches[0].on&&!s.vm.flags[2],"Tank at3,50 cannot advance first-switch lesson");
+ s.step();check(interactions.switches[0].on&&s.vm.flags[2],"Tank at3,50 advances the first-switch lesson using its original bucket");
  check(c.move(0,0,-1),"First-lesson tank moves onto plate");s.step();check(interactions.switches[0].on&&s.vm.flags[2],"Tank at3,49 presses switch and advances lesson");
- s.reset();std::cout<<checks<<" native close-switch reach checks passed\n";
+ s.reset();std::cout<<checks<<" original Training bucket-switch reach checks passed\n";
 }
 
 void trainingViewportInputTests(SDL_Window* window,SDL_Renderer* renderer,TankDrive& drive,Scenery& scene){
