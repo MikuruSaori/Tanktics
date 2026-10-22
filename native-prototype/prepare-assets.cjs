@@ -8,6 +8,12 @@ fs.mkdirSync(out,{recursive:true});
 const records=[];
 function write(name,b){const p=path.join(out,name);if(fs.existsSync(p)&&!fs.readFileSync(p).equals(b))throw Error('refusing to change '+name);fs.writeFileSync(p,b);records.push({name,bytes:b.length,sha256:g.sha(b)});}
 write('palette.rgb',r.palette.rgb);
+//412740/415430 select NEWHEAD2 for the centered help strip.
+const fontResource=selector=>{const e=m.entries.find(e=>e.selector===selector);if(!e)throw Error('Missing menu font '+selector);return data.subarray(e.offset,e.offset+e.size);};
+const fontMetadata=fontResource('14:2'),fontPixels=fontResource('15:2');
+if(fontMetadata.length!==2048||fontPixels.length!==97604)throw Error('Unsupported original NEWHEAD font');
+for(let i=0;i<256;i++){const w=fontMetadata.readUInt16LE(i*8),h=fontMetadata.readUInt16LE(i*8+2),at=fontMetadata.readUInt32LE(i*8+4);if(w<1||w>64||h<1||h>64||at+w*h>fontPixels.length)throw Error('Invalid NEWHEAD glyph');}
+write('newhead-glyphs.bin',fontMetadata);write('newhead-pixels.idx',fontPixels);
 write('base.idx',g.decodePanel(data,m,0).indices);
 for(const w of r.widgets)for(const f of w.frames)if(f.indices)write(`widget_${w.id}_${f.body_index}.idx`,f.indices);
 const cursor=m.entries.find(e=>e.selector==='35:1');

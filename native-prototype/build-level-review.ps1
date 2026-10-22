@@ -9,6 +9,10 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'assets/newhead-glyphs.bin') -or !(Test-Path -LiteralPath 'assets/newhead-pixels.idx')){
+  node .\prepare-assets.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original menu font preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-actor-ledger.bin')){
   node -e "require('./prepare-level-activation.cjs').prepareActorLedger()"
   if($LASTEXITCODE -ne 0){throw 'Original actor startup preparation failed'}
