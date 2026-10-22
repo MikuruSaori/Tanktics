@@ -58,6 +58,9 @@ void componentRenderMotionTests(BirdMagnet& bird){
 // control permissions and scripted targets; neither level owns this behavior.
 struct CarrierControls {
  CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0;
+ std::function<bool(ContactVector&)> factoryReturnTarget;std::function<void(ContactVector)> factoryReturnDeparture;
+ static bool factoryReturnKey(SDL_Keycode key){return key==SDLK_HOME||key==SDLK_KP_7;}
+ bool returnFactory(Crane& crane){ContactVector point;if(!factoryReturnTarget||!factoryReturnTarget(point))return false;return crane.returnToFactory(point.x,point.z,factoryReturnDeparture);}
  bool relative(int16_t x,int16_t y){if(!carrierInputTables.ready)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  static void spawn(Crane& crane,const BirdMagnet& bird,double x,double z){crane.x=x;crane.z=z;double bodyMin=1e20;for(const auto& v:bird.meshes.parts[2].vertices)bodyMin=std::min(bodyMin,v.y);crane.y=504480/65536.0+bodyMin-crane.art.maxY/65536.0;crane.visible=true;}
  void enable(Crane& crane){if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");relativeActive=true;crane.motion.commanded=true;crane.magnetControl=true;}
