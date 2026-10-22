@@ -1,5 +1,21 @@
 #pragma once
+void missionHighlightAdapterTests(const World& world){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ MissionHighlights h(loadHighlights(world),512);std::array<bool,512> requests{};std::array<int,512> sequences{};std::array<uint32_t,512> revisions{};sequences.fill(7);
+ h.requested=[&](int ref){return requests.at(ref);};h.sequence=[&](int ref){return sequences.at(ref);};h.revision=[&](int ref){return revisions.at(ref);};h.enabled=true;requests[511]=true;revisions[511]=1;h.step();
+ check(h.active.size()==512&&h.active[511]&&h.frames[511]==0,"Shared markers support the native actor capacity beyond Training1's19 names");
+ auto target=[](int ref,MissionHighlightTarget& out){if(ref!=511)return false;out={{100,120,0},130,60,80};return true;};h.update(0,0,target);
+ check(h.artwork.instances.size()==1&&h.artwork.instances[0].x==114&&h.artwork.instances[0].y==88,"A source target resolver uses the original arrow anchor");
+ h.step();check(h.frames[511]==1,"Shared actor request uses the original one-update clock");++revisions[511];h.step();check(h.frames[511]==0,"Repeated actor request restarts its original arrow sequence");
+ h.update(0,121,target);check(h.artwork.instances.size()==1&&h.artwork.instances[0].y==89,"Shared resolver clips target bounds before arrow placement");h.update(0,200,target);check(h.artwork.instances.empty(),"Fully clipped target leaves no arrow");
+ h.update(0,0,[](int,MissionHighlightTarget&){return false;});check(h.artwork.instances.empty(),"Retired or unbound target cannot leave a floating arrow");requests[511]=false;h.step();h.update(0,0,target);check(!h.active[511]&&h.artwork.instances.empty(),"Clearing the request removes the arrow");
+ requests[511]=true;sequences[511]=8;bool refused=false;try{h.step();}catch(const std::runtime_error&){refused=true;}check(refused,"Unrecovered arrow sequences refuse invented frame behavior");
+ h.enabled=false;h.step();check(!h.active[511]&&h.frames.size()==512&&h.artwork.instances.empty(),"Disabled presentation resets state without discarding actor capacity");
+ refused=false;try{MissionHighlights invalid({},1025);}catch(const std::runtime_error&){refused=true;}check(refused,"Invalid marker capacity is refused");MissionHighlights unbound(loadHighlights(world),1);unbound.enabled=true;refused=false;try{unbound.step();}catch(const std::runtime_error&){refused=true;}check(refused,"Missing request adapters cannot silently hide scripted arrows");
+ std::cout<<checks<<" shared mission highlight request and target adapter checks passed\n";
+}
 void highlightTests(TutorialHighlights& h,const World& world,Scenery& switches,Scenery& blink){
+ missionHighlightAdapterTests(world);
  int checks=0;auto check=[&](bool value,const char* why){checks++;if(!value)throw std::runtime_error(why);};auto& t=h.training;auto& c=h.components;Scenery scene=c.artwork;
  t.reset();h.enabled=true;h.reset();h.step();h.update(switches,0,0);check(h.artwork.instances.empty(),"Tutorial starts without a marker request");
  auto on=[&](int ref){t.vm.effect(63,{ref,7},0);h.step();};auto off=[&](int ref){t.vm.effect(64,{ref},0);h.step();};
