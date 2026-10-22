@@ -51,6 +51,7 @@ const activeWater=require('./world-water.cjs').initialWaterRegions(source.water)
 const rawWater=Array.from({length:127*127},()=>[0,7]);for(const r of activeWater)for(const cell of [...r.cells,...r.outline])rawWater[cell.x*127+cell.y]=[r.height*0x3144,r.type];
 eq(source.water.regions.length,16);eq([...new Set(source.water.regions.map(r=>r.type))].sort(),[1,3,4,5]);
 let p=48;for(let q=0;q<127*127;q++,p+=32){eq(bytes.readInt32LE(p),world.t.heights[q]);eq(bytes.readInt32LE(p+4),world.codes[q]);for(let s=0;s<4;s++)eq(bytes.readInt32LE(p+8+s*4),world.materials.material(Math.floor(q/127),q%127,s)>>2);eq([bytes.readInt32LE(p+24),bytes.readInt32LE(p+28)],rawWater[q]);}
+eq(bytes.readUInt32LE(4),7);const regionStart=bytes.length-127*127-4;eq(bytes.readUInt32LE(regionStart),source.water.groups);const expectedRegions=new Uint8Array(127*127).fill(255);for(const r of activeWater)for(const cell of [...r.cells,...r.outline])expectedRegions[cell.x*127+cell.y]=r.group;eq(Buffer.from(result.liquidRegions),Buffer.from(expectedRegions));eq(bytes.subarray(regionStart+4),Buffer.from(expectedRegions));eq(new Set(expectedRegions).size,11);for(let q=0;q<127*127;q++)eq(expectedRegions[q]===255,rawWater[q][1]===7);
 const training=prepareContact({write:false,quiet:true});
 // Accepted Training cache must remain byte-for-byte identical, including props.
 eq(training.bytes,read('native-prototype/bin/world-assets/training1-contact.bin'));

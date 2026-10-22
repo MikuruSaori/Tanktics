@@ -29,14 +29,15 @@ function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={})
  });
  const dim=world.t.outer;assert.equal(dim,world.t.inner);const water=Array.from({length:dim*dim},()=>[0,7]);
  // 445c00/4462b0 initialize contact from each group's active head only.
- for(const r of initialWaterRegions(source.water))for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];}
+ const liquidRegions=new Uint8Array(dim*dim).fill(255);
+ for(const r of initialWaterRegions(source.water))for(const p of [...r.cells,...r.outline]){assert(p.x>=0&&p.y>=0&&p.x<dim&&p.y<dim);water[p.x*dim+p.y]=[r.height*0x3144,r.type];liquidRegions[p.x*dim+p.y]=r.group;}
  const words=[],put=n=>{assert(Number.isInteger(n)&&n>=-2147483648&&n<=4294967295);words.push(n|0);};
- // TNCT v6 preserves v5 layout with initial active-state water coverage.
+ // TNCT v7 retains initial liquid-group identity after the v6 payload.
  // Complete initial contact coverage alone does not authorize full simulation.
  // sceneryCount is sourced from the retained grid group below, not an artwork count.
  const ground=(x,z)=>{assert(x%65536===0&&z%65536===0);const q=x/65536*dim+z/65536;return sampleTerrain(world.t.heights[q],world.codes[q],0,0,lookup);};
  const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery,ground),missing=scene.missing;
- for(const n of [6,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
+ for(const n of [7,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let s=0;s<4;s++)put(world.materials.material(Math.floor(q/dim),q%dim,s)>>2);put(water[q][0]);put(water[q][1]);}
  for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));
  for(const p of parts){put(p.flags);put(p.mass);p.bounds.forEach(put);}
@@ -46,11 +47,12 @@ function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={})
  for(const p of parts)for(const key of ['entity','parent','owner','state','offset','model'])put(p[key]);
  for(const binding of scene.bindings)binding.forEach(put);
  for(const p of parts)put(p.runtimeFlags);
- const bytes=Buffer.alloc(4+words.length*4);bytes.write('TNCT');words.forEach((v,i)=>bytes.writeInt32LE(v,4+i*4));
+ const payload=Buffer.alloc(4+words.length*4);payload.write('TNCT');words.forEach((v,i)=>payload.writeInt32LE(v,4+i*4));
+ const groupCount=Buffer.alloc(4);groupCount.writeUInt32LE(source.water.groups);const bytes=Buffer.concat([payload,groupCount,liquidRegions]);
  const report={level,dimension:dim,parts,obstacles:scene.obstacles,obstacleBindings:scene.bindings,unresolved:scene.unresolved,classification:scene.classified,waterRegions:source.water.regions.map(r=>({type:r.type,height:r.height,offset:r.offset})),missingObstacleRecords:missing,unverifiedActivationRecords:0,simulationReady:false,limitations:['Scenery uses the existing Training radius/canopy approximation on original Stone Age records.','Tilted constructor boxes use conservative vertical envelopes. Switches retain original sensor flags. Resources, crates and powerups are anchored initial contact snapshots; motion, pickup and collection remain disabled.','All557 source records are classified;562 contacts include compound shapes. Gate controllers/leaves remain initially closed, posts are non-solid. Factory/receiver boxes use recovered constructor rules; compound receiver mass currently uses the base mesh mass as an anchored adapter. Full scene dynamics and interactions are not implemented.','Zero unverified activation records means loader lifecycle/ownership initialization is established; it does not enable the simulation clock or prove all original command/physics flags.','Source flags/state are retained separately from runtime constructor/attachment state; constructor era-mismatch state bit16 remains explicitly unknown.','Water types are source data, not recovered movement/damage rules.']};
  if(write){const dir=path.join(__dirname,'world-assets');fs.writeFileSync(path.join(dir,source.def.name+'-contact.bin'),bytes);fs.writeFileSync(path.join(dir,source.def.name+'-contact-manifest.json'),JSON.stringify(report,null,2)+'\n');}
  if(!quiet)console.log(JSON.stringify({level,dimension:dim,parts:parts.length,sceneContacts:scene.obstacles.length,missingObstacleRecords:missing,unverifiedActivationRecords:0,bytes:bytes.length}));
- return {bytes,report,source,world,water,scene};
+ return {bytes,report,source,world,water,liquidRegions,scene};
 }
 if(require.main===module)prepareLevelContact({level:process.argv[2]||'L:0'});
 module.exports={prepareLevelContact};
