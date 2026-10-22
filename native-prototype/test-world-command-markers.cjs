@@ -4,6 +4,7 @@ const {prepareCommandMarkers,commandSequences,encodeCommandMeshes,commandPalette
 const {offset}=require('./prepare-world.cjs'),archive=require('../extract_tankdata_fallback.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
 let checks=0;const check=f=>{f();checks++;},actual=prepareCommandMarkers({write:false,quiet:true}),data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entries=archive.parse(data).entries;
 const resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(e);return data.subarray(e.offset,e.offset+e.size);},models=inspect(data).banks.find(b=>b.selector==='12:0').models;
+check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b457)),136));check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b547)),113));check(()=>assert.equal(exe.readFloatLE(offset(exe,0x61f4cc)),22.5));check(()=>assert.equal(exe.readUInt32LE(offset(exe,0x47ae81)),0x47b250));
 check(()=>assert.equal(actual.bytes.toString('ascii',0,4),'TNCM'));check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>actual.bytes.readUInt32LE(p)),[1,actual.meshes.length,8,4096,8192,65536,14]));
 check(()=>assert.equal(actual.meshes.toString('ascii',0,4),'TNPM'));check(()=>assert.deepEqual([4,8,12,16].map(p=>actual.meshes.readUInt32LE(p)),[1,14,0,512]));
 check(()=>assert(actual.meshes.subarray(20,1044).equals(resource('1:0').subarray(0x5000,0x5400))));
@@ -25,8 +26,9 @@ if(!process.argv.includes('--assets-only')){
  const output=path.join(__dirname,'world-research'),app=path.join(__dirname,'bin/tanktics-world.exe');fs.mkdirSync(output,{recursive:true});
  // Independent affine raster of flat source polygons, using local coordinates
  // before adding the shared world anchor, as in the accepted mesh renderer.
- function flatMesh(model,color){
-  const v=model.vertices.map(([x,y,z])=>({x:(x-z)*24/256,y:(x+z)*12/256-y/256*(6*7.9289566e-05*65536),z:(x+z)*156/256+y/256*128}));
+ function flatMesh(model,color,tick){
+  const yaw=(tick*136)&4095,phase=tick?((tick-1)*256-2048*Math.max(0,Math.ceil(((tick-1)*256-2048)/2048))):0,scale=tick?32768+Math.abs(actual.sine.readInt32LE(phase*4)>>1):65536,sine=actual.sine.readInt32LE(yaw*4),cosine=actual.sine.readInt32LE(((yaw+1024)&4095)*4),coefficient=n=>(n>>8)*(scale>>8),cc=coefficient(cosine),ss=coefficient(sine),ns=coefficient(-sine),yy=coefficient(65536);
+  const v=model.vertices.map(([ix,iy,iz])=>{const x=(cc*ix+ss*iz)/65536,y=yy*iy/65536,z=(ns*ix+cc*iz)/65536;return {x:(x-z)*24/256,y:(x+z)*12/256-y/256*(6*7.9289566e-05*65536),z:(x+z)*156/256+y/256*128};});
   const left=Math.floor(Math.min(...v.map(p=>p.x))),top=Math.floor(Math.min(...v.map(p=>p.y))),width=Math.ceil(Math.max(...v.map(p=>p.x)))-left+1,height=Math.ceil(Math.max(...v.map(p=>p.y)))-top+1,pixels=Buffer.alloc(width*height),coverage=Buffer.alloc(width*height),depth=new Float64Array(width*height).fill(-Infinity),edge=(a,b,x,y)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);
   const triangle=(a,b,c,value)=>{let area=edge(a,b,c.x,c.y);if(!area)return;if(area<0){[b,c]=[c,b];area=-area;}for(let y=Math.max(top,Math.floor(Math.min(a.y,b.y,c.y)));y<=Math.min(top+height-1,Math.ceil(Math.max(a.y,b.y,c.y)));y++)for(let x=Math.max(left,Math.floor(Math.min(a.x,b.x,c.x)));x<=Math.min(left+width-1,Math.ceil(Math.max(a.x,b.x,c.x)));x++){const aa=edge(b,c,x+.5,y+.5),bb=edge(c,a,x+.5,y+.5),cc=edge(a,b,x+.5,y+.5);if(aa<0||bb<0||cc<0)continue;const q=(y-top)*width+x-left,z=(aa*a.z+bb*b.z+cc*c.z)/area;if(z<depth[q])continue;depth[q]=z;pixels[q]=value;coverage[q]=1;}};
   for(const f of model.faces){const q=f.indices.map(i=>v[i]),value=f.color===102?color:f.color;triangle(q[0],q[1],q[2],value);if(q.length===4)triangle(q[0],q[2],q[3],value);}return {left,top,width,height,pixels,coverage};
@@ -38,7 +40,7 @@ if(!process.argv.includes('--assets-only')){
   const bmp=fs.readFileSync(file),start=bmp.readUInt32LE(10),w=bmp.readInt32LE(18),h=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(w*bpp/32)*4;check(()=>assert(w===640&&Math.abs(h)===480&&[24,32].includes(bpp)));
   const pixel=(x,y)=>{const q=start+(h>0?479-y:y)*stride+x*(bpp/8);return [bmp[q+2],bmp[q+1],bmp[q]];},rgb=index=>Array.from(actual.palette.subarray(index*3,index*3+3)),selection=actual.selectionSprites[0],sx=metadata.selection[0]-metadata.camera[0],sy=metadata.selection[1]-metadata.camera[1];
   for(let y=0;y<32;y++)for(let x=0;x<32;x++){const value=selection.pixels[y*32+x],px=sx+x,py=sy+y;if(!value||px<0||px>=640||py<0||py>=480)continue;assert.deepEqual(pixel(px,py),rgb(value),`Selected marker ${mode}/${tick}: ${px},${py}`);selectedPixels++;}
-  const im=flatMesh(models[metadata.model-559],metadata.color),[x,y,z]=metadata.point,anchorX=Math.round((x-z)*24+62*24+48),anchorY=Math.round((x+z)*12+234-y*(6*7.9289566e-05*65536));
+  const im=flatMesh(models[metadata.model-559],metadata.color,tick),[x,y,z]=metadata.point,anchorX=Math.round((x-z)*24+62*24+48),anchorY=Math.round((x+z)*12+234-y*(6*7.9289566e-05*65536));
   // Range triangles have their own terrain-dependent depth, verified by native
   // policy checks; avoid treating their blended overlap as cursor corruption.
   if(mode!==3)for(let row=0;row<im.height;row++)for(let col=0;col<im.width;col++){const q=row*im.width+col,px=anchorX+im.left+col-metadata.camera[0],py=anchorY+im.top+row-metadata.camera[1];if(!im.coverage[q]||px<0||px>=640||py<0||py>=480)continue;const ox=px-sx,oy=py-sy;if(ox>=0&&ox<32&&oy>=0&&oy<32&&selection.pixels[oy*32+ox])continue;assert.deepEqual(pixel(px,py),rgb(im.pixels[q]),`3D cursor ${mode}/${tick}: ${px},${py}`);cursorPixels++;}

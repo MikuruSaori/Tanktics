@@ -466,7 +466,7 @@ struct LevelSimulation : CarrierControls {
  void updateContext(){
   if(!physicalControls)return;context=bodyTarget();
   cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;
-  int selector=context.kind==0&&drive.selected>=0?0x4011:0x400e;
+  int selector=context.kind==0?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
   if(attackHeld&&canAttackContext())selector=0x4012;
   contextMarkers->setCursor(selector,cursorPoint);
@@ -520,6 +520,7 @@ void levelPhysicalInputTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool value,const char* why){checks++;if(!value)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
  {
   LevelSimulation sim(level);const auto original=ContactVector{sim.carrier.x,sim.carrier.y,sim.carrier.z};sim.physicalInput();LevelCarrierInput input;
+  check(sim.context.kind!=0||!sim.contextMarkers->cursorVisible,"Original empty-terrain context stays hidden without a selected tank");
   check(sim.physicalControls&&sim.relativeActive&&sim.carrier.magnetControl&&!sim.carrier.magnetArmed&&sim.carrier.x==original.x&&sim.carrier.z==original.z,"Physical input retains original carrier spawn and inactive magnet");
   SDL_Event motion{};motion.type=SDL_EVENT_MOUSE_MOTION;motion.motion.xrel=3.25f;motion.motion.yrel=4.25f;input.motion(motion);input.motion(motion);motion.motion.xrel=1.75f;motion.motion.yrel=0;input.motion(motion);
   check(input.x==8.25&&input.y==8.5&&!sim.relativePending,"SDL relative events accumulate before the source poll");input.sample(sim);
