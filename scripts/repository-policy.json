@@ -210,6 +210,8 @@
     "native-prototype/world-effect-emission.h",
     "native-prototype/world-component-effects.h",
     "native-prototype/world-boulder-effects.h",
-    "native-prototype/world-tank-targeting.h"
+    "native-prototype/world-tank-targeting.h",
+    "native-prototype/world-carrier-controls.h",
+    "native-prototype/world-training-carrier.h"
   ]
 }

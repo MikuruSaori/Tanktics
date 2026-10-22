@@ -45,4 +45,7 @@ function prepareCarrierInput({write=true,quiet=false}={}){
  assert(entry&&entry.size>=0x5400);const payload=data.subarray(entry.offset,entry.offset+0x5400),header=Buffer.alloc(16);header.write('TNCI');header.writeUInt32LE(1,4);header.writeUInt32LE(payload.length,8);
  const bytes=Buffer.concat([header,payload]);if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-carrier-input.bin'),bytes);if(!quiet)console.log(JSON.stringify({carrierInputBytes:bytes.length,resource:'1:0'}));return bytes;
 }
-if(require.main===module){prepareCrane();prepareCarrierInput();}module.exports={prepareCrane,prepareCarrierInput};
+function prepareCarrierSpawn({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));assert.equal(sha(data),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');const source=require('./original-level.cjs').decodeLevel(data,'L:24');const rigs=source.entities.filter(e=>e.role===4&&e.owner===0);assert.equal(rigs.length,1);const rig=rigs[0];const bytes=Buffer.alloc(24);bytes.write('TNCS');bytes.writeUInt32LE(1,4);[rig.owner,...rig.position].forEach((n,i)=>bytes.writeInt32LE(n,8+i*4));if(write)fs.writeFileSync(path.join(__dirname,'world-assets/training1-carrier-spawn.bin'),bytes);if(!quiet)console.log(JSON.stringify({level:'L:24',reader:'0x436c10',owner:rig.owner,sourcePosition:rig.position,bytes:bytes.length}));return bytes;
+}
+if(require.main===module){prepareCrane();prepareCarrierInput();prepareCarrierSpawn();}module.exports={prepareCrane,prepareCarrierInput,prepareCarrierSpawn};

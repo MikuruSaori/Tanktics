@@ -43,8 +43,10 @@ struct TreeCombat {
   if(!drive.enabled||!drive.controls()||drive.selected<0){status="Select a powered tank first";return false;}
   const int picked=pick(px,py);if(picked<0){status="Ctrl-click a visible tree";return false;}
   const int gun=flameWeapon(drive.selected);if(gun<0){status="Selected tank needs an active flamethrower";return false;}
-  target=picked;weapon=gun;cooldown=FirstShotTicks;drive.orders[drive.selected]={};status="Flamethrower target acquired";return true;
+  return commandTree(picked);
  }
+ bool commandTree(int picked){if(!drive.enabled||!drive.controls()||drive.selected<0||picked<0||picked>=int(trees.size())||trees[picked].destroyed)return false;const int gun=flameWeapon(drive.selected);if(gun<0)return false;target=picked;weapon=gun;cooldown=FirstShotTicks;drive.orders[drive.selected]={};status="Flamethrower target acquired";return true;}
+
  void destroy(int index){auto& tree=trees.at(index);if(tree.destroyed)return;tree.destroyed=true;tree.burning=false;physics.obstacleAlive[tree.obstacle]=0;components.staticVisible[tree.staticSlot]=0;if(target==index){target=weapon=-1;status="Tree destroyed; route is clear";}}
  void impact(int index){auto& tree=trees.at(index);if(tree.destroyed)return;hits++;
   if(!tree.burning){tree.burning=true;tree.burns=tree.health/BurnDamage+1;tree.timer=BurnInterval;status="Tree burning";}

@@ -191,10 +191,9 @@ ContactWorld levelDriveContacts(const LoadedLevel& level){
 // Only the resource family/subtypes already adapted to native bodies are used.
 int recyclingValue(const TankPiece& part,int factoryEra){if(factoryEra<0||factoryEra>4)return -1;if(part.entityType==0)return part.era<0||part.era>5?-1:1+int(part.era!=factoryEra);if(part.entityType==9)return part.variant==0?2:part.variant==4?6:-1;return -1;}
 struct FactoryRuntime : FactoryProduction {enum Phase{Live,RemovalPending,Retired};Phase phase=Live;bool effectsEmitted=false;FactoryHealth health;std::array<int,3> healthSources{{-1,-1,-1}};int source=-1,owner=-1,era=-1,obstacle=-1,intakeSource=-1,baseSource=-1,baseYaw=0,outputObstacle=-1,accepted=0;uint64_t dispensed=0;ContactObstacle intake,base;std::string status;bool registered()const{return phase!=Retired;}};
-struct LevelSimulation {
+struct LevelSimulation : CarrierControls {
  LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
- CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0;
  std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false,attackHeld=false,attackPending=false;
  std::vector<uint8_t> ordered,supported;std::vector<IgnitionStatus> ignition;std::vector<int> sceneBodies;bool paused=false;
  HealthData healthData=loadHealth();
@@ -238,11 +237,7 @@ struct LevelSimulation {
   effects=std::make_unique<SceneEffects>(l.components,l.meshes,l.scene,l.effectArtwork,l.groundArtwork,l.effectModelArtwork);
   factoryEffects=std::make_unique<FactoryEffects>(*effects,cameraShake,carrierInputTables.sine);factoryEffects->random=[this](){return physics.random();};factoryEffects->ground=[this](int variant,const std::array<int32_t,3>& origin,int radius,uint16_t life){return groundEffect(variant,origin,radius,life);};factoryEffects->sound=[this](const std::array<int32_t,3>& p,int sample){worldSound(physics.sound,4,sample,p[0]/65536.0,p[1]/65536.0,p[2]/65536.0);};
   componentEffects=std::make_unique<ComponentEffects>(*factoryEffects);boulderEffects=std::make_unique<BoulderEffects>(*factoryEffects,cameraShake);combat->flameEffects=[this](int id){emitWeapon19Effects(id);};
-  l.syncComponents();bird.install(l.scene);carrier.x=playerCarrier.sourcePosition[0]/65536.0;carrier.z=playerCarrier.sourcePosition[2]/65536.0;
-  // 477000 ignores the saved rotation/Y: body starts at fixed 504480; the
-  // carrier meets the nominal body model's lower visual bound.
-  double bodyMin=1e20;for(const auto& v:bird.meshes.parts[2].vertices)bodyMin=std::min(bodyMin,v.y);
-  carrier.y=504480/65536.0+bodyMin-carrier.art.maxY/65536.0;carrier.visible=true;refresh();
+  l.syncComponents();bird.install(l.scene);CarrierControls::spawn(carrier,bird,playerCarrier.sourcePosition[0]/65536.0,playerCarrier.sourcePosition[2]/65536.0);refresh();
  }
  ~LevelSimulation(){level.components.allowStack={};level.components.groupChanged={};}
  // Wrapper lifetime is distinct from any one member and from radar ownership.
@@ -447,14 +442,14 @@ struct LevelSimulation {
  size_t advanceRoutes(size_t units=256,double milliseconds=3){if(paused)return 0;refresh();return drive.advancePlanning(units,milliseconds);}
  int groundEffect(int variant,const std::array<int32_t,3>& origin,int radius,uint16_t life){if(!carrierInputTables.ready)return -1;return effects->spawnGround(variant,origin,radius,life,carrierInputTables.sine,[this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});}
  bool carrierCommand(int owner,int32_t horizontal,int32_t vertical){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.motion.queueViewVector(horizontal,vertical);}
- bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
+ bool carrierRelative(int owner,int16_t x,int16_t y){if(!carrierInputTables.ready||!playerCarrier.initialized||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;return relative(x,y);}
  bool carrierMagnet(int owner){return playerCarrier.initialized&&playerCarrier.control==0&&owner==playerCarrier.owner&&carrier.queueMagnet();}
  void physicalInput(){
   if(physicalControls)return;if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");
   contextMarkers=std::make_unique<CommandMarkers>(physics,loadCommandMarkers());contextMarkers->install(level.scene);
-  physicalControls=relativeActive=true;carrier.motion.commanded=true;carrier.magnetControl=true;updateContext();
+  physicalControls=true;enable(carrier);updateContext();
  }
- void clearDeviceInput(){relativePending=false;relativeX=relativeY=0;carrierSpeedMode=0;carrierInput={};carrier.motion.pending=false;contextPending=attackPending=attackHeld=false;carrier.pendingMagnet=false;}
+ void clearDeviceInput(){clear(carrier);contextPending=attackPending=attackHeld=false;}
  bool contextClick(int owner,bool attack=false){if(!physicalControls||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;contextPending=true;attackPending=attack;return true;}
  bool canAttackContext()const{
   if(context.kind!=1||drive.selected<0||!combat->eligible(drive.selected))return false;
@@ -470,33 +465,15 @@ struct LevelSimulation {
  }
  void updateContext(){
   if(!physicalControls)return;context=bodyTarget();
-  auto half=[](double a,double b){return ((int64_t(std::trunc(a*65536))+int64_t(std::trunc(b*65536)))/2)/65536.0;};
-  cursorPoint=contextKnown?ContactVector{half(cursorPoint.x,context.point.x),half(cursorPoint.y,context.point.y),half(cursorPoint.z,context.point.z)}:context.point;contextKnown=true;
+  cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;
   int selector=context.kind==0&&drive.selected>=0?0x4011:0x400e;
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
   if(attackHeld&&canAttackContext())selector=0x4012;
   contextMarkers->setCursor(selector,cursorPoint);
  }
- void follow(Camera& camera){
-  // 425ab0 predicts XZ and follows halfway between terrain and body height;
-  // 447410 applies quarter-error correction before the entity/physics pass.
-  if(paused)return;const double x=carrier.x+carrier.motion.velocity.x,z=carrier.z+carrier.motion.velocity.z,y=(physics.world.height(carrier.x,carrier.z)/65536.0+bird.bodyY())/2;
-  const auto offset=cameraShake.offset(int32_t(std::trunc(x*65536)),int32_t(std::trunc(z*65536)));const double targetX=x+offset[0]/65536.0,targetZ=z+offset[1]/65536.0;
-  const int px=int(std::trunc((targetX-targetZ)*24+(level.def.dimension-1)*24+48)),py=int(std::trunc((targetX+targetZ)*12+234-y*(6*7.9289566e-05*65536)));
-  camera.move(level.world,std::floor((px-camera.x-(camera.left+camera.right)/2)/4),std::floor((py-camera.y-(camera.top+camera.bottom)/2)/4));
- }
+ void follow(Camera& camera){if(!paused)CarrierControls::follow(level.world,camera,carrier,bird,physics,&cameraShake);}
  std::vector<BodyTargetCandidate> bodyCandidates()const{
-  std::vector<BodyTargetCandidate> out;const auto& c=level.components;
-  for(size_t group=0;group<c.stacks.size();group++){
-   const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;
-   const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));
-   auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);
-   // Attached tank members are represented by their runtime assembly, never
-   // independent targets. Captured components have a carrier parent instead.
-   const bool carried=carrier.held==root&&carrier.attached;
-   const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);
-   out.push_back({1,int(group),physics.position(root),point,radius,enabled});
-  }
+  auto out=CarrierControls::componentTargets(carrier,physics);const auto& c=level.components;
   for(size_t id=0;id<physics.world.obstacles.size();id++){
    const auto& o=physics.world.obstacles[id];if(!physics.obstacleAlive[id])continue;const auto& binding=physics.world.sourceObstacles[id];
    ContactVector p{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0};auto point=p;point.y+=o.bounds[3]/65536.0;
@@ -509,13 +486,7 @@ struct LevelSimulation {
   }
   return out;
  }
- BodyTarget bodyTarget()const{
-  // 488b40 obtains the flying body's nominal original bounds. As with the
-  // current physical rig, animated tilt/scale collision is not reconstructed.
-  std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};
-  for(const auto& v:bird.meshes.parts[2].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
-  return BodyTargetQuery::find({carrier.x,bird.bodyY(),carrier.z},bounds,bodyCandidates(),physics.world);
- }
+ BodyTarget bodyTarget()const{return CarrierControls::target(carrier,bird,bodyCandidates(),physics.world);}
  bool pointer(float x,float y,const Camera& camera){
   if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
@@ -528,11 +499,7 @@ struct LevelSimulation {
  void step(){
   if(paused)return;
   effects->animationStep();++level.powerupTicks;
-  if(relativeActive){int horizontal=0,vertical=0;const auto saved=carrierInput;
-   if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bird.yaw,horizontal,vertical,carrierSpeedMode))carrierCommand(playerCarrier.owner,horizontal,vertical);
-   else{carrierInput=saved;relativeActive=false;carrier.motion.pending=false;carrier.status="Unsupported original carrier input arithmetic";}
-   relativePending=false;
-  }
+  prepare(carrier,bird.yaw);
   carrier.consumeClick();carrier.prepareMagnet();stepWorkers();refresh();stepPowerups();drive.step();stepIgnition();
   // Source relative input and independent parts share the normal clock. The
   // legacy pointer adapter remains available to existing isolated checks.
@@ -547,18 +514,8 @@ struct LevelSimulation {
 // Relative SDL counts are accumulated before render-coordinate conversion.
 // A device poll drains once per source tick; fractional counts survive. Huge
 // bursts are bounded to a signed descriptor, rather than wrapping into flight.
-struct LevelCarrierInput {
- double x=0,y=0;bool followCamera=true;
- void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel)followCamera=true;}
- void sample(LevelSimulation& simulation){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;simulation.carrierRelative(simulation.playerCarrier.owner,dx,dy);}
- void clear(LevelSimulation& simulation){x=y=0;followCamera=false;simulation.clearDeviceInput();}
-};
-struct LevelRelativeMouse {
- SDL_Window* window;bool previous,visible;
- explicit LevelRelativeMouse(SDL_Window* w):window(w),previous(SDL_GetWindowRelativeMouseMode(w)),visible(SDL_CursorVisible()){if(!SDL_SetWindowRelativeMouseMode(window,true))throw std::runtime_error(SDL_GetError());}
- void pause(bool paused){if(!SDL_SetWindowRelativeMouseMode(window,!paused))throw std::runtime_error(SDL_GetError());if(paused)SDL_ShowCursor();else SDL_HideCursor();}
- ~LevelRelativeMouse(){SDL_SetWindowRelativeMouseMode(window,previous);if(visible)SDL_ShowCursor();else SDL_HideCursor();}
-};
+using LevelCarrierInput=CarrierDeviceInput;
+using LevelRelativeMouse=CarrierRelativeMouse;
 void levelPhysicalInputTests(LoadedLevel& level){
  int checks=0;auto check=[&](bool value,const char* why){checks++;if(!value)throw std::runtime_error(why);};const auto pieces=level.components.pieces;const auto stacks=level.components.stacks;
  {

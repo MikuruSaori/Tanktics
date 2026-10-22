@@ -57,6 +57,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-crane.bin -Destination .\bin\world-assets\training1-crane.bin
  Copy-Item -LiteralPath .\world-assets\training1-carrier-contact.bin -Destination .\bin\world-assets\training1-carrier-contact.bin
  Copy-Item -LiteralPath .\world-assets\shared-carrier-input.bin -Destination .\bin\world-assets\shared-carrier-input.bin
+ Copy-Item -LiteralPath .\world-assets\training1-carrier-spawn.bin -Destination .\bin\world-assets\training1-carrier-spawn.bin
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
  Copy-Item -LiteralPath .\world-assets\training1-font.bin -Destination .\bin\world-assets\training1-font.bin

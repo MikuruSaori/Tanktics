@@ -143,6 +143,7 @@
 !/native-prototype/world-boulder-effects.h
 !/native-prototype/world-camera-shake.h
 !/native-prototype/world-camera.cjs
+!/native-prototype/world-carrier-controls.h
 !/native-prototype/world-command-markers.h
 !/native-prototype/world-component-effects.h
 !/native-prototype/world-components.h
@@ -187,6 +188,7 @@
 !/native-prototype/world-tank-targeting.h
 !/native-prototype/world-training-audio-tests.h
 !/native-prototype/world-training-audio.h
+!/native-prototype/world-training-carrier.h
 !/native-prototype/world-training-skip-tests.h
 !/native-prototype/world-training-text-tests.h
 !/native-prototype/world-training-text.h
