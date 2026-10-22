@@ -20,7 +20,7 @@ struct FactoryZoneHighlight {
  void step(int zone,int phase,const std::array<int,5120>& sine){const int pulse=std::abs(int(std::nearbyint(float(sine[phase&4095])*6.0f))/65536);for(int i=0;i<2;i++)if(remaining[i]){shade[i]=pulse;if(remaining[i]!=128&&!--remaining[i])shade[i]=0;}if(zone>=0&&zone<2)remaining[zone]=2;}
  int row(int child)const{return remaining[child]?1+std::clamp(16+shade[child],0,31):0;}
 };
-struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0;double radius=0;};
+struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;};
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
 struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
 std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){
