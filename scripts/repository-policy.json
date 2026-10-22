@@ -224,6 +224,7 @@
     "native-prototype/world-receiver-effects.h",
     "native-prototype/world-actor-ledger.h",
     "native-prototype/world-transmitters.h",
-    "native-prototype/world-source-highlights.h"
+    "native-prototype/world-source-highlights.h",
+    "native-prototype/world-source-camera.h"
   ]
 }

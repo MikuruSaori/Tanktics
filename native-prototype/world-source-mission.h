@@ -17,9 +17,9 @@ struct SourceProtectionOwners {
  ~SourceProtectionOwners(){clear();}
 };
 struct SourceMissionSystems : MissionPresentation {
- LevelSimulation& simulation;SourceMissionActors actors;MissionVM vm;Forcefields fields;SourceProtectionOwners fieldOwners;SourceMissionHighlights highlights;
+ LevelSimulation& simulation;SourceMissionActors actors;MissionVM vm;Forcefields fields;SourceProtectionOwners fieldOwners;SourceMissionHighlights highlights;SourceMissionCamera camera;
  std::vector<uint8_t> protectedRefs;std::vector<int> records,pulses;
- explicit SourceMissionSystems(LevelSimulation& sim):simulation(sim),actors(sim,loadMissionData(sim.level.def.name,sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),highlights(sim,actors),protectedRefs(actors.data.named.size(),0){
+ explicit SourceMissionSystems(LevelSimulation& sim):simulation(sim),actors(sim,loadMissionData(sim.level.def.name,sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),highlights(sim,actors),camera(actors,*this),protectedRefs(actors.data.named.size(),0){
   if(sim.missionStep||sim.missionVisuals)throw std::runtime_error("Source mission phase already bound");
   std::fill(vm.enabled.begin(),vm.enabled.end(),false);
   for(size_t index=0;index<actors.data.program.records.size();index++){
@@ -37,7 +37,7 @@ struct SourceMissionSystems : MissionPresentation {
   vm.occupied=[this](int owner,int x,int z){return x>=0&&x<64&&z>=0&&z<64&&!ranks(owner,x|(z<<6)).empty();};
   vm.tankRanksInBucket=[this](int owner,int bucket){return ranks(owner,bucket);};
   actors.bind(vm);
-  vm.effect=[this](int op,const std::vector<int>& args,int){if(presentationEffect(op,args))return;const int ref=args.at(0);if(op==63){highlights.request(ref,args.at(1),true);}else if(op==64){highlights.request(ref,0,false);}else if(op==10){actors.removeComponent(ref);}else if(op==48||op==49){actors.mechanismEffect(op,args);}else if(op==31){actors.attack(ref,args.at(1));}else if(op==32){actors.move(ref,args.at(1),args.at(2));}else if(op==51||op==52){if(itemRef(ref)){if(op==51){if(!actors.gone(ref))protectedRefs.at(ref)=fieldOwners.create(ref,actors.sources.at(ref));}else{protectedRefs.at(ref)=0;fieldOwners.queueRelease(ref);}}else if(receiverRef(ref)){if(!actors.gone(ref))simulation.requestReceiver(actors.sources.at(ref),op==52);}else throw std::runtime_error("Unsupported typed protection actor");}else if(op==50){if(actors.pulseSwitch(ref))pulses.push_back(uint16_t(ref));}else throw std::runtime_error("Unhandled bounded mission effect");};
+  vm.effect=[this](int op,const std::vector<int>& args,int){if(presentationEffect(op,args)){camera.command(op,args);return;}const int ref=args.at(0);if(op==63){highlights.request(ref,args.at(1),true);}else if(op==64){highlights.request(ref,0,false);}else if(op==10){actors.removeComponent(ref);}else if(op==48||op==49){actors.mechanismEffect(op,args);}else if(op==31){actors.attack(ref,args.at(1));}else if(op==32){actors.move(ref,args.at(1),args.at(2));}else if(op==51||op==52){if(itemRef(ref)){if(op==51){if(!actors.gone(ref))protectedRefs.at(ref)=fieldOwners.create(ref,actors.sources.at(ref));}else{protectedRefs.at(ref)=0;fieldOwners.queueRelease(ref);}}else if(receiverRef(ref)){if(!actors.gone(ref))simulation.requestReceiver(actors.sources.at(ref),op==52);}else throw std::runtime_error("Unsupported typed protection actor");}else if(op==50){if(actors.pulseSwitch(ref))pulses.push_back(uint16_t(ref));}else throw std::runtime_error("Unhandled bounded mission effect");};
   fields.isProtected=[this](int ref){return protectedRefs.at(ref)!=0&&!actors.gone(ref);};
   fields.resolve=[this](int ref,ForcefieldState& field,std::array<int,6>& bounds){return resolve(ref,field,bounds);};
   fields.enabled=true;fields.install(sim.level.scene);step();
