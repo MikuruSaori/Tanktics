@@ -410,6 +410,12 @@ struct ContactPhysics {
      if(!hit.initial&&hit.group>=0&&!heldContact){const int top=c.stacks[hit.group].back();const auto entry=contactSweep(box(id),movement,box(top));
       if(entry.hit&&!entry.initial&&std::abs(entry.fraction-hit.fraction)<1e-9){translate(int(group),movement*hit.fraction);if(attach(id,hit.group,position(id)-old))break;translate(int(group),old-position(id));}
      }
+     // A free resource can start slightly inside its neighbor after contact.
+     // A zero-fraction swept hit alone never removes that penetration and
+     // can jam both actors against a seeking magnet indefinitely. Recover
+     // along the minimum separating axis only when the entire correction
+     // is clear of every other body, scene solid, terrain and map edge.
+     if(hit.initial&&hit.piece>=0){const auto separation=contactSeparation(box(id),box(hit.piece));const auto correction=separation.normal*(separation.distance+3.0/65536);if(!worldSweep(box(id),correction,int(group),true).hit)translate(int(group),correction);}
      const double skin=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5?0:3.0/65536/std::max(movement.length(),1.0/65536);translate(int(group),movement*std::max(0.0,hit.fraction-skin));contacts++;
      if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
      if(c.pieces[id].entityType==9&&!hit.initial){
