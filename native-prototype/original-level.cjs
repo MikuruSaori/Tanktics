@@ -7,6 +7,15 @@ const {parseWater}=require('./world-water.cjs');
 const definitions={ 'L:0':{index:0,campaign:0,mission:0,name:'stoneage1',text:'33:0'},'L:24':{index:24,campaign:4,mission:0,name:'training1',text:'33:24'} };
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
+// Parse source mission data without interpreting unknown predicates or equating
+// saved runtime object references with the port's semantic entity indices.
+function parseMission(b,start){
+ assert(Buffer.isBuffer(b)&&Number.isInteger(start)&&start>=0&&start+4<=b.length,'Invalid mission section');const count=b.readUInt32LE(start);assert(count<=1024&&count*44<=b.length-start-4,'Truncated named-object table');
+ const named=Array.from({length:count},(_,reference)=>{const p=start+4+reference*44,bytes=b.subarray(p,p+40),end=bytes.indexOf(0),text=bytes.subarray(0,end<0?40:end);assert([...text].every(c=>c>=32&&c<=126),'Invalid named-object text');return {reference,name:text.toString('ascii'),entity:b.readUInt32LE(p+40)};});
+ const tableEnd=start+4+count*44,candidates=[];const {parseTriggers}=require('../scripts/inspect-starting-camera.cjs');
+ for(let p=tableEnd;p+8<=b.length;p++){const n=b.readUInt32LE(p);if(n<1||n>1024||b.readUInt32LE(p+4)!==b.length-p)continue;try{candidates.push(parseTriggers(b,p));}catch{/* A matching extent alone is insufficient; every record must validate. */}}
+ assert.equal(candidates.length,1,'Mission must contain one structurally valid terminal trigger block');return {offset:start,named,tableEnd,triggers:candidates[0]};
+}
 function decodeLevel(data,level,inventory=inspect(data)){
  const def=definition(level),entry=archive.parse(data).entries.find(e=>e.selector===level);assert(entry,'Missing level');
  const b=data.subarray(entry.offset,entry.offset+entry.size),terrain=parseTerrain(b),water=parseWater(b,terrain),scene=inventory.levels.find(s=>s.selector===level);
@@ -44,6 +53,7 @@ function decodeLevel(data,level,inventory=inspect(data)){
  if(undecodedResources.length)unresolved.push({reader:'0x436b60',count:undecodedResources.length,stride:32,records:undecodedResources});
  // Version14 0x4344b0 passes bytes36..39 to 0x4a0040, which stores era at+5.
  const players=Array.from({length:b[13]},(_,i)=>{const p=15+i*44;return {owner:i,era:b[p+36],control:b[p+37],color:b[p+38],team:b[p+39]};});
- return {def,terrain,water,scene,entities,unresolved,players,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
+ const mission=parseMission(b,scene.objectGroups.end);
+ return {def,terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
 }
-module.exports={definition,decodeLevel};
+module.exports={definition,decodeLevel,parseMission};

@@ -46,3 +46,14 @@ v=isolated([251]);check(()=>assert.throws(()=>v.step({}),/Missing original switc
 v=isolated([27]);v.flags[31]=1;check(()=>assert.throws(()=>v.step({}),/Missing original input/));
 check(()=>assert.equal(p.records[351].yes[0].args[0].value,66,'Retain the source out-of-table text request for runtime-bound review'));
 console.log(`${checks} Training trigger checks passed; 356 records, 8 condition handlers and 30 action handlers verified.`);
+
+// Source campaign programs use the same structural decoder as Training.
+const {decodeLevel,parseMission}=require('../native-prototype/original-level.cjs');
+const stoneMission=decodeLevel(data,'L:0').mission,trainingMission=decodeLevel(data,'L:24').mission;
+check(()=>assert.equal(stoneMission.named.length,35));check(()=>assert.equal(stoneMission.triggers.count,161));check(()=>assert.equal(stoneMission.triggers.offset,38918));check(()=>assert.deepEqual(trainingMission.named,p.named));check(()=>assert.equal(trainingMission.triggers.count,p.records.length));
+const protectedRefs=stoneMission.triggers.records.filter(r=>!r.conditions.length).flatMap(r=>r.yes.filter(a=>a.opcode===51).map(a=>a.args[0].value));
+check(()=>assert.deepEqual(protectedRefs,[32,33,34,0,1,14,16,15]));check(()=>assert.deepEqual(protectedRefs.filter(r=>r<32).map(r=>stoneMission.named[r].name),['snowtrack','amtrack','power1','power3','power2']));check(()=>assert.deepEqual(stoneMission.triggers.records[96].conditions[0].args.map(a=>a.value),[0,4,60,0]));check(()=>assert.equal(stoneMission.named[14].entity,115));
+const archive=require('../extract_tankdata_fallback.cjs'),entry=archive.parse(data).entries.find(e=>e.selector==='L:0'),levelBytes=data.subarray(entry.offset,entry.offset+entry.size);
+check(()=>assert.throws(()=>parseMission(levelBytes.subarray(0,stoneMission.tableEnd-1),stoneMission.offset)));
+const brokenExtent=Buffer.from(levelBytes);brokenExtent.writeUInt32LE(0,stoneMission.triggers.offset+4);check(()=>assert.throws(()=>parseMission(brokenExtent,stoneMission.offset)));
+check(()=>assert.throws(()=>parseMission(levelBytes,-1)));console.log('12 shared campaign mission-structure and original protection-binding checks passed');
