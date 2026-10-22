@@ -163,7 +163,7 @@ struct Crane {
  }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
  void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=magnetArmed=pendingMagnet=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(!physics||(id<int(physics->protectedParts.size())&&!physics->protectedParts[id]))&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
  bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
  ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}

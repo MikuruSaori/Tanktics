@@ -9,6 +9,11 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-mesh.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-shading.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-chrome.bin')){
+  node -e "require('./prepare-forcefields.cjs').prepareForcefields({quiet:true})"
+  if($LASTEXITCODE -ne 0){throw 'Shared original item protection preparation failed'}
+  foreach($fieldAsset in @('mesh','shading','chrome')){Copy-Item -LiteralPath ('world-assets/training1-forcefield-'+$fieldAsset+'.bin') -Destination ('bin/world-assets/training1-forcefield-'+$fieldAsset+'.bin')}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-minimap-art.bin')){
   node .\prepare-minimap.cjs
   if($LASTEXITCODE -ne 0){throw 'Original shared minimap preparation failed'}

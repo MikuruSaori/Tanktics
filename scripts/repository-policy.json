@@ -217,6 +217,7 @@
     "native-prototype/world-mission-data.h",
     "native-prototype/world-ground-shadow.h",
     "native-prototype/prepare-minimap.cjs",
-    "native-prototype/world-minimap.h"
+    "native-prototype/world-minimap.h",
+    "native-prototype/world-source-protection.h"
   ]
 }
