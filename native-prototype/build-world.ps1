@@ -7,6 +7,10 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-minimap-art.bin')){
+  node .\prepare-minimap.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared minimap preparation failed'}
+ }
  node .\prepare-world.cjs
  if($LASTEXITCODE -ne 0){throw 'World asset preparation failed'}
  node .\prepare-scenery.cjs

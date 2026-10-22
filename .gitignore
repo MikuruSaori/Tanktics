@@ -89,6 +89,7 @@
 !/native-prototype/prepare-level-activation.cjs
 !/native-prototype/prepare-level-contact.cjs
 !/native-prototype/prepare-level.cjs
+!/native-prototype/prepare-minimap.cjs
 !/native-prototype/prepare-part-meshes.cjs
 !/native-prototype/prepare-projectiles.cjs
 !/native-prototype/prepare-scene-powerups.cjs
@@ -170,6 +171,7 @@
 !/native-prototype/world-idle.cjs
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
+!/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h
 !/native-prototype/world-part-meshes.h

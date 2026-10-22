@@ -215,6 +215,8 @@
     "native-prototype/world-training-carrier.h",
     "native-prototype/world-pause.h",
     "native-prototype/world-mission-data.h",
-    "native-prototype/world-ground-shadow.h"
+    "native-prototype/world-ground-shadow.h",
+    "native-prototype/prepare-minimap.cjs",
+    "native-prototype/world-minimap.h"
   ]
 }
