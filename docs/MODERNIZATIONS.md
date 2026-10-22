@@ -2,6 +2,8 @@
 
 Keep recovered original behavior separate from requested changes and temporary approximations. The user will identify which category they intend for future requests; record that explicitly instead of silently treating a change as original behavior.
 
+2026-10-21 optional smoothing trial: the user requested implementation and testing of render interpolation. `--smooth-motion` opts into camera follow and crane/magnet/carried-component translation interpolation in Stone Age 1 and normal Training 1. The original49ms simulation, input sampling, physics, commands and animation sequences remain intact. This is a presentation-change trial, not recovered original behavior or accepted default presentation; the user's final classification/adoption is pending. Previous/current snapshots add up to49ms display latency, and meshes still use original discrete yaw/banking/wing poses. Tanks, loose-body/projectile motion and render depth ordering are not interpolated in this first pass. Pause/focus handoffs, changed held identity/visibility, camera relocation and large actor jumps snap to authoritative state. No separate review executable or new in-game inspection control was created.
+
 | Change | Classification | Status |
 |---|---|---|
 | Alt + WASD pans the shared world camera at three times its normal speed | **Modernization, explicitly requested by the user** | Historical adapter retained in Training; removed from Stone Age on2026-10-20 at the user?s direction after checking original input bindings |

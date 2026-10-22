@@ -10,6 +10,7 @@ struct TrainingSceneHost {
  bool verifyOpening=false,quitRequested=false,flamethrowerDemo=false;
  int winner=-1;
  std::string error;
+ bool smoothMotion=false;
 };
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);

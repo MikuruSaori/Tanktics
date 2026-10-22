@@ -1,4 +1,35 @@
 #pragma once
+// Optional presentation modernization. Never writes to camera/actor simulation
+// state; snapshots retain one fixed update of display latency, not prediction.
+struct CarrierRenderMotion {
+ struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;};
+ Pose previous{},current{};bool valid=false;
+ static Pose capture(const Camera& camera,const Crane& crane){return {camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible};}
+ void reset(){valid=false;}
+ void tick(const Pose& before,const Pose& after){previous=before;current=after;valid=before.held==after.held&&before.visible==after.visible&&std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256;}
+ static double blend(double a,double b,double alpha){return a+(b-a)*std::clamp(alpha,0.0,1.0);}
+ bool matches(const Camera& camera,const Crane& crane)const{const auto p=capture(camera,crane);return valid&&p.cameraX==current.cameraX&&p.cameraY==current.cameraY&&p.x==current.x&&p.y==current.y&&p.z==current.z&&p.held==current.held&&p.visible==current.visible;}
+ Camera view(const Camera& camera,const Crane& crane,double alpha)const{Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
+ std::vector<SceneryInstance> instances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,double alpha)const{
+  auto out=scene.instances;const auto& crane=bird.crane;if(!matches(camera,crane))return out;
+  const double dx=blend(previous.x,current.x,alpha)-current.x,dy=blend(previous.y,current.y,alpha)-current.y,dz=blend(previous.z,current.z,alpha)-current.z;
+  const int px=int(std::lround((dx-dz)*24)),py=int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536)));std::vector<int> sprites;if(bird.enabled)sprites.assign(bird.slots.begin(),bird.slots.end());
+  if(crane.held>=0&&crane.held<int(crane.c.pieces.size())){const int group=crane.c.pieces[crane.held].group;for(int id:crane.c.stacks[group])if(crane.c.pieces[id].active)sprites.push_back(crane.c.pose(id).sprite);}
+  for(auto& o:out)if(std::find(sprites.begin(),sprites.end(),o.sprite)!=sprites.end()){o.x+=px;o.y+=py;}return out;
+ }
+};
+void carrierRenderMotionTests(BirdMagnet& bird){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto& crane=bird.crane;const double savedX=crane.x,savedY=crane.y,savedZ=crane.z;const int savedHeld=crane.held;const bool savedVisible=crane.visible,savedEnabled=bird.enabled;Camera camera;camera.x=100;camera.y=200;crane.x=20;crane.y=8;crane.z=20;crane.held=-1;crane.visible=true;bird.enabled=true;
+ CarrierRenderMotion motion;const auto before=CarrierRenderMotion::capture(camera,crane);camera.x+=12;camera.y+=6;crane.x+=1;const auto after=CarrierRenderMotion::capture(camera,crane);motion.tick(before,after);Scenery scene;scene.instances={{100,100,bird.slots[0]},{200,200,bird.slots[1]},{300,300,-1}};
+ for(double alpha:{0.0,.25,.5,.75,1.0}){const auto view=motion.view(camera,crane,alpha);check(view.x==100+12*alpha&&view.y==200+6*alpha,"Render camera blends fixed snapshots without changing the simulation");const auto draw=motion.instances(scene,camera,bird,alpha);const int x=int(std::lround((alpha-1)*24)),y=int(std::lround((alpha-1)*12));check(draw[0].x==100+x&&draw[0].y==100+y&&draw[1].x==200+x&&draw[1].y==200+y,"Bird and magnet translate together at intermediate render phases");check(draw[2].x==300&&draw[2].y==300,"Presentation leaves unrelated world objects fixed");}
+ check(camera.x==112&&camera.y==206&&crane.x==21&&crane.y==8&&crane.z==20&&scene.instances[0].x==100,"Drawing never writes back interpolated camera, actor or picking state");check(motion.view(camera,crane,-1).x==100&&motion.view(camera,crane,2).x==112,"Presentation clamps accumulator endpoints without extrapolation");
+ camera.x+=1;check(motion.view(camera,crane,.5).x==camera.x,"Manual or scripted camera relocation snaps instead of blending stale follow state");camera.x-=1;crane.held=0;check(!motion.matches(camera,crane),"Changed pickup identity cannot reuse a stale crane/load frame");crane.held=-1;crane.visible=false;check(!motion.matches(camera,crane),"Visibility transitions discard stale draw motion");crane.visible=true;auto jump=after;jump.x+=100;motion.tick(after,jump);check(!motion.valid,"Teleport-sized actor changes snap");motion.tick(before,after);motion.reset();check(!motion.valid&&motion.view(camera,crane,.5).x==camera.x,"Pause/focus reset immediately returns exact simulation view");
+ // Last fixed update wins during a catch-up frame, independent of render rate.
+ motion.tick(before,after);auto next=after;next.cameraX+=12;next.x+=1;motion.tick(after,next);camera.x=next.cameraX;crane.x=next.x;check(motion.view(camera,crane,.5).x==118,"Multiple simulation updates retain only the final adjacent pair");
+ for(int id=0;id<int(crane.c.pieces.size());id++)if(crane.c.pieces[id].active){crane.held=id;const int sprite=crane.c.pose(id).sprite;scene.instances.push_back({400,400,sprite});const auto a=CarrierRenderMotion::capture(camera,crane);crane.x+=1;const auto b=CarrierRenderMotion::capture(camera,crane);motion.tick(a,b);const auto draw=motion.instances(scene,camera,bird,.5);check(draw.back().x==388&&draw.back().y==394,"Captured component uses the same translation as bird and magnet");break;}
+ Scenery pixelScene;pixelScene.sprites.push_back({1,1,{1},{1}});pixelScene.instances.push_back({20,20,0});const std::vector<SceneryInstance> display{{24,22,0}};std::vector<uint32_t> pixels(W*H,0),palette{0,0xff123456};sceneryFrame(pixelScene,palette,0,0,pixels.data(),W*4,&display);check(pixels[22*W+24]==palette[1]&&pixels[20*W+20]==0,"Ordinary renderer draws the supplied presentation position");check(pixelScene.instances[0].x==20&&pixelScene.instances[0].y==20,"Alternate drawing preserves authoritative picking instances");std::fill(pixels.begin(),pixels.end(),0);sceneryFrame(pixelScene,palette,0,0,pixels.data(),W*4);check(pixels[20*W+20]==palette[1]&&pixels[22*W+24]==0,"Default rendering retains its original exact placement");
+ crane.x=savedX;crane.y=savedY;crane.z=savedZ;crane.held=savedHeld;crane.visible=savedVisible;bird.enabled=savedEnabled;std::cout<<checks<<" optional carrier presentation interpolation checks passed\n";
+}
 // Shared recovered carrier input and camera preparation. Mission loops own
 // control permissions and scripted targets; neither level owns this behavior.
 struct CarrierControls {
