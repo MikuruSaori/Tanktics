@@ -9,13 +9,13 @@ struct MissionProgram {std::vector<TrainingRecord> records;std::vector<std::stri
 using TrainingProgram=MissionProgram;
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 0:case 1:case 45:case 46:return 1;case 2:return 3;case 35:case 85:return 2;case 36:return 0;default:return -1;}}
- switch(op){case 24:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
- case 10:case 14:case 15:case 16:case 18:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:return 1;default:return -1;}
+ switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
+ case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:return 1;default:return -1;}
 }
 void validateTrainingOperands(const TrainingCommand& c,bool condition){
  const auto& a=c.args;auto below=[&](size_t i,int bound){if(a.at(i)>=bound)throw std::runtime_error("Training operand out of range");};
  if(condition){switch(c.opcode){case 0:below(0,19);break;case 1:below(0,32);break;case 2:below(0,2);below(1,32);below(2,32);break;case 35:below(0,64);below(1,64);break;case 45:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 46:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;case 85:below(0,15);break;}return;}
- switch(c.opcode){case 13:below(0,64);break;case 14:case 15:below(0,32);break;case 18:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
+ switch(c.opcode){case 13:below(0,64);break;case 14:case 15:below(0,32);break;case 17:case 18:case 19:case 20:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
  case 48:case 49:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 50:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;
  case 10:case 25:case 51:case 52:case 63:case 64:below(0,19);break;case 53:case 55:case 56:below(0,15);break;case 59:below(0,2);below(1,64);break;case 26:below(0,63);below(1,63);break;case 27:case 38:below(0,2);break;
  }
@@ -34,31 +34,37 @@ TrainingProgram decodeTraining(const std::vector<uint8_t>& b){
 TrainingProgram loadTraining(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-triggers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing Training cache; run build-world.ps1");return decodeTraining(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 struct MissionVM {
  const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
- int32_t clock=0;bool clockRunning=false;int tick=0;
+ int32_t clock=0;bool clockRunning=false;int tick=0,pc=0,returnCount=0,pendingTarget=0;std::array<int,32> returnStack{};bool jumpPending=false,halted=false;
  std::function<bool(int)> gone,gateNotClosed,switchActive;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
  std::function<void(int,const std::vector<int>&,int)> effect;
  // 4bafd0 observations contain ranks of owned live type2 tanks in this bucket.
  std::function<std::vector<uint8_t>(int,int)> tankRanksInBucket;
  explicit MissionVM(const MissionProgram& p):program(p){reset();}
- void reset(){flags={};integers={};timers={};running={};enabled.assign(program.records.size(),true);clock=0;clockRunning=false;tick=0;}
+ void reset(){flags={};integers={};timers={};running={};enabled.assign(program.records.size(),true);clock=0;clockRunning=false;tick=pc=returnCount=pendingTarget=0;returnStack={};jumpPending=halted=false;}
  bool condition(const TrainingCommand& c,int input){const auto& a=c.args;bool v=false;switch(c.opcode){
  case 0:v=gone(a.at(0));break;case 1:v=flags.at(a.at(0));break;case 2:v=occupied(a.at(0),a.at(1),a.at(2));break;case 35:v=integers.at(a.at(0))==integers.at(a.at(1));break;
  case 71:{const int player=a.at(0)&255,bucket=uint16_t((uint32_t(a.at(2))<<6)|uint16_t(a.at(1)));if(player<4&&bucket<4096){if(!tankRanksInBucket)throw std::runtime_error("Missing mission tank-rank observations");for(uint8_t rank:tankRanksInBucket(player,bucket))if(uint32_t(rank)>uint32_t(a.at(3))){v=true;break;}}break;}
  case 36:v=input&6;break;case 45:v=gateNotClosed(a.at(0));break;case 46:v=switchActive(a.at(0));break;case 85:v=timers.at(a.at(0))==a.at(1)*20;break;default:throw std::runtime_error("Unknown Training condition");}return c.inverted?!v:v;}
  void action(const TrainingCommand& c,int trigger){const auto& a=c.args;switch(c.opcode){
- case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 18:enabled.at(a.at(0))=false;break;
+ case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 17:enabled.at(a.at(0))=true;break;case 18:enabled.at(a.at(0))=false;break;case 19:pendingTarget=a.at(0);jumpPending=true;break;case 20:if(returnCount<32)returnStack[returnCount++]=trigger+1;pendingTarget=a.at(0);jumpPending=true;break;case 21:pendingTarget=returnCount?returnStack[--returnCount]:-1;jumpPending=true;break;case 39:halted=true;break;
  case 23:if(clockRunning)clock=int32_t(uint32_t(clock)+uint32_t(a.at(0)));break;case 37:clock=a.at(0)*20;break;
  case 40:case 41:for(int i=a.at(0);i<=a.at(1);i++)enabled.at(i)=c.opcode==40;break;case 42:clockRunning=false;break;case 43:clockRunning=true;break;
  case 53:timers.at(a.at(0))=a.at(1)*20;break;case 55:running.at(a.at(0))=true;break;case 56:running.at(a.at(0))=false;break;
  case 59:integers.at(a.at(1))=tankCount(a.at(0));break;default:effect(c.opcode,a,trigger);break;
  }}
- void step(int input=0){for(size_t i=0;i<program.records.size();i++){if(!enabled[i])continue;const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,int(i));}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
+ void step(int input=0){pc=0;halted=false;for(size_t attempts=0;attempts<program.records.size()&&!halted;attempts++){if(pc<0||pc>=int(program.records.size()))break;const int i=pc;if(enabled[i]){const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,i);}pc=jumpPending?pendingTarget:i+1;jumpPending=false;}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
 };
 using TrainingVM=MissionVM;
 void missionRankPredicateTests(){
  int checks=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};MissionProgram program;MissionVM vm(program);MissionCommand command{71,false,{0,4,60,0}};int owner=-1,bucket=-1;std::vector<uint8_t> ranks;vm.tankRanksInBucket=[&](int p,int b){owner=p;bucket=b;return ranks;};
  check(!vm.condition(command,0)&&owner==0&&bucket==3844,"Mission rank predicate queries the original player/bucket");ranks={0};check(!vm.condition(command,0),"Rank equal to threshold cannot release item protection");ranks={1};check(vm.condition(command,0),"Rank above threshold can release item protection");command.args[3]=4;ranks={4};check(!vm.condition(command,0),"Original rank threshold remains strict above zero");ranks={0,5};check(vm.condition(command,0),"Any qualifying owned live tank can satisfy a bucket");command.inverted=true;check(!vm.condition(command,0),"Shared mission inversion applies after rank evaluation");command.inverted=false;vm.tankRanksInBucket={};command.args[0]=4;check(!vm.condition(command,0),"Invalid player refuses before requiring observations");command.args={0,0,64,0};check(!vm.condition(command,0),"Out-of-map bucket refuses before requiring observations");command.args={0,4,60,0};bool missing=false;try{vm.condition(command,0);}catch(const std::runtime_error&){missing=true;}check(missing,"Missing source observations cannot silently pass a mission condition");
  std::cout<<checks<<" shared native mission ranked-bucket checks passed\n";
+}
+void missionControlFlowTests(){
+ int checks=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};MissionProgram program;program.records.resize(7);program.records[0].yes={{20,false,{4}},{14,false,{0}}};program.records[1].yes={{39,false,{}},{14,false,{1}}};program.records[2].yes={{14,false,{2}}};program.records[4].conditions={{1,false,{0}}};program.records[4].yes={{20,false,{6}}};program.records[5].yes={{21,false,{}}};program.records[6].yes={{21,false,{}},{14,false,{3}}};MissionVM vm(program);vm.step();check(vm.flags[0]&&vm.flags[3],"Call and return wait until the current action list completes");check(vm.flags[1]&&!vm.flags[2]&&vm.halted,"Halt finishes its action list and stops before the next trigger");check(!vm.returnCount&&vm.pc==2,"Nested calls return in LIFO order to the caller successor");
+ MissionProgram cyclic;cyclic.records.resize(3);cyclic.records[0].yes={{23,false,{1}},{19,false,{0}}};MissionVM loop(cyclic);loop.clockRunning=true;loop.running[0]=true;loop.timers[0]=2;loop.step();check(loop.clock==3&&loop.pc==0,"Jump loops consume exactly the original trigger-count sweep budget");check(loop.timers[0]==1&&loop.tick==1,"Looping does not multiply the timer phase");loop.step();check(loop.clock==6&&!loop.timers[0]&&loop.tick==2,"Each new sweep restarts the PC and advances timers once");
+ MissionProgram enabled;enabled.records.resize(2);enabled.records[0].yes={{17,false,{1}}};enabled.records[1].yes={{14,false,{0}}};MissionVM enabling(enabled);enabling.enabled[1]=false;enabling.step();check(enabling.flags[0],"Single-trigger enable takes effect later in the same sweep");
+ MissionProgram calls;calls.records.resize(2);calls.records[0].yes={{20,false,{0}}};MissionVM overflow(calls);for(int tick=0;tick<17;tick++)overflow.step();check(overflow.returnCount==32,"Original return stack ignores pushes beyond32 entries");overflow.reset();check(!overflow.returnCount&&!overflow.jumpPending&&!overflow.halted,"Mission reset clears pending control flow");MissionProgram returns;returns.records.resize(1);returns.records[0].yes={{21,false,{}}};MissionVM empty(returns);empty.step();check(empty.pc==-1&&!empty.returnCount&&empty.tick==1,"Empty return stops at the original minus-one sentinel without indexing invalid memory");std::cout<<checks<<" shared native mission call, jump and halt checks passed\n";
 }
 struct TrainingSession {
  Components& components;Interactions& interactions;TrainingVM vm;std::array<bool,19> protectedObjects{},highlighted{};std::array<int,19> highlightSequence{};std::array<uint32_t,19> highlightRevision{};

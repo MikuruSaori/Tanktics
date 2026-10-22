@@ -34,7 +34,10 @@ function missionBindings(source){
  for(const r of group('0x4372e0').records){const id=byOffset(r.offset,11);if(id<0)return finish('Missing switch source identity');add('object','0x4372e0',r,id);}
  if(group('0x437390').count)return finish('Unsupported miscellaneous actor allocation');
  for(const r of group('0x4370d0').records){const id=byOffset(r.offset,10);if(id<0)return finish('Missing crate source identity');add('object','0x4370d0',r,id);}
- return finish('Later factory and receiver allocations remain unresolved');
+ for(const reader of ['0x436d80','0x436dc0'])for(const r of group(reader).records){const id=byOffset(r.offset,5);if(id<0)return finish('Missing factory source identity');for(const subobject of ['intake','base','satellite','wrapper'])add('object',reader,r,id,subobject);}
+ for(const r of group('0x437480').records){const id=byOffset(r.offset,6);if(id<0)return finish('Missing receiver source identity');if(source.entities[id].kind===0)add('object','0x437480',r,id);else for(const subobject of ['base','core','shell','wrapper'])add('object','0x437480',r,id,subobject);}
+ if(group('0x4374c0').count||group('0x437590').count)return finish('Later mission object or protection allocations require coverage');
+ const out=finish('Recovered supported startup constructors');out.complete=true;return out;
 }
 function decodeLevel(data,level,inventory=inspect(data)){
  const def=definition(level),entry=archive.parse(data).entries.find(e=>e.selector===level);assert(entry,'Missing level');

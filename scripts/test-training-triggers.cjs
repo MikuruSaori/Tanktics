@@ -67,10 +67,10 @@ release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner
 check(()=>assert(!ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[4]})));check(()=>assert(ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[5]})));
 check(()=>assert(!ranked.condition({opcode:71,args:[4,1,1,0].map(value=>({value}))},{})));check(()=>assert(!ranked.condition({opcode:71,args:[0,1,64,0].map(value=>({value}))},{})));check(()=>assert.throws(()=>ranked.condition({opcode:71,args:[0,1,1,0].map(value=>({value}))},{tankRanksInBucket:()=>[256]})));console.log('12 original ranked-tank item-protection release checks passed');
 
-const bindings=stoneMission.bindings;check(()=>assert.equal(bindings.covered,155));check(()=>assert.equal(bindings.complete,false));check(()=>assert.deepEqual(bindings.named.slice(0,2).map(n=>n.binding.source),[0,1]));
+const bindings=stoneMission.bindings;check(()=>assert.equal(bindings.covered,172));check(()=>assert.equal(bindings.complete,true));check(()=>assert.deepEqual(bindings.named.slice(0,2).map(n=>n.binding.source),[0,1]));
 for(const reference of [6,7,8,9,10,11,12,13]){const b=bindings.named[reference].binding;check(()=>assert(b&&b.type==='tank'&&b.reader==='0x436e00'&&stoneSource.entities[b.source].role===2&&stoneSource.entities[b.source].owner===1,'Named enemy tank reference binds its original wrapper'));}
 check(()=>assert.deepEqual([14,15,16].map(r=>bindings.named[r].binding.offset),[29308,29392,29476]));check(()=>assert([14,15,16].every(r=>bindings.named[r].binding.source===-1&&bindings.named[r].binding.reader==='0x436f60')));
-check(()=>assert(bindings.named.slice(31).every(n=>n.binding===null),'Unknown compound allocations cannot silently alias source indices'));
+check(()=>assert(bindings.named.every(n=>n.binding),'All source named objects resolve through recovered constructors'));
 check(()=>assert.deepEqual(bindings.objects.filter(b=>b?.type==='carrier').map(b=>b.subobject),['wrapper','bird','magnet']));
 console.log('15 source mission identity-prefix checks passed');
 
@@ -81,3 +81,7 @@ for(let r=19;r<=29;r++)check(()=>assert.equal(stoneSource.entities[bindings.name
 check(()=>assert.equal(stoneSource.entities[bindings.named[30].binding.source].role,10));
 check(()=>assert(trainingMission.bindings.named.every(n=>n.binding),'All Training named references resolve independently through the shared constructor map'));
 check(()=>assert.deepEqual(trainingMission.bindings.named.slice(10).map(n=>n.binding.runtime),[33,34,35,36,37,38,39,40,41]));console.log('16 shared compound gate, switch and crate identity checks passed');
+
+check(()=>assert.equal(bindings.named[31].binding.runtime,158));check(()=>assert.equal(stoneSource.entities[bindings.named[31].binding.source].role,5));for(const r of [32,33,34])check(()=>assert.equal(stoneSource.entities[bindings.named[r].binding.source].role,6));
+const sourceCalls=new TriggerReplay(stoneMission.triggers.records);sourceCalls.enabled.fill(false);for(const i of [3,107,108,160])sourceCalls.enabled[i]=true;let called=sourceCalls.step();check(()=>assert(called.some(e=>e.trigger===108&&e.opcode===27&&e.args[0]===0)));check(()=>assert.equal(sourceCalls.returnStack.length,0));check(()=>assert(sourceCalls.halted&&called.at(-1).trigger===107));sourceCalls.flags[4]=1;called=sourceCalls.step();check(()=>assert(called.some(e=>e.opcode===73&&e.args[0]===2)));check(()=>assert(!sourceCalls.enabled[3]&&called.some(e=>e.opcode===27&&e.args[0]===1),'Actions after return run before the deferred jump'));check(()=>assert.equal(sourceCalls.returnStack.length,0));
+const loop=new TriggerReplay(Array.from({length:3},(_,index)=>({index,mode:1,conditions:[],yes:index?[]:[{opcode:23,args:[{value:1}]},{opcode:19,args:[{value:0}]}],no:[]})));loop.clockRunning=true;loop.timers[0]=2;loop.running[0]=1;loop.step();check(()=>assert.equal(loop.levelClock,3,'Original sweep budget counts visited records, even with jumps'));check(()=>assert.equal(loop.timers[0],1,'Timer phase runs once per bounded sweep'));console.log('13 source complete-identity and original call-flow checks passed');
