@@ -155,6 +155,10 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-deployment.bin')){
+  node .\prepare-destruction-effects.cjs --deployment
+  if($LASTEXITCODE -ne 0){throw 'Original tank deployment artwork preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-liquids.bin')){
   node .\prepare-destruction-effects.cjs --liquids
   if($LASTEXITCODE -ne 0){throw 'Original liquid effect preparation failed'}

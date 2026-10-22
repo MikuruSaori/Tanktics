@@ -51,6 +51,8 @@ DestructionEffectData decodeDestructionEffects(const std::vector<uint8_t>& b){
  if(b.size()!=100||std::memcmp(b.data(),"TNDE",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=4||le32(b.data()+12)!=12||le32(b.data()+16)!=20)throw std::runtime_error("Invalid original destruction-effect catalog");DestructionEffectData out;const int expected[4][4]={{133,127,128,4},{282,276,277,0x1001},{421,415,416,0x2001},{558,552,553,0x3000}};
  for(int era=0;era<4;era++){const auto p=b.data()+20+era*20;if(le32(p)!=uint32_t(era))throw std::runtime_error("Mixed factory effect era");for(int k=0;k<4;k++)if(le32(p+4+k*4)!=uint32_t(expected[era][k]))throw std::runtime_error("Mixed original factory effect binding");out.factories[era]={expected[era][0],expected[era][1],expected[era][2],expected[era][3]};}return out;
 }
+struct TankDeploymentArtwork {PartMeshes meshes;uint16_t drawFlags=0;};
+TankDeploymentArtwork decodeTankDeploymentArtwork(const std::vector<uint8_t>& bytes){if(bytes.size()<20||std::memcmp(bytes.data(),"TNDV",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=892||le32(bytes.data()+12)!=0x6009||le32(bytes.data()+16)!=bytes.size()-20)throw std::runtime_error("Invalid original tank deployment artwork");TankDeploymentArtwork out;out.drawFlags=uint16_t(le32(bytes.data()+12));out.meshes=decodePartMeshes(std::vector<uint8_t>(bytes.begin()+20,bytes.end()),1);const auto& part=out.meshes.parts[0];if(part.model!=892||part.vertices.size()!=24||part.faces.size()!=12)throw std::runtime_error("Mixed original tank deployment model");return out;}
 void modelEffectParentTests();
 void modelEffectTests(){
  modelEffectParentTests();
