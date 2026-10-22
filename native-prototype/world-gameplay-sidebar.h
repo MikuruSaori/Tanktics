@@ -4,9 +4,9 @@
 struct SidebarImage {std::string tag;int id=0,x=0,y=0,width=0,height=0;std::vector<std::vector<uint8_t>> states;};
 struct SidebarReadouts {
  // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
- // invented by this artwork layer. Original selected health max is1024;
+ // invented by this artwork layer. Original carried-object health max is1024;
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
- int selectedHealth=-1,partomaticHealth=-1;
+ int carriedHealth=-1,partomaticHealth=-1;
  int stock=-1,production=-1;
 };
 struct GameplaySidebar {
@@ -25,9 +25,12 @@ struct GameplaySidebar {
   for(int id:{0,1,2,3,4,5,12,16,6,49})blit(image(id),palette,pixels,pitch);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
-  if(readouts.selectedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.selectedHealth,1024,palette,pixels,pitch);}
+  if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
   if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
  }
+ // Native map rendering is followed by sidebar controls. Restore the
+ // original panel outside the diamond, then its two corner-widget layers.
+ void minimapTrim(const std::vector<uint32_t>& palette,void* pixels,int pitch)const{if(palette.size()!=256||pitch<640*4)throw std::runtime_error("Invalid minimap trim target");const auto& panel=image(-1);for(int y=8;y<152;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+y*pitch);for(int x=8;x<152;x++)if(x+y<87||x+y>=231||y-x< -72||y-x>=72)row[x]=palette[panel.states[0][size_t(y)*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55})blit(image(id),palette,pixels,pitch);}
  void production(int value,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
   const auto& marker=image(51);const auto& fill=image(50);
   // 4196b0 performs two single-precision fixed conversions before truncating.
@@ -58,7 +61,9 @@ GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
  for(const auto& r:frame){const auto& i=out.image(r[0]);if(i.x!=r[1]||i.y!=r[2]||i.width!=r[3]||i.height!=r[4])throw std::runtime_error("Unsupported gameplay sidebar frame layout");}return out;
 }
 GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");return decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+void sidebarMinimapTrimTests(const GameplaySidebar& sidebar){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101;const int pitch=640*4+16;const uint32_t sentinel=0xff12ab9e;std::vector<uint32_t> actual((pitch/4)*480,sentinel),expected=actual;sidebar.minimapTrim(palette,actual.data(),pitch);const auto& panel=sidebar.image(-1);for(int y=8;y<152;y++)for(int x=8;x<152;x++){const double a=(x+.5-80)/72,b=(y+.5-8)/72,wx=(b+a)/2,wz=(b-a)/2;if(!(wx>=0&&wz>=0&&wx<1&&wz<1))expected[y*(pitch/4)+x]=palette[panel.states[0][y*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55}){const auto& image=sidebar.image(id);for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){const auto color=image.states[0][y*image.width+x];if(color)expected[(image.y+y)*(pitch/4)+image.x+x]=palette[color];}}check(actual==expected,"Minimap trim restores original panel outside independently projected diamond and both source corner-art layers");check(actual[80*(pitch/4)+80]==sentinel&&actual[16*(pitch/4)+80]==sentinel,"Trim preserves the live map center and north interior rather than redrawing a replacement map");check(actual[8*(pitch/4)+8]==palette[panel.states[0][8*168+8]]&&actual[151*(pitch/4)+151]==palette[panel.states[0][151*168+151]],"Original stone corners survive the map's prior black rectangle");auto saved=actual;sidebar.minimapTrim(palette,actual.data(),pitch);check(actual==saved,"Repeated map presentation does not accumulate or mutate original trim");bool outside=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++)if(x<8||x>=155||y<8||y>=152)outside&=actual[y*(pitch/4)+x]==sentinel;check(outside,"Decorative trim preserves the gameplay aperture, other sidebar controls and padded pitch");std::cout<<checks<<" original minimap panel-trim and corner-art checks passed\n";}
 int sidebarTests(const GameplaySidebar& sidebar){
+ sidebarMinimapTrimTests(sidebar);
  int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
  constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=640*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);

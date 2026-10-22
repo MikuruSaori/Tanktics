@@ -216,6 +216,7 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
+ int carriedHealth()const{return attached&&held>=0&&held<int(c.pieces.size())&&c.pieces[held].active&&c.pieces[held].health.known?c.pieces[held].health.value:-1;}
  void sync(){if(held>=0&&!c.pieces[held].active){forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
  //477220 changes only the flying root's X/Z. This original return shortcut
  // bypasses travel contacts and preserves height, heading, velocity and load.

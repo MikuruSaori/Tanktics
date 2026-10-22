@@ -1,5 +1,15 @@
 # Gameplay sidebar reconstruction
 
+## Current shared runtime (2026-10-22)
+
+Both live levels now draw the recovered minimap, camera footprint/icons and original stone corner trim. After map drawing, the shared sidebar restores PANL pixels outside the diamond and overlays original idle corner widgets24..27/52..55. Their commands/hover states remain separate.
+
+The right tall bar measures the object actually attached to the crane (maximum1024), confirmed by48ad10 pickup,48b0a0 release and4829d0 damage refresh through419a80. The previous selected-health field name was misleading; it is now carriedHealth. It remains unknown while seeking, absent or bound to unknown model health. Training component health initializes from the same original model table as source campaign components.
+
+The left factory-view bar measures the local Part-o-matic intake child (maximum6144), confirmed419d20. Stone Age binds that existing live health; Training1 has no original factory, so none is invented. The bird-side update416d20 is a no-op in the original. These bindings do not claim a bird HP system or completed inventory/Tab/corner-button interaction.
+
+The following sections retain historical reconstruction milestones.
+
 The Training viewer restores the original Stone Age interface frame and idle
 widgets from archive resource `0:0`, `STON/BODY/FORM`. This is a bounded artwork
 slice. The minimap aperture remains empty: original terrain rasterization,
