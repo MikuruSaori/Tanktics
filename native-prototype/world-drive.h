@@ -25,7 +25,7 @@ struct TankDrive {
  struct Query {double x,z;bool room;bool operator==(const Query& q)const{return x==q.x&&z==q.z&&room==q.room;}};
  struct QueryHash {size_t operator()(const Query& q)const{return std::hash<double>{}(q.x)^(std::hash<double>{}(q.z)<<1)^size_t(q.room);}};
  struct PlanningScene {
-  int group=-1,n=0,yaw=0,contactObstacle=-1;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
+  int group=-1,n=0,yaw=0,contactObstacle=-1,owner=-1;bool groundTracks=true;std::vector<uint8_t> liquidMasks;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
   struct Member{ContactBox box;double radius=0,treeRadius=0;};std::vector<Member> members;std::vector<int> ids;
   struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
   mutable std::unordered_map<Query,bool,QueryHash> poses,land;
@@ -63,9 +63,11 @@ struct TankDrive {
  static double coordinate(double v){const double base=std::floor(v);return base+ContactPhysics::quant(v-base);}
  int heading(int group)const{const auto& p=c.pieces[c.stacks[group].front()];return (p.yaw+p.turn*256+p.spinYaw)&4095;}
  const ContactWorld& terrain(int group)const{return planning&&planning->group==group?planning->terrain:physics.world;}
+ static bool knownLiquid(const std::vector<uint8_t>& masks,int region,int owner){return region>=0&&region<int(masks.size())&&owner>=0&&owner<4&&(masks[region]&(1u<<owner));}
+ bool quicksandPassable(int group,double x,double z)const{if(planning&&planning->group==group)return !planning->groundTracks||!knownLiquid(planning->liquidMasks,planning->terrain.liquidRegion(x,z),planning->owner);const auto stats=orderStats(group);if(stats.tracks<0||stats.radar<0)return false;return !(data.tracks[c.pieces[stats.tracks].variant].flags&1)||!physics.liquidKnowledge.known(physics.world.liquidRegion(x,z),c.pieces[stats.radar].variant);}
  bool landAt(int group,double x,double z)const{
   if(x<1||z<1||x>=c.dimension-2||z>=c.dimension-2||maxSpeed(group,x,z)<=0)return false;
-  const auto& world=terrain(group);const auto& cell=world.cells.at(world.cell(x,z));return cell.type==7||!cell.water||cell.water/65536.0<=world.height(x,z)/65536.0+.125;
+  const auto& world=terrain(group);const auto& cell=world.cells.at(world.cell(x,z));return cell.type==6&&cell.water?quicksandPassable(group,x,z):cell.type==7||!cell.water||cell.water/65536.0<=world.height(x,z)/65536.0+.125;
  }
  // A summed-area table proves entire dry rectangles passable. Uncertain cells
  // (including partially submerged terrain) retain the exact material sampler.
@@ -129,15 +131,15 @@ struct TankDrive {
   return clearAt(group,coordinate(bx),coordinate(bz),room);
  }
  PlanningScene planningScene(int group)const{
-  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
-  out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;
+  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);out.owner=out.stats.radar>=0?c.pieces[out.stats.radar].variant:-1;out.groundTracks=out.stats.tracks<0||(data.tracks[c.pieces[out.stats.tracks].variant].flags&1);out.liquidMasks=physics.liquidKnowledge.masks;if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
+  out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;out.terrain.liquidRegions=physics.world.liquidRegions;out.terrain.liquidRegionCount=physics.world.liquidRegionCount;
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
   for(const auto* obstacle:physics.collisionObstacles(group))if(out.contactObstacle<0||obstacle!=&physics.world.obstacles[out.contactObstacle])add({physics.box(*obstacle),false,{},0});
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(physics.collidable(id)&&id!=crane.held&&id!=contactBodyGoal(group))add({physics.box(id),false,{},0});
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i])add({physics.box(o),true,{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},(o.position[1]+o.bounds[3])/65536.0});}
   const int stride=out.n+1;out.landUnsafe.assign(stride*stride,0);
-  for(int x=0;x<out.n;x++)for(int z=0;z<out.n;z++){const auto& cell=physics.world.cells.at(x*out.n+z);bool safe=cell.type==7||!cell.water;for(int material:cell.material)safe=safe&&material>=0&&material<int(out.speeds.size())&&out.speeds[material]>0;out.landUnsafe[(x+1)*stride+z+1]=int(!safe)+out.landUnsafe[x*stride+z+1]+out.landUnsafe[(x+1)*stride+z]-out.landUnsafe[x*stride+z];}
+  for(int x=0;x<out.n;x++)for(int z=0;z<out.n;z++){const auto& cell=physics.world.cells.at(x*out.n+z);bool safe=cell.type==6&&cell.water?(!out.groundTracks||!knownLiquid(out.liquidMasks,out.terrain.liquidRegion(x,z),out.owner)):cell.type==7||!cell.water;for(int material:cell.material)safe=safe&&material>=0&&material<int(out.speeds.size())&&out.speeds[material]>0;out.landUnsafe[(x+1)*stride+z+1]=int(!safe)+out.landUnsafe[x*stride+z+1]+out.landUnsafe[(x+1)*stride+z]-out.landUnsafe[x*stride+z];}
   return out;
  }
  // Resumable equivalent of the retained synchronous search. A work unit is
@@ -219,7 +221,7 @@ struct TankDrive {
   if(escape)route.insert(route.begin(),{sx,sz});o.route=std::move(route);o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=c.stacks[group];return true;
  }
  uint64_t sceneKey(int group)const{
-  uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};add(contactGoal(group));add(contactBodyGoal(group));const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));
+  uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};add(contactGoal(group));add(contactBodyGoal(group));add(physics.liquidKnowledge.revision);const auto composition=orderStats(group);if(composition.radar>=0)add(c.pieces[composition.radar].variant);const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));
   for(const auto& cell:physics.world.cells){add(cell.base);add(cell.shape);for(int material:cell.material)add(material);add(cell.water);add(cell.type);}
   for(int sample:physics.world.samples)add(sample);const auto s=orderStats(group);add(s.active);add(s.power);add(s.load);add(s.weapons);add(std::llround(s.engineWeight*65536));if(s.tracks>=0){const auto& track=data.tracks.at(c.pieces[s.tracks].variant);add(track.speed);for(int speed:track.surfaces)add(speed);}
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];add(physics.obstacleAlive[i]);add(physics.solid(o));for(int v:o.position)add(v);for(int v:o.bounds)add(v);add(o.yaw);}

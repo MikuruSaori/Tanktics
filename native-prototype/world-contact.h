@@ -146,6 +146,11 @@ struct ContactPhysics {
  ContactVector responsePosition(int group)const{if(parented(group))return parentBody.position;if(anchoredParent)if(const auto* p=anchoredParent(group))return {p->position[0]/65536.0,p->position[1]/65536.0,p->position[2]/65536.0};return position(c.stacks[group].front());}
  ContactVector responseVelocity(int group)const{if(parented(group))return *parentBody.velocity;if(anchoredParent&&anchoredParent(group))return {};return states[group].velocity;}
  bool activateContact(const ContactSweep& hit){return hit.hit&&hit.obstacle&&activateObstacle&&activateObstacle(*hit.obstacle);}
+ //49f470: immersed wrappers lose their first tracks; independent unparented
+ // leaves retire without health damage or a combat explosion.
+ bool quicksandContact(int id,bool wrapper,int owner,bool parented=false){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||(world.parts[id].flags&0x10000000u))return false;const auto point=position(id);if(point.x<0||point.z<0||point.x>=world.dimension||point.z>=world.dimension)return false;const auto& cell=world.cells[world.cell(point.x,point.z)];if(cell.type!=6||!cell.water||int64_t(std::llround(point.y*65536))+world.parts[id].bounds[2]>=cell.water)return false;
+  if(wrapper){liquidKnowledge.observe(world.liquidRegion(point.x,point.z),owner);return c.pieces[id].entityType==0&&c.pieces[id].kind==0&&retireDamagedMember(id);}return !parented&&c.stacks[c.pieces[id].group].size()==1&&retireSingleton(id);
+ }
  bool retireSingleton(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id]||c.stacks[c.pieces[id].group].size()!=1)return false;protectedParts[id]=1;removals.push_back(id);return true;}
  bool retireDamagedMember(int id){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||protectedParts[id])return false;protectedParts[id]=1;removals.push_back(id);return true;}
  // 49c440: top-down vertical member motion continues inside a surviving tank.
