@@ -38,6 +38,8 @@ struct MissionVM {
  const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
  int32_t clock=0;bool clockRunning=false;int tick=0,pc=0,returnCount=0,pendingTarget=0;std::array<int,32> returnStack{};bool jumpPending=false,halted=false;
  std::function<bool(int)> gone,gateNotClosed,switchActive;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
+ //4bb270 can refuse an absent player without overwriting its destination.
+ std::function<bool(int,int&)> observeTankCount;
  std::function<void(int,const std::vector<int>&,int)> effect;
  // 4bafd0 observations contain ranks of owned live type2 tanks in this bucket.
  std::function<std::vector<uint8_t>(int,int)> tankRanksInBucket;std::function<bool(int,int)> namedInBucket;
@@ -52,7 +54,7 @@ struct MissionVM {
  case 23:if(clockRunning)clock=int32_t(uint32_t(clock)+uint32_t(a.at(0)));break;case 37:clock=a.at(0)*20;break;
  case 40:case 41:for(int i=a.at(0);i<=a.at(1);i++)enabled.at(i)=c.opcode==40;break;case 42:clockRunning=false;break;case 43:clockRunning=true;break;
  case 53:timers.at(a.at(0))=a.at(1)*20;break;case 54:integers.at(a.at(1))=missionTimerSeconds(timers.at(uint8_t(a.at(0))));break;case 55:running.at(a.at(0))=true;break;case 56:running.at(a.at(0))=false;break;
- case 59:integers.at(a.at(1))=tankCount(a.at(0));break;default:effect(c.opcode,a,trigger);break;
+ case 59:if(observeTankCount){const auto index=uint8_t(a.at(1));int count=0;if(index<64&&observeTankCount(uint8_t(a.at(0)),count))integers[index]=count;}else integers.at(a.at(1))=tankCount(a.at(0));break;default:effect(c.opcode,a,trigger);break;
  }}
  void step(int input=0){pc=0;halted=false;for(size_t attempts=0;attempts<program.records.size()&&!halted;attempts++){if(pc<0||pc>=int(program.records.size()))break;const int i=pc;if(enabled[i]){const auto& r=program.records[i];bool yes=true;if(!r.conditions.empty()){yes=r.mode!=2;for(const auto& c:r.conditions){bool v=condition(c,input);if(r.mode==2){if(v){yes=true;break;}}else if(!v){yes=false;break;}}}for(const auto& c:yes?r.yes:r.no)action(c,i);}pc=jumpPending?pendingTarget:i+1;jumpPending=false;}for(int i=0;i<15;i++)if(running[i]&&timers[i])timers[i]--;tick++;}
 };
