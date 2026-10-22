@@ -30,7 +30,10 @@ try {
   foreach($suffix in @('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
  }
  foreach($missionLevel in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'))){
-  if(!(Test-Path -LiteralPath ('bin/world-assets/'+$missionLevel[2]+'-mission.bin'))){
+  $missionCache='bin/world-assets/'+$missionLevel[2]+'-mission.bin'
+  $missionCurrent=$false
+  if(Test-Path -LiteralPath $missionCache){$missionHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $missionCache));$missionCurrent=$missionHeader.Length -ge 28 -and [BitConverter]::ToUInt32($missionHeader,4) -eq 2}
+  if(!$missionCurrent){
    node -e "require('./prepare-level-activation.cjs').prepareMission({level:process.argv[1]})" ($missionLevel[0])
    if($LASTEXITCODE -ne 0){throw 'Original mission data preparation failed'}
    Copy-Item -LiteralPath ('world-assets/'+$missionLevel[1]+'-mission.bin') -Destination ('bin/world-assets/'+$missionLevel[2]+'-mission.bin')

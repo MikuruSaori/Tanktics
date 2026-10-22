@@ -24,7 +24,8 @@ function missionBindings(source){
  const finish=reason=>({objects,covered:objects.length,complete:false,reason,named:source.mission.named.map(n=>({reference:n.reference,binding:objects[n.entity]||null}))});
  for(const r of group('0x436ab0').records){const id=byOffset(r.offset,1);if(id<0)return finish('Unsupported independent component');add('component','0x436ab0',r,id);}
  for(const r of group('0x436b60').records){const id=byOffset(r.offset,9),e=source.entities[id];if(!e||![0,4].includes(e.subtype))return finish('Unsupported resource allocation');add('resource','0x436b60',r,id);}
- for(const r of group('0x436c10').records){const id=byOffset(r.offset,4);if(id<0)return finish('Unsupported carrier');for(const subobject of ['wrapper','bird','magnet'])add('carrier','0x436c10',r,id,subobject);}
+ for(const r of group('0x436c10').records){const id=byOffset(r.offset,4);if(id<0)return finish('Unsupported carrier');add('carrier','0x436c10',r,id,'wrapper');add('carrier','0x436c10',r,id,'bird');objects.push(null); // 477000 calls485590: reserve the next free entity slot.
+  add('carrier','0x436c10',r,id,'magnet');}
  if(group('0x436cc0').count)return finish('Earlier compound constructor requires allocation coverage');
  for(const r of group('0x436e00').records){const id=byOffset(r.offset,2);if(id<0)return finish('Unsupported tank wrapper');add('tank','0x436e00',r,id);const members=source.entities.map((e,i)=>({e,i})).filter(x=>x.e.role===3&&x.e.parent===id);if(members.length!==source.entities[id].memberCount)return finish('Missing tank member identities');for(const {e,i} of members)add('component','0x436eb0',{offset:e.offset},i);}
  for(const r of group('0x436f60').records)add('powerup','0x436f60',r,-1);

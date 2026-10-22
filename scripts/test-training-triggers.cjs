@@ -67,9 +67,11 @@ release=ranked.step({...rankObservations,tankRanksInBucket:(owner,bucket)=>owner
 check(()=>assert(!ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[4]})));check(()=>assert(ranked.condition({opcode:71,args:[0,1,1,4].map(value=>({value}))},{tankRanksInBucket:()=>[5]})));
 check(()=>assert(!ranked.condition({opcode:71,args:[4,1,1,0].map(value=>({value}))},{})));check(()=>assert(!ranked.condition({opcode:71,args:[0,1,64,0].map(value=>({value}))},{})));check(()=>assert.throws(()=>ranked.condition({opcode:71,args:[0,1,1,0].map(value=>({value}))},{tankRanksInBucket:()=>[256]})));console.log('12 original ranked-tank item-protection release checks passed');
 
-const bindings=stoneMission.bindings;check(()=>assert.equal(bindings.covered,120));check(()=>assert.equal(bindings.complete,false));check(()=>assert.deepEqual(bindings.named.slice(0,2).map(n=>n.binding.source),[0,1]));
-for(const reference of [6,7,8,9,10,11,12,13]){const b=bindings.named[reference].binding;check(()=>assert(b&&b.type==='component'&&b.reader==='0x436eb0'&&stoneSource.entities[b.source].kind===0&&stoneSource.entities[stoneSource.entities[b.source].parent].owner===1,'Named enemy tank reference binds its original tracks leaf'));}
-check(()=>assert.deepEqual([14,15,16].map(r=>bindings.named[r].binding.offset),[29392,29476,29560]));check(()=>assert([14,15,16].every(r=>bindings.named[r].binding.source===-1&&bindings.named[r].binding.reader==='0x436f60')));
+const bindings=stoneMission.bindings;check(()=>assert.equal(bindings.covered,121));check(()=>assert.equal(bindings.complete,false));check(()=>assert.deepEqual(bindings.named.slice(0,2).map(n=>n.binding.source),[0,1]));
+for(const reference of [6,7,8,9,10,11,12,13]){const b=bindings.named[reference].binding;check(()=>assert(b&&b.type==='tank'&&b.reader==='0x436e00'&&stoneSource.entities[b.source].role===2&&stoneSource.entities[b.source].owner===1,'Named enemy tank reference binds its original wrapper'));}
+check(()=>assert.deepEqual([14,15,16].map(r=>bindings.named[r].binding.offset),[29308,29392,29476]));check(()=>assert([14,15,16].every(r=>bindings.named[r].binding.source===-1&&bindings.named[r].binding.reader==='0x436f60')));
 check(()=>assert(bindings.named.slice(17).every(n=>n.binding===null),'Unknown compound allocations cannot silently alias source indices'));
-check(()=>assert.deepEqual(bindings.objects.filter(b=>b.type==='carrier').map(b=>b.subobject),['wrapper','bird','magnet']));
+check(()=>assert.deepEqual(bindings.objects.filter(b=>b?.type==='carrier').map(b=>b.subobject),['wrapper','bird','magnet']));
 console.log('15 source mission identity-prefix checks passed');
+
+check(()=>assert.equal(bindings.objects[51],null,'Original carrier reservation cannot be assigned an actor'));check(()=>assert.equal(bindings.named[6].binding.runtime,53));console.log('2 original carrier reserved-slot checks passed');
