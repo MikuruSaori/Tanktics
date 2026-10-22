@@ -3,22 +3,8 @@
 using FactoryOrder=std::array<uint8_t,4>;
 // 43cc30 keeps three independent child health words. The wrapper initially
 // copies the intake;40d5d0 recomputes its minimum after repairing all children.
-struct FactoryHealth {
+struct FactoryHealth : CompoundHealth {
  enum Child {Intake,Satellite,Base};
- struct DamageResult {bool accepted=false,crossedZero=false,negative=false;int damage=0;};
- std::array<PartHealth,3> children{};int wrapper=0;
- void initialize(const HealthData& data,const std::array<int,3>& models){for(size_t i=0;i<children.size();i++)children[i]=initializeHealth(data,models[i]);wrapper=children[Intake].value;}
- bool known()const{return std::all_of(children.begin(),children.end(),[](const auto& h){return h.known;});}
- // 482540 dispatches14/15/16 through common damage, then copies the minimum
- // current health to all three children. Wrapper/death side effects are separate.
- DamageResult damage(int child,uint32_t flags,DamagePacket& packet,const std::function<void()>& negative={}){
-  if(child<Intake||child>Base||!known()||(flags&0x40000))return {};
-  auto next=*this;auto nextPacket=packet;const int before=children[child].value;const int amount=applyHealthDamage(next.children[child],flags,false,nextPacket);const int after=next.children[child].value;
-  // 482540 invokes481b60 after the selected child changes, before sibling
-  // health synchronization. Conversion validation still precedes mutation.
-  *this=next;packet=nextPacket;if(after<0&&negative)negative();const int minimum=std::min({children[0].value,children[1].value,children[2].value});for(auto& member:children)member.value=minimum;
-  return {true,before>0&&after<1,after<0,amount};
- }
  // Original x87 subtracts double(-1536), truncates, stores a signed short,
  // then compares against1024 and substitutes6144. Preserve that unusual
  // threshold and short wrap instead of inventing a percentage/clamp rule.
