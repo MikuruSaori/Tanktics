@@ -54,6 +54,35 @@ struct FactoryProduction {
  // not completion; one output per tick, residual progress and queue repeat.
  bool step(FactoryOrder& output){if(!pending())return false;if(uint16_t(stock)<=1){meter=0;return false;}progress=uint16_t(progress+speed+1);if(progress<400)meter=progress;if(progress<=400)return false;stock=healthShort(stock-2);output=orders[cursor++];progress=uint16_t(progress-400);if(cursor>=orders.size()&&(flags&1))cursor=0;return true;}
 };
+//489130/4890f0: cargo is distinct from the tank's component stack.
+struct TankCargoMember {int identity=-1,type=-1;std::array<int,6> bounds{};ContactVector local{};};
+struct TankCargo {
+ std::array<TankCargoMember,3> members{};int count=0;
+ bool contains(int id)const{for(int i=0;i<count;i++)if(members[i].identity==id)return true;return false;}
+ bool carries(int type)const{for(int i=0;i<count;i++)if(members[i].type==type)return true;return false;}
+ static int cost(int type){return type==17?3:type==28?1:0;}
+ bool eligible(int id,int type,uint32_t flags,int owner,int localOwner)const{return id>=0&&owner==localOwner&&(flags&0x80000000)&&cost(type)>0&&!contains(id)&&!carries(17)&&count+cost(type)<4;}
+ bool attach(int id,int type,uint32_t flags,int owner,int localOwner,const std::array<int,6>& bounds,const std::array<int,6>& tracks){
+  if(!eligible(id,type,flags,owner,localOwner))return false;for(int axis=0;axis<6;axis+=2)if(bounds[axis]>bounds[axis+1]||tracks[axis]>tracks[axis+1])return false;
+  for(int i=count;i>0;i--)members[i]=members[i-1];members[0]={id,type,bounds,{0,(int64_t(tracks[2])-bounds[2])/65536.0,(int64_t(tracks[4])-bounds[5]-(type==28?0x3333:0x8000))/65536.0}};++count;
+  for(int i=1;i<count;i++)members[i].local.y=members[i-1].local.y+(int64_t(members[i-1].bounds[3])-members[i].bounds[2])/65536.0;return true;
+ }
+ //4893f0 removes the oldest cargo; actor unparenting/flight are adapters.
+ int release(){if(!count)return -1;const int id=members[count-1].identity;members[--count]={};return id;}
+ static int resourceValue(int type){return type==28?20:0;}
+ //4b4cb0 compares the sum of two float-staged16.16 squares strictly to100.
+ static bool withinFactory(ContactVector delta){auto square=[](double n,int& out){const float fixed=float(n*65536.0),value=float(float(fixed*fixed)*float(1.0/65536));if(!std::isfinite(value)||value<0||value>=2147483648.0f)return false;out=int(value);return true;};int x=0,z=0;return square(delta.x,x)&&square(delta.z,z)&&int64_t(x)+z<6553600;}
+};
+void tankCargoTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankCargo cargo;const std::array<int,6> tracks{-65536,65536,-32768,32768,-65536,65536},box{-16384,16384,-32768,32768,-16384,16384};
+ check(cargo.release()<0&&!cargo.contains(0)&&!cargo.carries(28),"Empty cargo has no phantom identity");check(!cargo.attach(7,28,0x80000000,1,0,box,tracks)&&!cargo.count,"Enemy tank cannot attach local cargo");check(!cargo.attach(7,28,0,0,0,box,tracks)&&!cargo.count,"Cargo requires original collectible flag");check(!cargo.attach(-1,28,0x80000000,0,0,box,tracks)&&!cargo.attach(7,9,0x80000000,0,0,box,tracks),"Invalid identity or unsupported resource class cannot enter cargo");
+ for(int id=7;id<10;id++){check(cargo.attach(id,28,0x80000000,0,0,box,tracks),"Original cargo capacity admits each of three crates");check(cargo.count==id-6&&cargo.members[0].identity==id&&cargo.members[0].local.x==0&&cargo.members[0].local.y==0&&cargo.members[0].local.z==-95027/65536.0,"New cargo enters at the original rear tracks offset with fixed0x3333 clearance");for(int i=0;i<cargo.count;i++)check(cargo.members[i].identity==id-i&&cargo.members[i].local.y==i,"Older crates rise by actual adjoining bound heights");}
+ const auto full=cargo.members;check(!cargo.attach(10,28,0x80000000,0,0,box,tracks)&&cargo.count==3&&cargo.members[0].identity==full[0].identity,"Fourth crate is refused without shifting attached cargo");check(!cargo.attach(8,28,0x80000000,0,0,box,tracks),"Repeated contact cannot duplicate a cargo identity");
+ FactoryProduction factory;factory.stock=32760;for(int id=7;id<10;id++){check(cargo.release()==id,"Factory launches oldest attached cargo first");factory.credit(TankCargo::resourceValue(28));}check(cargo.count==0&&cargo.release()<0&&factory.stock==-32716,"Three crate deposits grant exact20-unit credits with original signed-short wrapping");
+ check(cargo.attach(20,17,0x80000000,0,0,box,tracks)&&cargo.count==1&&cargo.members[0].local.z==-114688/65536.0,"Original class17 consumes full capacity and retains its separate half-unit clearance");check(!cargo.attach(21,28,0x80000000,0,0,box,tracks)&&cargo.release()==20,"Class17 cargo blocks ordinary crate additions until unparented");
+ for(const auto delta:{ContactVector{0,1000,0},{9.999,0,0},{6,0,7.999}})check(TankCargo::withinFactory(delta),"Factory cargo launch uses horizontal distance and admits points within ten units");for(const auto delta:{ContactVector{10,0,0},{-10,0,0},{6,0,8},{11,0,0},{INFINITY,0,0}})check(!TankCargo::withinFactory(delta),"Exact ten-unit boundary and unsupported arithmetic cannot launch cargo");
+ std::cout<<checks<<" original tank cargo capacity, placement and deposit-accounting checks passed\n";
+}
 void factoryHealthTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};FactoryHealth health;check(!health.repair(),"Uninitialized factory health cannot receive an invented repair");const auto data=loadHealth();health.initialize(data,{61,63,62});check(health.known()&&health.wrapper==6144,"Factory wrapper copies original intake health rather than model981 maximum");
  for(const auto& child:health.children)check(child.value==6144&&child.maximum==6144&&child.armor==0&&child.kind==1,"All three original factory child models initialize independently");
@@ -71,7 +100,7 @@ void factoryHealthTests(){
  std::cout<<checks<<" shared original factory child-health, damage and repair checks passed\n";
 }
 void factoryProductionTests(){
- factoryHealthTests();
+ tankCargoTests();factoryHealthTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};FactoryProduction f;f.orders={FactoryOrder{176,0,0,0},FactoryOrder{176,20,9,0}};FactoryOrder out{};
  check(!f.step(out)&&f.progress==0&&f.meter==0,"No resource means no production progress");f.credit(2);bool completed=false;for(int i=0;i<400;i++)completed|=f.step(out);check(!completed,"Original strict completion threshold retains the first400 updates");check(f.progress==400&&f.cursor==0&&f.stock==2&&f.meter==399,"Exact400 preserves stock, queue and last drawn meter");check(f.step(out)&&out==f.orders[0]&&f.stock==0&&f.progress==1&&f.cursor==1,"Update401 consumes two and retains one progress unit");check(!f.step(out)&&f.progress==1&&f.meter==0,"Starvation clears the visible meter without resetting partial work");f.credit(2);for(int i=0;i<400;i++)f.step(out);check(out==f.orders[1]&&!f.pending()&&f.stock==0&&f.progress==1,"Source powerup descriptors retain identity and finite queue exhaustion");const auto stopped=f.progress;f.credit(4);check(!f.step(out)&&f.progress==stopped&&f.stock==4,"Empty queue cannot consume accumulated stock");
  f={};f.orders={FactoryOrder{176,0,1,0}};f.flags=1;f.credit(20);for(int i=0;i<8;i++)f.addSheep();check(f.sheep==8&&f.speed==6,"Only the first six attached sheep increase ordinary production speed");completed=false;for(int i=0;i<57;i++)completed|=f.step(out);check(!completed,"Six-sheep production remains below completion through57 updates");check(f.step(out)&&f.progress==6&&f.cursor==0&&f.stock==18,"Six sheep complete on update58 and repeating queue retains overflow");f.removeSheep();f.removeSheep();check(f.sheep==6&&f.speed==6,"Removing excess sheep does not reduce capped speed");f.removeSheep();check(f.sheep==5&&f.speed==5,"Dropping below six updates the actual speed count");f.stock=32767;f.credit(2);check(f.stock==-32767,"Resource credit preserves original signed16 storage");f.orders.clear();check(!f.step(out),"Unbound output queue remains inert");
