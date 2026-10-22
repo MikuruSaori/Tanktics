@@ -29,7 +29,12 @@ function missionBindings(source){
  if(group('0x436cc0').count)return finish('Earlier compound constructor requires allocation coverage');
  for(const r of group('0x436e00').records){const id=byOffset(r.offset,2);if(id<0)return finish('Unsupported tank wrapper');add('tank','0x436e00',r,id);const members=source.entities.map((e,i)=>({e,i})).filter(x=>x.e.role===3&&x.e.parent===id);if(members.length!==source.entities[id].memberCount)return finish('Missing tank member identities');for(const {e,i} of members)add('component','0x436eb0',{offset:e.offset},i);}
  for(const r of group('0x436f60').records)add('powerup','0x436f60',r,-1);
- return finish('Later compound gate/panel and factory allocations remain unresolved');
+ for(const r of group('0x437180').records)for(const subobject of ['wrapper','post1','post2','leaf1','leaf2'])add('object','0x437180',r,-1,subobject);
+ for(const r of group('0x437230').records)add('object','0x437230',r,-1);
+ for(const r of group('0x4372e0').records){const id=byOffset(r.offset,11);if(id<0)return finish('Missing switch source identity');add('object','0x4372e0',r,id);}
+ if(group('0x437390').count)return finish('Unsupported miscellaneous actor allocation');
+ for(const r of group('0x4370d0').records){const id=byOffset(r.offset,10);if(id<0)return finish('Missing crate source identity');add('object','0x4370d0',r,id);}
+ return finish('Later factory and receiver allocations remain unresolved');
 }
 function decodeLevel(data,level,inventory=inspect(data)){
  const def=definition(level),entry=archive.parse(data).entries.find(e=>e.selector===level);assert(entry,'Missing level');
