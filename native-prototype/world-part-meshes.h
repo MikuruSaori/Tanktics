@@ -15,9 +15,9 @@ std::array<double,3> transformBirdVector(double x,double y,double z,int pitch,in
  const auto tilted=transformPartVector(x,y,z,pitch,0,roll);
  return transformPartVector(tilted[0],tilted[1],tilted[2],0,yaw,0);
 }
-struct PartMeshFace {int flags,color,texture,count;std::array<int,4> indices;std::array<std::array<int,2>,4> uv;uint8_t damageShade=0;};
+struct PartMeshFace {int flags,color,texture,count;std::array<int,4> indices;std::array<std::array<int,2>,4> uv;uint8_t shadeRow=0,shadeBank=6;};
 struct PartMesh {int model;std::vector<PartVector> vertices;std::vector<PartMeshFace> faces;};
-struct PartMeshes {std::array<uint16_t,512> atan{};std::array<uint16_t,128> terrainAtan{};std::vector<std::vector<uint8_t>> textures;std::vector<PartMesh> parts;std::vector<uint8_t> damageShade;};
+struct PartMeshes {std::array<uint16_t,512> atan{};std::array<uint16_t,128> terrainAtan{};std::vector<std::vector<uint8_t>> textures;std::vector<PartMesh> parts;std::vector<uint8_t> damageShade,normalShade;};
 // FUN_0049a3c0 angular tail: rolling scales with horizontal speed / maxabs bound
 // radius (+0x18a, initialized by 0x483270), not an invented angular velocity.
 struct PartAngularAngles {int pitch,yaw,roll;};
@@ -70,7 +70,7 @@ PartMeshImage rasterPartMeshGeometry(const PartMeshes& meshes,const PartMesh& me
  PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());
  const auto edge=[](const Vertex& a,const Vertex& b,double px,double py){return (b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);};
  auto triangle=[&](Vertex a,Vertex b,Vertex c,const PartMeshFace& face){double area=edge(a,b,c.x,c.y);if(area==0)return;if(area<0){std::swap(b,c);area=-area;}for(int py=std::max(y,int(std::floor(std::min({a.y,b.y,c.y}))));py<=std::min(y+height-1,int(std::ceil(std::max({a.y,b.y,c.y}))));py++)for(int px=std::max(x,int(std::floor(std::min({a.x,b.x,c.x}))));px<=std::min(x+width-1,int(std::ceil(std::max({a.x,b.x,c.x}))));px++){
-   const double wa=edge(b,c,px+.5,py+.5),wb=edge(c,a,px+.5,py+.5),wc=edge(a,b,px+.5,py+.5);if(wa<0||wb<0||wc<0)continue;const size_t at=size_t(py-y)*width+px-x;const double depth=(wa*a.depth+wb*b.depth+wc*c.depth)/area;if(depth<depths[at])continue;uint8_t color=uint8_t(face.color);if(face.flags&2){const int u=int(std::floor((wa*a.u+wb*b.u+wc*c.u)/area))&255,v=int(std::floor((wa*a.v+wb*b.v+wc*c.v)/area))&255;color=meshes.textures[face.texture][size_t(v)*256+u];}const int hitRow=face.damageShade?face.damageShade:damageRow;if(hitRow){if(hitRow<1||hitRow>32||meshes.damageShade.size()!=8192)throw std::runtime_error("Unbound damage shade row");color=meshes.damageShade[size_t(hitRow-1)*256+color];}out.sprite.pixels[at]=color;out.sprite.coverage[at]=1;depths[at]=depth;
+   const double wa=edge(b,c,px+.5,py+.5),wb=edge(c,a,px+.5,py+.5),wc=edge(a,b,px+.5,py+.5);if(wa<0||wb<0||wc<0)continue;const size_t at=size_t(py-y)*width+px-x;const double depth=(wa*a.depth+wb*b.depth+wc*c.depth)/area;if(depth<depths[at])continue;uint8_t color=uint8_t(face.color);if(face.flags&2){const int u=int(std::floor((wa*a.u+wb*b.u+wc*c.u)/area))&255,v=int(std::floor((wa*a.v+wb*b.v+wc*c.v)/area))&255;color=meshes.textures[face.texture][size_t(v)*256+u];}const int shadeRow=face.shadeRow?face.shadeRow:damageRow;if(shadeRow){const auto& table=face.shadeRow&&face.shadeBank==0?meshes.normalShade:meshes.damageShade;if(shadeRow<1||shadeRow>32||table.size()!=8192||(face.shadeRow&&face.shadeBank!=0&&face.shadeBank!=6))throw std::runtime_error("Unbound original shade row");color=table[size_t(shadeRow-1)*256+color];}out.sprite.pixels[at]=color;out.sprite.coverage[at]=1;depths[at]=depth;
   }};
  for(const auto& face:mesh.faces){std::array<Vertex,4> v;for(int i=0;i<face.count;i++){v[i]=vertices[face.indices[i]];v[i].u=face.uv[i][0];v[i].v=face.uv[i][1];}triangle(v[0],v[1],v[2],face);if(face.count==4)triangle(v[0],v[2],v[3],face);}return out;
 }
@@ -78,9 +78,9 @@ PartMeshImage rasterPartMeshGeometry(const PartMeshes& meshes,const PartMesh& me
 PartMeshImage rasterPartMesh(const PartMeshes& meshes,int id,int pitch,int yaw,int roll,PartVector scale={1,1,1},bool birdMode=false,int maxExtent=256,const PartRotation* matrix=nullptr,int damageRow=0){return rasterPartMeshGeometry(meshes,meshes.parts.at(id),pitch,yaw,roll,scale,birdMode,maxExtent,matrix,damageRow);}
 // Share one face-depth buffer across articulated children. Texture indices
 // stay in the source bank; visual composition never changes collision bodies.
-struct CompoundMeshPart {int mesh;PartVector position;std::array<int,3> angles{};uint8_t damageShade=0;};
+struct CompoundMeshPart {int mesh;PartVector position;std::array<int,3> angles{};uint8_t shadeRow=0,shadeBank=6;};
 PartMesh compoundPartMesh(const PartMeshes& meshes,const std::vector<CompoundMeshPart>& parts){
  if(parts.empty()||parts.size()>64)throw std::runtime_error("Invalid compound mesh members");PartMesh out{};out.model=-1;
- for(const auto& part:parts){const auto& mesh=meshes.parts.at(part.mesh);if(out.vertices.size()+mesh.vertices.size()>65536||out.faces.size()+mesh.faces.size()>65536)throw std::runtime_error("Compound mesh exceeds supported bounds");const int base=int(out.vertices.size());for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x,v.y,v.z,part.angles[0],part.angles[1],part.angles[2]);out.vertices.push_back({r[0]+part.position.x,r[1]+part.position.y,r[2]+part.position.z});}for(auto face:mesh.faces){if(part.damageShade)face.damageShade=part.damageShade;for(int i=0;i<face.count;i++)face.indices[i]+=base;out.faces.push_back(face);}}
+ for(const auto& part:parts){const auto& mesh=meshes.parts.at(part.mesh);if(out.vertices.size()+mesh.vertices.size()>65536||out.faces.size()+mesh.faces.size()>65536)throw std::runtime_error("Compound mesh exceeds supported bounds");const int base=int(out.vertices.size());for(const auto& v:mesh.vertices){const auto r=transformPartVector(v.x,v.y,v.z,part.angles[0],part.angles[1],part.angles[2]);out.vertices.push_back({r[0]+part.position.x,r[1]+part.position.y,r[2]+part.position.z});}for(auto face:mesh.faces){if(part.shadeRow){face.shadeRow=part.shadeRow;face.shadeBank=part.shadeBank;}for(int i=0;i<face.count;i++)face.indices[i]+=base;out.faces.push_back(face);}}
  return out;
 }
