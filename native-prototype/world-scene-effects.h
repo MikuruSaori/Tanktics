@@ -26,7 +26,7 @@ struct SceneEffects {
  // original face flags: the sprite path and atlas frame updates remain active.
  bool shadeSpriteTrail(int id){if(id<0||id>=int(ModelEffects::Capacity)||!pool.slots[id].active||spriteKinds[id]!=2)return false;drawFlags[id]=0x8009;return true;}
  //4b1aa0: parent resolver and caller-owned countdown retire this visual.
- int spawnTankDelay(){const int id=spawn(892);if(id>=0){drawFlags[id]=0x6009;pool.slots[id].flags|=0x200;pool.slots[id].fade=-1;}return id;}
+ int spawnTankDelay(const std::array<int,5120>& sine){const int id=spawn(892);if(id>=0){drawFlags[id]=0x6009;pool.slots[id].flags|=0x200;pool.slots[id].fade=-1;pool.slots[id].increment=modelEffectRotation(0x38,0x133,0,sine,0);pool.slots[id].rotates=true;}return id;}
  int spawnAnimated(int selector,uint16_t life=0xffff){for(size_t i=0;i<modelArt.programs.size()+extraPrograms.size();i++){const auto& p=program(int(i));if(p.selector!=selector)continue;const int id=spawn(p.frames.front()[0],life);if(id>=0)modelClocks[id].start(int(i),p);return id;}return -1;}
  // 420160 selects4009; original textured muzzle faces carry2, so the
  // combined primitive is400b. Keep its texture/coverage before shade and blend.
