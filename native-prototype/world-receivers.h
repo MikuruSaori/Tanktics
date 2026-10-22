@@ -15,6 +15,6 @@ struct ReceiverMechanicalState {
  void step(const ReceiverModelCatalog& catalog){shellYaw=(shellYaw+125)&4095;coreYaw=(coreYaw-56)&4095;if(clock.program>=0)clock.step(catalog.programs.at(clock.program));}
 };
 struct ReceiverRuntime {
- int obstacle=-1;bool retiring=false,effectsEmitted=false;CompoundHealth health;IgnitionStatus ignition;std::array<ContactObstacle,3> contacts{};
+ int obstacle=-1;bool retiring=false,effectsEmitted=false;CompoundHealth health;std::array<ContactObstacle,3> contacts{};
  int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
 };
