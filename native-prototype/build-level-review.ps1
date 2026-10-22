@@ -23,6 +23,10 @@ try {
   node .\prepare-level.cjs L:0 --receiver-effects
   if($LASTEXITCODE -ne 0){throw 'Original receiver destruction preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-transmitter-models.bin')){
+  node .\prepare-level.cjs L:0 --transmitters
+  if($LASTEXITCODE -ne 0){throw 'Original transmitter model preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-switch-art.bin')){
   node .\prepare-level.cjs L:0 --switch-art
   if($LASTEXITCODE -ne 0){throw 'Shared original switch art preparation failed'}

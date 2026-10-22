@@ -132,6 +132,7 @@ void frame(const World& world,const Camera& camera,void* pixels,int pitch){
 #include "world-boulder-effects.h"
 #include "world-minimap.h"
 #include "world-receivers.h"
+#include "world-transmitters.h"
 #include "world-receiver-effects.h"
 #include "world-switches.h"
 #include "world-level.h"
