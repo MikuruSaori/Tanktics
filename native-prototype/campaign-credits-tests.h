@@ -3,6 +3,8 @@
 int campaignCreditsTests(const fs::path&home){
  Menu m(home/"assets");int checks=0;
  auto check=[&](bool ok,const char*why){require(ok,why);++checks;};
+ // Traverse every original emblem frame twice, including twenty-frame screens.
+ for(int screen:{0,1,2,3,4,5,6,11,21,24}){Menu animated(home/"assets");animated.loadScreen(screen);const auto it=std::find_if(animated.widgets.begin(),animated.widgets.end(),[](const auto& w){return w.d.type==16;});check(it!=animated.widgets.end(),"Every front-end screen retains original animated emblem");const int count=int(it->frames.size());std::vector<int> visits(count);for(int frame=0;frame<count*2;frame++){check(animated.emblem==frame%count,"Emblem visits every original frame before reset");++visits.at(animated.emblem);animated.compose();animated.advanceEmblem();}check(animated.emblem==0&&std::all_of(visits.begin(),visits.end(),[](int n){return n==2;}),"Two full rotations wrap without omitting the latter half");}
  auto click=[&](int id){auto d=m.widget(id).d;m.motion(float(d.x+d.w/2),float(d.y+d.h/2));m.button(true);m.button(false);};
  auto enabled=[&](int id){auto d=m.widget(id).d;return m.clickable(m.hit(float(d.x+1),float(d.y+1)));};
  // Exercise pending requests through menu actions, including a second release
