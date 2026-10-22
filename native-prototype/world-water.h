@@ -46,19 +46,21 @@ std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int
 }
 double waterEdge(const WaterVertex& a,const WaterVertex& b,double x,double y){return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);}
 bool waterTopLeft(const WaterVertex& a,const WaterVertex& b){return b.y<a.y||(b.y==a.y&&b.x>a.x);}
-void waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr){
+bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr){
  a.x-=cameraX;a.y-=cameraY;b.x-=cameraX;b.y-=cameraY;c.x-=cameraX;c.y-=cameraY;
- double area=waterEdge(a,b,c.x,c.y);if(area==0)return;if(area<0){std::swap(b,c);area=-area;}
+ double area=waterEdge(a,b,c.x,c.y);if(area==0)return false;if(area<0){std::swap(b,c);area=-area;}
  const int xmin=std::max(0,int(std::floor(std::min({a.x,b.x,c.x})))),xmax=std::min(W-1,int(std::ceil(std::max({a.x,b.x,c.x}))));
  const int ymin=std::max(0,int(std::floor(std::min({a.y,b.y,c.y})))),ymax=std::min(H-1,int(std::ceil(std::max({a.y,b.y,c.y}))));
- for(int y=ymin;y<=ymax;y++){auto row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=xmin;x<=xmax;x++){
+ bool visible=false;for(int y=ymin;y<=ymax;y++){auto row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=xmin;x<=xmax;x++){
   const double e0=waterEdge(b,c,x+0.5,y+0.5),e1=waterEdge(c,a,x+0.5,y+0.5),e2=waterEdge(a,b,x+0.5,y+0.5);
   if((e0<0||(e0==0&&!waterTopLeft(b,c)))||(e1<0||(e1==0&&!waterTopLeft(c,a)))||(e2<0||(e2==0&&!waterTopLeft(a,b))))continue;
+  if(x>=168&&x<632&&y>=8&&y<472)visible=true; // Original STON gameplay interior, excluding opaque sidebar/borders.
   const int u=int(std::floor((e0*a.u+e1*b.u+e2*c.u)/area)),v=int(std::floor((e0*a.v+e1*b.v+e2*c.v)/area));const uint8_t source=w.texture[(v&63)*256+(u&255)];if(indices){const auto background=indices->find(row[x]);if(background==indices->end())throw std::runtime_error("Non-indexed water blend background");row[x]=palette[w.blend[(size_t(source)<<8)|background->second]];}else row[x]=palette[source];
  }}
+ return visible;
 }
-void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr){
+void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr,const std::function<void(int)>* observe=nullptr){
  const int shapes[][4]={{0,0,0,0},{3,0,2,0},{1,2,0,0},{0,1,3,0},{2,3,1,0},{0,1,2,3}};
  std::unordered_map<uint32_t,uint8_t> indices;if(!w.blend.empty()){if(w.blend.size()!=65536)throw std::runtime_error("Invalid water blend table");for(size_t i=0;i<palette.size();i++)indices.emplace(palette[i],uint8_t(i));}
- for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);if(p.shape==5)waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);}
+ for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];bool visible=waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices);if(p.shape==5)visible=waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()?nullptr:&indices)||visible;if(visible&&observe)(*observe)(p.group);}
 }
