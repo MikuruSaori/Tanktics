@@ -18,8 +18,13 @@ struct GameplaySidebar {
   if(i.x<0||i.width<1||i.x>640-i.width||skip<0||count<0||skip+count>i.height||dy<0||dy+count>480||palette.size()!=256||pitch<640*4)throw std::runtime_error("Invalid sidebar draw span");
   for(int y=0;y<count;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(dy+y)*pitch);for(int x=0;x<i.width;x++){const uint8_t index=i.states[state][(y+skip)*i.width+x];if(i.id<0||index)row[i.x+x]=palette[index];}}
  }
+ void drawFrame(const std::vector<uint32_t>& palette,void* pixels,int pitch,bool sidebarVisible=true)const{
+  for(int id=-2;id>=-4;id--)blit(image(id),palette,pixels,pitch);const auto& panel=image(-1);if(sidebarVisible){blit(panel,palette,pixels,pitch);return;}
+  //447f20 retains border8 while removing the160-pixel sidebar aperture.
+  for(int y=0;y<panel.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=0;x<panel.width;x++)if(x<8||y<8||y>=472)row[x]=palette[panel.states[0][size_t(y)*panel.width+x]];}
+ }
  void draw(const std::vector<uint32_t>& palette,void* pixels,int pitch,SidebarReadouts readouts={})const{
-  for(int id=-1;id>=-4;id--)blit(image(id),palette,pixels,pitch);
+  drawFrame(palette,pixels,pitch);
   // The menu/zoom controls and empty inspection backgrounds are original
   // artwork only. They do not expose unimplemented gameplay commands.
   for(int id:{0,1,2,3,4,5,12,16,6,49})blit(image(id),palette,pixels,pitch);
@@ -43,7 +48,7 @@ struct GameplaySidebar {
   const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;
   blit(fill,palette,pixels,pitch,0,skip);blit(marker,palette,pixels,pitch,0,0,marker.height,fill.y+skip-marker.height/2);
  }
- static bool worldPoint(int x,int y){return x>=168&&x<632&&y>=8&&y<472;}
+ static bool worldPoint(int x,int y,bool sidebarVisible=true){return x>=(sidebarVisible?168:8)&&x<632&&y>=8&&y<472;}
 };
 GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
  if(bytes.size()<16||bytes.size()>512*1024||std::memcmp(bytes.data(),"TNSB",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+12)!=0)throw std::runtime_error("Invalid gameplay sidebar header");
@@ -78,5 +83,6 @@ int sidebarTests(const GameplaySidebar& sidebar){
  // Known source fixed-point results differ from rounding a width percentage.
  for(const auto value: {std::array<int,2>{0,0},{200,63},{399,127}}){std::fill(pixels.begin(),pixels.end(),sentinel);SidebarReadouts r;r.production=value[0];sidebar.draw(palette,pixels.data(),pitch,r);const auto& marker=sidebar.image(51);bool matches=true;for(int y=0;y<marker.height;y++)for(int x=0;x<marker.width;x++){const auto color=marker.states[0][y*marker.width+x];if(color)matches&=pixels[(marker.y+y)*(pitch/4)+marker.x+value[1]+x]==palette[color];}check(matches);}
  auto outside=sidebar.image(51);outside.x=640;bool rejected=false;try{sidebar.blit(outside,palette,pixels.data(),pitch);}catch(const std::exception&){rejected=true;}check(rejected);
+ {const auto full=pixels;std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.drawFrame(palette,pixels.data(),pitch,false);bool aperture=true,frameSame=true,padding=true;size_t written=0;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++){const auto v=pixels[size_t(y)*(pitch/4)+x];if(x>=640){padding=padding&&v==sentinel;continue;}if(GameplaySidebar::worldPoint(x,y,false))aperture=aperture&&v==sentinel;else{frameSame=frameSame&&v==full[size_t(y)*(pitch/4)+x];++written;}}check(aperture&&frameSame&&padding&&written==17664);check(pixels[250*(pitch/4)+100]==sentinel&&!GameplaySidebar::worldPoint(100,250)&&GameplaySidebar::worldPoint(100,250,false));}
  for(int x:{167,168,631,632})for(int y:{7,8,471,472})check(GameplaySidebar::worldPoint(x,y)==(x>=168&&x<632&&y>=8&&y<472));return checks;
 }

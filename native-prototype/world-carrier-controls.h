@@ -73,13 +73,14 @@ struct CarrierControls {
   else{carrierInput=saved;relativeActive=false;crane.motion.pending=false;crane.status="Unsupported original carrier input arithmetic";}
   relativePending=false;
  }
- static void follow(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){
+ static std::array<int,2> cameraTarget(const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){
   //425ab0 predicts XZ;447410 follows a terrain/body midpoint by quarter error.
   const double x=crane.x+crane.motion.velocity.x,z=crane.z+crane.motion.velocity.z,y=(physics.world.height(crane.x,crane.z)/65536.0+bird.bodyY())/2;
   const auto offset=shake?shake->offset(int32_t(std::trunc(x*65536)),int32_t(std::trunc(z*65536))):std::array<int32_t,2>{};const double tx=x+offset[0]/65536.0,tz=z+offset[1]/65536.0;
   const int px=int(std::trunc((tx-tz)*24+(crane.c.dimension-1)*24+48)),py=int(std::trunc((tx+tz)*12+234-y*(6*7.9289566e-05*65536)));
-  camera.move(world,std::floor((px-camera.x-(camera.left+camera.right)/2)/4),std::floor((py-camera.y-(camera.top+camera.bottom)/2)/4));
+  return {px,py};
  }
+ static void follow(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){const auto point=cameraTarget(crane,bird,physics,shake);camera.move(world,std::floor((point[0]-camera.x-(camera.left+camera.right)/2)/4),std::floor((point[1]-camera.y-(camera.top+camera.bottom)/2)/4));}
  static std::vector<BodyTargetCandidate> componentTargets(const Crane& crane,const ContactPhysics& physics){std::vector<BodyTargetCandidate> out;const auto& c=crane.c;for(size_t group=0;group<c.stacks.size();group++){const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);const bool carried=crane.held==root&&crane.attached;const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);out.push_back({1,int(group),physics.position(root),point,radius,enabled});}return out;}
  static BodyTarget target(const Crane& crane,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
   std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};for(const auto& v:bird.meshes.parts[2].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
@@ -87,6 +88,14 @@ struct CarrierControls {
  }
  static ContactVector smoothPoint(ContactVector old,ContactVector target,bool known){auto half=[](double a,double b){return ((int64_t(std::trunc(a*65536))+int64_t(std::trunc(b*65536)))/2)/65536.0;};return known?ContactVector{half(old.x,target.x),half(old.y,target.y),half(old.z,target.z)}:target;}
 };
+// Shared view state; toggling changes only presentation and camera framing.
+struct GameplayView {
+ bool sidebarVisible=true;
+ void apply(Camera& camera)const{camera.left=sidebarVisible?168:8;camera.top=8;camera.right=632;camera.bottom=472;}
+ static bool toggleKey(const SDL_Event& event){return event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_T&&!event.key.repeat;}
+ void toggle(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics){sidebarVisible=!sidebarVisible;apply(camera);const auto point=CarrierControls::cameraTarget(crane,bird,physics);camera.move(world,point[0]-camera.x-(camera.left+camera.right)/2,point[1]-camera.y-(camera.top+camera.bottom)/2);}
+};
+void gameplayViewTests(const World& world,BirdMagnet& bird,const ContactPhysics& physics){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};GameplayView view;Camera camera;view.apply(camera);camera.reset(world);const auto& crane=bird.crane;const auto before=ContactVector{crane.x,crane.y,crane.z},velocity=crane.motion.velocity;const int held=crane.held;const bool armed=crane.magnetArmed;const auto point=CarrierControls::cameraTarget(crane,bird,physics);for(int i=0;i<4;i++){view.toggle(world,camera,crane,bird,physics);check(view.sidebarVisible==bool(i%2)&&camera.left==(i%2?168:8)&&camera.top==8&&camera.right==632&&camera.bottom==472,"T alternates exact original sidebar/wide apertures");check(camera.x==std::clamp(double(point[0]-(camera.left+camera.right)/2),-double(camera.left),double(world.w-camera.right))&&camera.y==std::clamp(double(point[1]-240),-8.0,double(world.h-472)),"View toggle recenters shared crane framing within terrain bounds");check((ContactVector{crane.x,crane.y,crane.z}-before).length()==0&&(crane.motion.velocity-velocity).length()==0&&crane.held==held&&crane.magnetArmed==armed,"View toggle preserves crane physics and capture state");}SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.key=SDLK_T;check(GameplayView::toggleKey(e),"T keydown requests view toggle");e.key.repeat=true;check(!GameplayView::toggleKey(e),"Held T does not repeatedly toggle");e.key.repeat=false;e.type=SDL_EVENT_KEY_UP;check(!GameplayView::toggleKey(e),"T release leaves view unchanged");std::cout<<checks<<" shared sidebar view and crane framing checks passed\n";}
 struct CarrierDeviceInput {
  double x=0,y=0;bool followCamera=true;
  void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel)followCamera=true;}
