@@ -149,6 +149,9 @@ struct ContactPhysics {
  std::function<const ContactObstacle*(int)> anchoredParent;
  bool resourceDynamics=false;std::vector<int> removals;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
+ std::function<bool(int,ContactVector&)> rootForceOverride;
+ std::function<bool(int)> preserveRootRotation;
+ std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -320,7 +323,7 @@ struct ContactPhysics {
  //49ee20: seven liquid resistances, independent from ground materials.
  static int liquidResistance(int type){return type==0||type==2||type==5?0x3333:0x1999;}
  int liquidLift(int group)const{if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return 0;const int id=c.stacks[group].front();const uint32_t flags=motionRootFlags?motionRootFlags(group):world.parts[id].flags;if(!(flags&0x4000000u)||!states[group].submerged)return 0;const auto p=position(id);const auto& cell=world.cells.at(world.cell(p.x,p.z));if(cell.type==7)return 0;const int64_t depth=std::abs(int64_t(cell.water))-int64_t(std::trunc(p.y*65536))-world.parts[id].bounds[2];return depth>0?int(depth>>2):0;}
- ContactVector rootForces(int group,ContactVector velocity,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{const auto point=position(c.stacks[group].front());const int type=world.cells.at(world.cell(point.x,point.z)).type;return forces(velocity,submerged,gravity,material,snap,type,liquidLift(group));}
+ ContactVector rootForces(int group,ContactVector velocity,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(rootForceOverride&&rootForceOverride(group,velocity))return velocity;const auto point=position(c.stacks[group].front());const int type=world.cells.at(world.cell(point.x,point.z)).type;return forces(velocity,submerged,gravity,material,snap,type,liquidLift(group));}
  ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true,int liquidType=1,int upward=0)const{if(gravity)v.y-=0.125;int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));uint64_t squared=uint64_t(int64_t(vx)*vx+int64_t(vy)*vy+int64_t(vz)*vz)/65536;int length=int(std::sqrt(double(squared)))*256;int resistance=contactMul(submerged?liquidResistance(liquidType):material>=0?world.surfaces.at(material*2):0x666,int(std::sqrt(double(std::max(0,length))))*256);int factor=65536-resistance;v={contactMul(vx,factor)/65536.0,contactMul(vy,factor)/65536.0,contactMul(vz,factor)/65536.0};v.y+=upward/65536.0;if(snap&&v.length()<6553/65536.0)v={};return v;}
  void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(parented(b))targetMass=parentBody.mass;else if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?responseVelocity(b):ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(parented(b)){*parentBody.velocity=other+normal*(result[1]/65536.0-other.dot(normal));if(parentBody.contacted)*parentBody.contacted=true;}else if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;requestRootMotion(b,true);for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
  ContactVector bodyResponseNormal(int a,int b,ContactVector normal)const{if(b>=0&&(c.pieces[c.stacks[a].front()].entityType==9||c.pieces[c.stacks[b].front()].entityType==9)){const auto delta=responsePosition(a)-responsePosition(b);if(delta.length()>1.0/65536)return delta.unit();}return normal;}
@@ -401,6 +404,8 @@ struct ContactPhysics {
   int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;updateRootMotion(group);
   if(bottom>h+0.25){state.grounded=false;return;}
   if(bottom>h&&!state.grounded)return;
+  // Observe strict penetration before the portable ground response clamps it.
+  if(bottom<h&&terrainContact)terrainContact(group,int32_t(std::trunc(p.y*65536)),world.parts[id].bounds[2],world.height(p.x,p.z));
   if(!state.grounded&&state.velocity.y<0&&bottom<h&&c.stacks[group].size()==1){const int material=world.material(p.x,p.z);const std::array<int,5> samples{{24,23,22,26,25}};if(material>=0&&material<5)worldSound(sound,4,samples[material],p.x,p.y,p.z,std::min(128,int(std::abs(state.velocity.y)*128)));}
   translate(group,{0,h-bottom,0});auto normal=groundNormal(p.x,p.z);double component=state.velocity.dot(normal),restitution=world.surfaces.at(world.material(p.x,p.z)*2+1)/65536.0;
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
@@ -418,6 +423,7 @@ struct ContactPhysics {
  }
  // Recovered velocity-driven airborne rolling. Visibility is supplied by the viewer.
  void angular(int group,ContactVector velocity,bool active=true){
+  if(preserveRootRotation&&preserveRootRotation(group))return;
   if(!c.meshes||c.stacks[group].empty())return;const int id=c.stacks[group].front();auto& root=c.pieces[id];
   if(!partAngularEligible(world.parts[id].flags,active,angularVisible[id]))return;
   int radius=0;for(int value:world.parts[id].bounds)radius=std::max(radius,std::abs(value));

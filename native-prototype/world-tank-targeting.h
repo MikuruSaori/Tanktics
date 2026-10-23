@@ -48,6 +48,9 @@ struct TankAttackPacket {
 struct TankDeployment {
  uint8_t flags=0;int16_t requestedDelay=0,remainingDelay=0;int32_t nativeResetValue=0;
  static constexpr int32_t InitialHeight=0x140000;
+ //4b3b70 airborne tank drag is a fixed factor BEFORE gravity. It is not
+ // the free component adapter's speed-dependent resistance/snap rule.
+ static int32_t airVelocity(int32_t value,bool vertical=false){return int32_t(std::nearbyint(float(value)*float(0x10000-0x666)*float(1.0/65536)))-(vertical?8192:0);}
  //4bbf60 converts unsigned script duration operand through exact double20 then ftol.
  static int16_t scriptDelayTicks(uint32_t value){return int16_t(uint16_t(uint64_t(value)*20));}
  bool active()const{return (flags&0x80)!=0;}

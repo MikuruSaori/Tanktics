@@ -18,7 +18,7 @@ struct SourceNativeCombat {
  }
  ~SourceNativeCombat(){sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
- State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;}return state;}
+ State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;auto& state=get(group);state.pending=targets.capture(body);state.attack.pending=targets.packet(state.pending,forced,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body);return true;}
  int body(const SourceAttackTarget& target)const{return target.source>=0?SourceCombat::SceneTargetBase+target.source:target.group>=0?sim.combat->targetMember(target.group):target.body;}
  SourceAttackTarget capture(AcquisitionTarget id)const{return targets.capture(id.kind==AcquisitionTarget::Tank?sim.combat->targetMember(id.identity):id.identity);}
@@ -86,4 +86,34 @@ void sourceNativeCombatTests(){
  }
  check(!sim.tankControllerStep&&!combat.pendingOrder&&bool(drive.orderAccepted),"Leaving native combat restores route admission and removes owned callbacks");
  std::cout<<checks<<" integrated source native attack pursuit and completion checks passed\n";
+}
+
+void sourceTankDeploymentTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ check(TankDeployment::airVelocity(0,true)==-8192&&TankDeployment::airVelocity(65536)==63898&&TankDeployment::airVelocity(-65536,true)==-72090,"Original airborne tank drag precedes gravity with fixed native factor");
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& p=sim.physics;auto& c=level.components;SourceNativeCombat native(sim);
+ std::fill(p.obstacleAlive.begin(),p.obstacleAlive.end(),false);for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={1,1,1,1};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);
+ for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()){const int root=c.stacks[group].front();p.translate(int(group),ContactVector{75.0+int(group)%10,15,90}-p.position(root));}
+ const auto seed=p.randomState;const int before=sim.actors.count,group=sim.deployTankTemplate(0,1,20,20,3);check(group>=0,"Deployment constructs an actual original enemy template");
+ auto& state=sim.tanks[group];const int root=c.stacks[group].front();const auto members=c.stacks[group];
+ check(p.randomState==seed&&sim.actors.count==before+int(members.size())+1&&p.position(root).x==20&&p.position(root).z==20&&p.position(root).y==20,"Native deployment reserves normal actors and sets absolute root height20");
+ check(state.deployment.active()&&state.deployment.remainingDelay==3&&!sim.actorReady(group),"Deployment and requested delay block normal tank control");
+ bool protectedAll=true;for(int id:members)protectedAll&=(p.world.parts[id].flags&0x40000u)&&!p.protectedParts[id];check(protectedAll,"Every real component receives native damage protection without freezing portable physics");
+ check(state.deploymentFactory==sim.factories.front().source&&state.deploymentTarget.actor()==sim.actorOwners.staticActor(state.deploymentFactory,1).slot&&(state.modes.flags&0xc0010000u)==0xc0010000u,"Enemy deployment seeds the actual local factory root attack and native acquisition flags");
+ const int health=c.pieces[root].health.value;DamagePacket damage{{100,0,0,0,0,0,0}};sim.damagePart(root,damage);check(c.pieces[root].health.value==health,"Native deployment damage flag protects the actual constructed body");
+ sim.paused=true;const auto flags=state.modes.flags;sim.stepTankDeployment(group);sim.stepTankDelay(group);check(state.modes.flags==flags&&state.deployment.remainingDelay==3&&p.states[group].velocity.y==0,"Pause freezes deployment lift/spin and native delay");sim.paused=false;
+ sim.stepTankDelay(group);sim.stepTankDeployment(group);check(state.deployment.remainingDelay==2&&p.states[group].velocity.y==8110/65536.0&&c.pieces[root].spinYaw==34,"Wrapper deployment adds exact lift and yaw while advancing the ordinary delay");
+ // Start a clean full descent after separately checking wrapper arithmetic.
+ p.states[group].velocity={};for(int id:members)c.pieces[id].spinYaw=0;
+ bool descending=false;int ticks=0;for(;ticks<1200&&state.deployment.active();ticks++){const auto previous=p.position(root).y;p.step();sim.stepTankDelay(group);native.step(group);sim.stepTankDeployment(group);descending|=p.position(root).y<previous;}
+ check(descending&&ticks<1200&&!state.deployment.active(),"Actual template descends through shared physics and releases deployment on terrain penetration");
+ check(p.position(root).y+p.world.parts[root].bounds[2]/65536.0>=-1.0/65536&&p.position(root).y<2,"Landing response leaves the original tracks at the terrain surface");
+ protectedAll=false;for(int id:members)protectedAll|=(p.world.parts[id].flags&0x40000u)!=0;check(!protectedAll,"Ground contact clears native deployment protection on every surviving component");
+ check(state.deployment.remainingDelay==2&&(state.modes.flags&2u)&&!sim.actorReady(group),"Landing reissues saved delay and same wrapper pass consumes its first tick");
+ const auto activeYaw=c.pieces[root].spinYaw;sim.stepTankDeployment(group);check(c.pieces[root].spinYaw==activeYaw,"Completed landing cannot keep spinning or applying lift");
+ sim.stepTankDelay(group);sim.stepTankDelay(group);check(state.deployment.remainingDelay==0&&(state.modes.flags&2u),"Native landing countdown retains its zero-reaching wrapper update");sim.stepTankDelay(group);check(!(state.modes.flags&2u)&&sim.actorReady(group),"Following zero-count wrapper pass restores readiness");
+ native.step(group);check(native.states[group].attack.active.actor()==state.deploymentTarget.actor()&&native.states[group].active.source==state.deploymentFactory&&(state.modes.flags&0x20000u),"First ready combat visit copies original deployment factory order into shared attack runtime");
+ damage={{100,0,0,0,0,0,0}};sim.damagePart(root,damage);check(c.pieces[root].health.value<health,"Landed component resumes normal native damage admission");
+ const int count=sim.actors.count;check(sim.deployTankTemplate(0,1,-1,20,0)<0&&sim.deployTankTemplate(0,9,20,20,0)<0&&sim.actors.count==count,"Invalid deployment requests cannot allocate partial templates");
+ std::cout<<checks<<" source native tank deployment descent, protection and landing checks passed\n";
 }
