@@ -297,8 +297,9 @@ struct TankDrive {
   for(size_t g=0;g<c.stacks.size();g++){auto s=orderStats(int(g));auto& o=orders[g];if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!stats(int(g)).ready){selected=-1;status="Tank inactive - reassemble before selecting";}continue;}
    if(!physics.integrates(int(g)))continue;
    if(!o.members.empty()&&o.members!=c.stacks[g])o={};if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);auto& state=physics.states[g];
-   if(pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;continue;}
-   physics.driven[g]=true;state.grounded=true;state.moving=true;
+   const bool floating=physics.motionRootFlags&&(data.tracks[c.pieces[s.tracks].variant].flags&3)==3&&state.submerged;
+   if(!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;continue;}
+   physics.driven[g]=!floating;if(floating){state.velocity.x=state.velocity.z=0;}else state.grounded=true;state.moving=true;
    if(o.searchSerial){o.speed=0;o.commanded=false;continue;}
    if(o.commanded){const auto moved=pos-o.from;if(moved.dot(o.velocity)<=o.velocity.dot(o.velocity)*.2)o.stalled++;else o.stalled=0;o.commanded=false;if(o.stalled>=10){o.blocked=9;recover(int(g));continue;}}
    if(o.waiting){recover(int(g));continue;}
@@ -318,7 +319,7 @@ struct TankDrive {
    double speed=std::min(maxSpeed(int(g),pos.x,pos.z),distance);o.speed=std::min(speed,o.speed+.125);if(std::abs(error)>341)o.speed=0;
    double angle=nextYaw*3.14159265358979323846/2048;const double sign=escaping&&o.reverse?-1:1;ContactVector v{std::sin(angle)*o.speed*sign,0,std::cos(angle)*o.speed*sign};
    if(!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));continue;}
-   o.blocked=0;physics.driveVelocity[g]=v;o.from=pos;o.velocity=v;o.commanded=v.length()>0;
+   o.blocked=0;physics.driveVelocity[g]=v;if(floating){state.velocity.x=v.x;state.velocity.z=v.z;}o.from=pos;o.velocity=v;o.commanded=v.length()>0;
    const double forward=state.velocity.x*std::sin(angle)+state.velocity.z*std::cos(angle);c.trackMotion(s.tracks,int(std::trunc(forward*65536)),!o.commanded);
   }
  }

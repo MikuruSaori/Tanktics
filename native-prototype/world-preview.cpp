@@ -47,6 +47,7 @@ World load(const std::string& name="training1"){const char* base=SDL_GetBasePath
 #include "world-camera-shake.h"
 #include "world-health.h"
 #include "world-tank-status.h"
+#include "world-tank-motion.h"
 #include "world-projectiles.h"
 #include "world-components.h"
 #include "world-interactions.h"
