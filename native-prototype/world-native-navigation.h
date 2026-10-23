@@ -47,6 +47,31 @@ struct NativeNavigationPolicy {
   return mask;
  }
 };
+// Native actor+1e9 class, actor flags, spatial flags+1e1 and private state.
+// Supply these from constructor/runtime evidence, never portable provenance kinds.
+struct NativeNavigationActor {
+ int nativeClass=-1;uint32_t flags=0,privateWord=0;uint16_t spatialFlags=1;
+ uint8_t privateOwner=4;bool parented=false,hasGraphic=false,graphicEnabled=true;
+ std::array<int,4> playerControl{{-1,-1,-1,-1}};
+ bool enemyControl(int owner)const{return owner>=0&&owner<4&&playerControl[owner]==2;}
+ //4a2d00: only modes50/51 participate; owner4 is deliberately neutral.
+ bool privateOwnership(int owner)const{return privateWord==51||(privateWord==50&&privateOwner!=4&&privateOwner==owner);}
+ bool blocksC(int owner)const{
+  switch(nativeClass){case 0:return true;case 1:return privateOwnership(owner);case 9:return true;case 10:case 11:return false;case 22:return (privateWord&16)!=0;default:return !(flags&0x80000000u)||enemyControl(owner);}
+ }
+ bool blocksD(int owner)const{
+  switch(nativeClass){case 0:case 2:case 10:case 11:case 13:case 16:case 20:case 22:return false;case 1:return privateOwnership(owner);case 9:return uint8_t(privateWord)!=0;default:return !(flags&0x80000000u)||enemyControl(owner);}
+ }
+ uint32_t mask()const{
+  if(parented||!(flags&4u)||(hasGraphic&&!graphicEnabled)||!(spatialFlags&3))return 0;
+  //4a22d0 chooses bit2 before bit1. These are distinct spatial modes,
+  // not a render interpolation phase or the private actor provenance kind.
+  const auto phase=(spatialFlags&2)?NativeNavigationPolicy::Request::Current:NativeNavigationPolicy::Request::Alternate;
+  const bool c0=blocksC(0),c1=blocksC(1);
+  const uint8_t weight=(flags&0x80000000u)?NativeNavigationPolicy::attachmentWeight(nativeClass):0;
+  return NativeNavigationPolicy::actorMask(c0,blocksD(0),c1,blocksD(1),weight,phase);
+ }
+};
 struct NativeNavigationGrid {
  int width,height;
  // Native mask grid is Z-major, reservation-owner grid X-major, both stride128.
@@ -87,6 +112,22 @@ inline void nativeNavigationTests(const DriveData& drive){
  using P=NativeNavigationPolicy;using A=NativeNavigationGrid::Admission;
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  P policy(drive);
+ // Independent class outcomes from4a2c50/4a2d50 with zero private state.
+ const std::array<int,32> cLocal{{1,0,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1}};
+ const std::array<int,32> dLocal{{0,0,0,1,1,1,1,1,1,0,0,0,1,0,1,1,0,1,1,1,0,1,0,1,1,1,1,1,1,1,1,1}};
+ for(int nativeClass=0;nativeClass<32;nativeClass++)for(bool weighted:{false,true}){
+  NativeNavigationActor actor;actor.nativeClass=nativeClass;actor.flags=4u|(weighted?0x80000000u:0);actor.playerControl={0,2,-1,-1};
+  const bool specialC=nativeClass==0||nativeClass==1||nativeClass==9||nativeClass==10||nativeClass==11||nativeClass==22;
+  const bool specialD=nativeClass==0||nativeClass==1||nativeClass==2||nativeClass==9||nativeClass==10||nativeClass==11||nativeClass==13||nativeClass==16||nativeClass==20||nativeClass==22;
+  check(actor.blocksC(0)==bool(cLocal[nativeClass]&&(!weighted||specialC))&&actor.blocksD(0)==bool(dLocal[nativeClass]&&(!weighted||specialD)),"Original native class switches distinguish local collision categories and weighted pickup permissions");
+  check(actor.blocksC(1)==bool(cLocal[nativeClass])&&actor.blocksD(1)==bool(dLocal[nativeClass]),"Original enemy control2 sees weighted actors through both native class predicates");
+ }
+ NativeNavigationActor actor;actor.flags=4;actor.nativeClass=1;
+ for(int mode:{0,49,50,51,52})for(int owner=0;owner<5;owner++){actor.privateWord=mode;actor.privateOwner=uint8_t(owner);for(int viewer=0;viewer<2;viewer++)check(actor.blocksC(viewer)==(mode==51||(mode==50&&owner==viewer))&&actor.blocksD(viewer)==actor.blocksC(viewer),"Native class1 private modes50/51 preserve owner-specific and neutral admission");}
+ actor.nativeClass=9;for(int mode:{0,1,256,257}){actor.privateWord=mode;check(actor.blocksC(0)&&actor.blocksD(0)==bool(mode&255),"Native class9 reads its private low byte and has distinct C/D predicates");}
+ actor.nativeClass=22;for(int mode:{0,1,16,17,256}){actor.privateWord=mode;check(actor.blocksC(0)==bool(mode&16)&&!actor.blocksD(0),"Native class22 tests private bit16 only for C occupancy");}
+ actor.nativeClass=0;actor.privateWord=0;actor.spatialFlags=1;check(actor.mask()==0x44000000u,"Default native spatial mode stamps alternate owner C bits without invented attachment weight");actor.spatialFlags=2;check(actor.mask()==0x11000000u,"Native spatial bit2 selects current owner C occupancy");actor.spatialFlags=3;check(actor.mask()==0x11000000u,"Native spatial bit2 takes precedence when both modes are set");actor.spatialFlags=4;check(actor.mask()==0,"Actors without either native spatial bit do not stamp occupancy");actor.spatialFlags=1;actor.flags=0;check(actor.mask()==0,"Actor navigation requires original actor flag4");actor.flags=4;actor.parented=true;check(actor.mask()==0,"Parented component actors do not stamp a separate occupancy rectangle");actor.parented=false;actor.hasGraphic=true;actor.graphicEnabled=false;check(actor.mask()==0,"Disabled original graphic nodes exclude their actor from occupancy");actor.hasGraphic=false;check(actor.mask()==0x44000000u,"Actors with no graphic node can still occupy native navigation cells");actor.nativeClass=17;actor.flags=0x80000004u;actor.playerControl={0,0,-1,-1};check(actor.mask()==0x30000u,"Weighted native transmitter contributes weight3 without blocking local pickup masks");actor.nativeClass=5;check(actor.mask()==0x10000u,"Other weighted native actors contribute weight1");actor.playerControl[1]=2;check(actor.mask()==0xc0010000u,"Enemy-only weighted actor bits retain the alternate spatial layout");
+
  // Independent recovered results for the five terrain materials and seven liquids.
  const std::array<uint32_t,5> land{{1,0,0,0,19}};
  const std::array<uint32_t,7> wet{{0x7c0,0x3c0,0,0,0,0x3c0,0}};
