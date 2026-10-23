@@ -156,7 +156,7 @@ struct LoadedLevel {
    result.parts.push_back({e.flags,e.state,e.parent,attached?8:e.state,attached?239:255,!attached,!attached});
   }
   for(size_t entity=0;entity<data.entities.size();entity++){const auto& e=data.entities[entity];if(e.role!=2)continue;
-   const int group=entityToGroup[entity];const auto stats=tankComposition(components,drive,group);AssemblyActivation runtime;runtime.source=int(entity);runtime.group=group;runtime.initialized=true;runtime.tracks=stats.tracks;runtime.radar=stats.radar;runtime.power=stats.power;runtime.load=stats.load;runtime.ready=stats.active;runtime.health=components.health(group);
+   const int group=entityToGroup[entity];const auto stats=tankComposition(components,drive,group);AssemblyActivation runtime;runtime.source=int(entity);runtime.group=group;runtime.initialized=true;runtime.tracks=stats.tracks;runtime.radar=stats.radar;runtime.power=stats.power;runtime.load=stats.load;runtime.ready=stats.ready;runtime.health=components.health(group);
    runtime.commandFlags=e.flags|0x40000000u;
    if(stats.radar>=0){runtime.owner=components.pieces[stats.radar].variant;if(runtime.owner<0||size_t(runtime.owner)>=activationSetup.players.size())throw std::runtime_error("Missing assembly owner setup");runtime.control=activationSetup.players[runtime.owner].control;runtime.registered=true;if(runtime.control==2)runtime.commandFlags|=0x80000000u;runtime.radarSpeed=stats.power<stats.load?0:stats.power-stats.load<4?0x38:0x177;}
    result.assemblies.push_back(runtime);
@@ -301,7 +301,7 @@ struct LevelSimulation : CarrierControls {
   combat=std::make_unique<SourceCombat>(physics,drive,l.meshes,l.scene,projectileData,carrierInputTables.sine);
   combat->actors=&actors;
   combat->orderAccepted=[this](int group,int){if(group>=0&&group<int(tanks.size())&&tanks[group].live)tanks[group].modes.requestAttack();};
-  combat->eligible=[this](int group){return supportedGroup(group)&&drive.eligible(group)&&drive.stats(group).active;};
+  combat->eligible=[this](int group){return supportedGroup(group)&&drive.eligible(group)&&drive.stats(group).ready;};
   combat->actorEligible=[this](int group){return actorReady(group);};
   combat->payload=[this](int emitter,int type){return projectilePayload(emitter,type);};
   combat->impact=[this](const ProjectilePayload& shot,int target){return projectileHit(shot,target);};
@@ -684,7 +684,7 @@ struct LevelSimulation : CarrierControls {
    const auto& members=level.components.stacks[group];if(members.empty())continue;
    const auto stats=tankComposition(level.components,drive.data,int(group),carrier.held);if(members.size()<2)continue;
    AssemblyActivation a;const auto old=std::find_if(previous.begin(),previous.end(),[&](const auto& p){return p.group==int(group);});if(old!=previous.end()&&!tanks[group].fresh)a=*old;else a.commandFlags=tanks[group].modes.flags;tanks[group].fresh=false;
-   a.group=int(group);a.initialized=true;a.tracks=stats.tracks;a.radar=stats.radar;a.power=stats.power;a.load=stats.load;a.ready=stats.active;a.registered=stats.radar>=0;a.owner=a.registered?level.components.pieces[stats.radar].variant:-1;a.control=a.registered?level.activationSetup.players.at(a.owner).control:-1;a.radarSpeed=!a.registered||stats.power<stats.load?0:stats.power-stats.load<4?0x38:0x177;a.health=level.components.health(int(group));if(auto* state=tankStatus(int(group)))a.status=*state;activation.assemblies.push_back(a);
+   a.group=int(group);a.initialized=true;a.tracks=stats.tracks;a.radar=stats.radar;a.power=stats.power;a.load=stats.load;a.ready=stats.ready;a.registered=stats.radar>=0;a.owner=a.registered?level.components.pieces[stats.radar].variant:-1;a.control=a.registered?level.activationSetup.players.at(a.owner).control:-1;a.radarSpeed=!a.registered||stats.power<stats.load?0:stats.power-stats.load<4?0x38:0x177;a.health=level.components.health(int(group));if(auto* state=tankStatus(int(group)))a.status=*state;activation.assemblies.push_back(a);
   }
   syncTankTargets();
  }
@@ -697,7 +697,7 @@ struct LevelSimulation : CarrierControls {
  void flushScriptedResourceRemovals(){for(int source:scriptedResourceRemovals){if(level.sourceRetired(source))continue;for(size_t i=0;i<physics.world.sourceObstacles.size();i++){const auto& binding=physics.world.sourceObstacles[i];if(binding[0]==1&&binding[1]==source)physics.obstacleAlive[i]=false;}actorOwners.retireStatic(source,{0});level.retireStaticGroup(source);}scriptedResourceRemovals.clear();}
  GridScenery::Hit damageScenery(int index,const DamagePacket& packet){if(paused||index<0||index>=int(level.gridScenery.size()))return {};auto& scenery=level.gridScenery[index];const auto hit=scenery.hit(packet);if(hit.dead)effects->spawnScenery(scenery.model,scenery.sprite,level.gridPoses[index],level.gridDepths[index]);return hit;}
  void flushSceneryRemovals(){for(size_t index=0;index<level.gridScenery.size();index++)if(level.gridScenery[index].flush())for(size_t obstacle=0;obstacle<physics.world.sourceObstacles.size();obstacle++){const auto& source=physics.world.sourceObstacles[obstacle];if(source[0]==0&&source[1]==level.gridScenery[index].original)physics.obstacleAlive[obstacle]=false;}}
- bool actorReady(int group)const{const auto s=tankComposition(level.components,drive.data,group,carrier.held);if(!s.active||s.radar<0)return false;const int owner=level.components.pieces[s.radar].variant;const auto* a=activation.assembly(group);return owner>=0&&owner<int(level.activationSetup.players.size())&&a&&a->registered&&!(a->commandFlags&2)&&group<int(tanks.size())&&!tanks[group].deployment.active();}
+ bool actorReady(int group)const{const auto s=tankComposition(level.components,drive.data,group,carrier.held);if(!s.ready||s.radar<0)return false;const int owner=level.components.pieces[s.radar].variant;const auto* a=activation.assembly(group);return owner>=0&&owner<int(level.activationSetup.players.size())&&a&&a->registered&&!(a->commandFlags&2)&&group<int(tanks.size())&&!tanks[group].deployment.active();}
  bool actorDestination(int group,double x,double z,double radius=0){refresh();if(!actorReady(group))return false;auto& order=drive.orders.at(group);const auto pending=drive.searches.find(group);const bool samePending=order.actor&&pending!=drive.searches.end()&&pending->second.search->x==x&&pending->second.search->z==z&&pending->second.radius==radius;const bool sameRoute=order.actor&&!order.searchSerial&&order.next<order.route.size()&&order.x==x&&order.z==z&&order.arrivalRadius==radius;if(!samePending&&!sameRoute&&!drive.destinationFor(group,x,z,radius))return false;ordered.at(group)=1;combat->cancel(group);return true;}
  bool actorAttack(int group,int target){refresh();return combat->command(group,target,true);}
  bool destination(double x,double z,double radius=0){refresh();cargoGoals.resize(level.components.stacks.size(),-1);const int group=drive.selected,previous=group>=0?cargoGoals[group]:-1;if(group>=0)cargoGoals[group]=-1;if(!drive.destination(x,z,radius)){if(group>=0)cargoGoals[group]=previous;return false;}ordered.at(drive.selected)=1;combat->cancel(drive.selected);return true;}
@@ -904,6 +904,7 @@ void sourceMissionActorTests(){
  sourceNativeWeaponResetTests();
  sourceNativeFiringTargetTests();
  sourceNativeGroupAttackTests();
+ sourceStationaryTankTests();
  sourceFinaleFoundationTests();
  sourceTankDeploymentTests();
  sourceGridSceneryTests();
