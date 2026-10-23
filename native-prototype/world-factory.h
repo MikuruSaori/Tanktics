@@ -1,4 +1,5 @@
 #pragma once
+#include "world-sheep-navigation.h"
 // Recovered factory queue/clock; output creation and sheep parenting are adapters.
 using FactoryOrder=std::array<uint8_t,4>;
 // 43cc30 keeps three independent child health words. The wrapper initially
@@ -23,8 +24,9 @@ struct FactoryZoneHighlight {
 };
 // Private26 controls color/conversion; private28 is remaining factory work.
 // They have different constructor values and must never share a predicate.
-struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;int colorProgress=0;
- static FactorySheep fromSource(int piece,int state){if(state!=0&&state!=2&&state!=4)throw std::runtime_error("Unsupported original sheep constructor state");FactorySheep s;s.piece=piece;s.colorProgress=state==4?0x7fff:state==2?54:0;s.mode=state==2?0x10:2;return s;}
+struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;int colorProgress=0,actorEra=5;
+ int pickupEra()const{return actorEra;}
+ static FactorySheep fromSource(int piece,int state){if(state!=0&&state!=2&&state!=4)throw std::runtime_error("Unsupported original sheep constructor state");FactorySheep s;s.piece=piece;s.actorEra=state==4?4:5;s.colorProgress=state==4?0x7fff:state==2?54:0;s.mode=state==2?0x10:2;return s;}
 };
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
 struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};

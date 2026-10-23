@@ -228,6 +228,7 @@
     "native-prototype/world-source-camera.h",
     "native-prototype/world-source-attack-targets.h",
     "native-prototype/world-native-combat.h",
-    "native-prototype/world-scenery-state.h"
+    "native-prototype/world-scenery-state.h",
+    "native-prototype/world-sheep-navigation.h"
   ]
 }
