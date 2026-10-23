@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareCrane}=require('./prepare-crane.cjs'),{prepareComponents}=require('./prepare-components.cjs'),{prepareIdle}=require('./prepare-idle.cjs'),{prepare}=require('./prepare-world.cjs');
-const {renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs'),{project,rotate}=require('./world-idle.cjs');
+const {renderScenery}=require('./world-scenery.cjs'),{renderWater,textureBytes}=require('./world-water.cjs'),{project,rotate}=require('./world-idle.cjs');
 // Match the established mesh raster in local coordinates. The older meshImage
 // adds the world origin before triangle evaluation, changing exact edge ties
 // through floating-point cancellation at some headings.
@@ -32,7 +32,7 @@ check(()=>assert.deepEqual(v.animation.birdFrames,Array.from({length:13},(_,i)=>
 check(()=>assert.deepEqual(v.animation.magnetDescriptor,[0,7,129]));
 check(()=>assert.deepEqual(v.animation.magnetMatrices.map(m=>[m[0],m[5],m[10]]),[[65536,65536,65536],[72089,65536,52428],[65536,65536,65536],[58982,65536,78643],[65536,65536,65536],[63897,67174,63897],[62259,68812,62259]]));
 const app=path.join(__dirname,'bin/tanktics-world.exe'),out=path.join(__dirname,'world-research');
-const water=world.waterAsset,b=water.bytes,texture=b.subarray(b.length-16384),wave=32+water.focus.length*8+water.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>b.readFloatLE(wave+i*32+j*4)));
+const water=world.waterAsset,b=water.bytes,texture=textureBytes(b),wave=32+water.focus.length*8+water.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>b.readFloatLE(wave+i*32+j*4)));
 const round=v=>v<0?-Math.round(-v):Math.round(v),minY=v.bytes.readInt32LE(20)/65536;
 for(let stage=0;stage<5;stage++){
  const poses=c.parts.map(p=>({x:p.gridPosition[0],y:p.gridPosition[1],z:p.gridPosition[2]})),tracks=poses[0],top=id=>poses[id].y+c.parts[id].bounds[3]/65536;

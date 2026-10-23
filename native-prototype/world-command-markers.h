@@ -48,15 +48,22 @@ CommandMarkerData decodeCommandMarkers(const std::vector<uint8_t>& b){
  return out;
 }
 CommandMarkerData loadCommandMarkers(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-command-markers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing command marker cache; run build-world.ps1");return decodeCommandMarkers(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+//47b250 type11: shared half-wave size phase, per-context Y rotation.
+struct CommandCursorMotion {
+ int phase=0,yaw=0,scale=65536;
+ void step(int kind,const std::array<int,4096>& sine){if(kind>=0&&kind<8){const int value=sine[phase&4095],half=value>=0?value/2:-int((-int64_t(value)+1)/2);scale=std::abs(half)+(kind<6?32768:49152);yaw=(yaw+(kind<6?136:113))&4095;}else scale=65536;phase+=256;if(phase>2048)phase-=2048;}
+ PartRotation matrix(const std::array<int,4096>& sine)const{const int s=sine[yaw&4095],c=sine[(yaw+1024)&4095];PartRotation r{{{{c,0,s}},{{0,65536,0}},{{-s,0,c}}}};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(auto& row:r)for(auto& v:row)v=shift(v)*shift(scale);return r;}
+};
 struct CommandMarkers {
  ContactPhysics& physics;CommandMarkerData data;Scenery selection;bool enabled=false,cursorVisible=false;int selected=-1,selectionStyle=0,mode=-1,frame=0,dwell=0,flash=-1,hover=-1,previousHover=-1,ringShade=-16,orbit=0,pulse=0;
- ContactVector point{},ringOrigin{};std::array<int,41> slots{};std::array<PartMeshImage,41> images;std::array<ContactVector,40> ringPoints{};int ringCount=0;std::array<int,3> cursorCache{-1,-1,-1};int shadeCache=-100;
+ std::vector<std::array<int,2>> selectedMany;std::vector<int> selectionOwners;CommandCursorMotion cursorMotion;ContactVector point{},ringOrigin{};std::array<int,41> slots{};std::array<PartMeshImage,41> images;std::array<ContactVector,40> ringPoints{};int ringCount=0;std::array<int,4> cursorCache{-1,-1,-1,-1};int shadeCache=-100;
  CommandMarkers(ContactPhysics& p,CommandMarkerData source):physics(p),data(std::move(source)),selection(data.selection){slots.fill(-1);}
  void install(Scenery& scene){for(auto& slot:slots){slot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}enabled=true;reset();}
- void reset(){cursorVisible=false;mode=-1;frame=dwell=0;selected=-1;selectionStyle=0;selection.instances.clear();flash=hover=previousHover=-1;ringShade=-16;orbit=pulse=ringCount=0;cursorCache={-1,-1,-1};shadeCache=-100;}
- void setCursor(int selector,ContactVector worldPoint){if(selector<0){cursorVisible=false;mode=-1;return;}if(selector<0x400e||selector>0x4015)throw std::runtime_error("Unsupported command cursor selector");if(mode!=selector){mode=selector;frame=0;dwell=data.sequences.at(mode-0x400e).frames[0][1]&63;}point=worldPoint;cursorVisible=true;}
+ void reset(){cursorVisible=false;mode=-1;frame=dwell=0;selected=-1;selectionStyle=0;selectedMany.clear();selectionOwners.clear();selection.instances.clear();flash=hover=previousHover=-1;ringShade=-16;orbit=pulse=ringCount=0;cursorMotion={};cursorCache={-1,-1,-1,-1};shadeCache=-100;}
+ void setCursor(int selector,ContactVector worldPoint){if(selector<0){cursorVisible=false;return;}if(selector<0x400e||selector>0x4015)throw std::runtime_error("Unsupported command cursor selector");if(mode!=selector){mode=selector;frame=0;dwell=data.sequences.at(mode-0x400e).frames[0][1]&63;}point=worldPoint;cursorVisible=true;}
  void setHover(int ref){hover=ref>=0&&ref<int(physics.c.pieces.size())&&physics.c.pieces[ref].active?ref:-1;}
- void setSelected(int radarRef,int style=0){if(style<0||style>5)throw std::runtime_error("Unsupported selected tank marker style");selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
+ void setSelected(int radarRef,int style=0){if(style<0||style>5)throw std::runtime_error("Unsupported selected tank marker style");selectedMany.clear();selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
+ void setSelectedMany(const std::vector<std::array<int,2>>& values){selectedMany=values;selected=values.empty()?-1:values.back()[0];}
  void click(){flash=0;}
  std::array<int,2> weaponRange(int ref)const{
   if(ref<0||ref>=int(physics.c.pieces.size())||!physics.c.pieces[ref].active)return {0,0};const auto& c=physics.c;const auto& group=c.stacks.at(c.pieces[ref].group);int inner=INT32_MAX,outer=0;
@@ -65,7 +72,8 @@ struct CommandMarkers {
  }
  void step(){
   if(!enabled){reset();return;}
-  if(cursorVisible){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
+  cursorMotion.step(mode<0?0:mode-0x400e,data.sine);
+  if(mode>=0){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
   if(flash>=0&&++flash>=12)flash=-1;
   if(hover>=0&&!physics.c.pieces[hover].active)hover=-1;
   if(hover>=0){previousHover=hover;ringShade=8;}else if(ringShade> -16)ringShade--;else previousHover=-1;
@@ -77,15 +85,40 @@ struct CommandMarkers {
  }
  int cursorModel()const{return cursorVisible?data.sequences.at(mode-0x400e).frames.at(frame)[0]:-1;}
  int cursorColor()const{return flash>=0?data.colors[2+flash]:data.colors[(mode==0x4012||mode==0x4013)?1:0];}
- void update(Scenery& scene,int cameraX=0,int cameraY=0){
-  selection.instances.clear();if(!enabled)return;componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);
-  if(cursorVisible){const int model=cursorModel(),color=cursorColor();const std::array<int,3> key{model,color,0};if(key!=cursorCache){cursorCache=key;const int id=model-663;auto& mesh=data.meshes.parts.at(id);const auto original=mesh.faces;for(auto& face:mesh.faces)if(face.color==102)face.color=color;images[0]=rasterPartMesh(data.meshes,id,0,0,0);mesh.faces=original;scene.sprites.at(slots[0])=images[0].sprite;}}
+ void update(Scenery& scene,int cameraX=0,int cameraY=0,const CommandCursorMotion* presentation=nullptr){
+  selection.instances.clear();selectionOwners.clear();if(!enabled)return;if(selectedMany.empty()){componentSelection(selection,physics.c,selected,selectionStyle,cameraX,cameraY);if(!selection.instances.empty())selectionOwners.push_back(selected);}else for(const auto& value:selectedMany){const auto count=selection.instances.size();componentSelection(selection,physics.c,value[0],value[1],cameraX,cameraY,true);if(selection.instances.size()>count)selectionOwners.push_back(value[0]);}
+  if(cursorVisible){const auto& draw=presentation?*presentation:cursorMotion;const int model=cursorModel(),color=cursorColor();const std::array<int,4> key{model,color,draw.yaw,draw.scale};if(key!=cursorCache){cursorCache=key;const int id=model-663;auto& mesh=data.meshes.parts.at(id);const auto original=mesh.faces;for(auto& face:mesh.faces)if(face.color==102)face.color=color;const auto matrix=draw.matrix(data.sine);images[0]=rasterPartMesh(data.meshes,id,0,0,0,{1,1,1},false,256,&matrix);mesh.faces=original;scene.sprites.at(slots[0])=images[0].sprite;}}
   if(ringCount&&shadeCache!=ringShade){shadeCache=ringShade;const auto image=rasterPartMesh(data.meshes,13,0,0,0);for(int i=1;i<=40;i++){images[i]=image;auto& sprite=images[i].sprite;const int shade=std::clamp(24+ringShade,0,31);for(auto& color:sprite.pixels)color=data.shade[shade*256+color];sprite.paletteBlend=&data.blend;scene.sprites.at(slots[i])=sprite;}}
  }
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   std::vector<std::pair<double,SceneryInstance>> out;if(!enabled)return out;auto append=[&](int slot,ContactVector p){const auto& image=images[slot];const int x=int(std::lround((p.x-p.z)*24+(physics.c.dimension-1)*24+48)),y=int(std::lround((p.x+p.z)*12+234-p.y*(6*7.9289566e-05*65536)));out.push_back({(p.x+p.z)*156+p.y*128,{x+image.x,y+image.y,slots[slot]}});};if(cursorVisible)append(0,point);for(int i=0;i<ringCount;i++)append(i+1,ringPoints[i]);return out;
  }
 };
+// Presentation snapshots never replace cursorPoint, hover, click state or clocks.
+struct MarkerRenderMotion {
+ struct Pose {bool enabled=false,visible=false;int mode=-1,ringOwner=-1,ringCount=0;uint64_t target=0;ContactVector point{};CommandCursorMotion motion;std::array<ContactVector,40> rings{};};
+ Pose previous,current;bool known=false;
+ static uint64_t targetKey(const BodyTarget& target){return (uint64_t(uint32_t(target.kind))<<32)|uint32_t(target.id+1);}
+ static Pose capture(const CommandMarkers& m,uint64_t target){return {m.enabled,m.cursorVisible,m.mode,m.previousHover,m.ringCount,target,m.point,m.cursorMotion,m.ringPoints};}
+ void reset(){known=false;}
+ void tick(const Pose& before,const Pose& after){previous=before;current=after;known=true;}
+ static bool equal(ContactVector a,ContactVector b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
+ static bool nearby(ContactVector a,ContactVector b){return std::abs(a.x-b.x)<16&&std::abs(a.y-b.y)<16&&std::abs(a.z-b.z)<16;}
+ bool cursorReady(const CommandMarkers& m)const{return known&&previous.enabled&&current.enabled&&m.enabled&&previous.visible&&current.visible&&m.cursorVisible&&previous.mode==current.mode&&m.mode==current.mode&&previous.target==current.target&&equal(m.point,current.point)&&nearby(previous.point,current.point)&&m.cursorMotion.yaw==current.motion.yaw&&m.cursorMotion.scale==current.motion.scale;}
+ static ContactVector blend(ContactVector a,ContactVector b,double alpha){return a+(b-a)*std::clamp(alpha,0.0,1.0);}
+ CommandCursorMotion motion(const CommandMarkers& m,double alpha)const{auto out=m.cursorMotion;if(cursorReady(m)){const double t=std::clamp(alpha,0.0,1.0);out.yaw=(previous.motion.yaw+int(std::lround(partAngularSigned(current.motion.yaw-previous.motion.yaw)*t)))&4095;out.scale=int(std::lround(previous.motion.scale+(current.motion.scale-previous.motion.scale)*t));}return out;}
+ std::vector<std::pair<double,SceneryInstance>> instances(const CommandMarkers& m,double alpha)const{
+  auto out=m.instances();if(!known)return out;auto shift=[&](auto& item,ContactVector from,ContactVector to){const auto delta=to-from;item.second.x+=int(std::lround((delta.x-delta.z)*24));item.second.y+=int(std::lround((delta.x+delta.z)*12-delta.y*(6*7.9289566e-05*65536)));item.first+=(delta.x+delta.z)*156+delta.y*128;};
+  for(auto& item:out){if(item.second.sprite==m.slots[0]&&cursorReady(m)){shift(item,current.point,blend(previous.point,current.point,alpha));continue;}if(!previous.enabled||!current.enabled||previous.ringOwner!=current.ringOwner||m.previousHover!=current.ringOwner)continue;for(int i=0;i<std::min(previous.ringCount,current.ringCount);i++)if(item.second.sprite==m.slots[i+1]&&equal(m.ringPoints[i],current.rings[i])&&nearby(previous.rings[i],current.rings[i])){shift(item,current.rings[i],blend(previous.rings[i],current.rings[i],alpha));break;}}
+  return out;
+ }
+};
+void commandMarkerRenderTests(CommandMarkers& source){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};CommandMarkers m(source.physics,source.data);Scenery scene;m.install(scene);m.enabled=true;m.setCursor(0x4011,{20,2,20});m.cursorMotion.yaw=4090;m.cursorMotion.scale=65536;m.update(scene);MarkerRenderMotion history;const auto before=MarkerRenderMotion::capture(m,1);m.point.x=21;m.cursorMotion.yaw=10;m.cursorMotion.scale=49152;const auto after=MarkerRenderMotion::capture(m,1);history.tick(before,after);
+ for(double alpha:{0.0,.25,.5,.75,1.0}){const auto draw=history.motion(m,alpha);m.update(scene,0,0,&draw);const auto raw=m.instances(),smooth=history.instances(m,alpha);check(smooth.size()==1&&smooth[0].second.x==raw[0].second.x+int(std::lround((alpha-1)*24))&&smooth[0].second.y==raw[0].second.y+int(std::lround((alpha-1)*12)),"Context marker renders intermediate positions using the current mesh origin");check(smooth[0].first==raw[0].first+(alpha-1)*156,"Smoothed marker depth joins ordinary world sorting");check(draw.yaw==((4090+int(std::lround(16*alpha)))&4095)&&draw.scale==int(std::lround(65536-16384*alpha)),"Marker spin takes the short wraparound and pulse scale interpolates");}
+ check(m.point.x==21&&m.cursorMotion.yaw==10&&m.cursorMotion.scale==49152&&m.flash==-1,"Presentation leaves targeting, spin clock and click feedback authoritative");auto changed=after;changed.target=2;history.tick(before,changed);check(!history.cursorReady(m)&&history.motion(m,.5).yaw==10,"A different target cannot inherit marker motion history");history.tick(before,after);m.cursorVisible=false;check(!history.cursorReady(m)&&history.instances(m,.5).empty(),"Hidden marker disappears immediately without stale presentation");m.cursorVisible=true;auto hidden=before;hidden.visible=false;history.tick(hidden,after);check(!history.cursorReady(m),"Newly visible marker starts at its true location");auto mode=before;mode.mode=0x400f;history.tick(mode,after);check(!history.cursorReady(m),"Interaction mode changes snap");history.tick(before,after);m.point.x=100;check(!history.cursorReady(m),"Marker teleport or external relocation refuses stale history");m.point=after.point;
+ m.previousHover=3;m.ringCount=1;m.ringPoints[0]={20,2,20};const auto ringBefore=MarkerRenderMotion::capture(m,1);m.ringPoints[0].x=21;const auto ringAfter=MarkerRenderMotion::capture(m,1);history.tick(ringBefore,ringAfter);m.update(scene);const auto raw=m.instances(),smooth=history.instances(m,.5);check(smooth[1].second.x==raw[1].second.x-12&&smooth[1].second.y==raw[1].second.y-6,"Range marker points interpolate in world space");auto other=ringBefore;other.ringOwner=4;history.tick(other,ringAfter);check(history.instances(m,.5)[1].second.x==raw[1].second.x,"Changed range owner snaps the ring");history.reset();check(history.motion(m,.5).yaw==m.cursorMotion.yaw&&history.instances(m,.5)[1].second.x==raw[1].second.x,"Pause/focus reset returns exact cursor and ring poses");std::cout<<checks<<" shared cursor/marker presentation checks passed\n";
+}
 void commandMarkerTests(CommandMarkers& markers){
  int checks=0;auto check=[&](bool value,const char* name){checks++;if(!value)throw std::runtime_error(name);};auto& c=markers.physics.c;Scenery scene;c.reset();markers.install(scene);
  {
@@ -108,6 +141,10 @@ void commandMarkerTests(CommandMarkers& markers){
   check(BodyTargetQuery::radius({-65536,131072,-9*65536,9*65536,-3*65536,65536})==3*65536,"Context radius excludes vertical bounds");
  }
  check(markers.instances().empty(),"Command markers begin hidden");
+ {
+  CommandCursorMotion motion;constexpr int scales[]={32768,45307,55938,63041,65536,63041,55938,45307,32768};for(int i=0;i<9;i++){motion.step(1,markers.data.sine);check(motion.yaw==(i+1)*136&&motion.scale==scales[i]&&motion.phase==(i<8?(i+1)*256:256),"Original selection cursor spins136 units and follows the pinned half-wave scale/phase");}
+  motion={};motion.step(6,markers.data.sine);check(motion.yaw==113&&motion.scale==49152&&motion.phase==256,"Alternate cursor contexts rotate113 units with three-quarter-unit minimum size");motion.step(7,markers.data.sine);check(motion.yaw==226&&motion.scale==61691,"Changing cursor context preserves its original shared pulse phase and accumulated heading");motion={};motion.step(0,markers.data.sine);check(motion.matrix(markers.data.sine)[1][1]==32768,"Cursor scale enters the original fixed coefficient matrix");motion.phase=3072;motion.step(0,markers.data.sine);check(motion.scale==65536,"Negative half-wave uses signed arithmetic before absolute size");
+ }
  const auto original=markers.data.meshes.parts;
  for(int selector=0x400e;selector<=0x4015;selector++){
   markers.setCursor(selector,{10,2,12});const auto& sequence=markers.data.sequences.at(selector-0x400e);check(markers.frame==0&&markers.cursorModel()==sequence.frames[0][0],"Original cursor context starts its source mesh");
@@ -118,7 +155,7 @@ void commandMarkerTests(CommandMarkers& markers){
  markers.setCursor(0x400f,{10,2,12});markers.update(scene);const auto before=markers.instances()[0].second;markers.setCursor(0x400f,{11,3,12});markers.update(scene);const auto after=markers.instances()[0].second;check(after.x-before.x==24&&after.y!=before.y,"Original cursor model follows translated world position");
  check(markers.cursorModel()==663,"Friendly tank cursor uses original large mesh663");markers.setCursor(0x4011,{10,0,10});check(markers.cursorModel()==664,"Terrain order cursor uses original small mesh664");
  markers.click();check(markers.cursorColor()==markers.data.colors[2],"Click feedback begins its original palette sequence");for(int tick=1;tick<12;tick++){markers.step();check(markers.cursorColor()==markers.data.colors[2+tick],"Original click feedback flash colors");}markers.step();check(markers.flash==-1,"Original click feedback finishes after twelve colors");
- markers.setCursor(-1,{});markers.setHover(0);markers.step();markers.update(scene);check(markers.ringCount==0&&markers.instances().empty(),"Bare tracks have no invented weapon range ring");
+ const int hiddenMode=markers.mode,hiddenYaw=markers.cursorMotion.yaw;markers.setCursor(-1,{});markers.setHover(0);markers.step();markers.update(scene);check(markers.mode==hiddenMode&&markers.cursorMotion.yaw==((hiddenYaw+136)&4095),"Hiding the cursor preserves its animation context and continues original effect rotation");check(markers.ringCount==0&&markers.instances().empty(),"Bare tracks have no invented weapon range ring");
  check(c.demo(),"Weapon range fixture assembly");markers.setHover(0);markers.step();markers.update(scene);const auto ranges=markers.weaponRange(0);check(ranges[1]>0&&markers.ringCount==40,"Armed tank produces forty original range triangles");check(markers.instances().size()==40,"Range triangles join world depth sorting");
  for(int style=0;style<6;style++){markers.setSelected(2,style);const auto pose=c.pose(2);markers.update(scene,c.focus(2)[0]-W/2,pose.y-H/2);check(markers.selection.instances.size()==1&&markers.selection.instances[0].sprite==style&&markers.selection.instances[0].x==c.focus(2)[0]-16&&markers.selection.instances[0].y==pose.y-32,"Original selected radar marker uses its source style and current bounds");}markers.setSelected(-1);markers.update(scene);check(markers.selection.instances.empty(),"Deselection clears original selected radar marker");
  const auto first=markers.ringPoints;markers.step();check(markers.ringPoints[0].x!=first[0].x||markers.ringPoints[0].z!=first[0].z,"Range triangles orbit and pulse");

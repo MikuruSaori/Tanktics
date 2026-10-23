@@ -1,14 +1,14 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const {prepareInteractions}=require('./prepare-interactions.cjs'),{prepareComponents}=require('./prepare-components.cjs'),{prepareIdle}=require('./prepare-idle.cjs'),{prepare}=require('./prepare-world.cjs');
-const {stackOffsets}=require('../scripts/tank-components.cjs'),{renderScenery}=require('./world-scenery.cjs'),{renderWater}=require('./world-water.cjs');
+const {stackOffsets}=require('../scripts/tank-components.cjs'),{renderScenery}=require('./world-scenery.cjs'),{renderWater,textureBytes}=require('./world-water.cjs');
 let checks=0,pixels=0;const check=f=>{f();checks++;};const v=prepareInteractions({write:false,quiet:true}),c=prepareComponents({write:false,quiet:true}),idle=prepareIdle({write:false,quiet:true}),world=prepare({write:false,quiet:true});
 check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-interactions.bin')).equals(v.bytes)));
 check(()=>assert.deepEqual(v.switches.map(s=>s.variant),[1,1,1,0,1,1,1,1,2]));
 check(()=>assert.equal(v.switches[8].duration,240));check(()=>assert.equal(v.switches[8].gate,0));
 check(()=>assert.equal(v.report.named[18].name,'swithch6'));
 for(const l of v.leaves){const original=idle.sprites[l.sourceSprite],frame=v.sprites[l.frames[0].sprite];check(()=>assert(frame.pixels.equals(original.pixels)&&frame.coverage.equals(original.coverage),'Zero-angle gate matches accepted closed artwork'));check(()=>assert.equal(l.frames.length,19));}
-const water=world.waterAsset,bytes=water.bytes,texture=bytes.subarray(bytes.length-16384),wave=32+water.focus.length*8+water.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
+const water=world.waterAsset,bytes=water.bytes,texture=textureBytes(bytes),wave=32+water.focus.length*8+water.polygons.length*16,profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>bytes.readFloatLE(wave+i*32+j*4)));
 const out=path.join(__dirname,'world-research'),app=path.join(__dirname,'bin/tanktics-world.exe'),samples=[];
 for(let id=0;id<9;id++){samples.push({id,on:0,off:0,view:0});samples.push({id,on:1,off:0,view:0});samples.push({id,on:1,off:260,view:0});}
 for(const [on,off] of [[1,0],[9,0],[10,0],[18,0],[19,0],[1,239],[1,240],[1,241],[1,248],[1,249],[1,258],[1,259],[241,0],[242,0]])samples.push({id:8,on,off,view:1});

@@ -37,14 +37,16 @@ struct TreeCombat {
   for(int radius=0;radius<=4;radius++)for(int i=int(trees.size())-1;i>=0;i--){if(trees[i].destroyed)continue;const auto& instance=scenery.instances[i];const auto& sprite=scenery.sprites[instance.sprite];for(int dy=-radius;dy<=radius;dy++)for(int dx=-radius;dx<=radius;dx++){if(std::max(std::abs(dx),std::abs(dy))!=radius)continue;const int x=px0+dx-instance.x,y=py0+dy-instance.y;if(x<0||y<0||x>=sprite.width||y>=sprite.height)continue;const size_t at=size_t(y)*sprite.width+x;if(sprite.coverage.empty()?sprite.pixels[at]!=0:sprite.coverage[at]!=0)return i;}}
   return -1;
  }
- int flameWeapon(int group)const{if(group<0||group>=int(components.stacks.size())||!drive.stats(group).active)return -1;for(int id:components.stacks[group])if(components.pieces[id].kind==2&&components.pieces[id].variant==4&&id!=drive.crane.held)return id;return -1;}
+ int flameWeapon(int group)const{if(group<0||group>=int(components.stacks.size())||!drive.stats(group).ready)return -1;for(int id:components.stacks[group])if(components.pieces[id].kind==2&&components.pieces[id].variant==4&&id!=drive.crane.held)return id;return -1;}
  bool prepareDemo(){if(!components.demo())return false;const auto start=physics.position(0);if(!components.move(0,53-int(start.x),57-int(start.z)))return false;return drive.select(0);}
  bool command(double px,double py){
   if(!drive.enabled||!drive.controls()||drive.selected<0){status="Select a powered tank first";return false;}
   const int picked=pick(px,py);if(picked<0){status="Ctrl-click a visible tree";return false;}
   const int gun=flameWeapon(drive.selected);if(gun<0){status="Selected tank needs an active flamethrower";return false;}
-  target=picked;weapon=gun;cooldown=FirstShotTicks;drive.orders[drive.selected]={};status="Flamethrower target acquired";return true;
+  return commandTree(picked);
  }
+ bool commandTree(int picked){if(!drive.enabled||!drive.controls()||drive.selected<0||picked<0||picked>=int(trees.size())||trees[picked].destroyed)return false;const int gun=flameWeapon(drive.selected);if(gun<0)return false;target=picked;weapon=gun;cooldown=FirstShotTicks;drive.orders[drive.selected]={};status="Flamethrower target acquired";return true;}
+
  void destroy(int index){auto& tree=trees.at(index);if(tree.destroyed)return;tree.destroyed=true;tree.burning=false;physics.obstacleAlive[tree.obstacle]=0;components.staticVisible[tree.staticSlot]=0;if(target==index){target=weapon=-1;status="Tree destroyed; route is clear";}}
  void impact(int index){auto& tree=trees.at(index);if(tree.destroyed)return;hits++;
   if(!tree.burning){tree.burning=true;tree.burns=tree.health/BurnDamage+1;tree.timer=BurnInterval;status="Tree burning";}

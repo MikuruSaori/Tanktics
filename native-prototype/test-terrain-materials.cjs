@@ -50,6 +50,10 @@ for(const seed of [1,0xffffffff]){
  const m=buildMaterials(world.t,[0,7,8,9,10],{seed});
  check(()=>assert(Buffer.from(m.cells).equals(Buffer.from(world.materials.cells))));
 }
+// Reported Stone Age shoreline wedges: these were uncovered black pixels.
+const stoneage=prepare({level:'L:0',write:false,quiet:true});
+for(const [x,y] of [[3518,834],[3518,858],[3518,882]])check(()=>assert.equal(stoneage.pixels[y*stoneage.report.width+x],9,'Original shoreline fragments cover the reported black wedge'));
+check(()=>assert.equal(stoneage.report.imageSha256,'3568b190f079181d2d03e81ab7b2aad013a64fd3b16d08e6f38673cebf57cc07','Audited original47-shape Stone Age raster regression'));
 fs.mkdirSync(path.join(__dirname,'world-assets'),{recursive:true});
 const result={checks,quadrantSelectorsChecked:selectors,changedPixels:changed,blending:world.report.blending,baselineUnchanged:true,originalRuntimeComparison:false};
 fs.writeFileSync(path.join(__dirname,'world-assets/terrain-material-validation.json'),JSON.stringify(result,null,2)+'\n');

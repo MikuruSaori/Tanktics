@@ -9,19 +9,22 @@ CarrierInputTables decodeCarrierInput(const std::vector<uint8_t>& bytes){
  if(out.sine[0]||out.sine[1024]<65000||out.sine[3072]>-65000)throw std::runtime_error("Invalid carrier trig orientation");for(int i=0;i<1024;i++)if(out.sine[i]!=out.sine[i+4096])throw std::runtime_error("Invalid carrier cosine extension");out.ready=true;return out;
 }
 CarrierInputTables loadCarrierInput(){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-carrier-input.bin",std::ios::binary);return file?decodeCarrierInput(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{})):CarrierInputTables{};}
-// Normal4254c0 mode only. Alternate accelerate/hold-speed modes remain unported.
+// 4254c0: normal, C hold-speed and V acceleration modes.
 struct CarrierInputFilter {
  int speed=0,previousX=0,previousY=0,heading=4096;
+ //42d490 polls left before right and up before down;4254c0 forces acceleration.
+ static int directionBits(bool left,bool right,bool up,bool down){return (left?1:right?2:0)|(up?4:down?8:0);}
+ static int directionAngle(int bits){switch(bits){case 0:return 4096;case 1:return 2048;case 2:return 0;case 4:return 3072;case 5:return 2560;case 6:return 3584;case 8:return 1024;case 9:return 1536;case 10:return 512;default:return -1;}}
  static bool integer(float value,int& out){if(!std::isfinite(value)||value>=2147483648.0f||value< -2147483648.0f)return false;out=int(std::trunc(value));return true;}
- bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical){
-  if(!tables.ready)return false;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
-  const int magnitude=int(std::sqrt(double(xx+yy)))*256,usedSpeed=std::max(magnitude,speed);int angle=heading;
-  if(!x&&!y){if(angle==4096)angle=(1536-bodyYaw)&4095;}
+ bool step(const CarrierInputTables& tables,int x,int y,int bodyYaw,int& horizontal,int& vertical,int mode=0,int direction=0){
+  if(!tables.ready||mode<0||mode>2||directionAngle(direction)<0)return false;if(direction)mode=2;int xx=0,yy=0;if(!integer(float(float(x)*float(x))*float(1.0/65536),xx)||!integer(float(float(y)*float(y))*float(1.0/65536),yy)||int64_t(xx)+yy>INT32_MAX)return false;
+  const int magnitude=int(std::sqrt(double(xx+yy)))*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,0x140000);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=direction?directionAngle(direction):heading;
+  if(!x&&!y&&mode!=1){if(angle==4096)angle=(1536-bodyYaw)&4095;}
   else{
-   const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX||!usedSpeed)return false;
+   const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX)return false;
    if(!sx&&!sy)angle=4096;
    else{
-    const bool cosine=std::abs(sx)<std::abs(sy);const int minor=int(cosine?std::abs(sx):std::abs(sy));int fixed=0,scaled=0;
+    if(!usedSpeed)return false;const bool cosine=std::abs(sx)<std::abs(sy);const int minor=int(cosine?std::abs(sx):std::abs(sy));int fixed=0,scaled=0;
     if(!integer((float(minor)/float(usedSpeed))*65536.0f,fixed)||!integer(float(fixed)*127.0f,scaled))return false;const int index=scaled/65536;
     // The original helper does unchecked runtime table addressing outside
     // this domain. Refuse that unresolved case rather than read unrelated BSS.
@@ -29,10 +32,10 @@ struct CarrierInputFilter {
    }
   }
   int hx=0,vy=0;if(angle!=4096&&usedSpeed){if(!integer(float(float(tables.sine[angle+1024])*float(usedSpeed))*float(1.0/65536),hx)||!integer(float(float(tables.sine[angle])*float(usedSpeed))*float(1.0/65536),vy))return false;}
-  int nextSpeed=0;if(!integer(float(speed)*0.59999084f,nextSpeed))return false;
+  int nextSpeed=retained;if(!mode&&!integer(float(speed)*0.59999084f,nextSpeed))return false;
   // 4254c0 decays the retained speed, not the current input magnitude.
   horizontal=hx;vertical=vy;previousX=hx;previousY=vy;heading=angle;speed=nextSpeed;
-  if(speed<65536){speed=0;heading=4096;previousX=previousY=0;}return true;
+  if(!mode&&speed<65536){speed=0;heading=4096;previousX=previousY=0;}return true;
  }
 };
 // Recovered carrier/top-part rules with temporary mouse targeting and simple falling.
@@ -163,7 +166,7 @@ struct Crane {
  }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
  void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=magnetArmed=pendingMagnet=false;clickX=clickY=0;attachmentPoint={};motion={};yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
- bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
+ bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(!physics||(id<int(physics->protectedParts.size())&&!physics->protectedParts[id]))&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
  bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
  bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
  ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}
@@ -190,7 +193,7 @@ struct Crane {
  void prepareMagnet(){
   c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
-  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
+  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;worldSound(sound,4,18,x,y,z);
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
   }
   if(!magnetArmed)return;
@@ -216,7 +219,11 @@ struct Crane {
   if(t.valid){double difference=(px-((c.dimension-1)*24+48))/24,sum=(py-234+t.top*(6*7.9289566e-05*65536))/12;t.worldX=std::clamp((sum+difference)/2,0.0,double(c.dimension-2));t.worldZ=std::clamp((sum-difference)/2,0.0,double(c.dimension-2));}
   if(t.valid&&physics)t.top=std::max(physics->world.height(t.worldX,t.worldZ),physics->world.cells.at(physics->world.cell(t.worldX,t.worldZ)).water)/65536.0;return t;
  }
+ int carriedHealth()const{return attached&&held>=0&&held<int(c.pieces.size())&&c.pieces[held].active&&c.pieces[held].health.known?c.pieces[held].health.value:-1;}
  void sync(){if(held>=0&&!c.pieces[held].active){forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();visible=magnetControl;status="Carried part removed";}if(falling>=0&&!c.pieces[falling].active)falling=-1;}
+ //477220 changes only the flying root's X/Z. This original return shortcut
+ // bypasses travel contacts and preserves height, heading, velocity and load.
+ bool returnToFactory(double destinationX,double destinationZ,const std::function<void(ContactVector)>& departure={}){sync();if(!physics||!visible||!std::isfinite(destinationX)||!std::isfinite(destinationZ)||destinationX<0||destinationZ<0||destinationX>=physics->world.dimension||destinationZ>=physics->world.dimension||(attached&&!loadFrame))return false;const ContactVector origin{x,y,z},destination{ContactPhysics::quant(destinationX),y,ContactPhysics::quant(destinationZ)};if(departure)departure(origin);const auto delta=destination-origin;x=destination.x;z=destination.z;if(attached){physics->translate(c.pieces[held].group,delta);attachmentPoint=attachmentPoint+delta;}pointerKnown=false;status="Returned to Part-o-matic";return true;}
  void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=magnetArmed=pendingMagnet=false;if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
@@ -228,9 +235,9 @@ struct Crane {
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
   const bool wasStacked=group.size()>1;if(beforeGrab)beforeGrab(id);if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
-  held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
+  held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;if(!magnetControl)worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;if(physics)physics->launch(held,attached?motion.velocity:ContactVector{});if(!magnetControl)worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  // The source input produces a request; entity mutation happens on the shared
  // clock. Covered-pixel coordinates remain a temporary targeting adapter:

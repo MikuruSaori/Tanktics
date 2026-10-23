@@ -23,10 +23,14 @@ function parseWater(b,t){
  return {start,end:p,groups,regions,outlineCount,cellCount};
 }
 function direction(a,b){return {'-1,0':1,'-1,-1':2,'0,-1':3,'1,-1':4,'1,0':5,'1,1':6,'0,1':7,'-1,1':8}[[b.x-a.x,b.y-a.y].join(',')]||0;}
-function buildPolygons(w,t){
+// 445c00 makes the first record each group's active head. Later records are
+// linked alternate states, not simultaneously visible lower surfaces.
+function initialWaterRegions(w){const seen=new Set();return w.regions.filter(r=>{assert(Number.isInteger(r.group)&&r.group>=0,'Invalid water group');if(seen.has(r.group))return false;seen.add(r.group);assert.equal(r.previous,-1,'Unsupported initial water sibling chain');return true;});}
+function buildPolygons(w,t,{allStates=false,activeRegions=null}={}){
  const polygons=[];
+ const active=new Set(allStates?w.regions:activeRegions||initialWaterRegions(w));
  for(let region=0;region<w.regions.length;region++){
-  const r=w.regions[region],map=new Uint8Array(t.outer*t.inner),at=(x,y)=>x*t.inner+y;
+  const r=w.regions[region];if(!active.has(r))continue;const map=new Uint8Array(t.outer*t.inner),at=(x,y)=>x*t.inner+y;
   const mark=(x,y,v,onlyEmpty=false)=>{if(x<0||y<0||x>=t.outer||y>=t.inner)return;const q=at(x,y);if(!onlyEmpty||!(map[q]&7))map[q]=(map[q]&8)|v;};
   // 0x445440: mark all quads adjacent to an interior water sample.
   for(const {x,y} of r.cells)for(const [dx,dy] of [[0,0],[-1,-1],[-1,0],[0,-1]])if(x+dx<t.outer-1&&y+dy<t.inner-1)mark(x+dx,y+dy,5);
@@ -54,25 +58,29 @@ function animationProfiles(bytes){
  const lines=bytes.toString('ascii').split('*')[0].trim().split(/\r?\n/);assert.equal(lines.length,12,'Unsupported water animation profiles');
  return lines.map(line=>{const values=line.slice(line.indexOf(',')+1).split(',').map(Number);assert(values.length===8&&values.every(Number.isFinite),'Invalid water animation profile');assert(values[4]>0&&values[4]<=20&&values[5]>0&&values[5]<=20,'Invalid water wave period');return values;});
 }
-function encodeWater(w,t,texture,profiles,{type=1}={}){
- assert.equal(texture.length,16384,'Unsupported water texture');assert([1,4].includes(type)&&w.regions.every(r=>r.type===type),'Unsupported water material');
- const polygons=buildPolygons(w,t),header=Buffer.alloc(32);header.write('TNWW');[1,polygons.length,w.regions.length,texture.length,t.outer,profiles.length,type===1?0:type].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));
+function encodeWater(w,t,texture,profiles,{type=1,blend=null,activeRegions=null}={}){
+ assert.equal(texture.length,16384,'Unsupported water texture');assert(Number.isInteger(type)&&type>=0&&type<=6&&w.regions.every(r=>r.type===type),'Unsupported water material');
+ assert(type===3?blend&&blend.length===65536:!blend,'Unsupported water blend table');
+ const polygons=buildPolygons(w,t,{activeRegions}),header=Buffer.alloc(32);header.write('TNWW');[4,polygons.length,w.regions.length,texture.length,t.outer,profiles.length,type].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));
  const focus=Buffer.alloc(w.regions.length*8);w.regions.forEach((r,i)=>{const x=(r.bounds[0]+r.bounds[1])/2,y=(r.bounds[2]+r.bounds[3])/2;focus.writeUInt32LE(Math.round((x-y)*24+(t.inner-1)*24+48),i*8);focus.writeUInt32LE(Math.round((x+y+1)*12+(31-r.height)*6+48),i*8+4);});
  const records=Buffer.alloc(polygons.length*16);polygons.forEach((p,i)=>[p.x,p.y,p.height,p.shape|(p.pins<<8)].forEach((v,j)=>records.writeUInt32LE(v,i*16+j*4)));
  const waves=Buffer.alloc(profiles.length*32);profiles.forEach((p,i)=>p.forEach((v,j)=>waves.writeFloatLE(v,i*32+j*4)));
- return {bytes:Buffer.concat([header,focus,records,waves,texture]),polygons,focus:Array.from({length:w.regions.length},(_,i)=>[focus.readUInt32LE(i*8),focus.readUInt32LE(i*8+4)])};
+ const identity=Buffer.alloc(4+w.regions.length+polygons.length);assert(Number.isInteger(w.groups)&&w.groups>=1&&w.groups<=255,'Invalid water group count');identity.writeUInt32LE(w.groups);w.regions.forEach((r,i)=>{assert(Number.isInteger(r.group)&&r.group>=0&&r.group<w.groups,'Invalid water group identity');identity[4+i]=r.group;});polygons.forEach((p,i)=>identity[4+w.regions.length+i]=w.regions[p.region].group);
+ return {bytes:Buffer.concat([header,focus,records,waves,texture,...(blend?[blend]:[]),identity]),polygons,focus:Array.from({length:w.regions.length},(_,i)=>[focus.readUInt32LE(i*8),focus.readUInt32LE(i*8+4)])};
 }
+// Texture precedes optional blend and pool metadata; it is not a file tail.
+function textureBytes(bytes){assert(bytes.length>=32&&bytes.toString('ascii',0,4)==='TNWW','Invalid water texture header');const at=32+bytes.readUInt32LE(12)*8+bytes.readUInt32LE(8)*16+bytes.readUInt32LE(24)*32,length=bytes.readUInt32LE(16);assert(length===16384&&at+length<=bytes.length,'Invalid water texture extent');return bytes.subarray(at,at+length);}
 function vertices(p,dimension,profiles,tick,type=1){
  // The separate 14-step rotation counter is absent from this ordinary UV path.
  const band=[2,3,4,5,6,7,10,11,12,13,14,15][tick%12],u=(p.x&1)*16+band*32,v=(p.y&1)*16+(band>=8?32:0);
- const interval=type===4?81:21,a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/interval)):11],nx=a[4],ny=a[5];
+ const interval=type===4?81:type===1?21:101,a=profiles[tick?Math.max(0,7-Math.floor((tick-1)/interval)):11],nx=a[4],ny=a[5];
  const sine=degrees=>Math.sin((Math.trunc(degrees*4096/360)&4095)*2*Math.PI/4096);
  const wave=(x,y)=>(Math.trunc(sine(a[0]+a[2]*tick+(nx-1-x%nx)*Math.trunc(360/ny))*a[6])+Math.trunc(sine(a[1]+a[3]*tick+(ny-1-y%ny)*Math.trunc(360/nx))*a[7]))>>1;
  const cx=(p.x-p.y)*24+(dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;
  return [[0,-12,0,0,u,v],[24,0,1,0,u+15,v],[0,12,1,1,u+15,v+15],[-24,0,0,1,u,v+15]].map(([dx,dy,x,y,u,v],i)=>({x:cx+dx,y:cy+dy-((p.pins&(16<<i))?0:wave(p.x+x,p.y+y)),u,v}));
 }
 // Reference indexed rasterizer for fixed-tick comparisons against actual SDL captures.
-function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,tick=0,type=1}){
+function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,tick=0,type=1,blend=null}){
  const view=Buffer.alloc(640*480);for(let y=0;y<480;y++)pixels.copy(view,y*640,(camera[1]+y)*width+camera[0],(camera[1]+y)*width+camera[0]+640);
  const changed=new Uint8Array(view.length),shapes=[[],[3,0,2],[1,2,0],[0,1,3],[2,3,1],[0,1,2,3]];
  const edge=(a,b,x,y)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x),top=(a,b)=>b.y<a.y||b.y===a.y&&b.x>a.x;
@@ -80,10 +88,10 @@ function renderWater({pixels,width,camera,polygons,dimension,profiles,texture,ti
   const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(639,Math.ceil(Math.max(a.x,b.x,c.x))),y0=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y))),y1=Math.min(479,Math.ceil(Math.max(a.y,b.y,c.y)));
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const e=[edge(b,c,x+.5,y+.5),edge(c,a,x+.5,y+.5),edge(a,b,x+.5,y+.5)];if(e.some((v,i)=>v<0||v===0&&![top(b,c),top(c,a),top(a,b)][i]))continue;
-   const u=Math.floor((e[0]*a.u+e[1]*b.u+e[2]*c.u)/area),v=Math.floor((e[0]*a.v+e[1]*b.v+e[2]*c.v)/area);view[y*640+x]=texture[(v&63)*256+(u&255)];changed[y*640+x]=1;
+   const u=Math.floor((e[0]*a.u+e[1]*b.u+e[2]*c.u)/area),v=Math.floor((e[0]*a.v+e[1]*b.v+e[2]*c.v)/area),source=texture[(v&63)*256+(u&255)],at=y*640+x;view[at]=blend?blend[(source<<8)|view[at]]:source;changed[at]=1;
   }
  }
  for(const p of polygons){const v=vertices(p,dimension,profiles,tick,type).map(q=>({...q,x:q.x-camera[0],y:q.y-camera[1]})),s=shapes[p.shape];triangle(v[s[0]],v[s[1]],v[s[2]]);if(p.shape===5)triangle(v[0],v[2],v[3]);}
  return {view,changed};
 }
-module.exports={parseWater,direction,buildPolygons,animationProfiles,encodeWater,vertices,renderWater};
+module.exports={parseWater,direction,initialWaterRegions,buildPolygons,animationProfiles,encodeWater,textureBytes,vertices,renderWater};

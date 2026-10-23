@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
 const p=require('./prepare-world.cjs'),g=require('../decode_graphics.cjs');
-const {renderWater}=require('./world-water.cjs');
+const {renderWater,textureBytes}=require('./world-water.cjs');
 let checks=0;function check(fn){fn();checks++;}
 const world=p.prepare(),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
 const sizes=[216,144,72,183,150,177,111,105,138];
@@ -26,7 +26,7 @@ for(const args of [['--self-test'],['--smoke'],['--capture',capture]]){
 const bmp=fs.readFileSync(capture),start=bmp.readUInt32LE(10),width=bmp.readInt32LE(18),height=bmp.readInt32LE(22),bpp=bmp.readUInt16LE(28),stride=Math.ceil(width*bpp/32)*4;
 check(()=>assert.equal(width,640));check(()=>assert.equal(Math.abs(height),480));check(()=>assert([24,32].includes(bpp)));
 const x=world.report.camera.startX,y=world.report.camera.startY;
-const waterBytes=world.waterAsset.bytes,waterTexture=waterBytes.subarray(waterBytes.length-16384),waveOffset=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16;
+const waterBytes=world.waterAsset.bytes,waterTexture=textureBytes(waterBytes),waveOffset=32+world.waterAsset.focus.length*8+world.waterAsset.polygons.length*16;
 const profiles=Array.from({length:12},(_,i)=>Array.from({length:8},(_,j)=>waterBytes.readFloatLE(waveOffset+i*32+j*4)));
 const reference=renderWater({pixels:world.pixels,width:world.report.width,camera:[x,y],polygons:world.waterAsset.polygons,dimension:world.t.outer,profiles,texture:waterTexture});
 let compared=0;

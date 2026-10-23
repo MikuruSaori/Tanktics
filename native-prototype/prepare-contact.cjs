@@ -4,6 +4,7 @@ const {prepare,offset}=require('./prepare-world.cjs'),{prepareIdle}=require('./p
 const {trainingComponents}=require('../scripts/tank-components.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
 const {sampleTerrain,lookupFromExecutable,sectorChoice}=require('./contact-terrain.cjs');
 const {sceneryContacts}=require('./level-contact-constructors.cjs');
+const {initialWaterRegions}=require('./world-water.cjs');
 function prepareContact({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entries=archive.parse(data).entries;
  const resource=s=>{const e=entries.find(e=>e.selector===s);assert(e);return data.subarray(e.offset,e.offset+e.size);};
@@ -12,7 +13,7 @@ function prepareContact({write=true,quiet=false}={}){
  const props=[];for(const o of idle.report.placements){if(o.kind==='gate-leaf')continue;const kind={'wooden-panel':0,'gate-post':1,'switch':3}[o.kind],m=bank.models[o.modelId];let bounds=[0,1,2].flatMap(axis=>[Math.min(...m.vertices.map(v=>v[axis]))*256,Math.max(...m.vertices.map(v=>v[axis]))*256]);if(kind===0){bounds[0]=bounds[4]=-0xf333;bounds[1]=bounds[5]=0xf333;}if(kind===3)bounds[2]=0;props.push({kind,gate:-1,position:o.position.map(v=>Math.round(v*65536)),yaw:o.yaw&4095,bounds,flags:o.flags,mass:mass.readInt32LE(o.modelId*4)});}
  for(let gate=0;gate<2;gate++){const o=idle.report.placements.find(o=>o.kind==='gate-leaf'&&o.gridPosition[2]===[33,42][gate]);props.push({kind:2,gate,position:o.gridPosition.map(v=>Math.round(v*65536)),yaw:0,bounds:[-2*65536,2*65536,-402*256,402*256,0,0],flags:o.flags,mass:65536});}
  props.push(...sceneryContacts(trees.instances));
- const dim=world.t.outer,water=Array.from({length:dim*dim},()=>[0,7]);for(const r of world.water.regions)for(const p of [...r.cells,...r.outline])water[p.x*dim+p.y]=[r.height*0x3144,r.type];
+ const dim=world.t.outer,water=Array.from({length:dim*dim},()=>[0,7]);for(const r of initialWaterRegions(world.water))for(const p of [...r.cells,...r.outline])water[p.x*dim+p.y]=[r.height*0x3144,r.type];
  for(const n of [2,dim,parts.length,props.length,47*1024,dim*dim,189])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let sector=0;sector<4;sector++)put(world.materials.material(Math.floor(q/dim),q%dim,sector)>>2);put(water[q][0]);put(water[q][1]);}
  for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));

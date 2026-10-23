@@ -51,13 +51,13 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
    // enclosure of the saved slight pitch is a conservative portable adapter.
    obstacles.push({kind:7,gate:-1,position:e.position.slice(),yaw:0,bounds:pitchEnvelope(box,e.angles[0]),flags:(flags|0x4000000)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([1,entity,e.offset,model]);covered.push(entity);classified.push({entity,offset:e.offset,category:'receiver',policy:'anchored-constructor-box'});return;
   }
-  const model=rock?575:sheep?593:crate?691+e.subtype:70,original=bounds(model);if(sensor)original[2]=0;
+  const model=rock?575:sheep?593:crate?691+e.subtype:[70,223,347,485,895][e.era],original=bounds(model);if(sensor)original[2]=0;
   // The shared narrow phase currently uses vertical boxes. Enclose the exact
   // roll-transformed constructor box rather than ignoring saved rock rotation.
   // This is an explicit conservative envelope, not original narrow-phase shape.
   const box=sceneEnvelope(original,e.angles);
   let flags=e.flags;if(crate)flags=entityTemplateFlags|0x80062880;
-  if(sheep){assert([0,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
+  if(sheep){assert([0,2,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
   obstacles.push({kind:rock?5:sensor?3:6,gate:-1,position:e.position.slice(),yaw:e.angles[1]&4095,bounds:box,flags:flags>>>0,mass:mass.readInt32LE(model*4)});
   bindings.push([1,entity,e.offset,model]);covered.push(entity);
   classified.push({entity,offset:e.offset,category:rock?'boulder':sheep?'sheep':crate?'crate':'switch',policy:sensor?'sensor':'anchored-constructor-box'});
@@ -66,7 +66,7 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
  for(const group of source.unresolved){if(group.reader==='0x437180'){
   for(const r of group.records){const b=Buffer.from(r.bytes,'hex'),yaw=b.readInt16LE(22)&4095,x=b.readInt32LE(4),z=b.readInt32LE(12);assert(b[28]<=3&&b.readInt16LE(20)===0&&b.readInt16LE(24)===0&&(yaw&1023)===0,'Unsupported gate constructor');const [ax,az]=[[1,0],[0,-1],[-1,0],[0,1]][yaw/1024],postModel=[68,221,345,483][b[28]],leafModel=[67,220,344,482][b[28]],post=bounds(postModel),height=ground(x,z),flags=((entityTemplateFlags&0xbfff57ff)|0x200304)>>>0;
    obstacles.push({kind:9,gate:-1,position:[x,height-post[2],z],yaw:0,bounds:[-Math.abs(ax)*2*65536,Math.abs(ax)*2*65536,post[2],post[3],-Math.abs(az)*65536,Math.abs(az)*65536],flags,mass:0x640000});bindings.push([2,r.offset,parseInt(group.reader,16),postModel]);
-   for(const [model,sign] of [[leafModel-1,-1],[leafModel,1]]){const box=bounds(model),distance=Math.trunc(65536*3.0999908)*sign;obstacles.push({kind:9,gate:-1,position:[x+ax*distance,height-box[2],z+az*distance],yaw,bounds:box,flags:((entityTemplateFlags&0xbfff77ff)|0x202300)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([2,r.offset,parseInt(group.reader,16),model]);}
+   for(const [model,sign] of [[leafModel-1,-1],[leafModel,1]]){const box=bounds(model),distance=203161*sign;obstacles.push({kind:9,gate:-1,position:[x+ax*distance,height-box[2],z+az*distance],yaw,bounds:box,flags:((entityTemplateFlags&0xbfff77ff)|0x202300)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([2,r.offset,parseInt(group.reader,16),model]);}
    classified.push({reader:group.reader,offset:r.offset,category:'gate',policy:'closed-controller-and-leaves',nonSolidPostModels:[postModel,postModel+1]});
   }continue;
  }

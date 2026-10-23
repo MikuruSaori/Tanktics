@@ -167,3 +167,11 @@ All IDs below refer to complete records in the exported bundle; evidence-index.j
 - **E34** — pseudo_0x459730: `ev_706a451be0fb9f07b91bac71bf1befaac03532e417094d83f18b239039fa300d`.
 - **E35** — pseudo_0x459be0: `ev_7658b3b7c8ce76ccd05a2320bd7479c96f421bde92b0bac56b314d8d16ed0e2c`.
 
+
+## Native reconstruction direction (user guidance, 2026-10-21)
+
+The campaign shell is shared construction, crane/camera, tank motion, component health and settling, targeting/combat, item protection, cargo transport and factory interactions. Level adapters supply original placements, stable named-object bindings and mission conditions/actions. Training uses the same engine with its teaching script. Do not duplicate gameplay systems for individual stages.
+
+The user identifies two principal campaign structures across four ages of six stages each: five regular stages expose and destroy receivers; each age finale defeats evil tanks, releases the protected transmitter power switch, deactivates it and transports the captured transmitter to the designated starting-factory zone. The final campaign stage may differ. Receiver mechanical shell protection and item forcefields require their distinct original object behaviors. Shared cargo handles attachment/transport; the mission decides whether delivery credits the factory or satisfies a transmitter objective. Quicksand material state, revealed danger, route knowledge and tread destruction are separate relationships.
+
+Recover original constructors, named identities, interactions and trigger ordering before enabling behavior. Preserve unknown mission commands for investigation and fail closed in execution rather than substitute guessed rules. The new source mission parser decodes data only; it does not enable campaign AI, objectives or protection release. See docs/PROGRESS.md for current implementation/validation.

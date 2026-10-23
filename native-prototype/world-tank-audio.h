@@ -8,26 +8,31 @@ inline int tankEngineRate(int force,int previous){
  return std::min(target,28400);
 }
 struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sample=-1,tail=0,pitch=1500,rate=0,volume=0,pan=64,distance=0;ContactVector position;};
-struct TankResponse {int unit,event;};
+struct TankResponse {int unit,event,rank=0;};
 struct TankAudio {
- TankDrive& drive;WorldAudio& audio;std::array<TankEngineSound,7> engines{};std::vector<TankResponse> responses;
- TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a){}
- void reset(){engines={};responses.clear();audio.reset();}
- bool request(int group,int event){
-  if(group<0||group>=7||(event!=0&&event!=3&&event!=8&&event!=10))return false;
+ TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
+ std::function<int(int,int)> rank;
+ //4065a0 initializes pitch step from response67 sample rate /24.
+ static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
+ static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
+ TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a),engines(d.c.stacks.size()){}
+ void reset(){engines.assign(drive.c.stacks.size(),{});channels.fill(-1);responses.clear();audio.reset();}
+ void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
+ bool request(int group,int event,int level=-1){
+  if(group<0||group>=int(drive.c.stacks.size())||(event!=0&&event!=1&&event!=3&&event!=8&&event!=10))return false;
   // Removal invalidates queued commands/readiness for that assembly.
   if(event==8)responses.erase(std::remove_if(responses.begin(),responses.end(),[&](const auto& r){return r.unit==group;}),responses.end());
   if(std::any_of(responses.begin(),responses.end(),[&](const auto& r){return r.unit==group&&r.event==event;}))return false;
-  auto at=std::find_if(responses.begin(),responses.end(),[&](const auto& r){return event<r.event;});responses.insert(at,{group,event});if(responses.size()>5)responses.pop_back();return true;
+  auto at=std::find_if(responses.begin(),responses.end(),[&](const auto& r){return event<r.event;});responses.insert(at,{group,event,event==10?0:std::clamp(level>=0?level:rank?rank(group,event):0,0,5)});if(responses.size()>5)responses.pop_back();return true;
  }
  void step(double listenerX,double listenerZ){
-  if(!drive.enabled){for(int group=0;group<7;group++){audio.stopLoop(group);engines[group]={};}responses.clear();audio.stopResponse();return;}
-  for(int group=0;group<7;group++){
+  engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}responses.clear();audio.stopResponse();return;}
+  for(int group=0;group<int(engines.size());group++){
    auto& e=engines[group];const auto stats=drive.stats(group);int radar=-1;
-   if(drive.c.stacks[group].size()>1)for(int id:drive.c.stacks[group])if(drive.c.pieces[id].active&&drive.c.pieces[id].kind==3&&id!=drive.crane.held)radar=id;
-   if(radar!=e.radar){if(e.radar>=0)request(group,8);if(radar>=0)request(group,10);audio.stopLoop(group);e={};e.radar=radar;}
+   if(drive.c.stacks[group].size()>1)for(int id:drive.c.stacks[group])if(drive.c.pieces[id].active&&drive.c.pieces[id].kind==3&&drive.c.pieces[id].variant==0&&id!=drive.crane.held)radar=id;
+   if(radar!=e.radar){if(e.radar>=0)request(group,8);if(radar>=0)request(group,10);stop(group);e={};e.radar=radar;}
    e.ready=stats.active;
-   if(!stats.active){audio.stopLoop(group);e={};e.radar=radar;continue;}
+   if(!stats.active){stop(group);e={};e.radar=radar;continue;}
    const auto& order=drive.orders[group];const bool running=order.next<order.route.size()&&drive.controls()&&drive.physics.driven[group];
    const int variant=drive.c.pieces[stats.tracks].variant;e.position=drive.physics.position(stats.tracks);e.bank=0;e.sample=variant>=0&&variant<=3?variant+12:-1;
    if(e.tail){e.tail--;e.pitch=std::max(1500,e.pitch-800);}
@@ -38,19 +43,20 @@ struct TankAudio {
     const double error=desired-actual,change=std::min(.125,std::abs(error));int force=int(std::trunc(drive.physics.mass(group)*change*change/2));if(error<0)force=-force;
     e.tail=15;e.pitch=tankEngineRate(force,e.pitch);
    }
-   if(e.sample<0||(!running&&!e.tail)||e.pitch<=1500){audio.stopLoop(group);e.audible=false;e.rate=e.volume=0;continue;}
+   if(e.sample<0||(!running&&!e.tail)||e.pitch<=1500){stop(group);e.audible=false;e.rate=e.volume=0;continue;}
    auto spatial=worldSoundSpatial({e.bank,e.sample,e.position.x,e.position.y,e.position.z},listenerX,listenerZ);
    int volume=spatial.volume-(spatial.volume>>3);if(volume>30)volume-=(volume-20)>>1;
    const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(e.pitch+doppler,1000,48000);
    e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;
-   if(!e.audible){e.rate=e.volume=0;audio.stopLoop(group);}
+   if(!e.audible){e.rate=e.volume=0;stop(group);}
   }
  }
  void pump(){
   if(!audio.ready()){responses.clear();return;}
-  for(int group=0;group<7;group++){const auto& e=engines[group];if(e.audible)audio.setLoop(group,e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);else audio.stopLoop(group);}
+  for(size_t key=0;key<channels.size();key++)if(channels[key]>=0&&(channels[key]>=int(engines.size())||!engines[channels[key]].audible)){audio.stopLoop(int(key));channels[key]=-1;}
+  for(int group=0;group<int(engines.size());group++){const auto& e=engines[group];if(!e.audible)continue;auto key=std::find(channels.begin(),channels.end(),group);if(key==channels.end())key=std::find(channels.begin(),channels.end(),-1);if(key==channels.end())continue;*key=group;audio.setLoop(int(key-channels.begin()),e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);}
   audio.pumpLoops();
   if(!audio.volume()){responses.clear();audio.stopResponse();return;}
-  if(!audio.responsePlaying()&&!responses.empty()){const auto request=responses.front();responses.erase(responses.begin());const auto* base=audio.clip(4,67);audio.playResponse(4,67+request.event,80/127.0f,base?base->rate:11025);}
+  if(!audio.responsePlaying()&&!responses.empty()){const auto request=responses.front();responses.erase(responses.begin());const auto* base=audio.clip(4,67);audio.playResponse(4,67+request.event,responseGain(request.rank),responseRate(base?base->rate:11025,request.rank));}
  }
 };

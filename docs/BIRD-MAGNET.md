@@ -1,5 +1,13 @@
 # Stoneage bird and magnet
 
+## Shared original ground shadow (2026-10-22)
+
+Both live levels use the same original shadow path.468090 selects style2 for constructor model73;4740a0 supplies the four-corner template at X/Z +/-179/256.474c90 scales it from the nominal body's X/Z bounds,474610 turns it with the root heading, and4748c0 samples each corner against terrain or an opaque water surface. The recovered liquid offset is360/256 on X/Z and281/256 on Y.4af190 uses terrain beneath specially blended acid; ordinary water gets its active liquid height.474740 selects original11:0 UVs64..96 by0..31 and flags804a, whose render slot4 is17:3.
+
+The shared renderer draws this textured quad over ground/water before scene bodies, with no new collision actor or effect lifetime. It uses nominal model73 bounds through every wing frame. Smooth motion supplies the same display XZ as the crane; yaw retains the existing discrete original-clock presentation. The independently prepared local shared-carrier-shadow.bin contains only the original atlas/table plus strict header identity. Original assets stay excluded from Git.28 focused checks pass in shared and both source visits; shared/source/Training-opening lifecycle checks also pass. Full renderer sorting, fixed-point trigonometry, exact scanline rounding and palette RGB aliases remain portable limitations; no new original-runtime comparison is claimed.
+
+Training cutscene visibility remains unresolved. Recovered command27/4bb720 changes the carrier input-mask bit80, and477430 suppresses movement from that bit. This evidence alone does not establish a draw-visibility change, so the port does not blindly hide the bird during every narration lock. The remaining presentation report is retained in PROGRESS.md. Local evidence: world-research/carrier-shadow-rules.json.
+
 2026-10-19 source-level integration: the existing rig now initializes from Stone Age carrier record82, owner0/era0/control0 at XZ106,106. Loader4300e0 ignores the saved Euler fields;477000 supplies fixed initial flying-body height504480 and parent-bound alignment. The shared update then applies49be40's terrain clearance until pointer input uses the existing3.2-unit carrier adapter. Model/palette assets and visual animation code are reused; no cosmetic poses were added. Source runtime meshes share depth composition with live components. Full carrier flight/control and release momentum remain incomplete. See CRANE-GRABBING.md for lifecycle/evidence and PROGRESS.md for exact validation. Earlier visual milestone text below is historical.
 
 

@@ -47,6 +47,11 @@ function switchIdleFrames(data,manifest){
  assert.equal(fields.length,10,'Unsupported switch frame count');
  return [0,5].map(i=>{assert.equal(fields[i],'O');const [x,y,width,height]=fields.slice(i+1,i+5).map(Number);assert([x,y,width,height].every(Number.isInteger)&&y===0&&width===63&&height===33&&x===(i?126:63),'Unsupported switch frame bounds');return {...extractSprite(bytes('11:25'),{x,y,width,height}),atlasX:x,atlasY:y};});
 }
+//486b80/4808e0 style4 is the generic transmitter delivery socket, model895.
+function socketSwitchArtwork(data,manifest,exe){
+ assert.equal(g.sha(exe),EXE_SHA);const bytes=selector=>{const e=manifest.entries.find(e=>e.selector===selector);assert(e);return data.subarray(e.offset,e.offset+e.size);};const rows=bytes("20:0").toString("ascii").split(/\r?\n/),sprites=[];for(const [name,xs] of [["genswon",[0]],["genswoff",[66,132]]]){const row=rows.find(r=>r.startsWith(name+" "));assert(row,"Missing original socket animation");const fields=row.split(",").map(v=>v.trim());assert(new RegExp("^"+name+"\\s+fr="+(name==="genswon"?1:2)+"\\s+tb=13 opac stoneage$").test(fields.shift()));assert.equal(fields.length,xs.length*5);for(let i=0;i<xs.length;i++){assert.equal(fields[i*5],"O");const [x,y,width,height]=fields.slice(i*5+1,i*5+5).map(Number);assert.deepEqual([x,y,width,height],[xs[i],219,66,37]);sprites.push(extractSprite(bytes("11:13"),{x,y,width,height}));}}
+ const table=parseSpriteTable(bytes("21:0")),alias=spriteAliases(exe)[895];assert.equal(alias,194);assert.deepEqual([table[alias].page,table[alias].x,table[alias].y,table[alias].width,table[alias].height],[13,66,219,66,37]);for(const [sequence,frames] of [[91,2],[92,1]]){const at=offset(exe,0x686000+sequence*3),word=exe.readUInt16LE(at);assert.equal((word>>>11)+1,frames);assert.equal(exe[at+2]&31,frames===2?3:1);assert(exe[at+2]&128);}return {sprites,frameTicks:3};
+}
 function switchIdleTiming(exe){
  assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');const p=offset(exe,0x686000+83*3),word=exe.readUInt16LE(p),flags=exe[p+2];
  const first=word&2047,frames=(word>>>11)+1,frameTicks=flags&31,loop=!!(flags&128);
@@ -54,4 +59,4 @@ function switchIdleTiming(exe){
  // 0x446ed0 waits until 0x31 milliseconds have elapsed per game update.
  return {sequence:83,first,frames,frameTicks,loop,nominalTickMs:49};
 }
-module.exports={EXE_SHA,parseSpriteTable,spriteAliases,spriteTexture,extractSprite,switchIdleFrames,switchIdleTiming};
+module.exports={EXE_SHA,parseSpriteTable,spriteAliases,spriteTexture,extractSprite,switchIdleFrames,switchIdleTiming,socketSwitchArtwork};

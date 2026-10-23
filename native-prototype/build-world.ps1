@@ -7,6 +7,12 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-powerup.bin')){node .\prepare-destruction-effects.cjs --powerup;if($LASTEXITCODE -ne 0){throw 'Original powerup ring artwork preparation failed'}}
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-damage-shade.bin')){node -e "require('./prepare-health.cjs').prepareDamageShade({quiet:true})";if($LASTEXITCODE -ne 0){throw 'Original damage shade preparation failed'}}
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-minimap-art.bin')){
+  node .\prepare-minimap.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared minimap preparation failed'}
+ }
  node .\prepare-world.cjs
  if($LASTEXITCODE -ne 0){throw 'World asset preparation failed'}
  node .\prepare-scenery.cjs
@@ -57,6 +63,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-crane.bin -Destination .\bin\world-assets\training1-crane.bin
  Copy-Item -LiteralPath .\world-assets\training1-carrier-contact.bin -Destination .\bin\world-assets\training1-carrier-contact.bin
  Copy-Item -LiteralPath .\world-assets\shared-carrier-input.bin -Destination .\bin\world-assets\shared-carrier-input.bin
+ Copy-Item -LiteralPath .\world-assets\training1-carrier-spawn.bin -Destination .\bin\world-assets\training1-carrier-spawn.bin
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
  Copy-Item -LiteralPath .\world-assets\training1-font.bin -Destination .\bin\world-assets\training1-font.bin

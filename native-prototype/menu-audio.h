@@ -34,6 +34,7 @@ public:
  bool setVolume(int percent){fxVolume=std::clamp(percent,0,100);return !stream||SDL_SetAudioStreamGain(stream,gainFor(fxVolume));}
  static float gainFor(int percent){return (100.0f/127.0f)*(float(std::clamp(percent,0,100)*127/100)/127.0f);}
  float gain()const{return stream?SDL_GetAudioStreamGain(stream):gainFor(fxVolume);}
+ void stop(){if(stream)SDL_ClearAudioStream(stream);ends=0;policy={};}
  void close(){if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;ends=0;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
  bool ready()const{return stream!=nullptr;}
  bool loaded(int id)const{return id>=0&&id<7&&!clips[id].bytes.empty();}

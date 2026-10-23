@@ -92,3 +92,8 @@ Actual source-level repeated-impact checks use an original four-member player ta
 
 
 Acceptance update (2026-10-19): the user confirmed in the original game that three boulders destroy all tank parts and approved merging implementation975f255. The earlier tentative top-only recollection and requests for that comparison are resolved. Prior native suites remain valid; no unchanged tests were rerun for this acceptance record.
+
+
+## Persistent wrapper rank (2026-10-20, pending consolidated acceptance)
+
+Source wrapper status now has a lifetime independent from component/radar records. Post-mutation Components.groupChanged events preserve rank through refresh/deselection/radar replacement, reset it on successful engine/weapon addition and discard it on wrapper dissolution, death or reset. Shared damage cleanup also emits the dissolution event. Rebuilding with the same root ID starts fresh. AssemblyActivation.status exposes a snapshot; original source bytes and member health remain unchanged. The factory rank output uses normal armed crane/drop/contact delivery and the existing original rank marker styles. Source combat and complete temporary effects remain unfinished; see CRANE-GRABBING.md and PROGRESS.md. Training installs no source status callback.

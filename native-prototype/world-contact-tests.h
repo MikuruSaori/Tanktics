@@ -1,4 +1,29 @@
 #pragma once
+void tankStatusTests(){
+ modelEffectTests();
+ modelEffectMatrixTests(loadCarrierInput().sine);
+ spriteEffectClockTests();
+ modelEffectFadeTests();
+ modelAnimationClockTests();
+ cameraShakeTests();
+ const auto effectTables=loadCarrierInput();std::array<uint16_t,128> effectAtan{};std::copy(effectTables.angles.begin()+256,effectTables.angles.begin()+384,effectAtan.begin());groundEffectPoseTests(effectTables.sine,effectAtan);
+ projectilePayloadTests();
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;
+ check(s.rank==0&&s.kills==0&&s.experience==0&&!s.flags&&s.step().modelMode==-1,"Fresh wrapper has zeroed rank/status and no model write");
+ for(int rank=1;rank<=5;rank++){s.kills=3;s.experience=900;check(s.promote()&&s.rank==rank&&!s.kills&&!s.experience,"Promotion resets rank progress through cap5");}
+ s.kills=3;s.experience=900;check(!s.promote()&&s.rank==5&&s.kills==3&&s.experience==900,"Capped promotion preserves progress");check(!s.creditKill()&&s.kills==4&&s.rank==5,"Fourth kill at cap cannot reset progress");
+ s.setRank(0);check(!s.demote(),"Rank cannot fall below zero");for(int i=0;i<3;i++)check(!s.creditKill(),"First three kills retain rank");check(s.creditKill()&&s.rank==1&&s.kills==0,"Fourth kill promotes and resets counter");check(s.demote()&&s.rank==0,"Demotion shares rank setter");
+ s.setRank(2);s.kills=2;s.experience=70;s.attached(3);check(s.rank==2&&s.kills==2&&s.experience==70,"Radar attachment preserves rank progress");s.attached(1);check(!s.rank&&!s.kills&&!s.experience,"Engine attachment resets nonzero rank");s.setRank(3);s.attached(2);check(!s.rank,"Weapon attachment resets nonzero rank");s.kills=2;s.attached(1);check(s.kills==2,"Rank-zero attachment does not invoke rank setter");
+ s={};check(!s.apply(9)&&!s.flags,"Factory health subtype cannot become a tank status");
+ for(int subtype:{4,0,8}){s={};check(s.apply(subtype)&&s.projectileStatusMultiplier()==3,"Verified tank status changes future projectile multiplier");TankStatus::Update update;for(int tick=0;tick<400;tick++)update=s.step();check(s.flags&&update.expired==0&&s.remaining==std::array<uint16_t,3>{},"Four hundred decrements retain status on the zero boundary");update=s.step();check(!s.flags&&update.expired&&update.modelMode==0&&update.restoreComponentRate==(subtype==0)&&s.projectileStatusMultiplier()==1,"Following tick expires status and requests exact teardown");}
+ s={};s.apply(4);for(int tick=0;tick<399;tick++)s.step();s.apply(4);check(s.remaining[0]==400&&s.step().modelMode==3&&s.remaining[0]==399,"Repeated delivery restarts the original400 counter");
+ s={};s.apply(0);s.apply(4);s.remaining[0]=0;auto update=s.step();check(s.flags==2&&s.remaining[1]==399&&update.expired==1&&update.modelMode==0,"Later bit1 expiry overrides bit2 model write in original order");
+ s.apply(8);s.flags|=0x18;update=s.step();check(s.flags==6&&!s.remaining[1]&&!s.remaining[2]&&update.expired==0&&update.modelMode==0,"Cancellation schedules teardown after ordinary status ticks");update=s.step();check(!s.flags&&update.expired==6&&update.restoreComponentRate,"Scheduled effects expire together on next tick");
+ s.flags=0x10;check(s.projectileStatusMultiplier()==3&&s.step().expired==0&&s.flags==0x10,"Unrelated status bit remains live and affects projectile creation");s={};s.kills=255;check(!s.creditKill()&&s.kills==0,"Kill byte wraps deterministically");
+ const int factors[]={65536,68812,72089,75366,78643,85196};for(int rank=0;rank<=5;rank++){s={};s.setRank(uint8_t(rank));check(s.projectileFactor()==factors[rank],"Projectile creation retains exact initialized rank coefficient");s.flags=0x10;check(s.projectileFactor()==factors[rank]*3,"Any original status byte triples the rank coefficient");}s.setRank(6);bool rejected=false;try{s.projectileFactor();}catch(const std::exception&){rejected=true;}check(rejected,"Unsupported rank cannot index past the original table");
+ s={};s.setRank(2);s.kills=1;s.experience=91;check(!s.creditFriendlyKill()&&s.rank==2&&s.kills==0&&s.experience==91,"Friendly loss first decrements kill progress without resetting experience");check(s.creditFriendlyKill()&&s.rank==1&&s.kills==3&&s.experience==0,"Friendly loss at zero demotes and restores three-kill progress");s={};s.experience=91;check(!s.creditFriendlyKill()&&s.rank==0&&s.kills==0&&s.experience==91,"Rank-zero friendly loss has no invented negative rank or progress");
+ std::cout<<checks<<" shared tank rank and temporary-status checks passed\n";
+}
 void healthDamageTests(){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};const auto data=loadHealth();
  check(data.models[657].maximum==10&&data.models[942].maximum==10240,"Shared constructor data retains original low and high health values instead of a universal default");
@@ -58,7 +83,7 @@ void componentAttractionTests(ContactPhysics& p,Crane& crane){
  crane.physics=nullptr;p.world=world;crane.training.reset();crane.reset();c.pieces=pieces;c.allowStack=policy;p.reset();p.componentAttraction=enabled;crane.physics=&p;std::cout<<checks<<" shared airborne component attraction/state checks passed\n";
 }
 void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
- int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;
+ int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;const auto eligible=crane.eligible;const auto savedSound=crane.sound;std::vector<WorldSoundEvent> soundEvents;crane.sound=[&](const auto& event){soundEvents.push_back(event);};
  {
   const auto saved=c.pieces;auto& part=c.pieces[1];part.state=0x39;part.assemblyLockTicks=12;
   for(int tick=0;tick<11;tick++)c.stepComponentState();check((part.state&1)&&part.assemblyLockTicks==1,"Original dismantle lock lasts eleven complete entity ticks");c.stepComponentState();check(part.state==0x38&&!part.assemblyLockTicks,"Twelfth tick clears only the assembly-lock bit");
@@ -66,33 +91,37 @@ void magnetContactTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
   part.assemblyLockTicks=0;c.stepComponentState();check(part.state&1,"Zero countdown is not an instruction to unlock serialized state");part.assemblyLockTicks=4;part.active=false;c.stepComponentState();check(part.assemblyLockTicks==4,"Removed component does not advance entity state");
   part.active=true;part.entityType=9;c.stepComponentState();check(part.assemblyLockTicks==4,"Resource private state is not interpreted as component lock state");c.pieces=saved;
  }
- auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.eligible={};crane.tutorial=false;crane.x=crane.z=20.5;crane.y=7;crane.visible=true;};
+ auto reset=[&](){crane.physics=nullptr;crane.training.reset();crane.reset();p.world=original;p.reset();p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int id=0;id<7;id++)c.remove(id);crane.physics=&p;crane.eligible={};crane.tutorial=false;crane.x=crane.z=20.5;crane.y=7;crane.visible=true;soundEvents.clear();};
  auto add=[&](int id,double x,double z,double y){auto& part=c.pieces[id];part.active=true;part.group=id;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=y;part.airborne=true;c.stacks[id]={id};};
- reset();check(crane.queueMagnet()&&!crane.magnetArmed&&crane.pendingMagnet,"Original magnet request waits for entity phase");check(crane.queueMagnet(),"Repeated request occupies the same pending flag");crane.step();check(crane.magnetArmed&&crane.held<0&&crane.magnetEnabled(),"Empty magnet arms once and remains active without a pixel target");
+ reset();check(crane.queueMagnet()&&!crane.magnetArmed&&crane.pendingMagnet,"Original magnet request waits for entity phase");check(crane.queueMagnet(),"Repeated request occupies the same pending flag");check(soundEvents.empty(),"Queued input cannot play magnet audio before its simulation phase");crane.step();check(soundEvents.size()==1&&soundEvents.front().bank==4&&soundEvents.front().sample==18&&soundEvents.front().x==20.5&&soundEvents.front().y==7&&soundEvents.front().z==20.5,"Empty magnet toggle plays original bank4 sample18 once at the carrier");check(crane.magnetArmed&&crane.held<0&&crane.magnetEnabled(),"Empty magnet arms once and remains active without a pixel target");
  auto visual=bird;Scenery scene;visual.install(scene);visual.step();check(visual.magnetOn&&visual.magnetFrame==0,"Existing magnet transform starts when armed empty");visual.step();check(visual.magnetFrame==1,"Armed empty magnet advances the existing transform sequence");
- crane.queueMagnet();crane.prepareMagnet();check(!crane.magnetArmed&&crane.held<0,"Empty magnet can be switched off");
+ crane.queueMagnet();crane.prepareMagnet();check(!crane.magnetArmed&&crane.held<0,"Empty magnet can be switched off");check(soundEvents.size()==2,"Switching an empty magnet off plays one toggle sound");
  for(int yaw:{0,512,1024,2048}){crane.yaw=yaw;const auto seek=crane.magnetSeekPoint();check(seek.x==crane.x&&seek.z==crane.z&&seek.y==crane.y-50176/65536.0,"Original composed columnY points below the magnet at every carrier heading");}
  reset();add(1,21,20.5,3);add(2,19.5,20.5,3);add(3,20.5,20.5,7);add(4,22.5,20.5,3);check(crane.nearestMagnetPart()==1,"Candidate selection ranks horizontal distance and rejects equal-height parts");p.protectedParts[1]=true;check(crane.nearestMagnetPart()==2,"Protected nearer component cannot steal selection");crane.eligible=[](int id){return id!=2;};check(crane.nearestMagnetPart()<0,"Ownership/eligibility restrictions and strict two-unit radius are preserved");p.protectedParts[1]=false;crane.eligible={};add(1,21.5,20.5,3);check(crane.nearestMagnetPart()==1,"Equal-distance candidates preserve source registry order");
  for(int id=0;id<7;id++){
   reset();add(id,20.5,20.5,3);const int sourceYaw=c.pieces[id].yaw;const auto root=ContactVector{crane.x,crane.y,crane.z};crane.queueMagnet();crane.prepareMagnet();
   check(crane.held==id&&!crane.attached&&(ContactVector{crane.x,crane.y,crane.z}-root).length()==0,"Magnet selects original component without moving the carrier to it");
-  for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();if(!crane.attached){const auto pos=p.position(id);throw std::runtime_error("Magnet capture failed for component "+std::to_string(id)+" at "+std::to_string(pos.x)+","+std::to_string(pos.y)+","+std::to_string(pos.z));}check(crane.attached&&crane.loadFrame,"Every component captures by actual magnet contact through shared seeking");
+  for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();if(!crane.attached){const auto pos=p.position(id);throw std::runtime_error("Magnet capture failed for component "+std::to_string(id)+" at "+std::to_string(pos.x)+","+std::to_string(pos.y)+","+std::to_string(pos.z));}check(crane.attached&&crane.loadFrame,"Every component captures by actual magnet contact through shared seeking");check(soundEvents.size()==1,"Seeking and actual contact capture cannot replay the toggle sound");
   check(crane.rigMass==crane.art.mass+p.world.parts[id].mass&&c.pieces[id].yaw==sourceYaw&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact capture preserves source yaw and initializes one parent/combined mass");
   check(crane.tryPhysicalPose({crane.x+.25,crane.y,crane.z},crane.yaw)&&std::abs(p.position(id).x-crane.x)<1.0/65536,"Contact-captured load uses the same swept physical carry path");
   const auto position=p.position(id),velocity=crane.motion.velocity;crane.queueMagnet();crane.prepareMagnet();
   check(!crane.attached&&crane.held<0&&!crane.magnetArmed&&crane.rigMass==crane.art.mass&&std::abs(p.position(id).y-position.y+.25)<1.0/65536,"Switch-off releases attached load at original offset without a pointer target");
-  check((p.states[c.pieces[id].group].velocity-velocity).length()==0,"Magnet release inherits resolved parent velocity");
+  check((p.states[c.pieces[id].group].velocity-velocity).length()==0,"Magnet release inherits resolved parent velocity");check(soundEvents.size()==2,"Loaded switch-off plays exactly one toggle without a duplicate release sound");
  }
  reset();add(1,20.5,20.5,3);add(2,30,30,3);p.launch(2,{.125,.25,.375});const auto unrelated=p.states[2].velocity;crane.queueMagnet();crane.prepareMagnet();crane.step();const auto before=p.position(1);crane.queueMagnet();const auto other=p.states[2].velocity;crane.prepareMagnet();check(crane.held<0&&!crane.magnetArmed&&(p.position(1)-before).length()==0&&p.states[1].velocity.length()==0,"Switch-off cancels seeking without the attached release offset or position reset");check((p.states[2].velocity-other).length()==0&&unrelated.length()>0,"Seeking cancellation does not reset unrelated physics");
  reset();add(1,20.5,20.5,3);crane.queueMagnet();crane.prepareMagnet();crane.eligible=[](int){return false;};crane.prepareMagnet();check(crane.held<0&&crane.magnetArmed,"Invalidated candidate is cleared while magnet remains armed");
  reset();add(1,20.5,20.5,3);ContactObstacle ceiling{};ceiling.kind=3;ceiling.gate=-1;ceiling.mass=65536;ceiling.flags=4;ceiling.position={int(20.5*65536),5*65536,int(20.5*65536)};ceiling.bounds={-3*65536,3*65536,-8192,8192,-3*65536,3*65536};p.world.obstacles={ceiling};crane.queueMagnet();for(int tick=0;tick<30;tick++)crane.step();check(!crane.attached&&p.contacts>0&&p.position(1).y<5,"An intervening solid blocks contact capture rather than being skipped");p.world.obstacles.clear();for(int tick=0;tick<80&&!crane.attached;tick++)crane.step();check(crane.attached,"Seeking resumes and contact-captures after the obstruction clears");
  reset();crane.queueMagnet();crane.reset();check(!crane.magnetControl&&!crane.magnetArmed&&!crane.pendingMagnet,"Reset/menu re-entry clears magnet mode and pending requests");
- crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();crane.eligible=eligible;std::cout<<checks<<" shared armed-magnet contact/lifecycle checks passed\n";
+ reset();crane.tutorial=true;crane.training.control=false;check(!crane.queueMagnet()&&soundEvents.empty(),"Locked training controls refuse magnet audio with the input");
+ crane.sound=savedSound;crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();crane.eligible=eligible;std::cout<<checks<<" shared armed-magnet contact/lifecycle checks passed\n";
 }
 void carrierInputTests(Crane& crane){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
  const auto tables=loadCarrierInput();check(tables.ready&&tables.angles[0]==0&&tables.angles[127]==1023&&tables.angles[128]==1023,"Original input tables decode with distinct sine/cosine and inverse-angle layouts");
  CarrierInputFilter filter;int horizontal=0,vertical=0;
+ for(const auto command:{std::array<int,2>{1,2048},{2,0},{4,3072},{5,2560},{6,3584},{8,1024},{9,1536},{10,512}}){CarrierInputFilter arrow;check(arrow.step(tables,0,0,0,horizontal,vertical,0,command[0])&&arrow.heading==command[1]&&arrow.speed==0x20000,"Original keyboard directions accelerate the flying body without mouse input");check(horizontal==tables.sine[command[1]+1024]*2&&vertical==tables.sine[command[1]]*2,"Eight keyboard directions use recovered exact original sine vectors");for(int tick=0;tick<20;tick++)check(arrow.step(tables,0,0,0,horizontal,vertical,1,command[0]),"Keyboard flight remains valid while held, including C modifier");check(arrow.speed==0x140000,"Keyboard flight uses native acceleration and twenty-unit speed cap");check(arrow.step(tables,0,0,0,horizontal,vertical)&&arrow.speed<0x140000,"Arrow release returns to native normal deceleration");}
+ check(CarrierInputFilter::directionBits(true,true,true,true)==5&&CarrierInputFilter::directionBits(false,true,false,true)==10,"Opposing keyboard directions preserve native left/up priority");CarrierInputFilter invalidDirection;check(!invalidDirection.step(tables,0,0,0,horizontal,vertical,0,3),"Unsupported directional bit combinations refuse without a fabricated angle");
+
  check(!filter.step({},65536,0,0,horizontal,vertical),"Unknown input tables cannot fabricate control math");
  for(const auto axis:{std::array<int,2>{65536,0},{-65536,0},{0,65536},{0,-65536},{65536,65536},{-65536,65536},{65536,-65536},{-65536,-65536}}){
   filter={};check(filter.step(tables,axis[0],axis[1],0,horizontal,vertical),"Normal source filter supports eight input directions");
@@ -171,7 +200,21 @@ void carrierContactTests(ContactPhysics& p,Crane& crane){
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
 }
 
+void nativeLeafForceTests(ContactPhysics& physics){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int speed:{0,1638,3277,6553,9830,65536}){const ContactVector velocity{speed/65536.0,0,0};const auto walking=physics.forces(velocity,false,false,-1,true,1,0,0x8101u);check(walking.x==contactMul(speed,65536-0x666)/65536.0,"Native100 uses the unscaled resistance coefficient even at walking speeds");const auto sleeping=physics.forces(velocity,false,false,-1,true,1,0,0x40008101u);check((walking.length()<6553/65536.0?sleeping.length()==0:sleeping.x==walking.x),"Only40000000 enables the native low-speed stop");check(physics.forces(velocity,false,false,-1,true,1,0,0x100u).x==velocity.x,"Clearing8000 disables drag without changing velocity");}
+ check(physics.forces({},false,true,-1,false,1,0,0x208100u).length()==0,"Native200000 suppresses gravity");check(physics.forces({},false,true,-1,false,1,0,0x8100u).y<-.1,"Unmasked free leaf receives native gravity before drag");
+ for(int material:{0,1,2}){const auto v=physics.forces({.25,0,0},true,false,material,false,1,0,0x8100u);check(v.x==contactMul(16384,65536-physics.world.surfaces.at(material*2))/65536.0,"Grounded100 uses ground material resistance even while immersed");}
+ std::cout<<checks<<" recovered native leaf force flag checks passed\n";
+}
+void contactAngleTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto table=loadCarrierInput();const std::array<int,6> bounds{{-55135,55135,-61269,61269,-61184,61184}};
+ for(int angle=0;angle<4096;angle+=256){const auto reference=contactBounds({5,8,11},bounds,angle);for(int turns:{-8192,-4096,0,4096,8192}){const auto actual=contactBounds({5,8,11},bounds,angle+turns);check((actual.center-reference.center).length()==0&&(actual.axisX-reference.axisX).length()==0&&(actual.axisZ-reference.axisZ).length()==0,"Composed native full-turn encodings have identical collision geometry");}}
+ for(int yaw:{0,1024,2048,3072}){const auto box=contactBounds({},bounds,yaw);const double sine=table.sine[yaw]/65536.0,cosine=table.sine[yaw+1024]/65536.0;check(box.axisX.x==cosine&&box.axisX.z==-sine&&box.axisZ.x==sine&&box.axisZ.z==cosine,"Cardinal collision axes equal the recovered fixed-point sine table exactly");}
+ std::cout<<checks<<" native contact angle periodicity and exact cardinal-axis checks passed\n";
+}
 void carrierSweepTests(ContactPhysics& p,Crane& crane){
+ nativeLeafForceTests(p);contactAngleTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;};
  const std::array<int,6> bounds{-32768,32768,-32768,32768,-32768,32768};const auto body=contactBounds({20.5,5,20.5},bounds,0);
@@ -289,7 +332,7 @@ void seekingTests(ContactPhysics& p,Crane& crane,BirdMagnet& bird){
  for(int tick=0;tick<16;tick++){crane.step();rig.step();rig.update(rigScene);check(!crane.attached&&rig.magnetOn&&rig.frame==(tick+1)%13&&rig.magnetFrame==tick%7,"Bird poses and magnet transform advance during obstructed seeking");}
  p.world.obstacles.clear();ticks(30);check(crane.attached,"Animation fixture captures after clearing obstruction");const int frame=rig.frame,magnetFrame=rig.magnetFrame;rig.step();check(rig.frame==(frame+1)%13&&rig.magnetFrame==(magnetFrame+1)%7,"Bird and magnet animation continue while carrying");
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();std::cout<<checks<<" native contact-aware seeking checks passed\n";
- carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();motionModeTests();
+ carrierSweepTests(p,crane);carrierContactTests(p,crane);carrierInputTests(crane);magnetContactTests(p,crane,bird);componentAttractionTests(p,crane);healthDamageTests();tankStatusTests();motionModeTests();
 }
 
 void contactTests(ContactPhysics& p,Crane& crane){

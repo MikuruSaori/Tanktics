@@ -28,8 +28,8 @@ shapes.push([[6,0],[16,0],[21,6],[32,9]],[[7,0],[15,0],[23,9],[30,6]],
  [[1,0],[10,0],[20,12],[29,12]],[[6,0],[15,0],[25,9],[34,9]],
  [[2,0],[11,0],[19,6],[28,6]],[[7,0],[16,0],[24,6],[33,6]],
  [[0,0],[9,0],[19,18],[28,18]],[[3,0],[12,0],[23,15],[32,15]],
- [[1,0],[10,0],[18,12],[27,12]],[[5,0],[12,0],[21,15],[30,15]],
- [[4,0],[10,0],[19,12],[35,12]],[[0,0],[9,0],[20,18],[29,18]],
+ [[1,0],[10,0],[18,12],[27,12]],[[5,0],[14,0],[21,12],[30,12]],
+ [[4,0],[13,0],[26,12],[35,12]],[[0,0],[9,0],[20,18],[29,18]],
  [[8,0],[17,0],[22,6],[31,6]],[[2,0],[11,0],[18,6],[27,6]]);
 assert.equal(shapes.length,47);
 function offset(exe,va){const pe=exe.readUInt32LE(0x3c),count=exe.readUInt16LE(pe+6),table=pe+24+exe.readUInt16LE(pe+20),rva=va-0x400000;for(let i=0;i<count;i++){const p=table+i*40,base=exe.readUInt32LE(p+12),size=exe.readUInt32LE(p+16);if(rva>=base&&rva<base+size)return exe.readUInt32LE(p+20)+rva-base;}throw Error('Unmapped executable address');}
@@ -86,8 +86,8 @@ function terrainShapes(t){
  return out;
 }
 function prepare({blend=true,write=true,quiet=false,level='L:24'}={}){
- assert(['L:0','L:24'].includes(level),'Unsupported prepared level');
- const training=level==='L:24',name=training?'training1':'stoneage1';
+ const def=require('./original-level.cjs').definition(level);
+ const training=level==='L:24',name=def.name;
  const data=fs.readFileSync(path.join(root,'game/data/tankdata.bin')),exe=fs.readFileSync(path.join(root,'game/tanktics.exe'));
  assert.equal(g.sha(data),ARCHIVE_SHA);assert.equal(g.sha(exe),EXE_SHA);
  const manifest=a.parse(data),entry=manifest.entries.find(e=>e.selector===level);assert(entry,'Missing level');const b=data.subarray(entry.offset,entry.offset+entry.size),t=parseTerrain(b),codes=terrainShapes(t);
@@ -128,7 +128,7 @@ function prepare({blend=true,write=true,quiet=false,level='L:24'}={}){
  const report={level,era,outer:t.outer,inner:t.inner,width,height,cells,writes,coveredPixels:coverage.reduce((s,v)=>s+v,0),imageSha256:g.sha(pixels),camera,shapeCounts:Array.from(codes).reduce((s,v)=>(s[v]=(s[v]||0)+1,s),{}),blending:{enabled:blend,...materials.stats,seed:materials.seed},limitations:[training?'Terrain and Training type-1 water preview; entities and player/script camera tracking are pending.':'Terrain-only Stone Age 1 foundation; water, scenery, entities, player/script camera and mission rules are pending.','Startup framing is recovered from setup; the original sidebar is not drawn.','Recovered transition rules use deterministic preview seed 0; original runtime RNG state and terrain edits are not reconstructed.'],blitters:blitters.map((v,i)=>({address:routines[i],bytes:v.bytes}))};
  if(training){report.water={regions:water.regions.length,polygons:waterAsset.polygons.length,focus:waterAsset.focus,assetSha256:g.sha(waterAsset.bytes),texture:'10:1',animation:'22:0'};
  report.limitations.push('Water uses a portable affine triangle rasterizer and quantized sine approximation; original x86 edge rounding, wave lookup and runtime timing are not yet compared.');}
- if(write){fs.writeFileSync(path.join(out,training?'manifest.json':'stoneage1-manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,name+'.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
+ if(write){fs.writeFileSync(path.join(out,training?'manifest.json':name+'-manifest.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,name+'.png'),g.png(width,height,g.indexedRGB(pixels,palette)));}
  if(!quiet)console.log(JSON.stringify({...report,blitters:blitters.length}));return {report,pixels,palette,t,codes,blitters,tiles,materials,water,waterAsset};
 }
 if(require.main===module)prepare({level:process.argv[2]||'L:24'});

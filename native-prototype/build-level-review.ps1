@@ -9,14 +9,142 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
+ $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }
+ if($training2Missing){
+  node .\prepare-level.cjs L:25 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Training2 source foundation preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  foreach($training2Suffix in $training2Companions){Copy-Item -LiteralPath ('world-assets/training2'+$training2Suffix) -Destination ('bin/world-assets/training2'+$training2Suffix) -Force}
+ }
+ $finaleCompanions=$training2Companions+@('-powerups.bin','-powerup-meshes.bin','-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')
+ $finaleMissing=$finaleCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage6'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $finaleMissing -or !(Test-Path -LiteralPath 'bin/world-assets/shared-socket-switch-art.bin')){
+  node .\prepare-level.cjs L:5 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Stone Age finale foundation preparation failed'}
+  foreach($finaleSuffix in $finaleCompanions){Copy-Item -LiteralPath ('world-assets/stoneage6'+$finaleSuffix) -Destination ('bin/world-assets/stoneage6'+$finaleSuffix) -Force}
+ }
+ foreach($scenerySpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'),@('L:25','training2','training2'))){
+  if(!(Test-Path -LiteralPath ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin'))){
+   node -e "require('./prepare-scenery.cjs').prepareScenery({level:'$($scenerySpec[0])',quiet:true})"
+   if($LASTEXITCODE -ne 0){throw 'Original grid scenery state preparation failed'}
+   Copy-Item -LiteralPath ('world-assets/'+$scenerySpec[1]+'-scenery-state.bin') -Destination ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin') -Force
+  }
+ }
+ foreach($missionTextSetup in @(@{Selector='L:0';Source='stoneage1';Target='stoneage1-content'},@{Selector='L:24';Source='training1';Target='training1'},@{Selector='L:25';Source='training2';Target='training2'})){
+  if(!(Test-Path -LiteralPath ('bin/world-assets/'+$missionTextSetup.Target+'-mission-text.bin'))){
+   node .\prepare-training.cjs $missionTextSetup.Selector --mission-text
+   if($LASTEXITCODE -ne 0){throw 'Original mission text preparation failed'}
+   New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+   Copy-Item -LiteralPath ('world-assets/'+$missionTextSetup.Source+'-mission-text.bin') -Destination ('bin/world-assets/'+$missionTextSetup.Target+'-mission-text.bin') -Force
+  }
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-font.bin')){
+  node .\prepare-training-font.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared mission font preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  Copy-Item -LiteralPath 'world-assets/training1-font.bin' -Destination 'bin/world-assets/training1-font.bin' -Force
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-highlights.bin')){
+  node .\prepare-highlights.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared mission arrow preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  Copy-Item -LiteralPath 'world-assets/training1-highlights.bin' -Destination 'bin/world-assets/training1-highlights.bin' -Force
+ }
+ if(!(Test-Path -LiteralPath 'assets/newhead-glyphs.bin') -or !(Test-Path -LiteralPath 'assets/newhead-pixels.idx')){
+  node .\prepare-assets.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original menu font preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-actor-ledger.bin')){
+  node -e "require('./prepare-level-activation.cjs').prepareActorLedger()"
+  if($LASTEXITCODE -ne 0){throw 'Original actor startup preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-actor-ledger.bin' -Destination 'bin/world-assets/stoneage1-content-actor-ledger.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-damage-shade.bin')){node -e "require('./prepare-health.cjs').prepareDamageShade({quiet:true})";if($LASTEXITCODE -ne 0){throw 'Original damage shade preparation failed'}}
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-receiver-effects.bin')){
+  node .\prepare-level.cjs L:0 --receiver-effects
+  if($LASTEXITCODE -ne 0){throw 'Original receiver destruction preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-transmitter-models.bin')){
+  node .\prepare-level.cjs L:0 --transmitters
+  if($LASTEXITCODE -ne 0){throw 'Original transmitter model preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-switch-art.bin')){
+  node .\prepare-level.cjs L:0 --switch-art
+  if($LASTEXITCODE -ne 0){throw 'Shared original switch art preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-receiver-models.bin')){
+  node .\prepare-level.cjs L:0 --receivers
+  if($LASTEXITCODE -ne 0){throw 'Original receiver model sequence preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-receiver-models.bin' -Destination 'bin/world-assets/stoneage1-content-receiver-models.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-mesh.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-shading.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/training1-forcefield-chrome.bin')){
+  node -e "require('./prepare-forcefields.cjs').prepareForcefields({quiet:true})"
+  if($LASTEXITCODE -ne 0){throw 'Shared original item protection preparation failed'}
+  foreach($fieldAsset in @('mesh','shading','chrome')){Copy-Item -LiteralPath ('world-assets/training1-forcefield-'+$fieldAsset+'.bin') -Destination ('bin/world-assets/training1-forcefield-'+$fieldAsset+'.bin')}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-minimap-art.bin')){
+  node .\prepare-minimap.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original shared minimap preparation failed'}
+ }
  if($PrepareAssets -or !(Test-Path -LiteralPath "bin/world-assets/stoneage1-content-level.bin")){
  node .\prepare-level.cjs L:0
  if($LASTEXITCODE -ne 0){throw 'Original level preparation failed'}
- foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin')){
+ foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin')){
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }
- if($PrepareAssets -or $PrepareContacts -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
+ # Shared component assets and original reinforcement template recipes.
+ foreach($templateSpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'))){
+  $templateMissing=$PrepareAssets
+  foreach($templateSuffix in @('-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')){if(!(Test-Path -LiteralPath (Join-Path 'bin/world-assets' ($templateSpec[2]+$templateSuffix)))){$templateMissing=$true}}
+  if($templateMissing){
+   node -e "require('./prepare-factory.cjs').prepareTankTemplates({level:'$($templateSpec[0])'})"
+   if($LASTEXITCODE -ne 0){throw 'Original tank template asset preparation failed'}
+   foreach($templateSuffix in @('-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')){Copy-Item -LiteralPath (Join-Path 'world-assets' ($templateSpec[1]+$templateSuffix)) -Destination (Join-Path 'bin/world-assets' ($templateSpec[2]+$templateSuffix))}
+  }
+ }
+ # Prepare genuine later-map liquid resources without enabling their gameplay.
+ foreach($liquidLevel in @(1,3,6)){
+  $campaignLiquidName='original-l'+$liquidLevel+'-water-layers.bin'
+  $campaignLiquidPath=Join-Path 'bin/world-assets' $campaignLiquidName
+  $campaignLiquidCurrent=$false
+  if(Test-Path -LiteralPath $campaignLiquidPath){$campaignLiquidBytes=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $campaignLiquidPath));$campaignLiquidCurrent=$campaignLiquidBytes.Length -ge 28 -and [BitConverter]::ToUInt32($campaignLiquidBytes,24) -eq 4}
+  if($PrepareAssets -or !$campaignLiquidCurrent){
+   node .\prepare-level.cjs ('L:'+$liquidLevel) --water-assets
+   if($LASTEXITCODE -ne 0){throw 'Original campaign liquid asset preparation failed'}
+   Copy-Item -LiteralPath (Join-Path 'world-assets' $campaignLiquidName) -Destination $campaignLiquidPath
+  }
+ }
+ # Refresh liquid coverage independently of unchanged terrain, meshes and contacts.
+ $liquidCache='bin/world-assets/stoneage1-content-water-layers.bin'
+ $liquidCurrent=$false
+ if(Test-Path -LiteralPath $liquidCache){
+  $liquidHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $liquidCache));$liquidCurrent=$liquidHeader.Length -ge 12 -and [BitConverter]::ToUInt32($liquidHeader,4) -eq 2 -and [BitConverter]::ToUInt32($liquidHeader,8) -eq 4
+  $liquidOffset=12;$acidBlendCurrent=$false
+  if($liquidCurrent){for($liquidIndex=0;$liquidIndex -lt 4;$liquidIndex++){
+   if($liquidOffset+40 -gt $liquidHeader.Length){$liquidCurrent=$false;break}
+   $liquidType=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset);$liquidLength=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+4)
+   if($liquidLength -gt $liquidHeader.Length-$liquidOffset-8){$liquidCurrent=$false;break}
+   if($liquidType -eq 3){$acidBlendCurrent=[BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 4}
+   $liquidCurrent=$liquidCurrent -and [BitConverter]::ToUInt32($liquidHeader,$liquidOffset+12) -eq 4
+   $liquidOffset+=8+$liquidLength
+  }}
+  $liquidCurrent=$liquidCurrent -and $acidBlendCurrent -and $liquidOffset -eq $liquidHeader.Length
+ }
+ if(!$liquidCurrent){
+  node .\prepare-level.cjs L:0 --liquids
+  if($LASTEXITCODE -ne 0){throw 'Original liquid preparation failed'}
+  foreach($suffix in @('-water-layers.bin','-level.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
+ }
+ if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-structures.bin')){
+  node .\prepare-level.cjs L:0 --structures
+  if($LASTEXITCODE -ne 0){throw 'Original gate/wall structure preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/stoneage1-structures.bin' -Destination 'bin/world-assets/stoneage1-content-structures.bin'
+ }
+ $contactCurrent=$false
+ if(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin'){$contactHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'bin/world-assets/stoneage1-content-contact.bin'));$contactCurrent=$contactHeader.Length -ge 48 -and [BitConverter]::ToUInt32($contactHeader,4) -eq 7}
+ if($PrepareAssets -or $PrepareContacts -or !$contactCurrent -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-activation.bin')){
   node .\prepare-level-contact.cjs L:0
   if($LASTEXITCODE -ne 0){throw 'Level contact preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-contact.bin' -Destination 'bin/world-assets/stoneage1-content-contact.bin'
@@ -29,10 +157,47 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original factory queue preparation failed'}
   foreach($suffix in @('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
  }
+ foreach($missionLevel in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'))){
+  $missionCache='bin/world-assets/'+$missionLevel[2]+'-mission.bin'
+  $missionCurrent=$false
+  if(Test-Path -LiteralPath $missionCache){$missionHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $missionCache));$missionCurrent=$missionHeader.Length -ge 28 -and [BitConverter]::ToUInt32($missionHeader,4) -eq 4}
+  if(!$missionCurrent){
+   node -e "require('./prepare-level-activation.cjs').prepareMission({level:process.argv[1]})" ($missionLevel[0])
+   if($LASTEXITCODE -ne 0){throw 'Original mission data preparation failed'}
+   Copy-Item -LiteralPath ('world-assets/'+$missionLevel[1]+'-mission.bin') -Destination ('bin/world-assets/'+$missionLevel[2]+'-mission.bin')
+  }
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-puff-palette.bin')){
+  node .\prepare-scenery.cjs --puff-palette
+  if($LASTEXITCODE -ne 0){throw 'Original plant puff palette preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-animations.bin') -or [BitConverter]::ToUInt32([IO.File]::ReadAllBytes((Join-Path (Get-Location) 'bin/world-assets/shared-scenery-animations.bin')),4) -ne 2){
+  node .\prepare-scenery.cjs --animations
+  if($LASTEXITCODE -ne 0){throw 'Original shared scenery animation preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-track-animations.bin')){
+  node -e "require('./prepare-factory.cjs').prepareTrackAnimations()"
+  if($LASTEXITCODE -ne 0){throw 'Original track animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-track-animations.bin' -Destination 'bin/world-assets/shared-track-animations.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-animations.bin')){
+  node -e "require('./prepare-factory.cjs').prepareSheepAnimations()"
+  if($LASTEXITCODE -ne 0){throw 'Original complete sheep animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-sheep-animations.bin' -Destination 'bin/world-assets/shared-sheep-animations.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-worker-meshes.bin')){
+  node -e "require('./prepare-factory.cjs').prepareFactoryWorker()"
+  if($LASTEXITCODE -ne 0){throw 'Original worker animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-sheep-worker-meshes.bin' -Destination 'bin/world-assets/shared-sheep-worker-meshes.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-input.bin')){
   node -e "require('./prepare-crane.cjs').prepareCarrierInput()"
   if($LASTEXITCODE -ne 0){throw 'Carrier input preparation failed'}
   Copy-Item -LiteralPath 'world-assets/shared-carrier-input.bin' -Destination 'bin/world-assets/shared-carrier-input.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-carrier-shadow.bin') -or (Get-FileHash -LiteralPath 'bin/world-assets/shared-carrier-shadow.bin' -Algorithm SHA256).Hash -ne 'F4700757118A75D6F7BF26816F4A0E0041A9A22DA7E7D0683A5D195EC29A32B4'){
+  node .\prepare-crane.cjs --shadow
+  if($LASTEXITCODE -ne 0){throw 'Original shared carrier shadow preparation failed'}
  }
  if(!(Test-Path -LiteralPath 'bin/world-assets/training1-carrier-contact.bin')){
   node .\prepare-crane.cjs
@@ -44,7 +209,49 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Shared health preparation failed'}
   Copy-Item -LiteralPath 'world-assets/shared-health.bin' -Destination 'bin/world-assets/shared-health.bin'
  }
+ # Era0 sidebar art is shared source resource0:0, independent of Training data.
+ if(!(Test-Path -LiteralPath 'bin/world-assets/training1-gameplay-sidebar.bin')){
+  node .\prepare-gameplay-sidebar.cjs
+  if($LASTEXITCODE -ne 0){throw 'Shared era0 sidebar preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/training1-gameplay-sidebar.bin' -Destination 'bin/world-assets/training1-gameplay-sidebar.bin'
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-projectiles.bin')){
+  node .\prepare-projectiles.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original projectile table preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-meshes.bin')){
+  node .\prepare-source-combat.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-powerup.bin')){
+  node .\prepare-destruction-effects.cjs --powerup
+  if($LASTEXITCODE -ne 0){throw 'Original powerup ring artwork preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-deployment.bin')){
+  node .\prepare-destruction-effects.cjs --deployment
+  if($LASTEXITCODE -ne 0){throw 'Original tank deployment artwork preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-liquids.bin')){
+  node .\prepare-destruction-effects.cjs --liquids
+  if($LASTEXITCODE -ne 0){throw 'Original liquid effect preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon16.bin')){
+  node .\prepare-source-combat.cjs --weapon16
+  if($LASTEXITCODE -ne 0){throw 'Original weapon16 preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon-models.bin')){
+  node .\prepare-source-combat.cjs --models
+  if($LASTEXITCODE -ne 0){throw 'Original weapon model sequence preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-sprites.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-ground.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-model-programs.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-sheep.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-muzzle-blend.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-heat.bin')){
+  node .\prepare-destruction-effects.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original destruction-effect preparation failed'}
+ }
  # Uses existing menu/Training caches. Never replaces an accepted executable.
+ if(!(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-powerup-meshes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-powerup-art.bin')){
+  node .\prepare-scene-powerups.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original scene powerup preparation failed'}
+ }
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
  & .\bin\tanktics-stoneage-contact-review.exe --level-loading-test | Out-Host
