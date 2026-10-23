@@ -7,6 +7,15 @@ struct DamageFlash {uint8_t remaining=0,shade=0;void hit(int damage){const int n
 std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
 const std::vector<uint8_t>& damageShade(){static const auto shade=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-damage-shade.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original damage shade; run prepare-health.cjs");return decodeDamageShade(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return shade;}
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};};
+//482ee0/491810: main actor800000, distinct from private tank move flags.
+//New requests replace the signed-short duration; expiry is after decrement.
+struct ActorRecovery {
+ int16_t remaining=0;bool active=false,highlight=false;
+ bool request(uint32_t flags,int ticks){if(flags&0x400000u)return false;remaining=int16_t(uint16_t(ticks));active=highlight=true;return true;}
+ void step(){if(!active)return;remaining=int16_t(uint16_t(uint16_t(remaining)-1));if(remaining<=0){remaining=0;active=highlight=false;}else if(remaining<25)highlight=(remaining&1)!=0;}
+ uint32_t flags(uint32_t original)const{return original|(active?0x800000u:0);}
+ int row()const{return highlight?17:0;} //Recovered bank6 with ambient16, zero strength.
+};
 struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
 // 49ee20 material table; 49dcf0 refreshes exposure and491d10 applies damage.
