@@ -51,13 +51,13 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
    // enclosure of the saved slight pitch is a conservative portable adapter.
    obstacles.push({kind:7,gate:-1,position:e.position.slice(),yaw:0,bounds:pitchEnvelope(box,e.angles[0]),flags:(flags|0x4000000)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([1,entity,e.offset,model]);covered.push(entity);classified.push({entity,offset:e.offset,category:'receiver',policy:'anchored-constructor-box'});return;
   }
-  const model=rock?575:sheep?593:crate?691+e.subtype:70,original=bounds(model);if(sensor)original[2]=0;
+  const model=rock?575:sheep?593:crate?691+e.subtype:[70,223,347,485,895][e.era],original=bounds(model);if(sensor)original[2]=0;
   // The shared narrow phase currently uses vertical boxes. Enclose the exact
   // roll-transformed constructor box rather than ignoring saved rock rotation.
   // This is an explicit conservative envelope, not original narrow-phase shape.
   const box=sceneEnvelope(original,e.angles);
   let flags=e.flags;if(crate)flags=entityTemplateFlags|0x80062880;
-  if(sheep){assert([0,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
+  if(sheep){assert([0,2,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
   obstacles.push({kind:rock?5:sensor?3:6,gate:-1,position:e.position.slice(),yaw:e.angles[1]&4095,bounds:box,flags:flags>>>0,mass:mass.readInt32LE(model*4)});
   bindings.push([1,entity,e.offset,model]);covered.push(entity);
   classified.push({entity,offset:e.offset,category:rock?'boulder':sheep?'sheep':crate?'crate':'switch',policy:sensor?'sensor':'anchored-constructor-box'});

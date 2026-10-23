@@ -17,6 +17,13 @@ try {
   New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
   foreach($training2Suffix in $training2Companions){Copy-Item -LiteralPath ('world-assets/training2'+$training2Suffix) -Destination ('bin/world-assets/training2'+$training2Suffix) -Force}
  }
+ $finaleCompanions=$training2Companions+@('-powerups.bin','-powerup-meshes.bin','-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin')
+ $finaleMissing=$finaleCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage6'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $finaleMissing -or !(Test-Path -LiteralPath 'bin/world-assets/shared-socket-switch-art.bin')){
+  node .\prepare-level.cjs L:5 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Stone Age finale foundation preparation failed'}
+  foreach($finaleSuffix in $finaleCompanions){Copy-Item -LiteralPath ('world-assets/stoneage6'+$finaleSuffix) -Destination ('bin/world-assets/stoneage6'+$finaleSuffix) -Force}
+ }
  foreach($scenerySpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'),@('L:25','training2','training2'))){
   if(!(Test-Path -LiteralPath ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin'))){
    node -e "require('./prepare-scenery.cjs').prepareScenery({level:'$($scenerySpec[0])',quiet:true})"

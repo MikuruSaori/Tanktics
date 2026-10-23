@@ -5,6 +5,7 @@
 struct LevelDefinition {int index,dimension;std::string name;};
 LevelDefinition levelDefinition(const std::string& selector){
  if(selector=="L:0")return {0,127,"stoneage1-content"};
+ if(selector=="L:5")return {5,127,"stoneage6"};
  if(selector=="L:24")return {24,63,"training1"};
  if(selector=="L:25")return {25,95,"training2"};
  throw std::runtime_error("Unsupported original level selector");
@@ -65,7 +66,7 @@ struct LoadedLevel {
   if(world.w!=def.dimension*48+96||world.h!=def.dimension*24+282||scene.instances.size()!=size_t(data.sceneryCount)||waterRegions!=size_t(data.supportedWater))throw std::runtime_error("Mixed level assets");
   gridScenery=decodeGridScenery(levelBytes(def.name,"-scenery-state.bin"),def.index,def.dimension,int(scene.sprites.size()));if(gridScenery.size()!=scene.instances.size())throw std::runtime_error("Mixed original scenery state count");gridPoses=scene.instances;
   meshes.normalShade=groundArtwork.shade;
-  if(def.index!=24)actorStartup=decodeActorStartup(levelBytes(def.name,"-actor-ledger.bin"),def.index,data.entities.size());if(def.index==0)appendScenePowerups();
+  if(def.index!=24)actorStartup=decodeActorStartup(levelBytes(def.name,"-actor-ledger.bin"),def.index,data.entities.size());if(std::any_of(data.unresolved.begin(),data.unresolved.end(),[](const auto& g){return g[0]==0x436f60&&g[1]>0;}))appendScenePowerups();
   const Scenery sprites=decodeScenery(levelBytes(def.name,"-sprites.bin"),world.w,world.h);
   std::vector<std::pair<double,std::pair<SceneryInstance,int>>> order;
   for(size_t i=0;i<scene.instances.size();i++){const auto& o=scene.instances[i];if(o.sprite!=gridScenery[i].sprite)throw std::runtime_error("Mixed original scenery sprite order");order.push_back({double(o.y+scene.sprites[o.sprite].height/2),{o,-1024-int(i)}});}
@@ -345,11 +346,12 @@ struct LevelSimulation : CarrierControls {
  bool supportedGroup(int group)const{if(group<0||size_t(group)>=level.components.stacks.size()||level.components.stacks[group].empty())return false;for(int id:level.components.stacks[group])if(!supportedPart(id))return false;return true;}
  void initializeSourceGates(){for(auto& gate:level.structures.gates){gate.obstacle=-1;const int model[]={68,221,345,483};for(size_t i=0;i<physics.world.sourceObstacles.size();i++)if(physics.world.sourceObstacles[i]==std::array<int,4>{2,gate.offset,0x437180,model[gate.era]}){if(gate.obstacle>=0)throw std::runtime_error("Ambiguous source gate controller");gate.obstacle=int(i);}if(gate.obstacle<0)throw std::runtime_error("Missing source gate controller");}}
  void initializeSwitches(){
-  switchArtwork=decodeSwitchArtwork(levelBytes("shared","-switch-art.bin"));switchSpriteBase=int(level.scene.sprites.size());level.scene.sprites.insert(level.scene.sprites.end(),switchArtwork.art.sprites.begin(),switchArtwork.art.sprites.end());for(size_t source=0;source<level.data.entities.size();source++){const auto& e=level.data.entities[source];if(e.role!=11)continue;if(e.subtype<0||e.subtype>2||e.production<0)throw std::runtime_error("Unsupported original switch state");SourceSwitchRuntime runtime;runtime.source=int(source);runtime.state={e.source[0]/65536,e.source[2]/65536,e.subtype,e.production,e.sprite,-1};runtime.state.on=e.state!=0;runtime.pose=level.poses[source];switches.push_back(runtime);}updateSwitchVisuals();
+  int socketSwitchBase=-1;
+  switchArtwork=decodeSwitchArtwork(levelBytes("shared","-switch-art.bin"));switchSpriteBase=int(level.scene.sprites.size());level.scene.sprites.insert(level.scene.sprites.end(),switchArtwork.art.sprites.begin(),switchArtwork.art.sprites.end());for(size_t source=0;source<level.data.entities.size();source++){const auto& e=level.data.entities[source];if(e.role!=11)continue;if(e.subtype<0||e.subtype>2||e.production<0)throw std::runtime_error("Unsupported original switch state");SourceSwitchRuntime runtime;runtime.spriteBase=switchSpriteBase;runtime.offTicks=switchArtwork.offTicks;if(e.model==895){if(socketSwitchBase<0){const auto art=decodeSwitchArtwork(levelBytes("shared","-socket-switch-art.bin"),true);socketSwitchBase=int(level.scene.sprites.size());level.scene.sprites.insert(level.scene.sprites.end(),art.art.sprites.begin(),art.art.sprites.end());}runtime.spriteBase=socketSwitchBase;}else if(e.model!=70)throw std::runtime_error("Unsupported switch artwork model");runtime.source=int(source);runtime.state={e.source[0]/65536,e.source[2]/65536,e.subtype,e.production,e.sprite,-1};runtime.state.on=e.state!=0;runtime.pose=level.poses[source];switches.push_back(runtime);}updateSwitchVisuals();
  }
  bool pulseSwitch(int source){for(auto& sw:switches)if(sw.source==source&&!level.sourceRetired(source)){sw.pending=true;return true;}return false;}
  void stepSwitches(){for(auto& sw:switches)if(!level.sourceRetired(sw.source)){const bool before=sw.state.on;sw.state.step(sw.pending);sw.pending=false;if(!before&&sw.state.on){const auto& p=level.data.entities[sw.source].source;worldSound(physics.sound,4,64,p[0]/65536.0,p[1]/65536.0,p[2]/65536.0);}}}
- void updateSwitchVisuals(){for(const auto& sw:switches)if(!level.sourceRetired(sw.source)){auto pose=sw.pose;pose.sprite=switchSpriteBase+(sw.state.on?0:1+int((level.powerupTicks/switchArtwork.offTicks)%2));level.sceneOverrides[sw.source]=pose;}}
+ void updateSwitchVisuals(){for(const auto& sw:switches)if(!level.sourceRetired(sw.source)){auto pose=sw.pose;pose.sprite=sw.spriteBase+(sw.state.on?0:1+int((level.powerupTicks/sw.offTicks)%2));level.sceneOverrides[sw.source]=pose;}}
  // Static class17 retains its source/actor identity; mesh animation is presentation.
  void initializeTransmitters(){for(size_t source=0;source<level.data.entities.size();source++){const auto& e=level.data.entities[source];if(e.role!=6||e.kind!=0)continue;if(e.subtype<0||e.subtype>3||e.state<0||e.state>1)throw std::runtime_error("Unsupported original transmitter state");if(!transmitterModels){transmitterModels=&sharedTransmitterCatalog();transmitterMeshBase=appendPartMeshBank(level.meshes,transmitterModels->meshes);}TransmitterRuntime t;t.source=int(source);t.sprite=level.poses[source].sprite;t.binding=e.subtype;t.state.initialize(e.state!=0,transmitterModels->bindings.at(t.binding),*transmitterModels);transmitters.push_back(t);}updateTransmitterVisuals();}
  // Full finale switch/capture/collider changes remain separate from this visual adapter.
@@ -902,6 +904,7 @@ void sourceMissionActorTests(){
  sourceNativeWeaponResetTests();
  sourceNativeFiringTargetTests();
  sourceNativeGroupAttackTests();
+ sourceFinaleFoundationTests();
  sourceTankDeploymentTests();
  sourceGridSceneryTests();
  sourceMissionCameraTests();
