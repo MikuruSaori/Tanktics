@@ -56,6 +56,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1.bin -Destination .\bin\world-assets\training1.bin
  Copy-Item -LiteralPath .\world-assets\training1-water.bin -Destination .\bin\world-assets\training1-water.bin
  Copy-Item -LiteralPath .\world-assets\training1-scenery.bin -Destination .\bin\world-assets\training1-scenery.bin
+ Copy-Item -LiteralPath .\world-assets\training1-scenery-state.bin -Destination .\bin\world-assets\training1-scenery-state.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-front.bin -Destination .\bin\world-assets\training1-idle-front.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-back.bin -Destination .\bin\world-assets\training1-idle-back.bin
  Copy-Item -LiteralPath .\world-assets\training1-idle-blink.bin -Destination .\bin\world-assets\training1-idle-blink.bin
