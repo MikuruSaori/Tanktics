@@ -167,6 +167,10 @@ try {
    Copy-Item -LiteralPath ('world-assets/'+$missionLevel[1]+'-mission.bin') -Destination ('bin/world-assets/'+$missionLevel[2]+'-mission.bin')
   }
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-puff-palette.bin')){
+  node .\prepare-scenery.cjs --puff-palette
+  if($LASTEXITCODE -ne 0){throw 'Original plant puff palette preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-animations.bin')){
   node .\prepare-scenery.cjs --animations
   if($LASTEXITCODE -ne 0){throw 'Original shared scenery animation preparation failed'}
