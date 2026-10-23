@@ -250,7 +250,7 @@ try {
   node .\prepare-destruction-effects.cjs --liquids
   if($LASTEXITCODE -ne 0){throw 'Original liquid effect preparation failed'}
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon16.bin')){
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon16-sprites.bin')){
   node .\prepare-source-combat.cjs --weapon16
   if($LASTEXITCODE -ne 0){throw 'Original weapon16 preparation failed'}
  }
