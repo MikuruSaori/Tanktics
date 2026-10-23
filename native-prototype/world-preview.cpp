@@ -72,7 +72,6 @@ World load(const std::string& name="training1"){const char* base=SDL_GetBasePath
 #include "world-contact-tests.h"
 #include "world-sound-tests.h"
 #include "world-drive.h"
-#include "world-native-navigation.h"
 #include "world-activation.h"
 #include "world-drive-tests.h"
 #include "world-tree-combat.h"
@@ -454,6 +453,7 @@ int playTrainingScene(TrainingSceneHost& host){
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
 int trainingSceneSelfTest(bool seekingOnly){char name[]="tanktics",all[]="--self-test",seeking[]="--seeking-self-test";char* args[]={name,seekingOnly?seeking:all,nullptr};return worldMain(2,args);}
 int trainingSceneCombatTest(){char name[]="tanktics",mode[]="--tree-combat-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
+int trainingSceneBoatNavigationTest(){try{require(SDL_Init(0),SDL_GetError());sourceBoatNavigationTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTankAudioTest(){char name[]="tanktics",mode[]="--tank-audio-self-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 #ifndef TANKTICS_WORLD_LIBRARY
 int main(int argc,char** argv){return worldMain(argc,argv);}

@@ -1,6 +1,7 @@
 #pragma once
 // Recovered coarse destination admission (43f2c0,4a2030..4a30c0,4a5010).
-// This policy is separate from the portable route planner and physical contact.
+// The coarse grid remains separate from portable routing/physical contact.
+// Its recovered liquid permissions are also shared by the bounded route planner.
 // Actor classification/reservations must be supplied by the native actor bridge;
 // portable collider kinds are not native actor classes.
 struct NativeNavigationPolicy {

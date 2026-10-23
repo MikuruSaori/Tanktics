@@ -10,6 +10,7 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
  std::copy_n(b.data()+1020,14,d.engines.begin());std::copy_n(b.data()+1034,80,d.weapons.begin());return d;
 }
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+#include "world-native-navigation.h"
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool ready=false,active=false;};
 // Native attack goals supply squared 16.16 limits (4b1250). This is a
 // portable search adapter; ordinary point destinations retain their old path.
@@ -39,7 +40,7 @@ struct TankDrive {
  struct Query {double x,z;bool room;bool operator==(const Query& q)const{return x==q.x&&z==q.z&&room==q.room;}};
  struct QueryHash {size_t operator()(const Query& q)const{return std::hash<double>{}(q.x)^(std::hash<double>{}(q.z)<<1)^size_t(q.room);}};
  struct PlanningScene {
-  int group=-1,n=0,yaw=0,contactObstacle=-1,owner=-1;bool groundTracks=true;std::vector<uint8_t> liquidMasks;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
+  int group=-1,n=0,yaw=0,contactObstacle=-1,owner=-1,movementClass=-1;bool groundTracks=true;std::vector<uint8_t> liquidMasks;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
   struct Member{ContactBox box;double radius=0,treeRadius=0;};std::vector<Member> members;std::vector<int> ids;
   struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;bool dynamic=false;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
   mutable std::unordered_map<Query,bool,QueryHash> poses,land,dynamicFailures;bool recordDynamicFailures=false;
@@ -91,7 +92,14 @@ struct TankDrive {
  bool quicksandPassable(int group,double x,double z)const{if(planning&&planning->group==group)return !planning->groundTracks||!knownLiquid(planning->liquidMasks,planning->terrain.liquidRegion(x,z),planning->owner);const auto stats=orderStats(group);if(stats.tracks<0||stats.radar<0)return false;return !(data.tracks[c.pieces[stats.tracks].variant].flags&1)||!physics.liquidKnowledge.known(physics.world.liquidRegion(x,z),c.pieces[stats.radar].variant);}
  bool landAt(int group,double x,double z)const{
   if(x<1||z<1||x>=c.dimension-2||z>=c.dimension-2||maxSpeed(group,x,z)<=0)return false;
-  const auto& world=terrain(group);const auto& cell=world.cells.at(world.cell(x,z));return cell.type==6&&cell.water?quicksandPassable(group,x,z):cell.type==7||!cell.water||cell.water/65536.0<=world.height(x,z)/65536.0+.125;
+  const auto& world=terrain(group);const auto& cell=world.cells.at(world.cell(x,z));
+  if(cell.type==7||!cell.water)return true;if(cell.type==6)return quicksandPassable(group,x,z);
+  if(cell.water/65536.0<=world.height(x,z)/65536.0+.125)return true;
+  // Native movement classes distinguish boats/hovercraft and hazard types.
+  // Retain physical bank sampling in this portable planner; the original
+  // coarse grid remains the separate destination/controller admission path.
+  const auto stats=orderStats(group);const int movement=planning&&planning->group==group?planning->movementClass:stats.tracks<0?-1:NativeNavigationPolicy::movementClass(c.pieces[stats.tracks].variant);
+  return movement>=0&&cell.type>=0&&cell.type<7&&NativeNavigationPolicy::liquids[movement][cell.type]==1;
  }
  // A summed-area table proves entire dry rectangles passable. Uncertain cells
  // (including partially submerged terrain) retain the exact material sampler.
@@ -156,7 +164,7 @@ struct TankDrive {
   return clearAt(group,coordinate(bx),coordinate(bz),room);
  }
  PlanningScene planningScene(int group)const{
-  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);out.owner=out.stats.radar>=0?c.pieces[out.stats.radar].variant:-1;out.groundTracks=out.stats.tracks<0||(data.tracks[c.pieces[out.stats.tracks].variant].flags&1);out.liquidMasks=physics.liquidKnowledge.masks;if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
+  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);out.movementClass=out.stats.tracks<0?-1:NativeNavigationPolicy::movementClass(c.pieces[out.stats.tracks].variant);out.owner=out.stats.radar>=0?c.pieces[out.stats.radar].variant:-1;out.groundTracks=out.stats.tracks<0||(data.tracks[c.pieces[out.stats.tracks].variant].flags&1);out.liquidMasks=physics.liquidKnowledge.masks;if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
   out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;out.terrain.liquidRegions=physics.world.liquidRegions;out.terrain.liquidRegionCount=physics.world.liquidRegionCount;
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
