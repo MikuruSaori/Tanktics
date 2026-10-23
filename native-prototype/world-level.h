@@ -686,6 +686,13 @@ struct LevelSimulation : CarrierControls {
   }
   syncTankTargets();
  }
+ std::vector<int> scriptedResourceRemovals;
+ bool clearMissionRectangle(int x0,int z0,int x1,int z1){if(paused)return false;x0=uint8_t(x0);z0=uint8_t(z0);x1=uint8_t(x1);z1=uint8_t(z1);if(x0>=64||z0>=64||x1>=64||z1>=64)return false;if(x0>x1||z0>z1)return true;
+  const auto inside=[&](int x,int z){return x>=x0&&x<=x1&&z>=z0&&z<=z1;};
+  for(size_t source=0;source<level.data.entities.size();source++){const auto& entity=level.data.entities[source];if(entity.role!=9||entity.subtype!=0||level.sourceRetired(int(source)))continue;const int body=level.entityToPiece[source];if(body>=0&&!level.components.pieces[body].active)continue;const auto point=body>=0?physics.position(body):ContactVector{entity.source[0]/65536.0,entity.source[1]/65536.0,entity.source[2]/65536.0};if(!inside(int(std::floor(point.x/2)),int(std::floor(point.z/2))))continue;if(body>=0)physics.retireScriptedMember(body);else if(std::find(scriptedResourceRemovals.begin(),scriptedResourceRemovals.end(),int(source))==scriptedResourceRemovals.end())scriptedResourceRemovals.push_back(int(source));}
+  for(size_t index=0;index<level.gridScenery.size();index++){const auto& scenery=level.gridScenery[index];if(!scenery.active()||!inside(scenery.x/2,scenery.z/2))continue;DamagePacket packet{};packet[6]=healthShort(int(scenery.health)*2);damageScenery(int(index),packet);}return true;
+ }
+ void flushScriptedResourceRemovals(){for(int source:scriptedResourceRemovals){if(level.sourceRetired(source))continue;for(size_t i=0;i<physics.world.sourceObstacles.size();i++){const auto& binding=physics.world.sourceObstacles[i];if(binding[0]==1&&binding[1]==source)physics.obstacleAlive[i]=false;}actorOwners.retireStatic(source,{0});level.retireStaticGroup(source);}scriptedResourceRemovals.clear();}
  GridScenery::Hit damageScenery(int index,const DamagePacket& packet){if(paused||index<0||index>=int(level.gridScenery.size()))return {};auto& scenery=level.gridScenery[index];const auto hit=scenery.hit(packet);if(hit.dead)effects->spawnScenery(scenery.model,scenery.sprite,level.gridPoses[index],level.gridDepths[index]);return hit;}
  void flushSceneryRemovals(){for(size_t index=0;index<level.gridScenery.size();index++)if(level.gridScenery[index].flush())for(size_t obstacle=0;obstacle<physics.world.sourceObstacles.size();obstacle++){const auto& source=physics.world.sourceObstacles[obstacle];if(source[0]==0&&source[1]==level.gridScenery[index].original)physics.obstacleAlive[obstacle]=false;}}
  bool actorReady(int group)const{const auto s=tankComposition(level.components,drive.data,group,carrier.held);if(!s.active||s.radar<0)return false;const int owner=level.components.pieces[s.radar].variant;const auto* a=activation.assembly(group);return owner>=0&&owner<int(level.activationSetup.players.size())&&a&&a->registered&&!(a->commandFlags&2)&&group<int(tanks.size())&&!tanks[group].deployment.active();}
@@ -781,7 +788,7 @@ struct LevelSimulation : CarrierControls {
   // legacy pointer adapter remains available to existing isolated checks.
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
-  const auto revision=physics.lifecycleRevision;carrier.step(true);stepCombatActors();stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushSceneryRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  const auto revision=physics.lifecycleRevision;carrier.step(true);stepCombatActors();stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushSceneryRemovals();flushScriptedResourceRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
   cameraShake.step();effects->pool.step([this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});effects->pool.flush();
   if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
  }
