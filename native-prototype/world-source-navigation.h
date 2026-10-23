@@ -50,9 +50,6 @@ inline SourceNavigationSnapshot sourceNavigationSnapshot(const LevelSimulation& 
    const auto worker=std::find_if(sim.factorySheep.begin(),sim.factorySheep.end(),[&](const auto& s){return s.piece==body;});if(worker!=sim.factorySheep.end()&&worker->factory>=0)state.parented=true;
    if(state.nativeClass==0){row.bounds=horizontal(p.world.parts[body].bounds);row.currentKnown=true;}
    else if(body<int(c.meshBindings.size())&&c.meshBindings[body]>=0){row.bounds=horizontal(sourceNavigationMeshBounds(level.meshes.parts.at(c.meshBindings[body])));row.currentKnown=true;}
-   // Resource private byte0 has additional runtime writers. C is always
-   //true; do not invent its D state from sheep color, pickup category or mode.
-   if(state.nativeClass==9)row.alternateKnown=false;
   }else if(state.nativeClass==2&&group>=0&&!c.stacks[group].empty()){
    const auto point=p.position(c.stacks[group].front());row.x=fixed(point.x);row.z=fixed(point.z);state.flags=p.motionRootFlags(group);
    row.bounds=live.nativeTankPoseCommitted?NativeNavigationGrid::tankWrapperBounds:std::array<int32_t,4>{};row.currentKnown=true;
@@ -81,12 +78,18 @@ inline SourceNavigationSnapshot sourceNavigationSnapshot(const LevelSimulation& 
    else if(state.nativeClass==9||state.nativeClass==17||state.nativeClass==25||state.nativeClass==28){
     if(e.mesh>=0)fromObstacle(index,horizontal(sourceNavigationMeshBounds(level.meshes.parts.at(e.mesh))));
     else if(index>=0&&!e.angles[0]&&!e.angles[2])fromObstacle(index,horizontal(p.world.obstacles[index].bounds));
-    if(state.nativeClass==9)row.alternateKnown=false;
    }else if(state.nativeClass==30){
     std::array<int32_t,4> bounds{{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN}};int children=0;
     for(const auto& child:level.data.entities)if(child.role==7&&child.parent==row.source&&child.mesh>=0){const auto box=horizontal(sourceNavigationMeshBounds(level.meshes.parts.at(child.mesh)));bounds[0]=std::min(bounds[0],box[0]);bounds[1]=std::max(bounds[1],box[1]);bounds[2]=std::min(bounds[2],box[2]);bounds[3]=std::max(bounds[3],box[3]);++children;}
     if(children==3)fromObstacle(index,bounds);
    }
+  }
+  if(state.nativeClass==9){
+   //488d40/488f80 and the supported resource loader establish byte0=0.
+   //Its lifetime belongs to the native actor, including static-to-body pickup.
+   //Unsupported constructors remain unknown instead of borrowing sheep state.
+   row.alternateKnown=live.nativeResourceCategory>=0;
+   if(row.alternateKnown)state.privateWord=uint8_t(live.nativeResourceCategory);
   }
   if(state.nativeClass==1){
    const int shot=sim.combat->shotForActor(row.handle);if(shot>=0){const auto& s=sim.combat->shots[shot];state.flags=(initial&0xbfff7fffu)|0xc0008u;state.privateWord=s.payload.type;row.x=fixed(s.position.x);row.z=fixed(s.position.z);row.currentKnown=state.privateWord!=50&&state.privateWord!=51;row.alternateKnown=row.currentKnown;}
@@ -153,12 +156,22 @@ inline void sourceNavigationSnapshotTests(){
   check(complete(before)&&before.actors.size()==size_t(sim.actors.count),"Every actual startup native actor has resolved current-request occupancy inputs");
   bool constructors=true,parented=true;for(const auto& row:before.actors){if(row.state.nativeClass==2)constructors&=row.bounds==std::array<int32_t,4>{};if(row.state.nativeClass==0&&row.state.parented)parented&=row.state.mask()==0;}
   check(constructors&&parented,"Saved tanks retain zero constructor bounds and their attached component actors do not duplicate occupancy");
+  bool resourceKnown=true;WorldActorLedger::Handle resource;
+  for(const auto& row:before.actors)if(row.state.nativeClass==9){resource=row.handle;resourceKnown&=row.alternateKnown&&row.state.privateWord==0&&row.state.blocksC(0)&&!row.state.blocksD(0);}
+  check(resourceKnown&&before.completeAlternate(),"Supported original constructors resolve resource C/D separately from sheep appearance and pickup flags");
+  if(sim.actors.valid(resource)){
+   auto& slot=sim.actors.slots[resource.slot];slot.nativeResourceCategory=-1;
+   const auto unknownResource=sourceNavigationSnapshot(sim);check(unknownResource.completeCurrent()&&!unknownResource.completeAlternate()&&!find(unknownResource,resource).alternateKnown,"Missing raw resource category leaves alternate occupancy explicitly unknown while preserving known C occupancy");
+   sim.actors.bindNativeResourceCategory(resource,1);const auto changed=sourceNavigationSnapshot(sim);check(find(changed,resource).state.blocksD(0)&&find(changed,resource).state.privateWord==1,"Snapshot reads native resource byte0 instead of assuming zero for every class9 actor");
+   sim.actors.bindNativeResourceCategory(resource,0);
+  }
   const auto unknown=sim.actors.allocate();check(!sourceNavigationSnapshot(sim).completeCurrent(),"Unrecovered native actors make destination snapshot explicitly incomplete");sim.actors.release(unknown);
   //Use the actual campaign/tutorial profiles. The independent protection
   //fixture deliberately does not accept Training2's compound predicates.
   std::unique_ptr<SourceMissionSystems> systems;if(level.def.index!=5){systems=std::make_unique<SourceMissionSystems>(sim,level.def.index==25?SourceMissionProfile::Training2:SourceMissionProfile::StoneAge1);systems->audio.point=[](){return ContactVector{};};}
   sim.step();const auto after=sourceNavigationSnapshot(sim,systems.get());
   check(complete(after),"Normal source physics/mission step resolves moving bodies and live protection actors");
+  check(after.completeAlternate(),"Normal resource updates preserve recovered private category independently of live sheep and field controllers");
   bool posed=true,fields=true;int protectedActors=0;for(const auto& row:after.actors){
    if(row.state.nativeClass==2)posed&=row.bounds==NativeNavigationGrid::tankWrapperBounds;
    if(row.state.nativeClass==26){++protectedActors;fields&=!row.state.parented&&row.currentKnown&&row.state.mask()!=0;}
@@ -168,6 +181,12 @@ inline void sourceNavigationSnapshotTests(){
   check(fields,"Actual protection wrappers occupy the grid while their visible shells and protected children remain parented");
   if(level.def.index==0)check(protectedActors>0,"StoneAge1 protection scripts supply actual native wrappers to the shared occupancy producer");
   const auto frozen=after.grid.masks;sim.paused=true;sim.step();check(sourceNavigationSnapshot(sim,systems.get()).grid.masks==frozen,"Pause freezes actual actor positions and protection footprint state");sim.paused=false;
+  for(size_t obstacle=0;obstacle<sim.physics.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))){
+   const int body=sim.registerResource(int(obstacle));check(body>=0,"Original resource promotion uses the normal pickup registration");
+   const auto h=sim.actorOwners.body(body);const auto promoted=sourceNavigationSnapshot(sim,systems.get());
+   check(sim.actors.valid(h)&&sim.actors.slots[h.slot].nativeResourceCategory==0&&find(promoted,h).alternateKnown&&find(promoted,h).state.privateWord==0,"Static-to-body resource promotion preserves its constructor private category at the same actor lifetime");
+   break;
+  }
   auto independent=[&](){for(size_t id=0;id<level.components.pieces.size();id++)if(sim.actors.valid(sim.actorOwners.body(int(id)))&&!sim.actors.valid(sim.actorOwners.wrapper(level.components.pieces[id].group))&&!(sim.physics.protectedParts[id]&2))return int(id);return -1;};
   int loose=independent();
   if(loose<0&&systems){for(int ref=0;ref<int(systems->protectedRefs.size());ref++)if(systems->protectedRefs[ref])systems->vm.action({52,false,{ref}},0);systems->fieldOwners.flush();systems->fields.sync();loose=independent();}
@@ -175,8 +194,9 @@ inline void sourceNavigationSnapshotTests(){
   //through the same registration used by picking it up, preserving its actor.
   if(loose<0)for(size_t obstacle=0;obstacle<sim.physics.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))){loose=sim.registerResource(int(obstacle));if(loose>=0)break;}
   check(loose>=0,"Actual source scene retains an independent actor for carrier-parenting coverage");
-  const auto looseActor=sim.actorOwners.body(loose);const auto savedClass=sim.actors.slots[looseActor.slot].nativeClass;const auto savedSpatial=sim.actors.slots[looseActor.slot].nativeSpatialFlags;
+  const auto looseActor=sim.actorOwners.body(loose);const auto savedClass=sim.actors.slots[looseActor.slot].nativeClass;const auto savedSpatial=sim.actors.slots[looseActor.slot].nativeSpatialFlags;const int savedCategory=sim.actors.slots[looseActor.slot].nativeResourceCategory;
   sim.actors.bindNativeMetadata(looseActor,42,savedSpatial);check(!sourceNavigationSnapshot(sim,systems.get()).completeCurrent(),"A body binding cannot stand in for an unsupported native constructor class");sim.actors.bindNativeMetadata(looseActor,savedClass,savedSpatial);
+  if(savedCategory>=0){check(sim.actors.slots[looseActor.slot].nativeResourceCategory<0&&sim.actors.bindNativeResourceCategory(looseActor,savedCategory),"Class replacement cannot silently restore the previous resource private allocation");}
   const int held=sim.carrier.held;const bool attached=sim.carrier.attached;sim.carrier.held=loose;sim.carrier.attached=true;
   const auto carried=sourceNavigationSnapshot(sim,systems.get());check(find(carried,sim.actorOwners.body(loose)).state.parented&&find(carried,sim.actorOwners.body(loose)).state.mask()==0,"Attached carrier objects do not leave independent actor stamps");sim.carrier.held=held;sim.carrier.attached=attached;
   if(level.def.index==0){
