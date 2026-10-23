@@ -14,6 +14,9 @@ struct TrainingSceneHost {
  bool smoothMotion=true;
  std::function<void(bool)> smoothMotionChanged{};
  void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
+ bool widescreen=false;
+ std::function<void(bool)> widescreenChanged{};
+ void toggleWidescreen(){widescreen=!widescreen;if(widescreenChanged)widescreenChanged(widescreen);}
 };
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);

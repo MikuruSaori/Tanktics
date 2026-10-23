@@ -19,7 +19,13 @@ struct GameplaySidebar {
   for(int y=0;y<count;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(dy+y)*pitch);for(int x=0;x<i.width;x++){const uint8_t index=i.states[state][(y+skip)*i.width+x];if(i.id<0||index)row[i.x+x]=palette[index];}}
  }
  void drawFrame(const std::vector<uint32_t>& palette,void* pixels,int pitch,bool sidebarVisible=true)const{
-  for(int id=-2;id>=-4;id--)blit(image(id),palette,pixels,pitch);const auto& panel=image(-1);if(sidebarVisible){blit(panel,palette,pixels,pitch);return;}
+  if(W==640)for(int id=-2;id>=-4;id--)blit(image(id),palette,pixels,pitch);
+  else{
+   if(palette.size()!=256||pitch<W*4)throw std::runtime_error("Invalid widescreen sidebar target");
+   for(int id:{-2,-3}){const auto& strip=image(id);for(int y=0;y<strip.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(strip.y+y)*pitch);for(int x=strip.x;x<W;x++){const int source=x>=W-8?strip.width-(W-x):(x-strip.x)%(strip.width-8);row[x]=palette[strip.states[0][size_t(y)*strip.width+source]];}}}
+   const auto& edge=image(-4);for(int y=0;y<edge.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(edge.y+y)*pitch);for(int x=0;x<edge.width;x++)row[W-8+x]=palette[edge.states[0][size_t(y)*edge.width+x]];}
+  }
+  const auto& panel=image(-1);if(sidebarVisible){blit(panel,palette,pixels,pitch);return;}
   //447f20 retains border8 while removing the160-pixel sidebar aperture.
   for(int y=0;y<panel.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=0;x<panel.width;x++)if(x<8||y<8||y>=472)row[x]=palette[panel.states[0][size_t(y)*panel.width+x]];}
  }
@@ -48,7 +54,7 @@ struct GameplaySidebar {
   const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;
   blit(fill,palette,pixels,pitch,0,skip);blit(marker,palette,pixels,pitch,0,0,marker.height,fill.y+skip-marker.height/2);
  }
- static bool worldPoint(int x,int y,bool sidebarVisible=true){return x>=(sidebarVisible?168:8)&&x<632&&y>=8&&y<472;}
+ static bool worldPoint(int x,int y,bool sidebarVisible=true){return x>=(sidebarVisible?168:8)&&x<W-8&&y>=8&&y<472;}
 };
 GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
  if(bytes.size()<16||bytes.size()>512*1024||std::memcmp(bytes.data(),"TNSB",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+12)!=0)throw std::runtime_error("Invalid gameplay sidebar header");

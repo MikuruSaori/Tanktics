@@ -151,6 +151,7 @@
     "native-prototype/world-drive.h",
     "native-prototype/world-native-navigation.h",
     "native-prototype/world-pause-art.h",
+    "native-prototype/world-viewport.h",
     "native-prototype/world-drive-tests.h",
     "native-prototype/world-tree-combat.h",
     "native-prototype/world-drive.cjs",
