@@ -200,7 +200,14 @@ void carrierContactTests(ContactPhysics& p,Crane& crane){
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
 }
 
+void contactAngleTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto table=loadCarrierInput();const std::array<int,6> bounds{{-55135,55135,-61269,61269,-61184,61184}};
+ for(int angle=0;angle<4096;angle+=256){const auto reference=contactBounds({5,8,11},bounds,angle);for(int turns:{-8192,-4096,0,4096,8192}){const auto actual=contactBounds({5,8,11},bounds,angle+turns);check((actual.center-reference.center).length()==0&&(actual.axisX-reference.axisX).length()==0&&(actual.axisZ-reference.axisZ).length()==0,"Composed native full-turn encodings have identical collision geometry");}}
+ for(int yaw:{0,1024,2048,3072}){const auto box=contactBounds({},bounds,yaw);const double sine=table.sine[yaw]/65536.0,cosine=table.sine[yaw+1024]/65536.0;check(box.axisX.x==cosine&&box.axisX.z==-sine&&box.axisZ.x==sine&&box.axisZ.z==cosine,"Cardinal collision axes equal the recovered fixed-point sine table exactly");}
+ std::cout<<checks<<" native contact angle periodicity and exact cardinal-axis checks passed\n";
+}
 void carrierSweepTests(ContactPhysics& p,Crane& crane){
+ contactAngleTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;};
  const std::array<int,6> bounds{-32768,32768,-32768,32768,-32768,32768};const auto body=contactBounds({20.5,5,20.5},bounds,0);
