@@ -77,9 +77,9 @@ int sidebarTests(const GameplaySidebar& sidebar){
  sidebarMinimapTrimTests(sidebar);
  int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
- constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=640*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);
- for(int y=0;y<480;y++)for(int x=0;x<640;x++){if(GameplaySidebar::worldPoint(x,y))check(pixels[y*(pitch/4)+x]==sentinel);else check(pixels[y*(pitch/4)+x]!=sentinel);}
- for(int y=0;y<480;y++)for(int x=640;x<pitch/4;x++)check(pixels[y*(pitch/4)+x]==sentinel);
+ constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=W*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);
+ for(int y=0;y<480;y++)for(int x=0;x<W;x++){if(GameplaySidebar::worldPoint(x,y))check(pixels[y*(pitch/4)+x]==sentinel);else check(pixels[y*(pitch/4)+x]!=sentinel);}
+ for(int y=0;y<480;y++)for(int x=W;x<pitch/4;x++)check(pixels[y*(pitch/4)+x]==sentinel);
  for(const auto& image:sidebar.images){check(image.states.size()==size_t(image.id<0?1:image.id==23?0:6));for(const auto& state:image.states)check(state.empty()||state.size()==size_t(image.width*image.height));}
  // Keyed widgets leave their zero pixels untouched, including padded pitch.
  for(const auto& i:sidebar.images)if(i.id>=0&&!i.states.empty()&&!i.states[0].empty()){
@@ -89,6 +89,6 @@ int sidebarTests(const GameplaySidebar& sidebar){
  // Known source fixed-point results differ from rounding a width percentage.
  for(const auto value: {std::array<int,2>{0,0},{200,63},{399,127}}){std::fill(pixels.begin(),pixels.end(),sentinel);SidebarReadouts r;r.production=value[0];sidebar.draw(palette,pixels.data(),pitch,r);const auto& marker=sidebar.image(51);bool matches=true;for(int y=0;y<marker.height;y++)for(int x=0;x<marker.width;x++){const auto color=marker.states[0][y*marker.width+x];if(color)matches&=pixels[(marker.y+y)*(pitch/4)+marker.x+value[1]+x]==palette[color];}check(matches);}
  auto outside=sidebar.image(51);outside.x=640;bool rejected=false;try{sidebar.blit(outside,palette,pixels.data(),pitch);}catch(const std::exception&){rejected=true;}check(rejected);
- {const auto full=pixels;std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.drawFrame(palette,pixels.data(),pitch,false);bool aperture=true,frameSame=true,padding=true;size_t written=0;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++){const auto v=pixels[size_t(y)*(pitch/4)+x];if(x>=640){padding=padding&&v==sentinel;continue;}if(GameplaySidebar::worldPoint(x,y,false))aperture=aperture&&v==sentinel;else{frameSame=frameSame&&v==full[size_t(y)*(pitch/4)+x];++written;}}check(aperture&&frameSame&&padding&&written==17664);check(pixels[250*(pitch/4)+100]==sentinel&&!GameplaySidebar::worldPoint(100,250)&&GameplaySidebar::worldPoint(100,250,false));}
- for(int x:{167,168,631,632})for(int y:{7,8,471,472})check(GameplaySidebar::worldPoint(x,y)==(x>=168&&x<632&&y>=8&&y<472));return checks;
+ {const auto full=pixels;std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.drawFrame(palette,pixels.data(),pitch,false);bool aperture=true,frameSame=true,padding=true;size_t written=0;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++){const auto v=pixels[size_t(y)*(pitch/4)+x];if(x>=W){padding=padding&&v==sentinel;continue;}if(GameplaySidebar::worldPoint(x,y,false))aperture=aperture&&v==sentinel;else{frameSame=frameSame&&v==full[size_t(y)*(pitch/4)+x];++written;}}check(aperture&&frameSame&&padding&&written==size_t(16*W+7424));check(pixels[250*(pitch/4)+100]==sentinel&&!GameplaySidebar::worldPoint(100,250)&&GameplaySidebar::worldPoint(100,250,false));}
+ for(int x:{167,168,W-9,W-8})for(int y:{7,8,471,472})check(GameplaySidebar::worldPoint(x,y)==(x>=168&&x<W-8&&y>=8&&y<472));return checks;
 }
