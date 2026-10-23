@@ -844,6 +844,11 @@ struct LevelSimulation : CarrierControls {
  //491680 interleaves wrappers, component weapons and projectile updates by
  // current global slot. Higher new shots update now; lower reused slots wait.
  void stepCombatActors(){if(paused)return;actorOwners.sync();combat->beginStep();actors.visit([this](WorldActorLedger::Handle h,const ActorProvenance& provenance){if(provenance.kind==ActorProvenance::Object){for(auto& t:transmitters)if(t.source==provenance.source&&!level.sourceRetired(t.source)){t.state.step(transmitterModels->bindings.at(t.binding),*transmitterModels);return;}}if(provenance.kind==ActorProvenance::Projectile){const int shot=combat->shotForActor(h);if(shot>=0)combat->stepShot(combat->shots[shot]);return;}const int body=actorOwners.bodyForActor(h);if(body>=0){stepSheep(body);combat->stepWeapon(body);return;}const int group=actorOwners.wrapperForActor(h);if(group>=0){stepTankDelay(group);if(tankControllerStep)tankControllerStep(group);stepTankDeployment(group);}});combat->finishStep();}
+ NativeNavigationGrid navigationGround()const{
+  NativeNavigationGrid grid(physics.world.dimension,physics.world.dimension);
+  grid.refreshGround(physics.world,NativeNavigationPolicy(drive.data),physics.liquidKnowledge,level.gridScenery);
+  return grid;
+ }
  void step(){
   if(paused)return;
   stepLiquidSurfaces();stepReceivers();if(missionStep)missionStep();activateSheepBodies();stepSwitches();
@@ -1940,6 +1945,43 @@ void sourceLiveTrackTests(){
  const int created=sim.constructTankTemplate(0,0);check(created>=0,"Original template construction provides a dynamic tread component");sim.refresh();const int dynamic=d.stats(created).tracks;c.stepTrackAnimations();check(dynamic>=0&&c.pieces[dynamic].trackClock.program>=0&&c.pieces[dynamic].trackClock.rate==0,"Newly constructed tracks bind their original program without restarting existing tracks");check((p.position(root)-before).length()==0&&p.world.parts[root].bounds==bounds,"Playback and dynamic construction do not translate the existing tank");
  std::cout<<checks<<" live source tread animation and identity checks passed\n";
 }
+void nativeSourceNavigationGroundTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(const char* selector:{"L:0","L:25","L:5"}){
+  LoadedLevel level(selector);LevelSimulation sim(level);auto& world=sim.physics.world;auto& knowledge=sim.physics.liquidKnowledge;auto grid=sim.navigationGround();const int dim=world.dimension;
+  std::vector<uint8_t> occupied(size_t(dim)*dim);for(const auto& row:level.gridScenery)if(row.active())occupied[row.x*dim+row.z]=1;
+  bool exact=true,layout=true;int wet=0;for(int x=0;x<dim;x++)for(int z=0;z<dim;z++){
+   const size_t input=size_t(x)*dim+z;const auto& cell=world.cells[input];uint32_t expected=occupied[input]?0x4000:0;
+   // Independent transcription at the integer sample: the prepared contact
+   //material[3] retains4ae000's diagonal tie/shape branch at fx=fz=0.
+   for(int c=0;c<6;c++){
+    if(!sim.drive.data.tracks[9+c].surfaces[cell.material[3]])expected|=1u<<c;
+    if(cell.water&&((c<4&&(cell.type==0||cell.type==1||cell.type==5))||(c==4&&cell.type==0)))expected|=0x40u<<c;
+   }
+   if(cell.water){++wet;if(cell.type==6){const int region=world.liquidRegion(x,z);if(knowledge.known(region,0))expected|=0x1000;if(knowledge.known(region,1))expected|=0x2000;}}
+   exact&=grid.mask(x,z)==expected;layout&=grid.masks[z*128+x]==expected;
+  }
+  check(exact&&layout&&wet>0,"Actual original terrain, liquid groups and scenery build exact Z-major native ground masks in all prepared source levels");
+  check(std::all_of(grid.reservations.begin(),grid.reservations.end(),[](int8_t n){return n==-1;}),"Ground snapshot does not invent tank reservations");
+  auto removed=std::find_if(level.gridScenery.begin(),level.gridScenery.end(),[](const auto& row){return GridScenery::destructible(row.type);});
+  check(removed!=level.gridScenery.end(),"Actual source scene provides destructible native grid scenery");
+  const int sx=removed->x,sz=removed->z;grid.mask(sx,sz)|=0x55120000u;grid.reserveTankCells(sx,sz,3);const auto reservations=grid.reservations;
+  removed->flags|=2;grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);
+  check((grid.mask(sx,sz)&0x4000)!=0,"Pending scenery retirement keeps its navigation cell until original deferred flush");
+  sim.flushSceneryRemovals();grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);
+  check(!(grid.mask(sx,sz)&0x4000)&&(grid.mask(sx,sz)&0xffff0000u)==0x55120000u&&grid.reservations==reservations,"Live scenery removal clears only its ground bit while preserving independent actor stamps and private tank reservations");
+  int wx=-1,wz=-1;for(int x=0;x<dim&&wx<0;x++)for(int z=0;z<dim;z++)if(world.cells[x*dim+z].water&&world.liquidRegion(x,z)>=0){wx=x;wz=z;break;}
+  check(wx>=0,"Actual source liquid has an original knowledge-group identity");
+  auto& liquid=world.cells[wx*dim+wz];liquid.type=6;liquid.water=-1;knowledge.reset(world.liquidRegionCount);const int region=world.liquidRegion(wx,wz);
+  grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);check(!(grid.mask(wx,wz)&0x3000),"Unobserved quicksand remains route-admissible for both native owner knowledge bits");
+  knowledge.observe(region,0);grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);check((grid.mask(wx,wz)&0x3000)==0x1000,"Negative contour height participates and owner0 discovery does not reveal quicksand to owner1");
+  knowledge.observe(region,1);grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);check((grid.mask(wx,wz)&0x3000)==0x3000,"Live original-group observation refreshes both owners without changing the liquid type");
+  liquid.water=0;grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);check(!(grid.mask(wx,wz)&0x3000),"Zero liquid height removes stale knowledge overlays on refreshed cells");
+  const auto before=grid.masks;world.dimension=dim-1;bool refused=false;try{grid.refreshGround(world,NativeNavigationPolicy(sim.drive.data),knowledge,level.gridScenery);}catch(const std::exception&){refused=true;}world.dimension=dim;
+  check(refused&&grid.masks==before&&grid.reservations==reservations,"Mixed source dimensions refuse atomically before changing ground, actor or reservation grids");
+ }
+ std::cout<<checks<<" actual source native terrain, liquid knowledge and scenery navigation checks passed\n";
+}
 void nativeSourceActorMetadataTests(){
  struct Fixture{const char* level;int total;std::vector<std::pair<int,int>> counts;std::array<int,5> spatial;};
  const std::vector<Fixture> fixtures{
@@ -1950,6 +1992,7 @@ void nativeSourceActorMetadataTests(){
  NativeNavigationActor actor;actor.nativeClass=2;actor.flags=4;actor.spatialFlags=1;NativeNavigationGrid grid(127,127);grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0x44000000u&&grid.mask(20,30)==0x44000000u&&grid.mask(18,29)==0&&grid.mask(21,30)==0,"Native half-unit tank wrapper stamps its own inclusive footprint without borrowing component collision envelopes");check(NativeNavigationGrid::actorRectangle(-49152,32768,NativeNavigationGrid::tankWrapperBounds)==std::array<int,4>{{-1,0,0,1}},"Signed world footprint conversion truncates toward zero at negative coordinates");actor.parented=true;grid.clearActors();grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0&&grid.mask(20,30)==0,"Parented children cannot duplicate wrapper occupancy");std::cout<<checks<<" original source actor class, spatial mode and footprint checks passed\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
+ nativeSourceNavigationGroundTests();
  nativeSourceActorMetadataTests();
  sourceLiveTrackTests();
  trackAnimationArtworkTests();

@@ -99,6 +99,26 @@ struct NativeNavigationGrid {
  //4859f0/485a90 clear unconditionally; adding an owner test changes the rule.
  void releaseTankCells(int x,int z){if(x==-1||z==-1)return;if(!contains(x,z))throw std::runtime_error("Invalid native tank reservation release");if(x&&z)release(x-1,z-1);if(z)release(x,z-1);if(x)release(x-1,z);release(x,z);}
  void scenery(int x,int z,bool occupied){if(occupied)mask(x,z)|=0x4000;else mask(x,z)&=~0x4000u;}
+ //4a26b0 samples terrain at integer cell corners, then4a2030 overlays
+ //signed liquid height/group knowledge and4a2790 adds active grid scenery.
+ //Contact cells are X-major/dimension-stride; navigation is Z-major/128.
+ //Build on demand until the complete actor/waypoint bridge can admit commands.
+ //Refreshing the lower word must not erase actor stamps or reservations.
+ template<class SceneryRange> void refreshGround(const ContactWorld& world,const NativeNavigationPolicy& policy,const LiquidRegionKnowledge& knowledge,const SceneryRange& sceneryRows){
+  if(world.dimension!=width||world.dimension!=height||world.cells.size()!=size_t(width)*height||world.liquidRegions.size()!=world.cells.size()||knowledge.masks.size()!=size_t(world.liquidRegionCount))throw std::runtime_error("Mixed native navigation ground inputs");
+  std::vector<uint32_t> ground(128*128);
+  for(int x=0;x<width;x++)for(int z=0;z<height;z++){
+   const auto& cell=world.cells[x*height+z];const int region=world.liquidRegion(x,z);
+   if(region>=int(knowledge.masks.size()))throw std::runtime_error("Invalid native navigation liquid group");
+   const uint8_t known=region<0?0:knowledge.masks[region];
+   ground[z*128+x]=NativeNavigationPolicy::overlayLiquid(policy.terrainMask(world.material(x,z)),cell.water,cell.type,known);
+  }
+  for(const auto& row:sceneryRows)if(row.active()){
+   if(!contains(row.x,row.z))throw std::runtime_error("Invalid native navigation scenery cell");
+   ground[row.z*128+row.x]|=0x4000;
+  }
+  for(int z=0;z<height;z++)for(int x=0;x<width;x++){const size_t at=z*128+x;masks[at]=(masks[at]&0xffff0000u)|ground[at];}
+ }
  void clearActors(){for(int z=0;z<height;z++)for(int x=0;x<width;x++)mask(x,z)&=0xffffu;}
  void stampActor(int minimumX,int maximumX,int minimumZ,int maximumZ,uint32_t actorMask){
   if(actorMask&0xffffu)throw std::runtime_error("Native actor mask overlaps terrain");
