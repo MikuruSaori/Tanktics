@@ -6,6 +6,11 @@
 #include <cmath>
 #include <stdexcept>
 
+// Image filtering is a presentation-only modernization; source pixels stay intact.
+struct GameplayImage {
+ static void apply(SDL_Texture* texture,bool smooth){SDL_ScaleMode current;const auto desired=smooth?SDL_SCALEMODE_LINEAR:SDL_SCALEMODE_NEAREST;if(!SDL_GetTextureScaleMode(texture,&current)||(current!=desired&&!SDL_SetTextureScaleMode(texture,desired)))throw std::runtime_error(SDL_GetError());}
+};
+
 // Window dimensions follow the chosen gameplay aspect; rendering keeps its
 // original pixel proportions, including the640x480 frontend in fullscreen.
 struct GameplayWindow {
@@ -33,6 +38,9 @@ struct TrainingSceneHost {
  bool verifyOpening=false,quitRequested=false,flamethrowerDemo=false;
  int winner=-1;
  std::string error;
+ bool smoothImage=false;
+ std::function<void(bool)> smoothImageChanged{};
+ void toggleSmoothImage(){smoothImage=!smoothImage;if(smoothImageChanged)smoothImageChanged(smoothImage);}
  bool smoothMotion=true;
  std::function<void(bool)> smoothMotionChanged{};
  void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
