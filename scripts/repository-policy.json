@@ -150,6 +150,7 @@
     "docs/TANK-MOVEMENT.md",
     "native-prototype/world-drive.h",
     "native-prototype/world-native-navigation.h",
+    "native-prototype/world-source-navigation.h",
     "native-prototype/world-pause-art.h",
     "native-prototype/world-viewport.h",
     "native-prototype/world-drive-tests.h",
