@@ -186,6 +186,7 @@ struct NativePathAvoidance {
  void append(const NativeLocalWaypoint::Result& result){for(int i=0;i<result.count;i++)append(result.blocked[i][0],result.blocked[i][1]);}
  void apply(std::vector<int16_t>& costs)const{if(costs.size()!=128*128)throw std::runtime_error("Mixed native path cost grid");for(int i=0;i<count;i++)costs[cells[i][1]*128+cells[i][0]]=-2;}
 };
+#include "world-native-path.h"
 inline void nativeLocalWaypointTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  int draws=0;auto random=[&](){++draws;return 0x33u;};
@@ -223,6 +224,7 @@ inline void nativeLocalWaypointTests(){
  std::cout<<checks<<" native local waypoint edge, witness and avoidance checks passed\n";
 }
 inline void nativeNavigationTests(const DriveData& drive){
+ nativeGridPathTests();
  nativeLocalWaypointTests();
  using P=NativeNavigationPolicy;using A=NativeNavigationGrid::Admission;
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
