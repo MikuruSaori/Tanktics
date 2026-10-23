@@ -103,6 +103,7 @@ struct Crane {
  bool magnetControl=false,magnetArmed=false,pendingMagnet=false;
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
+ std::function<bool(int)> contactPickup;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
  void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
@@ -145,6 +146,9 @@ struct Crane {
   const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
   for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
+  //43c500/40d470 dispatch through the flying parent; the effect does not
+  //depend on which leaf of its compound rig/load supplied the contact.
+  if(hit.hit&&hit.piece>=0&&contactPickup&&contactPickup(hit.piece))hit=physicalSweep(destination,heading);
   if(!hit.hit)return tryPhysicalPose(destination,heading);
   motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
   if(recovering){
@@ -203,6 +207,7 @@ struct Crane {
  }
  bool captureMagnet(int id){
   if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  if(contactPickup&&contactPickup(id)){forgetMagnetCandidate(id);held=-1;attached=false;restoreRig();visible=magnetControl;return true;}
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
   if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
   captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};status="Magnet contact captured component";return true;

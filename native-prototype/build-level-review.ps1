@@ -223,6 +223,10 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-powerup.bin')){
+  node .\prepare-destruction-effects.cjs --powerup
+  if($LASTEXITCODE -ne 0){throw 'Original powerup ring artwork preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-deployment.bin')){
   node .\prepare-destruction-effects.cjs --deployment
   if($LASTEXITCODE -ne 0){throw 'Original tank deployment artwork preparation failed'}
