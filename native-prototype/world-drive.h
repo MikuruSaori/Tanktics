@@ -40,8 +40,8 @@ struct TankDrive {
  struct PlanningScene {
   int group=-1,n=0,yaw=0,contactObstacle=-1,owner=-1;bool groundTracks=true;std::vector<uint8_t> liquidMasks;DriveStats stats;std::array<double,5> speeds{};ContactWorld terrain;ContactVector origin;double rootBottom=0;
   struct Member{ContactBox box;double radius=0,treeRadius=0;};std::vector<Member> members;std::vector<int> ids;
-  struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
-  mutable std::unordered_map<Query,bool,QueryHash> poses,land;
+  struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;bool dynamic=false;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
+  mutable std::unordered_map<Query,bool,QueryHash> poses,land,dynamicFailures;bool recordDynamicFailures=false;
  };
  const PlanningScene* planning=nullptr;
  // Collection adapters identify one live approach target per tank; physical contacts remain solid.
@@ -126,9 +126,10 @@ struct TankDrive {
    const auto origin=planning->origin;const ContactVector delta{x-origin.x,planning->terrain.height(x,z)/65536.0-planning->rootBottom-origin.y,z-origin.z};
    const int xx=int(std::floor(x)),zz=int(std::floor(z));if(xx<0||zz<0||xx>=planning->n||zz>=planning->n)return false;
    const auto& candidates=planning->cells[xx*planning->n+zz];
+   auto blocked=[&](bool dynamic){if(dynamic&&planning->recordDynamicFailures)planning->dynamicFailures.emplace(Query{x,z,room},true);return false;};
    for(const auto& member:planning->members){auto body=member.box;body.center=body.center+delta;const double radius=member.radius;
     for(int index:candidates){const auto& item=planning->items[index];const auto& other=item.box;if(item.tree){if(body.center.y-body.half.y>=item.top)continue;if(room){if(std::hypot(x-item.origin.x,z-item.origin.z)<1+std::hypot(body.center.x-x,body.center.z-z)+.14)return false;}else{const double dx=body.center.x-item.origin.x,dz=body.center.z-item.origin.z;if(dx*dx+dz*dz<member.treeRadius*member.treeRadius&&std::abs(dx)<body.half.x+1&&std::abs(dz)<body.half.z+1)return false;}continue;}
-     if(!room){if(contactOverlap(body,other))return false;continue;}if(std::abs(body.center.y-other.center.y)>=body.half.y+other.half.y)continue;const auto d=ContactVector{x,body.center.y,z}-other.center;const double dx=std::max(0.0,std::abs(d.dot(other.axisX))-other.half.x),dz=std::max(0.0,std::abs(d.dot(other.axisZ))-other.half.z);if(dx*dx+dz*dz<radius*radius)return false;
+     if(!room){if(contactOverlap(body,other))return blocked(item.dynamic);continue;}if(std::abs(body.center.y-other.center.y)>=body.half.y+other.half.y)continue;const auto d=ContactVector{x,body.center.y,z}-other.center;const double dx=std::max(0.0,std::abs(d.dot(other.axisX))-other.half.x),dz=std::max(0.0,std::abs(d.dot(other.axisZ))-other.half.z);if(dx*dx+dz*dz<radius*radius)return blocked(item.dynamic);
     }
    }return true;
   }
@@ -153,7 +154,7 @@ struct TankDrive {
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
   for(const auto* obstacle:physics.collisionObstacles(group))if(out.contactObstacle<0||obstacle!=&physics.world.obstacles[out.contactObstacle])add({physics.box(*obstacle),false,{},0});
-  for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(physics.collidable(id)&&id!=crane.held&&id!=contactBodyGoal(group))add({physics.box(id),false,{},0});
+  for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(physics.collidable(id)&&id!=crane.held&&id!=contactBodyGoal(group))add({physics.box(id),false,{},0,true});
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i])add({physics.box(o),true,{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},(o.position[1]+o.bounds[3])/65536.0});}
   const int stride=out.n+1;out.landUnsafe.assign(stride*stride,0);
   for(int x=0;x<out.n;x++)for(int z=0;z<out.n;z++){const auto& cell=physics.world.cells.at(x*out.n+z);bool safe=cell.type==6&&cell.water?(!out.groundTracks||!knownLiquid(out.liquidMasks,out.terrain.liquidRegion(x,z),out.owner)):cell.type==7||!cell.water;for(int material:cell.material)safe=safe&&material>=0&&material<int(out.speeds.size())&&out.speeds[material]>0;out.landUnsafe[(x+1)*stride+z+1]=int(!safe)+out.landUnsafe[x*stride+z+1]+out.landUnsafe[(x+1)*stride+z]-out.landUnsafe[x*stride+z];}
@@ -166,7 +167,7 @@ struct TankDrive {
   PlanningScene scene;DriveGoalRegion region;double x,z,sx,sz,directX,directZ;bool escape=false,reverse=false;int escapeStep=1,escapeSign=1,seedX=0,seedZ=0,seedMinZ=0,seedMaxX=0,seedMaxZ=0,goal=-1,trace=-1;
   std::vector<double> cost;std::vector<int> parent;std::vector<int8_t> clear;using Node=std::pair<double,int>;std::priority_queue<Node,std::vector<Node>,std::greater<Node>> queue;
   std::vector<std::array<double,2>> route,smooth;size_t smoothI=0,smoothJ=0;double smoothX=0,smoothZ=0;size_t work=0;
-  Search(PlanningScene snapshot,double targetX,double targetZ,DriveGoalRegion goalRegion={}):scene(std::move(snapshot)),region(goalRegion),x(targetX),z(targetZ),sx(scene.origin.x),sz(scene.origin.z),directX(x),directZ(z){}
+  Search(PlanningScene snapshot,double targetX,double targetZ,DriveGoalRegion goalRegion={}):scene(std::move(snapshot)),region(goalRegion),x(targetX),z(targetZ),sx(scene.origin.x),sz(scene.origin.z),directX(x),directZ(z){scene.poses.clear();scene.dynamicFailures.clear();scene.recordDynamicFailures=true;}
   double heuristic(double xx,double zz)const{return region.enabled?region.heuristic(x-xx,z-zz):std::hypot(x-xx,z-zz);}
   void directGoal(){if(!region.enabled)return;const double dx=sx-x,dz=sz-z,distance=std::hypot(dx,dz);const double inner=std::sqrt(region.minimumSquared/65536.0),outer=std::sqrt(region.maximumSquared/65536.0),margin=std::min(1.0/64,(outer-inner)/2),radius=distance<inner?inner+margin:outer-margin;directX=x+(distance?dx/distance:1)*radius;directZ=z+(distance?dz/distance:0)*radius;}
   bool pending()const{return phase!=Ready&&phase!=Failed;}
@@ -189,12 +190,12 @@ struct TankDrive {
   }
   bool apply(DriveOrder& o)const{if(phase!=Ready)return false;o.region=region;o.route=route;o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=scene.yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=scene.ids;return true;}
  };
- struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;double radius=0;std::shared_ptr<OrderAcknowledgement> acknowledgement;uint64_t structuralKey=0;std::unique_ptr<PlanningScene> validation;size_t validated=0;};
+ struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;double radius=0;std::shared_ptr<OrderAcknowledgement> acknowledgement;uint64_t structuralKey=0;std::unique_ptr<PlanningScene> validation;size_t validated=0;std::vector<Query> failedChecks;};
  std::unordered_map<int,PendingSearch> searches;bool deferredRoutes=false;int lastSearch=-1;uint64_t searchSerial=0;
  bool queueSearch(int group,double x,double z,bool recovery=false,int attempts=0,double radius=0,DriveGoalRegion region={}){
   if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty()||!orderStats(group).active)return false;
   auto search=std::make_unique<Search>(planningScene(group),x,z,region);search->advance(*this,1);if(search->phase==Search::Failed)return false;
-  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0,radius,selectionAcknowledgement,sceneKey(group,false),nullptr,0};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
+  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0,radius,selectionAcknowledgement,sceneKey(group,false),nullptr,0,{}};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
  }
  size_t advancePlanning(size_t units=256,double milliseconds=3){
   if(!enabled)return 0;const auto begin=SDL_GetPerformanceCounter();const auto ticks=milliseconds>0?Uint64(milliseconds*SDL_GetPerformanceFrequency()/1000):0;size_t used=0;
@@ -202,14 +203,21 @@ struct TankDrive {
    if(o.searchSerial!=job.serial||!orderStats(group).active||c.stacks[group]!=job.search->scene.ids){if(o.searchSerial==job.serial)o.searchSerial=0;searches.erase(it);continue;}
    job.search->advance(*this,1);if(job.search->pending())continue;
    const auto key=sceneKey(group),structuralKey=sceneKey(group,false);
-   auto restart=[&](){const double x=job.search->x,z=job.search->z;const auto region=job.search->region;job.search=std::make_unique<Search>(planningScene(group),x,z,region);job.key=key;job.structuralKey=structuralKey;job.validation.reset();job.validated=0;job.restarts++;};
+   auto restart=[&](){const double x=job.search->x,z=job.search->z;const auto region=job.search->region;job.search=std::make_unique<Search>(planningScene(group),x,z,region);job.key=key;job.structuralKey=structuralKey;job.validation.reset();job.validated=0;job.failedChecks.clear();job.restarts++;};
    // Remote moving actors must not starve a multi-tick search. Structural
    // changes still restart it; changed dynamic bodies validate the candidate
    // against a fresh snapshot, one segment per scheduler work unit. The drive
    // step continues checking live collision before every physical movement.
-   if(structuralKey!=job.structuralKey||(key!=job.key&&job.search->phase==Search::Failed)){restart();continue;}
-   if(key!=job.key&&!job.validation)job.validation=std::make_unique<PlanningScene>(planningScene(group));
-   if(job.validation&&job.validated<job.search->route.size()){
+   if(structuralKey!=job.structuralKey){restart();continue;}
+   // A failed snapshot remains a failed search if every dynamic rejection
+   // still rejects in the refreshed snapshot. Added blockers cannot create a
+   // route. Recheck only these witnesses, one per scheduler work unit.
+   if(key!=job.key&&!job.validation){if(job.search->phase!=Search::Failed||!job.search->scene.dynamicFailures.empty()){job.validation=std::make_unique<PlanningScene>(planningScene(group));if(job.search->phase==Search::Failed){for(const auto& entry:job.search->scene.dynamicFailures)job.failedChecks.push_back(entry.first);std::sort(job.failedChecks.begin(),job.failedChecks.end(),[](const Query& a,const Query& b){return a.x!=b.x?a.x<b.x:a.z!=b.z?a.z<b.z:a.room<b.room;});}}}
+   if(job.search->phase==Search::Failed&&job.validation&&job.validated<job.failedChecks.size()){
+    const auto query=job.failedChecks[job.validated];bool blocked=false;{struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=job.validation.get();blocked=!clearAt(group,query.x,query.z,query.room);}
+    if(!blocked){restart();continue;}if(++job.validated<job.failedChecks.size())continue;
+   }
+   else if(job.validation&&job.validated<job.search->route.size()){
     const auto a=job.validated?job.search->route[job.validated-1]:std::array<double,2>{job.validation->origin.x,job.validation->origin.z};const auto b=job.search->route[job.validated];
     bool clear=false;{struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=job.validation.get();clear=segment(group,a[0],a[1],b[0],b[1]);}
     if(!clear){restart();continue;}if(++job.validated<job.search->route.size())continue;
