@@ -258,6 +258,8 @@ struct SourceActorOwners {
  static bool structural(const Components& c,int group){if(group<0||group>=int(c.stacks.size()))return false;const auto& parts=c.stacks[group];for(size_t i=1;i<parts.size();i++){const auto& a=c.pieces[parts[i-1]];const auto& b=c.pieces[parts[i]];if(a.active&&b.active&&a.entityType==0&&b.entityType==0&&((a.kind==0&&b.kind==1)||(a.kind==1&&b.kind==2)))return true;}return false;}
  void sync(){auto& c=level.components;for(size_t id=0;id<bodies.size();id++)if(ledger.valid(bodies[id])&&(id>=c.pieces.size()||!c.pieces[id].active)){ledger.release(bodies[id]);bodies[id]={};}wrappers.resize(c.stacks.size());for(size_t group=0;group<wrappers.size();group++){const bool live=structural(c,int(group));if(ledger.valid(wrappers[group])&&!live){ledger.release(wrappers[group]);wrappers[group]={};}else if(live&&!ledger.valid(wrappers[group])){if(!canWrap(int(group)))throw std::runtime_error("No native source tank wrapper capacity");ActorProvenance p;p.kind=ActorProvenance::Tank;wrappers[group]=ledger.allocate(p,2);if(!ledger.valid(wrappers[group]))throw std::runtime_error("Unreserved source tank wrapper allocation");ledger.commitNativeTankPose(wrappers[group]);}}}
 };
+struct LevelSimulation;struct SourceMissionSystems;
+inline bool sourcePlayerDestinationAdmitted(LevelSimulation&,const SourceMissionSystems*,int,double,double);
 struct LevelSimulation : CarrierControls {
  LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
  struct LiquidEntry {WorldActorLedger::Handle actor;bool immersed=false;};std::vector<LiquidEntry> liquidEntries;
@@ -270,6 +272,8 @@ struct LevelSimulation : CarrierControls {
  WorldActorLedger actors;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  std::function<void(int)> tankControllerStep;
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
+ std::function<bool(int,double,double)> playerDestinationAdmission;
+ std::function<bool(int,double,double,double)> playerMovePacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
  ReceiverModelCatalog receiverModels;int receiverMeshBase=0;std::vector<ReceiverRuntime> receivers;
  const TransmitterCatalog* transmitterModels=nullptr;int transmitterMeshBase=0;std::vector<TransmitterRuntime> transmitters;
@@ -781,7 +785,7 @@ struct LevelSimulation : CarrierControls {
  int movementResponseRank=-1;
  int tankResponseRank(int group,int event)const{if(event==3&&movementResponseRank>=0)return movementResponseRank;int rank=rankStyle(group);if(event==1){rank=0;for(int member:drive.selectedGroups())if(selectedArmed(member))rank=std::max(rank,rankStyle(member));}return rank;}
  //43f0b0 queues selected movement packets before one event3 response.
- bool commandSelectedMove(double x,double z){if(paused)return false;struct Scope{int& rank;int old;~Scope(){rank=old;}} scope{movementResponseRank,movementResponseRank};movementResponseRank=0;return drive.commandSelection([&](int group,double radius){const bool admitted=destination(x,z,radius);if(admitted)movementResponseRank=std::max(movementResponseRank,rankStyle(group));return admitted;},true);}
+ bool commandSelectedMove(double x,double z){if(paused||!drive.controls())return false;refresh();struct Scope{int& rank;int old;~Scope(){rank=old;}} scope{movementResponseRank,movementResponseRank};movementResponseRank=0;return drive.commandSelection([&](int group,double radius){const bool admitted=playerMovePacket?playerMovePacket(group,x,z,radius):destination(x,z,radius);if(admitted&&playerMovePacket){cargoGoals.resize(level.components.stacks.size(),-1);cargoGoals[group]=-1;ordered.at(group)=1;}if(admitted)movementResponseRank=std::max(movementResponseRank,rankStyle(group));return admitted;},true,[&](int group){return !playerDestinationAdmission||playerDestinationAdmission(group,x,z);});}
  bool commandSelectedAttack(int target,bool forced){if(paused||!combat->targetable(target))return false;drive.pruneSelection();const auto groups=drive.selectedGroups();bool applied=false;for(int group:groups){if(!selectedArmed(group))continue;if(target<SourceCombat::SceneTargetBase&&level.components.pieces[target].group==group){tanks[group].modes.requestIdle();applied=true;}else applied=combat->command(group,target,false,false,forced)||applied;}if(applied&&drive.response&&!groups.empty())drive.response(groups.front(),1);return applied;}
  bool canAttackContext()const{
   if(context.kind!=1)return false;bool armed=false;for(int group:drive.selectedGroups())armed|=selectedArmed(group);if(!armed)return false;
@@ -1994,6 +1998,7 @@ void nativeSourceActorMetadataTests(){
  NativeNavigationActor actor;actor.nativeClass=2;actor.flags=4;actor.spatialFlags=1;NativeNavigationGrid grid(127,127);grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0x44000000u&&grid.mask(20,30)==0x44000000u&&grid.mask(18,29)==0&&grid.mask(21,30)==0,"Native half-unit tank wrapper stamps its own inclusive footprint without borrowing component collision envelopes");check(NativeNavigationGrid::actorRectangle(-49152,32768,NativeNavigationGrid::tankWrapperBounds)==std::array<int,4>{{-1,0,0,1}},"Signed world footprint conversion truncates toward zero at negative coordinates");actor.parented=true;grid.clearActors();grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0&&grid.mask(20,30)==0,"Parented children cannot duplicate wrapper occupancy");std::cout<<checks<<" original source actor class, spatial mode and footprint checks passed\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
+ sourcePlayerDestinationTests();
  sourceWaypointReservationTests();
  sourceNavigationSnapshotTests();
  nativeSourceNavigationGroundTests();
