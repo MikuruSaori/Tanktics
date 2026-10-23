@@ -9,13 +9,20 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
- $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
+ $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
  $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }
  if($training2Missing){
   node .\prepare-level.cjs L:25 --foundation
   if($LASTEXITCODE -ne 0){throw 'Original Training2 source foundation preparation failed'}
   New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
   foreach($training2Suffix in $training2Companions){Copy-Item -LiteralPath ('world-assets/training2'+$training2Suffix) -Destination ('bin/world-assets/training2'+$training2Suffix) -Force}
+ }
+ foreach($scenerySpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'),@('L:25','training2','training2'))){
+  if(!(Test-Path -LiteralPath ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin'))){
+   node -e "require('./prepare-scenery.cjs').prepareScenery({level:'$($scenerySpec[0])',quiet:true})"
+   if($LASTEXITCODE -ne 0){throw 'Original grid scenery state preparation failed'}
+   Copy-Item -LiteralPath ('world-assets/'+$scenerySpec[1]+'-scenery-state.bin') -Destination ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin') -Force
+  }
  }
  foreach($missionTextSetup in @(@{Selector='L:0';Source='stoneage1';Target='stoneage1-content'},@{Selector='L:24';Source='training1';Target='training1'},@{Selector='L:25';Source='training2';Target='training2'})){
   if(!(Test-Path -LiteralPath ('bin/world-assets/'+$missionTextSetup.Target+'-mission-text.bin'))){
@@ -76,7 +83,7 @@ try {
  if($PrepareAssets -or !(Test-Path -LiteralPath "bin/world-assets/stoneage1-content-level.bin")){
  node .\prepare-level.cjs L:0
  if($LASTEXITCODE -ne 0){throw 'Original level preparation failed'}
- foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-level.bin','-meshes.bin')){
+ foreach($suffix in @('.bin','-water-layers.bin','-sprites.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin')){
   Copy-Item -LiteralPath (Join-Path 'world-assets' ('stoneage1'+$suffix)) -Destination (Join-Path 'bin/world-assets' ('stoneage1-content'+$suffix))
  }
  }

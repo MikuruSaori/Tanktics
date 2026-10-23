@@ -185,6 +185,7 @@
 !/native-prototype/world-receivers.h
 !/native-prototype/world-scene-effects.h
 !/native-prototype/world-scene-powerups.h
+!/native-prototype/world-scenery-state.h
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
 !/native-prototype/world-sound-events.h

@@ -15,9 +15,10 @@ function prepareScenery({write=true,quiet=false,level='L:24',world=null}={}){
  const instances=scene.scenery.map((o,index)=>{assert(o.x<world.t.outer-1&&o.y<world.t.inner-1,'Scenery outside valid cells');const q=o.x*world.t.inner+o.y,height=centerHeight(world.t.heights[q],world.codes[q],lookup),sprite=ids.indexOf(aliases[o.modelId]);return {...o,gridX:o.x,gridY:o.y,index,sprite,shape:world.codes[q],height,...placement(o.x,o.y,height,sprites[sprite],world.t.outer)};});
  // Renderer list insertion is at the head: reverse serialized creation order.
  instances.reverse();instances.sort((a,b)=>a.depth-b.depth);
+ const stateBytes=Buffer.alloc(24+instances.length*24);stateBytes.write('TNSS');[1,def.index,world.t.outer,instances.length,stateBytes.length].forEach((v,i)=>stateBytes.writeUInt32LE(v,4+i*4));instances.forEach((o,i)=>[o.index,o.gridX,o.gridY,o.type,o.modelId,o.sprite].forEach((v,j)=>stateBytes.writeUInt32LE(v,24+i*24+j*4)));
  const bytes=encodeScenery(sprites,instances),report={level,instances:instances.length,sprites:sprites.length,assetSha256:g.sha(bytes),lookup,limitations:['Original grid scenery only; dynamic entities and other mesh objects are separate.','Portable float32/nearest-even anchoring and fractional view-Z sort; exact original x87 precision, integer depth quantization and equal-key quicksort ordering remain unverified.','Terrain is precomposed before water and queue-3 scenery, following the recovered frame order; no invented terrain Z buffer.']};
- if(write){const dir=path.join(__dirname,'world-assets'),name=def.name;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'-scenery.bin'),bytes);fs.writeFileSync(path.join(dir,level==='L:24'?'scenery-manifest.json':name+'-scenery-manifest.json'),JSON.stringify({...report,placements:instances,sprites:sprites.map(({pixels,...s})=>s)},null,2)+'\n');}
- if(!quiet)console.log(JSON.stringify(report));return {sprites,instances,bytes,report};
+ if(write){const dir=path.join(__dirname,'world-assets'),name=def.name;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'-scenery.bin'),bytes);fs.writeFileSync(path.join(dir,name+'-scenery-state.bin'),stateBytes);fs.writeFileSync(path.join(dir,level==='L:24'?'scenery-manifest.json':name+'-scenery-manifest.json'),JSON.stringify({...report,placements:instances,sprites:sprites.map(({pixels,...s})=>s)},null,2)+'\n');}
+ if(!quiet)console.log(JSON.stringify(report));return {sprites,instances,bytes,stateBytes,report};
 }
 if(require.main===module)prepareScenery();
 module.exports={prepareScenery};
