@@ -93,3 +93,5 @@ The user also explicitly authorizes an optional saved16:9 menu setting. Implemen
 
 
 2026-10-22 pause refinement: user accepted optional widescreen and requests the complete original Tanktics logo with its animated frontend tank, larger Resume/Main Menu actions and smaller checkbox rows for Smooth Motion and16:9 Widescreen. The original indexed header and widget are composited together before scaling; the shared panel uses one geometry definition for drawing and pointer admission. Checkbox presentation preserves the existing saved settings and pause semantics. This remains requested modern pause artwork/layout, not a recovered original pause screen. The initial proposal generator is explicitly retained as historical; current source UI captures represent the live design.
+
+2026-10-23 pause refinement follow-up: user likes the menu and requests removing the red panel stripe and surrounding main-menu frame from the logo. The requested logo silhouette is the long oval banner joined to its center circle; complete crop now applies to both top and bottom, preserving the animated tank. This is a presentation modernization using original art.
