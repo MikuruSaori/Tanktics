@@ -156,6 +156,8 @@ inline void sourceNavigationSnapshotTests(){
   check(complete(before)&&before.actors.size()==size_t(sim.actors.count),"Every actual startup native actor has resolved current-request occupancy inputs");
   bool constructors=true,parented=true;for(const auto& row:before.actors){if(row.state.nativeClass==2)constructors&=row.bounds==std::array<int32_t,4>{};if(row.state.nativeClass==0&&row.state.parented)parented&=row.state.mask()==0;}
   check(constructors&&parented,"Saved tanks retain zero constructor bounds and their attached component actors do not duplicate occupancy");
+  bool descriptors=true;for(const auto& row:before.actors)if(row.state.nativeClass==2)descriptors&=sim.actors.nativePathIndex(row.handle)>=0&&sim.actors.nativeTankIndex(row.handle)>=0;
+  check(descriptors&&sim.actors.nativePathCount==sim.actors.nativeTankCount,"Every actual source tank constructor binds its own independent native path descriptor");
   bool resourceKnown=true;WorldActorLedger::Handle resource;
   for(const auto& row:before.actors)if(row.state.nativeClass==9){resource=row.handle;resourceKnown&=row.alternateKnown&&row.state.privateWord==0&&row.state.blocksC(0)&&!row.state.blocksD(0);}
   check(resourceKnown&&before.completeAlternate(),"Supported original constructors resolve resource C/D separately from sheep appearance and pickup flags");
