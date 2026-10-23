@@ -167,6 +167,11 @@ try {
    Copy-Item -LiteralPath ('world-assets/'+$missionLevel[1]+'-mission.bin') -Destination ('bin/world-assets/'+$missionLevel[2]+'-mission.bin')
   }
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-animations.bin')){
+  node -e "require('./prepare-factory.cjs').prepareSheepAnimations()"
+  if($LASTEXITCODE -ne 0){throw 'Original complete sheep animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-sheep-animations.bin' -Destination 'bin/world-assets/shared-sheep-animations.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-worker-meshes.bin')){
   node -e "require('./prepare-factory.cjs').prepareFactoryWorker()"
   if($LASTEXITCODE -ne 0){throw 'Original worker animation preparation failed'}

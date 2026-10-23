@@ -28,6 +28,39 @@ struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,
  int pickupEra()const{return actorEra;}
  static FactorySheep fromSource(int piece,int state){if(state!=0&&state!=2&&state!=4)throw std::runtime_error("Unsupported original sheep constructor state");FactorySheep s;s.piece=piece;s.actorEra=state==4?4:5;s.colorProgress=state==4?0x7fff:state==2?54:0;s.mode=state==2?0x10:2;return s;}
 };
+struct SheepAnimations {
+ std::array<ModelEffectProgram,12> programs;std::array<std::vector<int>,12> frames;PartMeshes meshes;
+};
+SheepAnimations decodeSheepAnimations(const std::vector<uint8_t>& bytes){
+ constexpr size_t geometry=24+12*16+112*8;
+ if(bytes.size()<geometry+20||bytes.size()>8*1024*1024||std::memcmp(bytes.data(),"TNSA",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=12||le32(bytes.data()+12)!=96||le32(bytes.data()+16)!=112||le32(bytes.data()+20)!=bytes.size()-geometry)throw std::runtime_error("Invalid original sheep animation catalog");
+ SheepAnimations out;out.meshes=decodePartMeshes(std::vector<uint8_t>(bytes.begin()+geometry,bytes.end()),96);
+ for(int mesh=0;mesh<96;mesh++)if(out.meshes.parts[mesh].model!=726+mesh)throw std::runtime_error("Mixed original sheep animation geometry");
+ constexpr int flags[]={17,19,24,23,15,17,20,19,19,10,25,25},first[]={726,734,743,755,766,773,781,791,800,809},turn[]={814,815,816,817,816,815,818,819,820,821,820,819},turnTicks[]={2,2,2,4,2,2,2,2,2,4,2,2};
+ int base=0;for(int index=0;index<12;index++){
+  const auto record=bytes.data()+24+index*16;auto& p=out.programs[index];p.selector=0x4017+index;p.flags=flags[index];const int count=flags[index]>>1;
+  if(le32(record)!=uint32_t(p.selector)||le32(record+4)!=uint32_t(p.flags)||le32(record+8)!=uint32_t(base)||le32(record+12)!=uint32_t(count))throw std::runtime_error("Mixed original sheep model program");
+  for(int frame=0;frame<count;frame++){
+   const auto at=bytes.data()+24+12*16+(base+frame)*8;const int model=index<10?first[index]+frame:turn[(frame+(index==11?6:0))%12],dwell=index==2?2:index==3?(frame>=3&&frame<=7?2:1):index==9?(frame>0&&frame<4?2:1):index>=10?turnTicks[frame]:1;
+   if(le32(at)!=uint32_t(model-726)||le32(at+4)!=uint32_t(dwell))throw std::runtime_error("Mixed original sheep model frame");p.frames.push_back({model,dwell});out.frames[index].push_back(model-726);
+  }base+=count;
+ }return out;
+}
+inline void sheepAnimationTests(const std::vector<uint8_t>& bytes){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto art=decodeSheepAnimations(bytes);check(art.meshes.parts.size()==96,"Original sheep catalog includes every model726 through821");
+ for(int mesh=0;mesh<96;mesh++)for(int yaw:{0,1024}){const auto image=rasterPartMesh(art.meshes,mesh,0,yaw,0);check(std::any_of(image.sprite.coverage.begin(),image.sprite.coverage.end(),[](auto pixel){return pixel!=0;}),"Every original sheep walking, running and action model renders at two headings");}
+ for(int index=0;index<12;index++){
+  const auto& p=art.programs[index];ModelAnimationClock clock;clock.start(index,p);int duration=0;for(size_t frame=0;frame<p.frames.size();frame++){
+   check(art.meshes.parts[art.frames[index][frame]].model==p.frames[frame][0],"Sheep model program references the correct shared geometry without duplicated turn models");
+   for(int tick=0;tick<p.frames[frame][1];tick++){check(clock.active&&clock.frame==int(frame),"Actual original sheep model persists for each authored dwell update");clock.step(p);++duration;}
+  }
+  check((p.flags&1)?clock.active&&clock.frame==0:!clock.active&&clock.frame==int(p.frames.size())-1,"Each original sheep animation loops or stops according to its own descriptor");check(duration>0,"Original sheep animation has a finite authored cycle");
+ }
+ check(art.programs[1].selector==0x4018&&art.programs[1].frames.size()==9&&art.frames[1].front()==8,"Existing treadmill animation retains its exact original frame order");
+ check(art.programs[10].frames.front()[0]==814&&art.programs[11].frames.front()[0]==818&&art.programs[10].frames.size()==12&&art.programs[11].frames.size()==12,"Native turning variants retain their alternating mirrored model order");
+ for(size_t at:{size_t(4),size_t(8),size_t(12),size_t(16),size_t(20),size_t(24),size_t(28),size_t(32),size_t(36),size_t(24+12*16),size_t(24+12*16+4)}){auto bad=bytes;bad[at]^=1;bool refused=false;try{decodeSheepAnimations(bad);}catch(const std::exception&){refused=true;}check(refused,"Malformed or mixed sheep model catalogs are refused");}
+ std::cout<<checks<<" original complete sheep animation catalog and playback checks passed\n";
+}
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
 struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
 std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){

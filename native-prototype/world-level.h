@@ -903,6 +903,7 @@ void sourceSheepPickupEraTests(){
 }
 void sourceMissionActorTests(){
  sheepNavigationTests();
+ sheepAnimationTests(levelBytes("shared","-sheep-animations.bin"));
  sourceSheepPickupEraTests();
  sourceAttackTargetTests();
  sourceNativeCombatTests();
