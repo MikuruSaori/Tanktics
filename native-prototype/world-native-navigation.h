@@ -96,6 +96,11 @@ struct NativeNavigationGrid {
   if(actorMask&0xffffu)throw std::runtime_error("Native actor mask overlaps terrain");
   for(int z=std::max(0,minimumZ);z<=std::min(height-1,maximumZ);z++)for(int x=std::max(0,minimumX);x<=std::min(width-1,maximumX);x++)mask(x,z)|=actorMask;
  }
+ //4a2390/4a24f0 truncate signed fixed-point world bounds toward zero.
+ //49c2e0 uses fixed half-unit X/Z bounds for a normal tank wrapper.
+ inline static constexpr std::array<int32_t,4> tankWrapperBounds{{-32768,32768,-32768,32768}};
+ static std::array<int,4> actorRectangle(int32_t x,int32_t z,const std::array<int32_t,4>& bounds){return {int((int64_t(x)+bounds[0])/65536),int((int64_t(x)+bounds[1])/65536),int((int64_t(z)+bounds[2])/65536),int((int64_t(z)+bounds[3])/65536)};}
+ void stampActorFixed(const NativeNavigationActor& actor,int32_t x,int32_t z,const std::array<int32_t,4>& bounds){const auto bits=actor.mask();if(!bits)return;const auto r=actorRectangle(x,z,bounds);stampActor(r[0],r[1],r[2],r[3],bits);}
  enum class Admission {Accepted,OutOfBounds,NoTracks,Blocked,Reserved,Capacity};
  Admission admit(int x,int z,int trackVariant,int owner,int tankSlot,uint8_t attachedWeight,bool enemyControl,NativeNavigationPolicy::Request request=NativeNavigationPolicy::Request::Current)const{
   if(!contains(x,z))return Admission::OutOfBounds;

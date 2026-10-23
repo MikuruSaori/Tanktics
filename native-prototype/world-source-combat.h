@@ -109,7 +109,7 @@ struct SourceCombat {
  void collectShotOwners(){if(actors)for(auto& s:shots)if(!s.active&&actors->valid(s.actor))retireShot(s);}
  auto freeShot(){for(int n=0;n<256;n++){const int id=(shotCursor+n)%256;if(!shots[id].active)return shots.begin()+id;}return shots.end();}
  bool reserveShot(Shot& s){if(!actors){shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
-  s.actor=actors->allocate(provenance);if(!actors->valid(s.actor))return false;shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
+  s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
  void retireShot(Shot& s){s.active=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};}
  int shotForActor(WorldActorLedger::Handle h)const{if(!actors||!actors->valid(h))return -1;const int id=shotSlots[h.slot];return id>=0&&shots[id].active&&shots[id].actor.generation==h.generation?id:-1;}
  bool fireFlame(int id,int target){if(id<0||id>=int(components.pieces.size())||!components.pieces[id].active||components.pieces[id].kind!=2||flameType(components.pieces[id].variant)<0||!hasTarget(target))return false;collectShotOwners();auto free=freeShot();const bool allocated=free!=shots.end()&&reserveShot(*free);if(allocated){auto prepared=flameShot(id,target);prepared.sprite=free->sprite;prepared.actor=free->actor;*free=prepared;++fired;}if(flameEffects)flameEffects(id);return allocated;}
