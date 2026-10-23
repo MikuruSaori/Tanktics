@@ -189,19 +189,31 @@ struct TankDrive {
   }
   bool apply(DriveOrder& o)const{if(phase!=Ready)return false;o.region=region;o.route=route;o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=scene.yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=scene.ids;return true;}
  };
- struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;double radius=0;std::shared_ptr<OrderAcknowledgement> acknowledgement;};
+ struct PendingSearch{std::unique_ptr<Search> search;uint64_t key=0,serial=0;bool recovery=false;int attempts=0,restarts=0;double radius=0;std::shared_ptr<OrderAcknowledgement> acknowledgement;uint64_t structuralKey=0;std::unique_ptr<PlanningScene> validation;size_t validated=0;};
  std::unordered_map<int,PendingSearch> searches;bool deferredRoutes=false;int lastSearch=-1;uint64_t searchSerial=0;
  bool queueSearch(int group,double x,double z,bool recovery=false,int attempts=0,double radius=0,DriveGoalRegion region={}){
   if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty()||!orderStats(group).active)return false;
   auto search=std::make_unique<Search>(planningScene(group),x,z,region);search->advance(*this,1);if(search->phase==Search::Failed)return false;
-  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0,radius,selectionAcknowledgement};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
+  if(++searchSerial==0)++searchSerial;searches[group]={std::move(search),sceneKey(group),searchSerial,recovery,attempts,0,radius,selectionAcknowledgement,sceneKey(group,false),nullptr,0};auto& o=orders[group];o.searchSerial=searchSerial;o.speed=0;o.commanded=false;status="Finding route";return true;
  }
  size_t advancePlanning(size_t units=256,double milliseconds=3){
   if(!enabled)return 0;const auto begin=SDL_GetPerformanceCounter();const auto ticks=milliseconds>0?Uint64(milliseconds*SDL_GetPerformanceFrequency()/1000):0;size_t used=0;
   while(used<units&&!searches.empty()){if(used&&ticks&&SDL_GetPerformanceCounter()-begin>=ticks)break;auto it=searches.end(),first=searches.end();for(auto candidate=searches.begin();candidate!=searches.end();++candidate){if(!controls()&&!orders[candidate->first].actor)continue;if(first==searches.end()||candidate->first<first->first)first=candidate;if(candidate->first>lastSearch&&(it==searches.end()||candidate->first<it->first))it=candidate;}if(it==searches.end())it=first;if(it==searches.end())break;used++;const int group=lastSearch=it->first;auto& job=it->second;auto& o=orders[group];
    if(o.searchSerial!=job.serial||!orderStats(group).active||c.stacks[group]!=job.search->scene.ids){if(o.searchSerial==job.serial)o.searchSerial=0;searches.erase(it);continue;}
    job.search->advance(*this,1);if(job.search->pending())continue;
-   const auto key=sceneKey(group);if(key!=job.key){const double x=job.search->x,z=job.search->z;const auto region=job.search->region;job.search=std::make_unique<Search>(planningScene(group),x,z,region);job.key=key;job.restarts++;continue;}
+   const auto key=sceneKey(group),structuralKey=sceneKey(group,false);
+   auto restart=[&](){const double x=job.search->x,z=job.search->z;const auto region=job.search->region;job.search=std::make_unique<Search>(planningScene(group),x,z,region);job.key=key;job.structuralKey=structuralKey;job.validation.reset();job.validated=0;job.restarts++;};
+   // Remote moving actors must not starve a multi-tick search. Structural
+   // changes still restart it; changed dynamic bodies validate the candidate
+   // against a fresh snapshot, one segment per scheduler work unit. The drive
+   // step continues checking live collision before every physical movement.
+   if(structuralKey!=job.structuralKey||(key!=job.key&&job.search->phase==Search::Failed)){restart();continue;}
+   if(key!=job.key&&!job.validation)job.validation=std::make_unique<PlanningScene>(planningScene(group));
+   if(job.validation&&job.validated<job.search->route.size()){
+    const auto a=job.validated?job.search->route[job.validated-1]:std::array<double,2>{job.validation->origin.x,job.validation->origin.z};const auto b=job.search->route[job.validated];
+    bool clear=false;{struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=job.validation.get();clear=segment(group,a[0],a[1],b[0],b[1]);}
+    if(!clear){restart();continue;}if(++job.validated<job.search->route.size())continue;
+   }
    bool success=job.search->apply(o);if(success)o.arrivalRadius=job.radius;else if(inArrivalArea(group,job.search->x,job.search->z,job.radius,job.search->region)){const double x=job.search->x,z=job.search->z;const bool actor=o.actor;o={};o.actor=actor;o.x=x;o.z=z;o.arrivalRadius=job.radius;o.region=job.search->region;success=true;}o.searchSerial=0;if(job.recovery){o.replans=job.attempts;o.blockedScene=key;if(!success){o.waiting=true;o.route.clear();o.next=0;}status=success?"Route replanned":"Route blocked - waiting for clearance or a new destination";}else{if(success){o.replans=0;if(!o.actor)acknowledgeOrder(group,job.acknowledgement);}status=success?"Moving to destination":"Destination blocked or no land route - previous order retained";}searches.erase(it);
   }return used;
  }
@@ -239,18 +251,18 @@ struct TankDrive {
   }
   if(escape)route.insert(route.begin(),{sx,sz});o.region={};o.route=std::move(route);o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=c.stacks[group];return true;
  }
- uint64_t sceneKey(int group)const{
+ uint64_t sceneKey(int group,bool includeOtherBodies=true)const{
   uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};add(contactGoal(group));add(contactBodyGoal(group));add(physics.liquidKnowledge.revision);const auto composition=orderStats(group);if(composition.radar>=0)add(c.pieces[composition.radar].variant);const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));
   for(const auto& cell:physics.world.cells){add(cell.base);add(cell.shape);for(int material:cell.material)add(material);add(cell.water);add(cell.type);}
   for(int sample:physics.world.samples)add(sample);const auto s=orderStats(group);add(s.active);add(s.power);add(s.load);add(s.weapons);add(std::llround(s.engineWeight*65536));if(s.tracks>=0){const auto& track=data.tracks.at(c.pieces[s.tracks].variant);add(track.speed);for(int speed:track.surfaces)add(speed);}
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];add(physics.obstacleAlive[i]);add(physics.solid(o));for(int v:o.position)add(v);for(int v:o.bounds)add(v);add(o.yaw);}
   add(crane.held);for(auto flag:physics.protectedParts)add(flag);for(bool flag:physics.protectedObstacles)add(flag);for(const auto& shell:physics.protectionShells){add(shell.kind);add(shell.gate);add(shell.flags);for(int v:shell.position)add(v);for(int v:shell.bounds)add(v);add(shell.yaw);}
-  for(size_t id=0;id<c.pieces.size();id++){const auto& p=c.pieces[id];if(!p.active||physics.protectedParts[id]||int(id)==crane.held)continue;add(id);add(physics.collidable(int(id)));add(p.group);const auto v=physics.position(int(id));add(std::llround(v.x*65536));add(std::llround(v.y*65536));add(std::llround(v.z*65536));add(p.yaw+p.turn*256+p.spinYaw);for(int bound:physics.world.parts[id].bounds)add(bound);}
+  for(size_t id=0;id<c.pieces.size();id++){const auto& p=c.pieces[id];if(!p.active||physics.protectedParts[id]||int(id)==crane.held||(!includeOtherBodies&&p.group!=group))continue;add(id);add(physics.collidable(int(id)));add(p.group);const auto v=physics.position(int(id));add(std::llround(v.x*65536));add(std::llround(v.y*65536));add(std::llround(v.z*65536));add(p.yaw+p.turn*256+p.spinYaw);for(int bound:physics.world.parts[id].bounds)add(bound);}
   return key;
  }
  void recover(int group){auto& o=orders[group];o.speed=0;o.commanded=false;if(++o.blocked<10)return;if(inArrivalArea(group,o.x,o.z,o.arrivalRadius,o.region)){const double x=o.x,z=o.z,r=o.arrivalRadius;const auto region=o.region;arrived(group,x,z,r,region);return;}const auto key=sceneKey(group);if(key==o.blockedScene&&o.replans){o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";return;}const double x=o.x,z=o.z;const int attempts=o.replans+1;if(deferredRoutes&&queueSearch(group,x,z,true,attempts,o.arrivalRadius,o.region))return;if(!deferredRoutes&&plan(group,x,z,o.region)){o.replans=attempts;o.blockedScene=key;status="Route replanned";return;}o.replans=attempts;o.blockedScene=key;o.waiting=true;o.route.clear();o.next=0;status="Route blocked - waiting for clearance or a new destination";}
  bool admitOrder(int group,bool actor){if(orderAccepted)orderAccepted(group,actor);return true;}
- bool requestDestination(int group,double x,double z,double radius,bool actor,DriveGoalRegion region={},bool notify=true){if(!enabled||group<0||!(actor?actorStats(group):stats(group)).active||!std::isfinite(x)||!std::isfinite(z))return false;const bool previous=orders[group].actor;orders[group].actor=actor;auto accepted=[&](){return notify?admitOrder(group,actor):true;};if(deferredRoutes){if(queueSearch(group,x,z,false,0,radius,region))return accepted();}else if(plan(group,x,z,region)){orders[group].arrivalRadius=radius;orders[group].replans=0;if(!actor)acknowledgeOrder(group,selectionAcknowledgement);status="Moving to destination";return accepted();}if(inArrivalArea(group,x,z,radius,region)){arrived(group,x,z,radius,region);return accepted();}orders[group].actor=previous;status="Destination blocked or no land route - previous order retained";return false;}
+ bool requestDestination(int group,double x,double z,double radius,bool actor,DriveGoalRegion region={},bool notify=true){if(!enabled||group<0||!(actor?actorStats(group):stats(group)).active||!std::isfinite(x)||!std::isfinite(z))return false;if(!region.enabled&&radius>0&&std::isfinite(radius)&&radius<180){region={true,0,int(std::llround(radius*radius*65536))};}const bool previous=orders[group].actor;orders[group].actor=actor;auto accepted=[&](){return notify?admitOrder(group,actor):true;};if(deferredRoutes){if(queueSearch(group,x,z,false,0,radius,region))return accepted();}else if(plan(group,x,z,region)){orders[group].arrivalRadius=radius;orders[group].replans=0;if(!actor)acknowledgeOrder(group,selectionAcknowledgement);status="Moving to destination";return accepted();}if(inArrivalArea(group,x,z,radius,region)){arrived(group,x,z,radius,region);return accepted();}orders[group].actor=previous;status="Destination blocked or no land route - previous order retained";return false;}
  bool destination(double x,double z,double radius=0){return controls()&&selected>=0&&stats(selected).active&&requestDestination(selected,x,z,radius,false);}
  bool destinationFor(int group,double x,double z,double radius=0){return actorEligible&&actorEligible(group)&&requestDestination(group,x,z,radius,true);}
  // Attack-controller route maintenance must not emit a new native move order.
