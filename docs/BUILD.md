@@ -240,3 +240,14 @@ Combat feedback/control checkpoint (2026-10-20): the same Stone Age executable n
 The combined executable accepts `--world-boat-navigation-test` for focused original boat/land liquid permissions, deferred recipe snapshots, campaign briefing handoff, actual water-route completion and original patrol continuation. It runs without a gameplay window. This is suitable for fast unoptimized iteration; use the normal optimized full source/Training regressions before installing a changed playable build.
 
 The combined executable accepts `--world-command-queue-test` for the recovered eleven-byte local command codec and128-slot frame publication queue. It checks currently migrated move6/stop7/actor-attack8 delivery, capacity/FIFO/coalescing, pause, wrapper reuse, command acknowledgement, group/solo routing, controller readiness, catapult/turret behavior, campaign reinforcement assault and Training2 automatic fire. It runs without a gameplay window. This publication boundary is integrated in normal source missions; the separate native actor-before-physics/VM ordering and other crane/network packet families remain pending.
+
+
+## Original startup movies (2026-10-23)
+
+The combined frontend plays prepared original startup clips before the main menu. Space, Enter or keypad Enter skips the sequence. Movies use a local RGB24/stereo PCM cache; the running game needs no Python, FFmpeg or legacy Windows codec. Generated movie/audio bytes remain excluded from Git.
+
+For preparation, use Python with PyAV16.0.1 (`python -m pip install av==16.0.1`), then run `python native-prototype/prepare-startup.py` from the project root. The script also accepts a local ignored `native-prototype/deps/pyav` installation. It only reads `game/data/movies`, validates complete frame/audio durations and writes local caches plus a recovery report. The review builder accepts `-Python <interpreter>` and `-PrepareStartup`; preparation runs when the DMA cache is absent. The menu builder also accepts `-Python`. Existing prepared installations require no regeneration.
+
+The owned RIP currently decodes only dmaman.avi among the startup sequence; inter.avi fails demux and intro.avi has no recognized streams. Those clips are reported as unavailable and skipped. Clean original copies have been requested; do not claim the entire original opening is restored. The full retained startup order is Interplay, DMA, game intro.
+
+`--startup-test` on the normal combined executable verifies cache timing/seeks, real Space/Enter/quit handling, normal9.52-second playback and frontend/audio ownership using its existing hidden test window. It does not change saved preferences or launch another executable.

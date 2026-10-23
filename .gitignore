@@ -98,6 +98,7 @@
 !/native-prototype/prepare-scenery.cjs
 !/native-prototype/prepare-sound-options.cjs
 !/native-prototype/prepare-source-combat.cjs
+!/native-prototype/prepare-startup.py
 !/native-prototype/prepare-training-font.cjs
 !/native-prototype/prepare-training.cjs
 !/native-prototype/prepare-world-audio.cjs
@@ -107,6 +108,8 @@
 !/native-prototype/run-audio-validation.cjs
 !/native-prototype/runtime-fix-report.md
 !/native-prototype/sound-options-findings.md
+!/native-prototype/startup-movie-tests.h
+!/native-prototype/startup-movie.h
 !/native-prototype/terrain-materials.cjs
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-contact-terrain.cjs

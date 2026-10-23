@@ -1,8 +1,12 @@
-param([Parameter(Mandatory=$true)][string]$Compiler,[Parameter(Mandatory=$true)][string]$SDLRoot)
+param([Parameter(Mandatory=$true)][string]$Compiler,[Parameter(Mandatory=$true)][string]$SDLRoot,[string]$Python="python")
 $ErrorActionPreference='Stop'
 $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Set-Location -LiteralPath $PSScriptRoot
+if(!(Test-Path -LiteralPath 'bin/world-assets/startup/dmaman.bin')){
+ & $Python .\prepare-startup.py
+ if($LASTEXITCODE -ne 0){throw 'Startup movie preparation failed; provide Python with PyAV16.0.1 using -Python'}
+}
 node .\prepare-assets.cjs
 if($LASTEXITCODE -ne 0){throw 'Asset preparation failed'}
 node .\prepare-audio.cjs | Out-Null

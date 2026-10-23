@@ -1,6 +1,8 @@
 param(
  [switch]$PrepareAssets,
  [switch]$PrepareContacts,
+ [switch]$PrepareStartup,
+ [string]$Python="python",
  [string]$Compiler="$PSScriptRoot\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe",
  [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 )
@@ -9,6 +11,10 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if($PrepareStartup -or !(Test-Path -LiteralPath 'bin/world-assets/startup/dmaman.bin')){
+  & $Python .\prepare-startup.py
+  if($LASTEXITCODE -ne 0){throw 'Startup movie preparation failed; provide Python with PyAV16.0.1 using -Python'}
+ }
  if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/shared-outcomes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/outcomes/futlose.wav')){
   node .\prepare-outcomes.cjs
   if($LASTEXITCODE -ne 0){throw 'Original mission outcome preparation failed'}

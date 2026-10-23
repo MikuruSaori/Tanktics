@@ -243,6 +243,9 @@
     "native-prototype/world-tank-groups.h",
     "native-prototype/prepare-outcomes.cjs",
     "native-prototype/world-outcomes.h",
-    "native-prototype/test-outcomes.cjs"
+    "native-prototype/test-outcomes.cjs",
+    "native-prototype/prepare-startup.py",
+    "native-prototype/startup-movie.h",
+    "native-prototype/startup-movie-tests.h"
   ]
 }
