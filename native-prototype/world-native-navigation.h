@@ -141,7 +141,89 @@ struct NativeNavigationGrid {
   return Admission::Accepted;
  }
 };
+//4a3970/4a3110: local movement examines the new edge of a two-by-two
+//waypoint footprint. The result contains BLOCKED cells, not free candidates.
+struct NativeLocalWaypoint {
+ struct Result {std::array<std::array<int,2>,5> blocked{};uint8_t count=0;bool clear()const{return !count;}};
+ template<class Random> static int bearing(int x,int z,int targetX,int targetZ,Random random){
+  if(x<0||z<0||targetX<0||targetZ<0||x>127||z>127||targetX>127||targetZ>127)throw std::runtime_error("Unsupported native waypoint bearing coordinates");
+  const int dx=(targetX>x)-(targetX<x),dz=(targetZ>z)-(targetZ<z);
+  static constexpr int directions[3][3]={{7,0,1},{6,-1,2},{5,4,3}};
+  const int direction=directions[dz+1][dx+1];return direction<0?int(random()&7):direction;
+ }
+ template<class Blocked> static Result scan(int x,int z,int direction,int width,int height,Blocked blocked){
+  if(width<1||height<1||width>128||height>128||x<0||z<0||x>=width||z>=height||direction<0||direction>7)throw std::runtime_error("Invalid native local waypoint query");
+  Result out;bool admitted=false;
+  switch(direction){
+  case 0:admitted=x>0&&z>=2;break;
+  case 1:admitted=x>0&&x<width-2&&z>=2;break;
+  case 2:admitted=x<width-2&&z>0;break;
+  case 3:admitted=x>0&&x<width-2&&z>0&&z<height-2;break;
+  case 4:admitted=x>0&&z<height-2;break;
+  case 5:admitted=x>=2&&z>0&&z<height-2;break;
+  case 6:admitted=x>=2&&z>0;break;
+  case 7:admitted=x>=2&&z>=2;break;
+  }
+  //The native guard returns zero witnesses without querying a clipped edge.
+  if(!admitted)return out;
+  static constexpr int count[8]={2,5,2,5,2,5,2,5};
+  static constexpr int offsets[8][5][2]={
+   {{-1,-2},{0,-2}},{{-1,-2},{0,-2},{1,-2},{1,-1},{1,0}},
+   {{1,-1},{1,0}},{{1,-1},{1,0},{1,1},{0,1},{-1,1}},
+   {{-1,1},{0,1}},{{-2,-1},{-2,0},{-2,1},{-1,1},{0,1}},
+   {{-2,-1},{-2,0}},{{-2,0},{-2,-1},{-2,-2},{-1,-2},{0,-2}}
+  };
+  for(int i=0;i<count[direction];i++){const int xx=x+offsets[direction][i][0],zz=z+offsets[direction][i][1];if(blocked(xx,zz))out.blocked[out.count++]={{xx,zz}};}
+  return out;
+ }
+};
+//4a2950/4a29a0/4a3ca0: retain blocked witnesses across local replans.
+//The 65th append resets the active prefix; this is not an LRU or dedup set.
+struct NativePathAvoidance {
+ std::array<std::array<uint8_t,2>,64> cells{};uint8_t count=0;
+ void request(bool fresh){if(fresh)count=0;}
+ void append(int x,int z){if(x<0||z<0||x>127||z>127)throw std::runtime_error("Invalid native path avoidance cell");if(count>=64)count=0;cells[count++]={{uint8_t(x),uint8_t(z)}};}
+ void append(const NativeLocalWaypoint::Result& result){for(int i=0;i<result.count;i++)append(result.blocked[i][0],result.blocked[i][1]);}
+ void apply(std::vector<int16_t>& costs)const{if(costs.size()!=128*128)throw std::runtime_error("Mixed native path cost grid");for(int i=0;i<count;i++)costs[cells[i][1]*128+cells[i][0]]=-2;}
+};
+inline void nativeLocalWaypointTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ int draws=0;auto random=[&](){++draws;return 0x33u;};
+ const std::array<std::array<int,2>,8> goals{{{{20,29}},{{21,29}},{{21,30}},{{21,31}},{{20,31}},{{19,31}},{{19,30}},{{19,29}}}};
+ for(int direction=0;direction<8;direction++)check(NativeLocalWaypoint::bearing(20,30,goals[direction][0],goals[direction][1],random)==direction,"Native local bearing preserves original compass table");
+ check(!draws&&NativeLocalWaypoint::bearing(20,30,21,120,random)==3&&!draws,"Unequal native waypoint bearings use coordinate signs without angle quantization or RNG");
+ check(NativeLocalWaypoint::bearing(20,30,20,30,random)==3&&draws==1,"Equal native waypoints consume exactly one original random draw and mask seven");
+ std::vector<std::array<int,2>> visited;
+ auto edge=NativeLocalWaypoint::scan(20,30,1,127,127,[&](int x,int z){visited.push_back({{x,z}});return z==28&&x!=20;});
+ check(visited==std::vector<std::array<int,2>>{{{19,28}},{{20,28}},{{21,28}},{{21,29}},{{21,30}}},"Northeast local query retains the five original leading-edge calls in order");
+ check(!edge.clear()&&edge.count==2&&edge.blocked[0]==std::array<int,2>{{19,28}}&&edge.blocked[1]==std::array<int,2>{{21,28}},"Local witness output retains only blocked cells in original order");
+ for(int direction=0;direction<8;direction++){
+  int calls=0;auto clear=NativeLocalWaypoint::scan(20,30,direction,127,127,[&](int,int){++calls;return false;});
+  check(clear.clear()&&calls==(direction&1?5:2),"Every native compass edge visits its complete two/five-cell footprint when clear");
+  auto blocked=NativeLocalWaypoint::scan(20,30,direction,127,127,[](int,int){return true;});
+  check(!blocked.clear()&&blocked.count==(direction&1?5:2),"Every blocked edge retains all original witnesses without early exit");
+ }
+ int calls=0;auto query=[&](int,int){++calls;return true;};
+ check(NativeLocalWaypoint::scan(5,5,2,7,11,query).clear()&&!calls,"East boundary uses width minus two and does not query outside a rectangular map");
+ check(NativeLocalWaypoint::scan(3,9,4,7,11,query).clear()&&!calls,"South boundary uses independent height minus two");
+ check(NativeLocalWaypoint::scan(1,5,6,7,11,query).clear()&&!calls,"West boundary rejects the two-cell leading edge before querying");
+ check(NativeLocalWaypoint::scan(3,1,0,7,11,query).clear()&&!calls,"North boundary preserves the original no-witness guard");
+ check(NativeLocalWaypoint::scan(4,5,2,7,11,query).count==2&&calls==2,"Last legal east edge remains admitted at the exact boundary");
+ NativeNavigationGrid grid(32,32);grid.mask(21,19)=0x10000000u;grid.reserve(21,20,2);
+ auto local=[&](int x,int z){return grid.admit(x,z,0,1,1,0,true)!=NativeNavigationGrid::Admission::Accepted;};
+ edge=NativeLocalWaypoint::scan(20,20,2,32,32,local);check(edge.count==2&&edge.blocked[0]==std::array<int,2>{{21,19}}&&edge.blocked[1]==std::array<int,2>{{21,20}},"Actual local C mask and another private tank reservation both become ordered witnesses");
+ grid.release(21,20);check(NativeLocalWaypoint::scan(20,20,2,32,32,local).count==1,"Releasing a waypoint reservation removes only its corresponding local witness");
+ auto global=[&](int x,int z){return grid.admit(x,z,0,1,1,0,true,NativeNavigationPolicy::Request::Alternate)!=NativeNavigationGrid::Admission::Accepted;};
+ check(NativeLocalWaypoint::scan(20,20,2,32,32,global).clear(),"The same factory cell remains clear under the distinct original global D query");
+ grid.mask(21,19)=0;grid.mask(21,20)=0x10000u;check(NativeLocalWaypoint::scan(20,20,2,32,32,local).count==1,"Original enemy pickup-capacity refusal also enters local avoidance");
+ NativePathAvoidance avoidance;avoidance.append(edge);avoidance.append(21,19);check(avoidance.count==3&&avoidance.cells[0]==avoidance.cells[2],"Native avoidance preserves repeated witnesses instead of deduplicating them");
+ avoidance.request(false);check(avoidance.count==3,"Local replan retains its blocked-cell prefix");avoidance.request(true);check(!avoidance.count,"A fresh original request explicitly clears its avoidance prefix");
+ for(int i=0;i<64;i++)avoidance.append(i,7);check(avoidance.count==64,"Native avoidance admits all64 stored cells");avoidance.append(5,9);check(avoidance.count==1&&avoidance.cells[0]==std::array<uint8_t,2>{{5,9}},"The65th witness resets the active prefix to the newly appended cell");
+ std::vector<int16_t> costs(128*128,-1);avoidance.apply(costs);check(costs[9*128+5]==-2&&costs[7*128]==-1&&costs[5*128+9]==-1,"Global cost application stamps only the retained prefix in native Z-major order");
+ std::cout<<checks<<" native local waypoint edge, witness and avoidance checks passed\n";
+}
 inline void nativeNavigationTests(const DriveData& drive){
+ nativeLocalWaypointTests();
  using P=NativeNavigationPolicy;using A=NativeNavigationGrid::Admission;
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  P policy(drive);
