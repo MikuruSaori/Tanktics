@@ -1,6 +1,16 @@
 #pragma once
 struct ModelEffectProgram {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
 struct ModelEffectAnimations {std::array<ModelEffectProgram,5> programs;PartMeshes meshes;};
+//Original489cf0 variants without a model program remain static.
+struct TrackAnimations {std::array<ModelEffectProgram,25> programs;std::array<int,25> firstMesh;PartMeshes meshes;};
+TrackAnimations decodeTrackAnimations(const std::vector<uint8_t>& b){
+ constexpr size_t geometry=20+20*16+40*12;
+ if(b.size()<geometry+20||b.size()>4*1024*1024||std::memcmp(b.data(),"TNTA",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=20||le32(b.data()+12)!=40||le32(b.data()+16)!=b.size()-geometry)throw std::runtime_error("Invalid original track animation catalog");
+ TrackAnimations out;out.firstMesh.fill(-1);out.meshes=decodePartMeshes(std::vector<uint8_t>(b.begin()+geometry,b.end()),40);
+ const int selectors[]={5,6,7,8,0x1009,0x100a,0x100b,0x100c,-1,0x2009,0x200a,0x200b,0x200c,0x200d,-1,-1,0x3008,0x3009,0x300a,0x300b,0x300c,0x4004,0x4005,-1,-1};
+ const int models[]={0,2,4,6,134,136,138,140,-1,283,285,287,289,291,-1,-1,423,425,427,429,431,559,561,-1,-1};
+ int index=0;for(int variant=0;variant<25;variant++){if(selectors[variant]<0)continue;const auto* p=b.data()+20+index*16;const int first=index*2;if(le32(p)!=uint32_t(variant)||le32(p+4)!=uint32_t(selectors[variant])||le32(p+8)!=5||le32(p+12)!=uint32_t(first))throw std::runtime_error("Mixed original track program");auto& program=out.programs[variant];program.selector=selectors[variant];program.flags=5;out.firstMesh[variant]=first;for(int frame=0;frame<2;frame++){const auto* f=b.data()+20+20*16+(first+frame)*12;const int model=models[variant]+frame;if(le32(f)!=uint32_t(model)||le32(f+4)!=1||le32(f+8)!=uint32_t(first+frame)||out.meshes.parts[first+frame].model!=model)throw std::runtime_error("Mixed original track frame");program.frames.push_back({model,1});}++index;}return out;
+}
 // 41e360/41e450/41e550: a separate two-bit update rate survives restarts;
 // frame dwell uses only six bits, and a stopped sequence retains its last model.
 struct ModelAnimationClock {
@@ -8,6 +18,14 @@ struct ModelAnimationClock {
  void start(int index,const ModelEffectProgram& p){program=index;frame=0;remaining=p.frames.front()[1]&63;active=true;}
  void step(const ModelEffectProgram& p){for(int update=0;update<rate&&active;update++){if(remaining>1){--remaining;continue;}if(frame<int(p.frames.size())-1){++frame;remaining=p.frames[frame][1]&63;}else if(p.flags&1){frame=0;remaining=p.frames.front()[1]&63;}else active=false;}}
 };
+void trackAnimationArtworkTests(){
+ std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-track-animations.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing original track animations; run prepareTrackAnimations");const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});const auto data=decodeTrackAnimations(bytes);int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int variant=0;variant<25;variant++){const auto& p=data.programs[variant];if(data.firstMesh[variant]<0){check(p.frames.empty(),"Static track variants have no invented model animation");continue;}ModelAnimationClock clock;clock.rate=0;clock.start(variant,p);for(int tick=0;tick<4;tick++)clock.step(p);check(clock.active&&clock.frame==0,"Original track program starts frozen at its first frame");clock.rate=1;for(int tick=0;tick<5;tick++){check(clock.active&&clock.frame==(tick&1),"Native track models alternate at one frame per simulation tick");clock.step(p);}const int stopped=clock.frame;clock.rate=0;for(int tick=0;tick<4;tick++)clock.step(p);check(clock.frame==stopped,"Stopping playback retains the current tread pose");clock.rate=1;clock.step(p);check(clock.frame!=stopped,"Resuming playback advances without restarting the sequence");
+  for(int frame=0;frame<2;frame++)for(int yaw:{0,1024}){const auto image=rasterPartMesh(data.meshes,data.firstMesh[variant]+frame,0,yaw,0,{1,1,1},false,512);check(std::any_of(image.sprite.coverage.begin(),image.sprite.coverage.end(),[](auto v){return v!=0;}),"Every original tread model renders covered artwork at both headings");}
+ }
+ for(int mode=0;mode<10;mode++){auto bad=bytes;if(mode==0)bad.pop_back();else if(mode==1)bad.push_back(0);else if(mode<5)bad[mode*4]^=1;else bad[20+(mode-5)*4]^=1;bool rejected=false;try{decodeTrackAnimations(bad);}catch(const std::exception&){rejected=true;}check(rejected,"Malformed or mixed original track catalogs are rejected");}
+ std::cout<<checks<<" original tread model, clock and artwork checks passed\n";
+}
 std::vector<uint8_t> modelEffectAnimationBytes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-destruction-model-programs.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original effect model sequences; run prepare-destruction-effects.cjs");return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{});}
 ModelEffectAnimations decodeModelEffectAnimations(const std::vector<uint8_t>& b){
  constexpr size_t geometry=20+5*16+32*8;if(b.size()<geometry+20||b.size()>2*1024*1024||std::memcmp(b.data(),"TNMA",4)||le32(b.data()+4)!=2||le32(b.data()+8)!=5||le32(b.data()+12)!=32||size_t(le32(b.data()+16))!=b.size()-geometry)throw std::runtime_error("Invalid original effect model sequences");ModelEffectAnimations out;const int selectors[]={4,0x1001,0x2001,0x3000,0x400d},models[]={128,277,416,553,822};out.meshes=decodePartMeshes(std::vector<uint8_t>(b.begin()+geometry,b.end()),32);

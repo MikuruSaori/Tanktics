@@ -175,6 +175,11 @@ try {
   node .\prepare-scenery.cjs --animations
   if($LASTEXITCODE -ne 0){throw 'Original shared scenery animation preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-track-animations.bin')){
+  node -e "require('./prepare-factory.cjs').prepareTrackAnimations()"
+  if($LASTEXITCODE -ne 0){throw 'Original track animation preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-track-animations.bin' -Destination 'bin/world-assets/shared-track-animations.bin'
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-sheep-animations.bin')){
   node -e "require('./prepare-factory.cjs').prepareSheepAnimations()"
   if($LASTEXITCODE -ne 0){throw 'Original complete sheep animation preparation failed'}

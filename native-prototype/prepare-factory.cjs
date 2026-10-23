@@ -39,5 +39,19 @@ function prepareSheepAnimations({write=true,quiet=false}={}){
  const bytes=Buffer.alloc(24+programs.length*16+frameBase*8+meshes.length);bytes.write('TNSA');[1,12,96,frameBase,meshes.length].forEach((n,i)=>bytes.writeUInt32LE(n,4+i*4));let at=24;for(const p of programs)for(const n of [p.selector,p.flags,p.base,p.frames.length]){bytes.writeUInt32LE(n,at);at+=4;}for(const p of programs)for(const frame of p.frames)for(const n of frame){bytes.writeUInt32LE(n,at);at+=4;}meshes.copy(bytes,at);at+=meshes.length;assert.equal(at,bytes.length);
  if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-sheep-animations.bin'),bytes);if(!quiet)console.log(JSON.stringify({sheepPrograms:programs.length,frames:frameBase,meshes:parts.length,bytes:bytes.length}));return {bytes,programs,parts};
 }
+//489cf0 starts these programs at rate0;4b33f0 enables rate1 only for
+//positive forward speed while the wrapper's stopped flag10 is clear.
+function prepareTrackAnimations({write=true,quiet=false}={}){
+ const {offset}=require('./prepare-world.cjs'),data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
+ assert.equal(crypto.createHash('sha256').update(exe).digest('hex'),require('../scripts/scene-sprites.cjs').EXE_SHA);
+ assert.equal(crypto.createHash('sha256').update(data).digest('hex'),archive.ARCHIVE_SHA||'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');
+ const selectors=[5,6,7,8,0x1009,0x100a,0x100b,0x100c,-1,0x2009,0x200a,0x200b,0x200c,0x200d,-1,-1,0x3008,0x3009,0x300a,0x300b,0x300c,0x4004,0x4005,-1,-1],first=[0,2,4,6,134,136,138,140,-1,283,285,287,289,291,-1,-1,423,425,427,429,431,559,561,-1,-1],bases=[0x625230,0x625280,0x6252e0,0x625348,0x6253b0],streams=[0x6246d0,0x6247f0,0x6249d0,0x624c40];
+ const inventory=inspect(data),parts=[],programs=[];
+ selectors.forEach((selector,variant)=>{if(selector<0)return;const bank=selector>>12,index=selector&4095,descriptor=offset(exe,bases[bank]+index*5),flags=exe[descriptor];assert.equal(flags,5);let stream=exe.readUInt32LE(descriptor+1);if(bank<4){stream=streams[bank];for(let i=0;i<index;i++)stream+=(exe[offset(exe,bases[bank]+i*5)]>>1)*3;}
+  const frames=Array.from({length:flags>>1},(_,i)=>{const at=offset(exe,stream+i*3),model=exe.readUInt16LE(at),dwell=exe[at+2];assert.equal(model,first[variant]+i);assert.equal(dwell,1);const loc=modelLocation(model),geometry=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index],mesh=parts.length;assert(geometry.vertices.length&&geometry.faces.length);parts.push({modelId:model,model:geometry,textureBase:[0,21,27,34,41][Number(loc.selector.slice(3))]});return {model,dwell,mesh};});programs.push({variant,selector,flags,frames});
+ });assert.equal(programs.length,20);assert.equal(parts.length,40);
+ const meshes=encodePartMeshes(data,parts).bytes,bytes=Buffer.alloc(20+20*16+40*12+meshes.length);bytes.write('TNTA');[1,20,40,meshes.length].forEach((n,i)=>bytes.writeUInt32LE(n,4+i*4));let at=20;for(const p of programs)for(const n of [p.variant,p.selector,p.flags,p.frames[0].mesh]){bytes.writeUInt32LE(n,at);at+=4;}for(const p of programs)for(const f of p.frames)for(const n of [f.model,f.dwell,f.mesh]){bytes.writeUInt32LE(n,at);at+=4;}meshes.copy(bytes,at);assert.equal(at+meshes.length,bytes.length);
+ if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-track-animations.bin'),bytes);if(!quiet)console.log(JSON.stringify({trackPrograms:20,trackModels:40,bytes:bytes.length}));return {bytes,programs,parts};
+}
 if(require.main===module)prepareFactory({level:process.argv[2]||'L:0'});
-module.exports={prepareFactory,prepareFactoryWorker,prepareTankTemplates,prepareSheepAnimations};
+module.exports={prepareFactory,prepareFactoryWorker,prepareTankTemplates,prepareSheepAnimations,prepareTrackAnimations};
