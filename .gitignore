@@ -91,6 +91,7 @@
 !/native-prototype/prepare-level.cjs
 !/native-prototype/prepare-minimap.cjs
 !/native-prototype/prepare-part-meshes.cjs
+!/native-prototype/prepare-pause-menu.cjs
 !/native-prototype/prepare-projectiles.cjs
 !/native-prototype/prepare-scene-powerups.cjs
 !/native-prototype/prepare-scenery.cjs
@@ -178,6 +179,7 @@
 !/native-prototype/world-native-combat.h
 !/native-prototype/world-native-navigation.h
 !/native-prototype/world-part-meshes.h
+!/native-prototype/world-pause-art.h
 !/native-prototype/world-pause.h
 !/native-prototype/world-powerups.h
 !/native-prototype/world-preview.cpp

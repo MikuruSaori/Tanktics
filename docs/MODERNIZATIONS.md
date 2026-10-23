@@ -83,3 +83,10 @@ Enter-to-playable-scene (2026-10-16): Enter/keypad Enter silently advances the e
 ### Shared Enter-to-skip extension (2026-10-22)
 
 The user requests the existing Training Enter-to-skip improvement in every level, including the original Stone Age1 briefing when reconstructed. This extends an intentional modernization; it is not claimed as recovered original Enter behavior. Shared mission presentation dependencies are verified. The shared Enter gesture and Stone Age1 scheduler/UI integration are verified on codex/stoneage-mission-briefing across the currently playable source/Training adapters, including actual SDL Enter handoff and retained Training regressions. This is installed for review and still pending user acceptance; additional unreconstructed levels will use the shared hook when their scenes are integrated. Original camera/text/timer/Space behavior remains distinct from this requested modernization; future level adapters will reuse the same gesture and real-observation skip contract.
+
+
+### Requested pause presentation and widescreen (2026-10-22)
+
+The user requests a pause-menu redesign using original NEWHEAD glyphs, an animated frontend tank, and the main menu's standard blue color scheme. The user likes the layout sample and requested an in-game trial. Their latest clarification specifies the MAIN MENU's standard blue scheme; an intermediate warm-palette interpretation was corrected. Keep the original font colors. Updated native presentation and original animated menu cursor pass source/Training lifecycle validation and are installed as working-branch trial1E09D483; final in-game acceptance is pending. Pause state, actions and simulation timing retain the existing shared behavior. The generated APNG/PNG sample is local review material, not recovered original pause artwork.
+
+The user also explicitly authorizes an optional saved16:9 menu setting. It is queued: broaden the world viewport while preserving sprite proportions and retaining4:3, with shared camera/input/sidebar/overlay/cutscene checks. It is an intentional modernization, not recovered original widescreen support. No widescreen implementation is claimed yet.

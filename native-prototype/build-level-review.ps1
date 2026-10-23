@@ -171,7 +171,7 @@ try {
   node .\prepare-scenery.cjs --puff-palette
   if($LASTEXITCODE -ne 0){throw 'Original plant puff palette preparation failed'}
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-animations.bin')){
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-animations.bin') -or [BitConverter]::ToUInt32([IO.File]::ReadAllBytes((Join-Path (Get-Location) 'bin/world-assets/shared-scenery-animations.bin')),4) -ne 2){
   node .\prepare-scenery.cjs --animations
   if($LASTEXITCODE -ne 0){throw 'Original shared scenery animation preparation failed'}
  }
