@@ -10,6 +10,7 @@ struct TankPiece {
  uint64_t animationBirth=0,radarGroupEpoch=0; // Port lifetime guard for original radar detach/reattach group reset.
  int stackVelocity=0,nativeStateTicks=0;
  int instanceColor=-1,instanceColorFaces=0,renderedInstanceColor=-2;
+ std::array<int,6> shadowBounds{};bool hasShadowBounds=false; // Original graphic extents, independent of conservative collision envelopes.
  int era=0,state=0,entityType=0;uint8_t assemblyLockTicks=0;
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
  bool active=true,airborne=false,localFrames=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;
