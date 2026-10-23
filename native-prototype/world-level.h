@@ -1,5 +1,6 @@
 #pragma once
 #include "world-scenery-state.h"
+#include "world-native-reservations.h"
 // Shared level data/renderer adapter. The preview deliberately has no Training VM
 // and cannot award progress or issue simulation commands to unverified entities.
 struct LevelDefinition {int index,dimension;std::string name;};
@@ -266,7 +267,7 @@ struct LevelSimulation : CarrierControls {
  std::vector<uint8_t> ordered,supported;std::vector<IgnitionStatus> ignition;std::vector<LiquidExposure> liquidExposure;std::vector<int> sceneBodies;std::vector<TankCargo> cargo;std::vector<int> cargoParents,cargoGoals;bool paused=false;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- WorldActorLedger actors;SourceActorOwners actorOwners;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
+ WorldActorLedger actors;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  std::function<void(int)> tankControllerStep;
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
@@ -277,7 +278,7 @@ struct LevelSimulation : CarrierControls {
  std::vector<PowerupRuntime> powerups;
  struct TankRuntime {bool live=false,fresh=false,delayBound=false;int delayEffect=-1;WorldActorLedger::Handle actor;TankOrderModes modes;TankStatus status;TankDeployment deployment;TankAttackPacket deploymentTarget;int deploymentFactory=-1;WorldActorLedger::Handle deploymentTargetActor;};std::vector<TankRuntime> tanks;
  std::vector<FactoryOutput> factoryOutputs;std::unique_ptr<TankTemplateCatalog> templateCatalog;bool templateMeshesInstalled=false;uint64_t templateSerial=0;
- explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),ignition(ordered.size()),actorOwners(l,actors){
+ explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),ignition(ordered.size()),actorOwners(l,actors),navigationReservations(actors,l.def.dimension){
   // The empty compatibility host never runs a Training VM or imports its scene.
   actors.initialize(l.actorStartup);actorOwners.initialize();
   liquidSurfaces.resize(size_t(physics.world.liquidRegionCount));for(const auto& water:l.waters){if(water.groupCount!=physics.world.liquidRegionCount)throw std::runtime_error("Water/contact pool count mismatch");for(const auto& polygon:water.polygons){auto& surface=liquidSurfaces.at(size_t(polygon.group));if(surface.disturbance.material!=7&&surface.disturbance.material!=water.type)throw std::runtime_error("Conflicting active liquid pool material");surface.reset(water.type);}}
@@ -1993,6 +1994,7 @@ void nativeSourceActorMetadataTests(){
  NativeNavigationActor actor;actor.nativeClass=2;actor.flags=4;actor.spatialFlags=1;NativeNavigationGrid grid(127,127);grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0x44000000u&&grid.mask(20,30)==0x44000000u&&grid.mask(18,29)==0&&grid.mask(21,30)==0,"Native half-unit tank wrapper stamps its own inclusive footprint without borrowing component collision envelopes");check(NativeNavigationGrid::actorRectangle(-49152,32768,NativeNavigationGrid::tankWrapperBounds)==std::array<int,4>{{-1,0,0,1}},"Signed world footprint conversion truncates toward zero at negative coordinates");actor.parented=true;grid.clearActors();grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0&&grid.mask(20,30)==0,"Parented children cannot duplicate wrapper occupancy");std::cout<<checks<<" original source actor class, spatial mode and footprint checks passed\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
+ sourceWaypointReservationTests();
  sourceNavigationSnapshotTests();
  nativeSourceNavigationGroundTests();
  nativeSourceActorMetadataTests();

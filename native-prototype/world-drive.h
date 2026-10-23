@@ -24,7 +24,7 @@ struct DriveGoalRegion {
  double heuristic(double dx,double dz)const{const double distance=std::hypot(dx,dz),inner=std::sqrt(minimumSquared/65536.0),outer=std::sqrt(maximumSquared/65536.0);return std::max(0.0,std::max(inner-distance,distance-outer)-1.0/128);}
 };
 enum class DrivePathResult {None,Pending,Moving,Reached,Failed};
-struct DriveOrder {DriveGoalRegion region;DrivePathResult result=DrivePathResult::None;std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0,arrivalRadius=0;int blocked=0;bool escape=false,reverse=false,waiting=false;int escapeYaw=0,replans=0;uint64_t blockedScene=0,searchSerial=0;int stalled=0;bool commanded=false,actor=false;ContactVector from{},velocity{};std::vector<int> members;};
+struct DriveOrder {DriveGoalRegion region;DrivePathResult result=DrivePathResult::None;std::vector<std::array<double,2>> route;size_t next=0;double x=0,z=0,speed=0,arrivalRadius=0;int blocked=0;bool escape=false,reverse=false,waiting=false;int escapeYaw=0,replans=0;uint64_t blockedScene=0,searchSerial=0,routeVersion=0;int stalled=0;bool commanded=false,actor=false;ContactVector from{},velocity{};std::vector<int> members;};
 DriveStats tankComposition(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
   for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
@@ -44,7 +44,7 @@ struct TankDrive {
   struct Item{ContactBox box;bool tree=false;ContactVector origin;double top=0;bool dynamic=false;};std::vector<Item> items;std::vector<std::vector<int>> cells;std::vector<int> landUnsafe;
   mutable std::unordered_map<Query,bool,QueryHash> poses,land,dynamicFailures;bool recordDynamicFailures=false;
  };
- const PlanningScene* planning=nullptr;
+ const PlanningScene* planning=nullptr;uint64_t nextRouteVersion=0;
  // Collection adapters identify one live approach target per tank; physical contacts remain solid.
  std::function<int(int)> contactObstacle,contactBody;
  // One user gesture owns one acknowledgement even when member routes finish on different ticks.
@@ -227,11 +227,11 @@ struct TankDrive {
     bool clear=false;{struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=job.validation.get();clear=segment(group,a[0],a[1],b[0],b[1]);}
     if(!clear){restart();continue;}if(++job.validated<job.search->route.size())continue;
    }
-   bool success=job.search->apply(o);if(success)o.arrivalRadius=job.radius;else if(inArrivalArea(group,job.search->x,job.search->z,job.radius,job.search->region)){const double x=job.search->x,z=job.search->z;const bool actor=o.actor;o={};o.actor=actor;o.x=x;o.z=z;o.arrivalRadius=job.radius;o.region=job.search->region;o.result=DrivePathResult::Reached;success=true;}if(!success)o.result=DrivePathResult::Failed;o.searchSerial=0;if(job.recovery){o.replans=job.attempts;o.blockedScene=key;if(!success){o.waiting=true;o.route.clear();o.next=0;o.result=DrivePathResult::Failed;}status=success?"Route replanned":"Route blocked - waiting for clearance or a new destination";}else{if(success){o.replans=0;if(!o.actor)acknowledgeOrder(group,job.acknowledgement);}status=success?"Moving to destination":"Destination blocked or no land route - previous order retained";}searches.erase(it);
+   bool success=job.search->apply(o);if(success){o.arrivalRadius=job.radius;o.routeVersion=++nextRouteVersion;}else if(inArrivalArea(group,job.search->x,job.search->z,job.radius,job.search->region)){const double x=job.search->x,z=job.search->z;const bool actor=o.actor;o={};o.actor=actor;o.x=x;o.z=z;o.arrivalRadius=job.radius;o.region=job.search->region;o.result=DrivePathResult::Reached;success=true;}if(!success)o.result=DrivePathResult::Failed;o.searchSerial=0;if(job.recovery){o.replans=job.attempts;o.blockedScene=key;if(!success){o.waiting=true;o.route.clear();o.next=0;o.result=DrivePathResult::Failed;}status=success?"Route replanned":"Route blocked - waiting for clearance or a new destination";}else{if(success){o.replans=0;if(!o.actor)acknowledgeOrder(group,job.acknowledgement);}status=success?"Moving to destination":"Destination blocked or no land route - previous order retained";}searches.erase(it);
   }return used;
  }
  bool plan(int group,double x,double z,DriveGoalRegion region={}){
-  if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return false;if(region.enabled){Search search(planningScene(group),x,z,region);while(search.pending())search.advance(*this,4096);return search.apply(orders[group]);}auto scene=planningScene(group);struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=&scene;return planUncached(group,x,z);
+  if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return false;if(region.enabled){Search search(planningScene(group),x,z,region);while(search.pending())search.advance(*this,4096);const bool applied=search.apply(orders[group]);if(applied)orders[group].routeVersion=++nextRouteVersion;return applied;}auto scene=planningScene(group);struct Scope{const PlanningScene*& slot;const PlanningScene* old;~Scope(){slot=old;}} scope{planning,planning};planning=&scene;return planUncached(group,x,z);
  }
  bool planUncached(int group,double x,double z){
   if(!std::isfinite(x)||!std::isfinite(z)||!freeAt(group,x,z)||!landAt(group,coordinate(x),coordinate(z)))return false;
@@ -262,7 +262,7 @@ struct TankDrive {
    if(goal<0)return false;for(int at=goal;at>=0;at=parent[at])route.push_back({double(at/n),double(at%n)});std::reverse(route.begin(),route.end());route.push_back({x,z});
    std::vector<std::array<double,2>> smooth;double ax=sx,az=sz;for(size_t i=0;i<route.size();){size_t j=route.size()-1;while(j>i&&!segment(group,ax,az,route[j][0],route[j][1],true))j--;smooth.push_back(route[j]);ax=route[j][0];az=route[j][1];i=j+1;}route=std::move(smooth);
   }
-  if(escape)route.insert(route.begin(),{sx,sz});o.region={};o.route=std::move(route);o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=c.stacks[group];o.result=DrivePathResult::Moving;return true;
+  if(escape)route.insert(route.begin(),{sx,sz});o.region={};o.route=std::move(route);o.routeVersion=++nextRouteVersion;o.next=0;o.x=x;o.z=z;o.blocked=0;o.escape=escape;o.reverse=reverse;o.escapeYaw=yaw;o.waiting=false;o.commanded=false;o.stalled=0;o.members=c.stacks[group];o.result=DrivePathResult::Moving;return true;
  }
  uint64_t sceneKey(int group,bool includeOtherBodies=true)const{
   uint64_t key=1469598103934665603ull;auto add=[&](int64_t n){key=(key^uint64_t(n))*1099511628211ull;};add(contactGoal(group));add(contactBodyGoal(group));add(physics.liquidKnowledge.revision);const auto composition=orderStats(group);if(composition.radar>=0)add(c.pieces[composition.radar].variant);const auto pos=physics.position(c.stacks[group].front());add(std::llround(pos.x*65536));add(std::llround(pos.z*65536));add(std::llround(pos.y*65536));add(heading(group));

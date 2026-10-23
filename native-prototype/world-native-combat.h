@@ -16,17 +16,19 @@ struct SourceNativeCombat {
   sim.drive.orderAccepted=[this](int group,bool actor){if(previousMove)previousMove(group,actor);if(!valid(group))return;auto& state=get(group);auto& goal=state.pendingMove;const auto& order=sim.drive.orders[group];goal={true,order.x,order.z,order.arrivalRadius,order.region};const auto job=sim.drive.searches.find(group);if(job!=sim.drive.searches.end()){goal.x=job->second.search->x;goal.z=job->second.search->z;goal.radius=job->second.radius;goal.region=job->second.search->region;}};
   sim.tankControllerStep=[this](int group){step(group);};
  }
- ~SourceNativeCombat(){sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;}
+ ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;auto& state=get(group);state.pending=targets.capture(body);state.attack.pending=targets.packet(state.pending,forced,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body);return true;}
  int body(const SourceAttackTarget& target)const{return target.source>=0?SourceCombat::SceneTargetBase+target.source:target.group>=0?sim.combat->targetMember(target.group):target.body;}
  SourceAttackTarget capture(AcquisitionTarget id)const{return targets.capture(id.kind==AcquisitionTarget::Tank?sim.combat->targetMember(id.identity):id.identity);}
- void cancelMovement(int group,State& state){sim.drive.searches.erase(group);sim.drive.orders[group]={};sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};state.path=false;state.goal={};}
+ void clearWaypoint(int group){sim.navigationReservations.release(sim.actorOwners.wrapper(group));sim.tanks[group].modes.flags&=~0x1c0u;}
+ void cancelMovement(int group,State& state){clearWaypoint(group);sim.drive.searches.erase(group);sim.drive.orders[group]={};sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};state.path=false;state.goal={};}
  void resetTarget(int group,State& state){sim.combat->cancel(group);sim.acquisition[group].target={};state.identity={};state.current={};}
  void assign(int group,State& state){TankExplicitAttack::Target facts;ContactVector at;if(!targets.observe(state.current,facts,at)){sim.combat->cancel(group);sim.tanks[group].modes.flags&=~0x8000u;state.identity={};sim.acquisition[group].target={};return;}sim.combat->assignTarget(group,body(state.current),true,state.automatic,false);}
  void step(int group){
-  if(sim.paused||!valid(group)||!sim.actorReady(group)||sim.tanks[group].deployment.active())return;
+  if(sim.paused||!valid(group))return;
+  if(!sim.actorReady(group)||sim.tanks[group].deployment.active()){clearWaypoint(group);sim.syncTankCommandFlags(group);return;}
   const auto* assembly=sim.activation.assembly(group);if(localOnly&&(!assembly||assembly->owner!=sim.playerCarrier.owner))return;
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x0f000000u)return;
   if(!sim.bindAcquisition(group))return;auto& state=get(group);auto& controller=sim.acquisition[group];
@@ -51,12 +53,41 @@ struct SourceNativeCombat {
   if(modes.flags&0x4000u){modes.flags=(modes.flags&~0x4000u)|0x8000u;sim.combat->cancel(group);state.current=state.active;state.identity={};controller.target={};state.automatic=false;}else if(modes.flags&0x20000000u)state.automatic=true;
   if(modes.flags&0x8000u)assign(group,state);
   //4b1d20 admits the path after mode/weapon work. Deferred A* is still path400.
-  if(modes.flags&0x200u){modes.flags=(modes.flags&~0x1a00u)|0x400u;const auto goal=state.goal;state.path=false;if(goal.valid&&goal.region.valid()){state.path=sim.drive.requestDestination(group,goal.x,goal.z,goal.radius,true,goal.region,false);if(state.path)sim.ordered[group]=1;}}
-  if(modes.flags&0x400u){auto& order=sim.drive.orders[group];const auto result=order.result;const bool ended=result==DrivePathResult::Reached||result==DrivePathResult::Failed||(result==DrivePathResult::None&&!order.searchSerial&&!order.waiting&&order.next>=order.route.size());if(!state.path||ended){const bool reached=state.path&&result==DrivePathResult::Reached;modes.flags=(modes.flags&~0x1c00u)|(reached?0x1000u:0x800u);state.path=false;if(!reached){sim.drive.searches.erase(group);order.searchSerial=0;order.route.clear();order.next=0;order.waiting=order.commanded=false;order.speed=0;order.result=DrivePathResult::Failed;sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};}}}
+  if(modes.flags&0x200u){clearWaypoint(group);modes.flags=(modes.flags&~0x1a00u)|0x400u;const auto goal=state.goal;state.path=false;if(goal.valid&&goal.region.valid()){state.path=sim.drive.requestDestination(group,goal.x,goal.z,goal.radius,true,goal.region,false);if(state.path)sim.ordered[group]=1;}}
+  if(modes.flags&0x400u){auto& order=sim.drive.orders[group];const auto result=order.result;const bool ended=result==DrivePathResult::Reached||result==DrivePathResult::Failed||(result==DrivePathResult::None&&!order.searchSerial&&!order.waiting&&order.next>=order.route.size());if(!state.path||ended){clearWaypoint(group);const bool reached=state.path&&result==DrivePathResult::Reached;modes.flags=(modes.flags&~0x1c00u)|(reached?0x1000u:0x800u);state.path=false;if(!reached){sim.drive.searches.erase(group);order.searchSerial=0;order.route.clear();order.next=0;order.waiting=order.commanded=false;order.speed=0;order.result=DrivePathResult::Failed;sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};}}}
+  if((modes.flags&0x400u)&&state.path){const auto& order=sim.drive.orders[group];if(order.result==DrivePathResult::Pending)modes.flags|=0x100u;if(order.result==DrivePathResult::Moving&&order.next<order.route.size()){const auto point=order.route[order.next];if(sim.navigationReservations.follow(state.actor,order.routeVersion,order.next,int(std::trunc(point[0])),int(std::trunc(point[1]))))modes.flags=(modes.flags&~0x1e0u)|0x40u;}}
   // Callbacks must not retain references into a vector that later grows.
   controller.reset={};controller.alive={};controller.assign={};sim.syncTankCommandFlags(group);
  }
 };
+
+void sourceWaypointReservationTests(){
+ nativeTankReservationOwnerTests();int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;auto& d=sim.drive;auto& reservations=sim.navigationReservations;std::vector<int> local;
+ for(const auto& assembly:sim.activation.assemblies)if(assembly.owner==0&&d.stats(assembly.group).active)local.push_back(assembly.group);
+ check(local.size()>=2,"Reservation fixture uses two actual original friendly mobile tanks");const int a=local[0],b=local[1];
+ std::fill(p.obstacleAlive.begin(),p.obstacleAlive.end(),false);for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={1,1,1,1};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);
+ auto place=[&](int group,double x,double z){const int root=c.stacks[group].front();p.translate(group,ContactVector{x,-p.world.parts[root].bounds[2]/65536.0,z}-p.position(root));for(int id:c.stacks[group])c.pieces[id].pitch=c.pieces[id].roll=c.pieces[id].spinYaw=c.pieces[id].localYaw=c.pieces[id].turn=c.pieces[id].yaw=0;p.states[group]={};p.states[group].grounded=true;};
+ for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty())place(int(group),70+(group%10)*3,80+(group/10)*3);place(a,20,20);place(b,30,20);sim.refresh();
+ SourceNativeCombat native(sim);sim.tankControllerStep=[&](int group){if(group==a||group==b)native.step(group);};for(int pass=0;pass<3;pass++){native.step(a);native.step(b);}
+ const auto actorA=sim.actorOwners.wrapper(a),actorB=sim.actorOwners.wrapper(b);const int privateA=sim.actors.nativeTankIndex(actorA);
+ auto drain=[&](){for(int pass=0;pass<512&&!d.searches.empty();pass++)d.advancePlanning(4096,0);check(d.searches.empty(),"Deferred source route reaches a terminal planner state");};
+ check(sim.actorDestination(a,20,30),"First native actor accepts a point destination");native.step(a);
+ check(!reservations.remembered(actorA)&&(sim.tanks[a].modes.flags&0x100u),"Native pending path has no waypoint reservation and retains its waiting flag");
+ //Both packets are admitted before either ready path activates its waypoint.
+ check(sim.actorDestination(b,20,30),"Second native actor admits the same destination before either waypoint activates");native.step(b);drain();native.step(a);native.step(b);
+ check(reservations.remembered(actorA)&&reservations.remembered(actorB)&&reservations.grid.reservation(20,30)==privateA&&(sim.tanks[a].modes.flags&0x40u)&&!(sim.tanks[a].modes.flags&0x120u),"Global wrapper visits claim ready waypoints once, with native40/20/waiting flag handoff");
+ native.cancelMovement(b,native.get(b));check(reservations.grid.reservation(20,30)==-1&&reservations.remembered(actorA),"Actual native movement cancellation clears its attempted rectangle even when another tank claimed it");native.step(a);check(reservations.grid.reservation(20,30)==-1,"Repeated native visits retain the current waypoint without reasserting its cleared cells");
+ const auto revision=d.orders[a].routeVersion;check(d.plan(a,20,30)&&d.orders[a].routeVersion!=revision,"Synchronous replanning installs a distinct route revision even for the same destination");native.step(a);check(reservations.grid.reservation(20,30)==privateA,"Replacement route activation reclaims a same-coordinate waypoint");
+ const auto claims=reservations.grid.reservations;reservations.replaceMasks(sim.navigationGround());check(reservations.grid.reservations==claims&&reservations.grid.mask(0,0)==sim.navigationGround().mask(0,0),"Live source ground replacement preserves active native waypoint reservations");
+ check(sim.actorDestination(a,25,35),"Actual replacement command is admitted");native.step(a);check(!reservations.remembered(actorA)&&!(sim.tanks[a].modes.flags&0x40u),"Replacement path initialization clears its previous remembered waypoint before planning");
+ sim.paused=true;const auto frozen=reservations.grid.reservations;const auto flags=sim.tanks[a].modes.flags;sim.step();native.step(a);check(reservations.grid.reservations==frozen&&sim.tanks[a].modes.flags==flags,"Pause freezes native waypoint records and movement flags");sim.paused=false;drain();native.step(a);check(reservations.remembered(actorA)!=nullptr,"Replacement deferred path binds its first ready waypoint");
+ for(int tick=0;tick<1200&&(sim.tanks[a].modes.flags&0x400u);tick++){d.advancePlanning(4096,0);sim.step();}
+ check(!(sim.tanks[a].modes.flags&0x400u)&&(sim.tanks[a].modes.flags&0x1000u)&&!reservations.remembered(actorA)&&!(sim.tanks[a].modes.flags&0x1c0u),"Actual physical route completion releases waypoint cells and native movement/waiting flags");
+ check(sim.actorDestination(a,20,40),"Radar-loss fixture admits another native path");native.step(a);drain();native.step(a);check(reservations.remembered(actorA)!=nullptr,"Radar-loss fixture has a live waypoint before its casualty");const int radar=tankComposition(c,d.data,a).radar;c.remove(radar);sim.refresh();native.step(a);check(sim.actors.valid(actorA)&&!reservations.remembered(actorA)&&!(sim.tanks[a].modes.flags&0x1c0u),"Loss of movement eligibility clears reservations even while the surviving wrapper remains alive");
+ check(sim.actorDestination(b,35,35),"Wrapper-retirement fixture admits a real native route");native.step(b);drain();native.step(b);check(reservations.remembered(actorB)!=nullptr,"Wrapper-retirement fixture has a live waypoint");int engine=-1;for(int id:c.stacks[b])if(c.pieces[id].kind==1){engine=id;break;}check(engine>=0,"Actual second tank has its original engine");c.remove(engine);sim.refresh();check(!sim.actors.valid(actorB)&&!reservations.remembered(actorB)&&std::all_of(reservations.grid.reservations.begin(),reservations.grid.reservations.end(),[](int8_t n){return n==-1;}),"Native wrapper retirement immediately clears its private remembered cells through ledger lifecycle");
+ std::cout<<checks<<" live source native waypoint activation, replacement and completion checks passed\n";
+}
 
 void sourceNativeCombatTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;auto& drive=sim.drive;auto& combat=*sim.combat;

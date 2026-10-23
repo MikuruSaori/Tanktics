@@ -178,6 +178,7 @@
 !/native-prototype/world-model-animation.h
 !/native-prototype/world-native-combat.h
 !/native-prototype/world-native-navigation.h
+!/native-prototype/world-native-reservations.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-pause-art.h
 !/native-prototype/world-pause.h
