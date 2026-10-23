@@ -200,6 +200,13 @@ void carrierContactTests(ContactPhysics& p,Crane& crane){
  crane.physics=nullptr;p.world=original;crane.training.reset();crane.reset();p.reset();p.integrateGroup=policy;std::cout<<checks<<" shared carrier root-contact phase checks passed\n";
 }
 
+void nativeLeafForceTests(ContactPhysics& physics){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int speed:{0,1638,3277,6553,9830,65536}){const ContactVector velocity{speed/65536.0,0,0};const auto walking=physics.forces(velocity,false,false,-1,true,1,0,0x8101u);check(walking.x==contactMul(speed,65536-0x666)/65536.0,"Native100 uses the unscaled resistance coefficient even at walking speeds");const auto sleeping=physics.forces(velocity,false,false,-1,true,1,0,0x40008101u);check((walking.length()<6553/65536.0?sleeping.length()==0:sleeping.x==walking.x),"Only40000000 enables the native low-speed stop");check(physics.forces(velocity,false,false,-1,true,1,0,0x100u).x==velocity.x,"Clearing8000 disables drag without changing velocity");}
+ check(physics.forces({},false,true,-1,false,1,0,0x208100u).length()==0,"Native200000 suppresses gravity");check(physics.forces({},false,true,-1,false,1,0,0x8100u).y<-.1,"Unmasked free leaf receives native gravity before drag");
+ for(int material:{0,1,2}){const auto v=physics.forces({.25,0,0},true,false,material,false,1,0,0x8100u);check(v.x==contactMul(16384,65536-physics.world.surfaces.at(material*2))/65536.0,"Grounded100 uses ground material resistance even while immersed");}
+ std::cout<<checks<<" recovered native leaf force flag checks passed\n";
+}
 void contactAngleTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto table=loadCarrierInput();const std::array<int,6> bounds{{-55135,55135,-61269,61269,-61184,61184}};
  for(int angle=0;angle<4096;angle+=256){const auto reference=contactBounds({5,8,11},bounds,angle);for(int turns:{-8192,-4096,0,4096,8192}){const auto actual=contactBounds({5,8,11},bounds,angle+turns);check((actual.center-reference.center).length()==0&&(actual.axisX-reference.axisX).length()==0&&(actual.axisZ-reference.axisZ).length()==0,"Composed native full-turn encodings have identical collision geometry");}}
@@ -207,7 +214,7 @@ void contactAngleTests(){
  std::cout<<checks<<" native contact angle periodicity and exact cardinal-axis checks passed\n";
 }
 void carrierSweepTests(ContactPhysics& p,Crane& crane){
- contactAngleTests();
+ nativeLeafForceTests(p);contactAngleTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=p.c;const auto original=p.world;
  auto reset=[&](int id=1){crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();p.world=original;p.world.obstacles.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);for(int part=0;part<7;part++)if(part!=id)c.remove(part);auto& part=c.pieces[id];part.x=20;part.z=20;part.offsetX=part.offsetZ=.5;part.y=3;crane.physics=&p;crane.tutorial=false;crane.target.valid=true;};
  const std::array<int,6> bounds{-32768,32768,-32768,32768,-32768,32768};const auto body=contactBounds({20.5,5,20.5},bounds,0);
