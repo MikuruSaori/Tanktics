@@ -11,14 +11,17 @@ struct SourceNativeCombat {
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
  std::function<void(int,bool)> previousMove;bool localOnly=false;
  explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),localOnly(local){
-  if(sim.tankControllerStep||sim.combat->pendingOrder||sim.playerMovePacket||sim.actorMovePacket)throw std::runtime_error("Native combat phase already bound");
+  if(sim.tankControllerStep||sim.combat->pendingOrder||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket)throw std::runtime_error("Native combat phase already bound");
   sim.playerMovePacket=[this](int group,double x,double z,double radius){return requestMovePacket(group,x,z,radius);};
   sim.actorMovePacket=[this](int group,double x,double z,double radius){return requestActorMovePacket(group,x,z,radius);};
+  //4bb8c0/418e50/49211a queues named actor attacks before functional,
+  //weapon and damage admission. The wrapper visit owns those later checks.
+  sim.actorAttackPacket=[this](int group,int body){return request(group,body,false);};
   sim.combat->pendingOrder=[this](int group,int body,bool,bool forced){return request(group,body,forced);};
   sim.drive.orderAccepted=[this](int group,bool actor){if(previousMove)previousMove(group,actor);if(!valid(group))return;auto& state=get(group);auto& goal=state.pendingMove;const auto& order=sim.drive.orders[group];goal={true,order.x,order.z,order.arrivalRadius,order.region};const auto job=sim.drive.searches.find(group);if(job!=sim.drive.searches.end()){goal.x=job->second.search->x;goal.z=job->second.search->z;goal.radius=job->second.radius;goal.region=job->second.search->region;}};
   sim.tankControllerStep=[this](int group){step(group);};
  }
- ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.actorMovePacket={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;}
+ ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;auto& state=get(group);state.pending=targets.capture(body);state.attack.pending=targets.packet(state.pending,forced,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body);return true;}

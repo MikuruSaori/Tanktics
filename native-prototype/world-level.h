@@ -274,6 +274,7 @@ struct LevelSimulation : CarrierControls {
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
+ std::function<bool(int,int)> actorAttackPacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
  ReceiverModelCatalog receiverModels;int receiverMeshBase=0;std::vector<ReceiverRuntime> receivers;
  const TransmitterCatalog* transmitterModels=nullptr;int transmitterMeshBase=0;std::vector<TransmitterRuntime> transmitters;
@@ -761,7 +762,7 @@ struct LevelSimulation : CarrierControls {
  void flushSceneryRemovals(){for(size_t index=0;index<level.gridScenery.size();index++)if(level.gridScenery[index].flush())for(size_t obstacle=0;obstacle<physics.world.sourceObstacles.size();obstacle++){const auto& source=physics.world.sourceObstacles[obstacle];if(source[0]==0&&source[1]==level.gridScenery[index].original)physics.obstacleAlive[obstacle]=false;}}
  bool actorReady(int group)const{const auto s=tankComposition(level.components,drive.data,group,carrier.held);if(!s.ready||s.radar<0)return false;const int owner=level.components.pieces[s.radar].variant;const auto* a=activation.assembly(group);return owner>=0&&owner<int(level.activationSetup.players.size())&&a&&a->registered&&!(a->commandFlags&2)&&group<int(tanks.size())&&!tanks[group].deployment.active();}
  bool actorDestination(int group,double x,double z,double radius=0){refresh();if(actorMovePacket){if(!actorMovePacket(group,x,z,radius))return false;ordered.at(group)=1;return true;}if(!actorReady(group))return false;auto& order=drive.orders.at(group);const auto pending=drive.searches.find(group);const bool samePending=order.actor&&pending!=drive.searches.end()&&pending->second.search->x==x&&pending->second.search->z==z&&pending->second.radius==radius;const bool sameRoute=order.actor&&!order.searchSerial&&order.next<order.route.size()&&order.x==x&&order.z==z&&order.arrivalRadius==radius;if(!samePending&&!sameRoute&&!drive.destinationFor(group,x,z,radius))return false;ordered.at(group)=1;combat->cancel(group);return true;}
- bool actorAttack(int group,int target){refresh();return combat->command(group,target,true);}
+ bool actorAttack(int group,int target){refresh();return actorAttackPacket?actorAttackPacket(group,target):combat->command(group,target,true);}
  bool destination(double x,double z,double radius=0){refresh();cargoGoals.resize(level.components.stacks.size(),-1);const int group=drive.selected,previous=group>=0?cargoGoals[group]:-1;if(group>=0)cargoGoals[group]=-1;if(!drive.destination(x,z,radius)){if(group>=0)cargoGoals[group]=previous;return false;}ordered.at(drive.selected)=1;combat->cancel(drive.selected);return true;}
  // 43cec0/43cfe0 retain template fire-immunity20000 and clear damage protection40000.
  // These projectile leaves do not replace worker/navigation constructor contacts.
@@ -1998,6 +1999,7 @@ void nativeSourceActorMetadataTests(){
  NativeNavigationActor actor;actor.nativeClass=2;actor.flags=4;actor.spatialFlags=1;NativeNavigationGrid grid(127,127);grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0x44000000u&&grid.mask(20,30)==0x44000000u&&grid.mask(18,29)==0&&grid.mask(21,30)==0,"Native half-unit tank wrapper stamps its own inclusive footprint without borrowing component collision envelopes");check(NativeNavigationGrid::actorRectangle(-49152,32768,NativeNavigationGrid::tankWrapperBounds)==std::array<int,4>{{-1,0,0,1}},"Signed world footprint conversion truncates toward zero at negative coordinates");actor.parented=true;grid.clearActors();grid.stampActorFixed(actor,20*65536,30*65536,NativeNavigationGrid::tankWrapperBounds);check(grid.mask(19,29)==0&&grid.mask(20,30)==0,"Parented children cannot duplicate wrapper occupancy");std::cout<<checks<<" original source actor class, spatial mode and footprint checks passed\n";
 }
 void levelLoadingTests(const LoadedLevel& l){
+ sourceScriptAttackPacketTests();
  sourceScriptMovePacketTests();
  sourcePlayerDestinationTests();
  sourceWaypointReservationTests();

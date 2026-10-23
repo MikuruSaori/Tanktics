@@ -102,6 +102,32 @@ struct SourceMissionSystems : MissionPresentation {
  void step(){if(simulation.paused)return;actors.capture();for(int ref=0;ref<int(protectedRefs.size());ref++)if(protectedRefs[ref]&&actors.gone(ref)){protectedRefs[ref]=0;fieldOwners.queueRelease(ref);}vm.step(pendingInput);pendingInput=0;highlights.step();fieldOwners.flush();fields.sync();fields.step();}
 };
 
+void sourceScriptAttackPacketTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ LoadedLevel level("L:0");auto simulation=std::make_unique<LevelSimulation>(level,true);auto& sim=*simulation;auto& c=level.components;
+ {auto mission=std::make_unique<SourceMissionSystems>(sim,SourceMissionProfile::StoneAge1);auto& systems=*mission;auto& native=*systems.nativeCombat;auto& combat=*sim.combat;sim.missionStep={};
+  check(bool(sim.actorAttackPacket),"Normal mission owns the native named-attack packet sink");
+  std::vector<int> args;for(const auto& record:systems.actors.data.program.records)for(const auto* branch:{&record.yes,&record.no})for(const auto& action:*branch)if(action.opcode==31&&args.empty())args=action.args;
+  check(args.size()==2,"Actual Stone Age1 graph supplies an original named attack31 action");const int group=systems.actors.tankGroup(args[0]);check(group>=0&&sim.actorReady(group),"Original named attacker starts with a functional live wrapper");
+  sim.carrier.tutorial=true;sim.controls.control=false;check(!sim.drive.controls(),"Named attack fixture retains captured local player controls");
+  //Normal mission attack branches run after the constructor's stop/idle phases.
+  for(int pass=0;pass<3;pass++)native.step(group);
+  const auto selection=sim.drive.selectionSet;const int selected=sim.drive.selected;int responses=0;sim.drive.response=[&](int,int){++responses;};auto& state=native.get(group);state.attack.pending.bytes.fill(0x6d);const auto previous=state.attack.pending;
+  systems.vm.action({31,false,args},0);const auto pending=state.pending;const auto packet=state.attack.pending;
+  check(sim.actors.valid(pending.actor)&&packet.actor()==pending.actor.slot&&packet.mode()==1&&!packet.forced(),"Original VM attack31 queues an unforced generation-safe native actor descriptor");
+  bool retained=true;for(size_t i=0;i<packet.bytes.size();i++)if(i!=0&&i!=1&&i!=2&&i!=13)retained&=packet.bytes[i]==previous.bytes[i];check(retained,"Named attack preserves pending descriptor bytes untouched by original49211a");
+  check((sim.tanks[group].modes.flags&0x10000u)&&sim.drive.searches.empty(),"Scripted attack initializes native mode before any route planning");
+  bool assigned=false;for(int member:c.stacks[group])if(member<int(combat.attacks.size()))assigned|=combat.attacks[member].target>=0;check(!assigned,"Queueing mission attack does not assign component weapons before the wrapper visit");
+  native.step(group);std::cout<<"Script attack diagnostic named "<<args[0]<<" -> "<<args[1]<<" group "<<group<<" pending "<<pending.actor.slot<<" active "<<state.active.actor.slot<<" flags "<<std::hex<<sim.tanks[group].modes.flags<<std::dec<<"\n";check(state.active.actor.slot==pending.actor.slot&&state.active.actor.generation==pending.actor.generation&&(sim.tanks[group].modes.flags&0x20000u),"Normal wrapper phase snapshots and executes the original queued mission attack");
+  auto& receiver=sim.receivers.front();receiver.state.closed=true;const int protectedTarget=SourceCombat::SceneTargetBase+receiver.source;check(!combat.targetable(protectedTarget)&&!combat.command(group,protectedTarget,true),"Existing public combat admission still rejects a closed receiver damage target");const auto orderSerial=sim.drive.orders[group].searchSerial;
+  check(sim.actorAttack(group,protectedTarget)&&state.pending.source==receiver.source&&(sim.tanks[group].modes.flags&0x10000u),"Named actor packet can address a live protected receiver before damage eligibility");check(sim.drive.orders[group].searchSerial==orderSerial,"Receiving a new mission attack leaves the old path until native mode processing");
+  sim.paused=true;const auto saved=state.attack.pending;check(!sim.actorAttack(group,combat.targetMember(group))&&state.attack.pending.bytes==saved.bytes,"Pause refuses mission attack without overwriting its pending descriptor");sim.paused=false;
+  std::vector<int> guns;for(int member:c.stacks[group])if(c.pieces[member].kind==2)guns.push_back(member);check(!guns.empty(),"Actual scripted attacker supplies original weapon components for capability-loss coverage");for(int gun:guns)c.remove(gun);sim.refresh();check(sim.actorReady(group)&&!combat.canAssign(group,protectedTarget,true)&&sim.actorAttack(group,protectedTarget),"Live weaponless wrapper still receives a named attack packet independently of component assignment");
+  const int radar=tankComposition(c,sim.drive.data,group).radar;check(radar>=0,"Capability-loss fixture retains its original ownership radar");c.remove(radar);sim.refresh();check(!sim.actorReady(group)&&sim.actorAttack(group,protectedTarget),"Nonfunctional live wrapper accepts its named mission attack for later readiness");native.step(group);check((sim.tanks[group].modes.flags&0x10000u)&&state.pending.source==receiver.source,"Readiness gate retains the unexecuted mission attack instead of dropping it");
+  check(!responses&&sim.drive.selected==selected&&sim.drive.selectionSet==selection,"Scripted attacks neither change player selection nor emit command acknowledgements");
+ }check(!sim.actorAttackPacket,"Mission teardown removes its owned native attack packet sink");
+ std::cout<<checks<<" original mission attack packet, readiness and protected-target checks passed\n";
+}
 void sourceScriptMovePacketTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(const char* selector:{"L:0","L:25"}){
