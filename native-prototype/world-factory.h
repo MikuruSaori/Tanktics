@@ -21,7 +21,11 @@ struct FactoryZoneHighlight {
  //16:0 row24 is RGB identity for the raw-texture source raster; bank6 damage uses a different origin.
  int row(int child)const{return remaining[child]?1+std::clamp(24+shade[child],0,31):0;}
 };
-struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;};
+// Private26 controls color/conversion; private28 is remaining factory work.
+// They have different constructor values and must never share a predicate.
+struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;int colorProgress=0;
+ static FactorySheep fromSource(int piece,int state){if(state!=0&&state!=2&&state!=4)throw std::runtime_error("Unsupported original sheep constructor state");FactorySheep s;s.piece=piece;s.colorProgress=state==4?0x7fff:state==2?54:0;s.mode=state==2?0x10:2;return s;}
+};
 int factoryRadius(const std::array<int,6>& bounds){int sum=0;for(int axis=0;axis<6;axis+=2){const float span=float(bounds[axis+1]-bounds[axis]);sum+=int(span*span/65536.0f);}return (int(std::sqrt(double(sum)))*256)/2;}
 struct FactoryOutput {int type=0,kind=0,variant=0,era=0,model=0;ContactPart contact;int minY=0,maxY=0,mesh=0;std::vector<PartPose> frames;};
 std::vector<FactoryOutput> decodeFactoryOutputs(const std::vector<uint8_t>& b){
