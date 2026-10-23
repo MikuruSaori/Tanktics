@@ -896,6 +896,7 @@ void sourceMissionActorTests(){
  sourceAttackTargetTests();
  sourceNativeCombatTests();
  sourceNativeWeaponResetTests();
+ sourceNativeFiringTargetTests();
  sourceTankDeploymentTests();
  sourceGridSceneryTests();
  sourceMissionCameraTests();
