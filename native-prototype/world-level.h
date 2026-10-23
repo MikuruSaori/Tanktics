@@ -895,6 +895,7 @@ void sourceVictoryObservationTests(){LoadedLevel level("L:0");LevelSimulation si
 void sourceMissionActorTests(){
  sourceAttackTargetTests();
  sourceNativeCombatTests();
+ sourceNativeWeaponResetTests();
  sourceTankDeploymentTests();
  sourceGridSceneryTests();
  sourceMissionCameraTests();
