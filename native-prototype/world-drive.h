@@ -47,6 +47,8 @@ struct TankDrive {
  const PlanningScene* planning=nullptr;uint64_t nextRouteVersion=0;
  // Collection adapters identify one live approach target per tank; physical contacts remain solid.
  std::function<int(int)> contactObstacle,contactBody;
+ //Native global path queries use4a27f0(...,0)/class-D; local collision stays separate.
+ std::function<bool(int,const ContactObstacle&)> plannerBlocksObstacle;
  // One user gesture owns one acknowledgement even when member routes finish on different ticks.
  struct OrderAcknowledgement {bool emitted=false,collecting=false;};
  std::shared_ptr<OrderAcknowledgement> selectionAcknowledgement;
@@ -158,7 +160,7 @@ struct TankDrive {
   out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;out.terrain.liquidRegions=physics.world.liquidRegions;out.terrain.liquidRegionCount=physics.world.liquidRegionCount;
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
-  for(const auto* obstacle:physics.collisionObstacles(group))if(out.contactObstacle<0||obstacle!=&physics.world.obstacles[out.contactObstacle])add({physics.box(*obstacle),false,{},0});
+  for(const auto* obstacle:physics.collisionObstacles(group))if((out.contactObstacle<0||obstacle!=&physics.world.obstacles[out.contactObstacle])&&(!plannerBlocksObstacle||plannerBlocksObstacle(group,*obstacle)))add({physics.box(*obstacle),false,{},0});
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int id:c.stacks[other])if(physics.collidable(id)&&id!=crane.held&&id!=contactBodyGoal(group))add({physics.box(id),false,{},0,true});
   for(size_t i=0;i<physics.world.obstacles.size();i++){const auto& o=physics.world.obstacles[i];if(o.kind==4&&physics.obstacleAlive[i])add({physics.box(o),true,{o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},(o.position[1]+o.bounds[3])/65536.0});}
   const int stride=out.n+1;out.landUnsafe.assign(stride*stride,0);
