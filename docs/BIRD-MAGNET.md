@@ -56,6 +56,14 @@ The original carrier terrain clearance is7.69775390625 units. This visual slice 
 
 Validation results and pending comparison are maintained in [PROGRESS.md](PROGRESS.md).
 
+## Original electromagnet feedback (2026-10-23)
+
+Native407070 selects bank4/sample54 at its original11025Hz whenever the class3 magnet's private byte1 is1. This includes armed searching and latched carrying. Spatial volume is halved, with15 subtracted if that half is at least16; native persistent pitch/volume/pan approach limits remain200/5/5 per update. The shared mixer retains eight sources, choosing nearest distance and preserving continuing stream identity. Pause silences those streams; resuming restarts current sources without changing simulation state. Toggle sample18 remains a separate one-shot at the button press.
+
+Native477d50/477eb0 draws electrical ribbons while attracting a body, using four recursive subdivisions, shared-LCG jitter and occasional branches.46b2d0/46ae70 uses width0x1999, gray108/blue27 and draw6008 with17:2 blending. The port generates this procedural geometry during the shared crane update, caches it for render frames and retires it after latching. It does not allocate gameplay actors or colliders; rendering consumes no random values. The existing per-mesh sprite depth compositor is a portable approximation of native per-triangle sorting.
+
+The combined executable's `--world-tank-audio-test` invokes actual SDL persistent-source playback, including the magnet, eight-source contention, pause, mute and switch-off. `--world-self-test` checks shared pickup/render lifetime and procedural geometry. See PROGRESS.md for validation and install status.
+
 ## Wingbeat audio (2026-10-16)
 
 Original477430 dispatches Stoneage4774c0: play bank0 sample7 once when the animation crosses from frame<=7 to frame>7. There is no continuous flight loop. The earlier candidate4:92 belongs to477340 creating a scaled cloned-bird effect, not ordinary wingbeats. The adapter observes actual bird animation transitions, uses the existing positional sound callback, and resets history when hidden or reset. Full original listener, flight controls and effect triggers remain unfinished.

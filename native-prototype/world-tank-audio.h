@@ -10,13 +10,13 @@ inline int tankEngineRate(int force,int previous){
 struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sample=-1,tail=0,pitch=1500,rate=0,volume=0,pan=64,distance=0;ContactVector position;};
 struct TankResponse {int unit,event,rank=0;};
 struct TankAudio {
- TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
+ TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;TankEngineSound magnet;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
  std::function<int(int,int)> rank;
  //4065a0 initializes pitch step from response67 sample rate /24.
  static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
  TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a),engines(d.c.stacks.size()){}
- void reset(){engines.assign(drive.c.stacks.size(),{});channels.fill(-1);responses.clear();audio.reset();}
+ void reset(){engines.assign(drive.c.stacks.size(),{});magnet={};channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  bool request(int group,int event,int level=-1){
   if(group<0||group>=int(drive.c.stacks.size())||(event!=0&&event!=1&&event!=3&&event!=8&&event!=10))return false;
@@ -25,7 +25,16 @@ struct TankAudio {
   if(std::any_of(responses.begin(),responses.end(),[&](const auto& r){return r.unit==group&&r.event==event;}))return false;
   auto at=std::find_if(responses.begin(),responses.end(),[&](const auto& r){return event<r.event;});responses.insert(at,{group,event,event==10?0:std::clamp(level>=0?level:rank?rank(group,event):0,0,5)});if(responses.size()>5)responses.pop_back();return true;
  }
+ //407070 class3/subtype1: active electromagnet, independent of whether a
+ // load has latched. Shares the original eight persistent sources with tanks.
+ void stepMagnet(double listenerX,double listenerZ){
+  const auto& crane=drive.crane;if(!crane.magnetControl||!crane.magnetArmed){stop(-2);magnet={};return;}
+  const auto spatial=worldSoundSpatial({4,54,crane.x,crane.y,crane.z},listenerX,listenerZ);int volume=spatial.volume>>1;if(volume>=16)volume-=15;
+  const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
+  magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
+ }
  void step(double listenerX,double listenerZ){
+  stepMagnet(listenerX,listenerZ);
   engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}responses.clear();audio.stopResponse();return;}
   for(int group=0;group<int(engines.size());group++){
    auto& e=engines[group];const auto stats=drive.stats(group);int radar=-1;
@@ -51,10 +60,13 @@ struct TankAudio {
    if(!e.audible){e.rate=e.volume=0;stop(group);}
   }
  }
- void pump(){
+ void pump(bool paused=false){
+  if(paused){for(size_t key=0;key<channels.size();key++)audio.stopLoop(int(key));channels.fill(-1);return;}
   if(!audio.ready()){responses.clear();return;}
-  for(size_t key=0;key<channels.size();key++)if(channels[key]>=0&&(channels[key]>=int(engines.size())||!engines[channels[key]].audible)){audio.stopLoop(int(key));channels[key]=-1;}
-  for(int group=0;group<int(engines.size());group++){const auto& e=engines[group];if(!e.audible)continue;auto key=std::find(channels.begin(),channels.end(),group);if(key==channels.end())key=std::find(channels.begin(),channels.end(),-1);if(key==channels.end())continue;*key=group;audio.setLoop(int(key-channels.begin()),e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);}
+  std::vector<int> requests;for(int group=0;group<int(engines.size());group++)if(engines[group].audible)requests.push_back(group);if(magnet.audible)requests.push_back(-2);
+  auto source=[&](int id)->const TankEngineSound&{return id==-2?magnet:engines[id];};std::stable_sort(requests.begin(),requests.end(),[&](int a,int b){return source(a).distance<source(b).distance;});if(requests.size()>channels.size())requests.resize(channels.size());
+  for(size_t key=0;key<channels.size();key++)if(channels[key]!=-1&&std::find(requests.begin(),requests.end(),channels[key])==requests.end()){audio.stopLoop(int(key));channels[key]=-1;}
+  for(int id:requests){const auto& e=source(id);auto key=std::find(channels.begin(),channels.end(),id);if(key==channels.end())key=std::find(channels.begin(),channels.end(),-1);if(key==channels.end())continue;*key=id;audio.setLoop(int(key-channels.begin()),e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);}
   audio.pumpLoops();
   if(!audio.volume()){responses.clear();audio.stopResponse();return;}
   if(!audio.responsePlaying()&&!responses.empty()){const auto request=responses.front();responses.erase(responses.begin());const auto* base=audio.clip(4,67);audio.playResponse(4,67+request.event,responseGain(request.rank),responseRate(base?base->rate:11025,request.rank));}

@@ -4,9 +4,10 @@ PartMeshes loadBirdMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"worl
 struct BirdMagnet {
  Crane& crane;PartMeshes meshes;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
  std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
+ int streakSlot=-1;uint64_t streakRevision=UINT64_MAX;PartMeshImage streakImage;MagnetStreaks::Point streakOrigin{};
  BirdMagnet(Crane& c,PartMeshes source):crane(c),meshes(std::move(source)){}
- void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}enabled=true;reset();}
- void reset(){known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};}
+ void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}streakSlot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});enabled=true;reset();}
+ void reset(){known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};streakRevision=UINT64_MAX;}
  static PartVector magnetScale(int frame){constexpr int coefficients[7][3]={{65536,65536,65536},{72089,65536,52428},{65536,65536,65536},{58982,65536,78643},{65536,65536,65536},{63897,67174,63897},{62259,68812,62259}};return {coefficients[frame%7][0]/65536.0,coefficients[frame%7][1]/65536.0,coefficients[frame%7][2]/65536.0};}
  static int rate(double speed){return speed<0x6666/65536.0?1:speed<=0xb332/65536.0?2:3;}
  static int approach(int current,int target){return (current+int(std::floor(partAngularSigned(target-current)/4.0)))&4095;}
@@ -23,10 +24,10 @@ struct BirdMagnet {
  }
  double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
  void shadow(const std::vector<uint32_t>& palette,double x,double z,int cameraX,int cameraY,void* pixels,int pitch)const{if(enabled&&(crane.visible||crane.held>=0)&&crane.physics)carrierShadowFrame(crane.physics->world,meshes.parts.at(2),palette,x,z,yaw,cameraX,cameraY,pixels,pitch);}
- void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
+ void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;if(streakRevision!=crane.magnetStreaks.revision){streakRevision=crane.magnetStreaks.revision;if(!crane.magnetStreaks.strips.empty()){const auto geometry=crane.magnetStreaks.mesh(streakOrigin);streakImage=rasterPartMeshGeometry(meshes,geometry,0,0,0,{1,1,1},false,1024);streakImage.sprite.paletteBlend=&magnetStreakBlend();scene.sprites.at(streakSlot)=streakImage.sprite;}}const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
-  for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}return out;
+  for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}if(!crane.magnetStreaks.strips.empty()&&streakRevision==crane.magnetStreaks.revision){const double x=streakOrigin[0]/65536.0,y=streakOrigin[1]/65536.0,z=streakOrigin[2]/65536.0;out.push_back({(x+z)*156+y*128,{int(std::floor((x-z)*24+(crane.c.dimension-1)*24+48))+streakImage.x,int(std::floor((x+z)*12+234-y*(6*7.9289566e-05*65536)))+streakImage.y,streakSlot}});}return out;
  }
 };
 void birdTests(BirdMagnet& bird){

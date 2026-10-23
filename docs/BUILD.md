@@ -1,5 +1,9 @@
 # Reproduce the native Windows build
 
+## Shared persistent audio regression
+
+The combined executable accepts `--world-tank-audio-test` for actual SDL engine/electromagnet playback, persistent-source budgeting, pause and FX-volume checks. This forwards the engine's existing standalone test; `--tank-audio-self-test` alone is a standalone-engine argument and is not a valid combined-frontend test command. Run tests sequentially. Normal gameplay relaunch is user-requested or reserved for a concrete autonomous test; verified build replacement does not require leaving the game open.
+
 ## Smooth motion setting
 
 Smooth motion is enabled by default at the user's request. Press P or Esc in either level and select **Smooth motion: On/Off** to change it while remaining paused. The choice is saved immediately in native-prototype/native-settings.ini as [DISPLAY] SMOOTHMOTION=1 or0, survives later launches and is shared across Training and Stone Age. Existing sound-only settings keep their audio values and default smoothing to On.
