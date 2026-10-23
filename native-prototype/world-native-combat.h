@@ -1,6 +1,8 @@
 #pragma once
+#include "world-source-path.h"
 //4b1760: modes, one acquisition update, assignment, then path stages.
-// The portable route planner supplies geometry; native flags own arbitration.
+//Mission hosts supply native occupancy for the recovered path backend. Isolated
+//controller fixtures can retain the existing portable geometry adapter.
 struct SourceNativeCombat {
  struct Goal {bool valid=false;double x=0,z=0,radius=0;DriveGoalRegion region;};
  struct Command {NativeCommandPacket packet;WorldActorLedger::Handle actor;SourceAttackTarget target;bool player=false;};
@@ -8,11 +10,12 @@ struct SourceNativeCombat {
  struct State {
   WorldActorLedger::Handle actor;TankExplicitAttack attack;
   SourceAttackTarget pending,active,current;AcquisitionTarget identity;
-  Goal pendingMove,move,goal;uint64_t propulsionRoute=0;bool automatic=false,path=false,scriptedMove=false;
+  Goal pendingMove,move,goal;uint64_t propulsionRoute=0,nativeRoute=0;size_t nativeWaypoint=SIZE_MAX;bool automatic=false,path=false,scriptedMove=false,nativeFresh=true;
  };
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
+ std::unique_ptr<SourceNativePathDescriptors> paths;std::function<SourceNavigationSnapshot()> navigationSnapshot;
  std::function<void(int,bool)> previousMove;std::function<bool(int,const ContactObstacle&)> previousPlanner;bool localOnly=false;
- explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),localOnly(local){
+ explicit SourceNativeCombat(LevelSimulation& s,bool local=false,std::function<SourceNavigationSnapshot()> snapshot={}):sim(s),targets(s),navigationSnapshot(std::move(snapshot)),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),localOnly(local){
   if(sim.tankControllerStep||sim.combat->pendingOrder||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket)throw std::runtime_error("Native combat phase already bound");
   sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};
   sim.playerMovePacket=[this](int group,double x,double z,double radius){return requestMovePacket(group,x,z,radius);};
@@ -37,8 +40,9 @@ struct SourceNativeCombat {
    }return true;
   };
   sim.tankControllerStep=[this](int group){step(group);};
+  if(navigationSnapshot){if(sim.pathSchedulerStep||sim.drive.nativeBlocked)throw std::runtime_error("Native path frame hook already bound");paths=std::make_unique<SourceNativePathDescriptors>(sim);sim.pathSchedulerStep=[this](){paths->step(navigationSnapshot(),[this](){return sim.physics.random();});};sim.drive.nativeBlocked=[this](int group){if(!valid(group)||!get(group).path)return false;retryNative(group,get(group),{});return true;};}
  }
- ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;}
+ ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);if(paths){sim.pathSchedulerStep={};sim.drive.nativeBlocked={};}sim.playerMovePacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);const auto target=targets.capture(body);return commands.push({NativeCommandPacket::attack(actor.slot,sim.playerCarrier.owner,target.actor.slot,forced),actor,target,false});}
@@ -68,7 +72,45 @@ struct SourceNativeCombat {
  int body(const SourceAttackTarget& target)const{return target.source>=0?SourceCombat::SceneTargetBase+target.source:target.group>=0?sim.combat->targetMember(target.group):target.body;}
  SourceAttackTarget capture(AcquisitionTarget id)const{return targets.capture(id.kind==AcquisitionTarget::Tank?sim.combat->targetMember(id.identity):id.identity);}
  void clearWaypoint(int group){sim.navigationReservations.release(sim.actorOwners.wrapper(group));sim.tanks[group].modes.flags&=~0x1c0u;}
- void cancelMovement(int group,State& state){clearWaypoint(group);sim.tanks[group].modes.flags|=0x10u;state.propulsionRoute=0;sim.drive.searches.erase(group);sim.drive.orders[group]={};sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};state.path=false;state.goal={};}
+ void cancelMovement(int group,State& state){clearWaypoint(group);if(paths)paths->cancel(state.actor);sim.tanks[group].modes.flags|=0x10u;state.propulsionRoute=state.nativeRoute=0;state.nativeWaypoint=SIZE_MAX;state.nativeFresh=true;sim.drive.searches.erase(group);sim.drive.orders[group]={};sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};state.path=false;state.goal={};}
+ void finishNative(int group,State& state,bool reached){
+  clearWaypoint(group);paths->cancel(state.actor);auto& flags=sim.tanks[group].modes.flags;flags=(flags&~0x1c00u)|0x10u|(reached?0x1000u:0x800u);state.path=false;state.propulsionRoute=state.nativeRoute=0;state.nativeWaypoint=SIZE_MAX;
+  auto& order=sim.drive.orders[group];order={};order.actor=true;order.result=reached?DrivePathResult::Reached:DrivePathResult::Failed;order.x=state.goal.x;order.z=state.goal.z;order.region=state.goal.region;sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};
+ }
+ void retryNative(int group,State& state,NativeLocalWaypoint::Result witnesses){
+  auto* row=paths->forActor(state.actor);if(!row)return;
+  if(!witnesses.count&&state.nativeWaypoint!=SIZE_MAX&&state.nativeWaypoint+1<row->path.nodes.size())paths->local(state.actor,row->path.nodes[state.nativeWaypoint],row->path.nodes[state.nativeWaypoint+1],witnesses);
+  row->path.avoidance.append(witnesses);paths->cancel(state.actor);clearWaypoint(group);auto& flags=sim.tanks[group].modes.flags;flags=(flags&~0x1c00u)|0x210u;state.path=false;state.propulsionRoute=0;state.nativeWaypoint=SIZE_MAX;state.nativeFresh=false;
+  state.goal.x=row->path.x/65536.0;state.goal.z=row->path.z/65536.0;sim.drive.orders[group]={};sim.drive.orders[group].actor=true;sim.drive.orders[group].result=DrivePathResult::Pending;sim.physics.driven[group]=0;sim.physics.driveVelocity[group]={};
+ }
+ void advanceNativePath(int group,State& state){
+  auto& flags=sim.tanks[group].modes.flags;auto& order=sim.drive.orders[group];
+  if(flags&0x200u){
+   clearWaypoint(group);paths->cancel(state.actor);flags=(flags&~0x1a00u)|0x410u;state.propulsionRoute=0;state.nativeWaypoint=SIZE_MAX;const auto goal=state.goal;
+   const int32_t x=int32_t(NativePathDescriptor::coordinate(int32_t(std::trunc(goal.x*65536))))*65536,z=int32_t(NativePathDescriptor::coordinate(int32_t(std::trunc(goal.z*65536))))*65536;
+   state.path=goal.valid&&goal.region.valid()&&paths->request(group,x,z,goal.region.enabled?goal.region.minimumSquared:0,goal.region.enabled?goal.region.maximumSquared:0,state.nativeFresh);state.nativeFresh=true;
+   order={};order.actor=true;order.result=DrivePathResult::Pending;if(state.path){state.nativeRoute=++sim.drive.nextRouteVersion;sim.ordered[group]=1;}
+  }
+  if(!(flags&0x400u)){sim.syncTankCommandFlags(group);return;}
+  auto* row=paths->forActor(state.actor);if(!state.path||!row){finishNative(group,state,false);sim.syncTankCommandFlags(group);return;}
+  if(!(row->path.flags&2)){flags|=0x100u;sim.syncTankCommandFlags(group);return;}
+  if(!(row->path.flags&4)){finishNative(group,state,false);sim.syncTankCommandFlags(group);return;}
+  if(state.propulsionRoute!=state.nativeRoute){
+   flags&=~0x10u;state.propulsionRoute=state.nativeRoute;order={};order.actor=true;order.result=DrivePathResult::Moving;order.routeVersion=state.nativeRoute;order.x=state.goal.x;order.z=state.goal.z;order.members=sim.level.components.stacks[group];
+   for(size_t node=1;node<row->path.nodes.size();node++)order.route.push_back({double(row->path.nodes[node][0]),double(row->path.nodes[node][1])});
+  }else if(order.routeVersion!=state.nativeRoute){finishNative(group,state,false);sim.syncTankCommandFlags(group);return;}
+  //Advance the portable steering cursor in the wrapper's actor phase, before
+  //Drive can cross the next cell. Physical steering/arrival tolerance remains
+  //the existing adapter; route geometry and local C admission are native.
+  if(order.next<order.route.size()){const auto at=sim.physics.position(sim.level.components.stacks[group].front());const auto point=order.route[order.next];if(std::hypot(at.x-point[0],at.z-point[1])<=.125)++order.next;}
+  if(order.next>=order.route.size()){finishNative(group,state,true);sim.syncTankCommandFlags(group);return;}
+  if(state.nativeWaypoint!=order.next){
+   NativeLocalWaypoint::Result witnesses;if(!paths->local(state.actor,row->path.nodes[order.next],row->path.nodes[order.next+1],witnesses)){order.nativeWaiting=true;flags|=0x100u;sim.syncTankCommandFlags(group);return;}
+   if(!witnesses.clear()){retryNative(group,state,witnesses);sim.syncTankCommandFlags(group);return;}
+   order.nativeWaiting=false;const auto point=row->path.nodes[order.next+1];sim.navigationReservations.follow(state.actor,state.nativeRoute,order.next,point[0],point[1]);state.nativeWaypoint=order.next;flags=(flags&~0x1e0u)|0x40u;
+  }
+  sim.syncTankCommandFlags(group);
+ }
  void resetTarget(int group,State& state){sim.combat->cancel(group);if(group<int(sim.acquisition.size()))sim.acquisition[group].target={};state.identity={};state.current={};}
  void assign(int group,State& state){TankExplicitAttack::Target facts;ContactVector at;if(!targets.observe(state.current,facts,at)){sim.combat->cancel(group);sim.tanks[group].modes.flags&=~0x8000u;state.identity={};sim.acquisition[group].target={};return;}sim.combat->assignTarget(group,body(state.current),true,state.automatic,false);}
  //Training2 still bounds autonomous enemy combat separately. Its explicitly
@@ -79,6 +121,7 @@ struct SourceNativeCombat {
   advancePath(group,state);
  }
  void advancePath(int group,State& state){auto& modes=sim.tanks[group].modes;
+  if(paths){advanceNativePath(group,state);return;}
   //4b1d20 admits the path after mode/weapon work. Deferred A* is still path400.
   //4b13c0 brakes on cancellation/end;4b1e00 clears that brake once at
   //first cursor initialization via4b14a0(0), not at each waypoint visit.

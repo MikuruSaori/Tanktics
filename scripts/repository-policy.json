@@ -239,6 +239,7 @@
     "native-prototype/world-sheep-navigation.h",
     "native-prototype/world-magnet-effects.h",
     "native-prototype/world-tank-motion.h",
-    "native-prototype/world-command-queue.h"
+    "native-prototype/world-command-queue.h",
+    "native-prototype/world-source-path.h"
   ]
 }

@@ -272,7 +272,7 @@ struct LevelSimulation : CarrierControls {
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
  WorldActorLedger actors;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
- std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands;std::function<bool(int)> actorStopPacket;
+ std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands,pathSchedulerStep;std::function<bool(int)> actorStopPacket;
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
@@ -899,6 +899,7 @@ struct LevelSimulation : CarrierControls {
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
   const auto nativeTankPass=actors.nativeTanks;carrier.step(true);for(const auto actor:nativeTankPass)actors.commitNativeTankPose(actor);stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushScriptedResourceRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  if(pathSchedulerStep)pathSchedulerStep();
   cameraShake.step();effects->pool.step([this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});effects->pool.flush();stepSceneryAnimations();flushSceneryRemovals();
   if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
   if(missionStep)missionStep();
