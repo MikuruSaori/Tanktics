@@ -17,6 +17,7 @@ struct WorldActorLedger {
  //4a2ae0 rewinds this allocator to the freed ID;4857e0 does not rewind the
  //tank-private allocator. Never index5ad018 with the private tank ID.
  std::array<Handle,96> nativePaths{};int nativePathCursor=0,nativePathCount=0;
+ std::array<uint64_t,96> nativePathGenerations{}; //Port guard for reallocating a descriptor to the same live actor.
  std::function<void(Handle)> nativeTankRetiring;
  WorldActorLedger(){reset();}
  void reset(){if(nativeTankRetiring)for(const auto h:nativeTanks)if(nativeTankIndex(h)>=0)nativeTankRetiring(h);nativeTanks.fill(Handle{});nativeTankCursor=nativeTankCount=0;nativePaths.fill(Handle{});nativePathCursor=nativePathCount=0;count=0;freeHead=0;kindCounts.fill(0);for(int i=0;i<Capacity;i++){slots[i].live=false;++slots[i].generation;slots[i].provenance={};slots[i].nativeClass=slots[i].nativeTankIndex=slots[i].nativePathIndex=slots[i].nativeResourceCategory=-1;slots[i].nativeSpatialFlags=0;slots[i].nativeTankPoseCommitted=false;next[i]=i+1<Capacity?i+1:Missing;}}
@@ -27,7 +28,7 @@ struct WorldActorLedger {
  int nativeTankAvailable()const{return int(nativeTanks.size())-nativeTankCount;}
  int nativePathAvailable()const{return int(nativePaths.size())-nativePathCount;}
  int nativePathIndex(Handle h)const{if(!valid(h))return -1;const auto& slot=slots[h.slot];const int index=slot.nativePathIndex;if(slot.nativeClass!=2||index<0||index>=int(nativePaths.size()))return -1;const auto owner=nativePaths[index];return owner.slot==h.slot&&owner.generation==h.generation?index:-1;}
- bool bindPathDescriptor(Handle h){if(nativePathIndex(h)>=0)return true;if(!valid(h)||slots[h.slot].nativeClass!=2||!nativePathAvailable())return false;while(nativePaths[nativePathCursor].slot!=Missing)nativePathCursor=(nativePathCursor+1)%int(nativePaths.size());nativePaths[nativePathCursor]=h;slots[h.slot].nativePathIndex=nativePathCursor;++nativePathCount;return true;}
+ bool bindPathDescriptor(Handle h){if(nativePathIndex(h)>=0)return true;if(!valid(h)||slots[h.slot].nativeClass!=2||!nativePathAvailable())return false;while(nativePaths[nativePathCursor].slot!=Missing)nativePathCursor=(nativePathCursor+1)%int(nativePaths.size());nativePaths[nativePathCursor]=h;if(++nativePathGenerations[nativePathCursor]==0)++nativePathGenerations[nativePathCursor];slots[h.slot].nativePathIndex=nativePathCursor;++nativePathCount;return true;}
  void releasePathDescriptor(Handle h){const int index=nativePathIndex(h);if(index>=0){nativePaths[index]={};nativePathCursor=index;--nativePathCount;}if(valid(h))slots[h.slot].nativePathIndex=-1;}
  //48c840 zeroes constructor bounds;49bf00/49c2e0 establishes the
  //half-unit footprint on the first pose pass. Contact-built49cc60 calls

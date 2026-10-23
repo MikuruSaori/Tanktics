@@ -1,4 +1,20 @@
 #pragma once
+//4a29a0/4a2b40: descriptor storage survives its allocator slot's reuse.
+//Resetting a request does not memset flags or squared arrival bounds.
+struct NativePathDescriptor {
+ using Cell=std::array<uint8_t,2>;
+ uint8_t flags=0,queued=0;Cell start{},goal{};int32_t x=0,z=0,minimumSquared=0,maximumSquared=0;
+ uint16_t field9b=0;NativePathAvoidance avoidance;std::vector<Cell> nodes;
+ static uint8_t coordinate(int32_t fixed){return uint8_t(fixed/65536);}
+ static uint8_t startCoordinate(int32_t fixed){return coordinate(int32_t(uint32_t(fixed)+0x8000u));}
+ void reset(bool fresh){start=goal={};x=z=0;queued=0;nodes.clear();field9b=0;avoidance.request(fresh);}
+ void request(int32_t rootX,int32_t rootZ,int32_t targetX,int32_t targetZ,bool fresh){
+  queued=1;flags=fresh?0x21:1;start={{startCoordinate(rootX),startCoordinate(rootZ)}};goal={{coordinate(targetX),coordinate(targetZ)}};x=targetX;z=targetZ;nodes.clear();field9b=0;
+ }
+ //4b13c0 clears solving/completed/path-ready flags without discarding
+ //the saved destination or avoidance witnesses needed by4b2160 retries.
+ void cancel(){flags&=0xf1;}
+};
 //4a3a70..4a4a90: original integer grid flood and cost-gradient trace.
 //This owns path nodes only; wrapper scheduling and physical steering are adapters.
 struct NativeGridPath {
@@ -66,6 +82,16 @@ struct NativeGridPath {
   std::reverse(out.nodes.begin(),out.nodes.end());out.status=Status::Ready;return out;
  }
 };
+//4a3a70 resets request storage before restoring its fixed-point inputs and
+//publishing the resulting byte path. The scheduler owns completion flags.
+template<class Random> NativeGridPath::Result nativeSolveDescriptor(NativePathDescriptor& descriptor,NativeGridPath& solver,const NativeNavigationGrid& grid,int track,int owner,int privateIndex,uint8_t attached,bool enemy,bool fresh,Random random){
+ const auto start=descriptor.start;const int32_t x=descriptor.x,z=descriptor.z;
+ descriptor.reset(fresh);descriptor.start=start;descriptor.x=x;descriptor.z=z;descriptor.goal={{NativePathDescriptor::coordinate(x),NativePathDescriptor::coordinate(z)}};
+ auto result=solver.solve(grid,{{start[0],start[1]}},{{descriptor.goal[0],descriptor.goal[1]}},track,owner,privateIndex,attached,enemy,descriptor.minimumSquared,descriptor.maximumSquared,descriptor.avoidance,random);
+ descriptor.start={{uint8_t(result.start[0]),uint8_t(result.start[1])}};descriptor.goal={{uint8_t(result.goal[0]),uint8_t(result.goal[1])}};
+ for(const auto point:result.nodes)descriptor.nodes.push_back({{uint8_t(point[0]),uint8_t(point[1])}});
+ return result;
+}
 //4a4dc0/4a4e40: one synchronous solve per admitted descriptor, default one
 //per update. Registry ownership and occupancy refresh remain with the host.
 struct NativePathScheduler {
@@ -84,7 +110,24 @@ struct NativePathScheduler {
   return attempts;
  }
 };
+inline void nativePathDescriptorTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};NativePathDescriptor d;
+ check(!d.flags&&!d.queued&&d.nodes.empty()&&!d.minimumSquared&&!d.maximumSquared,"New scene descriptor storage starts with original zeroed BSS fields");
+ d.flags=0xa6;d.minimumSquared=65536;d.maximumSquared=9*65536;d.avoidance.append(6,7);d.nodes={{{3,4}},{{4,5}}};d.field9b=9;d.queued=1;d.x=2;d.z=3;d.start={{2,3}};d.goal={{4,5}};
+ d.reset(false);check(d.flags==0xa6&&d.minimumSquared==65536&&d.maximumSquared==9*65536&&d.avoidance.count==1&&!d.queued&&!d.field9b&&d.nodes.empty()&&d.start==NativePathDescriptor::Cell{}&&d.goal==NativePathDescriptor::Cell{}&&!d.x&&!d.z,"Mode0 descriptor reset preserves flags, range and blocked witnesses while clearing request coordinates and path counts");
+ d.reset(true);check(!d.avoidance.count&&d.flags==0xa6&&d.minimumSquared==65536&&d.maximumSquared==9*65536,"Fresh descriptor allocation/solve clears avoidance without inventing a blanket flag/range reset");
+ d.avoidance.append(8,9);d.request(3*65536+32767,4*65536+32768,10*65536+1234,11*65536+65535,true);
+ check(d.flags==0x21&&d.queued==1&&d.start==NativePathDescriptor::Cell{{3,5}}&&d.goal==NativePathDescriptor::Cell{{10,11}}&&d.x==10*65536+1234&&d.z==11*65536+65535,"Native submission half-rounds start coordinates and separately truncates destination bytes while retaining fixed-point destination");
+ check(d.avoidance.count==1,"Submission defers fresh avoidance clearing until the synchronous solver reset");
+ d.cancel();check(d.flags==0x21&&d.x==10*65536+1234&&d.avoidance.count==1,"Cancel mask preserves flag1 and mode32 without discarding the saved destination or witnesses");
+ d.flags=0xff;d.cancel();check(d.flags==0xf1,"Native cancellation clears only descriptor bits2/4/8");
+ d.request(3*65536,4*65536,7*65536,8*65536,false);check(d.flags==1&&d.queued==1&&d.avoidance.count==1&&d.minimumSquared==65536,"Local retry mode0 queues a fresh solve while preserving avoidance and squared range");
+ check(NativePathDescriptor::startCoordinate(-49152)==0&&NativePathDescriptor::startCoordinate(-98304)==255&&NativePathDescriptor::coordinate(-65535)==0&&NativePathDescriptor::coordinate(-65536)==255,"Signed native integer division truncates toward zero before byte narrowing");
+ check(NativePathDescriptor::startCoordinate(INT32_MAX)==1&&NativePathDescriptor::coordinate(256*65536)==0,"Native start rounding wraps the signed32 addition and coordinates narrow to the descriptor byte");
+ std::cout<<checks<<" native path descriptor request/reset checks passed\n";
+}
 inline void nativePathSchedulerTests(){
+ nativePathDescriptorTests();
  int checks=0,preparations=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  NativePathScheduler schedule;std::array<uint8_t,96> flags{};std::array<bool,96> live{};std::vector<int> visits,solves,modes;
  auto prepare=[&](){++preparations;};auto lookup=[&](int index)->uint8_t*{visits.push_back(index);return live[index]?&flags[index]:nullptr;};

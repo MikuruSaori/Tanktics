@@ -147,7 +147,70 @@ inline void sourcePlayerDestinationTests(){
  }
  std::cout<<checks<<" original player destination admission and actual starting-pair route checks passed\n";
 }
+//Generation-safe descriptor storage over the distinct native path96 registry.
+//The original allocator resets selected fields of a reused descriptor rather
+//than zeroing its entire storage. Native tank IDs still own reservation cells.
+struct SourceNativePathDescriptors {
+ struct Record {WorldActorLedger::Handle actor;uint64_t allocation=0;NativePathDescriptor path;NativeGridPath::Result result;};
+ LevelSimulation& sim;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
+ explicit SourceNativePathDescriptors(LevelSimulation& s):sim(s),solver(s.level.def.dimension,s.level.def.dimension){}
+ Record* lookup(int index){
+  if(index<0||index>=int(records.size()))return nullptr;const auto owner=sim.actors.nativePaths[index];if(sim.actors.nativePathIndex(owner)!=index)return nullptr;
+  auto& row=records[index];const auto allocation=sim.actors.nativePathGenerations[index];if(row.actor.slot!=owner.slot||row.actor.generation!=owner.generation||row.allocation!=allocation){row.actor=owner;row.allocation=allocation;row.path.reset(true);row.result={};}return &row;
+ }
+ Record* forActor(WorldActorLedger::Handle actor){const int index=sim.actors.nativePathIndex(actor);auto* row=lookup(index);return row&&row->actor.slot==actor.slot&&row->actor.generation==actor.generation?row:nullptr;}
+ bool request(int group,int32_t x,int32_t z,int32_t minimumSquared,int32_t maximumSquared,bool fresh){
+  if(sim.paused||minimumSquared<0||maximumSquared<0||group<0||group>=int(sim.level.components.stacks.size())||sim.level.components.stacks[group].empty())return false;
+  auto* row=forActor(sim.actorOwners.wrapper(group));if(!row)return false;const auto at=sim.physics.position(sim.level.components.stacks[group].front());
+  row->path.minimumSquared=minimumSquared;row->path.maximumSquared=maximumSquared;row->path.request(int32_t(std::trunc(at.x*65536)),int32_t(std::trunc(at.z*65536)),x,z,fresh);row->result={};return true;
+ }
+ bool cancel(WorldActorLedger::Handle actor){auto* row=forActor(actor);if(!row)return false;row->path.cancel();return true;}
+ bool supported(const Record& row)const{return row.path.start[0]>0&&row.path.start[1]>0&&row.path.start[0]<solver.width&&row.path.start[1]<solver.height&&row.path.goal[0]<solver.width&&row.path.goal[1]<solver.height;}
+ //Unrepresented input cannot turn into a false NoRoute result. Leave that
+ //descriptor pending, and continue any other supported work in registry order.
+ template<class Random> int step(const SourceNavigationSnapshot& snapshot,Random random){
+  if(sim.paused||!snapshot.completeAlternate())return 0;
+  return scheduler.step([&](){sim.navigationReservations.replaceMasks(snapshot.grid);},[&](int index)->uint8_t*{auto* row=lookup(index);return row&&supported(*row)?&row->path.flags:nullptr;},[&](int index,int mode){
+   auto& row=*lookup(index);const int group=sim.actorOwners.wrapperForActor(row.actor);if(group<0)return false;const auto stats=tankComposition(sim.level.components,sim.drive.data,group);if(!stats.active)return false;
+   const int owner=sim.level.components.pieces[stats.radar].variant;const int privateIndex=sim.actors.nativeTankIndex(row.actor);if(owner<0||owner>=int(sim.level.activationSetup.players.size())||privateIndex<0)return false;
+   unsigned weight=0;if(group<int(sim.cargo.size())){const auto& cargo=sim.cargo[group];if(cargo.count<0||cargo.count>int(cargo.members.size()))return false;for(int i=0;i<cargo.count;i++){const int type=cargo.members[i].type;if(type<0||type>255)return false;weight+=NativeNavigationPolicy::attachmentWeight(type);}}
+   const int tracks=sim.level.components.pieces[stats.tracks].variant;row.result=nativeSolveDescriptor(row.path,solver,sim.navigationReservations.grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
+  });
+ }
+};
+inline void sourcePathDescriptorStateTests(){
+ LoadedLevel level("L:0");LevelSimulation sim(level);SourceNativePathDescriptors paths(sim);int checks=0,draws=0;
+ auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto random=[&](){++draws;return 0u;};std::vector<int> groups;
+ for(int group=0;group<int(level.components.stacks.size());group++){const auto stats=tankComposition(level.components,sim.drive.data,group);if(stats.active&&level.components.pieces[stats.radar].variant==0)groups.push_back(group);}
+ check(groups.size()>=2,"Descriptor handoff fixture uses two actual locally owned source tank assemblies");
+ std::sort(groups.begin(),groups.end(),[&](int a,int b){return sim.actors.nativePathIndex(sim.actorOwners.wrapper(a))<sim.actors.nativePathIndex(sim.actorOwners.wrapper(b));});const int a=groups[0],b=groups[1];const auto actorA=sim.actorOwners.wrapper(a),actorB=sim.actorOwners.wrapper(b);
+ auto snapshot=sourceNavigationSnapshot(sim);check(snapshot.completeAlternate(),"Actual source constructor state supplies complete native descriptor occupancy inputs");
+ //Isolate descriptor handoff with an explicitly open grid. Original actor
+ //identities, allocation lifetimes, tracks, owners and positions stay intact.
+ snapshot.grid=NativeNavigationGrid(level.def.dimension,level.def.dimension);snapshot.grid.mask(0,0)=0x4000;
+ check(paths.request(a,20*65536,30*65536,0,0,true)&&paths.request(b,22*65536,30*65536,0,0,true),"Both actual source actors submit independent native descriptor requests");
+ auto* first=paths.forActor(actorA);auto* second=paths.forActor(actorB);check(first&&second&&first!=second&&first->path.flags==0x21&&second->path.flags==0x21,"Queued descriptors use each tank's distinct path ID and original fresh-mode flags");
+ sim.navigationReservations.claim(actorA,100,100);const int reserved=sim.actors.nativeTankIndex(actorA);paths.scheduler.budget=0;
+ check(paths.step(snapshot,random)==0&&first->path.flags==0x21&&sim.navigationReservations.grid.mask(0,0)==0x4000&&sim.navigationReservations.grid.reservation(100,100)==reserved,"Zero native solve budget still refreshes occupancy while preserving private-ID waypoint claims and queued work");
+ paths.scheduler.budget=1;const auto cursor=paths.scheduler.cursor;auto unknown=snapshot;unknown.actors.front().currentKnown=false;
+ check(paths.step(unknown,random)==0&&first->path.flags==0x21&&paths.scheduler.cursor==cursor&&!draws,"Unknown native occupancy cannot publish a false failed route or consume descriptor work/RNG");
+ sim.paused=true;check(!paths.request(a,21*65536,31*65536,0,0,true)&&paths.step(snapshot,random)==0&&first->path.flags==0x21&&paths.scheduler.cursor==cursor&&!draws,"Pause freezes actual descriptor submission and scheduler state");sim.paused=false;
+ check(paths.step(snapshot,random)==1&&first->path.flags==6&&second->path.flags==0x21&&first->result.ready()&&first->path.nodes.back()==NativePathDescriptor::Cell{{20,30}}&&!first->path.queued,"One normal budget publishes the first complete original flood path through its real owner descriptor");
+ check(paths.step(snapshot,random)==1&&second->path.flags==6&&second->result.ready()&&second->path.nodes.back()==NativePathDescriptor::Cell{{22,30}},"The next descriptor receives its own path on the following scheduler update");
+ first->path.avoidance.append(10,10);check(paths.request(a,24*65536,32*65536,0,0,false)&&paths.step(snapshot,random)==1&&first->path.flags==6&&first->path.avoidance.count==1,"Actual retry descriptor retains local blocked witnesses through synchronous solve");
+ check(paths.request(a,24*65536,32*65536,0,0,true)&&first->path.avoidance.count==1&&paths.step(snapshot,random)==1&&!first->path.avoidance.count,"A new fresh request clears prior avoidance at solve time");
+ check(paths.request(a,24*65536,32*65536,0,0,true)&&paths.request(b,23*65536,31*65536,0,0,true),"Unsupported-input fixture submits both requests before changing only its controlled descriptor start");first->path.start={{0,0}};
+ check(paths.step(snapshot,random)==1&&first->path.flags==0x21&&second->path.flags==6,"Unrepresented zero-start geometry stays explicitly pending without starving another supported descriptor");
+ const auto allocation=first->allocation;first->path.flags=0xa6;first->path.minimumSquared=65536;first->path.maximumSquared=9*65536;first->path.avoidance.append(4,5);first->path.nodes={{{5,6}}};
+ check(sim.actors.bindNativeMetadata(actorA,9)&&sim.actors.bindNativeMetadata(actorA,2),"Actual constructor replacement retires and reallocates a descriptor on the same global actor");
+ auto* reused=paths.forActor(actorA);check(reused&&reused->allocation!=allocation&&reused->path.nodes.empty()&&!reused->path.avoidance.count&&reused->path.flags==0xa6&&reused->path.minimumSquared==65536&&reused->path.maximumSquared==9*65536,"Descriptor allocation generations reset selected storage even when its global actor generation is unchanged");
+ check(sim.actors.nativePathIndex(actorA)!=sim.actors.nativeTankIndex(actorA)&&sim.navigationReservations.grid.reservation(100,100)==-1,"Reused path IDs remain distinct from private tank ownership and retire old reservations");
+ check(paths.cancel(actorA)&&reused->path.flags==0xa0,"Source descriptor cancellation applies the recovered flag mask");
+ const auto stale=actorB;sim.actors.release(actorB);check(!paths.forActor(stale)&&!paths.cancel(stale),"Retired source actor handles cannot access or cancel descriptor storage");
+ std::cout<<checks<<" source native descriptor submission, solve and lifetime handoff checks passed\n";
+}
 inline void sourceNavigationSnapshotTests(){
+ sourcePathDescriptorStateTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(const char* selector:{"L:0","L:25","L:5"}){
   LoadedLevel level(selector);LevelSimulation sim(level);auto before=sourceNavigationSnapshot(sim);
