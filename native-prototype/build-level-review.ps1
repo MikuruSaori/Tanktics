@@ -9,6 +9,15 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/shared-outcomes.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/outcomes/futlose.wav')){
+  node .\prepare-outcomes.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original mission outcome preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-tank-groups.bin')){
+  node .\prepare-command-markers.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original tank group artwork preparation failed'}
+  Copy-Item -LiteralPath 'world-assets/shared-tank-groups.bin' -Destination 'bin/world-assets/shared-tank-groups.bin' -Force
+ }
  $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
  $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }
  if($training2Missing){

@@ -240,6 +240,9 @@
     "native-prototype/world-magnet-effects.h",
     "native-prototype/world-tank-motion.h",
     "native-prototype/world-command-queue.h",
-    "native-prototype/world-tank-groups.h"
+    "native-prototype/world-tank-groups.h",
+    "native-prototype/prepare-outcomes.cjs",
+    "native-prototype/world-outcomes.h",
+    "native-prototype/test-outcomes.cjs"
   ]
 }

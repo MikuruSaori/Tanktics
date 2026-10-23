@@ -31,6 +31,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Health preparation failed'}
  node .\prepare-gameplay-sidebar.cjs
  if($LASTEXITCODE -ne 0){throw 'Gameplay sidebar preparation failed'}
+ node .\prepare-outcomes.cjs
+ if($LASTEXITCODE -ne 0){throw 'Outcome preparation failed'}
  node .\prepare-training-font.cjs
  if($LASTEXITCODE -ne 0){throw 'Training font preparation failed'}
  node .\prepare-command-markers.cjs
