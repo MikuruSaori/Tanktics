@@ -761,7 +761,10 @@ struct LevelSimulation : CarrierControls {
  bool contextClick(int owner,bool attack=false,bool shift=false){if(!physicalControls||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;contextPending=true;attackPending=attack;shiftPending=shift;return true;}
  //43fc60/43fea0 dispatch each selected armed tank, then one response.
  bool selectedArmed(int group)const{if(!combat->eligible(group))return false;for(int id:level.components.stacks[group]){const auto& part=level.components.pieces[id];if(part.active&&part.kind==2&&SourceWeaponRecipe::lookup(part.variant).ready&&combat->data.weapons[part.variant].maximum>0)return true;}return false;}
- int tankResponseRank(int group,int event)const{int rank=rankStyle(group);if(event==1){rank=0;for(int member:drive.selectedGroups())if(selectedArmed(member))rank=std::max(rank,rankStyle(member));}return rank;}
+ int movementResponseRank=-1;
+ int tankResponseRank(int group,int event)const{if(event==3&&movementResponseRank>=0)return movementResponseRank;int rank=rankStyle(group);if(event==1){rank=0;for(int member:drive.selectedGroups())if(selectedArmed(member))rank=std::max(rank,rankStyle(member));}return rank;}
+ //43f0b0 queues selected movement packets before one event3 response.
+ bool commandSelectedMove(double x,double z){if(paused)return false;struct Scope{int& rank;int old;~Scope(){rank=old;}} scope{movementResponseRank,movementResponseRank};movementResponseRank=0;return drive.commandSelection([&](int group,double radius){const bool admitted=destination(x,z,radius);if(admitted)movementResponseRank=std::max(movementResponseRank,rankStyle(group));return admitted;},true);}
  bool commandSelectedAttack(int target,bool forced){if(paused||!combat->targetable(target))return false;drive.pruneSelection();const auto groups=drive.selectedGroups();bool applied=false;for(int group:groups){if(!selectedArmed(group))continue;if(target<SourceCombat::SceneTargetBase&&level.components.pieces[target].group==group){tanks[group].modes.requestIdle();applied=true;}else applied=combat->command(group,target,false,false,forced)||applied;}if(applied&&drive.response&&!groups.empty())drive.response(groups.front(),1);return applied;}
  bool canAttackContext()const{
   if(context.kind!=1)return false;bool armed=false;for(int group:drive.selectedGroups())armed|=selectedArmed(group);if(!armed)return false;
@@ -780,7 +783,7 @@ struct LevelSimulation : CarrierControls {
  bool applyContext(){
   if(attackPending||((contextReceiver()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=int(level.components.pieces.size());const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
-  if(context.kind==0)return drive.commandSelection([&](int,double radius){return destination(context.point.x,context.point.z,radius);});
+  if(context.kind==0)return commandSelectedMove(context.point.x,context.point.z);
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())){const auto& members=level.components.stacks[context.id];return !members.empty()&&drive.selectClick(members.back(),shiftPending);}
   drive.status="This interaction is not yet supported";return false;
  }
@@ -972,6 +975,7 @@ void sourceMissionActorTests(){
  sourceNativeCombatTests();
  sourceNativeWeaponResetTests();
  sourceNativeFiringTargetTests();
+ sourceNativeMoveAudioTests();
  sourceNativeGroupAttackTests();
  sourceStationaryTankTests();
  sourceFinaleFoundationTests();
