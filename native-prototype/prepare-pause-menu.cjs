@@ -1,5 +1,7 @@
 'use strict';
-// User-requested review sample. Original NEWHEAD/menu tank assets are read
+// Historical initial review sample (superseded by world-pause-art.h).
+// Retained for provenance; current layout is captured by the source UI gate.
+// Original NEWHEAD/menu tank assets are read
 // locally; generated previews are excluded from Git. Does not change gameplay.
 const fs=require('fs'),path=require('path'),assert=require('assert'),zlib=require('zlib');
 const {png,indexedRGB,crc32}=require('../decode_graphics.cjs');
@@ -34,7 +36,7 @@ function preparePauseMenu({write=true,quiet=false}={}){
  frames.forEach((rgb,i)=>{const control=Buffer.alloc(26);control.writeUInt32BE(sequence++);control.writeUInt32BE(width,4);control.writeUInt32BE(height,8);control.writeUInt16BE(110,20);control.writeUInt16BE(1000,22);parts.push(chunk('fcTL',control));const scan=Buffer.alloc(height*(1+width*3));for(let y=0;y<height;y++)rgb.copy(scan,y*(1+width*3)+1,y*width*3,(y+1)*width*3);const compressed=zlib.deflateSync(scan);if(!i)parts.push(chunk('IDAT',compressed));else{const bytes=Buffer.alloc(compressed.length+4);bytes.writeUInt32BE(sequence++);compressed.copy(bytes,4);parts.push(chunk('fdAT',bytes));}});parts.push(chunk('IEND',Buffer.alloc(0)));
  const still=png(width,height,frames[0]),animated=Buffer.concat(parts),out=path.join(root,'screenshots');
  if(write){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'pause-menu-proposal.png'),still);fs.writeFileSync(path.join(out,'pause-menu-proposal-animated.png'),animated);}
- const report={width,height,frames:frames.length,font:'Original NEWHEAD',tank:'Original main-menu widget6',status:'Proposal awaiting user approval',stillBytes:still.length,animatedBytes:animated.length};if(!quiet)console.log(JSON.stringify(report));return {report,frames,still,animated};
+ const report={width,height,frames:frames.length,font:'Original NEWHEAD',tank:'Original main-menu widget6',status:'Historical initial sample; superseded by live pause renderer',stillBytes:still.length,animatedBytes:animated.length};if(!quiet)console.log(JSON.stringify(report));return {report,frames,still,animated};
 }
 if(require.main===module)preparePauseMenu();
 module.exports={preparePauseMenu};
