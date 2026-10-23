@@ -1947,7 +1947,7 @@ void levelTankRankTests(){
  bool sameHealth=true;for(size_t i=0;i<members.size();i++)sameHealth&=health[i]==c.pieces[members[i]].health.value;check(sameHealth&&c.stacks[group]==members,"Promotion preserves component health and immutable source grouping");
  check(!sim.powerupContact(power,radar)&&sim.tankStatus(group)->rank==1&&promotions==1,"Retired delivery cannot promote twice");
  LevelTankSelection selection(level);check(sim.drive.select(radar),"Promoted original tank remains selectable");selection.group=group;selection.radar=radar;const auto focus=c.focus(radar);const auto pose=c.pose(radar);selection.update(focus[0]-320,pose.y-240,sim.rankStyle(group));
- check(selection.marker.instances.size()==1&&selection.marker.instances.front().sprite==1,"Source selection uses original SELECT_G0_R1 artwork after upgrade");
+ check(selection.marker.instances.size()==1&&selection.marker.instances.front().sprite==1,"Source selection uses original neutral SELECT_G6_R1 artwork after upgrade");
  sim.drive.selected=-1;sim.refresh();sim.refresh();check(sim.tankStatus(group)->rank==1,"Deselection and repeated activation refresh cannot erase rank");
  auto* state=sim.tankStatus(group);state->setRank(5);state->kills=3;state->experience=91;const int cap=emit();sim.powerup(cap)->armed=true;
  check(sim.powerupContact(cap,radar)&&!sim.powerupContact(cap,radar)&&sim.tankStatus(group)->rank==5&&sim.tankStatus(group)->kills==3&&sim.tankStatus(group)->experience==91&&promotions==1,"Original rank-five delivery is consumed once without changing progress or emitting promotion");p.flushRemovals();sim.refresh();selection.update(focus[0]-320,pose.y-240,sim.rankStyle(group));check(selection.marker.instances.front().sprite==5,"Capped tank retains original final-rank marker");

@@ -18,7 +18,7 @@ for(let i=0;i<80;i++)check(()=>{assert.equal(actual.weapons.readInt32LE(i*24),re
 check(()=>assert.equal(commandPaletteColor(actual.palette,[32,255,32]),79));check(()=>assert.equal(commandPaletteColor(actual.palette,[255,0,0]),66));check(()=>assert.deepEqual([...actual.colors],[79,66,79,128,127,102,102,102,102,102,102,127,128,79]));
 const corrupt=Buffer.from(exe);corrupt[offset(exe,0x6253b0+14*5)]=0;check(()=>assert.throws(()=>commandSequences(corrupt)));check(()=>assert.throws(()=>encodeCommandMeshes(actual.models.slice(1),Buffer.alloc(1024))));check(()=>assert.throws(()=>encodeCommandMeshes(actual.models,Buffer.alloc(1023))));
 check(()=>assert.equal(actual.selection.toString('ascii',0,4),'TNSC'));check(()=>assert.deepEqual([4,8,12].map(p=>actual.selection.readUInt32LE(p)),[1,6,0]));
-const texture=resource('11:16');let selectionPixels=0;for(let style=0;style<6;style++){const body=112+style*1024;for(let y=0;y<32;y++)for(let x=0;x<32;x++){check(()=>assert.equal(actual.selection[body+y*32+x],texture[(42+y)*256+style*32+x]));selectionPixels++;}}
+const texture=resource('11:16');let selectionPixels=0;for(let style=0;style<6;style++){const body=112+style*1024;for(let y=0;y<32;y++)for(let x=0;x<32;x++){check(()=>assert.equal(actual.selection[body+y*32+x],texture[(42+style*32+y)*256+192+x]));selectionPixels++;}}
 check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/training1-command-markers.bin')).equals(actual.bytes)));
 let captures=0,cursorPixels=0,selectedPixels=0;
 if(!process.argv.includes('--assets-only')){
