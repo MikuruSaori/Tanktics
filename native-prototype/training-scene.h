@@ -6,11 +6,6 @@
 #include <cmath>
 #include <stdexcept>
 
-// Image filtering is a presentation-only modernization; source pixels stay intact.
-struct GameplayImage {
- static void apply(SDL_Texture* texture,bool smooth){SDL_ScaleMode current;const auto desired=smooth?SDL_SCALEMODE_LINEAR:SDL_SCALEMODE_NEAREST;if(!SDL_GetTextureScaleMode(texture,&current)||(current!=desired&&!SDL_SetTextureScaleMode(texture,desired)))throw std::runtime_error(SDL_GetError());}
-};
-
 // Window dimensions follow the chosen gameplay aspect; rendering keeps its
 // original pixel proportions, including the640x480 frontend in fullscreen.
 struct GameplayWindow {
@@ -38,15 +33,12 @@ struct TrainingSceneHost {
  bool verifyOpening=false,quitRequested=false,flamethrowerDemo=false;
  int winner=-1;
  std::string error;
- bool smoothImage=false;
- std::function<void(bool)> smoothImageChanged{};
- void toggleSmoothImage(){smoothImage=!smoothImage;if(smoothImageChanged)smoothImageChanged(smoothImage);}
  bool smoothMotion=true;
  std::function<void(bool)> smoothMotionChanged{};
  void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
  bool widescreen=false,wide1610=false;
  std::function<void(bool,bool)> widescreenChanged{};
- void toggleWidescreen(bool ten=false){const bool enabled=!(widescreen&&wide1610==ten);widescreen=enabled;wide1610=enabled&&ten;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
+ void toggleWidescreen(){widescreen=!widescreen;wide1610=widescreen;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
  std::function<void(int)> pauseSound{};
  bool fullscreen=true;
  std::function<void(bool)> fullscreenChanged{};
