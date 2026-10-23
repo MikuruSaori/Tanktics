@@ -142,6 +142,20 @@ struct NativeNavigationGrid {
   return Admission::Accepted;
  }
 };
+//485110 truncates signed fixed-point bounds before arithmetic-shifting the
+//integer coordinates by one. 4badc0 queries the resulting 64x64 root buckets.
+struct NativeMissionSpatialBounds {
+ static std::array<int,4> rectangle(int32_t x,int32_t z,const std::array<int32_t,4>& bounds){
+  auto result=NativeNavigationGrid::actorRectangle(x,z,bounds);
+  for(auto& n:result)n=n>=0?n/2:-int((int64_t(-n)+1)/2);
+  return result;
+ }
+ static bool contains(int32_t x,int32_t z,const std::array<int32_t,4>& bounds,int bucket){
+  if(bucket<0||bucket>=4096)return false;
+  const auto r=rectangle(x,z,bounds);const int bx=bucket&63,bz=bucket>>6;
+  return r[1]-r[0]<2&&r[3]-r[2]<2&&bx>=r[0]&&bx<=r[1]&&bz>=r[2]&&bz<=r[3];
+ }
+};
 //4a3970/4a3110: local movement examines the new edge of a two-by-two
 //waypoint footprint. The result contains BLOCKED cells, not free candidates.
 struct NativeLocalWaypoint {
