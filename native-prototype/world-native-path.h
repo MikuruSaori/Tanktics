@@ -66,6 +66,55 @@ struct NativeGridPath {
   std::reverse(out.nodes.begin(),out.nodes.end());out.status=Status::Ready;return out;
  }
 };
+//4a4dc0/4a4e40: one synchronous solve per admitted descriptor, default one
+//per update. Registry ownership and occupancy refresh remain with the host.
+struct NativePathScheduler {
+ static constexpr int Capacity=96;
+ uint8_t cursor=0,budget=1,attempts=0;
+ template<class Prepare,class Lookup,class Solve> int step(Prepare prepare,Lookup lookup,Solve solve){
+  prepare();attempts=0; //4a22d0 runs even with a zero path-work budget.
+  for(int visits=0;visits<Capacity&&attempts<budget;visits++){
+   const int index=cursor;auto* flags=lookup(index);
+   if(flags&&!(*flags&0x10)){
+    if(*flags&1)*flags=uint8_t((*flags&0xfe)|8);
+    if(*flags&8){const bool success=solve(index,(*flags>>5)&1);*flags=success?uint8_t(6):uint8_t((*flags&0xf7)|2);++attempts;}
+   }
+   cursor=uint8_t(cursor<95?cursor+1:0);
+  }
+  return attempts;
+ }
+};
+inline void nativePathSchedulerTests(){
+ int checks=0,preparations=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ NativePathScheduler schedule;std::array<uint8_t,96> flags{};std::array<bool,96> live{};std::vector<int> visits,solves,modes;
+ auto prepare=[&](){++preparations;};auto lookup=[&](int index)->uint8_t*{visits.push_back(index);return live[index]?&flags[index]:nullptr;};
+ auto success=[&](int index,int mode){solves.push_back(index);modes.push_back(mode);return true;};
+ check(schedule.cursor==0&&schedule.budget==1&&!schedule.attempts,"Native scheduler starts at slot0 with one complete solve per update");
+ schedule.budget=0;schedule.attempts=7;check(schedule.step(prepare,lookup,success)==0&&preparations==1&&visits.empty()&&schedule.cursor==0,"Zero solve budget still refreshes native occupancy without scanning descriptors");
+ schedule.budget=1;check(schedule.step(prepare,lookup,success)==0&&visits.size()==96&&visits.front()==0&&visits.back()==95&&schedule.cursor==0,"An empty registry scans exactly96 entries without consuming path work");
+ visits.clear();live[2]=live[4]=live[7]=true;flags[2]=0x11;flags[4]=6;flags[7]=0x21;
+ auto inspect=[&](int index,int mode){check(index==7&&flags[index]==0x28&&mode==1,"Pending bit1 becomes bit8 before solve and forwards original bit5 mode");return success(index,mode);};
+ check(schedule.step(prepare,lookup,inspect)==1&&visits.size()==8&&schedule.cursor==8&&flags[7]==6,"A successful solve consumes one budget unit and resets the full descriptor flag byte to6");
+ check(flags[2]==0x11&&flags[4]==6&&solves==std::vector<int>{7},"Disabled and completed descriptors retain flags and do not consume solve budget");
+ visits.clear();solves.clear();modes.clear();live[95]=true;flags[95]=8;check(schedule.step(prepare,lookup,success)==1&&solves==std::vector<int>{95}&&schedule.cursor==0,"Round-robin scan resumes at the next slot and wraps after95");
+ flags[7]=0xa9;auto fail=[&](int index,int mode){solves.push_back(index);check(index==7&&mode==1&&flags[index]==0xa8,"Failure fixture receives the original non-disabled descriptor state");return false;};
+ visits.clear();solves.clear();check(schedule.step(prepare,lookup,fail)==1&&flags[7]==0xa2&&schedule.cursor==8,"Failed solves consume equal budget, clear bit8 and set bit2 while preserving other flags");
+ visits.clear();solves.clear();schedule.budget=2;live[10]=live[12]=live[14]=true;flags[10]=flags[12]=flags[14]=1;
+ check(schedule.step(prepare,lookup,success)==2&&solves==std::vector<int>({10,12})&&schedule.cursor==13&&flags[14]==1,"A larger original budget counts attempts rather than descriptor visits and leaves later work pending");
+ visits.clear();solves.clear();check(schedule.step(prepare,lookup,success)==1&&solves==std::vector<int>{14}&&visits.size()==96&&schedule.cursor==13,"Sparse remaining work scans at most one full registry rotation without repeating completed work");
+ flags.fill(1);live.fill(true);schedule.cursor=94;schedule.budget=255;visits.clear();solves.clear();
+ check(schedule.step(prepare,lookup,success)==96&&visits.size()==96&&solves.size()==96&&solves[0]==94&&solves[1]==95&&solves[2]==0&&schedule.cursor==94,"Even a255-work budget visits each of the96 native descriptors only once per update");
+ //Actual recovered flood is synchronous: the next descriptor waits until the
+ //next update after this complete route has been traced, not a portable node budget.
+ flags.fill(0);live.fill(false);visits.clear();solves.clear();schedule={};live[0]=live[1]=true;flags[0]=flags[1]=1;
+ NativeNavigationGrid grid(14,14);NativeGridPath path(14,14);NativePathAvoidance avoidance;std::array<NativeGridPath::Result,2> results;
+ auto flood=[&](int index,int mode){check(mode==0,"Normal queued descriptors pass mode0 to original path solve");solves.push_back(index);results[index]=path.solve(grid,{{3,3}},{{8,8}},0,0,index,0,false,0,0,avoidance,[](){return 0u;});return results[index].ready();};
+ check(schedule.step(prepare,lookup,flood)==1&&flags[0]==6&&flags[1]==1&&results[0].nodes.size()==6&&results[1].nodes.empty(),"Default budget completes one real cost-gradient route and defers the next tank");
+ check(schedule.step(prepare,lookup,flood)==1&&flags[1]==6&&results[1].nodes==results[0].nodes&&solves==std::vector<int>({0,1}),"Next update completes the next tank's original route in registry order");
+ flags[0]=1;schedule.cursor=0;for(int z=0;z<14;z++)grid.mask(6,z)=0x4000;
+ check(schedule.step(prepare,lookup,flood)==1&&flags[0]==2&&results[0].status==NativeGridPath::Status::NoRoute,"A genuine failed flood publishes original completion-without-valid-path flags2");
+ std::cout<<checks<<" original native path descriptor scheduling and flood integration checks passed\n";
+}
 inline void nativeGridPathTests(){
  using P=NativeGridPath::Point;using S=NativeGridPath::Status;
  int checks=0,draws=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto random=[&](){++draws;return 0u;};NativePathAvoidance avoidance;
@@ -89,4 +138,5 @@ inline void nativeGridPathTests(){
  for(int row=0;row<6;row++){const int base=2+row*4;for(int x=2;x<=123;x++)for(int z=base;z<=base+1;z++)maze.mask(x,z)=0;if(row<5){const int x=(row&1)?2:122;for(int xx=x;xx<=x+1;xx++)for(int z=base+2;z<=base+5;z++)maze.mask(xx,z)=0;}}
  NativeGridPath longPath(128,128);const auto limited=longPath.solve(maze,{{3,3}},{{3,23}},0,0,0,0,false,0,0,avoidance,random);check(limited.status==S::PathCapacity&&limited.nodes.size()==512,"A real long serpentine corridor respects the original512-node descriptor limit");
  std::cout<<checks<<" original native grid flood, annulus, trace and capacity checks passed\n";
+ nativePathSchedulerTests();
 }
