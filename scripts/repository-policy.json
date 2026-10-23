@@ -238,6 +238,7 @@
     "native-prototype/world-scenery-state.h",
     "native-prototype/world-sheep-navigation.h",
     "native-prototype/world-magnet-effects.h",
-    "native-prototype/world-tank-motion.h"
+    "native-prototype/world-tank-motion.h",
+    "native-prototype/world-command-queue.h"
   ]
 }
