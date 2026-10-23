@@ -15,7 +15,7 @@ void trainingOpeningTests(TrainingSession& training,TankDrive& drive,Forcefields
  visit(2,3,49);
  check(!training.vm.flags[3]&&training.protectedObjects[3],"First-switch slice does not bypass second-switch prerequisite or track protection");
  check(training.winner==-1,"Opening does not fabricate mission completion");
- for(auto key:{SDLK_G,SDLK_R,SDLK_U,SDLK_F,SDLK_T,SDLK_Q,SDLK_P})check(trainingInspectionKey(key,0),"Normal play blocks inspection shortcuts");
- check(trainingInspectionKey(SDLK_RIGHT,SDL_KMOD_SHIFT)&&!trainingInspectionKey(SDLK_RETURN,0)&&!trainingInspectionKey(SDLK_W,0),"Normal camera and approved skip remain available");
+ for(auto key:{SDLK_G,SDLK_R,SDLK_U,SDLK_F,SDLK_T,SDLK_P})check(trainingInspectionKey(key,0),"Normal play blocks inspection shortcuts");
+ check(trainingInspectionKey(SDLK_RIGHT,SDL_KMOD_SHIFT)&&!trainingInspectionKey(SDLK_RETURN,0)&&!trainingInspectionKey(SDLK_W,0)&&!trainingInspectionKey(SDLK_Q,0),"Normal camera and approved skip remain available");
  std::cout<<checks<<" integrated Training opening checks passed (automation covers the first switch only)\n";
 }

@@ -51,6 +51,6 @@ int trainingSceneSelfTest(bool seekingOnly=false);
 int trainingSceneCombatTest();
 
 inline bool trainingInspectionKey(SDL_Keycode key,SDL_Keymod mod){
- switch(key){case SDLK_F1:case SDLK_G:case SDLK_R:case SDLK_T:case SDLK_P:case SDLK_Q:case SDLK_E:case SDLK_F:case SDLK_U:case SDLK_N:case SDLK_I:case SDLK_B:return true;default:break;}
+ switch(key){case SDLK_F1:case SDLK_G:case SDLK_R:case SDLK_T:case SDLK_P:case SDLK_E:case SDLK_F:case SDLK_U:case SDLK_N:case SDLK_I:case SDLK_B:return true;default:break;}
  return (mod&SDL_KMOD_SHIFT)&&(key==SDLK_LEFT||key==SDLK_RIGHT||key==SDLK_UP||key==SDLK_DOWN);
 }
