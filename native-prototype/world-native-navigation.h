@@ -90,6 +90,14 @@ struct NativeNavigationGrid {
  }
  void release(int x,int z){if(!contains(x,z))throw std::runtime_error("Native reservation out of bounds");reservations[x*128+z]=-1;}
  void clearReservations(){std::fill(reservations.begin(),reservations.end(),int8_t(-1));}
+ //485920 claims the waypoint cell and its negative-X/Z neighbours. The
+ //native caller4b22c0 clears its previous record through14e0 before claiming.
+ int reserveTankCells(int x,int z,int privateTankIndex){
+  if(!contains(x,z)||privateTankIndex<0||privateTankIndex>=96)throw std::runtime_error("Invalid native tank waypoint reservation");
+  int claimed=0;if(x&&z)claimed+=reserve(x-1,z-1,privateTankIndex);if(z)claimed+=reserve(x,z-1,privateTankIndex);if(x)claimed+=reserve(x-1,z,privateTankIndex);claimed+=reserve(x,z,privateTankIndex);return claimed;
+ }
+ //4859f0/485a90 clear unconditionally; adding an owner test changes the rule.
+ void releaseTankCells(int x,int z){if(x==-1||z==-1)return;if(!contains(x,z))throw std::runtime_error("Invalid native tank reservation release");if(x&&z)release(x-1,z-1);if(z)release(x,z-1);if(x)release(x-1,z);release(x,z);}
  void scenery(int x,int z,bool occupied){if(occupied)mask(x,z)|=0x4000;else mask(x,z)&=~0x4000u;}
  void clearActors(){for(int z=0;z<height;z++)for(int x=0;x<width;x++)mask(x,z)&=0xffffu;}
  void stampActor(int minimumX,int maximumX,int minimumZ,int maximumZ,uint32_t actorMask){
@@ -177,5 +185,7 @@ inline void nativeNavigationTests(const DriveData& drive){
   grid.mask(3,2)=P::overlayLiquid(0,4,6,uint8_t(known));
   for(int owner=0;owner<2;owner++){check((grid.admit(3,2,0,owner,1,0,false)==A::Accepted)==!(known&(1<<owner)),"Quicksand discovery affects the observing owner only");check(grid.admit(3,2,14,owner,1,0,false)==A::Accepted,"Movement class5 ignores native ground-liquid knowledge bits");}
  }
+
+ grid.clearReservations();check(grid.reserveTankCells(4,6,95)==4&&grid.reservation(3,5)==95&&grid.reservation(4,6)==95&&grid.reservation(2,5)==-1,"Native waypoint reservation claims exactly its inclusive negative-neighbour2x2 cells with a private tank index");check(grid.reserveTankCells(4,6,2)==0&&grid.reservation(4,6)==95,"A later reservation cannot overwrite any existing first claimant");grid.releaseTankCells(4,6);check(grid.reservation(3,5)==-1&&grid.reservation(4,6)==-1,"Native clear releases all four remembered waypoint cells");check(grid.reserveTankCells(0,0,0)==1&&grid.reserveTankCells(0,1,1)==1&&grid.reservation(0,0)==0&&grid.reservation(0,1)==1,"Axis-edge reservation skips negative neighbours and preserves prior claims");grid.releaseTankCells(-1,1);check(grid.reservation(0,1)==1,"Missing coordinate sentinel suppresses native reservation release");grid.releaseTankCells(0,1);check(grid.reservation(0,0)==-1&&grid.reservation(0,1)==-1,"Recovered reservation release is unconditional even when individual cells came from another first claimant");bool invalid=false;try{grid.reserveTankCells(1,1,96);}catch(const std::exception&){invalid=true;}check(invalid&&grid.reservation(1,1)==-1,"Private waypoint API rejects global actor IDs outside native96 before modifying cells");
  std::cout<<checks<<" original navigation masks, liquid knowledge, reservations and destination admission checks passed\n";
 }
