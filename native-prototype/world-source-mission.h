@@ -1,6 +1,6 @@
 #pragma once
-// Source scene adapter for independently scheduled original item-protection
-// records. Receiver actions51/52 dispatch to their mechanical-shell adapter.
+// Shared original campaign/tutorial scripts bind typed world systems.
+// Independent profiles remain for focused subsystem checks.
 //4871e0 allocates visible27 first, then private16 wrapper26. A refused
 // wrapper leaves the first shell allocated in the shipped code.
 struct SourceProtectionOwners {
@@ -25,14 +25,14 @@ struct SourceMissionAudio {
  explicit SourceMissionAudio(LevelSimulation& sim):simulation(sim){}
  bool request(const std::vector<int>& args){if(args.size()!=5)throw std::runtime_error("Invalid mission sound operands");if(simulation.paused)return false;if(!point)throw std::runtime_error("Missing mission camera sound point");const auto at=point();if(!std::isfinite(at.x)||!std::isfinite(at.y)||!std::isfinite(at.z))throw std::runtime_error("Invalid mission camera sound point");worldSound(simulation.physics.sound,args[3],args[4],at.x,at.y,at.z);return true;}
 };
-enum class SourceMissionProfile {Independent,StoneAgeBriefing,Training2};
+enum class SourceMissionProfile {Independent,StoneAgeBriefing,Training2,StoneAge1};
 struct SourceMissionSystems : MissionPresentation {
  LevelSimulation& simulation;SourceMissionActors actors;MissionVM vm;Forcefields fields;SourceProtectionOwners fieldOwners;SourceMissionHighlights highlights;SourceMissionCamera camera;SourceMissionAudio audio;
  std::vector<uint8_t> protectedRefs;std::vector<int> records,pulses,briefingRecords;int pendingInput=0;bool ownsTankController=false;std::unique_ptr<SourceNativeCombat> nativeCombat;
  explicit SourceMissionSystems(LevelSimulation& sim,SourceMissionProfile profile=SourceMissionProfile::Independent):simulation(sim),actors(sim,loadMissionData(sim.level.def.name,sim.level.def.index)),vm(actors.data.program),fields(sim.physics,loadForcefieldMeshes(),actors.data.named.size()),fieldOwners(sim.actors,actors.data.named.size()),highlights(sim,actors),camera(actors,*this),audio(sim),protectedRefs(actors.data.named.size(),0){
   if(sim.missionStep||sim.missionVisuals||(profile!=SourceMissionProfile::Independent&&sim.tankControllerStep))throw std::runtime_error("Source mission phase already bound");
   std::fill(vm.enabled.begin(),vm.enabled.end(),false);
-  if(profile==SourceMissionProfile::Training2)enableTraining2();else{
+  if(profile==SourceMissionProfile::Training2)enableTraining2();else if(profile==SourceMissionProfile::StoneAge1)enableStoneAge1();else{
   for(size_t index=0;index<actors.data.program.records.size();index++){
    const auto& record=actors.data.program.records[index];bool item=false;
    for(const auto& command:record.yes)if((command.opcode==51||command.opcode==52)&&actorRef(command.args.at(0)))item=true;
@@ -57,7 +57,28 @@ struct SourceMissionSystems : MissionPresentation {
  }
  SourceMissionSystems(LevelSimulation& sim,bool briefing):SourceMissionSystems(sim,briefing?SourceMissionProfile::StoneAgeBriefing:SourceMissionProfile::Independent){}
  void enableTraining2(){if(simulation.level.def.index!=25||actors.data.named.size()!=31||actors.data.program.records.size()!=303)throw std::runtime_error("Unreviewed complete tutorial graph");for(int i=0;i<303;i++){const auto& r=actors.data.program.records[i];for(const auto& c:r.conditions)switch(c.opcode){case 0:case 6:case 78:if(!actors.mapped(c.args.at(0)))throw std::runtime_error("Unmapped tutorial observation");if(c.opcode==6||c.opcode==78)actors.tankGroup(c.args[0]);break;case 1:case 2:case 33:case 34:case 35:case 36:case 45:case 46:case 71:case 85:break;default:throw std::runtime_error("Unbound tutorial condition");}for(const auto* list:{&r.yes,&r.no})for(const auto& c:*list){const auto& a=c.args;switch(c.opcode){case 10:if(!actors.mapped(a.at(0))||actors.data.named[a[0]].type!=1)throw std::runtime_error("Unbound tutorial removal");break;case 25:if(!actors.mapped(a.at(0)))throw std::runtime_error("Unbound tutorial camera");break;case 32:if(actors.tankGroup(a.at(0))<0)throw std::runtime_error("Unbound tutorial movement");break;case 48:case 49:if(!actors.mapped(a.at(0))||actors.gateRefs[a[0]]<0)throw std::runtime_error("Unbound tutorial gate");break;case 50:actors.switchSource(a.at(0));break;case 51:case 52:if(!itemRef(a.at(0))||!actors.mapped(a[0]))throw std::runtime_error("Unbound tutorial protection");break;case 63:case 64:if(!simulation.actors.valid(actors.highlightActor(a.at(0)).actor))throw std::runtime_error("Unbound tutorial highlight");break;case 16:case 73:if(a.at(0)<0||a[0]>=int(actors.data.program.text.size()))throw std::runtime_error("Unbound tutorial message");break;case 13:case 14:case 15:case 17:case 18:case 19:case 20:case 21:case 23:case 24:case 26:case 27:case 37:case 38:case 39:case 40:case 41:case 42:case 43:case 53:case 54:case 55:case 56:case 59:case 84:break;default:throw std::runtime_error("Unbound complete tutorial effect");}}records.push_back(i);vm.enabled[i]=true;}}
- // Reviewed original call3 ->108..160 tour. The rest of the campaign graph remains gated.
+ void enableStoneAge1(){if(simulation.level.def.index!=0||actors.data.named.size()!=35||actors.data.program.records.size()!=161)throw std::runtime_error("Unreviewed original campaign graph");enableBriefing();
+  if(!simulation.templateCatalog)simulation.templateCatalog=std::make_unique<TankTemplateCatalog>(decodeTankTemplates(levelBytes(simulation.level.def.name,"-tank-templates.bin"),levelBytes(simulation.level.def.name,"-tank-template-components.bin"),0,simulation.level.def.dimension));
+  const auto named=[&](int ref){if(!actors.mapped(ref))throw std::runtime_error("Unmapped campaign actor");};
+  for(int i=0;i<161;i++){const auto& r=actors.data.program.records[i];for(const auto& c:r.conditions){const auto& a=c.args;switch(c.opcode){case 0:named(a.at(0));break;case 6:named(a.at(0));if(actors.tankGroup(a[0])<0)throw std::runtime_error("Unbound campaign bucket tank");break;case 46:actors.switchSource(a.at(0));break;case 1:case 2:case 33:case 34:case 35:case 36:case 71:case 85:break;default:throw std::runtime_error("Unbound original campaign condition");}}
+   for(const auto* branch:{&r.yes,&r.no})for(const auto& c:*branch){const auto& a=c.args;switch(c.opcode){
+    case 25:named(a.at(0));break;
+    case 31:named(a.at(1));if(actors.tankGroup(a.at(0))<0)throw std::runtime_error("Unbound campaign attack tank");break;
+    case 32:if(actors.tankGroup(a.at(0))<0)throw std::runtime_error("Unbound campaign move tank");break;
+    case 48:case 49:named(a.at(0));if(actors.gateRefs.at(a[0])<0)throw std::runtime_error("Unbound campaign gate");break;
+    case 50:actors.switchSource(a.at(0));break;
+    case 51:case 52:if(!actorRef(a.at(0)))throw std::runtime_error("Unbound campaign protection actor");named(a[0]);break;
+    case 58:{if(a.size()!=5)throw std::runtime_error("Invalid campaign deployment operands");std::vector<int> parts;if(!simulation.templateCatalog->resolve(uint8_t(a[0]),uint8_t(a[1]),parts))throw std::runtime_error("Unbound campaign tank template");for(int id:parts){const auto& part=simulation.templateCatalog->components[id];if(part.kind==2&&!SourceWeaponRecipe::lookup(part.variant).ready)throw std::runtime_error("Unbound campaign template weapon");}break;}
+    case 61:if(a.size()!=4)throw std::runtime_error("Invalid campaign cleanup operands");for(int value:a)if(uint8_t(value)>=64)throw std::runtime_error("Unbound campaign cleanup bucket");break;
+    case 62:if(a.size()!=1||a[0]<0||a[0]>=64)throw std::runtime_error("Unbound campaign capacity register");break;
+    case 63:case 64:if(!simulation.actors.valid(actors.highlightActor(a.at(0)).actor))throw std::runtime_error("Unbound campaign highlight");break;
+    case 16:case 73:if(a.at(0)<0||a[0]>=int(actors.data.program.text.size()))throw std::runtime_error("Unbound campaign text");break;
+    case 13:case 14:case 15:case 17:case 18:case 20:case 21:case 23:case 24:case 26:case 27:case 37:case 38:case 39:case 40:case 41:case 43:case 53:case 54:case 55:case 56:case 59:case 84:break;
+    default:throw std::runtime_error("Unbound original campaign effect");}}
+   records.push_back(i);vm.enabled[i]=true;
+  }
+ }
+ // Reviewed original call3 ->108..160 tour, also retained as a scoped regression profile.
  void enableBriefing(){if(simulation.level.def.index!=0||actors.data.program.records.size()!=161||!briefingRecords.empty())throw std::runtime_error("Unreviewed source briefing graph");briefingRecords={3,4,107};for(int i=108;i<=160;i++)briefingRecords.push_back(i);auto inside=[](int i){return i==3||i==4||i==107||(i>=108&&i<=160);};
   for(int i:briefingRecords){const auto& r=actors.data.program.records.at(i);for(const auto& c:r.conditions)if(c.opcode!=1&&c.opcode!=36&&c.opcode!=85)throw std::runtime_error("Briefing has a gameplay predicate");for(const auto* list:{&r.yes,&r.no})for(const auto& c:*list){const auto& a=c.args;switch(c.opcode){case 39:if(i!=107)throw std::runtime_error("Unreviewed briefing sweep boundary");break;case 14:case 21:case 24:case 25:case 27:case 53:case 55:case 56:case 63:case 64:break;case 73:if(a.at(0)<0||a[0]>=int(actors.data.program.text.size()))throw std::runtime_error("Briefing message missing");break;case 18:if(!inside(a.at(0)))throw std::runtime_error("Briefing controls another mission record");break;case 20:if(i!=3||a.at(0)!=108)throw std::runtime_error("Unreviewed briefing call");break;case 41:if(a.at(0)<108||a.at(1)>160||a[0]>a[1])throw std::runtime_error("Briefing range escapes tour");break;default:throw std::runtime_error("Briefing has an unbound world effect");}}vm.enabled[i]=true;}
  }
@@ -80,6 +101,25 @@ struct SourceMissionSystems : MissionPresentation {
  }
  void step(){if(simulation.paused)return;actors.capture();for(int ref=0;ref<int(protectedRefs.size());ref++)if(protectedRefs[ref]&&actors.gone(ref)){protectedRefs[ref]=0;fieldOwners.queueRelease(ref);}vm.step(pendingInput);pendingInput=0;highlights.step();fieldOwners.flush();fields.sync();fields.step();}
 };
+
+void sourceFullMissionTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ {LoadedLevel level("L:0");LevelSimulation sim(level,true);SourceMissionSystems systems(sim,SourceMissionProfile::StoneAge1);auto& vm=systems.vm;auto& c=level.components;auto& p=sim.physics;int cue=0;systems.audio.point=[](){return ContactVector{10,2,12};};sim.physics.sound=[&](const auto& sound){if(sound.bank==4&&sound.sample==91)++cue;};
+  check(systems.records.size()==161&&systems.briefingRecords.size()==56&&systems.ownsTankController,"Normal Stone Age profile binds the complete original mission and native wrapper runtime");check(!systems.control&&systems.message==7&&systems.fieldOwners.count==5&&!vm.enabled[0]&&!vm.enabled[29]&&vm.enabled[106],"Original first sweep initializes protection and main record state while entering its briefing subroutine");
+  const auto original=c.pieces;const auto seed=p.randomState;const int skipped=systems.skipCutscene();check(skipped>0&&skipped<20000&&systems.control&&systems.camera.playerFollow()&&vm.flags[4]&&!vm.clockRunning,"Original full graph preserves the approved opening Enter skip and waits for its next-pass completion cue");bool unchanged=c.pieces.size()==original.size();for(size_t i=0;i<original.size();i++)unchanged&=c.pieces[i].x==original[i].x&&c.pieces[i].y==original[i].y&&c.pieces[i].z==original[i].z;check(unchanged&&!sim.templateSerial&&p.randomState==seed&&!cue,"Opening skip cannot move physical actors, invent reinforcements or flood completion audio");
+  systems.step();check(cue==1&&vm.clockRunning&&vm.clock==1&&!vm.enabled[2]&&!vm.enabled[5]&&vm.running[10]&&!sim.drive.searches.empty(),"Next normal sweep emits original completion sound once, starts clock/timer and admits real patrol routes");for(int tick=0;tick<10;tick++)systems.step();check(cue==1&&vm.clock==11&&!sim.templateSerial,"Original startup actions disable themselves while ordinary mission clock continues");
+  int waited=0;for(;waited<6000&&!sim.templateSerial;waited++)systems.step();check(waited>4000&&waited<5000&&sim.templateSerial==2,"Unmodified original countdown graph schedules its first two-tank reinforcement wave after four minutes");
+  std::vector<int> deployed;for(const auto& a:sim.activation.assemblies)if(a.group>=int(original.size()))deployed.push_back(a.group);check(deployed.size()==2,"Scheduled wave allocates exactly its two original template wrappers");const std::array<std::array<int,2>,2> points{{{{13,21}},{{21,15}}}};for(size_t i=0;i<deployed.size();i++){const int group=deployed[i];const auto pos=p.position(c.stacks[group].front());const auto& state=sim.tanks[group];check(pos.x==points[i][0]&&pos.z==points[i][1]&&pos.y==20&&state.deployment.active()&&state.deploymentFactory==sim.factories.front().source,"Actual reinforcement records preserve native spawn point, height and local-factory attack seed");}
+  int landed=0;for(int tick=0;tick<1000;tick++){sim.advanceRoutes(2048,0);sim.step();landed=0;for(int group:deployed)landed+=!sim.tanks[group].deployment.active();if(landed==2)break;}if(landed!=2){for(int group:deployed){const auto pos=p.position(c.stacks[group].front());std::cerr<<"Scheduled deployment diagnostic: group="<<group<<" y="<<pos.y<<" ground="<<p.world.height(pos.x,pos.z)/65536.0<<" vy="<<p.states[group].velocity.y<<" submerged="<<p.states[group].submerged<<" flags="<<sim.tanks[group].modes.flags<<'\n';}}check(landed==2,"Scheduled reinforcements descend and land through actual source terrain/contact simulation");
+  for(int group:deployed){const auto& state=sim.tanks[group];check((state.modes.flags&0x20000u)&&systems.nativeCombat->states[group].active.source==sim.factories.front().source,"Landed scheduled tanks enter the shared original factory attack controller");}
+  int remaining=0;check(systems.actors.observeTankCount(1,remaining)&&remaining>0&&systems.winner<0,"Active campaign retains real hostile ownership before receiver cleanup");
+  for(auto& receiver:sim.receivers){check(sim.requestReceiver(receiver.source,true),"Real receiver exposes its core through the existing mechanical adapter");DamagePacket packet{{10000,0,0,0,0,0,0}};sim.receiverDamage(receiver,2,packet);check(receiver.retiring,"Core destruction queues actual native receiver retirement");systems.step();check(!vm.flags[1]&&systems.winner<0,"Full mission cannot observe a pending receiver death before actor cleanup");sim.flushReceiverRemovals();systems.step();}
+  check(vm.flags[1]&&systems.winner<0&&std::none_of(vm.enabled.begin()+38,vm.enabled.begin()+74,[](bool value){return value;}),"All three actual receiver deaths disable reinforcement graph and begin original hostile cleanup without premature victory");int marked=0;for(const auto& scenery:level.gridScenery)marked+=(scenery.flags&3u)==3u;check(marked==40,"Live full campaign dispatches both original scenery barrier cleanup actions");sim.flushSceneryRemovals();
+  std::vector<int> radars;for(const auto& a:sim.activation.assemblies){const auto tank=tankComposition(c,sim.drive.data,a.group);if(tank.radar>=0&&c.pieces[tank.radar].variant==1)radars.push_back(tank.radar);}check(!radars.empty(),"Terminal campaign fixture uses surviving actual hostile radars");for(int radar:radars){DamagePacket packet{{10000,0,0,0,0,0,0}};sim.damagePart(radar,packet);}systems.step();check(systems.winner<0,"Marked final hostile radars cannot award victory before ordinary body retirement");p.flushRemovals();sim.refresh();const auto serial=sim.templateSerial;systems.step();check(vm.integers[7]==0&&systems.winner==0&&sim.templateSerial==serial,"Full original campaign awards local victory after final hostile owner retires and suppresses zero-enemy fallback reinforcements");
+ }
+ {LoadedLevel level("L:0");LevelSimulation sim(level,true);SourceMissionSystems systems(sim,SourceMissionProfile::StoneAge1);systems.audio.point=[](){return ContactVector{};};check(systems.skipCutscene()>0,"Independent loss fixture enters original live campaign");systems.step();check(sim.queueFactoryRemoval(0),"Factory-loss fixture queues its actual shared compound retirement");sim.flushFactoryRemovals();systems.step();check(!systems.control&&systems.vm.running[4]&&systems.winner<0,"Original factory-loss branch disables player control and starts five-second defeat timer");int ticks=0;for(;ticks<120&&systems.winner<0;ticks++)systems.step();check(ticks==81&&systems.vm.timers[4]==18&&systems.winner==1,"Original factory-loss graph observes truncated zero seconds at19 remaining ticks before end-of-sweep decrement");}
+ std::cout<<checks<<" complete Stone Age mission scheduling, reinforcement and terminal checks passed\n";
+}
 
 void sourceMissionCleanupTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);SourceMissionSystems systems(sim);auto& vm=systems.vm;auto& grid=level.gridScenery;auto& p=sim.physics;auto& c=level.components;
@@ -143,6 +183,7 @@ void sourceMissionRemovalTests(){int checks=0;auto check=[&](bool ok,const char*
 void sourceItemProtectionTests(){
  sourceMissionDeploymentTests();
  sourceMissionCleanupTests();
+ sourceFullMissionTests();
  training2FriendlyAutofireTests();
  training2MissionRuntimeTests();
  sourceMissionAudioTests();
