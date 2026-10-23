@@ -20,6 +20,7 @@ const corrupt=Buffer.from(exe);corrupt[offset(exe,0x6253b0+14*5)]=0;check(()=>as
 check(()=>assert.equal(actual.selection.toString('ascii',0,4),'TNSC'));check(()=>assert.deepEqual([4,8,12].map(p=>actual.selection.readUInt32LE(p)),[1,6,0]));
 const texture=resource('11:16');let selectionPixels=0;for(let style=0;style<6;style++){const body=112+style*1024;for(let y=0;y<32;y++)for(let x=0;x<32;x++){check(()=>assert.equal(actual.selection[body+y*32+x],texture[(42+style*32+y)*256+192+x]));selectionPixels++;}}
 check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/training1-command-markers.bin')).equals(actual.bytes)));
+const groups=actual.groups;check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>groups.bytes.readUInt32LE(p)),[1,6,6,980,groups.selection.length,11,0]));for(let group=0;group<7;group++)check(()=>assert.equal(groups.groupColors[group],exe[offset(exe,0x48c900+group*7)+6]));let groupPixels=0;for(let group=0;group<6;group++)for(let rank=0;rank<6;rank++){const sprite=groups.sprites[group*6+rank];for(let y=0;y<32;y++)for(let x=0;x<32;x++){check(()=>assert.equal(sprite.pixels[y*32+x],texture[(42+group*32+y)*256+rank*32+x]));groupPixels++;}}check(()=>assert.equal(groupPixels,36864));check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/shared-tank-groups.bin')).equals(groups.bytes)));
 let captures=0,cursorPixels=0,selectedPixels=0;
 if(!process.argv.includes('--assets-only')){
  check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1-command-markers.bin')).equals(actual.bytes)));

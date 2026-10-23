@@ -7,7 +7,7 @@ struct SidebarReadouts {
  // invented by this artwork layer. Original carried-object health max is1024;
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
  int carriedHealth=-1,partomaticHealth=-1;
- int stock=-1,production=-1;
+ int stock=-1,production=-1,controlGroup=-1;
 };
 struct GameplaySidebar {
  std::vector<SidebarImage> images;
@@ -18,6 +18,9 @@ struct GameplaySidebar {
   if(i.x<0||i.width<1||i.x>640-i.width||skip<0||count<0||skip+count>i.height||dy<0||dy+count>480||palette.size()!=256||pitch<640*4)throw std::runtime_error("Invalid sidebar draw span");
   for(int y=0;y<count;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(dy+y)*pitch);for(int x=0;x<i.width;x++){const uint8_t index=i.states[state][(y+skip)*i.width+x];if(i.id<0||index)row[i.x+x]=palette[index];}}
  }
+ int swatchAt(int x,int y)const{for(int group=0;group<6;group++){const auto& swatch=image(group);if(x>=swatch.x&&x<swatch.x+swatch.width&&y>=swatch.y&&y<swatch.y+swatch.height)return group;}return -1;}
+ int swatchEvent(SDL_Renderer* renderer,const SDL_Event& event)const{if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_LEFT)return -1;auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))throw std::runtime_error(SDL_GetError());return swatchAt(int(logical.button.x),int(logical.button.y));}
+ void swatches(const std::vector<uint32_t>& palette,void* pixels,int pitch,int selected=-1)const{for(int group=0;group<6;group++)blit(image(group),palette,pixels,pitch,group==selected?2:0);}
  void drawFrame(const std::vector<uint32_t>& palette,void* pixels,int pitch,bool sidebarVisible=true)const{
   if(W==640)for(int id=-2;id>=-4;id--)blit(image(id),palette,pixels,pitch);
   else{
@@ -33,7 +36,7 @@ struct GameplaySidebar {
   drawFrame(palette,pixels,pitch);
   // The menu/zoom controls and empty inspection backgrounds are original
   // artwork only. They do not expose unimplemented gameplay commands.
-  for(int id:{0,1,2,3,4,5,12,16,6,49})blit(image(id),palette,pixels,pitch);
+  for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
   if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
@@ -73,6 +76,7 @@ GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
 }
 GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");return decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 void sidebarMinimapTrimTests(const GameplaySidebar& sidebar){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101;const int pitch=640*4+16;const uint32_t sentinel=0xff12ab9e;std::vector<uint32_t> actual((pitch/4)*480,sentinel),expected=actual;sidebar.minimapTrim(palette,actual.data(),pitch);const auto& panel=sidebar.image(-1);for(int y=8;y<152;y++)for(int x=8;x<152;x++){const double a=(x+.5-80)/72,b=(y+.5-8)/72,wx=(b+a)/2,wz=(b-a)/2;if(!(wx>=0&&wz>=0&&wx<1&&wz<1))expected[y*(pitch/4)+x]=palette[panel.states[0][y*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55}){const auto& image=sidebar.image(id);for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){const auto color=image.states[0][y*image.width+x];if(color)expected[(image.y+y)*(pitch/4)+image.x+x]=palette[color];}}check(actual==expected,"Minimap trim restores original panel outside independently projected diamond and both source corner-art layers");check(actual[80*(pitch/4)+80]==sentinel&&actual[16*(pitch/4)+80]==sentinel,"Trim preserves the live map center and north interior rather than redrawing a replacement map");check(actual[8*(pitch/4)+8]==palette[panel.states[0][8*168+8]]&&actual[151*(pitch/4)+151]==palette[panel.states[0][151*168+151]],"Original stone corners survive the map's prior black rectangle");auto saved=actual;sidebar.minimapTrim(palette,actual.data(),pitch);check(actual==saved,"Repeated map presentation does not accumulate or mutate original trim");bool outside=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++)if(x<8||x>=155||y<8||y>=152)outside&=actual[y*(pitch/4)+x]==sentinel;check(outside,"Decorative trim preserves the gameplay aperture, other sidebar controls and padded pitch");std::cout<<checks<<" original minimap panel-trim and corner-art checks passed\n";}
+void sidebarGroupPointerTests(SDL_Window* window,SDL_Renderer* renderer){const auto sidebar=loadGameplaySidebar();int checks=0;for(int group=0;group<6;group++){const auto& swatch=sidebar.image(group);SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=SDL_BUTTON_LEFT;if(!SDL_RenderCoordinatesToWindow(renderer,swatch.x+swatch.width/2.0f,swatch.y+swatch.height/2.0f,&event.button.x,&event.button.y)||sidebar.swatchEvent(renderer,event)!=group)throw std::runtime_error("Scaled sidebar click must recall the corresponding native swatch");++checks;event.button.button=SDL_BUTTON_RIGHT;if(sidebar.swatchEvent(renderer,event)!=-1)throw std::runtime_error("Magnet button must not recall a sidebar group");++checks;}std::cout<<checks<<" native sidebar group pointer transform checks passed\n";}
 int sidebarTests(const GameplaySidebar& sidebar){
  sidebarMinimapTrimTests(sidebar);
  int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
@@ -81,6 +85,8 @@ int sidebarTests(const GameplaySidebar& sidebar){
  for(int y=0;y<480;y++)for(int x=0;x<W;x++){if(GameplaySidebar::worldPoint(x,y))check(pixels[y*(pitch/4)+x]==sentinel);else check(pixels[y*(pitch/4)+x]!=sentinel);}
  for(int y=0;y<480;y++)for(int x=W;x<pitch/4;x++)check(pixels[y*(pitch/4)+x]==sentinel);
  for(const auto& image:sidebar.images){check(image.states.size()==size_t(image.id<0?1:image.id==23?0:6));for(const auto& state:image.states)check(state.empty()||state.size()==size_t(image.width*image.height));}
+ // Selected swatches use recovered BODY2; all other swatches retain BODY0.
+ for(int selected=-1;selected<6;selected++){std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.swatches(palette,pixels.data(),pitch,selected);bool matches=true;for(int group=0;group<6;group++){const auto& swatch=sidebar.image(group);const auto& state=swatch.states[group==selected?2:0];for(int y=0;y<swatch.height;y++)for(int x=0;x<swatch.width;x++){const auto color=state[y*swatch.width+x];matches&=pixels[(swatch.y+y)*(pitch/4)+swatch.x+x]==(color?palette[color]:sentinel);}check(sidebar.swatchAt(swatch.x+swatch.width/2,swatch.y+swatch.height/2)==group);}check(matches);check(sidebar.swatchAt(80,80)==-1&&sidebar.swatchAt(300,200)==-1);}
  // Keyed widgets leave their zero pixels untouched, including padded pitch.
  for(const auto& i:sidebar.images)if(i.id>=0&&!i.states.empty()&&!i.states[0].empty()){
   std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.blit(i,palette,pixels.data(),pitch);for(int y=0;y<i.height;y++)for(int x=0;x<i.width;x++){const int index=i.states[0][y*i.width+x];check(pixels[(i.y+y)*(pitch/4)+i.x+x]==(index?palette[index]:sentinel));}

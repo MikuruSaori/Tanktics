@@ -68,6 +68,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
  Copy-Item -LiteralPath .\world-assets\training1-font.bin -Destination .\bin\world-assets\training1-font.bin
  Copy-Item -LiteralPath .\world-assets\training1-command-markers.bin -Destination .\bin\world-assets\training1-command-markers.bin
+ Copy-Item -LiteralPath .\world-assets\shared-tank-groups.bin -Destination .\bin\world-assets\shared-tank-groups.bin
  Copy-Item -LiteralPath .\world-assets\training1-highlights.bin -Destination .\bin\world-assets\training1-highlights.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-mesh.bin -Destination .\bin\world-assets\training1-forcefield-mesh.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-shading.bin -Destination .\bin\world-assets\training1-forcefield-shading.bin

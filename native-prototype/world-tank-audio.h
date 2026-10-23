@@ -11,15 +11,16 @@ struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sampl
 struct TankResponse {int unit,event,rank=0;};
 struct TankAudio {
  TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;TankEngineSound magnet;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
- std::function<int(int,int)> rank;
+ int groupResponseCooldown=0;std::function<int(int,int)> rank;
  //4065a0 initializes pitch step from response67 sample rate /24.
  static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
  TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a),engines(d.c.stacks.size()){}
- void reset(){engines.assign(drive.c.stacks.size(),{});magnet={};channels.fill(-1);responses.clear();audio.reset();}
+ void reset(){groupResponseCooldown=0;engines.assign(drive.c.stacks.size(),{});magnet={};channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  bool request(int group,int event,int level=-1){
-  if(group<0||group>=int(drive.c.stacks.size())||(event!=0&&event!=1&&event!=3&&event!=8&&event!=10))return false;
+  if(group<0||group>=int(drive.c.stacks.size())||(event!=0&&event!=1&&event!=3&&event!=4&&event!=8&&event!=10))return false;
+  if(event==4){if(groupResponseCooldown)return false;groupResponseCooldown=15;}
   // Removal invalidates queued commands/readiness for that assembly.
   if(event==8)responses.erase(std::remove_if(responses.begin(),responses.end(),[&](const auto& r){return r.unit==group;}),responses.end());
   if(std::any_of(responses.begin(),responses.end(),[&](const auto& r){return r.unit==group&&r.event==event;}))return false;
@@ -34,7 +35,7 @@ struct TankAudio {
   magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
  }
  void step(double listenerX,double listenerZ){
-  stepMagnet(listenerX,listenerZ);
+  if(groupResponseCooldown)--groupResponseCooldown;stepMagnet(listenerX,listenerZ);
   engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}responses.clear();audio.stopResponse();return;}
   for(int group=0;group<int(engines.size());group++){
    auto& e=engines[group];const auto stats=drive.stats(group);int radar=-1;

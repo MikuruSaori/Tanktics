@@ -208,6 +208,7 @@
 !/native-prototype/world-switches.h
 !/native-prototype/world-tank-audio-tests.h
 !/native-prototype/world-tank-audio.h
+!/native-prototype/world-tank-groups.h
 !/native-prototype/world-tank-motion.h
 !/native-prototype/world-tank-status.h
 !/native-prototype/world-tank-targeting.h

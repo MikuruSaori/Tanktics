@@ -30,6 +30,12 @@ struct BodyTargetQuery {
 };
 // Original 3D cursor models and forty weapon-range triangles. Context and
 // pointer-to-world observations come from the current inspection controls.
+#include "world-tank-groups.h"
+struct TankGroupArtwork {Scenery selection;std::array<uint8_t,7> colors{};std::array<uint8_t,4> owners{};std::array<uint16_t,980> prefixes{};};
+TankGroupArtwork decodeTankGroupArtwork(const std::vector<uint8_t>& bytes){
+ if(bytes.size()<32+11+1960+16||std::memcmp(bytes.data(),"TNGG",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=6||le32(bytes.data()+12)!=6||le32(bytes.data()+16)!=980||le32(bytes.data()+20)!=bytes.size()-32-11-1960||le32(bytes.data()+24)!=11||le32(bytes.data()+28))throw std::runtime_error("Invalid original tank group artwork");TankGroupArtwork out;size_t at=32;for(int group=0;group<7;group++){out.colors[group]=bytes[at++];if(out.colors[group]!=TankControlGroups::radarColor(group))throw std::runtime_error("Mixed native group palette");}for(auto& color:out.owners)color=bytes[at++];for(auto& count:out.prefixes){count=uint16_t(bytes[at]|(uint16_t(bytes[at+1])<<8));at+=2;if(count>8192)throw std::runtime_error("Invalid original instance color prefix");}out.selection=decodeScenery(std::vector<uint8_t>(bytes.begin()+at,bytes.end()),8192,8192);if(out.selection.sprites.size()!=36||!out.selection.instances.empty())throw std::runtime_error("Mixed original group selection artwork");for(const auto& sprite:out.selection.sprites)if(sprite.width!=32||sprite.height!=32)throw std::runtime_error("Invalid original group selection dimensions");return out;
+}
+const TankGroupArtwork& tankGroupArtwork(){static const auto art=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-tank-groups.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing original tank group artwork; run prepare-command-markers.cjs");return decodeTankGroupArtwork(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return art;}
 struct CommandMarkerSequence {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
 struct CommandMarkerData {
  PartMeshes meshes;Scenery selection;std::vector<CommandMarkerSequence> sequences;std::array<uint8_t,14> colors{};std::array<int,4096> sine{};
@@ -47,7 +53,7 @@ CommandMarkerData decodeCommandMarkers(const std::vector<uint8_t>& b){
  const int selectionBytes=integer();if(selectionBytes<0||size_t(selectionBytes)!=b.size()-pos)throw std::runtime_error("Invalid command selection artwork span");out.selection=decodeScenery(std::vector<uint8_t>(b.begin()+pos,b.end()),8192,8192);if(out.selection.sprites.size()!=6||!out.selection.instances.empty())throw std::runtime_error("Invalid command selection artwork");for(const auto& sprite:out.selection.sprites)if(sprite.width!=32||sprite.height!=32)throw std::runtime_error("Invalid command selection artwork dimensions");
  return out;
 }
-CommandMarkerData loadCommandMarkers(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-command-markers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing command marker cache; run build-world.ps1");return decodeCommandMarkers(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+CommandMarkerData loadCommandMarkers(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-command-markers.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing command marker cache; run build-world.ps1");auto out=decodeCommandMarkers(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));const auto& groups=tankGroupArtwork().selection.sprites;out.selection.sprites.insert(out.selection.sprites.end(),groups.begin(),groups.end());return out;}
 //47b250 type11: shared half-wave size phase, per-context Y rotation.
 struct CommandCursorMotion {
  int phase=0,yaw=0,scale=65536;
@@ -62,7 +68,7 @@ struct CommandMarkers {
  void reset(){cursorVisible=false;mode=-1;frame=dwell=0;selected=-1;selectionStyle=0;selectedMany.clear();selectionOwners.clear();selection.instances.clear();flash=hover=previousHover=-1;ringShade=-16;orbit=pulse=ringCount=0;cursorMotion={};cursorCache={-1,-1,-1,-1};shadeCache=-100;}
  void setCursor(int selector,ContactVector worldPoint){if(selector<0){cursorVisible=false;return;}if(selector<0x400e||selector>0x4015)throw std::runtime_error("Unsupported command cursor selector");if(mode!=selector){mode=selector;frame=0;dwell=data.sequences.at(mode-0x400e).frames[0][1]&63;}point=worldPoint;cursorVisible=true;}
  void setHover(int ref){hover=ref>=0&&ref<int(physics.c.pieces.size())&&physics.c.pieces[ref].active?ref:-1;}
- void setSelected(int radarRef,int style=0){if(style<0||style>5)throw std::runtime_error("Unsupported selected tank marker style");selectedMany.clear();selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
+ void setSelected(int radarRef,int style=0){if(style<0||style>41)throw std::runtime_error("Unsupported selected tank marker style");selectedMany.clear();selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
  void setSelectedMany(const std::vector<std::array<int,2>>& values){selectedMany=values;selected=values.empty()?-1:values.back()[0];}
  void click(){flash=0;}
  std::array<int,2> weaponRange(int ref)const{
