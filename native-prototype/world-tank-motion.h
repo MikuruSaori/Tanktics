@@ -1,7 +1,7 @@
 #pragma once
 // Vertical portion of native boat controller4b38b0. Native425bb0 runs actor
-// forces before generic wrapper buoyancy49a3c0; the portable source frame
-// still awaits that phase migration.4b3520 resets idle tracked-tank velocity
+// forces before generic wrapper buoyancy49a3c0, as does the source frame.
+//4b3520 resets idle tracked-tank velocity
 // before gravity is added. Horizontal propulsion remains the portable adapter.
 struct NativeBoatMotion {
  static int32_t vertical(int32_t velocity,bool free,bool submerged,int resistance,bool idle){

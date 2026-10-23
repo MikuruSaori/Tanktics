@@ -887,17 +887,21 @@ struct LevelSimulation : CarrierControls {
  }
  void step(){
   if(paused)return;
-  stepLiquidSurfaces();stepReceivers();if(missionStep)missionStep();activateSheepBodies();stepSwitches();
+  stepLiquidSurfaces();stepReceivers();activateSheepBodies();stepSwitches();
   stepGates();effects->animationStep();sceneryAnimationStep();++level.powerupTicks;
   prepare(carrier,bird.yaw);
-  carrier.consumeClick();carrier.prepareMagnet();stepWorkers();stepFactoryHighlights();refresh();stepPowerups();drive.step();stepLiquidEntries();stepQuicksand();stepLiquidDamage(true);stepIgnition();
+  carrier.consumeClick();carrier.prepareMagnet();stepWorkers();stepFactoryHighlights();refresh();stepPowerups();stepLiquidEntries();stepQuicksand();stepLiquidDamage(true);stepIgnition();
+  //425bb0:491680 receives commands and visits actors before499f80 integrates
+  //roots. Native mission4ba070 observes the resulting world at frame end.
+  const auto revision=physics.lifecycleRevision;stepCombatActors();drive.step();
   // Source relative input and independent parts share the normal clock. The
   // legacy pointer adapter remains available to existing isolated checks.
   const bool physical=carrier.motion.pending||carrier.motion.commanded;
   if(physical)carrier.stepPhysical(bird.yaw);
-  const auto nativeTankPass=actors.nativeTanks;const auto revision=physics.lifecycleRevision;carrier.step(true);for(const auto actor:nativeTankPass)actors.commitNativeTankPose(actor);stepCombatActors();stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushScriptedResourceRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
+  const auto nativeTankPass=actors.nativeTanks;carrier.step(true);for(const auto actor:nativeTankPass)actors.commitNativeTankPose(actor);stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushScriptedResourceRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
   cameraShake.step();effects->pool.step([this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});effects->pool.flush();stepSceneryAnimations();flushSceneryRemovals();
   if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
+  if(missionStep)missionStep();
   if(commitCommands)commitCommands();
  }
  void render(const MarkerRenderMotion* presentation=nullptr,double alpha=1){updateFactoryVisuals();updateSwitchVisuals();updateReceiverVisuals();updateTransmitterVisuals();bird.update(level.scene);auto extra=bird.instances();auto transient=effects->instances(level.scene);if(missionVisuals){const auto visuals=missionVisuals(level.scene);transient.insert(transient.end(),visuals.begin(),visuals.end());}const auto projectiles=combat->instances(level.scene);extra.insert(extra.end(),projectiles.begin(),projectiles.end());if(contextMarkers){const auto draw=presentation?presentation->motion(*contextMarkers,alpha):contextMarkers->cursorMotion;contextMarkers->update(level.scene,0,0,presentation?&draw:nullptr);const auto markers=presentation?presentation->instances(*contextMarkers,alpha):contextMarkers->instances();extra.insert(extra.end(),markers.begin(),markers.end());}level.syncComponents(extra,playerCarrier.source,transient);}
@@ -2041,7 +2045,7 @@ void sourceBoatNavigationTests(){
 }
 void sourceBoatStartupTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);auto& c=level.components;auto& p=sim.physics;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
- check(NativeBoatMotion::vertical(0,true,false,0,false)==-8192,"Boat controller starts gravity after the first root integration");
+ check(NativeBoatMotion::vertical(0,true,false,0,false)==-8192,"Boat controller supplies gravity for the first root integration");
  check(NativeBoatMotion::vertical(-8192,true,false,0,false)==-16179,"Air drag precedes native boat gravity with truncation toward zero");
  check(NativeBoatMotion::vertical(65536,true,true,0x1999,false)==50791,"Immersed free boat applies liquid resistance before gravity");
  check(NativeBoatMotion::vertical(65536,false,true,0x1999,false)==58983,"Grounded immersed boat retains drag without gravity");
@@ -2051,7 +2055,7 @@ void sourceBoatStartupTests(){
  for(const auto& a:sim.activation.assemblies)if(sim.nativeBoat(a.group)){boats.push_back(a.group);start.push_back(p.position(c.stacks[a.group].front()));actors.push_back(sim.actorOwners.wrapper(a.group));check(a.owner==1&&p.states[a.group].moving&&p.rootMotion(a.group).isFree(),"Saved enemy boat constructor admits free integration without a player order");}
  check(boats.size()==2&&start[0].y>30&&start[1].y>630,"Both original boat recipes retain their elevated serialized positions");
  const auto bodyCount=c.pieces.size();const auto generated=level.generated.size();sim.step();
- for(size_t i=0;i<boats.size();i++){const int g=boats[i];const auto at=p.position(c.stacks[g].front());std::cout<<"Boat first step "<<i<<" authored "<<start[i].y<<" actual "<<at.y<<" vy "<<p.states[g].velocity.y<<" grounded "<<p.states[g].grounded<<"\n";check(std::abs(at.y-start[i].y)<=2.0/65536&&p.states[g].velocity.y==-.125,"Boat gravity executes after physical integration in actual global wrapper phase");}
+ for(size_t i=0;i<boats.size();i++){const int g=boats[i];const auto at=p.position(c.stacks[g].front());std::cout<<"Boat first step "<<i<<" authored "<<start[i].y<<" actual "<<at.y<<" vy "<<p.states[g].velocity.y<<" grounded "<<p.states[g].grounded<<"\n";check(std::abs(at.y-(start[i].y-.125))<=2.0/65536&&p.states[g].velocity.y==-.125,"Boat actor gravity executes before physical integration in the original global wrapper phase");}
  std::vector<ContactVector> pausedAt;for(int g:boats)pausedAt.push_back(p.position(c.stacks[g].front()));sim.paused=true;sim.step();for(size_t i=0;i<boats.size();i++)check(p.position(c.stacks[boats[i]].front()).y==pausedAt[i].y&&p.states[boats[i]].velocity.y==-.125,"Pause freezes admitted saved boat motion");sim.paused=false;
  for(int tick=1;tick<5400;tick++)sim.step();
  for(size_t i=0;i<boats.size();i++){const int g=boats[i],root=c.stacks[g].front();const auto at=p.position(root);const auto& cell=p.world.cells.at(p.world.cell(at.x,at.z));std::cout<<"Boat startup source "<<sim.activation.assembly(g)->source<<" at "<<at.x<<","<<at.y<<","<<at.z<<" bottom "<<at.y+p.world.parts[root].bounds[2]/65536.0<<" water "<<cell.water/65536.0<<" velocity "<<p.states[g].velocity.y<<"\n";
