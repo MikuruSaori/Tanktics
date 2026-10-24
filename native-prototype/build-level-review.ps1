@@ -245,6 +245,10 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-scenery-flame-impact.bin')){
+  node .\prepare-destruction-effects.cjs --scenery-flame-impact
+  if($LASTEXITCODE -ne 0){throw 'Original scenery flame impact preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-burning-effects.bin')){
   node .\prepare-destruction-effects.cjs --burning
   if($LASTEXITCODE -ne 0){throw 'Original persistent fire artwork preparation failed'}

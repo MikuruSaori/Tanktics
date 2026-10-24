@@ -3,6 +3,9 @@
 //4b6410 initializes material class6; model OBJHITS/OBJARM are unrelated.
 struct GridScenery {
  int original=0,x=0,z=0,type=0,model=0,sprite=0;uint32_t flags=1;int16_t health=1024;uint8_t material=6;
+ uint8_t burnCount=0,burnPeriod=0,burnDelay=0,burnIntensity=0;
+ bool ignite(uint8_t count,uint8_t period,uint8_t intensity){if(!active()||(flags&4u))return false;flags|=8u;burnCount=count;burnPeriod=burnDelay=period;burnIntensity=intensity;return true;}
+ bool burnPacket(DamagePacket& packet){if(!active()||!(flags&8u))return false;if(burnDelay){--burnDelay;return false;}packet={};packet[6]=burnIntensity;if(burnCount>1){burnDelay=burnPeriod;--burnCount;}else flags&=~8u;return true;}
  bool active()const{return (flags&1)!=0;}
  static bool destructible(int type){switch(type){case 82:case 83:case 84:case 85:case 86:case 87:case 90:case 91:case 92:case 93:case 94:case 95:case 99:case 100:case 101:case 102:case 104:case 105:case 106:case 107:case 108:case 109:case 117:case 118:case 119:case 120:case 121:case 122:return false;default:return true;}}
  struct Hit {bool accepted=false,dead=false;int amount=0,channel=0;};
