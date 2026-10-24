@@ -423,13 +423,17 @@ struct ContactPhysics {
   return (a-b).unit();
  }
  ContactVector groundNormal(double x,double z)const{const auto d=downhill(x,z);if(!d.length())return {0,1,0};return (ContactVector{0,d.dot(d),0}-d*d.y).unit();}
- void ground(int group){
+ void landingAudio(int group,double speed){
+  if(c.stacks[group].size()!=1)return;const int id=c.stacks[group].front();if(landingSound&&landingSound(id,speed))return;
+  const auto p=position(id);const int material=world.material(p.x,p.z);const std::array<int,5> samples{{24,23,22,26,25}};if(material>=0&&material<5)worldSound(sound,4,samples[material],p.x,p.y,p.z,std::min(128,int(speed*128)));
+ }
+ void ground(int group,bool observeLanding=true){
   int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;updateRootMotion(group);
   if(bottom>h+0.25){state.grounded=false;return;}
   if(bottom>h&&!state.grounded)return;
   // Observe strict penetration before the portable ground response clamps it.
   if(bottom<h&&terrainContact)terrainContact(group,int32_t(std::trunc(p.y*65536)),world.parts[id].bounds[2],world.height(p.x,p.z));
-  if(!state.grounded&&state.velocity.y<0&&bottom<h&&c.stacks[group].size()==1&&!(landingSound&&landingSound(id,std::abs(state.velocity.y)))){const int material=world.material(p.x,p.z);const std::array<int,5> samples{{24,23,22,26,25}};if(material>=0&&material<5)worldSound(sound,4,samples[material],p.x,p.y,p.z,std::min(128,int(std::abs(state.velocity.y)*128)));}
+  if(observeLanding&&!state.grounded&&state.velocity.y<0&&bottom<h)landingAudio(group,std::abs(state.velocity.y));
   translate(group,{0,h-bottom,0});auto normal=groundNormal(p.x,p.z);double component=state.velocity.dot(normal),restitution=world.surfaces.at(world.material(p.x,p.z)*2+1)/65536.0;
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
   const double rebound=state.velocity.dot(normal);state.grounded=rebound<0.125;
@@ -503,6 +507,11 @@ struct ContactPhysics {
      // is clear of every other body, scene solid, terrain and map edge.
      if(hit.initial&&hit.piece>=0){const auto separation=contactSeparation(box(id),box(hit.piece));const auto correction=separation.normal*(separation.distance+3.0/65536);if(!worldSweep(box(id),correction,int(group),true).hit)translate(int(group),correction);}
      const double skin=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5?0:3.0/65536/std::max(movement.length(),1.0/65536);translate(int(group),movement*std::max(0.0,hit.fraction-skin));contacts++;
+     // Continuous terrain contact stops exactly on the surface and removes
+     // inward velocity below. Observe its original incoming landing speed now,
+     // before ground() can lose both penetration and downward velocity.
+     const bool terrainLanding=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5&&!state.grounded&&state.velocity.y<0;
+     if(terrainLanding)landingAudio(int(group),std::abs(state.velocity.y));
      if(hit.obstacle&&hit.obstacle->kind==4&&gridContact)gridContact(id,*hit.obstacle);
      if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0){if(bodyImpact)bodyImpact(id,hit.piece);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(hit.group)).dot(hit.normal)),1.0,hit.piece);}const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
      if(c.pieces[id].entityType==9&&!hit.initial){
@@ -512,7 +521,7 @@ struct ContactPhysics {
       const auto slideVelocity=state.velocity-hit.normal*std::min(0.0,state.velocity.dot(hit.normal));const auto slide=slideVelocity*((steps-substep-hit.fraction)/steps);
       const auto next=worldSweep(box(id),slide,int(group),true);const double f=next.hit?std::max(0.0,next.fraction-3.0/65536/std::max(slide.length(),1.0/65536)):1;translate(int(group),slide*f);
      }
-     ground(int(group));water(int(group));status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
+     ground(int(group),!terrainLanding);water(int(group));status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
