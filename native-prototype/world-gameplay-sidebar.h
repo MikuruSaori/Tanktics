@@ -51,7 +51,10 @@ struct GameplaySidebar {
   const int gain=int(float(fill.width*65536)*3.8146972e-08f*65536.0f);
   const int position=int(float(gain)*float(std::clamp(value,0,400)*65536)*1.5258789e-05f)/65536;
   // 416bf0 submits the original fill; moving widget51 is the progress readout.
-  blit(fill,palette,pixels,pitch);auto moved=marker;moved.x+=position;blit(moved,palette,pixels,pitch);
+  // The item-progress aperture is black, including zero-key gaps in its trim.
+  blit(fill,palette,pixels,pitch);
+  for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)if(!fill.states[0][size_t(y)*fill.width+x])row[fill.x+x]=0xff000000u;}
+  auto moved=marker;moved.x+=position;blit(moved,palette,pixels,pitch);
  }
  void bar(int fillId,int markerId,int value,int maximum,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
   const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;

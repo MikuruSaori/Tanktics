@@ -15,6 +15,8 @@ struct TankAudio {
  //4065a0 initializes pitch step from response67 sample rate /24.
  static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
+ //407070 uses the global track variant, independently of tank ownership.
+ static std::pair<int,int> movementSample(int variant){if(variant>=0&&variant<=3)return {0,variant+12};if(variant>=4&&variant<=8)return {1,variant+9};if(variant>=9&&variant<=14)return {2,variant+2};if(variant>=15&&variant<=20)return {3,variant+1};if(variant>=21&&variant<=24)return {4,variant+38};return {-1,-1};}
  TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a),engines(d.c.stacks.size()){}
  void reset(){groupResponseCooldown=0;engines.assign(drive.c.stacks.size(),{});magnet={};channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
@@ -38,13 +40,13 @@ struct TankAudio {
   if(groupResponseCooldown)--groupResponseCooldown;stepMagnet(listenerX,listenerZ);
   engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}responses.clear();audio.stopResponse();return;}
   for(int group=0;group<int(engines.size());group++){
-   auto& e=engines[group];const auto stats=drive.stats(group);int radar=-1;
+   auto& e=engines[group];const auto stats=drive.actorEligible?drive.actorStats(group):drive.stats(group);int radar=-1;
    if(drive.c.stacks[group].size()>1)for(int id:drive.c.stacks[group])if(drive.c.pieces[id].active&&drive.c.pieces[id].kind==3&&drive.c.pieces[id].variant==0&&id!=drive.crane.held)radar=id;
    if(radar!=e.radar){if(e.radar>=0)request(group,8);if(radar>=0)request(group,10);stop(group);e={};e.radar=radar;}
    e.ready=stats.active;
    if(!stats.active){stop(group);e={};e.radar=radar;continue;}
-   const auto& order=drive.orders[group];const bool running=order.next<order.route.size()&&drive.controls()&&drive.physics.driven[group];
-   const int variant=drive.c.pieces[stats.tracks].variant;e.position=drive.physics.position(stats.tracks);e.bank=0;e.sample=variant>=0&&variant<=3?variant+12:-1;
+   const auto& order=drive.orders[group];const bool running=order.next<order.route.size()&&(order.actor||drive.controls())&&drive.physics.driven[group];
+   const int variant=drive.c.pieces[stats.tracks].variant;e.position=drive.physics.position(stats.tracks);const auto clip=movementSample(variant);e.bank=clip.first;e.sample=clip.second;
    if(e.tail){e.tail--;e.pitch=std::max(1500,e.pitch-800);}
    if(running){
     // The portable driver has no original +b7 force accumulator. Estimate its
