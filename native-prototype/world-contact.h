@@ -259,14 +259,15 @@ struct ContactPhysics {
  // Portable scene sweep for a compound body not stored as tank pieces.
  // worldSweep adds terrain and boundaries. Match
  // existing scenery's conservative radius/canopy adapter, not invented boxes.
- ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false)const{
+ using SweepAdmission=std::function<bool(int,const ContactObstacle*)>;
+ ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,const SweepAdmission& admit={})const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   auto obstacles=collisionObstacles(excludedGroup);if(projectile&&projectileLeaves)projectileLeaves(obstacles);
-  for(const auto* obstacle:obstacles){auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
-  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(collidable(id)){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=responseMass(int(group));consider(hit);}}
+  for(const auto* obstacle:obstacles){if(admit&&!admit(-1,obstacle))continue;auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
+  for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;for(int id:c.stacks[group])if(collidable(id)&&(!admit||admit(id,nullptr))){auto hit=contactSweep(body,delta,box(id),recoverInitial);hit.group=int(group);hit.piece=id;hit.targetMass=responseMass(int(group));consider(hit);}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
-   const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;
+   const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i]||(admit&&!admit(-1,&o)))continue;
    const double dx=body.center.x-o.position[0]/65536.0,dz=body.center.z-o.position[2]/65536.0,top=(o.position[1]+o.bounds[3])/65536.0,bottom=body.center.y-body.half.y;
    ContactSweepWindow window;if(!window.slab(-dx,delta.x,extentX+1,{1,0,0})||!window.slab(-dz,delta.z,extentZ+1,{0,0,1}))continue;
    if(std::abs(delta.y)<1e-12){if(bottom>=top)continue;}else if(delta.y>0)window.exit=std::min(window.exit,(top-bottom)/delta.y);else{const double near=(top-bottom)/delta.y;if(near>window.enter){window.enter=near;window.normal={0,1,0};}}
@@ -287,8 +288,8 @@ struct ContactPhysics {
  // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
  // those columns exactly, pruning entire tiles below the swept body's bottom.
  // This is the portable height field, not a recovered original triangle solver.
- ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false)const{
-  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial,projectile);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false,const SweepAdmission& admit={})const{
+  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial,projectile,admit);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   // Existing boundary overlap permits tangent/falling motion during recovery.
   // Blocking zero normal speed traps a rotated load outside a corner forever.
