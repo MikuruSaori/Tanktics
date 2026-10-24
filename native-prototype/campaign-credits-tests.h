@@ -3,6 +3,9 @@
 int campaignCreditsTests(const fs::path&home){
  Menu m(home/"assets");int checks=0;
  auto check=[&](bool ok,const char*why){require(ok,why);++checks;};
+ {Menu unlocked(home/"assets");const auto earned=unlocked.progress;unlocked.unlockCampaign=true;unlocked.loadScreen(3);
+  for(int level=0;level<6;level++){const auto& widget=unlocked.widget(41+level);check(widget.enabled==(level<3),"Temporary campaign unlock admits only implemented original stages");if(level<3){check(widget.normalFrame==4,"Temporary unlock cannot mark an unearned stage complete");unlocked.action(41+level);check(unlocked.requestedLevel==level&&unlocked.progress==earned,"Each unlocked menu entry requests its distinct implemented scene without awarding progress");}}
+  check(!unlocked.recordCampaignResult(0,2,0,false)&&unlocked.progress==earned,"Testing a later mission cannot skip earned sequential progress");unlocked.unlockCampaign=false;unlocked.loadScreen(3);check(unlocked.widget(41).enabled&&!unlocked.widget(42).enabled&&!unlocked.widget(43).enabled,"Removing temporary unlock restores ordinary campaign locks");}
  // Traverse every original emblem frame twice, including twenty-frame screens.
  for(int screen:{0,1,2,3,4,5,6,11,21,24}){Menu animated(home/"assets");animated.loadScreen(screen);const auto it=std::find_if(animated.widgets.begin(),animated.widgets.end(),[](const auto& w){return w.d.type==16;});check(it!=animated.widgets.end(),"Every front-end screen retains original animated emblem");const int count=int(it->frames.size());std::vector<int> visits(count);for(int frame=0;frame<count*2;frame++){check(animated.emblem==frame%count,"Emblem visits every original frame before reset");++visits.at(animated.emblem);animated.compose();animated.advanceEmblem();}check(animated.emblem==0&&std::all_of(visits.begin(),visits.end(),[](int n){return n==2;}),"Two full rotations wrap without omitting the latter half");}
  // Native font pixels, centering, transparency and panel clipping.
