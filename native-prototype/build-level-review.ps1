@@ -39,6 +39,12 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original Stone Age finale foundation preparation failed'}
   foreach($finaleSuffix in $finaleCompanions){Copy-Item -LiteralPath ('world-assets/stoneage6'+$finaleSuffix) -Destination ('bin/world-assets/stoneage6'+$finaleSuffix) -Force}
  }
+ $stoneage2Missing=$finaleCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage2'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $stoneage2Missing){
+  node .\prepare-level.cjs L:1 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Stone Age2 foundation preparation failed'}
+  foreach($stoneage2Suffix in $finaleCompanions){Copy-Item -LiteralPath ('world-assets/stoneage2'+$stoneage2Suffix) -Destination ('bin/world-assets/stoneage2'+$stoneage2Suffix) -Force}
+ }
  foreach($scenerySpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'),@('L:25','training2','training2'))){
   if(!(Test-Path -LiteralPath ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin'))){
    node -e "require('./prepare-scenery.cjs').prepareScenery({level:'$($scenerySpec[0])',quiet:true})"

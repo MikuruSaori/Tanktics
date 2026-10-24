@@ -4,7 +4,7 @@ const assert=require('assert'),archive=require('../extract_tankdata_fallback.cjs
 const {inspect}=require('../scripts/inspect-scene-models.cjs');
 const {parseTerrain}=require('../scripts/inspect-world-terrain.cjs');
 const {parseWater}=require('./world-water.cjs');
-const definitions={ 'L:5':{index:5,campaign:0,mission:5,name:'stoneage6',text:'33:5'},'L:0':{index:0,campaign:0,mission:0,name:'stoneage1',text:'33:0'},'L:24':{index:24,campaign:4,mission:0,name:'training1',text:'33:24'},'L:25':{index:25,campaign:4,mission:1,name:'training2',text:'33:25'} };
+const definitions={ 'L:1':{index:1,campaign:0,mission:1,name:'stoneage2',text:'33:1'},'L:5':{index:5,campaign:0,mission:5,name:'stoneage6',text:'33:5'},'L:0':{index:0,campaign:0,mission:0,name:'stoneage1',text:'33:0'},'L:24':{index:24,campaign:4,mission:0,name:'training1',text:'33:24'},'L:25':{index:25,campaign:4,mission:1,name:'training2',text:'33:25'} };
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
 //431780 ->4b7c00/4b7c40: count byte, then member-count byte and
