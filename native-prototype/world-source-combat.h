@@ -4,7 +4,10 @@ struct SourceWeapon {
  int minimum=0,maximum=0,tolerance=0,turn=0,elevation=0;
  int frames()const{return program[44];}int flags()const{return raw[21];}
 };
-struct SourceProjectileType {int mass=0,model=-1,mesh=-1;uint32_t set=0,clear=0;uint16_t physics=0;uint8_t variant=0;std::array<int,6> bounds{};};
+struct SourceProjectileType {int mass=0,model=-1,mesh=-1;uint32_t set=0,clear=0;uint16_t physics=0;uint8_t variant=0;std::array<int,6> bounds{};
+ //48c840 shared template,488360 projectile pool,4a1120 per-type masks.
+ uint32_t nativeActorFlags()const{return (((0x40069c0fu&0xbfff7fffu)|0xc0008u|set)&~clear);}
+};
 struct SourceCombatData {std::array<SourceWeapon,80> weapons;std::array<SourceProjectileType,61> types;};
 PartMeshes decodeSheepProjectile(const std::vector<uint8_t>& bytes){if(bytes.size()<64||bytes.size()>2*1024*1024||std::memcmp(bytes.data(),"TN53",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=53||le32(bytes.data()+12)!=568||le32(bytes.data()+16)!=bytes.size()-44)throw std::runtime_error("Invalid native sheep projectile artwork");for(int i=0;i<6;i++)if(int32_t(le32(bytes.data()+20+i*4))!=(i%2?32768:-32768))throw std::runtime_error("Mixed native sheep projectile cube");auto art=decodePartMeshes({bytes.begin()+44,bytes.end()},1);if(art.parts[0].model!=568||art.parts[0].vertices.size()!=3||art.parts[0].faces.size()!=1||art.parts[0].faces[0].color!=23)throw std::runtime_error("Mixed native sheep projectile model");return art;}
 struct SheepShotDeathArtwork {Scenery art;SpriteEffectProgram program;};
