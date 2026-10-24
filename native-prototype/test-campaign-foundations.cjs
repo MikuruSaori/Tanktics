@@ -71,4 +71,30 @@ if(process.argv.includes('--prepared')){
  for(const suffix of suffixes)check(read('world-assets',suffix),read('bin/world-assets',suffix));
  for(const [suffix,bytes] of [['-level.bin',third.pack.bytes],['-meshes.bin',third.pack.meshCache.bytes],['-water-layers.bin',third.pack.layerBytes],['-sprites.bin',third.pack.spriteBytes],['-contact.bin',third.contact.bytes],['-activation.bin',third.setup.bytes],['-mission.bin',third.mission.bytes],['-actor-ledger.bin',third.ledger.bytes],['-mission-text.bin',third.text.bytes]])check(read('bin/world-assets',suffix),bytes);
 }
-console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3; asset coverage does not certify gameplay)');
+// Fourth-stage foundation preserves source sheep states and unsupported weapon
+// templates; no runtime weapon substitution or frontend unlock is authorized.
+const fourth=prepareLevelFoundation({level:'L:3',write:false,quiet:true}),u=fourth.pack.source;
+check(fourth.summary,{level:'L:3',entities:115,parts:49,contacts:560,gates:0,actors:123,missionRecords:116,messages:7,playable:false});
+check([u.terrain.outer,u.terrain.inner,u.scene.scenery.length],[127,127,507]);
+check([u.mission.named.length,u.mission.bindings.covered,u.mission.bindings.complete],[22,124,true]);
+check(fourth.contact.report.unresolved,[]);check(fourth.contact.report.missingObstacleRecords,0);check(new Set(fourth.contact.report.obstacleBindings.map(x=>x.join(':'))).size,560);
+check(fourth.pack.report.water.omitted,[]);check(fourth.pack.layers.map(x=>x.type),[0,3,4]);check(u.water.groups,7);
+check(u.players.map(p=>[p.era,p.control,p.color,p.team]),[[0,0,0,0],[1,2,1,1]]);
+check(u.entities.filter(e=>e.role===2).map(e=>[e.owner,e.memberCount]),[[1,4],[1,5],[1,4],[1,8],[1,6],[1,4],[0,5]]);
+check(u.entities.filter(e=>e.role===9&&e.subtype===4).map(e=>e.state),[0,0,0,0,0,0,0,2,4,4,4,4,4]);
+check(u.entities.filter(e=>e.role===5).map(e=>[e.productionCount,e.productionFlags]),[[53,1]]);
+check(u.entities.filter(e=>e.role===6).map(e=>[e.kind,e.subtype]),[[0,0],[1,1],[1,1],[1,1]]);
+check(u.mission.catalog.templates.length,13);check([...new Set(u.mission.catalog.templates.flatMap(x=>x.parts.filter(p=>p.kind===2).map(p=>p.subtype)))].sort((a,b)=>a-b),[2,3,7,16,18,19,20,21]);
+const fourthEntry=archive.entries.find(e=>e.selector==='L:3'),fourthOriginal=data.subarray(fourthEntry.offset,fourthEntry.offset+fourthEntry.size);check(fourthEntry.sha256,'7fc4902543ef9273e5abfb0134a1dfb48d3865dfc87866dc8fc42be85a5be20c');
+for(const e of u.entities){assert(u.scene.objectGroups.groups.some(g=>g.records.some(r=>r.offset===e.offset)));const p=e.role===4||e.role===6?0:e.role===1||e.role===3||e.role===2||e.role===5?8:4;for(let axis=0;axis<3;axis++)check(e.position[axis],fourthOriginal.readInt32LE(e.offset+p+axis*4));}
+for(const n of u.mission.named){const mapped=u.mission.bindings.named[n.reference].binding;assert(mapped);check(mapped.runtime,n.entity);}
+check(fourth.ledger.events.filter(e=>!e.kind).map(e=>e.slot),[38]);check(fourth.ledger.events.filter(e=>e.kind).length,123);check(fourth.mission.bytes.toString('ascii',0,4),'TNMI');check(fourth.mission.bytes.readUInt32LE(8),3);check(fourth.mission.bytes.readUInt32LE(12),22);check(fourth.mission.bytes.readUInt32LE(16),116);
+check([...new Set(u.mission.triggers.records.flatMap(r=>r.conditions.map(c=>c.opcode)))].sort((a,b)=>a-b),[0,1,6,33,34,35,36,71]);
+check([...new Set(u.mission.triggers.records.flatMap(r=>[...r.yes,...r.no].map(c=>c.opcode)))].sort((a,b)=>a-b),[13,14,16,17,18,20,21,23,24,25,26,27,31,32,37,38,39,40,41,43,50,51,52,53,54,55,58,59,62,63,64,73,84]);
+check(u.mission.triggers.records.flatMap(r=>[...r.yes,...r.no]).filter(c=>c.opcode===58).length,37);
+if(process.argv.includes('--prepared')){
+ const suffixes=['.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-receiver-models.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-powerups.bin','-powerup-meshes.bin','-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin'];
+ const read=(folder,suffix)=>fs.readFileSync(path.join(__dirname,folder,'stoneage4'+suffix));for(const suffix of suffixes)check(read('world-assets',suffix),read('bin/world-assets',suffix));
+ for(const [suffix,bytes] of [['-level.bin',fourth.pack.bytes],['-meshes.bin',fourth.pack.meshCache.bytes],['-water-layers.bin',fourth.pack.layerBytes],['-sprites.bin',fourth.pack.spriteBytes],['-contact.bin',fourth.contact.bytes],['-activation.bin',fourth.setup.bytes],['-mission.bin',fourth.mission.bytes],['-actor-ledger.bin',fourth.ledger.bytes],['-mission-text.bin',fourth.text.bytes]])check(read('bin/world-assets',suffix),bytes);
+}
+console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3/4; asset coverage does not certify gameplay)');
