@@ -10,6 +10,8 @@ void tankStatusTests(){
  projectilePayloadTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankStatus s;
  check(s.rank==0&&s.kills==0&&s.experience==0&&!s.flags&&s.step().modelMode==-1,"Fresh wrapper has zeroed rank/status and no model write");
+ s.setRank(3);s.kills=2;s.radarRemoved();check(s.experience==100&&s.rank==3&&s.kills==2,"Radar removal starts original100-visit timer without immediate rank loss");
+ for(int tick=0;tick<99;tick++)check(!s.stepUnownedRank(false),"Unowned rank remains until the exact last visit");check(s.rank==3&&s.experience==1,"Ninety-nine unowned updates retain rank and one tick");check(!s.stepUnownedRank(true)&&s.experience==1&&s.rank==3,"Restored ownership suspends the retained countdown");check(s.stepUnownedRank(false)&&!s.rank&&!s.kills&&!s.experience,"Hundredth unowned update resets rank and progress");s.experience=0xffff;check(!s.stepUnownedRank(false)&&s.experience==0xffff,"Native signed-negative timer does not count down");s={};
  for(int rank=1;rank<=5;rank++){s.kills=3;s.experience=900;check(s.promote()&&s.rank==rank&&!s.kills&&!s.experience,"Promotion resets rank progress through cap5");}
  s.kills=3;s.experience=900;check(!s.promote()&&s.rank==5&&s.kills==3&&s.experience==900,"Capped promotion preserves progress");check(!s.creditKill()&&s.kills==4&&s.rank==5,"Fourth kill at cap cannot reset progress");
  s.setRank(0);check(!s.demote(),"Rank cannot fall below zero");for(int i=0;i<3;i++)check(!s.creditKill(),"First three kills retain rank");check(s.creditKill()&&s.rank==1&&s.kills==0,"Fourth kill promotes and resets counter");check(s.demote()&&s.rank==0,"Demotion shares rank setter");

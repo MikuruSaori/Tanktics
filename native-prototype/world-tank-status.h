@@ -6,6 +6,10 @@ struct TankStatus {
  std::array<uint16_t,3> remaining{}; // C5, C7, C9; status bits1,2,4.
  struct Update {int modelMode=-1;uint8_t expired=0;bool restoreComponentRate=false;};
  void setRank(uint8_t value){rank=value;kills=0;experience=0;}
+ //48aa20/4b5090 starts100; native4b1a56..4b1a88 counts down only
+ //while unowned, then clears rank/progress on the exact zero transition.
+ void radarRemoved(){experience=100;}
+ bool stepUnownedRank(bool owned){if(owned||int16_t(experience)<=0)return false;if(--experience)return false;setRank(0);return true;}
  bool promote(){if(rank>=5)return false;setRank(rank+1);return true;}
  bool demote(){if(!rank)return false;setRank(rank-1);return true;}
  // 4b51f0 increments the byte even at the cap; only equality with4 promotes.
