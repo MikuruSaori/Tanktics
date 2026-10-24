@@ -140,9 +140,13 @@ struct Crane {
  // 49c670 clears contact20 before querying, then sets it on collision. The
  // following entity tick uses that result in4775a0/477540. Continuous first
  // contact and the three-unit fixed-point skin are portable safeguards.
- bool stepPhysical(int birdYaw,bool disabled=false){
+ bool preparePhysicalTick(bool disabled=false){
   sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;
-  motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;motion.velocity.y=0;
+  motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;return true;
+ }
+ bool stepPhysical(int birdYaw,bool disabled=false,bool controlPrepared=false){
+  if(!controlPrepared){if(!preparePhysicalTick(disabled))return false;}else{sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;}
+  motion.velocity.y=0;
   const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
   for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);

@@ -575,3 +575,16 @@ CarrierControls now owns original input/filter state, relative packet preparatio
 
 
 Worker presentation (2026-10-21): original admission4233e0 starts repeating selector4018, models734..742 at one update each. The native adapter now applies that cycle through a shared visual-mesh override, at the current tangent heading and existing orbit. Physics continues using model593; pause freezes frame/work counters, and retrieval clears the worker override. Complete independent sheep AI/animation remains pending. See PROGRESS.md for current build and validation.
+
+
+### Native carrier actor clock and blast geometry (2026-10-24)
+
+Original477000 creates three separate global actors: rig11, bird10 and magnet3. The unloaded rig has template mass0 plus the magnet mass65536. Bird480650 selects constructor model73 although its animation starts at72; its cached collision/area bounds remain those of73. Magnet71 retains its own nominal bounds throughout its transform animation. Current native queries bind the original reader/source/subobject and live actor generation, and explicitly recognize all three constructors' damage protection. Matrices and later-era carrier assets remain unbound in these queries.
+
+Recovered48ad10 expands the rig's dynamic X/Z bounds on pickup; only its separate nominal minimumY extends down by the load height.483270 derives area radius from dynamic16a fields. For model575, the carried rig therefore has dynamic bounds[-61184,61184,-50176,0,-61184,61184], radius61184 and mass393216. The portable physical contact envelope accounts conservatively for saved load rotation and stays independent of this original area-admission geometry.48b0a0 restores both bound sets from the magnet on release.
+
+491680 visits original actor slots in ascending order. The class10 bird executes477430: pending input4775a0 replaces or adds X/Z velocity using prior contact20, while idle477540 clears the linked rig velocity unless that contact flag is set. Class11 callback477680 is RET. Source simulation now calls Crane::preparePhysicalTick at the actual bird slot and performs the existing physical integration later without consuming the packet twice. Legacy callers of stepPhysical retain combined preparation/integration. A later-slot projectile's root impulse must survive into physics; an earlier reused projectile slot must still be subject to later bird input/idle replacement.
+
+49ae00 integrates velocity before49be40 restores terrain+504480 height, clears root vertical velocity, takes yaw from the linked bird+0x400 and supplies its X/Z velocity to the bird.49b650 follows the rig, applies era banking and clears bird velocity.49a240 composes the parented magnet transform without independent root integration. Root-force integration is implemented; independent bird/magnet force state and other compound-device force bindings remain unfinished. The existing portable collision sweeps and bird presentation approximations are retained.
+
+Focused source fixtures use genuine projectile retirement slots to inject the recovered area helper and verify packet/force order, movement, early UID reuse, pause/resume and height reset; this is not weapon7 readiness or a complete original-game playthrough. See PROGRESS.md for the exact current build, completed gates and pending broader validation.
