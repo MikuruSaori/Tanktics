@@ -1,4 +1,24 @@
 #pragma once
+//4230a0: directional coarse-bucket search. The scene callback supplies the
+//first eligible white sheep in native bucket-link order; it must reject self,
+//non-resource/private-category/subtype mismatches and nonzero conversion.
+//Only a fully converted32767 hunter may search. No random draw is involved.
+struct SheepPreySearch {
+ static constexpr int signs[8][2]={{-1,1},{1,1},{1,1},{1,-1},{1,-1},{-1,-1},{-1,-1},{-1,1}};
+ static constexpr int offsets[3][17][2]={
+  {{0,0},{0,1},{0,2},{1,1},{-1,1},{1,0},{-1,0},{0,3},{1,2},{-1,2},{0,4},{1,3},{-1,3},{2,3},{-2,3},{2,2},{-2,2}},
+  {{0,0},{1,0},{2,0},{1,1},{1,-1},{0,1},{0,-1},{3,0},{2,1},{2,-1},{4,0},{3,1},{3,-1},{3,2},{3,-2},{2,2},{2,-2}},
+  {{0,0},{1,1},{1,0},{0,1},{1,-1},{-1,1},{2,2},{2,1},{1,2},{2,0},{0,2},{3,2},{2,3},{3,1},{1,3},{3,0},{0,3}}
+ };
+ template<class Query> static int search(int32_t x,int32_t z,int direction,int colorProgress,int columns,int rows,Query query){
+  if(direction<0||direction>=8||columns<1||columns>64||rows<1||rows>64)throw std::runtime_error("Invalid native sheep prey search");
+  if(colorProgress!=32767)return -1;
+  const auto cell=[](int32_t n){const int whole=n/65536;return whole>=0?whole/2:-((-whole+1)/2);};
+  const int cellX=cell(x),cellZ=cell(z),table=(direction&1)?2:(direction==0||direction==4)?0:1;
+  for(const auto& offset:offsets[table]){const int bx=cellX+offset[0]*signs[direction][0],bz=cellZ+offset[1]*signs[direction][1];if(bx<0||bz<0||bx>=columns||bz>=rows)continue;const int actor=query(bx,bz);if(actor>=0)return actor;}
+  return -1;
+ }
+};
 //422ad0/422c10/422ea0: native sheep destination choice. The scene adapter
 //supplies native cell admission, material and prey queries; this is not A*.
 struct SheepNavigation {
@@ -43,7 +63,14 @@ struct SheepNavigation {
  static int turnSign(int target,int current,const std::function<uint32_t()>& random){const int difference=std::abs(target-current)&4095;if(difference<2048)return (target>current)-(target<current);if(difference==2048)return (random()&1)?-1:1;return (target<current)-(target>current);}
  static int turnStep(int target,int current,const std::function<uint32_t()>& random){const int size=int(random()%35)+68;return size*turnSign(target,current,random);}
 };
-inline void sheepNavigationTests(){
+inline void sheepPreySearchTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};constexpr uint32_t hashes[8]={0xaf7dae7du,0xe34a6e40u,0x5a874dcbu,0xc51380c0u,0x09955805u,0x32ff3442u,0xcce4455bu,0xb465f5c2u};constexpr int edgeCounts[8]={11,15,11,5,2,1,2,5};
+ for(int direction=0;direction<8;direction++){uint32_t hash=2166136261u;int visits=0;check(SheepPreySearch::search(20*65536+32768,20*65536+32768,direction,32767,64,64,[&](int x,int z){++visits;hash=(hash^uint32_t(z*64+x))*16777619u;return -1;})==-1&&visits==17&&hash==hashes[direction],"All directional prey buckets match independent original-byte order goldens");visits=0;SheepPreySearch::search(0,0,direction,32767,64,64,[&](int x,int z){check(x>=0&&z>=0&&x<64&&z<64,"Prey callbacks stay inside original coarse map");++visits;return -1;});check(visits==edgeCounts[direction],"Native corner scan skips outside buckets without clamping or reordering");for(int match=0;match<17;match++){visits=0;const int actor=SheepPreySearch::search(20*65536,20*65536,direction,32767,64,64,[&](int,int){return visits++==match?37:-1;});check(actor==37&&visits==match+1,"First eligible bucket ends search immediately and preserves returned actor identity");}}
+ for(int color:{0,54,32766}){int visits=0;check(SheepPreySearch::search(20*65536,20*65536,0,color,64,64,[&](int,int){++visits;return 1;})==-1&&!visits,"Ordinary and incompletely converted sheep cannot acquire prey");}
+ int visits=0;check(SheepPreySearch::search(-32768,-32768,1,32767,64,64,[&](int x,int z){++visits;check(x==0&&z==0,"Native fixed-point truncation precedes half-cell selection");return 0;})==0&&visits==1,"Actor slot zero is a valid prey result");visits=0;SheepPreySearch::search(-3*32768,-3*32768,1,32767,64,64,[&](int x,int z){check(x>=0&&z>=0,"Negative odd cells use original floor after fixed truncation");++visits;return -1;});check(visits>0,"Negative edge origin can still scan neighboring in-bounds buckets");
+ visits=0;SheepPreySearch::search(8*65536,4*65536,2,32767,5,3,[&](int x,int z){check(x<5&&z<3,"Rectangular source maps use independent coarse dimensions");++visits;return -1;});check(visits>0&&visits<17,"Rectangular edge scan retains only native in-bounds candidates");bool rejected=false;try{SheepPreySearch::search(0,0,8,32767,64,64,[](int,int){return -1;});}catch(const std::runtime_error&){rejected=true;}check(rejected,"Unsupported prey direction refuses without indexing tables");std::cout<<checks<<" original orange-sheep directional prey search checks passed\n";
+}
+inline void sheepNavigationTests(){sheepPreySearchTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(int direction=0;direction<8;direction++){
   SheepNavigation::Queries q{[](int,int){return true;},[](int,int){return 1;},[](int){return true;}};int calls=0;auto random=[&](){++calls;return uint32_t(0);};
