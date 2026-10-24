@@ -26,5 +26,5 @@ struct TransmitterPresentation {
  void step(const TransmitterBinding& b,const TransmitterCatalog& catalog){if(!disabled&&!clock.active)clock.start(b.idle,catalog.programs.at(b.idle));else if(clock.program>=0)clock.step(catalog.programs.at(clock.program));}
  int mesh(const TransmitterBinding& b,const TransmitterCatalog& catalog)const{const int program=clock.program<0?b.idle:clock.program,frame=clock.program<0?0:clock.frame;return catalog.programs.at(program).frameMeshes.at(frame);}
 };
-struct TransmitterRuntime {int source=-1,sprite=-1,binding=-1,cachedMesh=-1;TransmitterPresentation state;};
+struct TransmitterRuntime {int source=-1,sprite=-1,binding=-1,cachedMesh=-1;bool nativeBoundsDisabled=false;TransmitterPresentation state;};
 const TransmitterCatalog& sharedTransmitterCatalog(){static const auto catalog=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-transmitter-models.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original transmitter model catalog; prepare-level.cjs L:0 --transmitters");return decodeTransmitterCatalog(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return catalog;}
