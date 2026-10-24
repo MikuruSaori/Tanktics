@@ -280,7 +280,7 @@ struct LevelSimulation : CarrierControls {
  ProjectileCatalog projectileData=loadProjectiles();
  WorldActorLedger actors;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands;std::function<bool(int)> actorStopPacket;
- std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
+ std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
  std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
@@ -406,6 +406,7 @@ struct LevelSimulation : CarrierControls {
   for(const auto& r:receivers)if(!r.retiring)add(r.source,1,30,level.data.entities[r.source].subtype,int(r.state.closed),0);
   //407070 transient-kind1 shares the same eight nearest persistent streams.
   for(size_t id=0;id<ModelEffects::Capacity;id++){const auto& fire=effects->pool.slots[id];if(fire.active&&fire.nativeKind==1)out.push_back({512+int(id),effects->pool.generations[id],-1,0,0,0,{fire.position[0]/65536.0,fire.position[1]/65536.0,fire.position[2]/65536.0},1});}
+  if(missionAmbient)missionAmbient(out);
   return out;
  }
  void initializeTransmitters(){for(size_t source=0;source<level.data.entities.size();source++){const auto& e=level.data.entities[source];if(e.role!=6||e.kind!=0)continue;if(e.subtype<0||e.subtype>3||e.state<0||e.state>1)throw std::runtime_error("Unsupported original transmitter state");if(!transmitterModels){transmitterModels=&sharedTransmitterCatalog();transmitterMeshBase=appendPartMeshBank(level.meshes,transmitterModels->meshes);}TransmitterRuntime t;t.source=int(source);t.sprite=level.poses[source].sprite;t.binding=e.subtype;t.state.initialize(e.state!=0,transmitterModels->bindings.at(t.binding),*transmitterModels);transmitters.push_back(t);}updateTransmitterVisuals();}

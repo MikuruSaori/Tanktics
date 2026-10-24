@@ -9,7 +9,7 @@ inline int tankEngineRate(int force,int previous){
 }
 struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sample=-1,tail=0,pitch=1500,rate=0,volume=0,pan=64,distance=0;ContactVector position;};
 // Original persistent device identity is the global actor slot; generation guards reuse.
-struct DeviceAmbientSource {int slot=-1;uint64_t generation=0;int nativeClass=0,era=0,state=0,speed=0;ContactVector position;int effectKind=-1;};
+struct DeviceAmbientSource {int slot=-1;uint64_t generation=0;int nativeClass=0,era=0,state=0,speed=0;ContactVector position;int effectKind=-1,radius=0;};
 struct TankResponse {int unit,event,rank=0;};
 struct TankAudio {
  TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;TankEngineSound magnet;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
@@ -41,9 +41,10 @@ struct TankAudio {
   const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
   magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
  }
- //407070 class13/17/30; no random draw or player-control eligibility.
+ //407070 class13/17/26/30; no random draw or player-control eligibility.
  static std::pair<int,int> deviceSample(const DeviceAmbientSource& d){
   if(d.effectKind>=0)return d.effectKind==1?std::make_pair(4,55):std::make_pair(-1,-1);
+  if(d.nativeClass==26)return d.radius>0&&d.radius<0xb0000?std::make_pair(4,63):std::make_pair(-1,-1);
   if(d.nativeClass==13){static const int samples[]={16,20,17,22};if(d.era>=0&&d.era<4)return {d.era,samples[d.era]};}
   int bank=-1,base=0;if(d.nativeClass==17){if(d.era==0){bank=4;base=56;}else if(d.era==1){bank=1;base=10;}else if(d.era==2){bank=2;base=8;}else if(d.era==3||d.era==4){bank=3;base=12;}}
   else if(d.nativeClass==30){if(d.era==1){bank=1;base=10;}else if(d.era==2){bank=2;base=8;}else if(d.era==3){bank=3;base=12;}else if(d.era==4){bank=4;base=56;}}
@@ -56,8 +57,8 @@ struct TankAudio {
    if(deviceGenerations[d.slot]!=d.generation||e.bank!=sample.first||e.sample!=sample.second){stop(id);e={};deviceGenerations[d.slot]=d.generation;}
    if(sample.first<0){stop(id);e={};continue;}
    const auto spatial=worldSoundSpatial({sample.first,sample.second,d.position.x,d.position.y,d.position.z},listenerX,listenerZ);int volume=spatial.volume;
-   if(d.effectKind==1){}else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
-   const auto* clip=audio.clip(sample.first,sample.second);int target=clip?clip->rate:11025;if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;
+   if(d.effectKind==1){}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
+   const auto* clip=audio.clip(sample.first,sample.second);int target=clip?clip->rate:11025;if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;else if(d.nativeClass==26)target+=1100-100*(d.radius>>16);
    const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance;target+=continuing?(difference<0?-((-difference)>>9):difference>>9):0;target=std::clamp(target,1000,48000);
    e.bank=sample.first;e.sample=sample.second;e.position=d.position;e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;if(!e.audible)stop(id);
   }
