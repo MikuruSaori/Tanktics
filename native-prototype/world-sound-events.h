@@ -9,6 +9,7 @@ struct WorldSoundEvent {
  //408900/408980 use62b92c;408a30 uses62b990. These select
  //strength-dependent volume/pitch, not a different playback channel.
  uint8_t sheepMix=0;
+ bool listenerCentered=false;
 };
 using WorldSoundSink=std::function<void(const WorldSoundEvent&)>;
 inline void worldSound(const WorldSoundSink& sink,int bank,int sample,double x,double y,double z,int level=127){
@@ -32,11 +33,29 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
 }
 struct WorldSoundPitch {
  uint32_t seed=1;bool positive=false;
+ uint32_t random(){seed=seed*0x343fdu+0x269ec3u;return (seed>>16)&0x7fff;}
  int rate(const WorldSoundEvent& event,int base){
   if(event.bank==4&&(event.sample==18||event.sample==27||event.sample==28))return base;
-  seed=seed*0x343fdu+0x269ec3u;const int span=base>>5,jitter=span?int((seed>>16)&0x7fff)%span:0;const int delta=positive?jitter:-jitter;positive=!positive;
+  const uint32_t draw=random();const int span=base>>5,jitter=span?int(draw)%span:0;const int delta=positive?jitter:-jitter;positive=!positive;
   const int impact=event.bank==4&&(event.sample==19||(event.sample>=22&&event.sample<=26))?std::clamp(event.level,0,128)*4:0;
-  int sheep=0;if(event.bank==4&&(event.sample==37||event.sample==38||event.sample==40||event.sample==41)){if(event.sheepMix==1)sheep=-std::clamp(event.level,0,255)*8;else if(event.sheepMix==2){seed=seed*0x343fdu+0x269ec3u;sheep=int((seed>>16)&0x7fff)%2670;}}
+  int sheep=0;if(event.bank==4&&(event.sample==37||event.sample==38||event.sample==40||event.sample==41)){if(event.sheepMix==1)sheep=-std::clamp(event.level,0,255)*8;else if(event.sheepMix==2)sheep=int(random())%2670;}
   return std::max(1000,base+delta-impact+sheep);
+ }
+};
+//406320 advances once per simulation update, before actor audio requests.
+//406ca2 shares one4:46 throttle across all sheep.4243b0 requests this at
+//the saved listener, whereas408900/408a30 quarter-volume contacts bypass it.
+struct WorldSoundPolicy {
+ struct Voice {WorldSoundSpatial mix;int rate=0;};
+ WorldSoundPitch pitch;int footfallAge=0;int16_t footfallDelay=0;uint8_t breathCount=0;
+ void step(){footfallAge=std::min(110,footfallAge+1);footfallDelay=int16_t(uint16_t(uint16_t(footfallDelay)-1));breathCount=0;}
+ Voice request(WorldSoundEvent event,double x,double z,int base){
+  if(event.listenerCentered){event.x=x;event.z=z;}
+  auto mix=worldSoundSpatial(event,x,z);if(mix.distance>=0x1fffff||!std::isfinite(event.x)||!std::isfinite(event.z)||!std::isfinite(x)||!std::isfinite(z)||std::abs(event.x)>1024||std::abs(event.z)>1024||std::abs(x)>1024||std::abs(z)>1024||event.sample==100)return {};
+  int rate=pitch.rate(event,base);
+  if(event.bank==4){if(event.sample==46&&event.sheepMix!=3){const int age=footfallAge;footfallAge=0;if(age<mix.volume)mix.volume-=age;mix.volume>>=3;rate-=age*8;if(footfallDelay>0)return {};footfallDelay=4;}
+   else if(event.sample==42||event.sample==43){breathCount=uint8_t(breathCount+1);if(breathCount>4)return {};mix.volume>>=1;}
+   else if(event.sample==47){if(pitch.random()%3)return {};mix.volume>>=2;}}
+  return {mix,std::max(1000,rate)};
  }
 };
