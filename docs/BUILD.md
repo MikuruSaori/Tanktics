@@ -1,5 +1,9 @@
 # Reproduce the native Windows build
 
+## Persistent fire artwork
+
+Run `node native-prototype/prepare-destruction-effects.cjs --burning` from the repository root to prepare the original model636 looping fire companion. The existing level builder prepares it if missing. Verify original frame metadata and every texel with `node native-prototype/test-source-combat.cjs`. The generated `shared-burning-effects.bin` stays local. Artwork recovery alone does not enable runtime ignition visuals; see PROGRESS.md for integration status.
+
 ## Shared persistent audio regression
 
 The combined executable accepts `--world-tank-audio-test` for actual SDL engine/electromagnet playback, persistent-source budgeting, pause and FX-volume checks. This forwards the engine's existing standalone test; `--tank-audio-self-test` alone is a standalone-engine argument and is not a valid combined-frontend test command. Run tests sequentially. Normal gameplay relaunch is user-requested or reserved for a concrete autonomous test; verified build replacement does not require leaving the game open.

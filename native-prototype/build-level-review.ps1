@@ -245,6 +245,10 @@ try {
   node .\prepare-source-combat.cjs
   if($LASTEXITCODE -ne 0){throw 'Original weapon/trajectory preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-burning-effects.bin')){
+  node .\prepare-destruction-effects.cjs --burning
+  if($LASTEXITCODE -ne 0){throw 'Original persistent fire artwork preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-powerup.bin')){
   node .\prepare-destruction-effects.cjs --powerup
   if($LASTEXITCODE -ne 0){throw 'Original powerup ring artwork preparation failed'}
