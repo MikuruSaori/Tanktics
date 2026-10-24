@@ -11,7 +11,7 @@ PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int
  auto product=[](const PartRotation& a,const PartRotation& b){PartRotation out{};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int k=0;k<3;k++)out[row][column]+=int(std::trunc(float(float(a[row][k])*float(b[k][column]))/65536.0f));return out;};return mode==0?product(product(z,y),x):product(product(z,x),y);
 }
 struct ModelEffect {
- bool active=false;int model=-1;uint16_t flags=0x14,life=0xffff;
+ bool active=false;int model=-1,nativeKind=-1;uint16_t flags=0x14,life=0xffff;
  int8_t shade=0,fade=0;
  std::array<int32_t,3> position{},velocity{};
  PartRotation rotation=partRotation(0,0,0),increment=partRotation(0,0,0);bool rotates=false;
@@ -22,8 +22,8 @@ struct ModelEffect {
 struct ModelEffects {
  // 47acc0 initializes the original shared transient pool to0x390 slots.
  static constexpr size_t Capacity=912;
- std::array<ModelEffect,Capacity> slots;std::vector<int> order,pending;
- int spawn(int model,uint16_t life=0xffff){if(model<0)return -1;for(size_t i=0;i<slots.size();i++)if(!slots[i].active){slots[i]={};slots[i].active=true;slots[i].model=model;slots[i].life=life;order.insert(order.begin(),int(i));return int(i);}return -1;}
+ std::array<ModelEffect,Capacity> slots;std::array<uint64_t,Capacity> generations{};std::vector<int> order,pending;
+ int spawn(int model,uint16_t life=0xffff){if(model<0)return -1;for(size_t i=0;i<slots.size();i++)if(!slots[i].active){slots[i]={};slots[i].active=true;++generations[i];slots[i].model=model;slots[i].life=life;order.insert(order.begin(),int(i));return int(i);}return -1;}
  bool retire(int id){if(id<0||id>=int(slots.size())||!slots[id].active||(slots[id].flags&0x100))return false;slots[id].flags|=0x100;pending.push_back(id);return true;}
  void step(const std::function<int32_t(int32_t,int32_t)>& height,int baselineShade=16){
   // New effects join the head of the original active list; they start updating
