@@ -33,6 +33,8 @@ struct SceneEffects {
  // A destroyed body may use an owner-colored mesh instance with the same
  // model ID as another body. Retain its exact binding, not a first-model match.
  int spawnMesh(int binding,uint16_t life=0xffff){if(binding<0||binding>=int(meshes.parts.size()))return -1;const int id=pool.spawn(meshes.parts[binding].model,life);if(id>=0){meshBindings[id]=binding;drawFlags[id]=0;spriteClockOwnsLife[id]=false;spriteKinds[id]=-1;clocks[id]={};modelClocks[id]={};}return id;}
+ //496890/496a20 copies the current graphic then repeatedly compresses its matrix.
+ int spawnSquash(int binding,const std::array<int32_t,3>& position,const PartRotation& rotation){const int id=spawnMesh(binding,12);if(id>=0){auto& e=pool.slots[id];e.position=position;e.rotation=rotation;e.rotates=true;e.increment={{{{0xe666,0,0}},{{0,0xcccc,0}},{{0,0,0xe666}}}};}return id;}
  int spawn(int model,uint16_t life=0xffff){return spawnMesh(mesh(model),life);}
  //40d560/47aa50: unit ring, multiplicative1.5 growth, positive fade,
  //zero lifetime and blend4009. The pool owns its ordinary deferred expiry.
