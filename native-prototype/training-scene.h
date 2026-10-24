@@ -54,6 +54,7 @@ int trainingSceneBoatNavigationTest();
 int trainingSceneCommandQueueTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
+int trainingSceneWeapon18Test();
 
 inline bool trainingInspectionKey(SDL_Keycode key,SDL_Keymod mod){
  switch(key){case SDLK_F1:case SDLK_G:case SDLK_R:case SDLK_T:case SDLK_P:case SDLK_E:case SDLK_F:case SDLK_U:case SDLK_N:case SDLK_I:case SDLK_B:return true;default:break;}
