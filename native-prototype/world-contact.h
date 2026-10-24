@@ -140,6 +140,7 @@ struct ContactPhysics {
  std::function<void(int,int)> bodyImpact;std::function<void(int,const ContactObstacle&)> gridContact;
  //49d1a0 dispatches class-specific landing audio before generic material audio.
  std::function<bool(int,double)> landingSound;
+ std::function<void(int)> bodyPoseChanged;
  // External cargo parenting removes body collision without granting protection.
  std::function<bool(int)> bodyCollision;
  bool collidable(int id)const{return c.pieces[id].active&&!protectedParts[id]&&(!bodyCollision||bodyCollision(id));}
@@ -247,7 +248,7 @@ struct ContactPhysics {
   }
   if(target>=0){state.velocity=velocity;state.attracted=true;}return target;
  }
- void translate(int group,ContactVector delta){for(int id:c.stacks.at(group)){auto& p=c.pieces[id];auto n=position(id)+delta;p.x=int(std::floor(n.x));p.z=int(std::floor(n.z));p.offsetX=quant(n.x-p.x);p.offsetZ=quant(n.z-p.z);p.y=quant(n.y);}}
+ void translate(int group,ContactVector delta){for(int id:c.stacks.at(group)){auto& p=c.pieces[id];auto n=position(id)+delta;p.x=int(std::floor(n.x));p.z=int(std::floor(n.z));p.offsetX=quant(n.x-p.x);p.offsetZ=quant(n.z-p.z);p.y=quant(n.y);}if(bodyPoseChanged)for(int id:c.stacks.at(group))bodyPoseChanged(id);}
  ContactBox box(int id,ContactVector delta={})const{const auto& p=c.pieces.at(id);return contactBounds(position(id)+delta,world.parts.at(id).bounds,p.yaw+p.turn*256+p.spinYaw);}
  ContactBox box(const ContactObstacle& o)const{return contactBounds({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},o.bounds,o.yaw);}
  bool solid(const ContactObstacle& o)const{return o.kind==2?interactions.gates.at(o.gate).solid:(o.flags&4)!=0;}
