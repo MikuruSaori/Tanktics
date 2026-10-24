@@ -274,6 +274,10 @@ try {
   node .\prepare-source-combat.cjs --weapon20
   if($LASTEXITCODE -ne 0){throw 'Original weapon20 catalog preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-resource-bounds.bin')){
+  node .\prepare-source-combat.cjs --resource-bounds
+  if($LASTEXITCODE -ne 0){throw 'Original resource bounds preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-actor-mass.bin')){
   node .\prepare-source-combat.cjs --actor-mass
   if($LASTEXITCODE -ne 0){throw 'Original actor mass preparation failed'}
