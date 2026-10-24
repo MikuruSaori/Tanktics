@@ -50,10 +50,9 @@ struct GameplaySidebar {
   // 4196b0 performs two single-precision fixed conversions before truncating.
   const int gain=int(float(fill.width*65536)*3.8146972e-08f*65536.0f);
   const int position=int(float(gain)*float(std::clamp(value,0,400)*65536)*1.5258789e-05f)/65536;
-  // 416bf0 submits the original fill; moving widget51 is the progress readout.
-  // The item-progress aperture is black, including zero-key gaps in its trim.
-  blit(fill,palette,pixels,pitch);
-  for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)if(!fill.states[0][size_t(y)*fill.width+x])row[fill.x+x]=0xff000000u;}
+  // User-requested black meter replaces the authored cyan strip, including
+  // its nonzero artwork pixels. Widget51 remains the moving progress readout.
+  for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)row[fill.x+x]=0xff000000u;}
   auto moved=marker;moved.x+=position;blit(moved,palette,pixels,pitch);
  }
  void bar(int fillId,int markerId,int value,int maximum,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
@@ -98,6 +97,7 @@ int sidebarTests(const GameplaySidebar& sidebar){
  // Known source fixed-point results differ from rounding a width percentage.
  for(const auto value: {std::array<int,2>{0,0},{200,63},{399,127}}){std::fill(pixels.begin(),pixels.end(),sentinel);SidebarReadouts r;r.production=value[0];sidebar.draw(palette,pixels.data(),pitch,r);const auto& marker=sidebar.image(51);bool matches=true;for(int y=0;y<marker.height;y++)for(int x=0;x<marker.width;x++){const auto color=marker.states[0][y*marker.width+x];if(color)matches&=pixels[(marker.y+y)*(pitch/4)+marker.x+value[1]+x]==palette[color];}check(matches);}
  auto outside=sidebar.image(51);outside.x=640;bool rejected=false;try{sidebar.blit(outside,palette,pixels.data(),pitch);}catch(const std::exception&){rejected=true;}check(rejected);
+ {const auto previous=pixels;std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.production(200,palette,pixels.data(),pitch);const auto& fill=sidebar.image(50);const auto& marker=sidebar.image(51);bool black=true;int checked=0;for(int y=0;y<fill.height;y++)for(int x=0;x<fill.width;x++){const int px=fill.x+x,py=fill.y+y,mx=px-marker.x-63,my=py-marker.y;if(mx>=0&&mx<marker.width&&my>=0&&my<marker.height&&marker.states[0][my*marker.width+mx])continue;black&=pixels[py*(pitch/4)+px]==0xff000000u;++checked;}check(black&&checked>1000);pixels=previous;}
  {const auto full=pixels;std::fill(pixels.begin(),pixels.end(),sentinel);sidebar.drawFrame(palette,pixels.data(),pitch,false);bool aperture=true,frameSame=true,padding=true;size_t written=0;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++){const auto v=pixels[size_t(y)*(pitch/4)+x];if(x>=W){padding=padding&&v==sentinel;continue;}if(GameplaySidebar::worldPoint(x,y,false))aperture=aperture&&v==sentinel;else{frameSame=frameSame&&v==full[size_t(y)*(pitch/4)+x];++written;}}check(aperture&&frameSame&&padding&&written==size_t(16*W+7424));check(pixels[250*(pitch/4)+100]==sentinel&&!GameplaySidebar::worldPoint(100,250)&&GameplaySidebar::worldPoint(100,250,false));}
  for(int x:{167,168,W-9,W-8})for(int y:{7,8,471,472})check(GameplaySidebar::worldPoint(x,y)==(x>=168&&x<W-8&&y>=8&&y<472));return checks;
 }

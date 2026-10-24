@@ -54,7 +54,7 @@ bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVert
  bool visible=false;for(int y=ymin;y<=ymax;y++){auto row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=xmin;x<=xmax;x++){
   const double e0=waterEdge(b,c,x+0.5,y+0.5),e1=waterEdge(c,a,x+0.5,y+0.5),e2=waterEdge(a,b,x+0.5,y+0.5);
   if((e0<0||(e0==0&&!waterTopLeft(b,c)))||(e1<0||(e1==0&&!waterTopLeft(c,a)))||(e2<0||(e2==0&&!waterTopLeft(a,b))))continue;
-  if(x>=168&&x<632&&y>=8&&y<472)visible=true; // Original STON gameplay interior, excluding opaque sidebar/borders.
+  if(x>=168&&x<W-8&&y>=8&&y<H-8)visible=true; // Current STON gameplay interior, excluding opaque sidebar/borders.
   const int u=int(std::floor((e0*a.u+e1*b.u+e2*c.u)/area)),v=int(std::floor((e0*a.v+e1*b.v+e2*c.v)/area));const uint8_t source=w.texture[(v&63)*256+(u&255)];if(indices){const auto background=indices->find(row[x]);if(background==indices->end())throw std::runtime_error("Non-indexed water blend background");row[x]=palette[w.blend[(size_t(source)<<8)|background->second]];}else row[x]=palette[source];
  }}
  return visible;

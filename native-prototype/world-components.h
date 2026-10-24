@@ -87,7 +87,7 @@ struct Components {
 void componentSelection(Scenery& selection,const Components& c,int id,int style,int cameraX,int cameraY,bool append=false){
  if(!append)selection.instances.clear();if(id<0||size_t(id)>=c.pieces.size()||!c.pieces[id].active)return;
  const auto pose=c.pose(id);const auto& sprite=c.artwork.sprites.at(pose.sprite);
- if(pose.x+sprite.width>cameraX&&pose.x<cameraX+640&&pose.y+sprite.height>cameraY&&pose.y<cameraY+480)selection.instances.push_back({c.focus(id)[0]-16,std::max(pose.y,cameraY)-32,style});
+ if(pose.x+sprite.width>cameraX&&pose.x<cameraX+W&&pose.y+sprite.height>cameraY&&pose.y<cameraY+H)selection.instances.push_back({c.focus(id)[0]-16,std::max(pose.y,cameraY)-32,style});
 }
 Components decodeComponents(const std::vector<uint8_t>& b,int worldWidth,int worldHeight){
  if(b.size()<32||std::memcmp(b.data(),"TNPC",4)||le32(b.data()+4)!=1)throw std::runtime_error("Invalid component header");

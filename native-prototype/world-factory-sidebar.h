@@ -11,7 +11,7 @@ struct FactorySidebar {
    for(int y=0;y<im.sprite.height;y++)for(int x=0;x<im.sprite.width;x++){const size_t from=size_t(y*2)*source.width+x*2,to=size_t(y)*im.sprite.width+x;im.sprite.pixels[to]=source.pixels[from];im.sprite.coverage[to]=source.coverage[from];}icons.push_back(std::move(im));
   }
  }
- void camera(Camera& c)const{c.left=168;c.top=8;c.right=632;c.bottom=472;}
+ void camera(Camera& c)const{c.left=168;c.top=8;c.right=W-8;c.bottom=H-8;}
  void draw(const FactoryProduction* factory,const std::vector<FactoryOutput>& definitions,const std::vector<uint32_t>& palette,void* pixels,int pitch,const FactoryHealth* health=nullptr,int carriedHealth=-1,int controlGroup=-1)const{
   SidebarReadouts values;values.carriedHealth=carriedHealth;values.controlGroup=controlGroup;if(factory){values.stock=uint16_t(factory->stock);values.production=factory->meter;if(health&&health->known())values.partomaticHealth=health->children[FactoryHealth::Intake].value;}art.draw(palette,pixels,pitch,values);if(!factory)return;
   const auto& window=art.image(13);const auto queue=factory->preview();
