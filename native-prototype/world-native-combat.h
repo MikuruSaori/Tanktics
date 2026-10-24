@@ -11,8 +11,9 @@ struct SourceNativeCombat {
   Goal pendingMove,move,goal;uint64_t propulsionRoute=0;bool automatic=false,path=false,scriptedMove=false;
  };
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
- std::function<void(int,bool)> previousMove;std::function<bool(int,const ContactObstacle&)> previousPlanner;bool localOnly=false;
- explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),localOnly(local){
+ std::function<void(int,bool)> previousMove;std::function<bool(int,const ContactObstacle&)> previousPlanner;std::function<bool(int,int)> previousBodyPlanner;bool localOnly=false;
+ bool resourceBlocksPlanner(WorldActorLedger::Handle actor)const{if(!sim.actors.valid(actor))return true;const auto& slot=sim.actors.slots[actor.slot];if(slot.nativeClass!=9||slot.nativeResourceCategory<0)return true;NativeNavigationActor native;native.nativeClass=9;native.privateWord=uint8_t(slot.nativeResourceCategory);return native.blocksD(0);}
+ explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),previousBodyPlanner(s.drive.plannerBlocksBody),localOnly(local){
   if(sim.tankControllerStep||sim.combat->pendingOrder||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket||sim.playerPointAttackPacket)throw std::runtime_error("Native combat phase already bound");
   sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};
   sim.playerPointAttackPacket=[this](int group,ContactVector point){return requestPoint(group,point);};
@@ -24,8 +25,8 @@ struct SourceNativeCombat {
   sim.combat->pendingOrder=[this](int group,int body,bool,bool forced){return request(group,body,forced);};
   sim.drive.orderAccepted=[this](int group,bool actor){if(previousMove)previousMove(group,actor);if(!valid(group))return;auto& state=get(group);auto& goal=state.pendingMove;const auto& order=sim.drive.orders[group];goal={true,order.x,order.z,order.arrivalRadius,order.region};const auto job=sim.drive.searches.find(group);if(job!=sim.drive.searches.end()){goal.x=job->second.search->x;goal.z=job->second.search->z;goal.radius=job->second.radius;goal.region=job->second.search->region;}};
   //4a3ca0 uses4a27f0(...,0), the D predicate, unlike local4a3110/C.
-  //Bind only the recovered factory13/output16 constructors here; other
-  //classes retain existing conservative planning until their D state is bound.
+  //4a27f0 class-D uses known class9 private byte0, not portable solidity.
+  //Other unbound classes retain conservative planning. Physical contact remains.
   sim.drive.plannerBlocksObstacle=[this](int group,const ContactObstacle& obstacle){
    if(previousPlanner&&!previousPlanner(group,obstacle))return false;
    for(const auto& factory:sim.factories){if(factory.phase!=FactoryRuntime::Live)continue;int subobject=-1;
@@ -35,11 +36,12 @@ struct SourceNativeCombat {
     NativeNavigationActor native;native.nativeClass=sim.actors.slots[actor.slot].nativeClass;native.flags=obstacle.flags;if(native.nativeClass!=(subobject==1?13:16))return true;
     return native.blocksD(0); //Classes13/16 are false independently of owner.
 
-   }return true;
+   }for(size_t id=0;id<sim.physics.world.obstacles.size();id++)if(&obstacle==&sim.physics.world.obstacles[id]){const auto& binding=sim.physics.world.sourceObstacles[id];if(binding[0]==1&&binding[1]>=0&&binding[1]<int(sim.level.data.entities.size())&&sim.level.data.entities[binding[1]].role==9)return resourceBlocksPlanner(sim.actorOwners.resourceActor(binding[1]));break;}return true;
   };
+  sim.drive.plannerBlocksBody=[this](int group,int body){if(previousBodyPlanner&&!previousBodyPlanner(group,body))return false;return resourceBlocksPlanner(sim.actorOwners.body(body));};
   sim.tankControllerStep=[this](int group){step(group);};
  }
- ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;}
+ ~SourceNativeCombat(){for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);const auto target=targets.capture(body);return commands.push({NativeCommandPacket::attack(actor.slot,sim.playerCarrier.owner,target.actor.slot,forced),actor,target,false});}
