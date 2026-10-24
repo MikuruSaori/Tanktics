@@ -39,9 +39,9 @@ struct LiquidExposure {
 // The projectile's allocation-time factor is reduced to a byte intensity
 // when the status begins; subsequent pulses do not follow the emitter.
 struct IgnitionStatus {
- uint8_t remaining=0,period=0,delay=0,intensity=0;
- bool active()const{return remaining!=0;}
- bool start(uint8_t count,uint8_t interval,uint8_t amount){if(active()||!count||!interval)return false;remaining=count;period=delay=interval;intensity=amount;return true;}
+ uint8_t remaining=0,period=0,delay=0,intensity=0;bool lit=false;
+ bool active()const{return lit;}
+ bool start(uint8_t count,uint8_t interval,uint8_t amount){if(active())return false;lit=true;remaining=count;period=delay=interval;intensity=amount;return true;}
  bool step(DamagePacket& packet){if(!active())return false;if(delay){--delay;return false;}packet={};packet[2]=intensity;if(remaining>1){--remaining;delay=period;}else *this={};return true;}
 };
 HealthData decodeHealth(const std::vector<uint8_t>& b){

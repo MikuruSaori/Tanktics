@@ -136,6 +136,8 @@ struct ContactPhysics {
  // Typed outcomes may queue singleton retirement, never resize that storage.
  std::function<bool(const ContactObstacle&)> activateObstacle;
  std::function<bool(int,int)> contactOutcome;
+ // Observation at the actual impulse leaf; never consumes collision response.
+ std::function<void(int,int)> bodyImpact;std::function<void(int,const ContactObstacle&)> gridContact;
  // External cargo parenting removes body collision without granting protection.
  std::function<bool(int)> bodyCollision;
  bool collidable(int id)const{return c.pieces[id].active&&!protectedParts[id]&&(!bodyCollision||bodyCollision(id));}
@@ -366,7 +368,7 @@ struct ContactPhysics {
   //4897e0 transfers rounded mass-weighted world momentum into the compound.
   int oldGroup=p.group;const int upperMass=mass(oldGroup),lowerMass=mass(lowerGroup);const auto upperVelocity=states[oldGroup].velocity,lowerVelocity=states[lowerGroup].velocity;auto momentum=[&](double upper,double lower){const auto rounded=[](double value){return int32_t(std::nearbyint(float(value)));};const int a=rounded(double(float(upperMass))*double(float(std::trunc(upper*65536)))/65536.0),b=rounded(double(float(lowerMass))*double(float(std::trunc(lower*65536)))/65536.0);return upperMass+lowerMass>0?rounded(double(float(a+b))/double(float(upperMass+lowerMass))*65536.0)/65536.0:0.0;};const ContactVector joinedVelocity{momentum(upperVelocity.x,lowerVelocity.x),momentum(upperVelocity.y,lowerVelocity.y),momentum(upperVelocity.z,lowerVelocity.z)};bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity=joinedVelocity;states[lowerGroup].moving=true;for(int id:c.stacks[lowerGroup]){c.pieces[id].airborne=false;if(motionRootFlags)leafMotion[id].request(world.parts[id].flags,false);}if(c.stacks[lowerGroup].size()==2){wrapperMotion[lowerGroup]={};requestRootMotion(lowerGroup,true);}updateRootMotion(lowerGroup);auto point=position(upper);worldSound(sound,4,27,point.x,point.y,point.z);status="Compatible contact assembled tank";}return ok;
  }
- bool treeContact(int group,ContactVector delta={},ContactVector* normal=nullptr,const ContactObstacle** hit=nullptr)const{for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;for(int id:c.stacks[group]){auto b=box(id,delta);double radius=owned(group)?1.0:std::sqrt(b.half.dot(b.half))+0.5;double dx=b.center.x-o.position[0]/65536.0,dz=b.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&b.center.y-b.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1){if(normal)*normal=ContactVector{dx,0,dz}.unit();if(hit)*hit=&o;return true;}}}return false;}
+ bool treeContact(int group,ContactVector delta={},ContactVector* normal=nullptr,const ContactObstacle** hit=nullptr,int* leaf=nullptr)const{for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;for(int id:c.stacks[group]){auto b=box(id,delta);double radius=owned(group)?1.0:std::sqrt(b.half.dot(b.half))+0.5;double dx=b.center.x-o.position[0]/65536.0,dz=b.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&b.center.y-b.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1){if(normal)*normal=ContactVector{dx,0,dz}.unit();if(hit)*hit=&o;if(leaf)*leaf=id;return true;}}}return false;}
  bool solidFree(int group,ContactVector delta={})const{
   for(const auto* item:collisionObstacles(group)){const auto& obstacle=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,delta),box(obstacle)))return false;}
   for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group||c.stacks[other].empty()||c.pieces[c.stacks[other].front()].airborne)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a,delta),box(b)))return false;}
@@ -497,7 +499,8 @@ struct ContactPhysics {
      // is clear of every other body, scene solid, terrain and map edge.
      if(hit.initial&&hit.piece>=0){const auto separation=contactSeparation(box(id),box(hit.piece));const auto correction=separation.normal*(separation.distance+3.0/65536);if(!worldSweep(box(id),correction,int(group),true).hit)translate(int(group),correction);}
      const double skin=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5?0:3.0/65536/std::max(movement.length(),1.0/65536);translate(int(group),movement*std::max(0.0,hit.fraction-skin));contacts++;
-     if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
+     if(hit.obstacle&&hit.obstacle->kind==4&&gridContact)gridContact(id,*hit.obstacle);
+     if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0&&bodyImpact)bodyImpact(id,hit.piece);const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
      if(c.pieces[id].entityType==9&&!hit.initial){
       // The old first-hit adapter discarded tangential response each tick,
       // turning offset boulder contacts into permanent box-top supports.
@@ -509,7 +512,7 @@ struct ContactPhysics {
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
-   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)&&!parented(int(other))))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a),box(b))){contacts++;if(!parented(int(group))&&!parented(int(other))&&contactOutcome&&contactOutcome(a,b)){joined=collided=true;break;}if(!isSeeking&&!parented(int(other))&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(int(other))).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,responseMass(int(other)));if(!(parented(int(other))&&c.stacks[group].size()>1))repel(int(group),position(id)-responsePosition(int(other)));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
+   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)&&!parented(int(other))))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a),box(b))){contacts++;if(!parented(int(group))&&!parented(int(other))&&contactOutcome&&contactOutcome(a,b)){joined=collided=true;break;}if(!isSeeking&&!parented(int(other))&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));if(bodyImpact)bodyImpact(a,b);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(int(other))).dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,responseMass(int(other)));if(!(parented(int(other))&&c.stacks[group].size()>1))repel(int(group),position(id)-responsePosition(int(other)));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)break;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int a:c.stacks[group]){if(!contactOverlap(box(a),box(o)))continue;
@@ -523,9 +526,9 @@ struct ContactPhysics {
     }if(joined)break;}if(joined||!overlap)break;
    }
    if(joined)break;
-   ContactVector treeNormal;const ContactObstacle* tree=nullptr;
-   if(!collided&&treeContact(int(group),{},&treeNormal,&tree)){
-    contacts++;impactSound(int(group),state.velocity.length(),.5);translate(int(group),old-position(id));
+   ContactVector treeNormal;const ContactObstacle* tree=nullptr;int treeBody=-1;
+   if(!collided&&treeContact(int(group),{},&treeNormal,&tree,&treeBody)){
+    if(gridContact)gridContact(treeBody,*tree);contacts++;impactSound(int(group),state.velocity.length(),.5);translate(int(group),old-position(id));
     if(isSeeking){
      // A tree-overlapping pickup may escape upward/outward, but a free
      // approach cannot enter the canopy. Reuse the existing tree query;
