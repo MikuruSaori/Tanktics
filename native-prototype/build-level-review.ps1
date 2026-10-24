@@ -256,7 +256,12 @@ try {
   node .\prepare-destruction-effects.cjs --liquids
   if($LASTEXITCODE -ne 0){throw 'Original liquid effect preparation failed'}
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon20.bin')){
+ $weapon20Ready=$false
+ if(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon20.bin'){
+  $weapon20Header=[System.IO.File]::ReadAllBytes((Resolve-Path 'bin/world-assets/shared-source-combat-weapon20.bin').Path)
+  $weapon20Ready=$weapon20Header.Length -ge 8 -and [System.Text.Encoding]::ASCII.GetString($weapon20Header,0,4) -eq 'TN20' -and [System.BitConverter]::ToUInt32($weapon20Header,4) -eq 2
+ }
+ if(!$weapon20Ready){
   node .\prepare-source-combat.cjs --weapon20
   if($LASTEXITCODE -ne 0){throw 'Original weapon20 catalog preparation failed'}
  }
