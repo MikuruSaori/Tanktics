@@ -3,7 +3,7 @@
 // table (48c390/48b5a0), not damage/forcefield protection. Portable generations
 // keep a retired UID from becoming a different live target after slot reuse.
 struct SourceAttackTarget {
- WorldActorLedger::Handle actor;int body=-1,group=-1,source=-1;
+ WorldActorLedger::Handle actor;int body=-1,group=-1,source=-1;bool fixed=false;ContactVector point{};
 };
 struct SourceAttackTargets {
  LevelSimulation& simulation;
@@ -14,9 +14,9 @@ struct SourceAttackTargets {
    const auto actor=simulation.actorOwners.staticActor(source,1);if(!simulation.actors.valid(actor))throw std::runtime_error("Missing explicit scene actor root identity");return {actor,-1,-1,source};
   }
   auto& c=simulation.level.components;if(body<0||body>=int(c.pieces.size())||!c.pieces[body].active)throw std::runtime_error("Explicit attack observation requires a live physical actor");const int group=c.pieces[body].group;const auto wrapper=simulation.actorOwners.wrapper(group);if(simulation.actors.valid(wrapper))return {wrapper,-1,group};const auto actor=simulation.actorOwners.body(body);if(!simulation.actors.valid(actor))throw std::runtime_error("Missing explicit attack actor identity");return {actor,body,-1};}
- static TankAttackPacket packet(const SourceAttackTarget& target,bool forced=false,TankAttackPacket previous={}){previous.setActor(target.actor.slot,forced);return previous;}
+ static TankAttackPacket packet(const SourceAttackTarget& target,bool forced=false,TankAttackPacket previous={}){if(target.fixed)previous.setPoint({int32_t(std::llround(target.point.x*65536)),int32_t(std::llround(target.point.y*65536)),int32_t(std::llround(target.point.z*65536))});else previous.setActor(target.actor.slot,forced);return previous;}
  bool observe(const SourceAttackTarget& target,TankExplicitAttack::Target& facts,ContactVector& position)const{
-  facts={};facts.live=facts.allowed=false;if(!simulation.actors.valid(target.actor))return false;auto& c=simulation.level.components;
+  facts={};if(target.fixed){position=target.point;return true;}facts.live=facts.allowed=false;if(!simulation.actors.valid(target.actor))return false;auto& c=simulation.level.components;
   if(target.source>=0){const auto& level=simulation.level;const int source=target.source;if(source>=int(level.data.entities.size())||level.sourceRetired(source)||simulation.actorOwners.staticActor(source,1).slot!=target.actor.slot)return false;const auto& root=level.data.entities[source].source;position={root[0]/65536.0,root[1]/65536.0,root[2]/65536.0};}
   else if(target.group>=0){const int group=target.group;facts.tank=true;if(group>=int(simulation.tanks.size())||!simulation.tanks[group].live||c.stacks.at(group).empty()||simulation.actorOwners.wrapper(group).slot!=target.actor.slot)return false;const auto composition=tankComposition(c,simulation.drive.data,group);facts.owned=composition.radar>=0&&c.pieces[composition.radar].variant!=255;facts.moving=(simulation.tanks[group].modes.flags&0x400u)!=0;position=simulation.physics.position(c.stacks[group].front());}
   else{if(target.body<0||target.body>=int(c.pieces.size())||!c.pieces[target.body].active||simulation.actorOwners.body(target.body).slot!=target.actor.slot)return false;position=simulation.physics.position(target.body);}

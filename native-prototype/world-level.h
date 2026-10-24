@@ -282,7 +282,7 @@ struct LevelSimulation : CarrierControls {
  std::function<void()> missionStep;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
- std::function<bool(int,int)> actorAttackPacket;
+ std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
  ReceiverModelCatalog receiverModels;int receiverMeshBase=0;std::vector<ReceiverRuntime> receivers;
  const TransmitterCatalog* transmitterModels=nullptr;int transmitterMeshBase=0;std::vector<TransmitterRuntime> transmitters;
@@ -852,8 +852,10 @@ struct LevelSimulation : CarrierControls {
  //43f0b0 queues selected movement packets before one event3 response.
  bool commandSelectedMove(double x,double z){if(paused||!drive.controls())return false;refresh();struct Scope{int& rank;int old;~Scope(){rank=old;}} scope{movementResponseRank,movementResponseRank};movementResponseRank=0;return drive.commandSelection([&](int group,double radius){const bool admitted=playerMovePacket?playerMovePacket(group,x,z,radius):destination(x,z,radius);if(admitted&&playerMovePacket){cargoGoals.resize(level.components.stacks.size(),-1);cargoGoals[group]=-1;ordered.at(group)=1;}if(admitted)movementResponseRank=std::max(movementResponseRank,rankStyle(group));return admitted;},true,[&](int group){return !playerDestinationAdmission||playerDestinationAdmission(group,x,z);});}
  bool commandSelectedAttack(int target,bool forced){if(paused||!combat->targetable(target))return false;drive.pruneSelection();const auto groups=drive.selectedGroups();bool applied=false;for(int group:groups){if(!selectedArmed(group))continue;if(target<SourceCombat::SceneTargetBase&&level.components.pieces[target].group==group){applied=(actorStopPacket?actorStopPacket(group):(tanks[group].modes.requestIdle(),true))||applied;}else applied=combat->command(group,target,false,false,forced)||applied;}if(applied&&drive.response&&!groups.empty())drive.response(groups.front(),1);return applied;}
+ ContactVector pointAttackContext()const{if(context.kind==2&&context.id>=0&&context.id<int(physics.world.obstacles.size())){const int grid=sceneryObstacle(physics.world.obstacles[context.id]);if(grid>=0){const auto at=level.gridOrigin(grid);return {at[0]/65536.0,at[1]/65536.0,at[2]/65536.0};}}return context.point;}
+ bool commandSelectedPointAttack(ContactVector point){if(paused)return false;drive.pruneSelection();const auto groups=drive.selectedGroups();bool applied=false;for(int group:groups)if(selectedArmed(group)){const bool accepted=playerPointAttackPacket?playerPointAttackPacket(group,point):combat->assignPoint(group,point,false);if(accepted&&!playerPointAttackPacket&&combat->orderAccepted)combat->orderAccepted(group,-1);applied=accepted||applied;}if(applied&&drive.response&&!groups.empty())drive.response(groups.front(),1);return applied;}
  bool canAttackContext()const{
-  if(context.kind!=1)return false;bool armed=false;for(int group:drive.selectedGroups())armed|=selectedArmed(group);if(!armed)return false;
+  bool armed=false;for(int group:drive.selectedGroups())armed|=selectedArmed(group);if(!armed)return false;if(context.kind==0)return true;if(context.kind==2)return context.id>=0&&context.id<int(physics.world.obstacles.size())&&physics.obstacleAlive[context.id]&&sceneryObstacle(physics.world.obstacles[context.id])>=0;if(context.kind!=1)return false;
   const int source=contextReceiver();if(source>=0)return combat->targetable(SourceCombat::SceneTargetBase+source);
   const int count=int(level.components.pieces.size());
   if(context.id>=0&&context.id<int(level.components.stacks.size()))return combat->targetable(combat->targetMember(context.id));
@@ -867,9 +869,10 @@ struct LevelSimulation : CarrierControls {
   return false;
  }
  bool applyContext(){
+  if(attackPending&&(context.kind==0||context.kind==2)){attackPending=false;return canAttackContext()&&commandSelectedPointAttack(pointAttackContext());}
   if(attackPending||((contextReceiver()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=int(level.components.pieces.size());const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
-  if(context.kind==0)return commandSelectedMove(context.point.x,context.point.z);
+  if(context.kind==0||context.kind==2){const auto at=pointAttackContext();return commandSelectedMove(at.x,at.z);}
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())){const auto& members=level.components.stacks[context.id];return !members.empty()&&drive.selectClick(members.back(),shiftPending);}
   drive.status="This interaction is not yet supported";return false;
  }
@@ -879,11 +882,11 @@ struct LevelSimulation : CarrierControls {
   contextMarkers->setCursor(contextCursorSelector(),cursorPoint);
  }
  int contextCursorSelector()const{
-  int selector=context.kind==0?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;
+  int selector=(context.kind==0||context.kind==2)?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
   if(contextFactory()>=0)selector=-1;
   if(canCollect(drive.selected,contextCrate()))selector=0x4015;
-  if((contextReceiver()>=0||hostileTankContext())&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=0x4012;
+  if((contextReceiver()>=0||hostileTankContext())&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=context.kind==1?0x4012:0x4013;
   return selector;
  }
  void follow(Camera& camera){if(!paused)CarrierControls::follow(level.world,camera,carrier,bird,physics,&cameraShake);}
@@ -2264,7 +2267,7 @@ void nativeSourceActorMetadataTests(){
 }
 void levelGridShadowTests(const LoadedLevel& level){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto items=level.gridScenery;auto poses=level.gridPoses;std::vector<uint32_t> frame(size_t(W)*H,level.world.palette[9]);auto shadows=gridSceneryShadows(level.contact,items,poses,level.world.palette,0,0,frame.data(),W*4);size_t admitted=0;int target=-1;for(size_t i=0;i<items.size();i++){const int style=objectShadowStyle(items[i].model);if(items[i].active()&&style>=0&&style<=4){++admitted;if(target<0)target=int(i);}}check(admitted>100&&shadows.roots.size()==admitted&&target>=0,"Actual campaign grid scenery binds all original shadow-admitted models without synthetic actors");const auto& first=items[target];const auto& root=shadows.roots.front();check(root.model==first.model&&root.x==first.x+.5&&root.z==first.z+.5&&root.pose.sprite==poses[target].sprite,"Actual grid shadow uses serialized model, half-cell center and current original sprite identity");const int sprite=poses[target].sprite;poses[target].sprite=(sprite+1)%int(level.scene.sprites.size());auto animated=gridSceneryShadows(level.contact,items,poses,level.world.palette,0,0,frame.data(),W*4);check(animated.roots.front().pose.sprite==poses[target].sprite&&animated.roots.front().x==root.x&&animated.roots.front().z==root.z,"Live animation changes owner identity without moving its fixed ground footprint");items[target].flags|=2u;auto dying=gridSceneryShadows(level.contact,items,poses,level.world.palette,0,0,frame.data(),W*4);check(dying.roots.size()==admitted,"Pending native scenery retirement keeps its shadow while the actor is still drawn");check(items[target].flush(),"Use original deferred scenery removal to retire the shadow fixture");auto retired=gridSceneryShadows(level.contact,items,poses,level.world.palette,0,0,frame.data(),W*4);check(retired.roots.size()==admitted-1,"Committed scenery retirement removes its shadow candidate");bool refused=false;poses.pop_back();try{gridSceneryShadows(level.contact,items,poses,level.world.palette,0,0,frame.data(),W*4);}catch(const std::exception&){refused=true;}check(refused,"Grid shadow binding refuses mismatched scene/state identities");check(level.gridScenery[target].active()&&level.gridPoses[target].sprite==sprite,"Presentation/lifecycle fixture leaves actual campaign actors and cached art unchanged");std::cout<<checks<<" source original grid-scenery shadow identity and lifecycle checks passed\n";}
 void levelLoadingTests(const LoadedLevel& l){
- sourceCommandFrameQueueTests();
+ sourceCommandFrameQueueTests();sourceNativePointAttackTests();
  sourceBoatNavigationTests();sourceBoatStartupTests();
  levelFactoryBoostPowerupTests();
  levelFactoryDelayPowerupTests();

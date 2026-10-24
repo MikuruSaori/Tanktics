@@ -39,6 +39,7 @@ struct TankAttackPacket {
  std::array<uint8_t,17> bytes{};
  //49211a updates only these four pending bytes;4b4110 later copies all17.
  void setActor(int actor,bool forced=false){if(actor<0||actor>=512)throw std::runtime_error("Invalid native attack actor UID");bytes[0]=uint8_t(forced);bytes[1]=uint8_t(actor);bytes[2]=uint8_t(actor>>8);bytes[13]=1;}
+ void setPoint(const std::array<int32_t,3>& point){for(int i=0;i<3;i++){const uint32_t value=uint32_t(point[i]);for(int j=0;j<4;j++)bytes[1+i*4+j]=uint8_t(value>>(j*8));}bytes[13]=0;}
  int mode()const{return bytes[13];}bool forced()const{return bytes[0]!=0;}
  int actor()const{return int(bytes[1])|(int(bytes[2])<<8);}
  std::array<int32_t,3> position()const{return {int32_t(le32(bytes.data()+1)),int32_t(le32(bytes.data()+5)),int32_t(le32(bytes.data()+9))};}

@@ -16,6 +16,7 @@ struct NativeCommandPacket {
  static NativeCommandPacket move(int actor,int owner,int32_t x,int32_t z,int32_t radius){
   auto out=base(6,actor,owner);out.word(5,uint16_t(x/256));out.word(7,uint16_t(z/256));out.word(9,uint16_t(radius/256));return out;
  }
+ static NativeCommandPacket pointAttack(int actor,int owner,const std::array<int32_t,3>& point){auto out=base(9,actor,owner);for(int i=0;i<3;i++)out.word(3+i*2,uint16_t(point[i]/256));return out;}
  static NativeCommandPacket attack(int actor,int owner,int target,bool forced){
   if(target<0||target>=512)throw std::runtime_error("Invalid native command target");auto out=base(8,actor,owner);out.word(3,uint16_t(target));out.bytes[5]=uint8_t(forced);return out;
  }
@@ -40,6 +41,7 @@ void nativeCommandQueueTests(){
   const auto packet=NativeCommandPacket::move(actor,owner,-65537,3*65536+255,362*1024);
   check(packet.operation()==6&&packet.actor()==actor&&packet.owner()==owner,"Native move command retains opcode, owner and full actor UID");
   check(packet.bytes[3]==0&&packet.bytes[4]==0&&packet.signedWord(5)==-256&&packet.signedWord(7)==768&&packet.signedWord(9)==1448,"Native point packet truncates signed fixed coordinates toward zero and preserves group radius");
+  const auto pointAttack=NativeCommandPacket::pointAttack(actor,owner,{-65537,3*65536+255,127*65536+255});check(pointAttack.operation()==9&&pointAttack.actor()==actor&&pointAttack.owner()==owner&&pointAttack.signedWord(3)==-256&&pointAttack.signedWord(5)==768&&pointAttack.signedWord(7)==32512&&!pointAttack.word(9),"Original point-attack9 retains XYZ in separate signed24.8 fields and zero trailing bytes");
   for(bool forced:{false,true}){const auto attack=NativeCommandPacket::attack(actor,owner,511,forced);check(attack.operation()==8&&attack.actor()==actor&&attack.word(3)==511&&attack.bytes[5]==uint8_t(forced)&&attack.word(7)==0&&attack.word(9)==0,"Native actor attack uses its separate target and forced byte without point-field contamination");}
  }
  const auto exact=NativeCommandPacket::move(511,2,-65537,3*65536+255,362*1024);check(exact.bytes==std::array<uint8_t,11>{{0x26,0xff,1,0,0,0,0xff,0,3,0xa8,5}},"Native point command matches the recovered eleven-byte little-endian wire layout");
