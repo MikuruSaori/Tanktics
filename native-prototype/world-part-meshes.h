@@ -51,7 +51,7 @@ inline PartAngularAngles updatePartAngular(const PartMeshes& meshes,int pitch,in
 }
 
 PartMeshes decodePartMeshes(const std::vector<uint8_t>& b,int expectedCount=7){
- if(expectedCount<=0||expectedCount>980||b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(expectedCount)||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
+ if(expectedCount<0||expectedCount>980||b.size()<20||b.size()>8*1024*1024||std::memcmp(b.data(),"TNPM",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=uint32_t(expectedCount)||le32(b.data()+12)>32||le32(b.data()+16)!=512)throw std::runtime_error("Invalid part mesh header");
  size_t pos=20;auto integer=[&](){if(pos>b.size()||b.size()-pos<4)throw std::runtime_error("Truncated part mesh");int32_t n=int32_t(le32(b.data()+pos));pos+=4;return n;};PartMeshes out;
  if(b.size()-pos<1024)throw std::runtime_error("Truncated part angle table");for(auto& v:out.atan){v=uint16_t(b[pos]|(uint16_t(b[pos+1])<<8));pos+=2;if(v>4095)throw std::runtime_error("Invalid part angle table");}std::copy(out.atan.begin()+256,out.atan.begin()+384,out.terrainAtan.begin());
  for(uint32_t i=0;i<le32(b.data()+12);i++){if(b.size()-pos<65536)throw std::runtime_error("Truncated part texture");out.textures.emplace_back(b.begin()+pos,b.begin()+pos+65536);pos+=65536;}
