@@ -2,7 +2,7 @@
 // Original protection wrapper scale/placement, with portable contact boxes.
 PartMeshes loadForcefieldMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-forcefield-mesh.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing forcefield mesh cache; run build-world.ps1");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),1);if(out.parts[0].model!=680)throw std::runtime_error("Invalid protection shell model");return out;}
 std::vector<uint8_t> forcefieldBytes(const char* name,size_t size){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+name,std::ios::binary);std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)),{});if(b.size()!=size)throw std::runtime_error("Invalid forcefield shading cache; run build-world.ps1");return b;}
-struct ForcefieldState {bool active=false;ContactVector origin;int radius=0,scale=0,obstacle=-1;};
+struct ForcefieldState {bool active=false;ContactVector origin;int radius=0,scale=0,obstacle=-1,protectedPiece=-1;};
 struct Forcefields {
  ContactPhysics& physics;TrainingSession& training;PartMeshes meshes;std::vector<uint8_t> shade,blend;std::vector<std::array<int,3>> normals;bool enabled=false;std::vector<ForcefieldState> fields;std::vector<int> phase,yaw,slots;std::vector<PartMeshImage> images;std::vector<int> cached;
  std::function<bool(int)> isProtected;std::function<bool(int,ForcefieldState&,std::array<int,6>&)> resolve;
@@ -16,11 +16,11 @@ struct Forcefields {
   const auto previous=fields;fields.assign(fields.size(),{});physics.protectionShells.clear();physics.protectedParts.resize(physics.c.pieces.size());for(auto& flags:physics.protectedParts)flags&=uint8_t(~2u);physics.protectedObstacles.clear();if(!enabled){clear();return;}physics.protectedObstacles.resize(physics.world.obstacles.size());
   for(int ref=0;ref<int(fields.size());ref++){if(!(isProtected?isProtected(ref):ref<19&&training.protectedObjects[ref]))continue;auto& field=fields[ref];std::array<int,6> bounds{};
    if(resolve){if(!resolve(ref,field,bounds))continue;}
-   else if(ref<7){if(!physics.c.pieces[ref].active)continue;bounds=physics.world.parts[ref].bounds;field.origin=physics.position(ref);field.origin.y+=bounds[2]/65536.0;physics.protectedParts[ref]|=2;}
+   else if(ref<7){if(!physics.c.pieces[ref].active)continue;field.protectedPiece=ref;bounds=physics.world.parts[ref].bounds;field.origin=physics.position(ref);field.origin.y+=bounds[2]/65536.0;physics.protectedParts[ref]|=2;}
    else if(ref>=10){const auto& sw=training.interactions.switches.at(ref-10);for(size_t index=0;index<physics.world.obstacles.size();index++){const auto& o=physics.world.obstacles[index];if(o.kind==3&&o.position[0]==sw.x*65536&&o.position[2]==sw.z*65536){field.obstacle=int(index);bounds=o.bounds;field.origin={o.position[0]/65536.0,(o.position[1]+bounds[2])/65536.0,o.position[2]/65536.0};physics.protectedObstacles[index]=true;break;}}if(field.obstacle<0)continue;}
    else continue;
    field.active=true;if(!previous[ref].active){phase[ref]=-1;yaw[ref]=0;cached[ref]=-1;}field.radius=radius(bounds);field.scale=std::clamp(field.radius/65536,1,10);
-   ContactObstacle shell{};shell.kind=4;shell.gate=ref;shell.flags=4;shell.mass=65536;shell.position={int(field.origin.x*65536),int(field.origin.y*65536),int(field.origin.z*65536)};shell.bounds={-field.radius,field.radius,-field.radius,field.radius,-field.radius,field.radius};physics.protectionShells.push_back(shell);
+   ContactObstacle shell{};shell.kind=4;shell.gate=ref;shell.protectedPiece=field.protectedPiece;shell.flags=4;shell.mass=65536;shell.position={int(field.origin.x*65536),int(field.origin.y*65536),int(field.origin.z*65536)};shell.bounds={-field.radius,field.radius,-field.radius,field.radius,-field.radius,field.radius};physics.protectionShells.push_back(shell);
   }
  }
  // Class27 update495560 advances yaw by0xc1 every actor tick, including after reveal.

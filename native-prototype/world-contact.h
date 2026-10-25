@@ -31,7 +31,8 @@ struct LiquidSurfaceClock {
  bool step(bool paused=false){if(paused||disturbance.material==7)return false;textureFrame=(textureFrame+1)%14;const bool changed=disturbance.step();if(changed)selectProfile(false);if(uvRemaining!=-1){if(uvRemaining==0){++band;if(band==8)band=10;else if(band==16)band=2;uvRemaining=uvDwell;}else --uvRemaining;}return changed;}
 };
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
-struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;};
+// protectedPiece is runtime child identity; gate remains a gate/mission reference.
+struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;int protectedPiece=-1;};
 struct ContactWorld {
  int levelIndex=24,missingObstacles=0,unverifiedActivation=0;bool simulationReady=true;
  // Entity index, parent entity, owner, serialized state, source offset, model.
@@ -256,7 +257,7 @@ struct ContactPhysics {
  std::vector<const ContactObstacle*> collisionObstacles(int group)const{
   std::vector<const ContactObstacle*> out;out.reserve(32+protectionShells.size());
   for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind==4||(i<obstacleAlive.size()&&!obstacleAlive[i])||!solid(o)||(i<protectedObstacles.size()&&protectedObstacles[i]))continue;out.push_back(&o);}
-  for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.gate>=0&&o.gate<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.gate)!=c.stacks.at(group).end())continue;out.push_back(&o);}
+  for(const auto& o:protectionShells){if(!solid(o))continue;if(group>=0&&o.kind==4&&o.protectedPiece>=0&&o.protectedPiece<int(c.pieces.size())&&std::find(c.stacks.at(group).begin(),c.stacks.at(group).end(),o.protectedPiece)!=c.stacks.at(group).end())continue;out.push_back(&o);}
   if(sceneContactLeaves)sceneContactLeaves(group,out);return out;
  }
  // Portable scene sweep for a compound body not stored as tank pieces.
