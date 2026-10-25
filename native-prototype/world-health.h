@@ -3,7 +3,15 @@
 struct ModelHealth {int maximum=0,armor=0,kind=0;};
 struct HealthData {std::array<ModelHealth,982> models;};
 //482bc0/491890: damage strength refreshes a private timer; actor phase sets shade before decrement.
-struct DamageFlash {uint8_t remaining=0,shade=0;void hit(int damage){const int n=damage?std::min(31,(int(healthShortValue(damage))>>5)+1):0;if(n>0)remaining=uint8_t(n);}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
+struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int damage){const int n=damage?std::min(31,(int(healthShortValue(damage))>>5)+1):0;if(n>0){remaining=uint8_t(n);if(!++revision)++revision;}}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
+//476520 bank writes and482bc0 damage requests share one graphic mode byte.
+//A later timed/recovery write supersedes an earlier hit, including before draw.
+struct ActorGraphicFeedback {
+ uint8_t mode=0,shade=0;uint64_t damageRevision=0;
+ int current(const DamageFlash& flash)const{return flash.revision!=damageRevision?(flash.remaining?6:0):mode;}
+ void write(int value,const DamageFlash& flash){mode=uint8_t(value)&7;damageRevision=flash.revision;}
+ void observe(const DamageFlash& flash){if(flash.revision!=damageRevision)write(flash.remaining?6:0,flash);}
+};
 std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
 const std::vector<uint8_t>& damageShade(){static const auto shade=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-damage-shade.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original damage shade; run prepare-health.cjs");return decodeDamageShade(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return shade;}
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};};

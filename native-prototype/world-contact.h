@@ -211,7 +211,7 @@ struct ContactPhysics {
    bool valid=false;for(size_t i=1;i<members.size();i++){const int a=c.pieces[members[i-1]].kind,b=c.pieces[members[i]].kind;valid|=(a==0&&b==1)||(a==1&&b==2);}
    const double baseOffset=c.pieces[members.front()].stackOffsetY;
    if(valid){for(int id:members){c.pieces[id].stackOffsetY-=baseOffset;c.pieces[id].airborne=true;}states[group].moving=true;requestRootMotion(group,true);}
-   else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=id;part.stackOffsetY=0;part.airborne=true;c.stacks[id]={id};states[id]={};states[id].moving=true;driven[id]=0;driveVelocity[id]={};requestRootMotion(id,true);}if(c.groupChanged)c.groupChanged(group,-1);}
+   else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=id;part.clearGraphicFeedback();part.stackOffsetY=0;part.airborne=true;c.stacks[id]={id};states[id]={};states[id].moving=true;driven[id]=0;driveVelocity[id]={};requestRootMotion(id,true);}if(c.groupChanged)c.groupChanged(group,-1);}
   }removals.clear();lifecycleRevision++;
  }
  bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
