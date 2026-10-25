@@ -747,6 +747,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   sheepVisual(sheep);
  }
  FactorySheep* worker(int id){auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
+ const FactorySheep* worker(int id)const{auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
  void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
  void workerPose(FactorySheep& s){auto& f=factories[s.factory];const int yaw=(f.base.yaw+f.baseYaw+s.angle)&4095;const auto offset=transformPartVector(0,0,s.radius,0,yaw,0);const ContactVector target{f.base.position[0]/65536.0+offset[0],(f.base.position[1]+f.base.bounds[3]-physics.world.parts[s.piece].bounds[2])/65536.0,f.base.position[2]/65536.0+offset[2]};physics.translate(s.piece,target-physics.position(s.piece));auto& part=level.components.pieces[s.piece];part.pitch=part.roll=part.turn=part.spinYaw=part.localYaw=0;part.yaw=(yaw-1024)&4095;part.airborne=false;level.components.visualMeshes.at(s.piece)=workerMeshes.at(s.frame);physics.forget(s.piece);}
  void bounceWorker(FactorySheep& s,FactoryRuntime& f){const double speed=((int(f.speed)-int(s.radius)+3)*0xccc+0x4ccc)/65536.0;auto away=physics.position(s.piece)-ContactVector{f.base.position[0]/65536.0,f.base.position[1]/65536.0,f.base.position[2]/65536.0};away.y=0;away=away.unit();physics.launch(s.piece,{away.x*speed,speed,away.z*speed});s.mode=0x400;}
@@ -1023,6 +1024,38 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   else return 0;
   NativeActorGeometry root;if(!actors.valid(candidate)||!nativeActorGeometry(candidate,root)||root.kind!=NativeActorGeometry::Device||root.nativeClass!=rootClass||root.source!=g.source)return 0;
   parent=candidate;return flags;
+ }
+ //Physical4833b0 topology, independent of semantic source/private links.
+ //A missing parent is a known root; false means this live state is unresolved.
+ bool nativePhysicalParent(WorldActorLedger::Handle actor,WorldActorLedger::Handle& parent)const{
+  parent={};if(!actors.valid(actor))return false;if(const auto* binding=nativeProtectionForActor(actor)){parent=binding->wrapper;return actors.valid(parent);}
+  const int body=actorOwners.bodyForActor(actor);if(body>=0){
+   if(body>=int(level.components.pieces.size())||!level.components.pieces[body].active)return false;
+   if(carrier.attached&&carrier.held==body){for(int slot=0;slot<512;slot++){const auto& a=actors.slots[slot];if(a.live&&a.nativeClass==3&&a.provenance.kind==ActorProvenance::Carrier&&a.provenance.source==playerCarrier.source){parent=actors.handle(slot);return true;}}return false;}
+   if(const auto* sheep=worker(body);sheep&&sheep->factory>=0){if(sheep->factory>=int(factories.size()))return false;parent=actorOwners.staticActor(factories[sheep->factory].source,9);return actors.valid(parent)&&actors.slots[parent.slot].nativeClass==15;}
+   const int cargoGroup=cargoParent(body);if(cargoGroup>=0){parent=actorOwners.wrapper(cargoGroup);return actors.valid(parent);}
+   parent=actorOwners.wrapper(level.components.pieces[body].group);return true;
+  }
+  NativeActorGeometry geometry;if(!nativeActorGeometry(actor,geometry))return false;
+  if(nativeParentedDeviceFlags(geometry,parent))return actors.valid(parent);
+  if(geometry.nativeClass==3||geometry.nativeClass==14||geometry.nativeClass==15||(geometry.nativeClass>=31&&geometry.nativeClass<=33))return false;
+  //4862f0/4864b0 gate posts/leaves stay independent; the class23 private
+  //wrapper UID is not a physical parent. Likewise the class10 bird rig link.
+  return true;
+ }
+ bool nativePhysicalRoot(WorldActorLedger::Handle actor,WorldActorLedger::Handle& root)const{
+  root={};std::array<bool,512> visited{};while(actors.valid(actor)){if(visited[actor.slot])return false;visited[actor.slot]=true;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))return false;if(parent.slot<0){root=actor;return true;}actor=parent;}return false;
+ }
+ //491d10 copies the highest physical parent's velocity, not the emitter's
+ //own residual velocity or its displacement caused by parent animation.
+ bool nativePhysicalRootVelocity(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity)const{
+  velocity={};WorldActorLedger::Handle root;if(!nativePhysicalRoot(actor,root))return false;NativeActorGeometry geometry;if(!nativeActorGeometry(root,geometry))return false;
+  if(geometry.kind==NativeActorGeometry::Body||geometry.kind==NativeActorGeometry::Tank){if(geometry.group<0||geometry.group>=int(physics.states.size()))return false;velocity=SourceCombat::fixedPoint(physics.states[geometry.group].velocity);return true;}
+  if(geometry.kind==NativeActorGeometry::Projectile){velocity=SourceCombat::fixedPoint(combat->shots[geometry.shot].velocity);return true;}
+  if(geometry.kind==NativeActorGeometry::LiquidDroplet){velocity=liquidDrips[nativeLiquidDrips.find(root)].velocity;return true;}
+  if(geometry.kind==NativeActorGeometry::Carrier&&geometry.nativeClass==11){velocity=SourceCombat::fixedPoint(carrier.motion.velocity);return true;}
+  if(geometry.kind==NativeActorGeometry::Device||geometry.kind==NativeActorGeometry::Resource){if(root.slot<int(nativeDeviceMotion.size())){const auto& state=nativeDeviceMotion[root.slot];if(state.actor.slot==root.slot&&state.actor.generation==root.generation)velocity=state.velocity;}return true;}
+  return false;
  }
  void stepNativeDeviceMotion(){
   if(paused)return;
@@ -3231,6 +3264,18 @@ void sourceBoatNavigationTests(){
  const int rejoinRecord=systems.vm.enabled.at(25)?26:25;const auto& patrol=systems.actors.data.program.records.at(rejoinRecord).yes.front();check(patrol.opcode==32&&patrol.args.at(0)==9&&sim.actorDestination(boat,patrol.args.at(1),patrol.args.at(2)),"Isolated route fixture rejoins the leg corresponding to the current original waiting VM record");sim.missionStep=originalMissionStep;const auto nativeMovePacket=sim.actorMovePacket;std::vector<std::array<double,2>> patrolRequests;sim.actorMovePacket=[&](int group,double x,double z,double radius){if(group==boat)patrolRequests.push_back({x,z});return nativeMovePacket(group,x,z,radius);};double patrolTravel=0;for(int tick=0;tick<300;tick++){sim.advanceRoutes(2048,0);sim.step();const auto current=p.position(root);patrolTravel=std::max(patrolTravel,std::hypot(current.x-arrived.x,current.z-arrived.z));}sim.actorMovePacket=nativeMovePacket;
  check(!patrolRequests.empty()&&patrolTravel>.5,"Restored original campaign graph issues and physically advances the boat patrol through native movement packets");std::cout<<"Original boat patrol packets "<<patrolRequests.size()<<" travel "<<patrolTravel<<" last "<<patrolRequests.back()[0]<<","<<patrolRequests.back()[1]<<"\n";
  check(d.selected<0&&c.stacks[boat].size()==6,"Campaign boat processing preserves local selection and original recipe");std::cout<<checks<<" source boat liquid policy, snapshot and campaign startup checks passed\n";
+}
+void levelNativePhysicalParentTests(){
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const int actorCount=sim.actors.count;const auto seed=p.randomState;
+ int wrapped=0,devices=0;for(int slot=0;slot<512;slot++){const auto actor=sim.actors.handle(slot);if(!sim.actors.valid(actor))continue;WorldActorLedger::Handle parent,root;check(sim.nativePhysicalParent(actor,parent)&&sim.nativePhysicalRoot(actor,root),"Every actual StoneAge1 startup actor resolves a physical root without inventing semantic parents");const int body=sim.actorOwners.bodyForActor(actor);if(body>=0){const auto expected=sim.actorOwners.wrapper(c.pieces[body].group);check(parent.slot==expected.slot&&parent.generation==expected.generation,"Actual assembled components are siblings under their native tank wrapper");if(sim.actors.valid(expected)){wrapped++;const int group=c.pieces[body].group;const auto velocity=p.states[group].velocity;p.states[group].velocity={.125,-.0625,.5};std::array<int32_t,3> copied;check(sim.nativePhysicalRootVelocity(actor,copied)&&copied==std::array<int32_t,3>{8192,-4096,32768},"Residue on a tank member inherits highest-wrapper velocity exactly");p.states[group].velocity=velocity;}}
+  const int cls=sim.actors.slots[slot].nativeClass;if(cls==14||cls==15||(cls>=31&&cls<=33)){check(sim.actors.valid(parent)&&root.slot==parent.slot,"Factory/receiver physical children reach their genuine compound root");devices++;}if(cls==10)check(parent.slot<0&&root.slot==slot,"Bird private rig link does not create physical parenting");
+ }
+ check(wrapped>10&&devices>=11&&sim.actors.count==actorCount&&p.randomState==seed,"Physical topology census has real component/device coverage with no allocations or RNG");
+ int sheep=-1;for(size_t obstacle=0;obstacle<p.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))&&level.data.entities[p.world.sourceObstacles[obstacle][1]].subtype==4){sheep=sim.registerResource(int(obstacle));break;}check(sheep>=0&&sim.worker(sheep),"Parent transitions use an actual promoted source sheep");const auto actor=sim.actorOwners.body(sheep);WorldActorLedger::Handle parent,root;std::array<int32_t,3> copied;
+ sim.worker(sheep)->factory=0;const auto base=sim.actorOwners.staticActor(sim.factories[0].source,9),factory=sim.actorOwners.staticActor(sim.factories[0].source,1);check(sim.nativePhysicalParent(actor,parent)&&parent.slot==base.slot&&sim.nativePhysicalRoot(actor,root)&&root.slot==factory.slot,"4233e0 attaches treadmill sheep to rotating base15 before factory13");p.states[c.pieces[sheep].group].velocity={2,3,4};check(sim.nativePhysicalRootVelocity(actor,copied)&&copied==std::array<int32_t,3>{},"Treadmill local sheep velocity cannot replace stationary factory-root velocity");sim.worker(sheep)->factory=-1;
+ sim.carrier.held=sheep;sim.carrier.attached=true;sim.carrier.motion.velocity={.25,-.5,.125};check(sim.nativePhysicalParent(actor,parent)&&sim.actors.slots[parent.slot].nativeClass==3&&sim.nativePhysicalRoot(actor,root)&&sim.actors.slots[root.slot].nativeClass==11,"Magnet load reaches class3 parent and class11 highest physical rig");check(sim.nativePhysicalRootVelocity(actor,copied)&&copied==std::array<int32_t,3>{16384,-32768,8192},"Carried residue copies rig velocity rather than stale load velocity");sim.carrier.held=-1;sim.carrier.attached=false;check(sim.nativePhysicalParent(actor,parent)&&parent.slot<0&&sim.nativePhysicalRootVelocity(actor,copied)&&copied==std::array<int32_t,3>{2*65536,3*65536,4*65536},"Detached sheep returns to independent root and its own current velocity");
+ int crate=-1;for(size_t obstacle=0;obstacle<p.world.obstacles.size();obstacle++)if(sim.crateObstacle(int(obstacle))){crate=sim.registerResource(int(obstacle));break;}check(crate>=0&&c.pieces[crate].entityType==28,"Cargo topology uses an actual source crate rather than an unsupported sheep attachment");const auto crateActor=sim.actorOwners.body(crate);int group=-1;for(size_t i=0;i<c.stacks.size();i++)if(sim.actors.valid(sim.actorOwners.wrapper(int(i)))){group=int(i);break;}sim.cargoParents.resize(c.pieces.size(),-1);sim.cargoParents[crate]=group;p.states[group].velocity={-.125,.25,-.5};check(sim.nativePhysicalParent(crateActor,parent)&&parent.slot==sim.actorOwners.wrapper(group).slot&&sim.nativePhysicalRootVelocity(crateActor,copied)&&copied==std::array<int32_t,3>{-8192,16384,-32768},"Cargo-parent adapter follows real wrapper velocity without adopting semantic source links");sim.cargoParents[crate]=-1;
+ check(!sim.nativePhysicalParent({},parent)&&!sim.nativePhysicalRoot({},root)&&!sim.nativePhysicalRootVelocity({},copied),"Missing generation-owned identities cannot resolve a fabricated root");std::cout<<checks<<" original physical actor parent/root and inherited-velocity checks passed\n";
 }
 void levelNativeLiquidDripContactTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& p=sim.physics;auto& c=level.components;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<int> bodies;
