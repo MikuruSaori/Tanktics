@@ -74,8 +74,10 @@ struct TankAudio {
    e.ready=stats.active;
    if(!stats.active){stop(group);e={};e.radar=radar;continue;}
    // Floating boats use wrapper velocity, not the grounded driven[] path.
-   const auto& order=drive.orders[group];const bool floating=drive.physics.motionRootFlags&&(drive.data.tracks[drive.c.pieces[stats.tracks].variant].flags&3)==3&&drive.physics.states[group].submerged;
-   const bool propulsion=drive.physics.driven[group]||(floating&&order.commanded&&(order.velocity.x!=0||order.velocity.z!=0));
+   const auto& order=drive.orders[group];
+   // driven[] also marks grounded support during route search/recovery.
+   // Only a submitted horizontal drive command represents powered treads.
+   const bool propulsion=order.commanded&&(order.velocity.x!=0||order.velocity.z!=0);
    const bool running=order.next<order.route.size()&&(order.actor||drive.controls())&&propulsion;
    const int variant=drive.c.pieces[stats.tracks].variant;e.position=drive.physics.position(stats.tracks);const auto clip=movementSample(variant);e.bank=clip.first;e.sample=clip.second;
    if(e.tail){e.tail--;e.pitch=std::max(1500,e.pitch-800);}
