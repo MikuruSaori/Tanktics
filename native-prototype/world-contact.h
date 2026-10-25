@@ -92,7 +92,7 @@ ContactSeparation contactSeparation(const ContactBox& a,const ContactBox& b){
  for(auto axis:{a.axisX,a.axisZ,b.axisX,b.axisZ}){const double extent=a.half.x*std::abs(a.axisX.dot(axis))+a.half.z*std::abs(a.axisZ.dot(axis))+b.half.x*std::abs(b.axisX.dot(axis))+b.half.z*std::abs(b.axisZ.dot(axis)),projection=delta.dot(axis),depth=extent-std::abs(projection);if(depth<out.distance)out={axis*(projection>0?-1.0:1.0),depth};}
  out.distance+=1.0/65536;return out;
 }
-struct ContactState {ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;bool attracted=false;};
+struct ContactState {uint8_t liquidMaterial=7;ContactVector velocity;bool moving=false,submerged=false,grounded=false,treeSliding=false;ContactVector treeExit;bool attracted=false;};
 // A carried child still supplies contact geometry/type, but 496130 walks its
 // parent chain before reading response mass, composed position and velocity.
 struct ContactParentBody {int group=-1,mass=0;ContactVector position;ContactVector* velocity=nullptr;bool* contacted=nullptr;};
@@ -158,6 +158,7 @@ struct ContactPhysics {
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> preserveRootRotation;
  std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
+ std::function<void(int,int,int32_t)> liquidTransition;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -337,7 +338,7 @@ struct ContactPhysics {
  double modelClipPlane(int id)const{const double none=-std::numeric_limits<double>::infinity();if(id<0||id>=int(c.pieces.size())||id>=int(world.parts.size()))return none;const auto& body=c.pieces[id];if(!body.active||body.entityType==20||body.group<0||body.group>=int(states.size())||!states[body.group].submerged)return none;const auto p=position(id);const auto& cell=world.cells.at(world.cell(p.x,p.z));if(cell.type<0||cell.type>6||cell.type==3||!cell.water)return none;return cell.water/65536.0-p.y;}
  //49a3c0 wakes buoyancy during forces;49dad0 resolves free/ground state before
  //49dcf0 refreshes immersion. Post-contact immersion must not undo that landing.
- void water(int group,bool wakeBuoyancy=true){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;if(wakeBuoyancy&&sub&&liquidLift(group)>0){state.moving=true;state.grounded=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}}
+ void water(int group,bool wakeBuoyancy=true){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}const bool changed=sub!=state.submerged;if(sub)state.liquidMaterial=uint8_t(cell.type);state.submerged=sub;if(changed&&liquidTransition)liquidTransition(group,state.liquidMaterial,cell.water);if(wakeBuoyancy&&sub&&liquidLift(group)>0){state.moving=true;state.grounded=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}}
  void impactSound(int group,double speed,double threshold,int target=-1){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const int root=c.stacks[group].front(),leaf=target>=0?target:root;const auto& part=c.pieces.at(leaf);const auto p=position(root);if(part.entityType<2)worldSound(sound,4,26,p.x,p.y,p.z,80);else if(part.entityType==9){if(part.variant==4)sheepContactSound(sound,38,p.x,p.y,p.z,80);else worldSound(sound,4,25,p.x,p.y,p.z,80);}}
  //49ee20: seven liquid resistances, independent from ground materials.
  static int liquidResistance(int type){return type==0||type==2||type==5?0x3333:0x1999;}
@@ -463,6 +464,9 @@ struct ContactPhysics {
   updateRootMotion(group);status="Terrain contact";
  }
  void align(int group){
+  //49a3c0 wakes immersed boats before49c130/49c150 keep their pose level.
+  //The portable contact grounded flag must not reintroduce a terrain tilt.
+  if(states[group].submerged&&preserveRootRotation&&preserveRootRotation(group))return;
   if(!alignmentAtan||c.stacks[group].empty()||(motionRootFlags&&c.stacks[group].size()==1&&!(motionRootFlags(group)&0x800u)))return;const int root=c.stacks[group].front();auto& base=c.pieces[root];auto pos=position(root);
   if(std::abs(pos.y+world.parts[root].bounds[2]/65536.0-world.height(pos.x,pos.z)/65536.0)>0.25)return;
   const auto orientation=terrainAlignment(world,base,world.parts[root].bounds,*alignmentAtan);pos.y=orientation.height/65536.0;
