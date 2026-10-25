@@ -87,6 +87,13 @@ struct SceneEffects {
  int spawnHeatDistortion(){if(spriteArt.programs.size()<13||spriteArt.programs[12].sequence!=0)return -1;const int id=pool.spawn(622);if(id>=0){meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=true;spriteKinds[id]=12;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[12]);auto& e=pool.slots[id];e.flags=4;e.update=[this,id](ModelEffect&){if(!clocks[id].active)pool.retire(id);};}return id;}
  //47a940/47a8c0: droplet type7 and splash type6 retain separate programs.
  int spawnLiquidSprite(int material,bool splash=false){if(material<0||material>6||spriteArt.programs.size()<27)return -1;const int kind=13+material+(splash?7:0);if(spriteArt.programs[kind].sequence!=23+material+(splash?7:0))return -1;const int id=pool.spawn((splash?639:646)+material);if(id<0)return -1;meshBindings[id]=-1;drawFlags[id]=0;spriteClockOwnsLife[id]=true;spriteKinds[id]=kind;modelClocks[id]={};clocks[id]={};clocks[id].start(spriteArt.programs[kind]);auto& e=pool.slots[id];e.flags=splash?4:0x22;e.update=[this,id](ModelEffect&){if(!clocks[id].active)pool.retire(id);};if(!splash)e.ground=[this,id,material](ModelEffect& particle){const int child=spawnLiquidSprite(material,true);if(child>=0){drawFlags[id]=0x6009;pool.slots[child].position=particle.position;}};return id;}
+ //498880: centered type6 splash, then16 type7 droplets. Offset RNG is
+ //consumed before allocation; velocity RNG only after a successful allocation.
+ int emitLiquidExplosion(int material,const std::array<int32_t,3>& origin,int32_t water,int32_t radius,const std::function<uint32_t()>& random){
+  if(material<0||material>=7||radius<=0||!random)return 0;auto at=origin;at[1]=int32_t(uint32_t(water)+0x1999u);int count=0;const int center=spawnLiquidSprite(material,true);if(center>=0){pool.slots[center].position=at;++count;}
+  const uint32_t span=uint32_t(radius)*2u;for(int n=0;n<16;++n){const auto x=random(),z=random();const int drop=spawnLiquidSprite(material);if(drop<0)continue;auto& e=pool.slots[drop];e.position={int32_t(uint32_t(origin[0])+x%span-uint32_t(radius)),at[1],int32_t(uint32_t(origin[2])+z%span-uint32_t(radius))};const auto vx=random(),vy=random(),vz=random();e.velocity={int32_t((vx&0x7fffu)*4u-0x10000u),int32_t(vy%0x3333u+0x1999u),int32_t((vz&0x7fffu)*4u-0x10000u)};++count;}
+  return count;
+ }
  int spawnGround(int variant,const std::array<int32_t,3>& origin,int radius,uint16_t life,const std::array<int,5120>& sine,const std::function<int32_t(int32_t,int32_t)>& height){
   // The current512-pixel raster guard covers the actual source factory/base
   // spans (largest radius7.5234375). Refuse wider unsupported patches atomically.
