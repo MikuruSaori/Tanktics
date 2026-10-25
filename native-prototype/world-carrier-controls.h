@@ -113,22 +113,23 @@ struct CarrierDeviceInput {
 // Optional controller input for the existing carrier and context cursor. The
 // left stick feeds the same physical view-vector command path as mouse flight.
 struct GamepadCarrierInput {
- SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,exponent=4.1,maxFlight=20;
+ SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0;
  GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
  void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
  bool connected()const{return pad&&SDL_GamepadConnected(pad);}
- bool shift()const{return connected()&&SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)>12000;}
- bool fast()const{return connected()&&SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)>12000;}
+ bool shift()const{return connected()&&SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);}
+ bool fast()const{return connected()&&SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);}
  static void observe(const SDL_Event& event){tankticsObserveInputDevice(event);}
- // 160 relative pixels become 20 fixed flight units, the original C hold-speed ceiling.
- // The previous 18-pixel full-stick response now sits near the curve midpoint.
- static double stickSpeed(double magnitude,double exponent=4.1,double maxFlight=20){constexpr double deadzone=4800.0/32767.0;if(magnitude<=deadzone)return 0;const double position=std::clamp((magnitude-deadzone)/(1-deadzone),0.0,1.0);return maxFlight*8*std::expm1(exponent*position)/std::expm1(exponent);}
- static void curveTests(){constexpr double deadzone=4800.0/32767.0;const double middle=(1+deadzone)/2;if(stickSpeed(0)!=0||stickSpeed(deadzone)!=0||stickSpeed(middle)<16||stickSpeed(middle)>20||std::abs(stickSpeed(1)-160)>0.001||stickSpeed(1.4)!=160||std::abs(stickSpeed(1,4.1,25)-200)>0.001||stickSpeed(middle,6.0,20)>=stickSpeed(middle,4.1,20))throw std::runtime_error("DualSense flight curve must retain its deadzone, midpoint and tunable speed ceiling");std::cout<<"8 optional DualSense flight curve checks passed\n";}
- void steer(CarrierControls& controls){controls.analogActive=false;if(!connected()){fastRamp=0;return;}const double x=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,y=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0;const double magnitude=std::hypot(x,y);double speed=stickSpeed(magnitude,exponent,maxFlight)/8;if(speed<=0){fastRamp=0;return;}fastRamp=fast()?std::min(20.0,fastRamp+2):0;speed=std::max(speed,fastRamp);controls.analogHorizontal=int32_t(std::lround(speed*65536*x/magnitude));controls.analogVertical=int32_t(std::lround(speed*65536*y/magnitude));controls.analogActive=true;tankticsControllerLastInput=true;}
+ // Either stick steers the same physical crane and context pointer. The stronger
+ // deflection wins when both are used, so two sticks cannot double the speed.
+ static std::array<double,2> chooseStick(double lx,double ly,double rx,double ry){return std::hypot(rx,ry)>std::hypot(lx,ly)?std::array<double,2>{rx,ry}:std::array<double,2>{lx,ly};}
+ static double stickSpeed(double magnitude){constexpr double deadzone=4800.0/32767.0,exponent=3.6,maxFlight=12;if(magnitude<=deadzone)return 0;const double position=std::clamp((magnitude-deadzone)/(1-deadzone),0.0,1.0);return maxFlight*8*std::expm1(exponent*position)/std::expm1(exponent);}
+ static void curveTests(){constexpr double deadzone=4800.0/32767.0;const double middle=(1+deadzone)/2;const auto right=chooseStick(0.2,0,0.8,-0.3),left=chooseStick(-0.9,0,0.1,0);if(stickSpeed(0)!=0||stickSpeed(deadzone)!=0||stickSpeed(middle)<12||stickSpeed(middle)>16||std::abs(stickSpeed(1)-96)>0.001||stickSpeed(1.4)!=96||right[0]!=0.8||right[1]!=-0.3||left[0]!=-0.9||left[1]!=0)throw std::runtime_error("DualSense flight curve and dual-stick selection must match the requested settings");std::cout<<"10 optional DualSense flight curve and dual-stick checks passed\n";}
+ void steer(CarrierControls& controls){controls.analogActive=false;if(!connected()){fastRamp=0;return;}const auto axes=chooseStick(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY)/32767.0);const double x=axes[0],y=axes[1],magnitude=std::hypot(x,y);double speed=stickSpeed(magnitude)/8;if(speed<=0){fastRamp=0;return;}fastRamp=fast()?std::min(20.0,fastRamp+2):0;speed=std::max(speed,fastRamp);controls.analogHorizontal=int32_t(std::lround(speed*65536*x/magnitude));controls.analogVertical=int32_t(std::lround(speed*65536*y/magnitude));controls.analogActive=true;tankticsControllerLastInput=true;}
  bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive){
   if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED){scan();return true;}
-  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(dialogue&&!paused&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)){bool& previous=event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER?leftTriggerDown:rightTriggerDown;const bool pressed=event.gaxis.value>12000;const bool advance=pressed&&!previous;previous=pressed;if(advance){SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_SPACE;event=mapped;return false;}}return true;}
+  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)){bool& previous=event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER?leftTriggerDown:rightTriggerDown;const bool pressed=event.gaxis.value>12000,rising=pressed&&!previous;previous=pressed;if(rising&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&!paused){SDL_Event mapped{};if(dialogue){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_SPACE;}else if(controls){mapped.type=SDL_EVENT_MOUSE_BUTTON_DOWN;mapped.button.windowID=SDL_GetWindowID(window);mapped.button.button=event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER?SDL_BUTTON_RIGHT:SDL_BUTTON_LEFT;mapped.button.x=-1;mapped.button.y=-1;}else return true;event=mapped;return false;}}return true;}
   if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP)return true;
   if(event.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN)return false;
   if(!connected()||event.gbutton.which!=SDL_GetGamepadID(pad))return true;
@@ -139,16 +140,15 @@ struct GamepadCarrierInput {
   else if(button==SDL_GAMEPAD_BUTTON_START){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_P;}
   else if(paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_DPAD_UP?SDLK_UP:SDLK_DOWN;}else if(button==SDL_GAMEPAD_BUTTON_SOUTH){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_RETURN;}else return true;}
   else if(!controls)return true;
-  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){const double direction=button==SDL_GAMEPAD_BUTTON_DPAD_UP?1:-1;if(shift())exponent=std::clamp(std::round((exponent+direction*0.2)*10)/10,1.0,8.0);else if(fast())maxFlight=std::clamp(maxFlight+direction,4.0,40.0);else return true;return true;}
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN)return true;
   else if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT){highlighted=(highlighted+(button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT?1:5))%6;return true;}
   else if(button==SDL_GAMEPAD_BUTTON_SOUTH){drive.groupAction({shift()?TankGroupInput::Assign:TankGroupInput::Recall,highlighted});return true;}
   else if(button==SDL_GAMEPAD_BUTTON_WEST||button==SDL_GAMEPAD_BUTTON_NORTH||button==SDL_GAMEPAD_BUTTON_EAST){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_WEST?SDLK_T:button==SDL_GAMEPAD_BUTTON_NORTH?SDLK_Q:SDLK_BACKSPACE;}
-  else if(button==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER||button==SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER){mapped.type=SDL_EVENT_MOUSE_BUTTON_DOWN;mapped.button.windowID=SDL_GetWindowID(window);mapped.button.button=button==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER?SDL_BUTTON_RIGHT:SDL_BUTTON_LEFT;mapped.button.x=-1;mapped.button.y=-1;}
+  else if(button==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER||button==SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)return true;
   else return true;
   event=mapped;return false;
  }
  static void drawHighlight(SDL_Renderer* renderer,const GameplaySidebar& sidebar,int group){const auto& swatch=sidebar.image(group);Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,255,222,64,255);SDL_FRect border{float(swatch.x-2),float(swatch.y-2),float(swatch.width+4),float(swatch.height+4)};SDL_RenderRect(renderer,&border);SDL_SetRenderDrawColor(renderer,r,g,b,a);}
- void drawTuning(SDL_Renderer* renderer)const{if(!connected())return;Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,0,0,0,220);SDL_FRect background{4,4,318,32};SDL_RenderFillRect(renderer,&background);SDL_SetRenderDrawColor(renderer,255,235,80,255);const std::string values="Expo "+std::to_string(int(std::lround(exponent*10))/10)+"."+std::to_string(int(std::lround(exponent*10))%10)+"  Max "+std::to_string(int(maxFlight));SDL_RenderDebugText(renderer,8,7,values.c_str());SDL_RenderDebugText(renderer,8,21,"R2 + Dpad Up/Down: Expo   L2: Max");SDL_SetRenderDrawColor(renderer,r,g,b,a);}
 };
 struct CarrierRelativeMouse {
  SDL_Window* window;bool previous,visible;
