@@ -20,7 +20,11 @@ struct StartupMovie {
  void read(uint32_t frame,std::vector<uint8_t>& pixels){if(frame>=frames)throw std::runtime_error("Invalid startup frame");pixels.resize(frameBytes);file.seekg(64+uint64_t(frame)*frameBytes);if(!file.read(reinterpret_cast<char*>(pixels.data()),pixels.size()))throw std::runtime_error("Unreadable startup movie frame");}
  std::vector<uint8_t> audio(){std::vector<uint8_t> pcm(audioBytes);file.seekg(64+uint64_t(frames)*frameBytes);if(!file.read(reinterpret_cast<char*>(pcm.data()),pcm.size()))throw std::runtime_error("Unreadable startup movie audio");return pcm;}
 };
-inline bool startupSkip(const SDL_Event& event){return (event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN;}
+inline bool startupSkipKey(SDL_Keycode key){
+ if((key>=SDLK_A&&key<=SDLK_Z)||(key>=SDLK_0&&key<=SDLK_9)||(key>=SDLK_KP_1&&key<=SDLK_KP_0))return true;
+ switch(key){case SDLK_SPACE:case SDLK_RETURN:case SDLK_KP_ENTER:case SDLK_ESCAPE:case SDLK_BACKSPACE:case SDLK_TAB:case SDLK_UP:case SDLK_DOWN:case SDLK_LEFT:case SDLK_RIGHT:return true;default:return false;}
+}
+inline bool startupSkip(const SDL_Event& event){return (event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&startupSkipKey(event.key.key))||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN;}
 // SDL emits mapped gamepad input only while a device is open. Movie playback
 // precedes the menu's controller owner, so keep all available devices open here.
 struct StartupGamepads {
