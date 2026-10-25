@@ -57,7 +57,7 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
   // This is an explicit conservative envelope, not original narrow-phase shape.
   const box=sceneEnvelope(original,e.angles);
   let flags=e.flags;if(crate)flags=entityTemplateFlags|0x80062880;
-  if(sheep){assert([0,2,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
+  if(sheep){assert([0,1,2,4].includes(e.state),'Unsupported sheep state');flags=(((entityTemplateFlags&0xfff9f7ff)|0x2080)&0xbff9dfbf)|0x4008902;if(e.state===4)flags|=0x60000;}
   obstacles.push({kind:rock?5:sensor?3:6,gate:-1,position:e.position.slice(),yaw:e.angles[1]&4095,bounds:box,flags:flags>>>0,mass:mass.readInt32LE(model*4)});
   bindings.push([1,entity,e.offset,model]);covered.push(entity);
   classified.push({entity,offset:e.offset,category:rock?'boulder':sheep?'sheep':crate?'crate':'switch',policy:sensor?'sensor':'anchored-constructor-box'});

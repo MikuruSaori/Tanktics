@@ -31,6 +31,20 @@ const used=conditions=>[...new Set(s.mission.triggers.records.flatMap(x=>conditi
 check(used(true),[0,1,6,33,34,35,36,71]);
 check(used(false),[13,14,16,17,18,20,21,23,24,25,26,27,31,32,37,38,39,40,41,43,50,51,52,53,54,55,58,59,62,63,64,73,84]);
 check(s.mission.triggers.records.flatMap(x=>[...x.yes,...x.no]).filter(c=>c.opcode===58).length,37);
+const training=prepareLevelFoundation({level:'L:26',write:false,quiet:true}),v=training.pack.source;
+check(training.summary,{level:'L:26',entities:33,parts:9,contacts:245,gates:4,actors:142,missionRecords:335,messages:81,playable:false});
+check([v.terrain.outer,v.terrain.inner],[63,63]);
+check([v.mission.named.length,v.mission.bindings.covered,v.mission.bindings.complete],[27,143,true]);
+check(training.contact.report.unresolved,[]);check(training.contact.report.missingObstacleRecords,0);
+check(training.pack.report.water.omitted,[]);check(training.pack.layers.map(x=>x.type),[1,4]);
+check(v.entities.filter(e=>e.role===9&&e.subtype===4).map(e=>e.state),[4,0,0,1]);
+check(v.entities.filter(e=>e.role===10).length,6);
+check(v.mission.triggers.records.filter(r=>r.conditions.some(c=>c.opcode===79)).map(r=>[r.index,...r.conditions.filter(c=>c.opcode===79).map(c=>c.args[0].value)]),[[110,23],[295,24]]);
+const trainingEntry=archive.entries.find(e=>e.selector==='L:26'),trainingOriginal=data.subarray(trainingEntry.offset,trainingEntry.offset+trainingEntry.size);
+for(const e of v.entities){assert(v.scene.objectGroups.groups.some(g=>g.records.some(r=>r.offset===e.offset)));const p=e.role===4||e.role===6?0:e.role===1||e.role===3||e.role===2||e.role===5?8:4;for(let axis=0;axis<3;axis++)check(e.position[axis],trainingOriginal.readInt32LE(e.offset+p+axis*4));}
+for(const n of v.mission.named){const mapped=v.mission.bindings.named[n.reference].binding;assert(mapped);check(mapped.runtime,n.entity);}
+check(training.ledger.events.filter(e=>e.kind).length,142);
+check(training.mission.bytes.toString('ascii',0,4),'TNMI');check(training.mission.bytes.readUInt32LE(8),26);
 if(process.argv.includes('--prepared')){
  const suffixes=['.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-receiver-models.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-powerups.bin','-powerup-meshes.bin','-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin'];
  const read=(folder,suffix)=>fs.readFileSync(path.join(__dirname,folder,'stoneage2'+suffix));
@@ -96,5 +110,7 @@ if(process.argv.includes('--prepared')){
  const suffixes=['.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-receiver-models.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-powerups.bin','-powerup-meshes.bin','-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin'];
  const read=(folder,suffix)=>fs.readFileSync(path.join(__dirname,folder,'stoneage4'+suffix));for(const suffix of suffixes)check(read('world-assets',suffix),read('bin/world-assets',suffix));
  for(const [suffix,bytes] of [['-level.bin',fourth.pack.bytes],['-meshes.bin',fourth.pack.meshCache.bytes],['-water-layers.bin',fourth.pack.layerBytes],['-sprites.bin',fourth.pack.spriteBytes],['-contact.bin',fourth.contact.bytes],['-activation.bin',fourth.setup.bytes],['-mission.bin',fourth.mission.bytes],['-actor-ledger.bin',fourth.ledger.bytes],['-mission-text.bin',fourth.text.bytes]])check(read('bin/world-assets',suffix),bytes);
+ const trainingSuffixes=suffixes.filter(s=>s!=='-receiver-models.bin');for(const suffix of trainingSuffixes)check(fs.readFileSync(path.join(__dirname,'world-assets','training3'+suffix)),fs.readFileSync(path.join(__dirname,'bin/world-assets','training3'+suffix)));
+ for(const [suffix,bytes] of [['-level.bin',training.pack.bytes],['-meshes.bin',training.pack.meshCache.bytes],['-water-layers.bin',training.pack.layerBytes],['-sprites.bin',training.pack.spriteBytes],['-contact.bin',training.contact.bytes],['-activation.bin',training.setup.bytes],['-mission.bin',training.mission.bytes],['-actor-ledger.bin',training.ledger.bytes],['-mission-text.bin',training.text.bytes]])check(fs.readFileSync(path.join(__dirname,'bin/world-assets','training3'+suffix)),bytes);
 }
-console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3/4; asset coverage does not certify gameplay)');
+console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3/4 and Training3; asset coverage does not certify gameplay)');

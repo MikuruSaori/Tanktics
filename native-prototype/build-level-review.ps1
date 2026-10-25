@@ -41,6 +41,13 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original Stone Age finale foundation preparation failed'}
   foreach($finaleSuffix in $finaleCompanions){Copy-Item -LiteralPath ('world-assets/stoneage6'+$finaleSuffix) -Destination ('bin/world-assets/stoneage6'+$finaleSuffix) -Force}
  }
+ $training3Companions=$finaleCompanions
+ $training3Missing=$training3Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training3'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $training3Missing){
+  node .\prepare-level.cjs L:26 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Training3 source foundation preparation failed'}
+  foreach($training3Suffix in $training3Companions){Copy-Item -LiteralPath ('world-assets/training3'+$training3Suffix) -Destination ('bin/world-assets/training3'+$training3Suffix) -Force}
+ }
  $stoneage2Companions=$finaleCompanions+@('-receiver-models.bin')
  $stoneage2Missing=$stoneage2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage2'+$_)) }
  if($PrepareAssets -or $PrepareContacts -or $stoneage2Missing){
