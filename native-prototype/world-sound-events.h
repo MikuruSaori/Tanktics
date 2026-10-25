@@ -23,7 +23,9 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
  const int dx=int(event.x*65536)-int(listenerX*65536),dz=int(event.z*65536)-int(listenerZ*65536),distance=std::abs(dx)+std::abs(dz);
  if(distance>=0x1fffff)return {0,64,distance};
  int volume=std::min(127,(0x1fffff-distance)>>14);
- if(event.bank==4){if(event.sample==18||event.sample==21||event.sample==27||event.sample==64)volume>>=1;
+ //406b20/406b80: original StoneAge wingbeat0:7 uses one-eighth spatial gain.
+ if(event.bank==0&&event.sample==7)volume>>=3;
+ else if(event.bank==4){if(event.sample==18||event.sample==21||event.sample==27||event.sample==64)volume>>=1;
   else if(event.sample==20||(event.sample==46&&event.sheepMix==3))volume>>=2;
   else if(event.sample==19||(event.sample>=22&&event.sample<=26))volume=std::clamp(volume+std::clamp(event.level,0,128)-127,0,127);
   else if(event.sample==37||event.sample==38||event.sample==40||event.sample==41){if(event.sheepMix==1){if(event.level<30)return {0,64,distance};volume=std::clamp(volume+std::clamp(event.level,0,255)-127,30,127);}else if(event.sheepMix==2)volume=std::clamp(volume+std::clamp(event.level,0,255)-127,35,120);else volume=std::min(volume,110);}}

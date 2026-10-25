@@ -2,9 +2,9 @@
 // 477430/4774c0: Stoneage wing beat is a spatial one-shot on the
 // animation transition from pose <=7 to pose >7, not a continuous loop.
 struct BirdAudio {
- // Inspection mix balance. The source call establishes the clip and timing,
- // but the portable SDL/Miles loudness match has not been measured.
- static constexpr float mixGain=0.6f;
+ // Original per-sample gain belongs to worldSoundSpatial, including0:7 /8.
+ // Do not add the former uncalibrated portable0.6 multiplier on top.
+ static constexpr float mixGain=1.0f;
  BirdMagnet& bird;WorldSoundSink sound;int previous=0;bool known=false;
  explicit BirdAudio(BirdMagnet& b):bird(b){}
  void reset(){previous=0;known=false;}
