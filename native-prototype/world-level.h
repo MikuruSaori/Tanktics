@@ -3295,6 +3295,14 @@ void levelNativeLiquidDripContactTests(){
 void levelNativeLiquidDripTerrainTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& p=sim.physics;auto& fx=*sim.effects;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={1,1,1,1};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);auto clear=[&](){const auto active=fx.pool.order;for(int id:active)fx.pool.retire(id);fx.pool.flush();};const int originalCount=sim.actors.count;
  const auto& mesh=level.meshes;const auto& sine=sim.carrierInputTables.sine;
+ struct ResponseCase {std::array<int32_t,3> delta,first,second;int massA,massB;uint32_t flagsA,flagsB;std::array<int32_t,3> resultA,resultB;int impact;};
+ const ResponseCase responses[]{
+  {{65536,0,0},{65536,0,0},{},655,65536,0,512,{-52621,0,0},{462,0,0},65536},
+  {{65536,65536,0},{32768,-65536,16384},{-16384,32768,4096},655,65536,0,0,{74089,-19459,15590},{-15799,30975,3897},11743},
+  {{65536,0,0},{0,65536,0},{},655,65536,0,0,{-79,65535,0},{2,0,0},100},
+  {{65536,0,0},{65536,0,0},{-65536,0,0},65536,65536,0,0,{-53083,0,0},{53083,0,0},0}};
+ for(const auto& fixture:responses){NativeRadialContact::Shape first,second;second.center=fixture.delta;const auto result=NativeRadialContact::response(first,second,fixture.first,fixture.second,fixture.massA,fixture.massB,fixture.flagsA,fixture.flagsB,mesh,sine);check(result.first==fixture.resultA&&result.second==fixture.resultB&&result.impactSpeed==fixture.impact,"496130/496660 full vector response matches independent original-table/Python mass, oblique and tangent goldens");}
+ check(NativeRadialContact::cross({1,0,0},{0,49152,0})==std::array<int32_t,3>{}&&NativeRadialContact::cross({-1,0,0},{0,49152,0})==std::array<int32_t,3>{},"41fd20 cross product retains signed truncation rather than impulse nearest rounding");
  const std::array<std::array<int32_t,3>,5> directions{{{0,65536,0},{46341,46341,0},{65536,0,0},{46341,-46341,0},{0,-65536,0}}};
  const int angles[]{0,517,1023,1531,2048},small[]{13312,10752,9472,10752,13312},large[]{131072,82432,65536,82432,131072};
  for(int size=0;size<2;size++){

@@ -118,6 +118,21 @@ struct NativeRadialContact {
   const int firstExtent=extent(first,direction,meshes,sine);if(distance<=firstExtent)return true;
   for(auto& value:direction)value=int32_t(0u-uint32_t(value));return distance<=NativeExplosion::add(firstExtent,extent(second,direction,meshes,sine));
  }
+ struct Response {std::array<int32_t,3> first{},second{};int impactSpeed=0;};
+ static int normalize(const std::array<int32_t,3>& vector,std::array<int32_t,3>& unit){const int length=ContactPhysics::forceLength({vector[0]/65536.0,vector[1]/65536.0,vector[2]/65536.0});unit=vector;if(length)for(int i=0;i<3;i++)unit[i]=NativeExplosion::ratio(vector[i],length);return length;}
+ static std::array<int32_t,3> cross(const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){std::array<int32_t,3> out{};for(int i=0;i<3;i++){const int j=(i+1)%3,k=(i+2)%3;out[i]=int32_t(std::trunc((static_cast<long double>(a[j])*b[k]-static_cast<long double>(a[k])*b[j])/65536));}return out;}
+ //496130/496660: quantized normal/tangent decomposition, nearest-even mass
+ //exchange and anchored mass adjustment. This adapter does not
+ //replace accepted portable resource/crane contacts or dispatch fire effects.
+ static Response response(const Shape& a,const Shape& b,const std::array<int32_t,3>& va,const std::array<int32_t,3>& vb,int massA,int massB,uint32_t flagsA,uint32_t flagsB,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  std::array<int32_t,3> delta{},normal{};for(int i=0;i<3;i++)delta[i]=NativeExplosion::add(b.center[i],int32_t(0u-uint32_t(a.center[i])));normalize(delta,normal);
+  struct Split {std::array<int32_t,3> tangent{};int along=0,across=0;};auto split=[&](const auto& velocity){Split out;std::array<int32_t,3> unit;const int speed=normalize(velocity,unit),polar=speed?angle(meshes,normal,unit):0;if(!polar){out.along=speed;return out;}out.tangent=cross(normal,cross(unit,normal));out.along=NativeExplosion::product(sine[(polar+1024)&4095],speed);out.across=NativeExplosion::product(sine[polar&4095],speed);return out;};
+  auto first=split(va),second=split(vb);Response result;const int sum=NativeExplosion::add(first.along,second.along);result.impactSpeed=sum<0?int32_t(0u-uint32_t(sum)):sum;
+  if(!(flagsA&0x200u)&&(flagsB&0x200u))massB=int32_t(uint32_t(massA)<<8);else if((flagsA&0x200u)&&!(flagsB&0x200u))massA=int32_t(uint32_t(massB)<<8);
+  constexpr int restitution=53083;const int momentum=NativeExplosion::add(NativeExplosion::product(first.along,massA),NativeExplosion::product(second.along,massB));const int center=NativeExplosion::product(NativeExplosion::ratio(momentum,NativeExplosion::add(massA,massB)),65536+restitution);
+  first.along=NativeExplosion::add(center,-NativeExplosion::product(first.along,restitution));second.along=NativeExplosion::add(center,-NativeExplosion::product(second.along,restitution));
+  for(int i=0;i<3;i++){result.first[i]=NativeExplosion::add(NativeExplosion::product(normal[i],first.along),NativeExplosion::product(first.tangent[i],first.across));result.second[i]=NativeExplosion::add(NativeExplosion::product(normal[i],second.along),NativeExplosion::product(second.tangent[i],second.across));}return result;
+ }
 };
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
