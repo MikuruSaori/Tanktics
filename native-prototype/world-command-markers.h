@@ -37,6 +37,11 @@ TankGroupArtwork decodeTankGroupArtwork(const std::vector<uint8_t>& bytes){
 }
 const TankGroupArtwork& tankGroupArtwork(){static const auto art=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-tank-groups.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing original tank group artwork; run prepare-command-markers.cjs");return decodeTankGroupArtwork(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return art;}
 struct CommandMarkerSequence {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
+//415be0: test elapsed visits before incrementing; actor changes restart delay.
+struct HoverIdentity {
+ int hoverIdentityKind=-1,hoverIdentityId=-1,hoverIdentityTicks=0;std::string hoverIdentityCandidate,hoverIdentityText;
+ void updateHoverIdentity(int kind,int id,const std::string& label){if(kind!=hoverIdentityKind||id!=hoverIdentityId){hoverIdentityKind=kind;hoverIdentityId=id;hoverIdentityTicks=0;hoverIdentityText.clear();}hoverIdentityCandidate=label;if(label.empty()){hoverIdentityText.clear();return;}if(hoverIdentityTicks>=40)hoverIdentityText=label;else ++hoverIdentityTicks;}
+};
 struct HoverNames {
  std::array<std::vector<std::string>,5> banks;
  std::string at(int bank,int index)const{return bank>=0&&bank<5&&index>=0&&index<int(banks[bank].size())?banks[bank][index]:std::string{};}

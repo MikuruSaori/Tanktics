@@ -287,7 +287,7 @@ struct NativeAreaActorPassResult {int occupied=0,admitted=0,unresolvedGeometry=0
 struct NativeAreaPassResult {bool supported=false,liquidDisturbed=false;int liquidSprites=0,sceneryHits=0;NativeAreaActorPassResult actors;};
 struct LevelSimulation;struct SourceMissionSystems;
 inline bool sourcePlayerDestinationAdmitted(LevelSimulation&,const SourceMissionSystems*,int,double,double);
-struct LevelSimulation : CarrierControls {
+struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeMissionScore missionScore;
  LoadedLevel& level;Interactions interactions;TrainingProgram emptyProgram;TrainingSession controls;
  struct LiquidEntry {WorldActorLedger::Handle actor;bool immersed=false;};std::vector<LiquidEntry> liquidEntries;
@@ -296,7 +296,6 @@ struct LevelSimulation : CarrierControls {
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
  std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false,attackHeld=false,attackPending=false,shiftPending=false;
  int hoveredEnemy=-1,hoverTicks=0,hoverPhase=0,friendlyHover=-1,friendlyHoverMode=-1;bool hoverVisitActive=false,shiftHeld=false;WorldActorLedger::Handle hoverActor;
- int hoverIdentityKind=-1,hoverIdentityId=-1,hoverIdentityTicks=0;std::string hoverIdentityCandidate,hoverIdentityText;
  struct PendingLiquidDamage {DamagePacket packet{};bool active=false;};
  std::vector<PendingLiquidDamage> pendingLiquidDamage;
  std::vector<uint8_t> ordered,supported;std::vector<IgnitionStatus> ignition;std::vector<LiquidExposure> liquidExposure;std::vector<int> sceneBodies;std::vector<TankCargo> cargo;std::vector<int> cargoParents,cargoGoals;bool paused=false;
@@ -1181,10 +1180,13 @@ struct LevelSimulation : CarrierControls {
    return names.object(part.entityType,part.variant,part.state);
   }
   const int obstacle=context.id-count;if(obstacle<0||obstacle>=int(physics.world.sourceObstacles.size())||!physics.obstacleAlive[obstacle])return {};
-  const auto binding=physics.world.sourceObstacles[obstacle];if(binding[0]==1&&binding[1]>=0&&binding[1]<int(level.data.entities.size())){const auto& source=level.data.entities[binding[1]];return names.object(source.role,source.subtype,source.state);}
+  if(powerupObstacle(obstacle)){const auto item=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[obstacle](const auto& p){return p.obstacle==obstacle;});if(item!=level.scenePowerups.end())return names.object(20,item->subtype);}
+  const auto binding=physics.world.sourceObstacles[obstacle];if((binding[0]==1||binding[0]==3)&&binding[1]>=0&&binding[1]<int(level.data.entities.size())){const auto& source=level.data.entities[binding[1]];
+   // Serialized roles are loader records, not native actor class numbers.
+   const int actorClass=source.role==5?13:source.role==6?(source.kind==0?17:30):source.role==10?28:source.role==12?20:source.role==9?9:-1;return names.object(actorClass,source.subtype,source.state);}
   return {};
  }
- void stepHoverIdentity(){const auto label=describeHoverIdentity();if(context.kind!=hoverIdentityKind||context.id!=hoverIdentityId){hoverIdentityKind=context.kind;hoverIdentityId=context.id;hoverIdentityTicks=0;hoverIdentityText.clear();}hoverIdentityCandidate=label;if(label.empty()){hoverIdentityText.clear();return;}if(hoverIdentityTicks>=40)hoverIdentityText=label;else ++hoverIdentityTicks;}
+ void stepHoverIdentity(){updateHoverIdentity(context.kind,context.id,describeHoverIdentity());}
  int friendlyHoverContext()const{if(context.kind!=1||context.id<0||context.id>=int(tanks.size())||!tanks[context.id].live||!actors.valid(actorOwners.wrapper(context.id)))return -1;const int radar=tankComposition(level.components,drive.data,context.id).radar;return radar>=0&&level.components.pieces[radar].variant==playerCarrier.owner?context.id:-1;}
  void updateFriendlyHover(){const int next=friendlyHoverContext(),mode=next>=0?(attackHeld&&canAttackContext()?2:5):-1;if(next!=friendlyHover||mode!=friendlyHoverMode){if(friendlyHover>=0&&friendlyHover<int(level.components.stacks.size()))for(int id:level.components.stacks[friendlyHover])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(0);friendlyHover=next;friendlyHoverMode=mode;}if(next>=0){for(int id:level.components.stacks[next])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(mode);contextMarkers->setHover(level.components.stacks[next].front());}else contextMarkers->setHover(-1);}
  void updateContext(){
@@ -1299,6 +1301,8 @@ void levelHoverNameTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);sim.physicalInput();auto& c=level.components;const auto& names=sim.contextMarkers->data.names;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(const auto& a:sim.activation.assemblies)if(a.ready&&(a.owner==0||a.owner==1)){sim.context={1,a.group,{}};check(sim.describeHoverIdentity()==names.common(a.owner==0?33:34),"Actual source tank wrapper exposes its original ownership label");}
  int loose=-1;for(size_t id=0;id<c.pieces.size();id++)if(c.pieces[id].active&&c.pieces[id].entityType==0&&c.stacks[c.pieces[id].group].size()==1){sim.context={1,c.pieces[id].group,{}};check(sim.describeHoverIdentity()==names.component(c.pieces[id].kind,c.pieces[id].variant,0)&&!sim.describeHoverIdentity().empty(),"Actual loose source component resolves its original track motor gun or radar label");loose=int(id);}
+ int devices=0;for(size_t obstacle=0;obstacle<sim.physics.world.sourceObstacles.size();obstacle++){const auto binding=sim.physics.world.sourceObstacles[obstacle];int label=-1;if((binding[0]==1||binding[0]==3)&&binding[1]>=0){const auto& source=level.data.entities.at(binding[1]);label=source.role==5?30:source.role==6?(source.kind==0?32:31):source.role==10?44:-1;}if(label<0||!sim.physics.obstacleAlive[obstacle])continue;sim.context={1,int(c.pieces.size()+obstacle),{}};check(sim.describeHoverIdentity()==names.common(label),"Serialized factory output receiver transmitter and crate roles map to their native actor labels");++devices;}check(devices>=4,"Original first mission exposes compound devices and resource blocks for hover mapping");
+ for(const auto& item:level.scenePowerups)if(sim.physics.obstacleAlive[item.obstacle]){sim.context={1,int(c.pieces.size())+item.obstacle,{}};check(sim.describeHoverIdentity()==names.object(20,item.subtype),"Original static powerup reader resolves the native powerup label");}
  check(loose>=0,"Hover-name fixture includes actual loose source components");sim.context={1,c.pieces[loose].group,{}};for(int tick=0;tick<40;tick++)sim.stepHoverIdentity();check(sim.hoverIdentityText.empty(),"Original hover display waits through forty complete context visits");sim.stepHoverIdentity();check(sim.hoverIdentityText==sim.describeHoverIdentity(),"Original hover name appears on the forty-first visit at two elapsed seconds");
  int sheep=-1;for(size_t obstacle=0;obstacle<sim.physics.world.sourceObstacles.size();obstacle++){const auto b=sim.physics.world.sourceObstacles[obstacle];if(b[0]!=1||b[1]<0)continue;const auto& source=level.data.entities[b[1]];if(source.role==9&&source.subtype==4&&sim.physics.obstacleAlive[obstacle]){sheep=sim.registerResource(int(obstacle));break;}}
  check(sheep>=0&&sim.worker(sheep),"Hover fixture promotes an original sheep through the existing resource lifecycle");auto& worker=*sim.worker(sheep);worker.colorProgress=0;worker.work=32767;sim.context={1,c.pieces[sheep].group,{}};for(int tick=0;tick<41;tick++)sim.stepHoverIdentity();check(sim.hoverIdentityText==names.common(11),"Original active white sheep name appears after its own hover delay");worker.work=0;sim.stepHoverIdentity();check(sim.hoverIdentityText==names.common(12),"Tiredness updates sheep's existing label without restarting its hover delay");worker.colorProgress=54;sim.stepHoverIdentity();check(sim.hoverIdentityText==names.common(13),"Infection updates the original sheep label");worker.colorProgress=32767;sim.stepHoverIdentity();check(sim.hoverIdentityText==names.common(14),"Black sheep receive their distinct original label");
