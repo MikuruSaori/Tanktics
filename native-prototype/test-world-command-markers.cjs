@@ -7,6 +7,9 @@ const resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(
 check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>actual.rangeLight.bytes.readUInt32LE(p)),[1,979,214,64,57,6,0x6009]));
 check(()=>{const {art,sprite}=actual.rangeLight,texture=resource('11:6');for(let y=0;y<57;y++)for(let x=0;x<64;x++)assert.equal(art.pixels[y*64+x],texture[(sprite.y+y)*256+sprite.x+x]);assert.equal([...art.pixels].filter(Boolean).length,669);});
 check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/shared-range-indicator.bin')).equals(actual.rangeLight.bytes)));
+check(()=>assert.deepEqual(actual.hoverNames.banks.map(bank=>bank.length),[7,7,7,7,46]));
+check(()=>assert.deepEqual([11,12,13,14,15,30,33,34].map(i=>actual.hoverNames.banks[4][i]),['FLOSSY','FLOSSY (TIRED)','FLOSSY (INFECTED)','BLACK SHEEP','BOULDER','PART-O-MATIC','TANK (YOURS)','TANK (ENEMY)']));
+check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/shared-hover-names.bin')).equals(actual.hoverNames.bytes)));
 check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b457)),136));check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b547)),113));check(()=>assert.equal(exe.readFloatLE(offset(exe,0x61f4cc)),22.5));check(()=>assert.equal(exe.readUInt32LE(offset(exe,0x47ae81)),0x47b250));
 check(()=>assert.equal(actual.bytes.toString('ascii',0,4),'TNCM'));check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>actual.bytes.readUInt32LE(p)),[1,actual.meshes.length,8,4096,8192,65536,14]));
 check(()=>assert.equal(actual.meshes.toString('ascii',0,4),'TNPM'));check(()=>assert.deepEqual([4,8,12,16].map(p=>actual.meshes.readUInt32LE(p)),[1,14,0,512]));

@@ -75,6 +75,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\gameplay-hud-font.bin -Destination .\bin\world-assets\gameplay-hud-font.bin
  Copy-Item -LiteralPath .\world-assets\training1-command-markers.bin -Destination .\bin\world-assets\training1-command-markers.bin
  Copy-Item -LiteralPath .\world-assets\shared-range-indicator.bin -Destination .\bin\world-assets\shared-range-indicator.bin
+ Copy-Item -LiteralPath .\world-assets\shared-hover-names.bin -Destination .\bin\world-assets\shared-hover-names.bin
  Copy-Item -LiteralPath .\world-assets\shared-tank-groups.bin -Destination .\bin\world-assets\shared-tank-groups.bin
  Copy-Item -LiteralPath .\world-assets\training1-highlights.bin -Destination .\bin\world-assets\training1-highlights.bin
  Copy-Item -LiteralPath .\world-assets\training1-forcefield-mesh.bin -Destination .\bin\world-assets\training1-forcefield-mesh.bin

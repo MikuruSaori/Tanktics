@@ -39,6 +39,13 @@ function rangeIndicatorArtwork(data,exe,resource){
  [1,979,214,64,57,6,0x6009].forEach((value,i)=>header.writeUInt32LE(value,4+i*4));
  return {bytes:Buffer.concat([header,encodeScenery([art],[])]),art,sprite};
 }
+//431960/4158d0 load the four era weapon banks and the shared object-name bank.
+function hoverNameArtwork(resource){
+ const banks=Array.from({length:5},(_,bank)=>resource('33:'+(42+bank)).toString('utf16le').split('*')[0].split('\n').map(row=>row.replace(/[\r\u0a0d\u0d00]/g,'')).filter(Boolean));
+ assert.deepEqual(banks.map(bank=>bank.length),[7,7,7,7,46]);const header=Buffer.alloc(32);header.write('TNHN');[1,5,74,40,180,420,0].forEach((n,i)=>header.writeUInt32LE(n,4+i*4));
+ const chunks=[header];for(const bank of banks){const count=Buffer.alloc(4);count.writeUInt32LE(bank.length);chunks.push(count);for(const name of bank){assert(/^[\x20-\x7e]{1,64}$/.test(name),'Unsupported original object-name encoding');const text=Buffer.from(name,'ascii'),length=Buffer.alloc(4);length.writeUInt32LE(text.length);chunks.push(length,text);}}
+ return {bytes:Buffer.concat(chunks),banks};
+}
 //48c900 initializes local group palette indices;4a03b0 resolves player RGBs.
 function prepareTankGroups({write=true,quiet=false,data,exe,inventory}={}){
  data??=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));exe??=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));assert.equal(g.sha(data),ARCHIVE_SHA);assert.equal(g.sha(exe),EXE_SHA);inventory??=inspect(data);
@@ -66,7 +73,7 @@ function prepareCommandMarkers({write=true,quiet=false}={}){
  const selectionSprites=selectionRows.map((line,i)=>{assert.deepEqual(line.split(',').map(s=>s.trim()),[`SELECT_G6_R${i}`,'O','192',String(42+i*32),'32','32']);const pixels=Buffer.alloc(1024);for(let y=0;y<32;y++)atlas.copy(pixels,y*32,(42+i*32+y)*256+192,(42+i*32+y)*256+224);return {width:32,height:32,pixels};});assert.equal(selectionSprites.length,6);
  const selection=encodeScenery(selectionSprites,[]),bytes=Buffer.concat([head,meshes,sequencesBytes,colors,sine,shade,blend,weapons,integers([selection.length]),selection]),report={models:MODEL_IDS,meshBytes:meshes.length,bytes:bytes.length,sequences:sequences.map(s=>({selector:s.selector,frames:s.frames.length})),colors:[...colors],selectionStyles:6,resources:['12:0','1:0','16:0','17:2','7:0','19:0','11:16'],sha256:g.sha(bytes)};
  if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-command-markers.bin'),bytes);}
- const groups=prepareTankGroups({write,quiet:true,data,exe,inventory}),rangeLight=rangeIndicatorArtwork(data,exe,resource);if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-range-indicator.bin'),rangeLight.bytes);if(!quiet)console.log(JSON.stringify({...report,rangeLightBytes:rangeLight.bytes.length}));return {bytes,meshes,models,sequences,colors,sine,shade,blend,weapons,palette,selection,selectionSprites,report,groups,rangeLight};
+ const groups=prepareTankGroups({write,quiet:true,data,exe,inventory}),rangeLight=rangeIndicatorArtwork(data,exe,resource),hoverNames=hoverNameArtwork(resource);if(write){fs.writeFileSync(path.join(__dirname,'world-assets/shared-range-indicator.bin'),rangeLight.bytes);fs.writeFileSync(path.join(__dirname,'world-assets/shared-hover-names.bin'),hoverNames.bytes);}if(!quiet)console.log(JSON.stringify({...report,rangeLightBytes:rangeLight.bytes.length,hoverNameBytes:hoverNames.bytes.length}));return {bytes,meshes,models,sequences,colors,sine,shade,blend,weapons,palette,selection,selectionSprites,report,groups,rangeLight,hoverNames};
 }
 if(require.main===module)prepareCommandMarkers();
 module.exports={MODEL_IDS,commandSequences,commandCursorColors,commandPaletteColor,encodeCommandMeshes,prepareCommandMarkers,prepareTankGroups};
