@@ -45,7 +45,7 @@ struct TrainingSceneHost {
  void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
  bool widescreen=false,wide1610=false;
  std::function<void(bool,bool)> widescreenChanged{};
- void toggleWidescreen(){widescreen=!widescreen;wide1610=widescreen;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
+ void toggleWidescreen(bool ten=false){const bool enabled=!(widescreen&&wide1610==ten);widescreen=enabled;wide1610=enabled&&ten;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
  std::function<void(int)> pauseSound{};
  bool fullscreen=true;
  std::function<void(bool)> fullscreenChanged{};
