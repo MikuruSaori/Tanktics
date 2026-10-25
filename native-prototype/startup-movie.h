@@ -20,7 +20,7 @@ struct StartupMovie {
  void read(uint32_t frame,std::vector<uint8_t>& pixels){if(frame>=frames)throw std::runtime_error("Invalid startup frame");pixels.resize(frameBytes);file.seekg(64+uint64_t(frame)*frameBytes);if(!file.read(reinterpret_cast<char*>(pixels.data()),pixels.size()))throw std::runtime_error("Unreadable startup movie frame");}
  std::vector<uint8_t> audio(){std::vector<uint8_t> pcm(audioBytes);file.seekg(64+uint64_t(frames)*frameBytes);if(!file.read(reinterpret_cast<char*>(pcm.data()),pcm.size()))throw std::runtime_error("Unreadable startup movie audio");return pcm;}
 };
-inline bool startupSkip(const SDL_Event& event){return event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_SPACE||event.key.key==SDLK_RETURN||event.key.key==SDLK_KP_ENTER);}
+inline bool startupSkip(const SDL_Event& event){return (event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN;}
 enum class StartupResult {Finished,Skipped,Quit};
 inline StartupResult playStartupMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){
  StartupMovie movie;if(!movie.open(path)){std::cerr<<"Startup clip unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}
