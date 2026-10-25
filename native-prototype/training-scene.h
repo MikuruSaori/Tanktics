@@ -5,6 +5,13 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <iostream>
+
+// Shared between the frontend and both gameplay scenes for the optional
+// controller trial's software mouse cursor visibility.
+inline bool tankticsControllerLastInput=false;
+inline void tankticsObserveInputDevice(const SDL_Event& event){if(event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||event.type==SDL_EVENT_GAMEPAD_BUTTON_UP||(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&std::abs(int(event.gaxis.value))>4800))tankticsControllerLastInput=true;else if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP||(event.type==SDL_EVENT_MOUSE_MOTION&&(event.motion.xrel||event.motion.yrel))||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP||event.type==SDL_EVENT_MOUSE_WHEEL)tankticsControllerLastInput=false;}
+inline void tankticsInputModeTests(){const bool saved=tankticsControllerLastInput;SDL_Event e{};e.type=SDL_EVENT_GAMEPAD_BUTTON_DOWN;tankticsObserveInputDevice(e);if(!tankticsControllerLastInput)throw std::runtime_error("Controller button must hide software mouse cursor");e.type=SDL_EVENT_MOUSE_MOTION;tankticsObserveInputDevice(e);if(!tankticsControllerLastInput)throw std::runtime_error("Zero mouse motion cannot override controller input");e.motion.xrel=1;tankticsObserveInputDevice(e);if(tankticsControllerLastInput)throw std::runtime_error("Real mouse movement must restore software cursor");e.type=SDL_EVENT_GAMEPAD_AXIS_MOTION;e.gaxis.value=16000;tankticsObserveInputDevice(e);if(!tankticsControllerLastInput)throw std::runtime_error("Controller stick must hide software cursor");e.type=SDL_EVENT_KEY_DOWN;tankticsObserveInputDevice(e);if(tankticsControllerLastInput)throw std::runtime_error("Keyboard input must restore software cursor");tankticsControllerLastInput=saved;std::cout<<"5 DualSense input-mode cursor checks passed\n";}
 
 // Window dimensions follow the chosen gameplay aspect; rendering keeps its
 // original pixel proportions, including the640x480 frontend in fullscreen.

@@ -61,7 +61,7 @@ void componentRenderMotionTests(BirdMagnet& bird){
 // Shared recovered carrier input and camera preparation. Mission loops own
 // control permissions and scripted targets; neither level owns this behavior.
 struct CarrierControls {
- CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0,carrierDirection=0;
+ CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false,analogActive=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0,carrierDirection=0;int32_t analogHorizontal=0,analogVertical=0;
  static int keyboardDirections(const bool* keys){return CarrierInputFilter::directionBits(keys[SDL_SCANCODE_LEFT]||keys[SDL_SCANCODE_A],keys[SDL_SCANCODE_RIGHT]||keys[SDL_SCANCODE_D],keys[SDL_SCANCODE_UP]||keys[SDL_SCANCODE_W],keys[SDL_SCANCODE_DOWN]||keys[SDL_SCANCODE_S]);}
  std::function<bool(ContactVector&)> factoryReturnTarget;std::function<void(ContactVector)> factoryReturnDeparture;
  static bool factoryReturnKey(SDL_Keycode key){return key==SDLK_HOME||key==SDLK_KP_7||key==SDLK_Q;}
@@ -69,9 +69,10 @@ struct CarrierControls {
  bool relative(int16_t x,int16_t y){if(!carrierInputTables.ready)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  static void spawn(Crane& crane,const BirdMagnet& bird,double x,double z){crane.x=x;crane.z=z;double bodyMin=1e20;for(const auto& v:bird.meshes.parts[2].vertices)bodyMin=std::min(bodyMin,v.y);crane.y=504480/65536.0+bodyMin-crane.art.maxY/65536.0;crane.visible=true;}
  void enable(Crane& crane){if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");relativeActive=true;crane.motion.commanded=true;crane.magnetControl=true;}
- void clear(Crane& crane){relativePending=false;relativeX=relativeY=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
+ void clear(Crane& crane){relativePending=analogActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
  void prepare(Crane& crane,int bodyYaw,bool disabled=false){
   if(disabled){clear(crane);crane.motion.velocity={};return;}if(!relativeActive)return;
+  if(analogActive){carrierInput={};relativePending=false;crane.motion.queueViewVector(analogHorizontal,analogVertical);return;}
   int horizontal=0,vertical=0;const auto saved=carrierInput;
   if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bodyYaw,horizontal,vertical,carrierSpeedMode,carrierDirection))crane.motion.queueViewVector(horizontal,vertical);
   else{carrierInput=saved;relativeActive=false;crane.motion.pending=false;crane.status="Unsupported original carrier input arithmetic";}
@@ -109,10 +110,56 @@ struct CarrierDeviceInput {
  template<class Simulation>void sample(Simulation& simulation){const auto d=take();simulation.carrierRelative(simulation.playerCarrier.owner,d[0],d[1]);}
  template<class Simulation>void clear(Simulation& simulation){discard();simulation.clearDeviceInput();}
 };
+// Optional controller input for the existing carrier and context cursor. The
+// left stick feeds the same physical view-vector command path as mouse flight.
+struct GamepadCarrierInput {
+ SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,flightX=0,flightY=0;
+ GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
+ ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
+ void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
+ bool connected()const{return pad&&SDL_GamepadConnected(pad);}
+ bool shift()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)||leftTriggerDown);}
+ bool fast()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)||rightTriggerDown);}
+ static void observe(const SDL_Event& event){tankticsObserveInputDevice(event);}
+ // Either stick steers the same physical crane and context pointer. The stronger
+ // deflection wins when both are used, so two sticks cannot double the speed.
+ static std::array<double,2> chooseStick(double lx,double ly,double rx,double ry){return std::hypot(rx,ry)>std::hypot(lx,ly)?std::array<double,2>{rx,ry}:std::array<double,2>{lx,ly};}
+ static double stickSpeed(double magnitude){constexpr double deadzone=4800.0/32767.0,exponent=3.6,maxFlight=12;if(magnitude<=deadzone)return 0;const double position=std::clamp((magnitude-deadzone)/(1-deadzone),0.0,1.0);return maxFlight*8*std::expm1(exponent*position)/std::expm1(exponent);}
+ static bool triggerPressed(int value,bool wasPressed){return value>(wasPressed?4915:8192);}
+ // R1 flight keeps its speed and last direction through a centered stick.
+ // A small new tilt changes heading while preserving the flight-speed ramp.
+ static std::array<double,2> flightVector(double x,double y,bool fastHeld,double& ramp,double& directionX,double& directionY){const double magnitude=std::hypot(x,y);constexpr double flightDeadzone=2000.0/32767.0,normalDeadzone=4800.0/32767.0;if(magnitude>(fastHeld?flightDeadzone:normalDeadzone)){directionX=x/magnitude;directionY=y/magnitude;}if(!fastHeld){ramp=0;if(magnitude<=normalDeadzone){directionX=directionY=0;return {};}const double speed=stickSpeed(magnitude)/8;return {speed*directionX,speed*directionY};}if(directionX==0&&directionY==0)return {};ramp=std::min(20.0,ramp+2);const double speed=std::max(stickSpeed(magnitude)/8,ramp);return {speed*directionX,speed*directionY};}
+ static void curveTests(){constexpr double deadzone=4800.0/32767.0;const double middle=(1+deadzone)/2;const auto right=chooseStick(0.2,0,0.8,-0.3),left=chooseStick(-0.9,0,0.1,0);if(stickSpeed(0)!=0||stickSpeed(deadzone)!=0||stickSpeed(middle)<12||stickSpeed(middle)>16||std::abs(stickSpeed(1)-96)>0.001||stickSpeed(1.4)!=96||right[0]!=0.8||right[1]!=-0.3||left[0]!=-0.9||left[1]!=0)throw std::runtime_error("DualSense flight curve and dual-stick selection must match the requested settings");double ramp=0,dx=0,dy=0;for(int tick=0;tick<10;tick++)flightVector(1,0,true,ramp,dx,dy);const auto held=flightVector(0,0,true,ramp,dx,dy),turned=flightVector(0,0.08,true,ramp,dx,dy),stopped=flightVector(0,0,false,ramp,dx,dy);if(std::abs(held[0]-20)>0.001||std::abs(held[1])>0.001||std::abs(turned[0])>0.001||std::abs(turned[1]-20)>0.001||stopped[0]!=0||stopped[1]!=0||ramp!=0||dx!=0||dy!=0)throw std::runtime_error("Controller V flight must retain speed through neutral and directional changes, then reset on release");if(triggerPressed(8192,false)||!triggerPressed(8193,false)||!triggerPressed(6000,true)||triggerPressed(4915,true))throw std::runtime_error("DualSense trigger press/release thresholds must remain shallow and stable");std::cout<<"21 optional DualSense flight, dual-stick and trigger checks passed\n";}
+ void resetFlight(){fastRamp=flightX=flightY=0;}
+ void steer(CarrierControls& controls){controls.analogActive=false;if(!connected()){resetFlight();return;}const auto axes=chooseStick(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY)/32767.0);const auto movement=flightVector(axes[0],axes[1],fast(),fastRamp,flightX,flightY);if(movement[0]==0&&movement[1]==0)return;controls.analogHorizontal=int32_t(std::lround(movement[0]*65536));controls.analogVertical=int32_t(std::lround(movement[1]*65536));controls.analogActive=true;tankticsControllerLastInput=true;}
+ bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive){
+  if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED){scan();return true;}
+  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)){bool& previous=event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER?leftTriggerDown:rightTriggerDown;const bool pressed=triggerPressed(event.gaxis.value,previous),rising=pressed&&!previous;previous=pressed;if(rising&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&dialogue&&!paused){SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_SPACE;event=mapped;return false;}}return true;}
+  if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP)return true;
+  if(event.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN)return false;
+  if(!connected()||event.gbutton.which!=SDL_GetGamepadID(pad))return true;
+  if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;
+  const auto button=event.gbutton.button;
+  SDL_Event mapped{};mapped.key.windowID=SDL_GetWindowID(window);
+  if(dialogue&&!paused){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_START?SDLK_RETURN:SDLK_SPACE;}
+  else if(button==SDL_GAMEPAD_BUTTON_START){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_P;}
+  else if(paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_DPAD_UP?SDLK_UP:SDLK_DOWN;}else if(button==SDL_GAMEPAD_BUTTON_SOUTH){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_RETURN;}else return true;}
+  else if(!controls)return true;
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP){drive.groupAction({shift()?TankGroupInput::Assign:TankGroupInput::Recall,highlighted});return true;}
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_T;}
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT){highlighted=(highlighted+(button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT?1:5))%6;return true;}
+  else if(button==SDL_GAMEPAD_BUTTON_SOUTH||button==SDL_GAMEPAD_BUTTON_WEST){mapped.type=SDL_EVENT_MOUSE_BUTTON_DOWN;mapped.button.windowID=SDL_GetWindowID(window);mapped.button.button=button==SDL_GAMEPAD_BUTTON_SOUTH?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT;mapped.button.x=-1;mapped.button.y=-1;}
+  else if(button==SDL_GAMEPAD_BUTTON_NORTH||button==SDL_GAMEPAD_BUTTON_EAST){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_NORTH?SDLK_Q:SDLK_BACKSPACE;}
+  else if(button==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER||button==SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)return true;
+  else return true;
+  event=mapped;return false;
+ }
+ static void drawHighlight(SDL_Renderer* renderer,const GameplaySidebar& sidebar,int group){const auto& swatch=sidebar.image(group);Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,255,222,64,255);SDL_FRect border{float(swatch.x-2),float(swatch.y-2),float(swatch.width+4),float(swatch.height+4)};SDL_RenderRect(renderer,&border);SDL_SetRenderDrawColor(renderer,r,g,b,a);}
+};
 struct CarrierRelativeMouse {
  SDL_Window* window;bool previous,visible;
  explicit CarrierRelativeMouse(SDL_Window* w):window(w),previous(SDL_GetWindowRelativeMouseMode(w)),visible(SDL_CursorVisible()){if(!SDL_SetWindowRelativeMouseMode(window,true))throw std::runtime_error(SDL_GetError());}
- void pause(bool paused){if(!SDL_SetWindowRelativeMouseMode(window,!paused))throw std::runtime_error(SDL_GetError());if(paused)SDL_ShowCursor();else SDL_HideCursor();}
+ void pause(bool paused){if(!SDL_SetWindowRelativeMouseMode(window,!paused))throw std::runtime_error(SDL_GetError());if(paused&&!tankticsControllerLastInput)SDL_ShowCursor();else SDL_HideCursor();}
  ~CarrierRelativeMouse(){SDL_SetWindowRelativeMouseMode(window,previous);if(visible)SDL_ShowCursor();else SDL_HideCursor();}
 };
 
