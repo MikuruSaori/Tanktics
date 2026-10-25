@@ -361,10 +361,10 @@ struct ContactPhysics {
  void impulse(int a,int b,ContactVector normal,int targetMass){if(parented(b)&&c.stacks[a].size()>1){carrierTankImpulse(a,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}if(parented(a)&&b>=0&&c.stacks[b].size()>1){carrierTankImpulse(b,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}auto& velocity=parented(a)?*parentBody.velocity:states[a].velocity;impulseBody(responseMass(a),velocity,b,bodyResponseNormal(a,b,normal),targetMass);if(!parented(a))requestRootMotion(a,true);if(parented(a)&&parentBody.contacted)*parentBody.contacted=true;}
  void repelVelocity(ContactVector& v,ContactVector toward){v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
  void repel(int group,ContactVector toward){repelVelocity(states[group].velocity,toward);}
- //496bf0 class9 versus wrapper26: generic impulse is followed by496920.
+ //496bf0 class9 versus transmitter17 or wrapper26: impulse then496920.
  //The portable scheduling flag must retain the new velocity; do not sleep it
  //as a resting prop support. Carried bodies follow their root actor dispatch.
- bool resourceProtectionResponse(int group,const ContactObstacle& obstacle){if(obstacle.nativeClass!=26||parented(group)||c.stacks[group].empty()||c.pieces[c.stacks[group].front()].entityType!=9)return false;const auto point=ContactVector{obstacle.position[0]/65536.0,obstacle.position[1]/65536.0,obstacle.position[2]/65536.0};repel(group,position(c.stacks[group].front())-point);states[group].moving=true;return true;}
+ bool resourceSceneResponse(int group,const ContactObstacle& obstacle){if((obstacle.nativeClass!=17&&obstacle.nativeClass!=26)||parented(group)||c.stacks[group].empty()||c.pieces[c.stacks[group].front()].entityType!=9)return false;const auto point=ContactVector{obstacle.position[0]/65536.0,obstacle.position[1]/65536.0,obstacle.position[2]/65536.0};repel(group,position(c.stacks[group].front())-point);states[group].moving=true;return true;}
 
  // 49d100 aligns the tank/carrier normal horizontally, then restores every
  // tank velocity word. Only the carrier retains impulse and496920 repulsion.
@@ -528,7 +528,7 @@ struct ContactPhysics {
      if(terrainLanding)landingAudio(int(group),std::abs(state.velocity.y));
      if(hit.obstacle&&hit.obstacle->kind==4&&hit.obstacle->nativeClass!=26&&gridContact)gridContact(id,*hit.obstacle);
      if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0){if(bodyImpact)bodyImpact(id,hit.piece);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(hit.group)).dot(hit.normal)),1.0,hit.piece);}const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
-     if(hit.obstacle)resourceProtectionResponse(int(group),*hit.obstacle);
+     if(hit.obstacle)resourceSceneResponse(int(group),*hit.obstacle);
      if(c.pieces[id].entityType==9&&!hit.initial){
       // The old first-hit adapter discarded tangential response each tick,
       // turning offset boulder contacts into permanent box-top supports.
@@ -548,7 +548,7 @@ struct ContactPhysics {
      if(!parented(int(group))&&sceneContactOutcome&&sceneContactOutcome(a,hit,{})){contacts++;joined=overlap=true;break;}
      contacts++;overlap=collided=true;const auto separation=contactSeparation(box(a),box(o));impactSound(int(group),std::max(0.0,-state.velocity.dot(separation.normal)),1.0);translate(int(group),separation.normal*separation.distance);
      if(state.velocity.dot(separation.normal)<0)impulse(int(group),-1,separation.normal,int(std::min<int64_t>(int64_t(o.mass)*256,std::numeric_limits<int>::max()-mass(int(group)))));
-     const bool repelled=resourceProtectionResponse(int(group),o);
+     const bool repelled=resourceSceneResponse(int(group),o);
      if(iteration==0&&o.kind==2&&(interactions.gates[o.gate].flags&8))translate(int(group),{0,0,-0x4ccc/65536.0});
      if(!repelled&&separation.normal.y>0.5&&state.velocity.length()<0.125){state.velocity={};state.moving=false;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
      status=o.kind==2?"Closed gate contact":"Anchored prop contact";
