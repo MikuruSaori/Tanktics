@@ -25,6 +25,7 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
  int volume=std::min(127,(0x1fffff-distance)>>14);
  //406b20/406b80: original StoneAge wingbeat0:7 uses one-eighth spatial gain.
  if(event.bank==0&&event.sample==7)volume>>=3;
+ else if(event.bank==0&&event.sample==19){volume>>=3;if(volume>10)volume-=(volume-10)>>2;}
  else if(event.bank==4){if(event.sample==18||event.sample==21||event.sample==27||event.sample==64)volume>>=1;
   else if(event.sample==20||(event.sample==46&&event.sheepMix==3))volume>>=2;
   else if(event.sample==19||(event.sample>=22&&event.sample<=26))volume=std::clamp(volume+std::clamp(event.level,0,128)-127,0,127);
