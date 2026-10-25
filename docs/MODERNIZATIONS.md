@@ -139,3 +139,5 @@ User requests aspect-shaped windows, fullscreen widescreen startup defaults, a16
 2026-10-25 controller pause/options actions now use original menu press0 on button down and release1 on button up; controller activation occurs on release and is cancelled on focus loss. Cross confirms and Circle cancels the modal prompt through the same path. This refines accepted controller navigation; no original gamepad support is claimed.
 
 2026-10-25 requested controller fine-stick trial: reduce normal dead zone to~6% and use the remaining first20% for gentle movement up to0.5 view-input units, then exponential3.6 growth to unchanged maximum12. The requested trial changes only controller response mapping, preserving physical crane/magnet behavior and V flight ramp. Acceptance remains pending; previous E200A028 curve/build remains recoverable.
+
+2026-10-25 user approves unmodified D-pad Up as a gameplay assignment shortcut for selected tanks/current swatch. Shift+Up remains an alias. This supersedes the previous unmodified-Up no-op, without altering pause/frontend navigation. Left/right still recall groups, so choose swatch before selecting tanks for assignment.
