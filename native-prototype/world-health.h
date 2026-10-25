@@ -22,7 +22,7 @@ struct ActorRecovery {
  bool request(uint32_t flags,int ticks){if(flags&0x400000u)return false;remaining=int16_t(uint16_t(ticks));active=highlight=true;return true;}
  void step(){if(!active)return;remaining=int16_t(uint16_t(uint16_t(remaining)-1));if(remaining<=0){remaining=0;active=highlight=false;}else if(remaining<25)highlight=(remaining&1)!=0;}
  uint32_t flags(uint32_t original)const{return original|(active?0x800000u:0);}
- int row()const{return highlight?17:0;} //Recovered bank6 with ambient16, zero strength.
+ int row()const{return highlight?17:0;} //Legacy uniform-row adapter; native graphics use mode1 and independent shade.
 };
 struct HealthTotals {int current=0,maximum=0,members=0;bool known=true;void include(const PartHealth& part){members++;known&=part.known;if(part.known){current+=part.value;maximum+=part.maximum;}}};
 using DamagePacket=std::array<int16_t,7>;
