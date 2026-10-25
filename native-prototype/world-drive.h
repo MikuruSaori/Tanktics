@@ -100,10 +100,9 @@ struct TankDrive {
   if(x<1||z<1||x>=c.dimension-2||z>=c.dimension-2||maxSpeed(group,x,z)<=0)return false;
   const auto& world=terrain(group);const auto& cell=world.cells.at(world.cell(x,z));
   if(cell.type==7||!cell.water)return true;if(cell.type==6)return quicksandPassable(group,x,z);
-  if(cell.water/65536.0<=world.height(x,z)/65536.0+.125)return true;
+  //4a2030 blocks the entire liquid-tagged navigation cell, including its dry bank.
   // Native movement classes distinguish boats/hovercraft and hazard types.
-  // Retain physical bank sampling in this portable planner; the original
-  // coarse grid remains the separate destination/controller admission path.
+  // Use the same liquid-cell exclusion as native coarse destination admission.
   const auto stats=orderStats(group);const int movement=planning&&planning->group==group?planning->movementClass:stats.tracks<0?-1:NativeNavigationPolicy::movementClass(c.pieces[stats.tracks].variant);
   return movement>=0&&cell.type>=0&&cell.type<7&&NativeNavigationPolicy::liquids[movement][cell.type]==1;
  }
