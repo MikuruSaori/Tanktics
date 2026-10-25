@@ -58,6 +58,38 @@ struct WorldActorLedger {
  // higher slots update this pass; reused lower slots wait for the next pass.
  template<class Callback> void visit(Callback callback){for(int i=0;i<Capacity;i++)if(slots[i].live)callback(handle(i),slots[i].provenance);}
 };
+//4833b0 inserts physical children at the head;483670 unlinks siblings.
+//Keep attachment history independently of slot order and semantic ownership.
+struct NativePhysicalLinks {
+ using Handle=WorldActorLedger::Handle;struct Node {Handle actor,parent,first,previous,next;};
+ WorldActorLedger& ledger;std::vector<Node> nodes; //Bounded512 storage stays off large scene stack frames.
+ explicit NativePhysicalLinks(WorldActorLedger& actors):ledger(actors),nodes(512){}
+ static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
+ bool matches(Handle actor)const{return actor.slot>=0&&actor.slot<512&&same(nodes[actor.slot].actor,actor);}
+ bool tracked(Handle actor)const{return ledger.valid(actor)&&matches(actor);}
+ void unlink(Handle actor){if(!matches(actor))return;auto& node=nodes[actor.slot];if(matches(node.previous))nodes[node.previous.slot].next=node.next;else if(matches(node.parent)&&same(nodes[node.parent.slot].first,actor))nodes[node.parent.slot].first=node.next;if(matches(node.next))nodes[node.next.slot].previous=node.previous;node.parent=node.previous=node.next={};}
+ bool erase(Handle actor){if(!matches(actor))return false;unlink(actor);auto child=nodes[actor.slot].first;for(int guard=0;guard<512&&matches(child);guard++){auto& node=nodes[child.slot];const auto next=node.next;node.parent=node.previous=node.next={};child=next;}nodes[actor.slot]={};return true;}
+ bool touch(Handle actor){if(!ledger.valid(actor))return false;if(!matches(actor)){if(nodes[actor.slot].actor.slot>=0)erase(nodes[actor.slot].actor);nodes[actor.slot].actor=actor;}return true;}
+ void prune(){for(int slot=0;slot<512;slot++)if(nodes[slot].actor.slot>=0&&!ledger.valid(nodes[slot].actor))erase(nodes[slot].actor);}
+ bool attach(Handle actor,Handle parent){
+  if(!ledger.valid(actor)||(parent.slot>=0&&!ledger.valid(parent)))return false;
+  if(parent.slot>=0){auto ancestor=parent;for(int depth=0;depth<512;depth++){if(same(ancestor,actor))return false;if(!matches(ancestor)||nodes[ancestor.slot].parent.slot<0)break;ancestor=nodes[ancestor.slot].parent;if(depth==511)return false;}}
+  if(!touch(actor)||(parent.slot>=0&&!touch(parent)))return false;unlink(actor);if(parent.slot<0)return true;
+  auto& node=nodes[actor.slot];auto& owner=nodes[parent.slot];node.parent=parent;node.next=owner.first;if(matches(owner.first))nodes[owner.first.slot].previous=actor;owner.first=actor;return true;
+ }
+ bool observe(Handle actor,Handle parent){if(parent.slot>=0&&!ledger.valid(parent))return false;if(tracked(actor)&&same(nodes[actor.slot].parent,parent))return true;return attach(actor,parent);}
+ Handle parent(Handle actor)const{return tracked(actor)&&tracked(nodes[actor.slot].parent)?nodes[actor.slot].parent:Handle{};}
+ std::vector<Handle> children(Handle actor)const{std::vector<Handle> out;if(!tracked(actor))return out;auto child=nodes[actor.slot].first;for(int guard=0;guard<512&&matches(child);guard++){if(tracked(child))out.push_back(child);child=nodes[child.slot].next;}return out;}
+};
+void nativePhysicalLinkTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;NativePhysicalLinks links(ledger);const auto root=ledger.allocate(),a=ledger.allocate(),b=ledger.allocate(),c=ledger.allocate(),other=ledger.allocate();auto order=[&](auto parent){std::vector<int> out;for(auto child:links.children(parent))out.push_back(child.slot);return out;};
+ check(links.attach(a,root)&&links.attach(b,root)&&links.attach(c,root)&&order(root)==std::vector<int>{c.slot,b.slot,a.slot},"Native physical sibling order follows newest attachment rather than slot sorting");
+ check(links.attach(b,{})&&order(root)==std::vector<int>{c.slot,a.slot},"Middle-child detach repairs both native sibling directions");check(links.attach(c,other)&&order(root)==std::vector<int>{a.slot}&&order(other)==std::vector<int>{c.slot},"Reparenting transfers a real child between independent roots");
+ check(links.attach(b,root)&&links.observe(a,root)&&order(root)==std::vector<int>{b.slot,a.slot},"Unchanged parent observations cannot restart attachment order");check(!links.attach(root,a)&&order(root)==std::vector<int>{b.slot,a.slot},"Cycle preflight refuses mutation of an otherwise valid native hierarchy");
+ check(ledger.release(b),"Sibling retirement uses the genuine actor ledger");const auto replacement=ledger.allocate();check(replacement.slot==b.slot&&replacement.generation!=b.generation&&links.observe(replacement,{})&&order(root)==std::vector<int>{a.slot},"Reused head slot cannot inherit or corrupt the retired generation's sibling links");check(!links.erase(b)&&links.tracked(replacement),"Stale topology removal cannot erase a replacement actor");
+ check(ledger.release(root),"Physical root retirement retains its live child identity");links.prune();check(links.tracked(a)&&links.parent(a).slot<0&&links.children(root).empty(),"Retired physical parent leaves no stale inherited child ownership");check(!links.attach(a,root)&&!links.attach({},other)&&links.parent(a).slot<0,"Invalid generation-owned endpoints cannot fabricate physical attachments");
+ std::cout<<checks<<" native physical attachment history and generation checks passed\n";
+}
 //488fb0/485730/48bfc0: class19 has a separate64-entry, eight-byte
 //private registry in addition to its ordinary512-entry global actor identity.
 //Graphic acquisition precedes this allocation in the eventual live constructor.
@@ -91,6 +123,7 @@ struct NativeLiquidDripRegistry {
  bool release(WorldActorLedger::Handle actor){const int index=find(actor);if(index<0)return false;entries[index].actor={};--count;return ledger.release(actor);}
 };
 void nativeLiquidDripRegistryTests(){
+ nativePhysicalLinkTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;NativeLiquidDripRegistry drips(ledger);std::vector<WorldActorLedger::Handle> batch;
  check(NativeLiquidDripRegistry::constructorFlags==0x400e9c0fu,"Physical drip constructor retains common actor drag/stop/protection flags");
  for(int otherClass:{0,2,3,9,11,13,18}){

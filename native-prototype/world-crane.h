@@ -104,6 +104,7 @@ struct Crane {
  bool magnetControl=false,magnetArmed=false,pendingMagnet=false;MagnetStreaks magnetStreaks;
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
+ std::function<void(int,bool)> attachmentChanged;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
  void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
@@ -222,7 +223,7 @@ struct Crane {
   if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
   if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
-  captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};status="Magnet contact captured component";return true;
+  captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};if(attachmentChanged)attachmentChanged(id,true);status="Magnet contact captured component";return true;
  }
  int pick(double px,double py,int exclude=-1)const{
   int found=-1;double depth=-1e20;
@@ -254,7 +255,7 @@ struct Crane {
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
   held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;if(!magnetControl)worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;/* A carried part keeps its own velocity; crane travel is a parent transform, not a throw. */if(physics)physics->launch(held,attached?physics->states[p.group].velocity:ContactVector{});if(!magnetControl)worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;/* A carried part keeps its own velocity; crane travel is a parent transform, not a throw. */if(physics)physics->launch(held,attached?physics->states[p.group].velocity:ContactVector{});if(!magnetControl)worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;if(attachmentChanged)attachmentChanged(falling,false);restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  // The source input produces a request; entity mutation happens on the shared
  // clock. Covered-pixel coordinates remain a temporary targeting adapter:
@@ -282,7 +283,7 @@ struct Crane {
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
    // unported; proximity alone must not attach an obstructed or underside part.
-   if(!magnetControl&&difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};status="Carrying attached part - right-click to release";}
+   if(!magnetControl&&difference.length()<1.0/65536&&difference.y>=0&&physics->captureClear(seeking)){captureRig(seeking);attached=true;physics->states[c.pieces[seeking].group]={};if(attachmentChanged)attachmentChanged(seeking,true);status="Carrying attached part - right-click to release";}
    else status="Magnet seeking - contact may obstruct pickup";
   }
   if(falling>=0&&!physics->moving(falling)){falling=-1;status=physics->status;}else if(falling>=0)status=physics->status;return;}if(falling<0)return;auto& p=c.pieces[falling];double landing=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;int base=-1;

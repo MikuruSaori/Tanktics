@@ -308,6 +308,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
  WorldActorLedger actors;NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip {SpriteEffectClock graphic;std::array<int32_t,3> position{},velocity{};int sprite=-1;bool wet=false,contactDeath=false;};std::array<LiquidDrip,64> liquidDrips;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
+ NativePhysicalLinks physicalLinks{actors};bool physicalLinksReady=false;
  std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands;std::function<bool(int)> actorStopPacket;
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
@@ -348,6 +349,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
   initializeFactories();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return factoryContact(id,hit,movement);};
   carrier.beforeGrab=[this](int id){if(auto* s=worker(id)){detachWorker(*s);s->mode=0x400;}if(auto* p=powerup(id))p->armed=true;};
+  carrier.attachmentChanged=[this](int id,bool){syncNativePhysicalBody(id);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
   physics.sceneContactLeaves=[this](int group,std::vector<const ContactObstacle*>& obstacles){
    if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return;const int id=level.components.stacks[group].front();if(!worker(id))return;
@@ -368,7 +370,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.preserveRootRotation=[this](int group){return nativeBoat(group)||(group<int(tanks.size())&&tanks[group].live&&tanks[group].deployment.active());};
   physics.terrainContact=[this](int group,int32_t y,int32_t minimum,int32_t terrain){landTankDeployment(group,y,minimum,terrain);};physics.initializeMotion();
   tanks.resize(l.components.stacks.size());for(size_t group=0;group<tanks.size();group++)tankChanged(int(group),-1);
-  l.components.groupChanged=[this](int group,int added){tankChanged(group,added);};
+  l.components.groupChanged=[this](int group,int added){tankChanged(group,added);syncNativePhysicalGroup(group);};
   combat=std::make_unique<SourceCombat>(physics,drive,l.meshes,l.scene,projectileData,carrierInputTables.sine);
   combat->actors=&actors;
   combat->orderAccepted=[this](int group,int){if(group>=0&&group<int(tanks.size())&&tanks[group].live)tanks[group].modes.requestAttack();};
@@ -392,7 +394,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   factoryEffects=std::make_unique<FactoryEffects>(*effects,cameraShake,carrierInputTables.sine);factoryEffects->random=[this](){return physics.random();};factoryEffects->ground=[this](int variant,const std::array<int32_t,3>& origin,int radius,uint16_t life){return groundEffect(variant,origin,radius,life);};factoryEffects->sound=[this](const std::array<int32_t,3>& p,int sample){worldSound(physics.sound,4,sample,p[0]/65536.0,p[1]/65536.0,p[2]/65536.0);};
   componentEffects=std::make_unique<ComponentEffects>(*factoryEffects);boulderEffects=std::make_unique<BoulderEffects>(*factoryEffects,cameraShake);combat->flameEffects=[this](int id){emitFlameEffects(id);};combat->directEffects=[this](int id){emitWeapon16Muzzle(id);};
   {const auto catalog=decodeReceiverDestruction(levelBytes("shared","-receiver-effects.bin"));effects->appendCatalog(catalog.programs,catalog.meshes);}receiverEffects=std::make_unique<ReceiverEffects>(*effects,cameraShake,carrierInputTables.sine);receiverEffects->random=factoryEffects->random;receiverEffects->ground=factoryEffects->ground;receiverEffects->sound=factoryEffects->sound;
-  initializeReceivers();initializeTransmitters();initializeSwitches();l.syncComponents();bird.install(l.scene);CarrierControls::spawn(carrier,bird,playerCarrier.sourcePosition[0]/65536.0,playerCarrier.sourcePosition[2]/65536.0);refresh();
+  initializeReceivers();initializeTransmitters();initializeSwitches();l.syncComponents();bird.install(l.scene);CarrierControls::spawn(carrier,bird,playerCarrier.sourcePosition[0]/65536.0,playerCarrier.sourcePosition[2]/65536.0);refresh();initializeNativePhysicalLinks();
  }
  ~LevelSimulation(){level.components.externalFeedback=false;level.components.allowStack={};level.components.groupChanged={};level.components.meshClipPlane={};}
  // Original saved boats are real wrappers at their authored heights, not
@@ -529,7 +531,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   auto& c=level.components;int body=-1,group=-1;for(const auto pair:{std::array<int,2>{first,second},std::array<int,2>{second,first}})if(c.pieces[pair[0]].entityType==28){body=pair[0];group=c.pieces[pair[1]].group;break;}
   if(body<0)return false;const int source=level.sourceIndices[body];if(!canCollect(group,source))return false;const int tracks=c.stacks[group].front();cargo.resize(c.stacks.size());
   if(!cargo[group].attach(source,28,level.data.entities[source].flags,cargoOwner(group),playerCarrier.owner,physics.world.parts[body].bounds,physics.world.parts[tracks].bounds))return false;
-  cargoParents.resize(c.pieces.size(),-1);cargoParents[body]=group;physics.world.parts[body].flags&=~4u;physics.forget(body);if(group<int(cargoGoals.size())&&cargoGoals[group]==source){cargoGoals[group]=-1;drive.orders[group]={};physics.driven[group]=0;physics.states[group].velocity={};physics.states[group].moving=false;}
+  cargoParents.resize(c.pieces.size(),-1);cargoParents[body]=group;syncNativePhysicalBody(body);physics.world.parts[body].flags&=~4u;physics.forget(body);if(group<int(cargoGoals.size())&&cargoGoals[group]==source){cargoGoals[group]=-1;drive.orders[group]={};physics.driven[group]=0;physics.states[group].velocity={};physics.states[group].moving=false;}
   cargoPose(group);const auto point=physics.position(body);worldSound(physics.sound,4,65,point.x,point.y,point.z);return true;
  }
  void cargoPose(int group){
@@ -537,9 +539,10 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   for(int i=0;i<cargo[group].count;i++){const auto& member=cargo[group].members[i];const int body=level.entityToPiece[member.identity];if(body<0)continue;const auto local=transformPartVector(member.local.x,member.local.y,member.local.z,base.pitch,yaw,base.roll);physics.translate(body,origin+ContactVector{local[0],local[1],local[2]}-physics.position(body));auto& part=level.components.pieces[body];part.pitch=base.pitch;part.roll=base.roll;part.yaw=yaw;part.turn=part.spinYaw=part.localYaw=0;part.airborne=false;level.components.visualMeshes[body]=level.components.meshBindings[body];}
  }
  void dropCargo(int group){
-  if(group<0||group>=int(cargo.size()))return;while(cargo[group].count){const int source=cargo[group].release(),body=level.entityToPiece[source];if(body<0)continue;cargoParents[body]=-1;physics.world.parts[body].flags|=4;physics.launch(body);}
+  if(group<0||group>=int(cargo.size()))return;while(cargo[group].count){const int source=cargo[group].release(),body=level.entityToPiece[source];if(body<0)continue;cargoParents[body]=-1;syncNativePhysicalBody(body);physics.world.parts[body].flags|=4;physics.launch(body);}
  }
  void launchCargo(int body,const FactoryRuntime& factory){
+  syncNativePhysicalBody(body);
   const auto start=physics.position(body);const ContactVector target{factory.intake.position[0]/65536.0,(factory.intake.position[1]+factory.intake.bounds[3])/65536.0,factory.intake.position[2]/65536.0};const auto delta=target-start;const int length=ContactPhysics::componentDistance({delta.x,0,delta.z}),life=int(float(length)*2)/65536;if(life<=0||life>=65535||length<=0)return;
   const int effect=effects->spawnMesh(level.components.meshBindings[body],uint16_t(life));if(effect<0)return;auto& flight=effects->pool.slots[effect];flight.flags=0x10;flight.position={int32_t(std::llround(start.x*65536)),int32_t(std::llround(start.y*65536)),int32_t(std::llround(start.z*65536))};
   const int dx=int(std::llround(delta.x*65536)),dz=int(std::llround(delta.z*65536));flight.velocity[0]=int(float(dx)*65536.0f/float(length)*.5f);flight.velocity[2]=int(float(dz)*65536.0f/float(length)*.5f);const float time=float(life*65536);const int squared=int(float(time*time)*float(1.0/65536)),gravity=int(8192.0f*float(squared)*float(1.0/65536));flight.velocity[1]=int((float((gravity>>1)+int(std::llround(delta.y*65536)))/time)*65536.0f);
@@ -748,8 +751,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  FactorySheep* worker(int id){auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
  const FactorySheep* worker(int id)const{auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
- void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
- void workerPose(FactorySheep& s){auto& f=factories[s.factory];const int yaw=(f.base.yaw+f.baseYaw+s.angle)&4095;const auto offset=transformPartVector(0,0,s.radius,0,yaw,0);const ContactVector target{f.base.position[0]/65536.0+offset[0],(f.base.position[1]+f.base.bounds[3]-physics.world.parts[s.piece].bounds[2])/65536.0,f.base.position[2]/65536.0+offset[2]};physics.translate(s.piece,target-physics.position(s.piece));auto& part=level.components.pieces[s.piece];part.pitch=part.roll=part.turn=part.spinYaw=part.localYaw=0;part.yaw=(yaw-1024)&4095;part.airborne=false;level.components.visualMeshes.at(s.piece)=workerMeshes.at(s.frame);physics.forget(s.piece);}
+ void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;syncNativePhysicalBody(s.piece);level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
+ void workerPose(FactorySheep& s){auto& f=factories[s.factory];syncNativePhysicalBody(s.piece);const int yaw=(f.base.yaw+f.baseYaw+s.angle)&4095;const auto offset=transformPartVector(0,0,s.radius,0,yaw,0);const ContactVector target{f.base.position[0]/65536.0+offset[0],(f.base.position[1]+f.base.bounds[3]-physics.world.parts[s.piece].bounds[2])/65536.0,f.base.position[2]/65536.0+offset[2]};physics.translate(s.piece,target-physics.position(s.piece));auto& part=level.components.pieces[s.piece];part.pitch=part.roll=part.turn=part.spinYaw=part.localYaw=0;part.yaw=(yaw-1024)&4095;part.airborne=false;level.components.visualMeshes.at(s.piece)=workerMeshes.at(s.frame);physics.forget(s.piece);}
  void bounceWorker(FactorySheep& s,FactoryRuntime& f){const double speed=((int(f.speed)-int(s.radius)+3)*0xccc+0x4ccc)/65536.0;auto away=physics.position(s.piece)-ContactVector{f.base.position[0]/65536.0,f.base.position[1]/65536.0,f.base.position[2]/65536.0};away.y=0;away=away.unit();physics.launch(s.piece,{away.x*speed,speed,away.z*speed});s.mode=0x400;}
  //423280/4232f0: unparent first, then launch radially with fixed13333
  //horizontal and vertical speeds. Activation clears each saved worker radius.
@@ -898,6 +901,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  bool releaseNativeProtection(WorldActorLedger::Handle wrapper){
   if(wrapper.slot<0||wrapper.slot>=int(nativeProtectionBindings.size()))return false;auto& b=nativeProtectionBindings[wrapper.slot];if(!b.active||b.wrapper.slot!=wrapper.slot||b.wrapper.generation!=wrapper.generation)return false;b.active=false;
   if(b.item.slot<int(nativeProtectionParents.size())&&nativeProtectionParents[b.item.slot].slot==wrapper.slot&&nativeProtectionParents[b.item.slot].generation==wrapper.generation)nativeProtectionParents[b.item.slot]={};
+  if(physicalLinksReady&&actors.valid(b.item))physicalLinks.attach(b.item,{});
   if(!b.motionKnown||!actors.valid(b.item))return true;NativeActorGeometry item;if(!nativeActorGeometry(b.item,item))return true;
   NativeProtectionRelease r;r.item=b.item;r.source=b.source;r.flags=b.flags;r.liveFlags=(b.flags|0x40000u)&~4u;r.position=b.origin;r.position[1]=NativeExplosion::add(r.position[1],int32_t(0u-uint32_t(item.bounds[2])));r.state=b.state;r.motion=b.motion;r.velocity=SourceCombat::fixedPoint(b.state.velocity);
   if(b.item.slot<int(nativeDeviceMotion.size())){auto& motion=nativeDeviceMotion[b.item.slot];if(motion.actor.slot==b.item.slot&&motion.actor.generation==b.item.generation&&motion.parent.slot==wrapper.slot&&motion.parent.generation==wrapper.generation){r.velocity=motion.velocity;r.motion=motion.motion;r.liveFlags=motion.flags;r.forced=motion.forced;motion={};}}
@@ -926,6 +930,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(target.kind==NativeActorGeometry::Body&&level.components.stacks[target.group].size()==1){binding.flags=physics.world.parts[target.body].flags;binding.state=physics.states[target.group];binding.motion=physics.rootMotion(target.group);binding.motionKnown=true;}
   else if(target.kind==NativeActorGeometry::Resource&&target.obstacle>=0){binding.flags=physics.world.obstacles[target.obstacle].flags;if(target.nativeClass==20)binding.motion.request(binding.flags,true);binding.motionKnown=true;}
   nativeProtectionBindings[wrapper.slot]=binding;nativeProtectionParents[item.slot]=wrapper;nativeProtectionParents[shell.slot]=wrapper;
+  if(physicalLinksReady){physicalLinks.observe(item,wrapper);physicalLinks.observe(shell,wrapper);}
   if(binding.motionKnown){if(nativeDeviceMotion.empty())nativeDeviceMotion.resize(512);NativeDeviceMotion motion;motion.actor=item;motion.parent=wrapper;motion.flags=(binding.flags|0x40000u)&~4u;motion.velocity=SourceCombat::fixedPoint(binding.state.velocity);motion.motion=binding.motion;for(auto it=nativeProtectionReleases.begin();it!=nativeProtectionReleases.end();){if(it->item.slot==item.slot&&it->item.generation==item.generation){motion.velocity=it->velocity;motion.motion=it->motion;motion.forced=it->forced;it=nativeProtectionReleases.erase(it);}else ++it;}nativeDeviceMotion[item.slot]=motion;}
   return true;
  }
@@ -1057,6 +1062,26 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(geometry.kind==NativeActorGeometry::Device||geometry.kind==NativeActorGeometry::Resource){if(root.slot<int(nativeDeviceMotion.size())){const auto& state=nativeDeviceMotion[root.slot];if(state.actor.slot==root.slot&&state.actor.generation==root.generation)velocity=state.velocity;}return true;}
   return false;
  }
+ void syncNativePhysicalBody(int body){if(!physicalLinksReady)return;const auto actor=actorOwners.body(body);WorldActorLedger::Handle parent;if(nativePhysicalParent(actor,parent))physicalLinks.observe(actor,parent);}
+ void syncNativePhysicalGroup(int group){
+  if(!physicalLinksReady)return;physicalLinks.prune();
+  //A newly created wrapper adopts its bottom-to-top members in4897e0 order.
+  //Existing siblings are unchanged; a newly added member becomes the head.
+  if(group>=0&&group<int(level.components.stacks.size()))for(int body:level.components.stacks[group])syncNativePhysicalBody(body);
+  for(size_t body=0;body<level.components.pieces.size();body++)syncNativePhysicalBody(int(body));
+ }
+ void syncNewNativePhysicalLinks(){
+  if(!physicalLinksReady)return;physicalLinks.prune();for(int slot=0;slot<512;slot++){const auto actor=actors.handle(slot);if(!actors.valid(actor)||physicalLinks.tracked(actor))continue;WorldActorLedger::Handle parent;if(nativePhysicalParent(actor,parent))physicalLinks.observe(actor,parent);}
+ }
+ void initializeNativePhysicalLinks(){
+  physicalLinksReady=true;for(size_t group=0;group<level.components.stacks.size();group++)if(actors.valid(actorOwners.wrapper(int(group))))for(int body:level.components.stacks[group])syncNativePhysicalBody(body);
+  //43cc30 attaches base15 first, then intake14, unlike allocation order.
+  for(const auto& factory:factories){const auto root=actorOwners.staticActor(factory.source,1);if(!actors.valid(root))continue;for(int subobject:{9,8}){const auto child=actorOwners.staticActor(factory.source,subobject);if(actors.valid(child))physicalLinks.observe(child,root);}}
+  //488650 attaches base31, core32, then shell33.4871e0 attaches item then shell.
+  for(const auto& receiver:receivers){const auto root=actorOwners.staticActor(receiver.source,1);if(!actors.valid(root))continue;for(int subobject:{9,11,12}){const auto child=actorOwners.staticActor(receiver.source,subobject);if(actors.valid(child))physicalLinks.observe(child,root);}}
+  for(const auto& binding:nativeProtectionBindings)if(binding.active&&actors.valid(binding.wrapper)){physicalLinks.observe(binding.item,binding.wrapper);physicalLinks.observe(binding.shell,binding.wrapper);}
+  syncNewNativePhysicalLinks();
+ }
  void stepNativeDeviceMotion(){
   if(paused)return;
   for(auto& state:nativeDeviceMotion){
@@ -1171,7 +1196,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  int primaryTankTarget(int group){refresh();return tankTargets.primary(group);}
  void refresh(){
   for(size_t id=0;id<activation.parts.size();id++){auto& part=activation.parts[id];part.state=level.components.pieces[id].state;part.runtimeGroup=level.components.pieces[id].group;part.carrierSource=carrier.held==int(id)&&carrier.attached?playerCarrier.source:-1;part.factorySource=-1;if(auto* s=worker(int(id));s&&s->factory>=0)part.factorySource=factories[s->factory].source;part.independent=level.components.stacks[part.runtimeGroup].size()==1&&part.carrierSource<0&&part.factorySource<0;}
-  actorOwners.sync();auto previous=activation.assemblies;activation.assemblies.clear();
+  actorOwners.sync();syncNewNativePhysicalLinks();auto previous=activation.assemblies;activation.assemblies.clear();
   for(size_t group=0;group<level.components.stacks.size();group++){
    const auto& members=level.components.stacks[group];if(members.empty())continue;
    const auto stats=tankComposition(level.components,drive.data,int(group),carrier.held);if(members.size()<2)continue;
@@ -3264,6 +3289,18 @@ void sourceBoatNavigationTests(){
  const int rejoinRecord=systems.vm.enabled.at(25)?26:25;const auto& patrol=systems.actors.data.program.records.at(rejoinRecord).yes.front();check(patrol.opcode==32&&patrol.args.at(0)==9&&sim.actorDestination(boat,patrol.args.at(1),patrol.args.at(2)),"Isolated route fixture rejoins the leg corresponding to the current original waiting VM record");sim.missionStep=originalMissionStep;const auto nativeMovePacket=sim.actorMovePacket;std::vector<std::array<double,2>> patrolRequests;sim.actorMovePacket=[&](int group,double x,double z,double radius){if(group==boat)patrolRequests.push_back({x,z});return nativeMovePacket(group,x,z,radius);};double patrolTravel=0;for(int tick=0;tick<300;tick++){sim.advanceRoutes(2048,0);sim.step();const auto current=p.position(root);patrolTravel=std::max(patrolTravel,std::hypot(current.x-arrived.x,current.z-arrived.z));}sim.actorMovePacket=nativeMovePacket;
  check(!patrolRequests.empty()&&patrolTravel>.5,"Restored original campaign graph issues and physically advances the boat patrol through native movement packets");std::cout<<"Original boat patrol packets "<<patrolRequests.size()<<" travel "<<patrolTravel<<" last "<<patrolRequests.back()[0]<<","<<patrolRequests.back()[1]<<"\n";
  check(d.selected<0&&c.stacks[boat].size()==6,"Campaign boat processing preserves local selection and original recipe");std::cout<<checks<<" source boat liquid policy, snapshot and campaign startup checks passed\n";
+}
+void levelNativePhysicalHistoryTests(){
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto order=[&](auto root){std::vector<int> out;for(auto child:sim.physicalLinks.children(root))out.push_back(child.slot);return out;};int assembly=-1;
+ for(size_t group=0;group<c.stacks.size();group++){const auto wrapper=sim.actorOwners.wrapper(int(group));if(!sim.actors.valid(wrapper))continue;std::vector<int> expected;for(auto member=c.stacks[group].rbegin();member!=c.stacks[group].rend();++member)expected.push_back(sim.actorOwners.body(*member).slot);check(order(wrapper)==expected,"Original tank attachment history traverses topmost/newest member first");if(c.stacks[group].size()>3)assembly=int(group);}
+ for(const auto& factory:sim.factories)check(order(sim.actorOwners.staticActor(factory.source,1))==std::vector<int>{sim.actorOwners.staticActor(factory.source,8).slot,sim.actorOwners.staticActor(factory.source,9).slot},"43cc30 factory child traversal follows attachment order rather than allocation order");
+ for(const auto& receiver:sim.receivers)check(order(sim.actorOwners.staticActor(receiver.source,1))==std::vector<int>{sim.actorOwners.staticActor(receiver.source,12).slot,sim.actorOwners.staticActor(receiver.source,11).slot,sim.actorOwners.staticActor(receiver.source,9).slot},"488650 receiver traversal starts with the most recently attached shell");
+ check(assembly>=0,"Dynamic attachment fixture has an actual four-member tank");const int top=c.stacks[assembly].back();const auto member=sim.actorOwners.body(top),wrapper=sim.actorOwners.wrapper(assembly);check(c.detachTop(top)&&sim.physicalLinks.parent(member).slot<0,"Real detach notification unlinks the member before the next scene update");c.pieces[top].state&=~1u;check(c.attachConstructedMember(top,assembly)&&sim.physicalLinks.children(wrapper).front().slot==member.slot,"Real constructor attach notification inserts the member at the current head");
+ std::vector<int> sheep;for(size_t obstacle=0;obstacle<p.world.obstacles.size()&&sheep.size()<2;obstacle++)if(sim.resourceObstacle(int(obstacle))&&level.data.entities[p.world.sourceObstacles[obstacle][1]].subtype==4){const int body=sim.registerResource(int(obstacle));if(body>=0)sheep.push_back(body);}check(sheep.size()==2,"Worker ordering uses two actual original sheep");std::sort(sheep.begin(),sheep.end(),[&](int a,int b){return sim.actorOwners.body(a).slot>sim.actorOwners.body(b).slot;});auto& factory=sim.factories.front();const auto base=sim.actorOwners.staticActor(factory.source,9);for(int body:sheep){auto* worker=sim.worker(body);worker->factory=0;worker->radius=2.7;factory.addSheep();sim.workerPose(*worker);}const auto expected=std::vector<int>{sim.actorOwners.body(sheep[1]).slot,sim.actorOwners.body(sheep[0]).slot};check(order(base)==expected,"Worker child order records actual arrival even when actor slots run in the opposite order");sim.workerPose(*sim.worker(sheep[0]));check(order(base)==expected,"Ordinary worker pose refresh does not change arrival history");for(int body:sheep)sim.detachWorker(*sim.worker(body));check(sim.physicalLinks.children(base).empty(),"Worker detach events remove both siblings immediately");
+ check(sim.carrier.grab(0),"Crane history uses an actual original loose part");for(int tick=0;tick<80&&!sim.carrier.attached;tick++)sim.carrier.step(true);const auto load=sim.actorOwners.body(0);WorldActorLedger::Handle parent;check(sim.carrier.attached&&sim.nativePhysicalParent(load,parent)&&parent.slot==sim.physicalLinks.parent(load).slot&&sim.actors.slots[parent.slot].nativeClass==3,"Actual seeking/capture event binds the load to its physical magnet");check(sim.carrier.release(false)&&sim.physicalLinks.parent(load).slot<0,"Actual release event unparents the load in the same call");
+ int crate=-1;for(size_t obstacle=0;obstacle<p.world.obstacles.size();obstacle++)if(sim.crateObstacle(int(obstacle))){crate=sim.registerResource(int(obstacle));break;}check(crate>=0,"Cargo event uses an original crate body");int cargoGroup=-1;for(size_t group=0;group<c.stacks.size();group++)if(sim.canCollect(int(group),level.sourceIndices[crate])){cargoGroup=int(group);break;}check(cargoGroup>=0&&sim.cargoContact(crate,c.stacks[cargoGroup].front())&&sim.physicalLinks.parent(sim.actorOwners.body(crate)).slot==sim.actorOwners.wrapper(cargoGroup).slot,"Actual cargo contact records the original tank wrapper parent");sim.dropCargo(cargoGroup);check(sim.physicalLinks.parent(sim.actorOwners.body(crate)).slot<0,"Actual cargo drop removes physical ownership immediately");
+ const int source=level.sourceIndices[0];ActorProvenance provenance;provenance.source=source;provenance.kind=ActorProvenance::ProtectionShell;const auto shell=sim.actors.allocate(provenance,27);provenance.kind=ActorProvenance::ProtectionWrapper;const auto shield=sim.actors.allocate(provenance,26,2);check(sim.bindNativeProtectionGeometry(source,shell,shield)&&order(shield)==std::vector<int>{shell.slot,load.slot},"4871e0 binds protected item then shell in exact native child order");check(sim.releaseNativeProtection(shield)&&sim.physicalLinks.parent(load).slot<0,"Field release unparents the live item before wrapper retirement");sim.actors.release(shell);sim.actors.release(shield);sim.syncNewNativePhysicalLinks();check(!sim.physicalLinks.tracked(shell)&&!sim.physicalLinks.tracked(shield),"Released field generations leave no stale child history");
+ std::cout<<checks<<" original scene attachment order and lifecycle event checks passed\n";
 }
 void levelNativePhysicalParentTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const int actorCount=sim.actors.count;const auto seed=p.randomState;
