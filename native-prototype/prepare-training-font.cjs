@@ -27,5 +27,13 @@ function prepareTrainingFont({write=true,quiet=false}={}){
  if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-font.bin'),bytes);}
  if(!quiet)console.log(JSON.stringify(report));return {...font,metadata,cursor,cursorMetadata,bytes,report};
 }
-if(require.main===module)prepareTrainingFont();
-module.exports={decodeTrainingFont,prepareTrainingFont};
+// 427830 selects font4;427840 draws the timer at180,440 and score at400,440.
+function prepareGameplayHudFont({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
+ assert.equal(sha(data),ARCHIVE_SHA,'Unsupported HUD font archive');assert.equal(sha(exe),EXE_SHA,'Unsupported HUD executable');assert.equal(exe.subarray(offset(exe,0x427830),offset(exe,0x427832)).toString('hex'),'6a04','Unsupported native HUD font binding');
+ const entries=parse(data).entries,resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(e,'Missing HUD font resource');return data.subarray(e.offset,e.offset+e.size);};
+ const metadata=resource('14:4').subarray(0,2048),pixels=resource('15:4'),font=decodeTrainingFont(metadata,pixels,61911),header=Buffer.alloc(20);assert.equal(font.lineHeight,24);header.write('TNGH');header.writeUInt32LE(1,4);header.writeUInt32LE(256,8);header.writeUInt32LE(font.lineHeight,12);header.writeUInt32LE(pixels.length,16);const bytes=Buffer.concat([header,metadata,pixels]);
+ const report={font:4,metadata:'14:4',pixels:'15:4',glyphs:256,lineHeight:24,bytes:bytes.length,sha256:sha(bytes)};if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'gameplay-hud-font.bin'),bytes);}if(!quiet)console.log(JSON.stringify(report));return {...font,metadata,bytes,report};
+}
+if(require.main===module){prepareTrainingFont();prepareGameplayHudFont();}
+module.exports={decodeTrainingFont,prepareTrainingFont,prepareGameplayHudFont};

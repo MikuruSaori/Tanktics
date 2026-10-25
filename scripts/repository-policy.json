@@ -250,6 +250,7 @@
     "native-prototype/test-campaign-foundations.cjs",
     "native-prototype/world-weapon20.h",
     "native-prototype/prepare-native-shading.cjs",
-    "native-prototype/world-native-shading.h"
+    "native-prototype/world-native-shading.h",
+    "native-prototype/world-gameplay-hud.h"
   ]
 }

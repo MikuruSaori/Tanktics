@@ -81,6 +81,12 @@ try {
   New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
   Copy-Item -LiteralPath 'world-assets/training1-font.bin' -Destination 'bin/world-assets/training1-font.bin' -Force
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/gameplay-hud-font.bin')){
+  node .\prepare-training-font.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original HUD font preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  Copy-Item -LiteralPath 'world-assets/gameplay-hud-font.bin' -Destination 'bin/world-assets/gameplay-hud-font.bin' -Force
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/training1-highlights.bin')){
   node .\prepare-highlights.cjs
   if($LASTEXITCODE -ne 0){throw 'Original shared mission arrow preparation failed'}
