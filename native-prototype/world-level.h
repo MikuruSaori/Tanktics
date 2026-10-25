@@ -1032,7 +1032,7 @@ struct LevelSimulation : CarrierControls {
  }
  int contextCursorSelector()const{
   int selector=(context.kind==0||context.kind==2)?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;
-  if(hostileTankContext())selector=-1;else if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).active)selector=0x400f;
+  if(hostileTankContext())selector=-1;else if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).ready)selector=0x400f;
   if(contextFactory()>=0)selector=-1;
   if(canCollect(drive.selected,contextCrate()))selector=0x4015;
   if((contextReceiver()>=0||hostileTankContext())&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=context.kind==1?0x4012:0x4013;
