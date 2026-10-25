@@ -2657,7 +2657,11 @@ void sourceBoatNavigationTests(){
 void sourceBoatStartupTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);auto& c=level.components;auto& p=sim.physics;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  check(NativeBoatMotion::vertical(0,true,false,0,false)==-8192,"Boat controller supplies gravity for the first root integration");
- check(NativeBoatMotion::vertical(-8192,true,false,0,false)==-16179,"Air drag precedes native boat gravity with truncation toward zero");
+ check(NativeBoatMotion::vertical(-8192,true,false,0,false)==-16179,"Air drag precedes native boat gravity through original4227b0 conversion");
+ check(NativeBoatMotion::vertical(3,false,true,32768,false)==2&&NativeBoatMotion::vertical(-3,false,true,32768,false)==-2,"Original nearest conversion rounds positive and negative odd half ties to even");
+ check(NativeBoatMotion::vertical(5,false,true,32768,false)==2&&NativeBoatMotion::vertical(-5,false,true,32768,false)==-2,"Original nearest conversion retains positive and negative even half ties");
+ check(NativeBoatMotion::vertical(1,false,true,0x1999,false)==1&&NativeBoatMotion::vertical(-1,false,true,0x1999,false)==-1,"Immersed boat drag preserves signed fractional velocities rounded away from zero when nearer");
+ check(NativeBoatMotion::vertical(16384,true,true,0x1999,false)==6554&&NativeBoatMotion::vertical(-16384,false,true,0x1999,false)==-14746,"Native liquid drag uses nearest conversion before gravity rather than truncating fractional products");
  check(NativeBoatMotion::vertical(65536,true,true,0x1999,false)==50791,"Immersed free boat applies liquid resistance before gravity");
  check(NativeBoatMotion::vertical(65536,false,true,0x1999,false)==58983,"Grounded immersed boat retains drag without gravity");
  check(NativeBoatMotion::vertical(-65536,true,false,0,true)==-8192,"Native idle helper resets airborne velocity before gravity");
