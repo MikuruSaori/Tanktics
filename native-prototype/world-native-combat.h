@@ -52,7 +52,7 @@ struct SourceNativeCombat {
  // generation guard so queued commands cannot commandeer a reused wrapper.
  void consumePackets(){if(sim.paused)return;Command command;while(commands.pop(command)){
   if(!sim.actors.valid(command.actor))continue;const int group=sim.actorOwners.wrapperForActor(command.actor);if(!valid(group))continue;auto& state=get(group);const auto& packet=command.packet;
-  if(packet.operation()==6){const double radius=packet.word(9)/256.0;DriveGoalRegion region;if(radius>0)region={true,0,int(std::llround(radius*radius*65536))};state.pendingMove={true,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0,radius,region};state.scriptedMove=!command.player;sim.tanks[group].modes.requestMove();}
+  if(packet.operation()==6){const double radius=packet.word(9)/256.0;DriveGoalRegion region;state.pendingMove={true,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0,radius,region};state.scriptedMove=!command.player;sim.tanks[group].modes.requestMove();}
   else if(packet.operation()==8){state.pending=command.target;state.attack.pending=targets.packet(command.target,packet.bytes[5]!=0,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body(command.target));}
   else if(packet.operation()==9){state.pending={};state.pending.fixed=true;state.pending.point={packet.signedWord(3)/256.0,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0};state.attack.pending=targets.packet(state.pending,false,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,-1);}
   else if(packet.operation()==7)sim.tanks[group].modes.requestIdle();
