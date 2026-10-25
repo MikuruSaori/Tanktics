@@ -68,7 +68,16 @@ PartMeshImage rasterPartMeshGeometry(const PartMeshes& meshes,const PartMesh& me
  for(const auto& v:mesh.vertices){std::array<double,3> r;if(matrix){const double point[]={v.x*scale.x,v.y*scale.y,v.z*scale.z};for(int row=0;row<3;row++){r[row]=0;for(int column=0;column<3;column++)r[row]+=(*matrix)[row][column]*point[column]/65536.0;}}else r=(birdMode?transformBirdVector:transformPartVector)(v.x*scale.x,v.y*scale.y,v.z*scale.z,pitch,yaw,roll);Vertex p{(r[0]-r[2])*24,(r[0]+r[2])*12-r[1]*(6*7.9289566e-05*65536),(r[0]+r[2])*156+r[1]*128};p.height=r[1];minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minY=std::min(minY,p.y);maxY=std::max(maxY,p.y);vertices.push_back(p);}
  int x=int(std::floor(minX)),y=int(std::floor(minY)),right=int(std::ceil(maxX))+1,bottom=int(std::ceil(maxY))+1;
  if(viewport){x=std::max(x,(*viewport)[0]);y=std::max(y,(*viewport)[1]);right=std::min(right,(*viewport)[2]);bottom=std::min(bottom,(*viewport)[3]);if(right<=x||bottom<=y){if(owners)owners->assign(1,-1);return {{1,1,{0},{0}},x,y};}}
- const int width=right-x,height=bottom-y;if(maxExtent<1||maxExtent>4096||width<=0||width>maxExtent||height<=0||height>maxExtent)throw std::runtime_error("Unsupported projected part mesh bounds");
+ const int width=right-x,height=bottom-y;if(maxExtent<1||maxExtent>4096||width<=0||width>maxExtent||height<=0||height>maxExtent){
+  const std::string error="Unsupported projected part mesh bounds: model="+std::to_string(mesh.model)+" size="+std::to_string(width)+"x"+std::to_string(height)+" limit="+std::to_string(maxExtent)+" angles="+std::to_string(pitch)+","+std::to_string(yaw)+","+std::to_string(roll);
+  // Keep the failing transform even when the frontend notice is too narrow.
+  // This exceptional-path journal does not alter geometry or allocation limits.
+  std::ofstream journal(std::string(SDL_GetBasePath())+"world-render-errors.log",std::ios::app);
+  journal<<error<<" scale="<<scale.x<<','<<scale.y<<','<<scale.z<<" vertices="<<mesh.vertices.size()<<" faces="<<mesh.faces.size()<<" clipY="<<clipY;
+  if(matrix){journal<<" matrix=";for(const auto& row:*matrix)for(int value:row)journal<<value<<',';}
+  if(viewport){journal<<" viewport=";for(int value:*viewport)journal<<value<<',';}journal<<'\n';
+  throw std::runtime_error(error);
+ }
  PartMeshImage out{{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)},x,y};std::vector<double> depths(size_t(width)*height,-std::numeric_limits<double>::infinity());if(owners)owners->assign(size_t(width)*height,-1);
  const auto edge=[](const Vertex& a,const Vertex& b,double px,double py){return (b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);};
  auto triangle=[&](Vertex a,Vertex b,Vertex c,const PartMeshFace& face){double area=edge(a,b,c.x,c.y);if(area==0)return;if(area<0){std::swap(b,c);area=-area;}for(int py=std::max(y,int(std::floor(std::min({a.y,b.y,c.y}))));py<=std::min(y+height-1,int(std::ceil(std::max({a.y,b.y,c.y}))));py++)for(int px=std::max(x,int(std::floor(std::min({a.x,b.x,c.x}))));px<=std::min(x+width-1,int(std::ceil(std::max({a.x,b.x,c.x}))));px++){
