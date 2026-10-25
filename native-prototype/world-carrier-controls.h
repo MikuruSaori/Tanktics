@@ -109,7 +109,8 @@ struct CarrierDeviceInput {
  void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel)followCamera=true;}
  std::array<int16_t,2> take(){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;return {dx,dy};}
  void discard(){x=y=0;followCamera=false;}
- template<class Simulation>void sample(Simulation& simulation){const auto d=take();simulation.carrierRelative(simulation.playerCarrier.owner,d[0],d[1]);}
+ void resumeAnalogFollow(bool active){if(active)followCamera=true;}
+ template<class Simulation>void sample(Simulation& simulation){resumeAnalogFollow(simulation.analogActive);const auto d=take();simulation.carrierRelative(simulation.playerCarrier.owner,d[0],d[1]);}
  template<class Simulation>void clear(Simulation& simulation){discard();simulation.clearDeviceInput();}
 };
 // Optional controller input for the existing carrier and context cursor. The
