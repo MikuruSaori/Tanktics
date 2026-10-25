@@ -94,6 +94,7 @@ struct CommandCursorMotion {
  PartRotation matrix(const std::array<int,4096>& sine)const{const int s=sine[yaw&4095],c=sine[(yaw+1024)&4095];PartRotation r{{{{c,0,s}},{{0,65536,0}},{{-s,0,c}}}};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(auto& row:r)for(auto& v:row)v=shift(v)*shift(scale);return r;}
 };
 struct CommandMarkers {
+ std::function<bool(int,std::array<int,2>&)> wrapperRange;
  ContactPhysics& physics;CommandMarkerData data;Scenery selection;bool enabled=false,cursorVisible=false;int selected=-1,selectionStyle=0,mode=-1,frame=0,dwell=0,flash=-1,hover=-1,previousHover=-1,ringShade=-16,orbit=0,pulse=0;
  std::vector<std::array<int,2>> selectedMany;std::vector<int> selectionOwners;CommandCursorMotion cursorMotion;ContactVector point{},ringOrigin{};std::array<int,41> slots{};std::array<PartMeshImage,41> images;std::array<ContactVector,40> ringPoints{};int ringCount=0;std::array<int,4> cursorCache{-1,-1,-1,-1};int shadeCache=-100;
  CommandMarkers(ContactPhysics& p,CommandMarkerData source):physics(p),data(std::move(source)),selection(data.selection){slots.fill(-1);}
@@ -108,7 +109,7 @@ struct CommandMarkers {
  void click(){if(flash<0)flash=0;}
  void stepFeedback(){if(!enabled){flash=-1;return;}if(flash>=0&&++flash>=12)flash=-1;}
  std::array<int,2> weaponRange(int ref)const{
-  if(ref<0||ref>=int(physics.c.pieces.size())||!physics.c.pieces[ref].active)return {0,0};const auto& c=physics.c;const auto& group=c.stacks.at(c.pieces[ref].group);int inner=INT32_MAX,outer=0;
+  if(ref<0||ref>=int(physics.c.pieces.size())||!physics.c.pieces[ref].active)return {0,0};std::array<int,2> retained{};if(wrapperRange&&wrapperRange(ref,retained))return retained;const auto& c=physics.c;const auto& group=c.stacks.at(c.pieces[ref].group);int inner=INT32_MAX,outer=0;
   // 489f10/48a8c0: only weapon members (kind2); range fields are Q8 shorts.
   for(int id:group){const auto& p=c.pieces[id];if(!p.active||p.kind!=2)continue;const auto& r=data.ranges.at(p.variant);inner=std::min(inner,(r[0]/256)*256);outer=std::max(outer,(r[1]/256)*256);}return {inner==INT32_MAX?0:inner,outer};
  }
