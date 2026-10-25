@@ -40,7 +40,8 @@ inline SourceNavigationSnapshot sourceNavigationSnapshot(const LevelSimulation& 
   auto fromObstacle=[&](int index,const std::array<int32_t,4>& bounds){if(index<0)return false;const auto& o=p.world.obstacles[index];pose(o.position,bounds,o.flags);if(!p.obstacleAlive[index])state.flags&=~4u;return true;};
   // C/D both return false for carrier/bird. The magnet and compound child
   // actors are parented in their actual constructors, not independent roots.
-  if(state.nativeClass==10||state.nativeClass==11){state.flags=4;row.currentKnown=true;}
+  if(state.nativeClass==19){NativeActorGeometry geometry;if(sim.nativeLiquidDripGeometry(row.handle,geometry)){pose(geometry.position,horizontal(geometry.bounds),NativeLiquidDripRegistry::constructorFlags);}}
+  else if(state.nativeClass==10||state.nativeClass==11){state.flags=4;row.currentKnown=true;}
   else if(state.nativeClass==3||state.nativeClass==14||state.nativeClass==15||(state.nativeClass>=31&&state.nativeClass<=33)){
    state.flags=4;state.parented=true;row.currentKnown=true;
   }else if(state.nativeClass==23){state.flags=initial&~4u;row.currentKnown=true;}
