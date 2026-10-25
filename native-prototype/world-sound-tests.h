@@ -8,6 +8,8 @@ void worldSoundPolicyTests(){
 }
 void worldSoundEventTests(ContactPhysics& p,Crane& crane){worldSoundPolicyTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
+ //406fa8[28-18]=20 ->406f54[20]=406e15: intake skips volume reduction.
+ for(int distance:{0,4,16,31,32}){const int fixed=distance*65536;const int expected=fixed>=0x1fffff?0:std::min(127,(0x1fffff-fixed)>>14);const auto mix=worldSoundSpatial({4,28,10.0+distance,0,10},10,10);check(mix.volume==expected,"Native intake crunch uses ordinary spatial volume rather than the neighboring assembly half-volume case");}WorldSoundPolicy intake;const auto crunch=intake.request({4,28,10,0,10},10,10,11025);check(crunch.mix.volume==127&&crunch.rate==11025&&intake.pitch.seed==1,"Intake policy retains canonical rate and full centered spatial gain");
  const auto centered=worldSoundSpatial({4,18,10,0,10},10,10);check(centered.volume==63&&centered.pan==63,"Recovered magnet half-volume and centered pan");check(worldSoundSpatial({4,18,42,0,10},10,10).volume==0,"Distant world sounds are inaudible");check(worldSoundSpatial({4,24,10,0,10,80},10,10).volume==80,"Impact strength modifies original volume");WorldSoundPitch pitch;check(pitch.rate({4,18,0,0,0},22050)==22050&&pitch.rate({4,27,0,0,0},11025)==11025,"Magnet and assembly retain canonical playback rate");
  auto& c=p.c;auto& training=crane.training;auto& interactions=p.interactions;const auto original=p.world;std::vector<WorldSoundEvent> events;
  auto sink=[&](const WorldSoundEvent& event){events.push_back(event);};p.sound=crane.sound=interactions.sound=training.sound=sink;
