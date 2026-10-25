@@ -148,7 +148,30 @@ void sourceNativePlannerActorTests(){
  TankDrive::Search search(scene,28,20);for(int slice=0;search.pending()&&slice<100;slice++)search.advance(d,256);check(search.phase==TankDrive::Search::Ready&&search.scene.dynamicFailures.empty(),"Global route crosses a tank footprint without accumulating native-excluded moving-body witnesses");
  check(sim.actors.count==actors&&p.randomState==seed,"Global/local query comparison preserves source actor topology and RNG");std::cout<<checks<<" original source class-D actor planning and local collision checks passed\n";
 }
-void sourceWaypointReservationTests(){sourceNativePlannerActorTests();
+void sourceMotorCasualtyRouteTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;auto& drive=sim.drive;
+ int group=-1,extra=-1;for(const auto& a:sim.activation.assemblies)if(a.owner==0&&drive.stats(a.group).active){group=a.group;break;}
+ for(size_t id=0;id<c.pieces.size();id++)if(c.pieces[id].active&&c.pieces[id].kind==1&&c.stacks[c.pieces[id].group].size()==1&&!p.protectedParts[id]){extra=int(id);break;}
+ check(group>=0&&extra>=0,"Native motor casualty fixture uses a real local tank and original loose motor");
+ const auto original=c.stacks[group];std::vector<int> top;
+ for(auto it=original.rbegin();it!=original.rend()&&c.pieces[*it].kind!=1;++it){top.push_back(*it);check(c.detachTop(*it),"Actual tank upper component detaches before adding a second motor");}
+ check(c.attachMember(extra,original.front(),true,0),"Original loose motor stacks above the tank's surviving motor");
+ for(auto it=top.rbegin();it!=top.rend();++it)check(c.attachMember(*it,original.front(),true,0),"Original upper components reattach above the second motor");
+ sim.refresh();check(drive.stats(group).active&&c.stacks[group].size()==original.size()+1,"Two-motor source tank remains commandable");
+ std::fill(p.obstacleAlive.begin(),p.obstacleAlive.end(),false);p.protectionShells.clear();for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={1,1,1,1};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);
+ for(size_t g=0;g<c.stacks.size();g++)if(!c.stacks[g].empty()){const int root=c.stacks[g].front();const double x=int(g)==group?20:70+int(g)%10*3,z=int(g)==group?20:80+int(g)/10*3;p.translate(int(g),ContactVector{x,-p.world.parts[root].bounds[2]/65536.0,z}-p.position(root));p.states[g]={};p.states[g].grounded=true;for(int id:c.stacks[g])c.pieces[id].yaw=c.pieces[id].pitch=c.pieces[id].roll=c.pieces[id].spinYaw=c.pieces[id].localYaw=c.pieces[id].turn=0;}
+ sim.refresh();SourceNativeCombat native(sim);sim.tankControllerStep=[&](int g){if(g==group)native.step(g);};for(int pass=0;pass<3;pass++)native.step(group);
+ sim.physicalInput();check(drive.select(c.stacks[group].back()),"Source two-motor tank accepts ordinary player selection");sim.context={0,-1,{20,0,32}};check(sim.applyContext(),"Player point order reaches the native command queue");
+ for(int tick=0;tick<150&&p.position(original.front()).z<20.5;tick++){sim.advanceRoutes(4096,0);sim.step();}
+ check(p.position(original.front()).z>=20.5&&native.get(group).path,"Actual native wrapper is navigating before the motor casualty");
+ const auto actor=sim.actorOwners.wrapper(group);const auto before=p.position(original.front());check(p.retireDamagedMember(extra),"Middle motor casualty uses the ordinary deferred damage-removal path");p.flushRemovals();sim.refresh();
+ check(!c.pieces[extra].active&&drive.stats(group).active&&sim.actors.valid(actor)&&sim.actorOwners.wrapper(group).generation==actor.generation,"Surviving motor and radar retain the same live tank wrapper after casualty");
+ bool arrived=false;for(int tick=0;tick<800;tick++){sim.advanceRoutes(4096,0);sim.step();const auto at=p.position(original.front());if(std::hypot(at.x-20,at.z-32)<.2&&(sim.tanks[group].modes.flags&0x1000u)){arrived=true;break;}}
+ check(arrived&&p.position(original.front()).z>before.z+5&&drive.selected==group,"Native tank reaches its original destination after motor destruction without another command");
+ std::cout<<checks<<" actual native motor casualty and route-continuation checks passed\n";
+}
+void sourceWaypointReservationTests(){sourceNativePlannerActorTests();sourceMotorCasualtyRouteTests();
  nativeTankReservationOwnerTests();int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;auto& d=sim.drive;auto& reservations=sim.navigationReservations;std::vector<int> local;
  for(const auto& assembly:sim.activation.assemblies)if(assembly.owner==0&&d.stats(assembly.group).active)local.push_back(assembly.group);
