@@ -145,7 +145,7 @@ struct GamepadCarrierInput {
  bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive,bool confirm=false){
   if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED){scan();return true;}
   if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)){bool& previous=event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER?leftTriggerDown:rightTriggerDown;const bool pressed=triggerPressed(event.gaxis.value,previous),rising=pressed&&!previous;previous=pressed;if(rising&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&dialogue&&!paused){SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_SPACE;event=mapped;return false;}}return true;}
-  if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP)return true;
+  if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP){if(paused&&connected()&&event.gbutton.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)){const auto key=pauseKey(event.gbutton.button,confirm);if(key==SDLK_RETURN||key==SDLK_Y||key==SDLK_N){SDL_Event released{};released.type=SDL_EVENT_KEY_UP;released.key.windowID=SDL_GetWindowID(window);released.key.key=key;event=released;return false;}}return true;}
   if(event.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN)return false;
   if(!connected()||event.gbutton.which!=SDL_GetGamepadID(pad))return true;
   if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;

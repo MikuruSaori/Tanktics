@@ -135,3 +135,5 @@ User requests aspect-shaped windows, fullscreen widescreen startup defaults, a16
 2026-10-24 controller pause confirmation: user requests the pause Main Menu confirmation match accepted frontend X/O controls. Cross confirms and Circle cancels; controller-active prompts show X/O, while keyboard/mouse retain Y/N and Esc. This extends accepted controller navigation modernization.
 
 2026-10-25 controller swatch simplification: user requests D-pad left/right immediately recall adjacent swatches, with Shift+Up assigning the currently selected swatch. Removed the redundant yellow trial outline and unmodified Up confirmation. Cycling follows current native keyboard/mouse swatch state. This is an intentional controller mapping modernization using recovered group behavior.
+
+2026-10-25 controller pause/options actions now use original menu press0 on button down and release1 on button up; controller activation occurs on release and is cancelled on focus loss. Cross confirms and Circle cancels the modal prompt through the same path. This refines accepted controller navigation; no original gamepad support is claimed.
