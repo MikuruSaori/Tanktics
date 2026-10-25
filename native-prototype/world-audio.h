@@ -23,23 +23,27 @@ inline WorldAudioData decodeWorldAudio(const std::vector<uint8_t>& b){
 inline WorldAudioData loadWorldAudio(const std::string& filename=""){const char* base=SDL_GetBasePath();if(filename.empty()&&!base)throw std::runtime_error("Cannot locate world audio cache");std::ifstream f(filename.empty()?std::string(base)+"world-assets/training1-audio.bin":filename,std::ios::binary);if(!f)throw std::runtime_error("Missing world audio cache; run build-world.ps1");return decodeWorldAudio(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 class WorldAudio {
  struct Voice {SDL_AudioStream* stream=nullptr;Uint64 ends=0,serial=0;float gain=1;int distance=0;};
- struct Loop {SDL_AudioStream* stream=nullptr;const WorldAudioClip* clip=nullptr;size_t cursor=0;Uint64 submitted=0;float gain=1;int pan=64,rate=0,distance=0;};
+ struct Loop {SDL_AudioStream* stream=nullptr;const WorldAudioClip* clip=nullptr;size_t cursor=0;Uint64 submitted=0;float gain=1;int pan=64,rate=0,distance=0;bool enabled=false;};
  WorldAudioData data;SDL_AudioDeviceID device=0;std::array<Voice,7> voices{};std::array<Loop,8> loops{};Voice response{};int fxVolume=75;Uint64 nextSerial=1;bool audioInitialized=false;
+ struct StreamLock {SDL_AudioStream* stream;explicit StreamLock(SDL_AudioStream* s):stream(s){if(stream)SDL_LockAudioStream(stream);}~StreamLock(){if(stream)SDL_UnlockAudioStream(stream);}};
+ // SDL holds the stream lock while requesting input, independently of render/simulation.
+ static bool refillLoop(Loop& loop,int frames){if(!loop.clip||!loop.enabled||loop.gain<=0||frames<=0)return true;const size_t sourceFrames=loop.clip->pcm.size()/2;std::array<uint8_t,4096> stereo{};const float left=std::min(1.0f,float(127-loop.pan)/63.0f),right=std::min(1.0f,float(loop.pan)/64.0f);while(frames>0){const int count=std::min(frames,1024);size_t cursor=loop.cursor;for(int i=0;i<count;i++){const size_t at=cursor*2;const int sample=int16_t(uint16_t(loop.clip->pcm[at])|(uint16_t(loop.clip->pcm[at+1])<<8));const int16_t l=int16_t(std::trunc(sample*left)),r=int16_t(std::trunc(sample*right));stereo[size_t(i)*4]=uint8_t(l);stereo[size_t(i)*4+1]=uint8_t(uint16_t(l)>>8);stereo[size_t(i)*4+2]=uint8_t(r);stereo[size_t(i)*4+3]=uint8_t(uint16_t(r)>>8);cursor=(cursor+1)%sourceFrames;}if(!SDL_PutAudioStreamData(loop.stream,stereo.data(),count*4))return false;loop.cursor=cursor;loop.submitted+=count;frames-=count;}return true;}
+ static void SDLCALL loopDemand(void* userdata,SDL_AudioStream*,int additional,int){if(additional>0)refillLoop(*static_cast<Loop*>(userdata),int((int64_t(additional)+3)/4));}
  void warning(const char* action)const{std::cerr<<"World audio "<<action<<": "<<SDL_GetError()<<'\n';}
 public:
  WorldAudio()=default;WorldAudio(const WorldAudio&)=delete;WorldAudio& operator=(const WorldAudio&)=delete;~WorldAudio(){close();}
  static float gainFor(int percent){return float(std::clamp(percent,0,100)*127/100)/127.0f;}
  static int settingsVolume(const std::string& filename){std::ifstream f(filename);std::string line;int value=75;while(std::getline(f,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();if(line.rfind("FXVOL=",0)!=0)continue;try{size_t used=0;const auto text=line.substr(6);int n=std::stoi(text,&used);if(used==text.size()&&n>=0&&n<=100)value=n;}catch(...) {}}return value;}
  bool open(WorldAudioData cache,const std::string& settings=""){close();data=std::move(cache);fxVolume=settingsVolume(settings.empty()?std::string(SDL_GetBasePath()?SDL_GetBasePath():"")+"../native-settings.ini":settings);if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){warning("disabled");return false;}audioInitialized=true;SDL_AudioSpec output{SDL_AUDIO_S16LE,2,22050};device=SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&output);if(!device){warning("disabled");close();return false;}
-  SDL_AudioSpec input{SDL_AUDIO_S16LE,2,22050};std::array<SDL_AudioStream*,16> streams{};size_t next=0;for(auto& voice:voices){voice.stream=SDL_CreateAudioStream(&input,&output);if(!voice.stream){warning("stream creation failed");close();return false;}streams[next++]=voice.stream;}for(auto& loop:loops){loop.stream=SDL_CreateAudioStream(&input,&output);if(!loop.stream){warning("loop stream creation failed");close();return false;}streams[next++]=loop.stream;}response.stream=SDL_CreateAudioStream(&input,&output);if(!response.stream){warning("response stream creation failed");close();return false;}streams[next++]=response.stream;if(!SDL_BindAudioStreams(device,streams.data(),int(streams.size()))||!SDL_ResumeAudioDevice(device)){warning("device setup failed");close();return false;}return true;
+  SDL_AudioSpec input{SDL_AUDIO_S16LE,2,22050};std::array<SDL_AudioStream*,16> streams{};size_t next=0;for(auto& voice:voices){voice.stream=SDL_CreateAudioStream(&input,&output);if(!voice.stream){warning("stream creation failed");close();return false;}streams[next++]=voice.stream;}for(auto& loop:loops){loop.stream=SDL_CreateAudioStream(&input,&output);if(!loop.stream){warning("loop stream creation failed");close();return false;}if(!SDL_SetAudioStreamGetCallback(loop.stream,loopDemand,&loop)){warning("loop callback failed");close();return false;}streams[next++]=loop.stream;}response.stream=SDL_CreateAudioStream(&input,&output);if(!response.stream){warning("response stream creation failed");close();return false;}streams[next++]=response.stream;if(!SDL_BindAudioStreams(device,streams.data(),int(streams.size()))||!SDL_ResumeAudioDevice(device)){warning("device setup failed");close();return false;}return true;
  }
  bool openCache(const std::string& settings="",const std::string& filename=""){try{return open(loadWorldAudio(filename),settings);}catch(const std::exception& e){close();std::cerr<<"World audio disabled: "<<e.what()<<'\n';return false;}}
  bool open(){return openCache();}
  void reset(){for(auto& voice:voices){if(voice.stream)SDL_ClearAudioStream(voice.stream);voice.ends=voice.serial=0;}for(int key=0;key<int(loops.size());key++)stopLoop(key);stopResponse();nextSerial=1;}
- void close(){for(auto& voice:voices){if(voice.stream)SDL_DestroyAudioStream(voice.stream);voice={};}for(auto& loop:loops){if(loop.stream)SDL_DestroyAudioStream(loop.stream);loop={};}if(response.stream)SDL_DestroyAudioStream(response.stream);response={};if(device)SDL_CloseAudioDevice(device);device=0;nextSerial=1;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
+ void close(){for(auto& voice:voices){if(voice.stream)SDL_DestroyAudioStream(voice.stream);voice={};}for(auto& loop:loops){if(loop.stream){SDL_SetAudioStreamGetCallback(loop.stream,nullptr,nullptr);SDL_DestroyAudioStream(loop.stream);}loop={};}if(response.stream)SDL_DestroyAudioStream(response.stream);response={};if(device)SDL_CloseAudioDevice(device);device=0;nextSerial=1;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
  bool ready()const{return device!=0;}bool loaded(int bank,int id)const{return data.find(bank,id)!=nullptr;}size_t clipCount()const{return data.clips.size();}int volume()const{return fxVolume;}
  const WorldAudioClip* clip(int bank,int id)const{return data.find(bank,id);}Uint64 duration(int bank,int id)const{const auto* c=clip(bank,id);return c?Uint64(c->pcm.size())*1000/(2*c->rate):0;}float gain()const{return gainFor(fxVolume);}
- bool setVolume(int percent){fxVolume=std::clamp(percent,0,100);bool ok=true;for(auto& voice:voices)if(voice.stream&&!SDL_SetAudioStreamGain(voice.stream,gainFor(fxVolume)*voice.gain))ok=false;for(auto& loop:loops)if(loop.stream){if(!SDL_SetAudioStreamGain(loop.stream,gainFor(fxVolume)*loop.gain))ok=false;if(!fxVolume&&!SDL_ClearAudioStream(loop.stream))ok=false;}if(response.stream&&!SDL_SetAudioStreamGain(response.stream,gainFor(fxVolume)*response.gain))ok=false;return ok;}
+ bool setVolume(int percent){fxVolume=std::clamp(percent,0,100);bool ok=true;for(auto& voice:voices)if(voice.stream&&!SDL_SetAudioStreamGain(voice.stream,gainFor(fxVolume)*voice.gain))ok=false;for(auto& loop:loops)if(loop.stream){StreamLock lock(loop.stream);loop.enabled=fxVolume>0;if(!SDL_SetAudioStreamGain(loop.stream,gainFor(fxVolume)*loop.gain))ok=false;if(!fxVolume&&!SDL_ClearAudioStream(loop.stream))ok=false;}if(response.stream&&!SDL_SetAudioStreamGain(response.stream,gainFor(fxVolume)*response.gain))ok=false;return ok;}
  int queued()const{int total=0;for(const auto& v:voices)if(v.stream)total+=std::max(0,SDL_GetAudioStreamQueued(v.stream));return total;}
  int available()const{int total=0;for(const auto& v:voices)if(v.stream)total+=std::max(0,SDL_GetAudioStreamAvailable(v.stream));return total;}
  int playing()const{int n=0;for(const auto& v:voices)if(v.stream&&(SDL_GetTicks()<v.ends||SDL_GetAudioStreamQueued(v.stream)>0||SDL_GetAudioStreamAvailable(v.stream)>0))n++;return n;}
@@ -60,27 +64,25 @@ public:
  bool setLoop(int key,int bank,int id,float gain=1.0f,int pan=64,int rateOverride=0,int distance=0){
   const auto* source=data.find(bank,id);const int rate=rateOverride?rateOverride:(source?source->rate:0);
   if(key<0||key>=int(loops.size())||!device||!source||source->pcm.empty()||(source->pcm.size()&1)||!std::isfinite(gain)||gain<0||gain>1||pan<0||pan>127||rate<1000||rate>48000||distance<0)return false;
-  auto& loop=loops[key];if(loop.clip!=source){stopLoop(key);SDL_AudioSpec input{SDL_AUDIO_S16LE,2,source->rate};if(!SDL_SetAudioStreamFormat(loop.stream,&input,nullptr)){warning("loop format failed");return false;}loop.clip=source;}
+  auto& loop=loops[key];StreamLock lock(loop.stream);if(loop.clip!=source){stopLoop(key);SDL_AudioSpec input{SDL_AUDIO_S16LE,2,source->rate};if(!SDL_SetAudioStreamFormat(loop.stream,&input,nullptr)){warning("loop format failed");return false;}loop.clip=source;}
   if(!SDL_SetAudioStreamFrequencyRatio(loop.stream,float(rate)/source->rate)||!SDL_SetAudioStreamGain(loop.stream,gainFor(fxVolume)*gain)){warning("loop update failed");stopLoop(key);return false;}
-  loop.gain=gain;loop.pan=pan;loop.rate=rate;loop.distance=distance;if(!gain||!fxVolume)SDL_ClearAudioStream(loop.stream);return true;
+  loop.enabled=fxVolume>0;loop.gain=gain;loop.pan=pan;loop.rate=rate;loop.distance=distance;if(!gain||!fxVolume)SDL_ClearAudioStream(loop.stream);return true;
  }
- void stopLoop(int key){if(key<0||key>=int(loops.size()))return;auto& loop=loops[key];auto* stream=loop.stream;if(stream)SDL_ClearAudioStream(stream);loop={};loop.stream=stream;}
- int activeLoops()const{int count=0;for(const auto& loop:loops)if(loop.clip&&fxVolume&&loop.gain>0)count++;return count;}
+ void stopLoop(int key){if(key<0||key>=int(loops.size()))return;auto& loop=loops[key];auto* stream=loop.stream;StreamLock lock(stream);if(stream)SDL_ClearAudioStream(stream);loop={};loop.stream=stream;}
+ int activeLoops()const{int count=0;for(const auto& loop:loops){StreamLock lock(loop.stream);if(loop.clip&&loop.enabled&&loop.gain>0)count++;}return count;}
  int loopQueued()const{int total=0;for(const auto& loop:loops)if(loop.stream)total+=std::max(0,SDL_GetAudioStreamQueued(loop.stream))+std::max(0,SDL_GetAudioStreamAvailable(loop.stream));return total;}
- int loopRate(int key)const{return key>=0&&key<int(loops.size())?loops[key].rate:0;}
- size_t loopCursor(int key)const{return key>=0&&key<int(loops.size())?loops[key].cursor:0;}
- Uint64 loopSubmitted(int key)const{return key>=0&&key<int(loops.size())?loops[key].submitted:0;}
- int loopPan(int key)const{return key>=0&&key<int(loops.size())?loops[key].pan:64;}
- float loopGain(int key)const{return key>=0&&key<int(loops.size())?loops[key].gain:0;}
+ int loopRate(int key)const{if(key<0||key>=int(loops.size()))return 0;const auto& loop=loops[key];StreamLock lock(loop.stream);return loop.rate;}
+ size_t loopCursor(int key)const{if(key<0||key>=int(loops.size()))return 0;const auto& loop=loops[key];StreamLock lock(loop.stream);return loop.cursor;}
+ Uint64 loopSubmitted(int key)const{if(key<0||key>=int(loops.size()))return 0;const auto& loop=loops[key];StreamLock lock(loop.stream);return loop.submitted;}
+ int loopPan(int key)const{if(key<0||key>=int(loops.size()))return 64;const auto& loop=loops[key];StreamLock lock(loop.stream);return loop.pan;}
+ float loopGain(int key)const{if(key<0||key>=int(loops.size()))return 0;const auto& loop=loops[key];StreamLock lock(loop.stream);return loop.gain;}
  void pumpLoops(){
-  if(!device||!fxVolume)return;for(int key=0;key<int(loops.size());key++){auto& loop=loops[key];if(!loop.clip||loop.gain<=0)continue;
+  if(!device||!fxVolume)return;for(int key=0;key<int(loops.size());key++){auto& loop=loops[key];StreamLock lock(loop.stream);if(!loop.clip||!loop.enabled||loop.gain<=0)continue;
    // Refill roughly 80ms in at most five 20ms chunks. Never flush a continuous
    // source. Available output is converted to equivalent source-frame bytes.
-   const int target=std::max(4,int(std::ceil(loop.rate*.08))*4),frames=std::max(1,int(std::ceil(loop.rate*.02)));const size_t sourceFrames=loop.clip->pcm.size()/2;
+   const int target=std::max(4,int(std::ceil(loop.rate*.08))*4),frames=std::max(1,int(std::ceil(loop.rate*.02)));
    for(int chunk=0;chunk<5;chunk++){int available=SDL_GetAudioStreamAvailable(loop.stream),queued=SDL_GetAudioStreamQueued(loop.stream);if(queued<0||available<0){warning("loop queue failed");stopLoop(key);break;}const double pending=queued+double(available)*loop.rate/22050.0;if(pending>=target)break;
-    const float left=std::min(1.0f,float(127-loop.pan)/63.0f),right=std::min(1.0f,float(loop.pan)/64.0f);std::vector<uint8_t> stereo(size_t(frames)*4);size_t cursor=loop.cursor;
-    for(int i=0;i<frames;i++){const size_t at=cursor*2;int sample=int16_t(uint16_t(loop.clip->pcm[at])|(uint16_t(loop.clip->pcm[at+1])<<8));const int16_t l=int16_t(std::trunc(sample*left)),r=int16_t(std::trunc(sample*right));stereo[size_t(i)*4]=uint8_t(l);stereo[size_t(i)*4+1]=uint8_t(uint16_t(l)>>8);stereo[size_t(i)*4+2]=uint8_t(r);stereo[size_t(i)*4+3]=uint8_t(uint16_t(r)>>8);cursor=(cursor+1)%sourceFrames;}
-    if(!SDL_PutAudioStreamData(loop.stream,stereo.data(),int(stereo.size()))){warning("loop playback failed");stopLoop(key);break;}loop.cursor=cursor;loop.submitted+=frames;
+    if(!refillLoop(loop,frames)){warning("loop playback failed");stopLoop(key);break;}
    }
   }
  }
