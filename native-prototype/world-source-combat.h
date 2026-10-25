@@ -87,6 +87,38 @@ struct SourceWeaponAim {
  static int angle(const PartMeshes& meshes,const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){auto length=[](const auto& v){return ContactPhysics::componentDistance({v[0]/65536.0,v[1]/65536.0,v[2]/65536.0});};const int first=length(a),second=length(b),denominator=rounded(float(static_cast<long double>(float(first))*second/65536));if(denominator<=0)return 4096;long double product=0;for(int i=0;i<3;i++)product+=static_cast<long double>(a[i])*b[i];product=std::trunc(product/65536);if(product<INT32_MIN||product>INT32_MAX)return 4096;const int cosine=rounded(float(product*65536/denominator));if(cosine==INT32_MIN)return 4096;const int clamped=std::clamp(cosine,-65536,65536),index=int(std::abs(int64_t(clamped))*127/65536),value=meshes.atan[128+index];return clamped<0?2048-value:value;}
  static bool elevation(const PartMeshes& meshes,ContactVector delta,int forwardY,int maximum){if(delta.y<=0)return true;const std::array<int32_t,3> a{{int32_t(std::llround(delta.x*65536)),int32_t(std::llround(delta.y*65536)),int32_t(std::llround(delta.z*65536))}},b{{a[0],forwardY,a[2]}};const int value=angle(meshes,a,b);return value!=4096&&value<=maximum;}
 };
+//483270/483320 cache a bounding sphere and an axially symmetric radial
+//contact shape.499780 rejects spheres;499850/499930 compare directional
+//radii along the center displacement, using the cached world Y axes.
+//This is deliberately separate from the port's swept box contacts.
+struct NativeRadialContact {
+ struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
+ static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
+  Shape out;out.center=center;for(int i=0;i<3;i++)out.axis[i]=matrix[i][1];
+  const auto magnitude=[](int32_t low,int32_t high){return std::max(low<0?int32_t(0u-uint32_t(low)):low,high);};
+  out.horizontal=std::max(magnitude(bounds[0],bounds[1]),magnitude(bounds[4],bounds[5]));out.vertical=magnitude(bounds[2],bounds[3]);out.radius=std::max(out.horizontal,out.vertical);return out;
+ }
+ static int angle(const PartMeshes& meshes,const std::array<int32_t,3>& axis,const std::array<int32_t,3>& direction){
+  //41fce0 is an x87 dot product followed by __ftol, not normalized41fe00.
+  long double dot=0;for(int i=0;i<3;i++)dot+=static_cast<long double>(axis[i])*direction[i];
+  const int cosine=int(std::clamp(std::trunc(dot/65536),static_cast<long double>(-65536),static_cast<long double>(65536)));
+  const int index=int(std::abs(int64_t(cosine))*127/65536),value=meshes.atan[128+index];return cosine<0?2048-value:value;
+ }
+ static int extent(const Shape& shape,const std::array<int32_t,3>& direction,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  const int polar=angle(meshes,shape.axis,direction);if(polar==4096)return 0;
+  const int a=NativeExplosion::product(shape.horizontal,shape.horizontal),b=NativeExplosion::product(shape.vertical,shape.vertical),s=NativeExplosion::product(sine[polar&4095],sine[polar&4095]);
+  const int numerator=NativeExplosion::product(b,a),denominator=NativeExplosion::add(NativeExplosion::product(65536-s,a),NativeExplosion::product(s,b));
+  return int(SourceWeaponAim::root(uint32_t(NativeExplosion::ratio(numerator,denominator))))*256;
+ }
+ static bool overlaps(const Shape& first,const Shape& second,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!NativeExplosion::admit(first.center,first.radius,second.center,second.radius).inside)return false;
+  std::array<int32_t,3> delta{},direction{};for(int i=0;i<3;i++)delta[i]=NativeExplosion::add(second.center[i],int32_t(0u-uint32_t(first.center[i])));
+  const int distance=ContactPhysics::forceLength({delta[0]/65536.0,delta[1]/65536.0,delta[2]/65536.0});
+  if(distance)for(int i=0;i<3;i++)direction[i]=NativeExplosion::ratio(delta[i],distance);else direction=delta;
+  const int firstExtent=extent(first,direction,meshes,sine);if(distance<=firstExtent)return true;
+  for(auto& value:direction)value=int32_t(0u-uint32_t(value));return distance<=NativeExplosion::add(firstExtent,extent(second,direction,meshes,sine));
+ }
+};
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
  struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
