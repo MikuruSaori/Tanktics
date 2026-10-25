@@ -70,7 +70,10 @@ struct CommandMarkers {
  void setHover(int ref){hover=ref>=0&&ref<int(physics.c.pieces.size())&&physics.c.pieces[ref].active?ref:-1;}
  void setSelected(int radarRef,int style=0){if(style<0||style>41)throw std::runtime_error("Unsupported selected tank marker style");selectedMany.clear();selected=radarRef>=0&&radarRef<int(physics.c.pieces.size())?radarRef:-1;selectionStyle=style;}
  void setSelectedMany(const std::vector<std::array<int,2>>& values){selectedMany=values;selected=values.empty()?-1:values.back()[0];}
- void click(){flash=0;}
+ //43ffc0 only sets feedback active.43f350 advances4407f0 after handling
+ //this update's command, so repeated clicks cannot rewind a running sequence.
+ void click(){if(flash<0)flash=0;}
+ void stepFeedback(){if(!enabled){flash=-1;return;}if(flash>=0&&++flash>=12)flash=-1;}
  std::array<int,2> weaponRange(int ref)const{
   if(ref<0||ref>=int(physics.c.pieces.size())||!physics.c.pieces[ref].active)return {0,0};const auto& c=physics.c;const auto& group=c.stacks.at(c.pieces[ref].group);int inner=INT32_MAX,outer=0;
   // 489f10/48a8c0: only weapon members (kind2); range fields are Q8 shorts.
@@ -80,7 +83,6 @@ struct CommandMarkers {
   if(!enabled){reset();return;}
   cursorMotion.step(mode<0?0:mode-0x400e,data.sine);
   if(mode>=0){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
-  if(flash>=0&&++flash>=12)flash=-1;
   if(hover>=0&&!physics.c.pieces[hover].active)hover=-1;
   if(hover>=0){previousHover=hover;ringShade=8;}else if(ringShade> -16)ringShade--;else previousHover=-1;
   ringCount=0;if(previousHover>=0){const auto ranges=weaponRange(previousHover);if(ranges[1]){ringOrigin=physics.position(previousHover);const int center=(ranges[1]+ranges[0])/2,amplitude=(ranges[1]-ranges[0])/2;const int radial=center+int(std::nearbyint(float(data.sine[pulse&4095])*float(amplitude)/65536.0f));
@@ -160,7 +162,7 @@ void commandMarkerTests(CommandMarkers& markers){
  }
  markers.setCursor(0x400f,{10,2,12});markers.update(scene);const auto before=markers.instances()[0].second;markers.setCursor(0x400f,{11,3,12});markers.update(scene);const auto after=markers.instances()[0].second;check(after.x-before.x==24&&after.y!=before.y,"Original cursor model follows translated world position");
  check(markers.cursorModel()==663,"Friendly tank cursor uses original large mesh663");markers.setCursor(0x4011,{10,0,10});check(markers.cursorModel()==664,"Terrain order cursor uses original small mesh664");
- markers.click();check(markers.cursorColor()==markers.data.colors[2],"Click feedback begins its original palette sequence");for(int tick=1;tick<12;tick++){markers.step();check(markers.cursorColor()==markers.data.colors[2+tick],"Original click feedback flash colors");}markers.step();check(markers.flash==-1,"Original click feedback finishes after twelve colors");
+ markers.setCursor(0x4012,{10,0,10});check(markers.cursorColor()==markers.data.colors[1],"Original attack cursor starts red before any command feedback");markers.click();check(markers.flash==0,"A command marks feedback pending before the original same-visit phase");markers.stepFeedback();check(markers.flash==1&&markers.cursorColor()==markers.data.colors[3],"Original same-visit feedback advances zero index before its first draw");for(int tick=2;tick<12;tick++){const int phase=markers.flash;markers.click();check(markers.flash==phase,"Repeated attack click cannot rewind original running feedback");markers.step();check(markers.flash==phase,"Model and ring phase cannot advance the separate post-command feedback clock");markers.stepFeedback();check(markers.flash==tick&&markers.cursorColor()==markers.data.colors[2+tick],"Original feedback retains its green white green palette order");}markers.click();markers.stepFeedback();check(markers.flash==-1&&markers.cursorColor()==markers.data.colors[1],"Command on the terminal visit finishes existing feedback and restores attack red");markers.click();markers.stepFeedback();check(markers.flash==1,"A later command starts fresh feedback after the previous sequence finishes");for(int tick=0;tick<11;tick++)markers.stepFeedback();
  const int hiddenMode=markers.mode,hiddenYaw=markers.cursorMotion.yaw;markers.setCursor(-1,{});markers.setHover(0);markers.step();markers.update(scene);check(markers.mode==hiddenMode&&markers.cursorMotion.yaw==((hiddenYaw+136)&4095),"Hiding the cursor preserves its animation context and continues original effect rotation");check(markers.ringCount==0&&markers.instances().empty(),"Bare tracks have no invented weapon range ring");
  check(c.demo(),"Weapon range fixture assembly");markers.setHover(0);markers.step();markers.update(scene);const auto ranges=markers.weaponRange(0);check(ranges[1]>0&&markers.ringCount==40,"Armed tank produces forty original range triangles");check(markers.instances().size()==40,"Range triangles join world depth sorting");
  for(int style=0;style<6;style++){markers.setSelected(2,style);const auto pose=c.pose(2);markers.update(scene,c.focus(2)[0]-W/2,pose.y-H/2);check(markers.selection.instances.size()==1&&markers.selection.instances[0].sprite==style&&markers.selection.instances[0].x==c.focus(2)[0]-16&&markers.selection.instances[0].y==pose.y-32,"Original selected radar marker uses its source style and current bounds");}markers.setSelected(-1);markers.update(scene);check(markers.selection.instances.empty(),"Deselection clears original selected radar marker");

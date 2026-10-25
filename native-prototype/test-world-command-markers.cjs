@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
-const {prepareCommandMarkers,commandSequences,encodeCommandMeshes,commandPaletteColor,MODEL_IDS}=require('./prepare-command-markers.cjs');
+const {prepareCommandMarkers,commandSequences,commandCursorColors,encodeCommandMeshes,commandPaletteColor,MODEL_IDS}=require('./prepare-command-markers.cjs');
 const {offset}=require('./prepare-world.cjs'),archive=require('../extract_tankdata_fallback.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
 let checks=0;const check=f=>{f();checks++;},actual=prepareCommandMarkers({write:false,quiet:true}),data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entries=archive.parse(data).entries;
 const resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(e);return data.subarray(e.offset,e.offset+e.size);},models=inspect(data).banks.find(b=>b.selector==='12:0').models;
@@ -15,6 +15,8 @@ for(const seq of actual.sequences){const descriptor=offset(exe,0x6253b0+(seq.sel
 check(()=>assert(actual.sine.equals(resource('1:0').subarray(0,16384))));check(()=>assert(actual.shade.equals(resource('16:0'))));check(()=>assert(actual.blend.equals(resource('17:2'))));check(()=>assert(actual.weapons.equals(resource('7:0'))));
 check(()=>assert.deepEqual([0,1024,2048,3072].map(i=>actual.sine.readInt32LE(i*4)),[0,65536,0,-65536]));
 for(let i=0;i<80;i++)check(()=>{assert.equal(actual.weapons.readInt32LE(i*24),resource('7:0').readInt32LE(i*24));assert.equal(actual.weapons.readInt32LE(i*24+4),resource('7:0').readInt32LE(i*24+4));});
+check(()=>assert(commandCursorColors(exe,actual.palette).equals(actual.colors)));
+for(const address of [0x43edd1,0x43ee46,0x43ee64])check(()=>{const bad=Buffer.from(exe);bad[offset(bad,address)]^=1;assert.throws(()=>commandCursorColors(bad,actual.palette));});
 check(()=>assert.equal(commandPaletteColor(actual.palette,[32,255,32]),79));check(()=>assert.equal(commandPaletteColor(actual.palette,[255,0,0]),66));check(()=>assert.deepEqual([...actual.colors],[79,66,79,128,127,102,102,102,102,102,102,127,128,79]));
 const corrupt=Buffer.from(exe);corrupt[offset(exe,0x6253b0+14*5)]=0;check(()=>assert.throws(()=>commandSequences(corrupt)));check(()=>assert.throws(()=>encodeCommandMeshes(actual.models.slice(1),Buffer.alloc(1024))));check(()=>assert.throws(()=>encodeCommandMeshes(actual.models,Buffer.alloc(1023))));
 check(()=>assert.equal(actual.selection.toString('ascii',0,4),'TNSC'));check(()=>assert.deepEqual([4,8,12].map(p=>actual.selection.readUInt32LE(p)),[1,6,0]));

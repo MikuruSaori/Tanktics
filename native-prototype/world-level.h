@@ -1205,7 +1205,7 @@ struct LevelSimulation : CarrierControls {
   if(physical)carrier.stepPhysical(bird.yaw,false,nativeCarrierClockPrepared);
   const auto nativeTankPass=actors.nativeTanks;carrier.step(true);for(const auto actor:nativeTankPass)actors.commitNativeTankPose(actor);stepCargo();stepFactories();flushFactoryRemovals();flushReceiverRemovals();flushScriptedResourceRemovals();refresh();if(physics.lifecycleRevision!=revision)drive.revalidate();if(!physical&&!carrier.pointerKnown&&carrier.held<0)carrier.y=physics.world.height(carrier.x,carrier.z)/65536.0+504480/65536.0;bird.step();
   cameraShake.step();effects->pool.step([this](int32_t x,int32_t z){return physics.world.height(x/65536.0,z/65536.0);});effects->pool.flush();stepSceneryAnimations();stepSceneryBurning();flushSceneryRemovals();
-  if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}}
+  if(physicalControls){contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}contextMarkers->stepFeedback();}
   if(missionStep)missionStep();
   if(commitCommands)commitCommands();
   stepWarningAudio();

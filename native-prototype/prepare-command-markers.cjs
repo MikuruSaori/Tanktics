@@ -14,6 +14,16 @@ function commandSequences(exe){
 // 4719b0 uses squared RGB distance, keeping the first tie. Its runtime
 // exclusion mask is not modeled; all Training engine-palette entries participate.
 function commandPaletteColor(palette,rgb){assert(palette.length===768&&rgb.length===3);let best=Infinity,index=0;for(let i=0;i<256;i++){const distance=rgb.reduce((n,value,k)=>n+(value-palette[i*3+k])**2,0);if(distance<best){best=distance;index=i;}}return index;}
+//43edd0 calls4719b0 with two base RGBs and twelve shared click-flash RGBs.
+//Read its bounded literal push sequences; EBX is explicitly zeroed at43edd1.
+function commandCursorColors(exe,palette){
+ const start=offset(exe,0x43edd0),end=offset(exe,0x43efd3);assert(exe.subarray(start,start+3).equals(Buffer.from([0x53,0x33,0xdb])),'Mixed cursor initializer zero register');const rgbs=[];
+ for(let at=start;at+5<=end;at++){if(exe[at]!==0xe8||0x43edd0+at-start+5+exe.readInt32LE(at+1)!==0x4719b0)continue;const matches=[];
+  for(let from=Math.max(start,at-15);from<=at-3;from++){let cursor=from;const values=[];while(cursor<at&&values.length<3){if(exe[cursor]===0x6a&&cursor+2<=at){values.push(exe.readInt8(cursor+1));cursor+=2;}else if(exe[cursor]===0x68&&cursor+5<=at){values.push(exe.readInt32LE(cursor+1));cursor+=5;}else if(exe[cursor]===0x53){values.push(0);cursor++;}else break;}if(cursor===at&&values.length===3&&values.every(n=>n>=0&&n<=255))matches.push(values.reverse());}
+  assert.equal(matches.length,1,'Ambiguous original cursor palette call');rgbs.push(matches[0]);
+ }
+ assert.equal(rgbs.length,14,'Missing original cursor palette calls');return Buffer.from(rgbs.map(rgb=>commandPaletteColor(palette,rgb)));
+}
 function encodeCommandMeshes(models,angles){
  assert.equal(angles.length,1024);assert.deepEqual(models.map(m=>m.index),[...Array.from({length:13},(_,i)=>104+i),420]);
  const integers=values=>{const b=Buffer.alloc(values.length*4);values.forEach((n,i)=>b.writeInt32LE(n,i*4));return b;},head=Buffer.alloc(20);head.write('TNPM');[1,models.length,0,512].forEach((v,i)=>head.writeUInt32LE(v,4+i*4));const chunks=[head,angles];
@@ -38,7 +48,7 @@ function prepareCommandMarkers({write=true,quiet=false}={}){
  assert.equal(exe.readUInt32LE(offset(exe,0x43f037)+1),979);
  const inventory=inspect(data),bank=inventory.banks.find(b=>b.selector==='12:0'),models=MODEL_IDS.map(id=>bank.models[id-559]),angles=resource('1:0'),meshes=encodeCommandMeshes(models,angles.subarray(0x5000,0x5400)),sequences=commandSequences(exe),sine=angles.subarray(0,16384),shade=resource('16:0'),blend=resource('17:2'),weapons=resource('7:0');
  assert.equal(sine.length,16384);assert.equal(shade.length,8192);assert.equal(blend.length,65536);assert.equal(weapons.length,1920);
- const palette=g.enginePalette(data,manifest).rgb,flashRGB=[[32,255,32],[128,255,128],[192,255,192],...Array.from({length:6},()=>[255,255,255]),[192,255,192],[128,255,128],[32,255,32]],colors=Buffer.from([[32,255,32],[255,0,0],...flashRGB].map(rgb=>commandPaletteColor(palette,rgb)));
+ const palette=g.enginePalette(data,manifest).rgb,colors=commandCursorColors(exe,palette);
  const integers=values=>{const b=Buffer.alloc(values.length*4);values.forEach((n,i)=>b.writeInt32LE(n,i*4));return b;},head=Buffer.alloc(32);head.write('TNCM');[1,meshes.length,8,4096,8192,65536,14].forEach((n,i)=>head.writeUInt32LE(n,4+i*4));
  const sequencesBytes=Buffer.concat(sequences.flatMap(s=>[integers([s.selector,s.flags,s.frames.length]),...s.frames.map(integers)]));
  //41a690/41a730 reserve group6 for ungrouped tanks. Its original rank icons
@@ -50,4 +60,4 @@ function prepareCommandMarkers({write=true,quiet=false}={}){
  const groups=prepareTankGroups({write,quiet:true,data,exe,inventory});if(!quiet)console.log(JSON.stringify(report));return {bytes,meshes,models,sequences,colors,sine,shade,blend,weapons,palette,selection,selectionSprites,report,groups};
 }
 if(require.main===module)prepareCommandMarkers();
-module.exports={MODEL_IDS,commandSequences,commandPaletteColor,encodeCommandMeshes,prepareCommandMarkers,prepareTankGroups};
+module.exports={MODEL_IDS,commandSequences,commandCursorColors,commandPaletteColor,encodeCommandMeshes,prepareCommandMarkers,prepareTankGroups};
