@@ -340,6 +340,29 @@ void sourceMissionRemovalTests(){int checks=0;auto check=[&](bool ok,const char*
  }
  {LoadedLevel level("L:25");LevelSimulation sim(level);auto& c=level.components;auto& p=sim.physics;SourceMissionActors names(sim,loadMissionData("training2",25));check(c.stack(1,0,true)&&c.stack(2,0,true),"Attached script-removal fixture uses actual Training2 tracks, engine and flamethrower");sim.refresh();const auto wrapper=sim.actorOwners.wrapper(0),weapon=sim.actorOwners.body(2);const auto hp=c.pieces[2].health;const auto seed=p.randomState;const auto effects=sim.effects->pool.order.size();check(sim.actors.valid(wrapper)&&sim.actors.valid(weapon)&&names.removeComponent(2),"Named original Training2 weapon can be marked while attached to a valid structural pair");p.flushRemovals();sim.refresh();names.capture();check(!c.pieces[2].active&&c.stacks[0]==std::vector<int>({0,1})&&sim.actors.valid(wrapper)&&!sim.actors.valid(weapon),"Shared deferred topology cleanup retains tracks/engine wrapper and retires only scripted weapon");check(names.gone(2)&&!names.gone(0)&&!names.gone(1)&&c.pieces[2].health.value==hp.value&&p.randomState==seed&&sim.effects->pool.order.size()==effects,"Training2 named lifecycle observes noncombat retirement without changing health or effects");}
  std::cout<<checks<<" source original scripted component retirement and ownership checks passed\n";}
+void sourceResourcePairResponseTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(bool seeking:{false,true})for(ContactVector direction:std::array<ContactVector,4>{{{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}}}){
+  LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& c=level.components;std::vector<int> rocks;
+  for(size_t i=0;i<p.world.obstacles.size()&&rocks.size()<2;i++)if(sim.resourceObstacle(int(i))){const auto& e=level.data.entities[p.world.sourceObstacles[i][1]];if(e.subtype==0)rocks.push_back(sim.registerResource(int(i)));}
+  check(rocks.size()==2,"Resource-pair response uses two actual original boulders");const int a=rocks[0],b=rocks[1],g=c.pieces[a].group,other=c.pieces[b].group;
+  p.protectionShells.clear();std::fill(p.obstacleAlive.begin(),p.obstacleAlive.end(),false);p.integrateGroup=[g](int x){return x==g;};p.bodyCollision=[a,b](int x){return x==a||x==b;};
+  p.translate(g,ContactVector{50,30,50}-p.position(a));const auto boxA=p.box(a),boxB=p.box(b);const double reach=std::abs(direction.x)>.5?boxA.half.x+boxB.half.x:boxA.half.z+boxB.half.z;p.translate(other,boxA.center+direction*(reach-.01)-boxB.center);
+  // Observe the incoming collision, then independently calculate the retained
+  // native scalar impulse. Resource origin normals may exchange Y as well.
+  bool observed=false;ContactVector expected;const auto impact=p.bodyImpact;p.bodyImpact=[&](int first,int second){if(impact)impact(first,second);if(first!=a||second!=b)return;observed=true;const auto separation=contactSeparation(p.box(a),p.box(b));const auto normal=(p.responsePosition(g)+separation.normal*separation.distance-p.responsePosition(other)).unit();const auto incoming=p.states[g].velocity;const int bodyMass=p.responseMass(g),targetMass=int(std::min<int64_t>(int64_t(p.responseMass(other))*256,std::numeric_limits<int>::max()-bodyMass));const auto scalar=contactImpulse(bodyMass,int(std::trunc(incoming.dot(normal)*65536)),targetMass,0,53083);expected=incoming+normal*(scalar[0]/65536.0-incoming.dot(normal));};
+  // Exercise the overlap fallback; the continuous resource sweep already
+  // applies only generic impulse. Seeking always uses this overlap path.
+  p.resourceDynamics=false;const auto velocity=direction*.02;p.launch(a,velocity);p.randomState=123;
+  const int contacts=p.contacts,healthA=c.pieces[a].health.value,healthB=c.pieces[b].health.value,actors=sim.actors.count;const auto boundsA=p.world.parts[a].bounds,boundsB=p.world.parts[b].bounds;
+  if(seeking)p.step(-1,a,velocity);else p.step();
+  check(observed&&p.contacts>contacts,"Free and seeking original boulders reach the overlap response from every cardinal direction");
+  check((p.states[g].velocity-expected).length()<1.0/65536,"Class9 pair applies the native scalar impulse without an extra upward/outward kick");
+  check(p.randomState==123&&c.pieces[a].group==g&&c.pieces[b].group==other&&c.stacks[g]==std::vector<int>{a}&&c.stacks[other]==std::vector<int>{b},"Resource pair contact consumes no repulsion RNG and cannot assemble the two boulders");
+  check(c.pieces[a].active&&c.pieces[b].active&&c.pieces[a].health.value==healthA&&c.pieces[b].health.value==healthB&&p.world.parts[a].bounds==boundsA&&p.world.parts[b].bounds==boundsB&&sim.actors.count==actors,"Low-speed resource response preserves original health, bounds and actor ownership");
+ }
+ std::cout<<checks<<" original resource-pair generic impulse checks passed\n";
+}
 void sourceProtectionResourceResponseTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(bool penetrating:{false,true})for(double offset:{0.0,.35,-.35}){LoadedLevel level("L:0");LevelSimulation sim(level);SourceMissionSystems systems(sim);auto& p=sim.physics;auto& c=level.components;const int ref=14;check(systems.fields.fields[ref].active,"Boulder response uses the actual original protected powerup");const auto field=systems.fields.fields[ref];const auto found=std::find_if(p.protectionShells.begin(),p.protectionShells.end(),[&](const auto& o){return o.gate==ref;});check(found!=p.protectionShells.end()&&found->nativeClass==26,"Original protection collision resolves native wrapper class26");const auto shell=*found;int rock=-1;for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))){const auto& e=level.data.entities[p.world.sourceObstacles[i][1]];if(e.subtype==0){rock=sim.registerResource(int(i));break;}}check(rock>=0,"Response fixture promotes an actual original boulder");const int group=c.pieces[rock].group;const auto bounds=p.world.parts[rock].bounds;const int health=c.pieces[rock].health.value,actors=sim.actors.count;
@@ -357,7 +380,7 @@ void sourceProtectionCollisionOwnerTests(){
  }
  check(shellIndex==p.protectionShells.size()&&dynamic==2&&stationary==3,"Actual StoneAge1 ownership fixture covers two protected treads and three static powerups");check(p.randomState==seed&&sim.actors.count==actors,"Protection collision queries do not mutate RNG or actor ownership");std::cout<<checks<<" original protection collision child identity checks passed\n";
 }
-void sourceItemProtectionTests(){sourceProtectionResourceResponseTests();sourceProtectionCollisionOwnerTests();
+void sourceItemProtectionTests(){sourceResourcePairResponseTests();sourceProtectionResourceResponseTests();sourceProtectionCollisionOwnerTests();
  sourceMissionDeploymentTests();
  sourceMissionCleanupTests();
  sourceSingleTankCompletionTests();
