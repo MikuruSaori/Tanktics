@@ -37,7 +37,7 @@ struct SourceNativeCombat {
     NativeNavigationActor native;native.nativeClass=sim.actors.slots[actor.slot].nativeClass;native.flags=obstacle.flags;if(native.nativeClass!=(subobject==1?13:16))return true;
     return native.blocksD(0); //Classes13/16 are false independently of owner.
 
-   }for(size_t id=0;id<sim.physics.world.obstacles.size();id++)if(&obstacle==&sim.physics.world.obstacles[id]){const auto& binding=sim.physics.world.sourceObstacles[id];if(binding[0]==1&&binding[1]>=0&&binding[1]<int(sim.level.data.entities.size())&&sim.level.data.entities[binding[1]].role==9)return actorBlocksPlanner(sim.actorOwners.resourceActor(binding[1]));break;}return true;
+   }for(size_t id=0;id<sim.physics.world.obstacles.size();id++)if(&obstacle==&sim.physics.world.obstacles[id]){const auto& binding=sim.physics.world.sourceObstacles[id];if(binding[0]==1&&binding[1]>=0&&binding[1]<int(sim.level.data.entities.size())&&sim.level.data.entities[binding[1]].role==9)return actorBlocksPlanner(sim.actorOwners.resourceActor(binding[1]));if(binding[0]==2&&binding[2]==0x436f60)return actorBlocksPlanner(sim.actorOwners.originalPowerupActor(binding[1]));break;}return true;
   };
   sim.drive.plannerBlocksBody=[this](int group,int body){if(previousBodyPlanner&&!previousBodyPlanner(group,body))return false;return actorBlocksPlanner(sim.actorOwners.body(body));};
   sim.tankControllerStep=[this](int group){step(group);};
