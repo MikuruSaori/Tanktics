@@ -316,6 +316,10 @@ try {
   node .\prepare-source-combat.cjs --weapon64
   if($LASTEXITCODE -ne 0){throw 'Original weapon64 preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon7.bin')){
+  node .\prepare-source-combat.cjs --weapon7
+  if($LASTEXITCODE -ne 0){throw 'Original weapon7 preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon21.bin')){
   node .\prepare-source-combat.cjs --weapon21
   if($LASTEXITCODE -ne 0){throw 'Original weapon21 preparation failed'}
