@@ -105,7 +105,7 @@ struct ContactMotionMode {
 };
 // Continuous translational SAT against the portable oriented boxes. Open
 // intervals preserve existing non-penetrating edge contact and tangential travel.
-struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;};
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;bool mapBoundary=false;};
 struct ContactSweepWindow {
  double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
  bool slab(double distance,double speed,double extent,ContactVector axis){
@@ -297,7 +297,7 @@ struct ContactPhysics {
   // Existing boundary overlap permits tangent/falling motion during recovery.
   // Blocking zero normal speed traps a rotated load outside a corner forever.
   // Movement that worsens any boundary penetration still refuses at fraction0.
-  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0)consider({true,true,0,{boundary[2],0,boundary[3]}});}else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
+  for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0){ContactSweep hit{true,true,0,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}else if(speed<0&&distance+speed<0){ContactSweep hit{true,false,distance/-speed,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}
   if(groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
   //49dad0 observes sheep terrain at actor X/Z plus nominal lower Y.
   //The portable footprint sweep could perch a tumbling sheep above this

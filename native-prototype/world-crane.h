@@ -147,25 +147,33 @@ struct Crane {
  bool stepPhysical(int birdYaw,bool disabled=false,bool controlPrepared=false){
   if(!controlPrepared){if(!preparePhysicalTick(disabled))return false;}else{sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;}
   motion.velocity.y=0;
-  const ContactVector origin{x,y,z};const ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
-  int heading=(birdYaw+1024)&4095;auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
-  for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
-  if(!hit.hit)return tryPhysicalPose(destination,heading);
-  motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
-  if(recovering){
-   // Do not rotate an already intersecting assembly. Permit only swept,
-   // strictly separating travel for every existing overlap; new contacts
-   // still stop the complete rig/load. This is not an unchecked depenetration.
-   heading=yaw;hit=physicalSweep(destination,heading,true);
-   if(!hit.hit)return tryPhysicalPose(destination,heading,true);
-  }
-  const auto delta=destination-origin;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
-  if(fraction>0&&!tryPhysicalPose(origin+delta*fraction,heading,recovering))return false;
-  if(hit.group>=0&&c.stacks[hit.group].size()>1){physics->carrierTankImpulse(hit.group,rigMass,motion.velocity,{x,y,z});return (ContactVector{x,y,z}-origin).length()>0;}
-  const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
-  if((motion.velocity-other).dot(hit.normal)<0){
-   if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
-   else motion.velocity=motion.velocity-hit.normal*motion.velocity.dot(hit.normal);
+  const ContactVector origin{x,y,z};ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
+  int heading=(birdYaw+1024)&4095;
+  //Requested control modernization: consume the remaining step along map edges.
+  //Each leg still sweeps the complete rig/load; object contacts retain their
+  //existing response. At most two boundary planes can constrain X/Z movement.
+  for(int leg=0;leg<3;leg++){
+   const ContactVector start{x,y,z};auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
+   for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
+   if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading);return moved||(ContactVector{x,y,z}-origin).length()>0;}
+   motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
+   if(recovering){
+    //Never rotate an existing overlap; admit only checked separating travel.
+    heading=yaw;hit=physicalSweep(destination,heading,true);
+    if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading,true);return moved||(ContactVector{x,y,z}-origin).length()>0;}
+   }
+   const auto delta=destination-start;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
+   if(fraction>0&&!tryPhysicalPose(start+delta*fraction,heading,recovering))return (ContactVector{x,y,z}-origin).length()>0;
+   if(hit.group>=0&&c.stacks[hit.group].size()>1){physics->carrierTankImpulse(hit.group,rigMass,motion.velocity,{x,y,z});return (ContactVector{x,y,z}-origin).length()>0;}
+   const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
+   if((motion.velocity-other).dot(hit.normal)<0){
+    if(hit.targetMass>0){const int targetMass=hit.group>=0?hit.targetMass:int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-rigMass));physics->impulseBody(rigMass,motion.velocity,hit.group,hit.normal,targetMass);}
+    else motion.velocity=motion.velocity-hit.normal*motion.velocity.dot(hit.normal);
+   }
+   if(!hit.mapBoundary)return (ContactVector{x,y,z}-origin).length()>0;
+   auto remaining=delta*(1-fraction);const double inward=remaining.dot(hit.normal);if(inward<0)remaining=remaining-hit.normal*inward;
+   if(remaining.length()<1.0/65536)return (ContactVector{x,y,z}-origin).length()>0;
+   destination=ContactVector{x,y,z}+remaining;
   }
   return (ContactVector{x,y,z}-origin).length()>0;
  }
