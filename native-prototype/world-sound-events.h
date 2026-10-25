@@ -9,7 +9,6 @@ struct WorldSoundEvent {
  //408900/408980 use62b92c;408a30 uses62b990. These select
  //strength-dependent volume/pitch, not a different playback channel.
  uint8_t sheepMix=0;
- bool listenerCentered=false;
 };
 using WorldSoundSink=std::function<void(const WorldSoundEvent&)>;
 inline void worldSound(const WorldSoundSink& sink,int bank,int sample,double x,double y,double z,int level=127){
@@ -43,14 +42,14 @@ struct WorldSoundPitch {
  }
 };
 //406320 advances once per simulation update, before actor audio requests.
-//406ca2 shares one4:46 throttle across all sheep.4243b0 requests this at
-//the saved listener, whereas408900/408a30 quarter-volume contacts bypass it.
+//406ca2 shares one4:46 throttle across all sheep.4243b0/408ab0 use
+//the factory position cached by407070, not the saved listener.
+//408900/408a30 quarter-volume contacts bypass this throttle.
 struct WorldSoundPolicy {
  struct Voice {WorldSoundSpatial mix;int rate=0;};
  WorldSoundPitch pitch;int footfallAge=0;int16_t footfallDelay=0;uint8_t breathCount=0;
  void step(){footfallAge=std::min(110,footfallAge+1);footfallDelay=int16_t(uint16_t(uint16_t(footfallDelay)-1));breathCount=0;}
  Voice request(WorldSoundEvent event,double x,double z,int base){
-  if(event.listenerCentered){event.x=x;event.z=z;}
   auto mix=worldSoundSpatial(event,x,z);if(mix.distance>=0x1fffff||!std::isfinite(event.x)||!std::isfinite(event.z)||!std::isfinite(x)||!std::isfinite(z)||std::abs(event.x)>1024||std::abs(event.z)>1024||std::abs(x)>1024||std::abs(z)>1024||event.sample==100)return {};
   int rate=pitch.rate(event,base);
   if(event.bank==4){if(event.sample==46&&event.sheepMix!=3){const int age=footfallAge;footfallAge=0;if(age<mix.volume)mix.volume-=age;mix.volume>>=3;rate-=age*8;if(footfallDelay>0)return {};footfallDelay=4;}
