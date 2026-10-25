@@ -19,7 +19,7 @@ struct MenuSoundPolicy {
 };
 class MenuAudio {
  struct Clip { SDL_AudioSpec spec{};std::vector<Uint8> bytes; };
- std::array<Clip,7> clips;SDL_AudioStream*stream=nullptr;Uint64 ends=0;MenuSoundPolicy policy;uint32_t seed=1;int fxVolume=75;bool audioInitialized=false;
+ std::array<Clip,7> clips;SDL_AudioStream*stream=nullptr;Uint64 ends=0;MenuSoundPolicy policy;uint32_t seed=1;int fxVolume=75;bool audioInitialized=false,pendingClickUp=false;int lastClip=-1;
  unsigned random(){seed=seed*0x343fdu+0x269ec3u;return (seed>>16)&0x7fff;}
 public:
  MenuAudio()=default;MenuAudio(const MenuAudio&)=delete;MenuAudio&operator=(const MenuAudio&)=delete;
@@ -34,8 +34,8 @@ public:
  bool setVolume(int percent){fxVolume=std::clamp(percent,0,100);return !stream||SDL_SetAudioStreamGain(stream,gainFor(fxVolume));}
  static float gainFor(int percent){return (100.0f/127.0f)*(float(std::clamp(percent,0,100)*127/100)/127.0f);}
  float gain()const{return stream?SDL_GetAudioStreamGain(stream):gainFor(fxVolume);}
- void stop(){if(stream)SDL_ClearAudioStream(stream);ends=0;policy={};}
- void close(){if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;ends=0;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
+ void stop(){if(stream)SDL_ClearAudioStream(stream);ends=0;policy={};pendingClickUp=false;lastClip=-1;}
+ void close(){if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;ends=0;pendingClickUp=false;lastClip=-1;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
  bool ready()const{return stream!=nullptr;}
  bool loaded(int id)const{return id>=0&&id<7&&!clips[id].bytes.empty();}
  bool busy()const{return stream&&SDL_GetTicks()<ends;}
@@ -43,8 +43,9 @@ public:
  int available()const{return stream?SDL_GetAudioStreamAvailable(stream):0;}
  bool playClip(int id){if(!stream||!loaded(id))return false;auto&c=clips[id];
   if(!SDL_ClearAudioStream(stream)||!SDL_SetAudioStreamFormat(stream,&c.spec,nullptr)||!SDL_PutAudioStreamData(stream,c.bytes.data(),int(c.bytes.size()))||!SDL_FlushAudioStream(stream)){std::cerr<<"Audio playback failed: "<<SDL_GetError()<<'\n';return false;}
-  ends=SDL_GetTicks()+Uint64(c.bytes.size())*1000/(2*c.spec.freq);return true;
+  ends=SDL_GetTicks()+Uint64(c.bytes.size())*1000/(2*c.spec.freq);lastClip=id;return true;
  }
- void event(int id){int selected=policy.select(id,busy(),[this](){return random();});if(selected>=0)playClip(selected);}
+ void event(int id){int selected=policy.select(id,busy(),[this](){return random();});if(selected<0)return;if(selected==1&&lastClip==0&&busy()){pendingClickUp=true;return;}pendingClickUp=false;playClip(selected);}
+ void pump(){if(pendingClickUp&&!busy()){pendingClickUp=false;playClip(1);}}
  Uint64 duration(int id)const{return loaded(id)?Uint64(clips[id].bytes.size())*1000/(2*clips[id].spec.freq):0;}
 };
