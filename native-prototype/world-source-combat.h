@@ -85,7 +85,7 @@ struct SourceWeaponAim {
 };
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false;ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
@@ -143,10 +143,13 @@ struct SourceCombat {
  // Keep presentation effects in their separate912-entry pool.
  void collectShotOwners(){if(actors)for(auto& s:shots)if(!s.active&&actors->valid(s.actor))retireShot(s);}
  auto freeShot(){for(int n=0;n<256;n++){const int id=(shotCursor+n)%256;if(!shots[id].active)return shots.begin()+id;}return shots.end();}
- bool reserveShot(Shot& s){if(!actors){shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
+ bool reserveShot(Shot& s){s.health={0,0,0,0,0,true};s.healthDeathPending=false;if(!actors){shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
   s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
- void destroyShot(Shot& s){if(!s.active||s.destroying)return;s.destroying=true;if(shotDeath)shotDeath(s);retireShot(s);}
- void retireShot(Shot& s){s.active=false;s.destroying=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
+ void destroyShot(Shot& s,bool healthCleanup=false){if(!s.active||s.destroying||(s.healthDeathPending&&!healthCleanup))return;s.destroying=true;if(shotDeath)shotDeath(s);retireShot(s);}
+ //48c390 scans dead global UIDs after root integration;48bd50 runs48e000
+ //type-specific retirement effects before releasing the projectile pool slot.
+ void flushHealthDeaths(){if(actors){for(int slot=0;slot<512;++slot){const int id=shotForActor(actors->handle(slot));if(id>=0&&shots[id].healthDeathPending)destroyShot(shots[id],true);}}else for(auto& s:shots)if(s.active&&s.healthDeathPending)destroyShot(s,true);}
+ void retireShot(Shot& s){s.active=false;s.destroying=false;s.healthDeathPending=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
  int shotForActor(WorldActorLedger::Handle h)const{if(!actors||!actors->valid(h))return -1;const int id=shotSlots[h.slot];return id>=0&&shots[id].active&&shots[id].actor.generation==h.generation?id:-1;}
  bool fireFlame(int id,int target){if(id<0||id>=int(components.pieces.size())||!components.pieces[id].active||components.pieces[id].kind!=2||flameType(components.pieces[id].variant)<0||!hasTarget(target))return false;collectShotOwners();auto free=freeShot();const bool allocated=free!=shots.end()&&reserveShot(*free);if(allocated){auto prepared=flameShot(id,target);prepared.sprite=free->sprite;prepared.actor=free->actor;prepared.emitter=emitterIdentity?emitterIdentity(id):WorldActorLedger::Handle{};*free=prepared;++fired;}if(flameEffects)flameEffects(id);return allocated;}
  static int nativeProduct(int a,int b){return SourceWeaponAim::rounded(float(double(float(a))*double(float(b))/65536.0));}
@@ -206,6 +209,6 @@ struct SourceCombat {
    else{s.position=quant(s.position+s.velocity);if(s.payload.type==15||s.payload.type==53||s.payload.type==3||s.payload.type==22||s.payload.type==16||s.payload.type==13)return;const auto& t=data.types[s.payload.type];const int radius=std::max({std::abs(t.bounds[0]),std::abs(t.bounds[1]),std::abs(t.bounds[4]),std::abs(t.bounds[5])});const auto a=updatePartAngular(meshes,s.pitch,s.yaw,s.roll,int(s.velocity.x*65536),int(s.velocity.z*65536),radius);s.pitch=a.pitch;s.yaw=a.yaw;s.roll=a.roll;}
  }
  void finishStep(){physics.flushRemovals();}
- void step(){beginStep();for(int id=0;id<int(attacks.size());id++)stepWeapon(id);for(auto& shot:shots)stepShot(shot);finishStep();}
+ void step(){beginStep();for(int id=0;id<int(attacks.size());id++)stepWeapon(id);for(auto& shot:shots)stepShot(shot);finishStep();flushHealthDeaths();}
  std::vector<std::pair<double,SceneryInstance>> instances(Scenery& scene){std::vector<std::pair<double,SceneryInstance>> out;for(const auto& s:shots)if(s.active&&data.types[s.payload.type].mesh>=0){PartMeshImage im;if(s.payload.type==3){im.sprite=lavaFrames.at(std::clamp(s.animation.frame,0,4));im.x=-im.sprite.width/2;im.y=-im.sprite.height/2;}else if(s.payload.type==11||s.payload.type==13){im.sprite=s.payload.type==13?largeCannonProjectileSprite:cannonProjectileSprite;im.x=-im.sprite.width/2;im.y=-im.sprite.height/2;}else if(s.payload.type==15){const auto matrix=modelEffectRotation(s.pitch,s.yaw,0,sine,0);im=rasterPartMesh(meshes,data.types[s.payload.type].mesh,0,0,0,{1,1,1},false,512,&matrix);}else im=rasterPartMesh(meshes,data.types[s.payload.type].mesh,s.pitch,s.yaw,s.roll);scene.sprites[s.sprite]=im.sprite;components.artwork.sprites[s.sprite]=im.sprite;out.push_back({(s.position.x+s.position.z)*156+s.position.y*128,{im.x+int(std::floor((s.position.x-s.position.z)*24+(components.dimension-1)*24+48)),im.y+int(std::floor((s.position.x+s.position.z)*12+234-s.position.y*(6*7.9289566e-05*65536))),s.sprite}});}return out;}
 };
