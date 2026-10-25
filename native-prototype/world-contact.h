@@ -299,8 +299,14 @@ struct ContactPhysics {
   // Movement that worsens any boundary penetration still refuses at fraction0.
   for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0)consider({true,true,0,{boundary[2],0,boundary[3]}});}else if(speed<0&&distance+speed<0)consider({true,false,distance/-speed,{boundary[2],0,boundary[3]}});}
   if(groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
-  const double minX=std::min(body.center.x,body.center.x+delta.x)-ex,maxX=std::max(body.center.x,body.center.x+delta.x)+ex,minZ=std::min(body.center.z,body.center.z+delta.z)-ez,maxZ=std::max(body.center.z,body.center.z+delta.z)+ez;
-  const double bottom=std::min(body.center.y,body.center.y+delta.y)-body.half.y;
+  //49dad0 observes sheep terrain at actor X/Z plus nominal lower Y.
+  //The portable footprint sweep could perch a tumbling sheep above this
+  //point forever. Keep full scene/boundary geometry; sweep only this native
+  //terrain sample for an independent sheep, including prospective query poses.
+  ContactBox terrainBody=body;if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1){const int id=c.stacks[excludedGroup].front();if(c.pieces[id].entityType==9&&c.pieces[id].variant==4){const auto offset=body.center-box(id).center;const auto point=position(id)+offset;terrainBody={{point.x,point.y+world.parts[id].bounds[2]/65536.0,point.z},{0,0,0},{1,0,0},{0,0,1}};}}
+  const double terrainX=std::abs(terrainBody.axisX.x)*terrainBody.half.x+std::abs(terrainBody.axisZ.x)*terrainBody.half.z,terrainZ=std::abs(terrainBody.axisX.z)*terrainBody.half.x+std::abs(terrainBody.axisZ.z)*terrainBody.half.z;
+  const double minX=std::min(terrainBody.center.x,terrainBody.center.x+delta.x)-terrainX,maxX=std::max(terrainBody.center.x,terrainBody.center.x+delta.x)+terrainX,minZ=std::min(terrainBody.center.z,terrainBody.center.z+delta.z)-terrainZ,maxZ=std::max(terrainBody.center.z,terrainBody.center.z+delta.z)+terrainZ;
+  const double bottom=std::min(terrainBody.center.y,terrainBody.center.y+delta.y)-terrainBody.half.y;
   std::array<int,47> maxima;maxima.fill(std::numeric_limits<int>::min());
   for(int x=std::max(0,int(std::floor(minX)));x<=std::min(world.dimension-2,int(std::floor(maxX)));x++)for(int z=std::max(0,int(std::floor(minZ)));z<=std::min(world.dimension-2,int(std::floor(maxZ)));z++){
    const auto& cell=world.cells.at(x*world.dimension+z);auto& maximum=maxima.at(cell.shape);if(maximum==std::numeric_limits<int>::min()){const auto first=world.samples.begin()+cell.shape*1024;maximum=*std::max_element(first,first+1024);}
@@ -312,8 +318,8 @@ struct ContactPhysics {
     // A sample column's narrow sides are not independent terrain walls.
     // Upward travel strictly reduces roof penetration in an existing column;
     // columns first entered later in the segment still perform the full sweep.
-    if(recoverInitial&&delta.y>1e-12&&contactOverlap(body,column))continue;
-    consider(contactSweep(body,delta,column,recoverInitial));
+    if(recoverInitial&&delta.y>1e-12&&contactOverlap(terrainBody,column))continue;
+    consider(contactSweep(terrainBody,delta,column,recoverInitial));
    }
   }
   return result;

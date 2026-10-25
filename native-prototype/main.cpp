@@ -158,7 +158,7 @@ int levelIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_W
   click(0);click(11);check(menu.screen==3&&menu.selectedCampaign==0,"Normal campaign navigation reaches Stone Age");
   click(42);check(menu.requestedLevel<0,"Locked Stone Age levels cannot enqueue a scene");
   click(41);check(menu.requestedLevel==0&&menu.selectedLevel==0&&menu.notice.empty(),"Normal Stone Age 1 release requests the source level");
-  check(enterScene(menu,audio,home,window,renderer,true),"Campaign-launched source simulation runs and exits");
+  const bool started=enterScene(menu,audio,home,window,renderer,true);if(!started)throw std::runtime_error("Campaign-launched source simulation: "+menu.notice);check(started,"Campaign-launched source simulation runs and exits");
   check(menu.screen==0&&menu.requestedLevel<0&&!menu.quit&&!menu.left&&menu.dragKnob==-1,"Source exit restores clean main menu input and consumes request");
   check(menu.progress==progress&&menu.fxVolume==37&&menu.musicVolume==43&&menu.tough,"Source visits preserve progression/settings without awarding completion");
   check(SDL_GetWindowID(window)==id&&audio.ready()&&!SDL_CursorVisible()&&!SDL_GetWindowRelativeMouseMode(window),"Source visits retain frontend window/audio/custom cursor and restore absolute menu input");
