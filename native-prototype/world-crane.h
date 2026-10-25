@@ -59,7 +59,7 @@ struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool vali
 // signed 16.16 vectors, not cursor destinations. The pointer adapter below
 // deliberately does not manufacture physical velocity from mouse displacement.
 struct CarrierMotion {
- ContactVector velocity;bool commanded=false,contacted=false;
+ ContactVector velocity;bool commanded=false,contacted=false,boundaryContact=false;
  bool pending=false;int16_t pendingX=0,pendingZ=0;
  // 492000 stores the most recent type1 packet;491680 consumes the batch
  // before entity updates. Disabled input retains the pending request.
@@ -142,7 +142,7 @@ struct Crane {
  // contact and the three-unit fixed-point skin are portable safeguards.
  bool preparePhysicalTick(bool disabled=false){
   sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;
-  motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=false;return true;
+  motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=motion.boundaryContact=false;return true;
  }
  bool stepPhysical(int birdYaw,bool disabled=false,bool controlPrepared=false){
   if(!controlPrepared){if(!preparePhysicalTick(disabled))return false;}else{sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;}
@@ -156,7 +156,11 @@ struct Crane {
    const ContactVector start{x,y,z};auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
    for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
    if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading);return moved||(ContactVector{x,y,z}-origin).length()>0;}
-   motion.contacted=true;physics->contacts++;bool recovering=hit.initial;
+   //Map sliding is a requested modernization: do not feed its projected
+   //velocity into next tick's original solid-impact acceleration/rebound.
+   //Steady tangent input must retain its commanded speed along the wall.
+   if(hit.mapBoundary)motion.boundaryContact=true;else motion.contacted=true;
+   physics->contacts++;bool recovering=hit.initial;
    if(recovering){
     //Never rotate an existing overlap; admit only checked separating travel.
     heading=yaw;hit=physicalSweep(destination,heading,true);
