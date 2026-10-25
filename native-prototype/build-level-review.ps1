@@ -19,10 +19,11 @@ try {
   node .\prepare-outcomes.cjs
   if($LASTEXITCODE -ne 0){throw 'Original mission outcome preparation failed'}
  }
- if(!(Test-Path -LiteralPath 'bin/world-assets/shared-tank-groups.bin')){
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-tank-groups.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/shared-range-indicator.bin')){
   node .\prepare-command-markers.cjs
   if($LASTEXITCODE -ne 0){throw 'Original tank group artwork preparation failed'}
   Copy-Item -LiteralPath 'world-assets/shared-tank-groups.bin' -Destination 'bin/world-assets/shared-tank-groups.bin' -Force
+  Copy-Item -LiteralPath 'world-assets/shared-range-indicator.bin' -Destination 'bin/world-assets/shared-range-indicator.bin' -Force
  }
  $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
  $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }

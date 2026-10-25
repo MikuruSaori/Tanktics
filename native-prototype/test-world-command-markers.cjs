@@ -4,6 +4,9 @@ const {prepareCommandMarkers,commandSequences,commandCursorColors,encodeCommandM
 const {offset}=require('./prepare-world.cjs'),archive=require('../extract_tankdata_fallback.cjs'),{inspect}=require('../scripts/inspect-scene-models.cjs');
 let checks=0;const check=f=>{f();checks++;},actual=prepareCommandMarkers({write:false,quiet:true}),data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entries=archive.parse(data).entries;
 const resource=selector=>{const e=entries.find(e=>e.selector===selector);assert(e);return data.subarray(e.offset,e.offset+e.size);},models=inspect(data).banks.find(b=>b.selector==='12:0').models;
+check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>actual.rangeLight.bytes.readUInt32LE(p)),[1,979,214,64,57,6,0x6009]));
+check(()=>{const {art,sprite}=actual.rangeLight,texture=resource('11:6');for(let y=0;y<57;y++)for(let x=0;x<64;x++)assert.equal(art.pixels[y*64+x],texture[(sprite.y+y)*256+sprite.x+x]);assert.equal([...art.pixels].filter(Boolean).length,669);});
+check(()=>assert(fs.readFileSync(path.join(__dirname,'world-assets/shared-range-indicator.bin')).equals(actual.rangeLight.bytes)));
 check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b457)),136));check(()=>assert.equal(exe.readUInt16LE(offset(exe,0x47b547)),113));check(()=>assert.equal(exe.readFloatLE(offset(exe,0x61f4cc)),22.5));check(()=>assert.equal(exe.readUInt32LE(offset(exe,0x47ae81)),0x47b250));
 check(()=>assert.equal(actual.bytes.toString('ascii',0,4),'TNCM'));check(()=>assert.deepEqual([4,8,12,16,20,24,28].map(p=>actual.bytes.readUInt32LE(p)),[1,actual.meshes.length,8,4096,8192,65536,14]));
 check(()=>assert.equal(actual.meshes.toString('ascii',0,4),'TNPM'));check(()=>assert.deepEqual([4,8,12,16].map(p=>actual.meshes.readUInt32LE(p)),[1,14,0,512]));
@@ -44,7 +47,7 @@ if(!process.argv.includes('--assets-only')){
   const pixel=(x,y)=>{const q=start+(h>0?479-y:y)*stride+x*(bpp/8);return [bmp[q+2],bmp[q+1],bmp[q]];},rgb=index=>Array.from(actual.palette.subarray(index*3,index*3+3)),selection=actual.selectionSprites[0],sx=metadata.selection[0]-metadata.camera[0],sy=metadata.selection[1]-metadata.camera[1];
   for(let y=0;y<32;y++)for(let x=0;x<32;x++){const value=selection.pixels[y*32+x],px=sx+x,py=sy+y;if(!value||px<0||px>=640||py<0||py>=480)continue;assert.deepEqual(pixel(px,py),rgb(value),`Selected marker ${mode}/${tick}: ${px},${py}`);selectedPixels++;}
   const im=flatMesh(models[metadata.model-559],metadata.color,tick),[x,y,z]=metadata.point,anchorX=Math.round((x-z)*24+62*24+48),anchorY=Math.round((x+z)*12+234-y*(6*7.9289566e-05*65536));
-  // Range triangles have their own terrain-dependent depth, verified by native
+  // Range lights have their own terrain-dependent depth, verified by native
   // policy checks; avoid treating their blended overlap as cursor corruption.
   if(mode!==3)for(let row=0;row<im.height;row++)for(let col=0;col<im.width;col++){const q=row*im.width+col,px=anchorX+im.left+col-metadata.camera[0],py=anchorY+im.top+row-metadata.camera[1];if(!im.coverage[q]||px<0||px>=640||py<0||py>=480)continue;const ox=px-sx,oy=py-sy;if(ox>=0&&ox<32&&oy>=0&&oy<32&&selection.pixels[oy*32+ox])continue;assert.deepEqual(pixel(px,py),rgb(im.pixels[q]),`3D cursor ${mode}/${tick}: ${px},${py}`);cursorPixels++;}
  }

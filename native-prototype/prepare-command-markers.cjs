@@ -4,6 +4,7 @@ const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_g
 const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs');
 const {ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs'),{offset}=require('./prepare-world.cjs');
 const {encodeScenery}=require('./world-scenery.cjs');
+const {parseSpriteTable,spriteAliases,spriteTexture,extractSprite}=require('../scripts/scene-sprites.cjs');
 const MODEL_IDS=[...Array.from({length:13},(_,i)=>663+i),979];
 function commandSequences(exe){
  const expected=[[[663,1]],[[663,1]],[[664,1]],[[664,1]],[[670,4],[671,1],[672,1],[673,1],[674,1],[675,6],[674,1],[673,1],[672,1],[671,1]],[[673,250]],[[669,1],[668,1],[667,1],[666,1],[665,1],[666,1],[667,1],[668,1]],[[669,1],[668,1],[667,1],[666,1],[665,1],[666,1],[667,1],[668,1]]];
@@ -29,6 +30,14 @@ function encodeCommandMeshes(models,angles){
  const integers=values=>{const b=Buffer.alloc(values.length*4);values.forEach((n,i)=>b.writeInt32LE(n,i*4));return b;},head=Buffer.alloc(20);head.write('TNPM');[1,models.length,0,512].forEach((v,i)=>head.writeUInt32LE(v,4+i*4));const chunks=[head,angles];
  models.forEach((m,index)=>{chunks.push(integers([MODEL_IDS[index],m.vertices.length,m.faces.length,0]));m.vertices.forEach(v=>chunks.push(integers(v)));for(const face of m.faces){assert.equal(face.flags,0,'Unexpected textured command marker');chunks.push(integers([face.flags,face.color,-1,face.indices.length]));for(let i=0;i<4;i++)chunks.push(integers(i<face.indices.length?[face.indices[i],...face.uv[i]]:[0,0,0]));}});
  return Buffer.concat(chunks);
+}
+//43f020 creates model979, whose467040 alias is sprite214, not its fallback triangle.
+function rangeIndicatorArtwork(data,exe,resource){
+ const alias=spriteAliases(exe)[979],sprite=parseSpriteTable(resource('21:0'))[alias];
+ assert.equal(alias,214);assert.deepEqual(sprite,{index:214,name:'SPRITE_TYPE_GENERIC_TANK_RANGE_INDICATOR',page:6,x:139,y:157,width:64,height:57});
+ const art=extractSprite(resource('11:'+spriteTexture(sprite)),sprite),header=Buffer.alloc(32);header.write('TNRL');
+ [1,979,214,64,57,6,0x6009].forEach((value,i)=>header.writeUInt32LE(value,4+i*4));
+ return {bytes:Buffer.concat([header,encodeScenery([art],[])]),art,sprite};
 }
 //48c900 initializes local group palette indices;4a03b0 resolves player RGBs.
 function prepareTankGroups({write=true,quiet=false,data,exe,inventory}={}){
@@ -57,7 +66,7 @@ function prepareCommandMarkers({write=true,quiet=false}={}){
  const selectionSprites=selectionRows.map((line,i)=>{assert.deepEqual(line.split(',').map(s=>s.trim()),[`SELECT_G6_R${i}`,'O','192',String(42+i*32),'32','32']);const pixels=Buffer.alloc(1024);for(let y=0;y<32;y++)atlas.copy(pixels,y*32,(42+i*32+y)*256+192,(42+i*32+y)*256+224);return {width:32,height:32,pixels};});assert.equal(selectionSprites.length,6);
  const selection=encodeScenery(selectionSprites,[]),bytes=Buffer.concat([head,meshes,sequencesBytes,colors,sine,shade,blend,weapons,integers([selection.length]),selection]),report={models:MODEL_IDS,meshBytes:meshes.length,bytes:bytes.length,sequences:sequences.map(s=>({selector:s.selector,frames:s.frames.length})),colors:[...colors],selectionStyles:6,resources:['12:0','1:0','16:0','17:2','7:0','19:0','11:16'],sha256:g.sha(bytes)};
  if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-command-markers.bin'),bytes);}
- const groups=prepareTankGroups({write,quiet:true,data,exe,inventory});if(!quiet)console.log(JSON.stringify(report));return {bytes,meshes,models,sequences,colors,sine,shade,blend,weapons,palette,selection,selectionSprites,report,groups};
+ const groups=prepareTankGroups({write,quiet:true,data,exe,inventory}),rangeLight=rangeIndicatorArtwork(data,exe,resource);if(write)fs.writeFileSync(path.join(__dirname,'world-assets/shared-range-indicator.bin'),rangeLight.bytes);if(!quiet)console.log(JSON.stringify({...report,rangeLightBytes:rangeLight.bytes.length}));return {bytes,meshes,models,sequences,colors,sine,shade,blend,weapons,palette,selection,selectionSprites,report,groups,rangeLight};
 }
 if(require.main===module)prepareCommandMarkers();
 module.exports={MODEL_IDS,commandSequences,commandCursorColors,commandPaletteColor,encodeCommandMeshes,prepareCommandMarkers,prepareTankGroups};
