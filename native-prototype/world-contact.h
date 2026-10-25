@@ -334,7 +334,9 @@ struct ContactPhysics {
  // immersed polygon models at the unanimated world surface. Sprites have
  // their separate native path and are deliberately excluded here.
  double modelClipPlane(int id)const{const double none=-std::numeric_limits<double>::infinity();if(id<0||id>=int(c.pieces.size())||id>=int(world.parts.size()))return none;const auto& body=c.pieces[id];if(!body.active||body.entityType==20||body.group<0||body.group>=int(states.size())||!states[body.group].submerged)return none;const auto p=position(id);const auto& cell=world.cells.at(world.cell(p.x,p.z));if(cell.type<0||cell.type>6||cell.type==3||!cell.water)return none;return cell.water/65536.0-p.y;}
- void water(int group){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;if(sub&&liquidLift(group)>0){state.moving=true;state.grounded=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}}
+ //49a3c0 wakes buoyancy during forces;49dad0 resolves free/ground state before
+ //49dcf0 refreshes immersion. Post-contact immersion must not undo that landing.
+ void water(int group,bool wakeBuoyancy=true){if(c.stacks[group].empty())return;int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];const auto& cell=world.cells.at(world.cell(p.x,p.z));bool sub=cell.water!=0&&cell.type!=7&&p.y+world.parts[id].bounds[2]/65536.0<cell.water/65536.0;if(sub&&!state.submerged){worldSound(sound,4,cell.type==1?21:cell.type==0||cell.type==3?20:19,p.x,p.y,p.z);entries++;status="Entered water - loose parts remain recoverable";}if(!sub&&state.submerged){exits++;status="Left water";}state.submerged=sub;if(wakeBuoyancy&&sub&&liquidLift(group)>0){state.moving=true;state.grounded=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}}
  void impactSound(int group,double speed,double threshold,int target=-1){if(c.stacks[group].size()!=1||speed<=threshold||speed<7500/65536.0)return;const int root=c.stacks[group].front(),leaf=target>=0?target:root;const auto& part=c.pieces.at(leaf);const auto p=position(root);if(part.entityType<2)worldSound(sound,4,26,p.x,p.y,p.z,80);else if(part.entityType==9){if(part.variant==4)sheepContactSound(sound,38,p.x,p.y,p.z,80);else worldSound(sound,4,25,p.x,p.y,p.z,80);}}
  //49ee20: seven liquid resistances, independent from ground materials.
  static int liquidResistance(int type){return type==0||type==2||type==5?0x3333:0x1999;}
@@ -527,7 +529,7 @@ struct ContactPhysics {
       const auto slideVelocity=state.velocity-hit.normal*std::min(0.0,state.velocity.dot(hit.normal));const auto slide=slideVelocity*((steps-substep-hit.fraction)/steps);
       const auto next=worldSweep(box(id),slide,int(group),true);const double f=next.hit?std::max(0.0,next.fraction-3.0/65536/std::max(slide.length(),1.0/65536)):1;translate(int(group),slide*f);
      }
-     ground(int(group),!terrainLanding);water(int(group));status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
+     ground(int(group),!terrainLanding);water(int(group),false);status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
@@ -572,7 +574,7 @@ struct ContactPhysics {
    }else state.treeSliding=false;
    auto now=position(id);const auto b=box(id);double minX=b.center.x-b.half.x,maxX=b.center.x+b.half.x,minZ=b.center.z-b.half.z,maxZ=b.center.z+b.half.z;double dx=minX<0?-minX:maxX>=world.dimension-1?world.dimension-1-maxX:0,dz=minZ<0?-minZ:maxZ>=world.dimension-1?world.dimension-1-maxZ:0;if(dx||dz){if(isSeeking)collided=true;translate(int(group),{dx,0,dz});if(dx)state.velocity.x=0;if(dz)state.velocity.z=0;}(void)now;
    if(isSeeking){const auto pos=position(id);const double bottom=pos.y+world.parts[id].bounds[2]/65536.0;const double oldDepth=world.height(old.x,old.z)/65536.0-(old.y+world.parts[id].bounds[2]/65536.0);if(world.height(pos.x,pos.z)/65536.0-bottom>std::max(0.0,oldDepth)+1.0/65536){translate(int(group),old-pos);contacts++;collided=true;status="Seeking terrain contact";}}
-   else{if(following&&!collided)finishPointGround(int(group));else ground(int(group));if(state.grounded)align(int(group));}water(int(group));
+   else{if(following&&!collided)finishPointGround(int(group));else ground(int(group));if(state.grounded)align(int(group));}water(int(group),false);
    // Contact response may separate a part across a neighboring thin collider.
    // Keep the last swept pose for seeking instead of accepting that jump.
    if(isSeeking&&collided){if(!seekEscape)translate(int(group),old-position(id));break;}
