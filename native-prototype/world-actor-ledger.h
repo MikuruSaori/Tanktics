@@ -68,6 +68,17 @@ struct NativeLiquidDripRegistry {
  NativeLiquidDripRegistry(const NativeLiquidDripRegistry&)=delete;
  NativeLiquidDripRegistry& operator=(const NativeLiquidDripRegistry&)=delete;
  static constexpr uint32_t constructorFlags=(0x40069c0fu&0xffffdd7fu)|0xc000eu;
+ //499a70, restricted to a subtype7 class19 participant. Parent IDs are
+ //physical actor IDs (ffff means none), not semantic ownership/team IDs.
+ //The original min-class19 return reads the first argument's address byte;
+ //retain that artifact-specific result rather than inventing a class rule.
+ static bool pairAdmitted(int querySlot,int otherClass,int dropletParent,int otherParent){
+  if(querySlot<0||querySlot>=WorldActorLedger::Capacity||otherClass<0||otherClass>255)return false;
+  if(otherClass==10)return false;
+  if(otherClass==1)return true;
+  if(otherClass<19)return uint16_t(dropletParent)!=uint16_t(otherParent);
+  return ((0x55d328u+uint32_t(querySlot)*0x1edu)&255u)!=0;
+ }
  int find(WorldActorLedger::Handle actor)const{if(!ledger.valid(actor)||ledger.slots[actor.slot].nativeClass!=19)return -1;for(size_t i=0;i<entries.size();i++)if(entries[i].actor.slot==actor.slot&&entries[i].actor.generation==actor.generation)return int(i);return -1;}
  WorldActorLedger::Handle allocate(int material){
   if(material<0||material>=7)throw std::runtime_error("Invalid original liquid drip material");
@@ -82,6 +93,15 @@ struct NativeLiquidDripRegistry {
 void nativeLiquidDripRegistryTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;NativeLiquidDripRegistry drips(ledger);std::vector<WorldActorLedger::Handle> batch;
  check(NativeLiquidDripRegistry::constructorFlags==0x400e9c0fu,"Physical drip constructor retains common actor drag/stop/protection flags");
+ for(int otherClass:{0,2,3,9,11,13,18}){
+  check(!NativeLiquidDripRegistry::pairAdmitted(0,otherClass,-1,-1),"Unparented residue ignores unparented lower-class objects");
+  check(!NativeLiquidDripRegistry::pairAdmitted(0,otherClass,31,31),"Residue ignores objects sharing its physical parent");
+  check(NativeLiquidDripRegistry::pairAdmitted(0,otherClass,31,-1)&&NativeLiquidDripRegistry::pairAdmitted(0,otherClass,-1,31),"Different physical parents admit residue contact independently of team");
+ }
+ check(NativeLiquidDripRegistry::pairAdmitted(0,1,-1,-1)&&!NativeLiquidDripRegistry::pairAdmitted(0,10,31,-1),"Projectile exception and main-bird exclusion precede parent filtering");
+ for(int slot=0;slot<512;slot++)check(NativeLiquidDripRegistry::pairAdmitted(slot,19,-1,-1)==(slot!=56&&slot!=312),"Class19 minimum retains original query-address low-byte behavior");
+ for(int otherClass:{20,22,24,25,26,30})check(NativeLiquidDripRegistry::pairAdmitted(0,otherClass,7,7)&&!NativeLiquidDripRegistry::pairAdmitted(56,otherClass,7,8),"Higher classes use original query-order result rather than lower-class parent filtering");
+ check(!NativeLiquidDripRegistry::pairAdmitted(-1,9,1,2)&&!NativeLiquidDripRegistry::pairAdmitted(512,9,1,2)&&!NativeLiquidDripRegistry::pairAdmitted(0,-1,1,2),"Invalid portable identities do not enter native contact policy");
  for(int i=0;i<64;i++){const auto actor=drips.allocate(i%7);batch.push_back(actor);check(ledger.valid(actor)&&ledger.slots[actor.slot].nativeClass==19&&drips.find(actor)==i,"Original private cursor admits exactly64 independent global class19 actors");const auto& data=drips.entries[i].data;check(data==std::array<uint8_t,8>{255,255,uint8_t(i%7),0,7,0,0,0},"Droplet private data keeps missing parent, liquid material, subtype7 and zero constructor bytes");}
  const int head=ledger.freeHead;check(drips.allocate(1).slot<0&&drips.count==64&&ledger.count==64&&ledger.freeHead==head,"Exhausted drip-private registry cannot consume a global actor");
  check(drips.release(batch[3])&&drips.release(batch[60])&&drips.cursor==63,"Retirement scans identity without rewinding the original private allocation cursor");
