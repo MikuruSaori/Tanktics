@@ -58,6 +58,40 @@ struct WorldActorLedger {
  // higher slots update this pass; reused lower slots wait for the next pass.
  template<class Callback> void visit(Callback callback){for(int i=0;i<Capacity;i++)if(slots[i].live)callback(handle(i),slots[i].provenance);}
 };
+//488fb0/485730/48bfc0: class19 has a separate64-entry, eight-byte
+//private registry in addition to its ordinary512-entry global actor identity.
+//Graphic acquisition precedes this allocation in the eventual live constructor.
+struct NativeLiquidDripRegistry {
+ struct Entry {WorldActorLedger::Handle actor;std::array<uint8_t,8> data{};};
+ WorldActorLedger& ledger;std::array<Entry,64> entries{};int cursor=0,count=0;
+ explicit NativeLiquidDripRegistry(WorldActorLedger& actors):ledger(actors){}
+ NativeLiquidDripRegistry(const NativeLiquidDripRegistry&)=delete;
+ NativeLiquidDripRegistry& operator=(const NativeLiquidDripRegistry&)=delete;
+ static constexpr uint32_t constructorFlags=(0x40069c0fu&0xffffdd7fu)|0xc000eu;
+ int find(WorldActorLedger::Handle actor)const{if(!ledger.valid(actor)||ledger.slots[actor.slot].nativeClass!=19)return -1;for(size_t i=0;i<entries.size();i++)if(entries[i].actor.slot==actor.slot&&entries[i].actor.generation==actor.generation)return int(i);return -1;}
+ WorldActorLedger::Handle allocate(int material){
+  if(material<0||material>=7)throw std::runtime_error("Invalid original liquid drip material");
+  if(count==int(entries.size()))return {};
+  ActorProvenance provenance;provenance.kind=ActorProvenance::Object;provenance.reader=0x488fb0;
+  const auto actor=ledger.allocate(provenance,19,1);if(!ledger.valid(actor))return {};
+  while(entries[cursor].actor.slot>=0)cursor=(cursor+1)%int(entries.size());
+  auto& entry=entries[cursor];entry={};entry.actor=actor;entry.data[0]=entry.data[1]=255;entry.data[2]=uint8_t(material);entry.data[4]=7;++count;return actor;
+ }
+ bool release(WorldActorLedger::Handle actor){const int index=find(actor);if(index<0)return false;entries[index].actor={};--count;return ledger.release(actor);}
+};
+void nativeLiquidDripRegistryTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;NativeLiquidDripRegistry drips(ledger);std::vector<WorldActorLedger::Handle> batch;
+ check(NativeLiquidDripRegistry::constructorFlags==0x400e9c0fu,"Physical drip constructor retains common actor drag/stop/protection flags");
+ for(int i=0;i<64;i++){const auto actor=drips.allocate(i%7);batch.push_back(actor);check(ledger.valid(actor)&&ledger.slots[actor.slot].nativeClass==19&&drips.find(actor)==i,"Original private cursor admits exactly64 independent global class19 actors");const auto& data=drips.entries[i].data;check(data==std::array<uint8_t,8>{255,255,uint8_t(i%7),0,7,0,0,0},"Droplet private data keeps missing parent, liquid material, subtype7 and zero constructor bytes");}
+ const int head=ledger.freeHead;check(drips.allocate(1).slot<0&&drips.count==64&&ledger.count==64&&ledger.freeHead==head,"Exhausted drip-private registry cannot consume a global actor");
+ check(drips.release(batch[3])&&drips.release(batch[60])&&drips.cursor==63,"Retirement scans identity without rewinding the original private allocation cursor");
+ const auto reused=drips.allocate(6);check(reused.slot==batch[60].slot&&reused.generation!=batch[60].generation&&drips.find(reused)==3&&drips.cursor==3,"Global LIFO reuse and private circular cursor remain independent");
+ check(!drips.release(batch[60])&&ledger.valid(reused)&&drips.count==63,"Stale droplet generation cannot retire a replacement actor");
+ for(const auto actor:batch)drips.release(actor);check(drips.release(reused)&&!drips.count&&!ledger.count,"Private/global cleanup releases every retained droplet exactly once");
+ std::vector<WorldActorLedger::Handle> filler;while(ledger.available())filler.push_back(ledger.allocate());const int cursor=drips.cursor;check(drips.allocate(0).slot<0&&!drips.count&&drips.cursor==cursor,"Exhausted global registry leaves drip private storage and cursor untouched");for(const auto actor:filler)ledger.release(actor);
+ bool refused=false;try{drips.allocate(7);}catch(const std::exception&){refused=true;}check(refused&&!drips.count&&!ledger.count,"Unknown material cannot allocate a droplet");
+ std::cout<<checks<<" native liquid drip private/global registry checks passed\n";
+}
 //483430/4835a0/485110/485300: cached coarse root links, not a
 //current-position sort. Each actor owns at most four intrusive bucket nodes.
 struct NativeCoarseActorLinks {
@@ -84,7 +118,7 @@ std::vector<ActorStartupEvent> decodeActorStartup(const std::vector<uint8_t>& by
  for(size_t p=24;p<bytes.size();p+=24){ActorStartupEvent e;e.slot=int(le32(bytes.data()+p));auto& a=e.provenance;a.kind=int(le32(bytes.data()+p+4));a.source=int32_t(le32(bytes.data()+p+8));a.reader=le32(bytes.data()+p+12);a.offset=int32_t(le32(bytes.data()+p+16));a.subobject=int(le32(bytes.data()+p+20));if(e.slot<0||e.slot>=512||a.kind<0||a.kind>ActorProvenance::Object||a.source< -1||(a.source>=0&&size_t(a.source)>=sources)||a.reader<0x436000||a.reader>0x438000||a.offset<0||a.subobject<0||a.subobject>12)throw std::runtime_error("Invalid original actor provenance");live+=a.kind!=ActorProvenance::RotateFree;events.push_back(e);}
  if(uint32_t(live)!=occupied)throw std::runtime_error("Mixed actor startup occupancy");WorldActorLedger validation;validation.initialize(events);return events;
 }
-void nativeActorMetadataLifetimeTests(){nativeCoarseActorLinksTests();
+void nativeActorMetadataLifetimeTests(){nativeCoarseActorLinksTests();nativeLiquidDripRegistryTests();
  WorldActorLedger ledger;ActorProvenance provenance;provenance.kind=ActorProvenance::Tank;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto first=ledger.allocate(provenance);check(ledger.slots[first.slot].nativeClass==-1&&ledger.slots[first.slot].nativeSpatialFlags==0,"Portable provenance never invents a native actor class or spatial mode");check(ledger.bindNativeMetadata(first,9,1)&&ledger.slots[first.slot].provenance.kind==ActorProvenance::Tank,"Explicit original metadata stays independent of semantic actor provenance");check(ledger.release(first)&&ledger.slots[first.slot].nativeClass==-1&&!ledger.slots[first.slot].nativeSpatialFlags,"Retirement clears native metadata before LIFO reuse");const auto reused=ledger.allocate({},1,2);check(reused.slot==first.slot&&ledger.slots[reused.slot].nativeClass==1&&ledger.slots[reused.slot].nativeSpatialFlags==2,"Reused global slot receives the new constructor class and spatial mode");check(!ledger.bindNativeMetadata(first,26,2)&&ledger.slots[reused.slot].nativeClass==1,"Stale generation cannot overwrite a replacement actor's native class");check(!ledger.bindNativeMetadata(reused,-1)&&!ledger.bindNativeMetadata(reused,256)&&ledger.slots[reused.slot].nativeClass==1,"Out-of-byte native classes cannot replace valid metadata");ledger.reset();bool cleared=true;for(const auto& slot:ledger.slots)cleared&=slot.nativeClass==-1&&!slot.nativeSpatialFlags;check(cleared&&!ledger.valid(reused),"Scene reset clears metadata and invalidates all old handles");std::vector<WorldActorLedger::Handle> batch;check(ledger.reserveTankTemplate({10,11},9,batch)&&ledger.slots[batch[0].slot].nativeClass==2&&ledger.slots[batch[1].slot].nativeClass==0&&ledger.slots[batch[2].slot].nativeClass==0,"Actual template reservation registers native wrapper2 and component0 at their own allocations");std::cout<<checks<<" native actor metadata lifetime checks passed\n";
 }
 void nativeResourceCategoryLifetimeTests(){
