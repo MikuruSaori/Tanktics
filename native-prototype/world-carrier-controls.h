@@ -113,8 +113,8 @@ struct CarrierDeviceInput {
 // Optional controller input for the existing carrier and context cursor. The
 // left stick feeds the same physical view-vector command path as mouse flight.
 struct GamepadCarrierInput {
- SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,exponent=4.1,maxFlight=20;Uint64 tuningShownUntil=0;
- GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();tuningShownUntil=SDL_GetTicks()+12000;}
+ SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,exponent=4.1,maxFlight=20;
+ GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
  void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
  bool connected()const{return pad&&SDL_GamepadConnected(pad);}
@@ -139,7 +139,7 @@ struct GamepadCarrierInput {
   else if(button==SDL_GAMEPAD_BUTTON_START){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_P;}
   else if(paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_DPAD_UP?SDLK_UP:SDLK_DOWN;}else if(button==SDL_GAMEPAD_BUTTON_SOUTH){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_RETURN;}else return true;}
   else if(!controls)return true;
-  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){const double direction=button==SDL_GAMEPAD_BUTTON_DPAD_UP?1:-1;if(shift())exponent=std::clamp(std::round((exponent+direction*0.2)*10)/10,1.0,8.0);else if(fast())maxFlight=std::clamp(maxFlight+direction,4.0,40.0);else return true;tuningShownUntil=SDL_GetTicks()+8000;return true;}
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){const double direction=button==SDL_GAMEPAD_BUTTON_DPAD_UP?1:-1;if(shift())exponent=std::clamp(std::round((exponent+direction*0.2)*10)/10,1.0,8.0);else if(fast())maxFlight=std::clamp(maxFlight+direction,4.0,40.0);else return true;return true;}
   else if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT){highlighted=(highlighted+(button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT?1:5))%6;return true;}
   else if(button==SDL_GAMEPAD_BUTTON_SOUTH){drive.groupAction({shift()?TankGroupInput::Assign:TankGroupInput::Recall,highlighted});return true;}
   else if(button==SDL_GAMEPAD_BUTTON_WEST||button==SDL_GAMEPAD_BUTTON_NORTH||button==SDL_GAMEPAD_BUTTON_EAST){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_WEST?SDLK_T:button==SDL_GAMEPAD_BUTTON_NORTH?SDLK_Q:SDLK_BACKSPACE;}
@@ -148,7 +148,7 @@ struct GamepadCarrierInput {
   event=mapped;return false;
  }
  static void drawHighlight(SDL_Renderer* renderer,const GameplaySidebar& sidebar,int group){const auto& swatch=sidebar.image(group);Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,255,222,64,255);SDL_FRect border{float(swatch.x-2),float(swatch.y-2),float(swatch.width+4),float(swatch.height+4)};SDL_RenderRect(renderer,&border);SDL_SetRenderDrawColor(renderer,r,g,b,a);}
- void drawTuning(SDL_Renderer* renderer)const{if(!connected()||SDL_GetTicks()>=tuningShownUntil)return;Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,0,0,0,220);SDL_FRect background{4,4,318,32};SDL_RenderFillRect(renderer,&background);SDL_SetRenderDrawColor(renderer,255,235,80,255);const std::string values="Expo "+std::to_string(int(std::lround(exponent*10))/10)+"."+std::to_string(int(std::lround(exponent*10))%10)+"  Max "+std::to_string(int(maxFlight));SDL_RenderDebugText(renderer,8,7,values.c_str());SDL_RenderDebugText(renderer,8,21,"R2 + Dpad Up/Down: Expo   L2: Max");SDL_SetRenderDrawColor(renderer,r,g,b,a);}
+ void drawTuning(SDL_Renderer* renderer)const{if(!connected())return;Uint8 r=0,g=0,b=0,a=255;SDL_GetRenderDrawColor(renderer,&r,&g,&b,&a);SDL_SetRenderDrawColor(renderer,0,0,0,220);SDL_FRect background{4,4,318,32};SDL_RenderFillRect(renderer,&background);SDL_SetRenderDrawColor(renderer,255,235,80,255);const std::string values="Expo "+std::to_string(int(std::lround(exponent*10))/10)+"."+std::to_string(int(std::lround(exponent*10))%10)+"  Max "+std::to_string(int(maxFlight));SDL_RenderDebugText(renderer,8,7,values.c_str());SDL_RenderDebugText(renderer,8,21,"R2 + Dpad Up/Down: Expo   L2: Max");SDL_SetRenderDrawColor(renderer,r,g,b,a);}
 };
 struct CarrierRelativeMouse {
  SDL_Window* window;bool previous,visible;
