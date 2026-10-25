@@ -90,6 +90,7 @@
 !/native-prototype/prepare-level-contact.cjs
 !/native-prototype/prepare-level.cjs
 !/native-prototype/prepare-minimap.cjs
+!/native-prototype/prepare-native-shading.cjs
 !/native-prototype/prepare-outcomes.cjs
 !/native-prototype/prepare-part-meshes.cjs
 !/native-prototype/prepare-pause-menu.cjs
@@ -188,6 +189,7 @@
 !/native-prototype/world-native-navigation.h
 !/native-prototype/world-native-path.h
 !/native-prototype/world-native-reservations.h
+!/native-prototype/world-native-shading.h
 !/native-prototype/world-outcomes.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-pause-art.h

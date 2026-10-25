@@ -248,6 +248,8 @@
     "native-prototype/startup-movie.h",
     "native-prototype/startup-movie-tests.h",
     "native-prototype/test-campaign-foundations.cjs",
-    "native-prototype/world-weapon20.h"
+    "native-prototype/world-weapon20.h",
+    "native-prototype/prepare-native-shading.cjs",
+    "native-prototype/world-native-shading.h"
   ]
 }
