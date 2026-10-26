@@ -366,21 +366,29 @@ struct NativeBoundaryContactResponse {
  static int angle(const Vec& a,const Vec& b,const PartMeshes& meshes){const int first=length(a),second=length(b),denominator=NativeActorPoseConversion::product(first,second);if(!denominator)return 4096;const int dot=NativeContactVectorArithmetic::dot(a,b);const int ratio=nativeFloatCallInteger(static_cast<long double>(float(dot))/float(denominator)*65536.0L),cosine=std::clamp(ratio,-65536,65536),index=nativeFloatCallInteger(static_cast<long double>(float(cosine<0?-cosine:cosine))*127.0L)/65536,value=meshes.atan.at(128+size_t(index));return cosine<0?2048-value:value;}
  static bool velocity(uint8_t mask,const Vec& before,int32_t mass,const PartMeshes& meshes,const std::array<int,5120>& sine,Vec& out){const int sum=NativeActorCachedPose::add(mass,0x3e80000);if(mass<0||!sum)return false;const auto axis=normal(mask);Vec incoming{},tangent{};for(int i=0;i<3;i++)incoming[i]=neg(before[i]);NativeRadialContact::normalize(NativeRadialContact::cross(NativeRadialContact::cross(incoming,axis),axis),tangent);const int polar=angle(axis,incoming,meshes),speed=length(incoming),along=neg(NativeActorPoseConversion::product(sine[(polar+1024)&4095],speed)),across=NativeActorPoseConversion::product(sine[polar&4095],speed),momentum=NativeActorPoseConversion::product(along,mass);const int center=NativeActorPoseConversion::product(nativeFloatCallInteger(static_cast<long double>(float(momentum))/float(sum)*65536.0L),65536);Vec result{};for(int i=0;i<3;i++)result[i]=NativeActorCachedPose::add(ContactPhysics::forceProduct(axis[i],center),ContactPhysics::forceProduct(tangent[i],across));out=result;return true;}
 };
-//4990a0/499160/499380/4993d0: a class19 query tests an independent
-//leaf directly, but admits compound roots through their cached world AABB,
-//then tests each ordered child itself before descending after a miss.
-struct NativeLiquidContactSelection {
+//4990a0/499160/499380/4993d0: migrated independent class0/9/19 queries
+//test leaves directly and compound roots through their cached world AABB,
+//then test each ordered child before descending after a miss.
+struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1;uint16_t parent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
  using ParentReader=std::function<bool(Handle,uint16_t&)>;
  struct LookupResult {Status status=Unresolved;Handle root,leaf;};
+ static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==19;}
+ //499a70 subset for the migrated independent queries. Physical parent IDs
+ //are not team IDs. A subtype7 droplet has a separate saved emitter parent.
+ static Status admission(const Node& query,const Node& other){
+  if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(other.nativeClass==10)return Miss;
+  if(query.nativeClass==19){if(query.liquidSubtype<0||query.liquidSubtype>255)return Unresolved;if(other.nativeClass==1)return Hit;if(other.nativeClass<19)return query.liquidSubtype==7&&query.parent==other.parent?Miss:Hit;return NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,other.nativeClass,query.parent,other.parent)?Hit:Miss;}
+  if(other.nativeClass==19){if(other.liquidSubtype<0||other.liquidSubtype>255)return Unresolved;if(other.liquidSubtype==7&&other.emitterParent==query.parent)return Miss;}return Hit;
+ }
  //499d40/499e60 scan cached coarse cells X then Z, in intrusive next order.
  //Repeated roots in different cells are intentionally not deduplicated.
  static LookupResult lookup(const Node& query,uint16_t spatialFlags,const std::array<int16_t,4>& cachedRectangle,const NativeCoarseActorLinks& links,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!read||query.nativeClass!=19||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};if(!(query.flags&4)||!(spatialFlags&1))return {Miss,{},{}};
+  if(!read||!supportedQuery(query.nativeClass)||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};if(!(query.flags&4)||!(spatialFlags&1))return {Miss,{},{}};
   std::array<int,4> rectangle;for(int i=0;i<4;i++)rectangle[i]=std::clamp(int(cachedRectangle[i]),0,63);
   LookupResult result{Miss,{},{}};
   for(int x=rectangle[0];x<=rectangle[1];x++){for(int z=rectangle[2];z<=rectangle[3];z++){
@@ -393,7 +401,7 @@ struct NativeLiquidContactSelection {
  //49eac0 is a separate pass after coarse contact: any occupied fine tile
  //triggers a descending global-slot scan, not a per-tile ownership lookup.
  static LookupResult lookupFine(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!read||!cellFlags||query.nativeClass!=19||!query.geometryKnown||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
+  if(!read||!cellFlags||!supportedQuery(query.nativeClass)||!query.geometryKnown||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
   const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
   for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&0x80))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=0xffff)continue;
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
@@ -405,7 +413,7 @@ struct NativeLiquidContactSelection {
  //Candidate roots must still be physically unparented;4990a0 then selects
  //the actual contacted leaf from the actor pair.
  static LookupResult lookupSpecial(const Node& query,const WorldActorLedger& ledger,const ParentReader& parentOf,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!parentOf||!read||query.nativeClass!=19||!query.geometryKnown||!query.children.empty()||!ledger.valid(query.actor))return {};
+  if(!parentOf||!read||!supportedQuery(query.nativeClass)||!query.geometryKnown||!query.children.empty()||!ledger.valid(query.actor))return {};
   std::vector<Handle> order;if(!ledger.activeOrder(order))return {};
   for(const auto actor:order){if(same(actor,query.actor))continue;uint16_t parent=0xffff;if(!parentOf(actor,parent))return {};if(parent!=0xffff)continue;Node root;if(!read(actor,root)||!same(root.actor,actor)||root.parent!=parent)return {};
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
@@ -434,20 +442,21 @@ struct NativeLiquidContactSelection {
  static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
  static bool boundsOverlap(const std::array<int32_t,6>& a,const std::array<int32_t,6>& b){for(int axis=0;axis<3;axis++)if(a[axis*2]>b[axis*2+1]||b[axis*2]>a[axis*2+1])return false;return true;}
  static Result select(const Node& query,Handle other,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!read||query.nativeClass!=19||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
+  if(!read||!supportedQuery(query.nativeClass)||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
   Node root;if(!read(other,root)||!same(root.actor,other))return {};if(!(query.flags&4)||!(root.flags&4))return {Miss,{}};
   if(!query.geometryKnown)return {};
   //499a70 rejects disabled/shared-parent/class-excluded leaves before radial
   //geometry is needed. An admitted but unmigrated profile stays unresolved.
-  auto leafHit=[&](const Node& node){if(!(node.flags&4)||!NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,node.nativeClass,query.parent,node.parent))return Miss;if(!node.geometryKnown)return Unresolved;return NativeRadialContact::overlaps(query.shape,node.shape,meshes,sine)?Hit:Miss;};
+  auto leafHit=[&](const Node& node){if(!(node.flags&4))return Miss;const auto accepted=admission(query,node);if(accepted!=Hit)return accepted;if(!node.geometryKnown)return Unresolved;return NativeRadialContact::overlaps(query.shape,node.shape,meshes,sine)?Hit:Miss;};
   if(root.children.empty()){const auto status=leafHit(root);return {status,status==Hit?root.actor:Handle{}};}
-  //4994f0 has no class19 exclusion for any compound-root class.
+  //4994f0 gates compound-root bounds before descendant leaf admission.
   if(!root.geometryKnown)return {};if(!boundsOverlap(root.worldBounds,query.worldBounds))return {Miss,{}};
   std::array<bool,512> visited{};if(other.slot<0||other.slot>=512)return {};visited[other.slot]=true;
   std::function<Result(Handle)> descend=[&](Handle actor)->Result{if(actor.slot<0||actor.slot>=512||visited[actor.slot])return {};visited[actor.slot]=true;Node node;if(!read(actor,node)||!same(node.actor,actor))return {};const auto status=leafHit(node);if(status!=Miss)return {status,status==Hit?actor:Handle{}};for(const auto child:node.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};};
   for(const auto child:root.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};
  }
 };
+using NativeLiquidContactSelection=NativeActorContactSelection; //Compatibility for the existing class19 adapters.
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
  struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
