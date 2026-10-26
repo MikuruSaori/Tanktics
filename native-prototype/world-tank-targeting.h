@@ -97,6 +97,8 @@ struct TankOrderPhases {
 };
 struct TankOrderModes {
  uint32_t flags=0x40040010u;bool routeInitialized=false;
+ //Native private+b7,38/44,48/54; constructor storage is zeroed.
+ int32_t idleAccumulator=0;uint16_t currentTargetUid=0,nextTargetUid=0;uint8_t currentTargetMode=0,nextTargetMode=0;
  struct Events {bool supported=true,cancelMovement=false,resetTarget=false,startMovement=false;};
  void requestMove(){flags|=0x400000u;routeInitialized=false;}
  void requestAttack(){flags|=0x10000u;}
@@ -116,6 +118,14 @@ struct TankOrderModes {
   if(phase==TankOrderPhases::StopInitialize){flags&=~0x40000u;flags|=0x80000u;}
   if(phase==TankOrderPhases::StopActive){moving();idle();attack();flags&=~0x08080000u;flags|=0x100000u;routeInitialized=false;}
   return e;
+ }
+ //4b1350 nested helper order, including repeated release/cancel/reset
+ //calls. Descriptor cancellation preserves destination, nodes and witnesses.
+ template<class Release,class Descriptor,class Motors,class Weapons> void cancelAllNative(bool stopForTracks,Release release,Descriptor descriptor,Motors motors,Weapons weapons){
+  auto releaseRoute=[&](){release();flags&=~0x1c0u;};
+  auto route=[&](){releaseRoute();flags&=~0x1c00u;flags|=0x10u;idleAccumulator=0;descriptor();if(stopForTracks)motors();};
+  auto target=[&](){flags&=~0x8000u;currentTargetUid=nextTargetUid=0xffff;currentTargetMode=nextTargetMode=1;weapons();};
+  route();releaseRoute();flags&=~0x800000u;route();flags&=~0x200000u;flags&=~0x20000000u;target();flags&=~0x20000u;target();route();flags&=~0x8000000u;flags&=~0x80000u;flags|=0x100000u;flags&=~0x20000000u;target();
  }
  Events step(bool ready,bool routeEnded=false){Events e;if(!ready||!supported()){e.supported=supported();return e;}TankOrderPhases::visit(flags,[&](auto phase){const auto part=stepPhase(phase,routeEnded);e.cancelMovement=e.cancelMovement||part.cancelMovement;e.resetTarget=e.resetTarget||part.resetTarget;e.startMovement=e.startMovement||part.startMovement;});return e;
  }
