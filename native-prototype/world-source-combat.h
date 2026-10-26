@@ -47,6 +47,16 @@ NativeConstructorBounds decodeResourceBounds(const std::vector<uint8_t>& b){retu
 NativeConstructorBounds decodeSwitchBounds(const std::vector<uint8_t>& b){return decodeConstructorBounds(b,"TNSB",{70,223,347,485,895});}
 NativeConstructorBounds decodeLiquidDripBounds(const std::vector<uint8_t>& b){return decodeConstructorBounds(b,"TNLD",{646,647,648,649,650,651,652});}
 const NativeConstructorBounds& sharedLiquidDripBounds(){static const auto bounds=decodeLiquidDripBounds(sourceCombatBytes("-liquid-drip-bounds.bin"));return bounds;}
+struct NativeActorTransforms {std::array<NativeActorTransformProgram,21> programs{};std::array<std::array<int32_t,12>,87> matrices{};};
+NativeActorTransforms decodeActorTransforms(const std::vector<uint8_t>& bytes){
+ if(bytes.size()!=4284||std::memcmp(bytes.data(),"TNAT",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=21||le32(bytes.data()+12)!=87||le32(bytes.data()+16)!=4||le32(bytes.data()+20)!=48)throw std::runtime_error("Invalid initialized native actor transform cache");
+ constexpr uint8_t spans[]{4,9,6,131,7,2,2,7,18,18,1,1,1,1,1,1,1,1,1,1,1},timing[]{129,130,1,1,129,129,129,1,1,1,160,32,160,160,160,160,160,160,160,160,160};NativeActorTransforms out;int base=0;
+ for(int i=0;i<21;i++){const auto* row=bytes.data()+24+i*4;if(row[0]!=base||row[1]!=spans[i]||row[2]!=timing[i]||row[3])throw std::runtime_error("Mixed initialized actor transform descriptor");out.programs[i]={row[0],row[1],row[2]};base+=row[1]&127;}
+ for(int frame=0;frame<87;frame++)for(int field=0;field<12;field++){const int32_t value=int32_t(le32(bytes.data()+108+frame*48+field*4));if(std::abs(int64_t(value))>16*65536)throw std::runtime_error("Unsupported native actor transform coefficient");out.matrices[frame][field]=value;}
+ for(int selector:{4,7,8,9}){const auto& p=out.programs[selector];for(int frame=p.base;frame<p.base+(p.span&127);frame++){const auto& m=out.matrices[frame];if(m[0]<=0||m[0]>2*65536)throw std::runtime_error("Uninitialized generated actor transform matrix");for(int field=0;field<12;field++)if(m[field]!=((field==0||field==5||field==10)?m[0]:0))throw std::runtime_error("Mixed generated actor transform matrix");}}
+ return out;
+}
+const NativeActorTransforms& sharedActorTransforms(){static const auto data=decodeActorTransforms(sourceCombatBytes("-actor-transforms.bin"));return data;}
 const NativeConstructorBounds& sharedSwitchBounds(){static const auto bounds=decodeSwitchBounds(sourceCombatBytes("-switch-bounds.bin"));return bounds;}
 const NativeConstructorBounds& sharedResourceBounds(){static const auto bounds=decodeResourceBounds(sourceCombatBytes("-resource-bounds.bin"));return bounds;}
 const std::array<int32_t,982>& sharedActorMasses(){static const auto mass=decodeActorMasses(sourceCombatBytes("-actor-mass.bin"));return mass;}

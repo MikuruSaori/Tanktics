@@ -305,6 +305,14 @@ try {
   node .\prepare-source-combat.cjs --weapon20
   if($LASTEXITCODE -ne 0){throw 'Original weapon20 catalog preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-actor-transforms.bin')){
+  node .\prepare-source-combat.cjs --actor-transforms
+  if($LASTEXITCODE -ne 0){throw 'Original actor transform initialization failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-liquid-drip-bounds.bin')){
+  node .\prepare-source-combat.cjs --liquid-drip-bounds
+  if($LASTEXITCODE -ne 0){throw 'Original physical liquid droplet bounds preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-switch-bounds.bin')){
   node .\prepare-source-combat.cjs --switch-bounds
   if($LASTEXITCODE -ne 0){throw 'Original switch bounds preparation failed'}
