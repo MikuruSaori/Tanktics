@@ -58,6 +58,26 @@ struct WorldActorLedger {
  // higher slots update this pass; reused lower slots wait for the next pass.
  template<class Callback> void visit(Callback callback){for(int i=0;i<Capacity;i++)if(slots[i].live)callback(handle(i),slots[i].provenance);}
 };
+//47d000 initializes cumulative base offsets before these descriptors are used.
+//47d2e0/47d330/47d2d0 operate on a separate three-byte actor transform clock;
+//this is not the graphic mesh/sprite animation clock.
+struct NativeActorTransformProgram {uint8_t base=0,span=0,timing=0;};
+struct NativeActorTransformClock {
+ int program=-1;uint8_t remainingMode=0,frame=0;
+ bool active()const{return program>=0;}
+ bool beforeLocal()const{return (remainingMode&128)!=0;}
+ void start(int selector,const NativeActorTransformProgram& row){if(selector<0||selector>=21||!(row.span&127)||int(row.base)+(row.span&127)>256)throw std::runtime_error("Invalid original actor transform program");program=selector;frame=row.base;remainingMode=uint8_t((row.span&128)|(row.timing&127));}
+ void stop(){program=-1;} //Native stop preserves the remaining bytes/cached pose.
+ void step(const NativeActorTransformProgram& row){if(!active())return;const int remaining=remainingMode&127;if(remaining>1){remainingMode=uint8_t((remainingMode&128)|(remaining-1));return;}if(int(frame)<int(row.base)+(row.span&127)-1){++frame;remainingMode=uint8_t((remainingMode&128)|(row.timing&127));return;}if(row.timing&128)start(program,row);else stop();}
+};
+void nativeActorTransformClockTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};NativeActorTransformClock clock;const NativeActorTransformProgram growth{33,7,1};clock.start(7,growth);check(clock.active()&&clock.program==7&&clock.frame==33&&clock.remainingMode==1&&!clock.beforeLocal(),"Program7 starts at initialized cumulative frame33 rather than raw executable base0");for(int step=0;step<7;step++){clock.step(growth);check(clock.frame==33+std::min(step+1,6)&&clock.active()==(step<6),"Native one-update growth visits every frame and stops after the final consumed frame");}check(clock.frame==39&&clock.remainingMode==1,"47d2d0 disables transform program without resetting cached frame/delay");clock.step(growth);check(clock.frame==39&&!clock.active(),"Stopped actor transform clock cannot advance until explicitly started");
+ const NativeActorTransformProgram repeat{22,7,129};clock.start(4,repeat);for(int step=0;step<21;step++){clock.step(repeat);check(clock.active()&&clock.frame==22+(step+1)%7&&clock.remainingMode==1,"Looping program4 restarts its actual seven-frame span without a skipped frame");}
+ const NativeActorTransformProgram before{19,131,1};clock.start(3,before);for(int step=0;step<3;step++){check(clock.beforeLocal()&&clock.remainingMode==129,"Descriptor span bit7 selects matrix order independently of looping/delay");clock.step(before);}check(!clock.active()&&clock.frame==21&&clock.beforeLocal(),"Nonlooping matrix-order flag survives native stop");
+ const NativeActorTransformProgram hold{78,1,160};clock.start(12,hold);for(int step=0;step<64;step++){clock.step(hold);check(clock.active()&&clock.frame==78&&(clock.remainingMode&127)==32-(step+1)%32,"Single-frame scale program keeps its32-update delay and native loop phase");}
+ const NativeActorTransformProgram immediate{77,1,128};clock.start(11,immediate);clock.step(immediate);check(clock.active()&&clock.frame==77&&clock.remainingMode==0,"Zero low delay advances through native immediate loop instead of underflowing");const NativeActorTransformProgram last{255,1,1};clock.start(20,last);clock.step(last);check(!clock.active()&&clock.frame==255,"Last byte-addressable frame stops without wrapping");
+ for(int invalid=0;invalid<3;invalid++){bool refused=false;try{clock.start(invalid==0?21:7,invalid==1?NativeActorTransformProgram{0,0,1}:invalid==2?NativeActorTransformProgram{255,2,1}:growth);}catch(const std::exception&){refused=true;}check(refused,"Unsupported transform descriptors fail before changing the existing clock");}std::cout<<checks<<" original actor transform-clock phase and descriptor checks passed\n";
+}
 //4833b0 inserts physical children at the head;483670 unlinks siblings.
 //Keep attachment history independently of slot order and semantic ownership.
 struct NativePhysicalLinks {
@@ -123,6 +143,7 @@ struct NativeLiquidDripRegistry {
  bool release(WorldActorLedger::Handle actor){const int index=find(actor);if(index<0)return false;entries[index].actor={};--count;return ledger.release(actor);}
 };
 void nativeLiquidDripRegistryTests(){
+ nativeActorTransformClockTests();
  nativePhysicalLinkTests();
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;NativeLiquidDripRegistry drips(ledger);std::vector<WorldActorLedger::Handle> batch;
  check(NativeLiquidDripRegistry::constructorFlags==0x400e9c0fu,"Physical drip constructor retains common actor drag/stop/protection flags");
