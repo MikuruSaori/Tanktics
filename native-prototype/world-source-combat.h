@@ -303,6 +303,20 @@ struct NativeRadialContact {
   for(int i=0;i<3;i++){result.first[i]=NativeExplosion::add(NativeExplosion::product(normal[i],first.along),NativeExplosion::product(first.tangent[i],first.across));result.second[i]=NativeExplosion::add(NativeExplosion::product(normal[i],second.along),NativeExplosion::product(second.tangent[i],second.across));}return result;
  }
 };
+//49f690 cached terrain normals and498d30/499050 landing velocity.
+//Inputs to cross are normalized fixed vectors, whose integer components are
+//exactly representable in float at41fd20's operand spill boundaries.
+struct NativeTerrainContactResponse {
+ using Vec=std::array<int32_t,3>;
+ static Vec normal(const Vec& downhill,bool sloped){if(!sloped)return {0,65536,0};Vec result;NativeRadialContact::normalize(NativeRadialContact::cross(NativeRadialContact::cross(downhill,Vec{0,65536,0}),downhill),result);return result;}
+ static Vec landing(const Vec& velocity,const Vec& normal,bool sloped,int32_t restitution,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  const auto neg=[](int32_t v){return int32_t(0u-uint32_t(v));};
+  if(!sloped){auto result=velocity;result[1]=neg(NativeActorPoseConversion::product(velocity[1],restitution));return result;}
+  Vec incoming{},unit{},tangent{};for(int axis=0;axis<3;axis++)incoming[axis]=neg(velocity[axis]);const int speed=NativeRadialContact::normalize(incoming,unit);NativeRadialContact::normalize(NativeRadialContact::cross(NativeRadialContact::cross(unit,normal),normal),tangent);
+  const int polar=NativeRadialContact::angle(meshes,normal,unit);const int along=polar?neg(NativeActorPoseConversion::product(sine[(polar+1024)&4095],speed)):neg(speed),across=polar?NativeActorPoseConversion::product(sine[polar&4095],speed):0;const int rebound=NativeActorPoseConversion::product(along,neg(restitution));Vec result{};
+  for(int axis=0;axis<3;axis++)result[axis]=NativeActorCachedPose::add(ContactPhysics::forceProduct(normal[axis],rebound),ContactPhysics::forceProduct(tangent[axis],across));return result;
+ }
+};
 //4990a0/499160/499380/4993d0: a class19 query tests an independent
 //leaf directly, but admits compound roots through their cached world AABB,
 //then tests each ordered child itself before descending after a miss.
