@@ -781,6 +781,24 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  FactorySheep* worker(int id){auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
  const FactorySheep* worker(int id)const{auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
+ //423210: selection releases a treadmill child before later magnet contact.
+ //Preserve cached rotations, history, animation, velocity and sheep private mode.
+ int releaseNativeTreadmillSheep(WorldActorLedger::Handle actor,WorldActorLedger::Handle base){
+  if(paused||!actors.valid(actor)||!actors.valid(base)||!physicalLinksReady)return AttachmentUnknown;
+  const int body=actorOwners.bodyForActor(actor);if(body<0||body>=int(level.components.pieces.size())||!level.components.pieces[body].active||actors.slots[actor.slot].nativeClass!=9)return AttachmentUnknown;
+  auto* sheep=worker(body);auto* state=nativeBodyContactPose(actor);if(!sheep||!state||sheep->factory<0||sheep->factory>=int(factories.size()))return AttachmentUnknown;
+  auto& factory=factories[sheep->factory];const auto expected=actorOwners.staticActor(factory.source,9),root=actorOwners.staticActor(factory.source,1);
+  if(factory.phase!=FactoryRuntime::Live||!factory.registered()||level.sourceRetired(factory.source)||!actors.valid(root)||actors.slots[root.slot].nativeClass!=13||!NativePhysicalLinks::same(base,expected)||actors.slots[base.slot].nativeClass!=15)return AttachmentUnknown;
+  if(!physicalLinks.tracked(actor)||!physicalLinks.tracked(base)||!NativePhysicalLinks::same(state->parent,base)||!NativePhysicalLinks::same(physicalLinks.parent(actor),base)||!physicalLinks.children(actor).empty()||!nativeContactSpatial.tracked(actor))return AttachmentUnknown;
+  const std::array<int32_t,3> at{state->pose.world[3],state->pose.world[7],state->pose.world[11]};
+  if(!physicalLinks.attach(actor,{}))throw std::runtime_error("Native treadmill unparent admission changed");
+  state->parent={};state->pose.setLocalTranslation(at);state->flags|=0x1000u;
+  if(!nativeContactSpatial.poseRoot(actor,at,state->bounds))throw std::runtime_error("Native treadmill root grid admission changed");
+  factory.sheep=uint8_t(factory.sheep-1);if(factory.sheep<6)factory.speed=uint8_t(factory.speed-1);
+  sheep->factory=-1;level.sceneOverrides.erase(level.sourceIndices.at(body));level.sourceDepthOverrides.erase(level.sourceIndices.at(body));
+  auto& part=level.components.pieces[body];const double x=at[0]/65536.0,z=at[2]/65536.0;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=at[1]/65536.0;
+  return AttachmentPrepared;
+ }
  void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;syncNativePhysicalBody(s.piece);level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
  void workerPose(FactorySheep& s){auto& f=factories[s.factory];syncNativePhysicalBody(s.piece);const int yaw=(f.base.yaw+f.baseYaw+s.angle)&4095;const auto offset=transformPartVector(0,0,s.radius,0,yaw,0);const ContactVector target{f.base.position[0]/65536.0+offset[0],(f.base.position[1]+f.base.bounds[3]-physics.world.parts[s.piece].bounds[2])/65536.0,f.base.position[2]/65536.0+offset[2]};physics.translate(s.piece,target-physics.position(s.piece));auto& part=level.components.pieces[s.piece];part.pitch=part.roll=part.turn=part.spinYaw=part.localYaw=0;part.yaw=(yaw-1024)&4095;part.airborne=false;level.components.visualMeshes.at(s.piece)=workerMeshes.at(s.frame);physics.forget(s.piece);}
  void bounceWorker(FactorySheep& s,FactoryRuntime& f){const double speed=((int(f.speed)-int(s.radius)+3)*0xccc+0x4ccc)/65536.0;auto away=physics.position(s.piece)-ContactVector{f.base.position[0]/65536.0,f.base.position[1]/65536.0,f.base.position[2]/65536.0};away.y=0;away=away.unit();physics.launch(s.piece,{away.x*speed,speed,away.z*speed});s.mode=0x400;}
@@ -4585,6 +4603,36 @@ void levelNativeRadarRemovalTests(){
   check(sim.actors.count==actors&&sim.physics.randomState==seed&&sim.effects->pool.order.size()==effectCount,"Radar removal allocates no actors/effects and consumes no simulation RNG");sim.effects->pool.flush();check(!sim.effects->pool.slots[effect].active&&sim.effects->pool.order.size()==effectCount-1,"Deferred delay-effect cleanup completes exactly once after the radar event");
  }
  std::cout<<checks<<" original radar removal command owner group voice UI and rank-lifecycle checks passed\n";
+}
+void levelNativeTreadmillReleaseTests(){
+ using Pose=NativeActorCachedPose;using Vec=std::array<int32_t,3>;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int scenario=0;scenario<4;scenario++){
+  LoadedLevel level("L:0");LevelSimulation sim(level,true);int body=-1;
+  for(size_t obstacle=0;obstacle<sim.physics.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))){const auto& entity=level.data.entities[sim.physics.world.sourceObstacles[obstacle][1]];if(entity.subtype==4&&entity.state==0){body=sim.registerResource(int(obstacle));break;}}
+  check(body>=0&&!sim.factories.empty(),"Treadmill release uses an actual original white sheep and Part-o-Matic");
+  const auto actor=sim.actorOwners.body(body),base=sim.actorOwners.staticActor(sim.factories[0].source,9),root=sim.actorOwners.staticActor(sim.factories[0].source,1);auto* state=sim.nativeBodyContactPose(actor);auto* sheep=sim.worker(body);
+  check(state&&sheep&&sim.actors.valid(base)&&sim.actors.slots[base.slot].nativeClass==15&&sim.physicalLinks.tracked(base)&&sim.nativeContactBounds.initialize(actor,state->bounds),"Actual factory base and sheep constructor profiles and current span are explicitly available");
+  auto parent=Pose::identity();parent[0]=parent[10]=0;parent[2]=65536;parent[8]=-65536;parent[3]=sim.factories[0].base.position[0];parent[7]=sim.factories[0].base.position[1];parent[11]=sim.factories[0].base.position[2];
+  auto local=sim.nativeTankPoseMatrix({65536,131072,-65536},{0,512,0},2);state->pose.angles={0,512,0};state->rotationMode=2;state->pose.commitBase(local,&parent);state->pose.snapshot();state->pose.world[7]+=8192;state->pose.appliedFrame=19;state->transform.start(7,sharedActorTransforms().programs[7]);state->liquidState={1,37};state->motion.bits=3;state->motion.known=3;
+  check(sim.physicalLinks.attach(actor,base)&&sim.nativeContactSpatial.attach(actor),"Controlled native worker fixture parents through real links and removes independent occupancy");state->parent=base;sheep->factory=0;sheep->mode=0x20;sheep->work=12345;sheep->radius=2.7;sheep->frame=4;
+  constexpr uint8_t counts[]={1,6,7,0},speeds[]={1,6,9,0};auto& factory=sim.factories[0];factory.sheep=counts[scenario];factory.speed=speeds[scenario];factory.speedTicks=17;factory.progress=99;factory.stock=11;
+  check(sim.writeNativeBodyVelocity(body,{123,456,789}),"Native worker fixture owns its existing source velocity words");const auto pose=state->pose;const auto clock=state->transform;const auto flags=state->flags,seed=sim.physics.randomState;const int actors=sim.actors.count;const auto effectCount=sim.effects->pool.order.size();const int sprite=level.components.visualMeshes[body];const auto beforePoint=sim.physics.position(body);
+  sim.paused=true;check(sim.releaseNativeTreadmillSheep(actor,base)==LevelSimulation::AttachmentUnknown&&sheep->factory==0&&factory.sheep==counts[scenario]&&state->pose.world==pose.world,"Pause refuses native treadmill release before any source mutation");sim.paused=false;
+  check(sim.releaseNativeTreadmillSheep(actor,root)==LevelSimulation::AttachmentUnknown&&sheep->factory==0&&factory.speed==speeds[scenario],"Wrong factory subactor cannot consume a treadmill worker");state->parent={};check(sim.releaseNativeTreadmillSheep(actor,base)==LevelSimulation::AttachmentUnknown&&sheep->factory==0&&state->pose.world==pose.world,"Unknown cached physical ancestry refuses without partial unparenting");state->parent=base;
+  check(sim.releaseNativeTreadmillSheep(actor,base)==LevelSimulation::AttachmentPrepared&&sheep->factory<0&&sim.nativeIndependentContactPose(actor)&&sim.physicalLinks.parent(actor).slot<0,"423210 releases the actual sheep from class15 into an independent root exactly once");
+  const Vec at{pose.world[3],pose.world[7],pose.world[11]};check(state->pose.logicalPosition==at&&state->pose.world==pose.world,"423210 copies current applied XYZ to logical XYZ without changing applied placement");
+  bool localRotation=true;for(int row=0;row<3;row++)for(int column=0;column<3;column++)localRotation&=state->pose.local[row*4+column]==pose.local[row*4+column];
+  check(localRotation&&state->pose.local[3]==at[0]&&state->pose.local[7]==at[1]&&state->pose.local[11]==at[2]&&state->pose.angles==pose.angles&&state->rotationMode==2,"484fd0 retains cached local rotation and descriptor instead of recovering applied-world Euler");
+  check(state->pose.previousWorld==pose.previousWorld&&state->pose.previousPosition==pose.previousPosition&&state->pose.previousAngles==pose.previousAngles&&state->pose.appliedFrame==19&&state->transform.frame==clock.frame&&state->transform.program==clock.program&&state->transform.remainingMode==clock.remainingMode,"Treadmill unparent preserves snapshot, applied frame and transform clock");
+  const uint8_t expected=uint8_t(counts[scenario]-1),speed=expected<6?uint8_t(speeds[scenario]-1):speeds[scenario];check(factory.sheep==expected&&factory.speed==speed&&factory.speedTicks==17&&factory.progress==99&&factory.stock==11,"423210 preserves byte wrap and decrements speed only when the new count is below six");
+  ContactVector velocity;check(sim.readNativeBodyVelocity(body,velocity)&&SourceCombat::fixedPoint(velocity)==Vec{123,456,789}&&state->motion.bits==3&&state->liquidState.remaining==37&&state->flags==(flags|0x1000u),"Unparent does not invent launch, sleep, residue or flag resets");
+  check(sheep->mode==0x20&&sheep->work==12345&&sheep->radius==2.7&&sheep->frame==4&&level.components.visualMeshes[body]==sprite,"Raw worker release retains sheep mode, work, saved radius and animation graphic");
+  check(sim.nativeContactSpatial.tracked(actor)&&sim.nativeContactSpatial.entries[actor.slot].root&&sim.actors.count==actors&&sim.physics.randomState==seed&&sim.effects->pool.order.size()==effectCount,"Release restamps independent spatial state without actor, effect or RNG allocation");
+  check(SourceCombat::fixedPoint(sim.physics.position(body))==at&&(sim.physics.position(body)-beforePoint).length()>0,"Existing body placement consumes the native released applied center");
+  check(sim.releaseNativeTreadmillSheep(actor,base)==LevelSimulation::AttachmentUnknown&&factory.sheep==expected&&factory.speed==speed,"Repeat unparent cannot decrement factory counters twice");
+  if(!scenario){const auto magnet=sim.nativeCarrierTransformActors[2],rig=sim.nativeCarrierTransformActors[0];sim.carrier.magnetControl=sim.carrier.magnetArmed=true;sim.syncNativeMagnetTransform();LevelSimulation::NativeCarrierAttachmentServices services;services.activeRigKnown=true;services.activeRig=rig;int callbacks=0;services.carriedHealth=[&](auto load){++callbacks;check(NativePhysicalLinks::same(load,actor)&&sheep->factory<0&&factory.sheep==0,"Actual carry health follows prior selection-time treadmill release");};Vec rigVelocity{},loadVelocity{123,456,789};check(sim.tryNativeMagnetCapture(magnet,actor,rigVelocity,loadVelocity,services)==LevelSimulation::AttachmentPrepared&&sim.carrier.held==body&&callbacks==1&&state->liquidState.remaining==37,"Released worker proceeds through actual category admission and raw native carry with residue intact");}
+ }
+ std::cout<<checks<<" original native treadmill unparent pose counter and capture checks passed\n";
 }
 void levelNativeMagnetCaptureCallerTests(){
  using Vec=std::array<int32_t,3>;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
