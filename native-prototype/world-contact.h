@@ -194,15 +194,15 @@ struct ContactPhysics {
   if(massA<=0||massB<=0)return;const int momentumA=int(float(a)*float(massA)/65536.0f),momentumB=int(float(b)*float(massB)/65536.0f);const int average=int((float(momentumA+momentumB)/float(massA+massB))*65536.0f),shared=int(float(average)*1.5f);const int oldA=a,oldB=b;a=shared-int(float(oldA)*.5f);b=shared-int(float(oldB)*.5f);
  }
  bool stackUnsettled(int group)const{const auto& members=c.stacks[group];for(size_t i=1;i<members.size();i++){const auto& part=c.pieces[members[i]];const auto& below=c.pieces[members[i-1]];if(part.stackVelocity||std::lround(part.stackOffsetY*65536)+part.minY!=std::lround(below.stackOffsetY*65536)+below.maxY)return true;}return false;}
- void settleMembers(int held=-1){
-  for(size_t group=0;group<c.stacks.size();group++){const auto& members=c.stacks[group];if(members.size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))continue;const int root=members.front();c.pieces[root].stackVelocity=0;
+ void settleGroupMembers(size_t group,int held=-1){if(group>=c.stacks.size())return;const auto& members=c.stacks[group];if(members.size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;const int root=members.front();c.pieces[root].stackVelocity=0;
    for(int i=int(members.size())-1;i>0;i--){const int id=members[i],lower=members[i-1];auto& part=c.pieces[id];auto& below=c.pieces[lower];int offset=int(std::lround(part.stackOffsetY*65536));const int floor=int(std::lround(below.stackOffsetY*65536))+below.maxY;auto& velocity=part.stackVelocity;velocity=int(float(velocity)*.9750061f);if(offset+part.minY!=floor)velocity-=8192;offset+=velocity;
     if(velocity<0&&offset+part.minY<floor){offset=floor-part.minY;if(i<2)velocity=(-velocity)>>2;else stackExchange(world.parts[id].mass,velocity,world.parts[lower].mass,below.stackVelocity);if(velocity>0&&velocity<8192)velocity=0;}
     else if(velocity>0&&i+1<int(members.size())){auto& above=c.pieces[members[i+1]];const int ceiling=int(std::lround(above.stackOffsetY*65536))+above.minY;if(offset+part.maxY>ceiling){offset=ceiling-part.maxY;stackExchange(world.parts[id].mass,velocity,world.parts[members[i+1]].mass,above.stackVelocity);}}
     part.stackOffsetY=offset/65536.0;const auto& base=c.pieces[root];const auto local=transformPartVector(0,part.stackOffsetY,0,base.pitch,base.turn*256+base.spinYaw,base.roll);const auto point=position(root)+ContactVector{local[0],local[1],local[2]};part.x=int(std::floor(point.x));part.z=int(std::floor(point.z));part.offsetX=quant(point.x-part.x);part.offsetZ=quant(point.z-part.z);part.y=quant(point.y);
    }
-  }
+
  }
+ void settleMembers(int held=-1){for(size_t group=0;group<c.stacks.size();group++)settleGroupMembers(group,held);}
  void flushRemovals(){
   if(removals.empty())return;std::vector<int> groups;
   for(int id:removals){const int group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);}
@@ -490,11 +490,16 @@ struct ContactPhysics {
   for(size_t other=0;other<c.stacks.size();other++)if(int(other)!=group)for(int part:c.stacks[other])if(collidable(part)&&contactOverlap(b,box(part)))return false;
   return true;
  }
- void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={},ContactParentBody parent={}){
-  // The alias is valid only for this phase. Restore it even if a callback
-  // throws; no pointer into a carrier may survive the physics call.
-  struct ParentScope{ContactParentBody& target;ContactParentBody saved;~ParentScope(){target=saved;}} parentScope{parentBody,parentBody};parentBody=parent;
-  settleMembers(held);
+ //Phase APIs retain the existing portable solver order in step(). Native
+ //actor-order migration can drive individual roots without duplicating it.
+ //The parent alias is scoped even when an activation/capture callback throws.
+ struct PhysicalParentScope {
+  ContactPhysics& physics;ContactParentBody saved;
+  PhysicalParentScope(ContactPhysics& p,ContactParentBody parent):physics(p),saved(p.parentBody){physics.parentBody=parent;}
+  ~PhysicalParentScope(){physics.parentBody=saved;}
+  PhysicalParentScope(const PhysicalParentScope&)=delete;PhysicalParentScope& operator=(const PhysicalParentScope&)=delete;
+ };
+ void preparePhysicalStep(int held=-1,int seeking=-1,ContactVector seekVelocity={}){
   if(activateObstacle){
    // Query the next real segment before taking state/part references. Retry
    // only when its first static hit becomes a body; intervening solids win.
@@ -508,7 +513,12 @@ struct ContactPhysics {
   // Original protected children are parented to a stationary wrapper and do
   // not run independent terrain alignment or free-body integration.
   for(size_t group=0;group<c.stacks.size();group++)if(!c.stacks[group].empty()&&protectedParts[c.stacks[group].front()]){states[group]={};driven[group]=false;}
-  for(size_t group=0;group<states.size();group++){if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
+
+ }
+ void stepPhysicalGroup(size_t group,int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={}){
+  if(group>=states.size()||group>=c.stacks.size())return;
+  //An outer-loop continue becomes completion of this one requested root.
+  do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
    if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));if(!state.grounded)angular(int(group),state.velocity);}
    const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
@@ -600,8 +610,13 @@ struct ContactPhysics {
    // intervening obstacle. Existing callers supply no capture participant.
    if(isSeeking&&capture&&capture(id))break;
    }
-  }
-  flushRemovals();
+  }while(false);
+ }
+ void finishPhysicalStep(){flushRemovals();}
+ void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={},ContactParentBody parent={}){
+  PhysicalParentScope parentScope(*this,parent);settleMembers(held);preparePhysicalStep(held,seeking,seekVelocity);
+  for(size_t group=0;group<states.size();group++)stepPhysicalGroup(group,held,seeking,seekVelocity,capture);
+  finishPhysicalStep();
  }
  bool move(int selected,int dx,int dz){if(!c.pieces.at(selected).active||c.pieces[selected].airborne)return false;int group=c.pieces[selected].group;auto p=position(c.stacks[group].front());double newY=world.height(p.x+dx,p.z+dz)/65536.0-world.parts[c.stacks[group].front()].bounds[2]/65536.0;ContactVector delta{double(dx),newY-p.y,double(dz)};for(int sample=1;sample<=16;sample++){auto part=delta*(sample/16.0);for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a,part),box(b))){status="Movement blocked by tank component";return false;}}for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,part),box(o))){status="Movement blocked by scene prop";return false;}}if(treeContact(group,part)){status="Movement blocked by grid scenery";return false;}}if(p.x+dx<0||p.z+dz<0||p.x+dx>=world.dimension-1||p.z+dz>=world.dimension-1)return false;translate(group,delta);align(group);water(group);return true;}
 };
