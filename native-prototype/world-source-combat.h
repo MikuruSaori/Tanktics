@@ -375,6 +375,7 @@ struct NativeLiquidContactSelection {
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
+ using ParentReader=std::function<bool(Handle,uint16_t&)>;
  struct LookupResult {Status status=Unresolved;Handle root,leaf;};
  //499d40/499e60 scan cached coarse cells X then Z, in intrusive next order.
  //Repeated roots in different cells are intentionally not deduplicated.
@@ -398,6 +399,17 @@ struct NativeLiquidContactSelection {
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
   }}}
   return {Miss,{},{}};
+ }
+ //49ecb0 scans the global active chain from its newest head. Unlike the
+ //coarse and fine passes, this branch has no spatial-bit or tile admission.
+ //Candidate roots must still be physically unparented;4990a0 then selects
+ //the actual contacted leaf from the actor pair.
+ static LookupResult lookupSpecial(const Node& query,const WorldActorLedger& ledger,const ParentReader& parentOf,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!parentOf||!read||query.nativeClass!=19||!query.geometryKnown||!query.children.empty()||!ledger.valid(query.actor))return {};
+  std::vector<Handle> order;if(!ledger.activeOrder(order))return {};
+  for(const auto actor:order){if(same(actor,query.actor))continue;uint16_t parent=0xffff;if(!parentOf(actor,parent))return {};if(parent!=0xffff)continue;Node root;if(!read(actor,root)||!same(root.actor,actor)||root.parent!=parent)return {};
+   const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
+  }return {Miss,{},{}};
  }
  //49e410 keeps X/radius as integer-loaded x87 operands, but spills Z to
  //float32 before squaring. Each squared value is a float32 argument to4227b0.

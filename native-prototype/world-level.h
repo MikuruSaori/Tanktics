@@ -1464,6 +1464,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeLiquidContactSelection::LookupResult nativeLiquidDripFineContact(WorldActorLedger::Handle actor)const{
   using Selection=NativeLiquidContactSelection;if(paused)return {Selection::Miss,{},{}};Selection::Node query;if(!nativeLiquidDripContactQuery(actor,query)||!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[actor.slot].root)return {};return Selection::lookupFine(query,128,128,[this](int x,int z){return nativeContactSpatial.cellFlags(x,z);},actors,[this](auto h,auto& node){return nativeLiquidContactNode(h,node);},level.meshes,carrierInputTables.sine);
  }
+ NativeLiquidContactSelection::LookupResult nativeLiquidDripSpecialContact(WorldActorLedger::Handle actor)const{
+  using Selection=NativeLiquidContactSelection;if(paused)return {Selection::Miss,{},{}};Selection::Node query;if(!nativeLiquidDripContactQuery(actor,query))return {};return Selection::lookupSpecial(query,actors,[this](auto h,uint16_t& out){WorldActorLedger::Handle parent;if(!nativePhysicalParent(h,parent))return false;out=parent.slot<0?0xffff:uint16_t(parent.slot);return true;},[this](auto h,auto& node){return nativeLiquidContactNode(h,node);},level.meshes,carrierInputTables.sine);
+ }
  //49e1d0 follows an admitted pair. Require the target's complete cached subtree
  //before mutating the query; missing profiles remain explicit unfinished work.
  NativeLiquidContactSelection::Status backoutNativeLiquidDripContact(WorldActorLedger::Handle actor,WorldActorLedger::Handle other,const std::function<void()>& beforeBackout={}){
@@ -1493,10 +1496,10 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeLiquidContactSelection::Status stepNativeLiquidDripFinePair(WorldActorLedger::Handle actor){return dispatchNativeLiquidDripPair(actor,nativeLiquidDripFineContact(actor));}
  //49c670 dispatches coarse499d40, rechecks root parent, then fine49eac0.
  //Preflight both caches before any pair response so a known missing profile
- //does not partially apply the first pair. The special spatial4 path49ecb0
- //remains unresolved until its own query/response profile is migrated.
+ //does not partially apply the first pair. The spatial4 branch uses the
+ //separate newest-first active-actor scan recovered from49ecb0.
  NativeLiquidContactSelection::Status stepNativeLiquidDripPairSequence(WorldActorLedger::Handle actor){
-  using Selection=NativeLiquidContactSelection;if(paused)return Selection::Miss;if(nativeLiquidDrips.find(actor)<0)return Selection::Unresolved;const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;if(spatial&4u)return Selection::Unresolved;if(!(spatial&1u))return Selection::Miss;
+  using Selection=NativeLiquidContactSelection;if(paused)return Selection::Miss;if(nativeLiquidDrips.find(actor)<0)return Selection::Unresolved;const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;if(spatial&4u)return dispatchNativeLiquidDripPair(actor,nativeLiquidDripSpecialContact(actor));if(!(spatial&1u))return Selection::Miss;
   const auto coarse=nativeLiquidDripCoarseContact(actor),fineBefore=nativeLiquidDripFineContact(actor);if(coarse.status==Selection::Unresolved||fineBefore.status==Selection::Unresolved)return Selection::Unresolved;
   bool hit=false;if(coarse.status==Selection::Hit){const auto status=dispatchNativeLiquidDripPair(actor,coarse);if(status!=Selection::Hit)return status;hit=true;}
   WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))return Selection::Unresolved;if(parent.slot>=0)return hit?Selection::Hit:Selection::Miss;
@@ -4482,7 +4485,11 @@ void levelNativeLiquidContactSelectionTests(){
  std::vector<std::array<int,2>> cells;for(auto& root:roots)root.shape.center[0]=8*65536;const auto allMiss=fine([&](int x,int z)->uint8_t{cells.push_back({x,z});return 0x80;},2,2);check(allMiss.status==Selection::Miss&&cells==std::vector<std::array<int,2>>{{0,0},{0,1},{1,0},{1,1}},"Fine scan uses current truncated bounds clipped to actual dimensions in X/Z order");check(reads==std::vector<int>{2,1,0,2,1,0,2,1,0,2,1,0},"Each occupied fine tile repeats the full descending object scan after prior misses");
  const auto savedBounds=query.worldBounds;query.worldBounds={-9*65536,-65536,0,0,-7*65536,-65536};check(fine(occupied).status==Selection::Miss&&reads.empty(),"Wholly negative fine bounds remain empty rather than clamping both endpoints to border cell zero");query.worldBounds={70*65536,80*65536,0,0,65*65536,90*65536};check(fine(occupied).status==Selection::Miss&&reads.empty(),"Wholly high fine bounds remain empty rather than scanning border63 as coarse lookup does");query.worldBounds=savedBounds;
  roots[2].actor.generation++;check(fine(occupied).status==Selection::Unresolved&&reads==std::vector<int>{2},"Fine pass does not skip unresolved current-generation root pose evidence");
- std::cout<<checks<<" original liquid droplet selection, coarse/fine lookup and contact backout checks passed\n";
+ //49ecb0 uses the global newest-first active chain without a tile or spatial2 gate.
+ gridReset();std::vector<int> parentReads;auto special=[&](){reads.clear();parentReads.clear();return Selection::lookupSpecial(query,gridActors,[&](Handle h,uint16_t& out){parentReads.push_back(h.slot);if(h.slot<0||h.slot>=3)return false;out=roots[h.slot].parent;return true;},gridRead,level.meshes,sim.carrierInputTables.sine);};gridActors.bindNativeMetadata(handles[2],0,1);auto specialFound=special();check(specialFound.status==Selection::Hit&&specialFound.root.slot==2&&reads==std::vector<int>{2}&&parentReads==std::vector<int>{2},"Spatial4 pair scan selects the newest active actor without requiring the fine-grid spatial bit");
+ roots[2].parent=12;specialFound=special();check(specialFound.status==Selection::Hit&&specialFound.root.slot==1&&reads==std::vector<int>{1}&&parentReads==std::vector<int>{2,1},"Special scan skips physically parented candidates before reading pair geometry");roots[2].parent=0xffff;roots[2].flags=0;specialFound=special();check(specialFound.status==Selection::Hit&&specialFound.root.slot==1&&reads==std::vector<int>{2,1},"Disabled newest root is tested then the active scan continues to the next root");roots[2].flags=4;
+ roots[2].actor.generation++;check(special().status==Selection::Unresolved&&reads==std::vector<int>{2},"A stale newest actor profile cannot silently fall through to an older special-pair target");gridReset();for(auto& root:roots)root.shape.center[0]=8*65536;check(special().status==Selection::Miss&&reads==std::vector<int>{2,1,0},"Special scan exhausts the live active chain once in native newest-first order");
+ std::cout<<checks<<" original liquid droplet selection, coarse/fine/special lookup and contact backout checks passed\n";
 }
 void levelNativeLiquidDripCleanupTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const int count=sim.actors.count;const auto seed=sim.physics.randomState;std::vector<WorldActorLedger::Handle> drops;for(int i=0;i<64;i++)drops.push_back(sim.spawnNativeLiquidDrip(i%7,{20*65536,100*65536,20*65536},{}));check(sim.nativeLiquidDrips.count==64&&sim.actors.count==count+64,"Cleanup phase fixture fills the actual private droplet pool without synthetic actor identities");
