@@ -111,6 +111,17 @@ struct NativeRootPoseDispatch {
   }
  }
 };
+//499f80 wake/sleep gates and49a360 held-root constraint. Logical history
+//is compared before motion; sleeping is decided after contacts, before animation.
+struct NativeRootPhysicalClock {
+ static bool begin(uint32_t& flags,uint16_t mode,const std::array<int32_t,3>& logical,const std::array<int32_t,3>& previous,const std::array<int16_t,3>& angles,const std::array<int16_t,3>& previousAngles){
+  if((flags&0x2000u)&&!(flags&1u)&&((flags&0x1420u)||(mode&1u)||logical!=previous||angles!=previousAngles))flags|=1u;
+  return (flags&1u)!=0;
+ }
+ static void constrain(uint32_t& flags,std::array<int32_t,3>& velocity){if(flags&0x200u){velocity={};flags&=~0x20u;}}
+ static bool contacts(uint32_t flags,bool unparented){return unparented&&!(flags&0x200u);}
+ static void finish(uint32_t& flags,uint16_t mode,bool unparented){if(unparented&&(flags&0x2001u)==0x2001u&&!(mode&1u)&&!(flags&0x1420u))flags&=~1u;}
+};
 //49bf00/49c2e0: tank2 uses a dedicated terrain preparation and
 //fixed XZ wrapper envelope, not4895f0's union of descendant extents.
 struct NativeTankRootPoseUpdate {
