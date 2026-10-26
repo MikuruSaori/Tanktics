@@ -197,6 +197,34 @@ struct SourceWeaponAim {
  static int angle(const PartMeshes& meshes,const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){auto length=[](const auto& v){return ContactPhysics::componentDistance({v[0]/65536.0,v[1]/65536.0,v[2]/65536.0});};const int first=length(a),second=length(b),denominator=rounded(float(static_cast<long double>(float(first))*second/65536));if(denominator<=0)return 4096;long double product=0;for(int i=0;i<3;i++)product+=static_cast<long double>(a[i])*b[i];product=std::trunc(product/65536);if(product<INT32_MIN||product>INT32_MAX)return 4096;const int cosine=rounded(float(product*65536/denominator));if(cosine==INT32_MIN)return 4096;const int clamped=std::clamp(cosine,-65536,65536),index=int(std::abs(int64_t(clamped))*127/65536),value=meshes.atan[128+index];return clamped<0?2048-value:value;}
  static bool elevation(const PartMeshes& meshes,ContactVector delta,int forwardY,int maximum){if(delta.y<=0)return true;const std::array<int32_t,3> a{{int32_t(std::llround(delta.x*65536)),int32_t(std::llround(delta.y*65536)),int32_t(std::llround(delta.z*65536))}},b{{a[0],forwardY,a[2]}};const int value=angle(meshes,a,b);return value!=4096&&value<=maximum;}
 };
+//483090 descriptor2 extraction uses native table angles and individually
+//spilled4227b0 products; the portable visual Euler helper truncates instead.
+struct NativeActorPoseConversion {
+ using Matrix=NativeActorCachedPose::Matrix;
+ static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(float(a))*float(b)/65536.0L);}
+ static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){
+  if(!length){out=cosine>0&&sine>=0?0:cosine<=0&&sine>0?1024:cosine<0&&sine<=0?2048:3072;return true;}
+  const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(float(sine))/float(length)*65536.0L);if(fixed==INT32_MIN)return false;
+  const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(fixed<0?-fixed:fixed))*127.0L);if(scaled<0)return false;const int index=scaled/65536;if(index>=128)return false;
+  int result=meshes.atan.at(size_t(index));if(fixed<0)result=-result;if(cosine<0||(cosine==0&&sine>0))result=2048-result;out=int16_t(result&4095);return true;
+ }
+ template<class Sine> static bool euler2(const Matrix& matrix,const PartMeshes& meshes,Sine sine,std::array<int16_t,3>& out){
+  const int32_t squared=NativeActorCachedPose::add(product(matrix[1],matrix[1]),product(matrix[5],matrix[5]));const int32_t norm=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);int16_t roll,pitch,yaw;
+  if(!angle(matrix[5],int32_t(0u-uint32_t(matrix[1])),norm,meshes,roll)||!angle(norm,matrix[9],65536,meshes,pitch))return false;
+  auto add=NativeActorCachedPose::add;auto negative=[](int32_t v){return int32_t(0u-uint32_t(v));};std::array<int32_t,3> column{matrix[2],matrix[6],matrix[10]};
+  if(roll){const int a=(-int(roll))&4095;const int32_t c=sine((a+1024)&4095),v=sine(a),x=column[0];column[0]=add(product(c,x),negative(product(v,column[1])));column[1]=add(product(c,column[1]),product(v,x));}
+  if(pitch){const int a=(-int(pitch))&4095;const int32_t c=sine((a+1024)&4095),v=sine(a),y=column[1];column[1]=add(product(c,y),negative(product(v,column[2])));column[2]=add(product(c,column[2]),product(v,y));}
+  if(!angle(column[2],column[0],65536,meshes,yaw))return false;out={pitch,yaw,roll};return true;
+ }
+ //484a40(actor,0) chooses484d00 selector3 at each ancestor and multiplies
+ //cached LOCAL bases leaf-to-root. Applied animation/world matrices differ.
+ template<class Read> static bool logicalWorld(WorldActorLedger::Handle actor,Read read,Matrix& out){
+  Matrix result=NativeActorCachedPose::identity();std::array<bool,WorldActorLedger::Capacity> seen{};int depth=0;
+  while(actor.slot>=0){if(actor.slot>=WorldActorLedger::Capacity||seen[actor.slot]||depth++>=32)return false;seen[actor.slot]=true;Matrix local;WorldActorLedger::Handle parent;if(!read(actor,local,parent))return false;result=NativeActorCachedPose::multiply(local,result);actor=parent;}
+  out=result;return true;
+ }
+};
+
 //483270/483320 cache a bounding sphere and an axially symmetric radial
 //contact shape.499780 rejects spheres;499850/499930 compare directional
 //radii along the center displacement, using the cached world Y axes.
