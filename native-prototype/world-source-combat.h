@@ -221,7 +221,7 @@ struct NativeRadialContact {
   for(auto& value:direction)value=int32_t(0u-uint32_t(value));return distance<=NativeExplosion::add(firstExtent,extent(second,direction,meshes,sine));
  }
  struct Response {std::array<int32_t,3> first{},second{};int impactSpeed=0;};
- static int normalize(const std::array<int32_t,3>& vector,std::array<int32_t,3>& unit){const int length=ContactPhysics::forceLength({vector[0]/65536.0,vector[1]/65536.0,vector[2]/65536.0});unit=vector;if(length)for(int i=0;i<3;i++)unit[i]=NativeExplosion::ratio(vector[i],length);return length;}
+ static int normalize(const std::array<int32_t,3>& vector,std::array<int32_t,3>& unit){return ContactPhysics::normalizeFixed(vector,unit);}
  static std::array<int32_t,3> cross(const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){std::array<int32_t,3> out{};for(int i=0;i<3;i++){const int j=(i+1)%3,k=(i+2)%3;out[i]=int32_t(std::trunc((static_cast<long double>(a[j])*b[k]-static_cast<long double>(a[k])*b[j])/65536));}return out;}
  //496130/496660: quantized normal/tangent decomposition, nearest-even mass
  //exchange and anchored mass adjustment. This adapter does not

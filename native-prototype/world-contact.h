@@ -157,6 +157,8 @@ struct ContactPhysics {
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> rootVerticalPrepared;
+ std::function<bool(int,uint32_t&)> sourceRootForceFlags;
+ mutable int nativeSlopeKey=INT32_MIN;mutable std::array<std::array<int32_t,3>,9> nativeSlopeVectors{},nativeSlopeForces{};
  std::function<bool(int)> preserveRootRotation;
  std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
  std::function<void(int,int,int32_t)> liquidTransition;
@@ -350,9 +352,9 @@ struct ContactPhysics {
  int liquidLift(int group)const{if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return 0;const int id=c.stacks[group].front();const uint32_t flags=motionRootFlags?motionRootFlags(group):world.parts[id].flags;if(!(flags&0x4000000u)||!states[group].submerged)return 0;const auto p=position(id);const auto& cell=world.cells.at(world.cell(p.x,p.z));if(cell.type==7)return 0;const int64_t depth=std::abs(int64_t(cell.water))-int64_t(std::trunc(p.y*65536))-world.parts[id].bounds[2];return depth>0?int(depth>>2):0;}
  // Generic native leaf policy (49a3c0/49af60). Wrappers retain their separate
  // adapter until their class2 terrain/force path is reconstructed.
- uint32_t leafForceFlags(int group)const{return motionRootFlags&&c.stacks[group].size()==1?motionRootFlags(group):0x40008000u;}
+ uint32_t leafForceFlags(int group)const{uint32_t flags=0;if(sourceRootForceFlags&&sourceRootForceFlags(group,flags))return flags;return motionRootFlags&&c.stacks[group].size()==1?motionRootFlags(group):0x40008000u;}
  bool rootSleeps(int group)const{return (leafForceFlags(group)&0x40000000u)!=0;}
- ContactVector rootDownhill(int group,ContactVector at)const{return (leafForceFlags(group)&0x200100u)?ContactVector{}:downhill(at.x,at.z)*.125;}
+ ContactVector rootDownhill(int group,ContactVector at)const{if(leafForceFlags(group)&0x200100u)return {};const auto force=nativeDownhillForce(at.x,at.z);return {force[0]/65536.0,force[1]/65536.0,force[2]/65536.0};}
  bool pointGrounded(int group)const{return motionRootFlags&&c.stacks[group].size()==1&&states[group].grounded&&rootMotion(group).freeKnown()&&!rootMotion(group).isFree();}
  ContactVector groundMovement(int group,ContactVector delta)const{const int root=c.stacks[group].front();const auto at=position(root);const double x=quant(at.x+delta.x),z=quant(at.z+delta.z);return {x-at.x,(world.height(x,z)-world.parts[root].bounds[2])/65536.0-at.y,z-at.z};}
  void finishPointGround(int group){auto& state=states[group];state.grounded=true;updateRootMotion(group);state.grounded=!rootMotion(group).isFree();for(int id:c.stacks[group])c.pieces[id].airborne=!state.grounded;if(state.grounded&&state.velocity.length()==0)state.moving=false;}
@@ -365,10 +367,23 @@ struct ContactPhysics {
  //41fc20 uses x87 x*float(x)+y*float(y)+z*z, truncates scaled sum to
  //the low32-bit word, then42a730 integer square root and<<8.
  static int forceLength(ContactVector velocity){const int x=int(std::trunc(velocity.x*65536)),y=int(std::trunc(velocity.y*65536)),z=int(std::trunc(velocity.z*65536));const double sum=double(x)*double(float(x))+double(y)*double(float(y))+double(z)*double(z);const uint32_t squared=uint32_t(uint64_t(std::trunc(sum/65536.0)));return int(std::sqrt(double(squared)))*256;}
+ //41fdb0/41fc70 use the native quantized length and float denominator.
+ static int normalizeFixed(const std::array<int32_t,3>& vector,std::array<int32_t,3>& unit){
+  const int length=forceLength({vector[0]/65536.0,vector[1]/65536.0,vector[2]/65536.0});unit=vector;
+  if(length)for(int axis=0;axis<3;axis++)unit[axis]=nativeFloatCallInteger(static_cast<long double>(vector[axis])/float(length)*65536.0L);
+  return length;
+ }
+ //49f550 initializes a constant lookup for K; this is not an actor pose cache.
+ void initializeNativeSlopeForces()const{
+  if(nativeSlopeKey==world.slopeK)return;const int k=world.slopeK,negative=int32_t(0u-uint32_t(k)),doubleNegative=int32_t(0u-uint32_t(k)*2u);
+  const std::array<std::array<int32_t,3>,9> raw{{{0,0,0},{65536,doubleNegative,65536},{65536,doubleNegative,-65536},{-65536,doubleNegative,-65536},{-65536,doubleNegative,65536},{65536,negative,0},{0,negative,-65536},{-65536,negative,0},{0,negative,65536}}};
+  for(size_t id=0;id<raw.size();id++){normalizeFixed(raw[id],nativeSlopeVectors[id]);for(int axis=0;axis<3;axis++)nativeSlopeForces[id][axis]=forceProduct(nativeSlopeVectors[id][axis],8192);}nativeSlopeKey=k;
+ }
+ std::array<int32_t,3> nativeDownhillForce(double x,double z)const{initializeNativeSlopeForces();return nativeSlopeForces.at(world.slope(x,z));}
  ContactVector forces(ContactVector v,bool submerged,bool gravity=true,int material=-1,bool snap=true,int liquidType=1,int upward=0,uint32_t flags=0x40008000u)const{
   if(gravity&&!(flags&0x200000u))v.y-=.125;
   if(flags&0x8000u){const int vx=int(std::trunc(v.x*65536)),vy=int(std::trunc(v.y*65536)),vz=int(std::trunc(v.z*65536));int resistance=material>=0&&(flags&0x100u)?world.surfaces.at(material*2):submerged?liquidResistance(liquidType):material>=0?world.surfaces.at(material*2):0x666;if(!(flags&0x100u))resistance=forceProduct(resistance,int(std::sqrt(double(forceLength(v))))*256);const int factor=65536-resistance;v={forceProduct(vx,factor)/65536.0,forceProduct(vy,factor)/65536.0,forceProduct(vz,factor)/65536.0};}
-  v.y+=upward/65536.0;if(snap&&(flags&0x40000000u)&&forceLength(v)<6553)v={};return v;
+  v.y+=upward/65536.0;if(snap&&(flags&0x40000000u)){const int length=forceLength(v);if(length&&length<6553)v={};}return v;
  }
  void impulseBody(int bodyMass,ContactVector& velocity,int b,ContactVector normal,int targetMass){if(parented(b))targetMass=parentBody.mass;else if(b>=0&&!integrates(b)){b=-1;targetMass=int(std::min<int64_t>(int64_t(targetMass)*256,std::numeric_limits<int>::max()-bodyMass));}normal=normal.unit();ContactVector other=b>=0?responseVelocity(b):ContactVector{};auto result=contactImpulse(bodyMass,int(std::trunc(velocity.dot(normal)*65536)),targetMass,int(std::trunc(other.dot(normal)*65536)),53083);velocity=velocity+normal*(result[0]/65536.0-velocity.dot(normal));if(parented(b)){*parentBody.velocity=other+normal*(result[1]/65536.0-other.dot(normal));if(parentBody.contacted)*parentBody.contacted=true;}else if(b>=0){states[b].velocity=other+normal*(result[1]/65536.0-other.dot(normal));states[b].moving=true;requestRootMotion(b,true);for(int id:c.stacks[b])c.pieces[id].airborne=true;}}
  ContactVector bodyResponseNormal(int a,int b,ContactVector normal)const{if(b>=0&&(c.pieces[c.stacks[a].front()].entityType==9||c.pieces[c.stacks[b].front()].entityType==9)){const auto delta=responsePosition(a)-responsePosition(b);if(delta.length()>1.0/65536)return delta.unit();}return normal;}
@@ -428,7 +443,7 @@ struct ContactPhysics {
    if(dx*dx+dz*dz<radius*radius&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1)top=std::max(top,(tree.position[1]+tree.bounds[3])/65536.0);
   }}return top;
  }
- // Original slope ID selects a fixed downhill basis; do not differentiate quantized cell edges.
+ // Geometry direction adapter. Forces use the separately recovered native lookup.
  ContactVector downhill(double x,double z)const{
   const double k=world.slopeK/65536.0;const std::array<ContactVector,9> directions{{{0,0,0},{1,-2*k,1},{1,-2*k,-1},{-1,-2*k,-1},{-1,-2*k,1},{1,-k,0},{0,-k,-1},{-1,-k,0},{0,-k,1}}};
   const int id=world.slope(x,z);if(!id)return {};auto d=directions.at(id).unit();return {quant(d.x),quant(d.y),quant(d.z)};
