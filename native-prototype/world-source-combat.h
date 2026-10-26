@@ -130,6 +130,19 @@ struct NativeRootPhysicalClock {
  static bool contacts(uint32_t flags,bool unparented){return unparented&&!(flags&0x200u);}
  static void finish(uint32_t& flags,uint16_t mode,bool unparented){if(unparented&&(flags&0x2001u)==0x2001u&&!(mode&1u)&&!(flags&0x1420u))flags&=~1u;}
 };
+//48c840/485600 leave both liquid bytes zero in a new common actor.
+//49dcf0 refreshes exposure on EVERY immersed visit;49df60 clears only wet
+//mode. Ring and material callbacks are separate ordered dispatcher events.
+struct NativeActorLiquidState {
+ uint8_t material=0,remaining=0;
+ struct Event {bool contact=false,entered=false,left=false,ring=false,rootUpdate=false,exitCallback=false;uint8_t encountered=7,remembered=0;};
+ bool refresh(uint32_t& flags,ContactMotionMode& mode,int32_t appliedY,int32_t lower,int32_t surface,int encountered,bool sheep,Event& out){
+  Event event;event.remembered=material;if(flags&0x10000000u){out=event;return true;}if(!(mode.known&2u)||encountered<0||encountered>7)return false;event.encountered=uint8_t(encountered);const bool wet=(mode.bits&2u)!=0;
+  if(surface&&NativeActorCachedPose::add(appliedY,lower)<surface){event.ring=!wet;if(encountered!=7){event.contact=event.rootUpdate=true;event.entered=!wet;mode.bits|=2u;flags|=0x8000000u;material=uint8_t(encountered);remaining=sheep?64:16;}}
+  else if(wet){mode.bits&=uint16_t(~2u);event.left=event.ring=true;event.exitCallback=encountered!=7;}
+  event.remembered=material;out=event;return true;
+ }
+};
 //49bf00/49c2e0: tank2 uses a dedicated terrain preparation and
 //fixed XZ wrapper envelope, not4895f0's union of descendant extents.
 struct NativeTankRootPoseUpdate {
