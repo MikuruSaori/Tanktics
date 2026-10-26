@@ -224,6 +224,21 @@ struct NativeActorPoseConversion {
   out=result;return true;
  }
 };
+//49a3c0 angular tail. The graphic+0xc node's flag10 is produced by the
+//native viewport projection; it is not the portable model visibility flag.
+struct NativeActorAngularMotion {
+ enum Result {Unresolved=-1,Skipped=0,Applied=1};
+ static bool magnitude(int32_t velocity,int32_t radius,uint16_t& out){
+  if(radius<=0)return false;const uint32_t speed=velocity<0?0u-uint32_t(velocity):uint32_t(velocity);const int32_t shifted=int32_t(speed<<6);
+  const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(float(shifted))/float(radius)*65536.0L);const int32_t amount=NativeActorPoseConversion::product(745654,ratio);const int count=amount/65536;out=uint16_t((count&4095)-(ratio<0?1:0));return true;
+ }
+ static Result euler(const NativeActorCachedPose::Matrix& applied,const std::array<int32_t,3>& velocity,int32_t radius,int descriptor,uint32_t flags,uint16_t mode,uint8_t graphicFlags,const PartMeshes& meshes,const std::array<int,5120>& sine,std::array<int16_t,3>& out){
+  if(!partAngularEligible(flags,(mode&1u)!=0,(graphicFlags&0x10u)!=0))return Skipped;if(descriptor!=2)return Unresolved;uint16_t pitch,roll;if(!magnitude(velocity[2],radius,pitch)||!magnitude(velocity[0],radius,roll))return Unresolved;if(velocity[2]<0)pitch=uint16_t(0u-pitch);if(velocity[0]>0)roll=uint16_t(0u-roll);
+  const auto rotation=modelEffectRotation(int16_t(pitch),0,int16_t(roll),sine);NativeActorCachedPose::Matrix increment{},base=applied;for(int row=0;row<3;row++){base[row*4+3]=0;for(int column=0;column<3;column++)increment[row*4+column]=rotation[row][column];}
+  const auto rotated=NativeActorCachedPose::multiply(increment,base);std::array<int16_t,3> angles;if(!NativeActorPoseConversion::euler2(rotated,meshes,[&](int a){return sine[a];},angles))return Unresolved;out=angles;return Applied;
+ }
+};
+
 
 //483270/483320 cache a bounding sphere and an axially symmetric radial
 //contact shape.499780 rejects spheres;499850/499930 compare directional
