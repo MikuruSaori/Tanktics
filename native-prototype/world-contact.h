@@ -192,7 +192,7 @@ struct ContactPhysics {
  // These local velocities are distinct from the wrapper's world velocity.
  //4227b0 accepts a spilled float and FISTP rounds nearest/even; integer
  //FILD operands stay exact until that call boundary. Invalid yields80000000.
- static int stackInteger(long double value){const float spilled=float(value);if(!std::isfinite(spilled))return INT32_MIN;const long double rounded=std::nearbyint(static_cast<long double>(spilled));return rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);}
+ static int stackInteger(long double value){return nativeFloatCallInteger(value);}
  static int stackDamping(int velocity){return stackInteger(static_cast<long double>(velocity)*.9750061f);}
  static void stackExchange(int massA,int& a,int massB,int& b){
   const int momentumA=stackInteger(static_cast<long double>(a)*massA/65536.0L),momentumB=stackInteger(static_cast<long double>(b)*massB/65536.0L);const int total=int32_t(uint32_t(massA)+uint32_t(massB)),momentum=int32_t(uint32_t(momentumA)+uint32_t(momentumB));const int average=total?stackInteger(static_cast<long double>(momentum)/total*65536.0L):INT32_MIN,shared=stackInteger(static_cast<long double>(average)*1.5L);a=int32_t(uint32_t(shared)-uint32_t(stackInteger(static_cast<long double>(a)*.5L)));b=int32_t(uint32_t(shared)-uint32_t(stackInteger(static_cast<long double>(b)*.5L)));

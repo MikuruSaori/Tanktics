@@ -448,6 +448,15 @@ void alignmentTests(ContactPhysics& p,Crane& crane,PartMeshes& meshes,Scenery& s
  check(meshes.parts.size()==7&&meshes.terrainAtan[127]==511,"Original mesh and terrain atan resources");
  check(terrainAlignmentAngle(65536,65536,meshes.terrainAtan)==511&&terrainAlignmentAngle(-65536,65536,meshes.terrainAtan)==-511,"Original signed angle endpoints");
  check(terrainAlignmentAngle(10,0,meshes.terrainAtan)==0,"Degenerate footprint guard");
+ // Independent table-index goldens at rounding boundaries. Both slope signs
+ // and negative runs exercise 49b150's absolute-value/sign branches.
+ std::array<uint16_t,128> indices{};for(size_t i=0;i<indices.size();i++)indices[i]=uint16_t(i);
+ for(const auto& row:std::array<std::array<int,3>,8>{{{3161,19116,21},{1731,9558,23},{3763,19116,25},{2032,9558,27},{2333,9558,31},{41283,131072,40},{42315,131072,41},{44379,131072,43}}}){
+  check(terrainAlignmentAngle(row[0],row[1],indices)==row[2],"Native terrain FISTP index");
+  check(terrainAlignmentAngle(-row[0],row[1],indices)==-row[2],"Native terrain negative rise");
+  check(terrainAlignmentAngle(row[0],-row[1],indices)==-row[2],"Native terrain negative run");
+ }
+ check(nativeFloatCallInteger(2.5L)==2&&nativeFloatCallInteger(3.5L)==4&&nativeFloatCallInteger(-2.5L)==-2,"Native float call ties to even");
  const std::array<int,6> bounds{-65536,65536,-32768,32768,-65536,65536};
  auto flat=terrainAlignmentFootprint([](double,double){return 3*65536;},0,0,bounds,meshes.terrainAtan);check(flat.pitch==0&&flat.roll==0&&flat.height==229376,"Flat terrain anchor and zero tilt");
  auto slopeX=terrainAlignmentFootprint([](double x,double){return int(3*65536+x*16384);},0,0,bounds,meshes.terrainAtan);check(slopeX.roll==156&&slopeX.pitch==0,"Original quarter-slope roll");
@@ -456,6 +465,13 @@ void alignmentTests(ContactPhysics& p,Crane& crane,PartMeshes& meshes,Scenery& s
  vector=transformPartVector(0,1,0,1024,0,0);check(std::abs(vector[1])<1e-9&&std::abs(vector[2]-1)<1e-9,"Original pitch matrix convention");
  vector=transformPartVector(1,0,0,0,0,1024);check(std::abs(vector[0])<1e-9&&std::abs(vector[1]-1)<1e-9,"Original roll matrix convention");
  c.installMeshes(meshes,scene);p.alignmentAtan=&meshes.terrainAtan;
+ // Cached footprint sampling stays the same when only yaw changes.
+ {TankPiece part=c.pieces[0];part.x=10;part.z=10;part.offsetX=.25;part.offsetZ=.5;
+  const std::array<int,6> asymmetric{-30000,70000,-12000,40000,-50000,20000};
+  const auto expected=terrainAlignmentFootprint([&](double x,double z){return p.world.height(x,z);},int((part.x+part.offsetX)*65536),int((part.z+part.offsetZ)*65536),asymmetric,meshes.terrainAtan);
+  for(int yaw:{0,3,7,12}){part.turn=yaw;part.spinYaw=79;const auto actual=terrainAlignment(p.world,part,asymmetric,meshes.terrainAtan);check(actual.pitch==expected.pitch&&actual.roll==expected.roll&&actual.height==expected.height,"Terrain adapter retains cached footprint across yaw");}
+ }
+
  for(int id=0;id<7;id++)for(int turn:{0,4,8,12}){
   crane.physics=nullptr;crane.training.reset();crane.reset();p.reset();for(int other=0;other<7;other++)if(other!=id)c.remove(other);
   auto& part=c.pieces[id];part.turn=turn;bool found=false;
