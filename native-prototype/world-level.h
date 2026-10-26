@@ -313,7 +313,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::vector<NativeActorGeometry> nativeProtectionGeometry;
  std::vector<NativeProtectionBinding> nativeProtectionBindings;std::vector<WorldActorLedger::Handle> nativeProtectionParents;std::vector<NativeProtectionRelease> nativeProtectionReleases;
  struct TankContactPose {WorldActorLedger::Handle actor;NativeActorCachedPose pose;uint32_t flags=0;int rotationMode=2;int32_t mass=0,radius=0;};std::vector<TankContactPose> nativeTankContactPoses;
- struct NativeBodyContactPose {WorldActorLedger::Handle actor,parent;NativeActorCachedPose pose;NativeActorTransformClock transform;ContactMotionMode motion;NativeActorLiquidState liquidState;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;bool attachmentRegistrationPending=false,radarOwnerRegistered=false,attachmentClassRegistered=false,snapshotTaken=false,projectionKnown=false,nativeVelocityOwned=false;uint8_t projectionFlags=0,interactionMarker=255,graphicMarker=0;bool graphicMarkerKnown=false;uint32_t flags=0;int rotationMode=0;std::array<int,6> bounds{};int32_t mass=0,radius=0;};std::vector<NativeBodyContactPose> nativeBodyContactPoses;
+ struct NativeBodyContactPose {WorldActorLedger::Handle actor,parent;NativeActorCachedPose pose;NativeActorTransformClock transform;ContactMotionMode motion;NativeActorLiquidState liquidState;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;bool attachmentRegistrationPending=false,radarOwnerRegistered=false,attachmentClassRegistered=false,snapshotTaken=false,projectionKnown=false,nativeVelocityOwned=false;uint8_t projectionFlags=0,interactionMarker=255,graphicMarker=0,pickupMarkerTicks=0;bool graphicMarkerKnown=false;uint32_t flags=0;int rotationMode=0;std::array<int,6> bounds{};int32_t mass=0,radius=0;};std::vector<NativeBodyContactPose> nativeBodyContactPoses;
  std::vector<WorldActorLedger::Handle> nativeLandVerticalPrepared;std::vector<std::array<int32_t,2>> nativeMemberVelocityXZ;bool nativeCarrierClockPrepared=false;std::array<WorldActorLedger::Handle,3> nativeCarrierTransformActors;std::array<NativeActorTransformClock,3> nativeCarrierTransforms;std::array<NativeActorCachedPose,3> nativeCarrierPoses;bool nativeMagnetTransformOn=false;uint32_t nativeCarrierPoseFlags=0;WorldActorLedger::Handle nativeCarrierLoad;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
@@ -781,15 +781,35 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  FactorySheep* worker(int id){auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
  const FactorySheep* worker(int id)const{auto it=std::find_if(factorySheep.begin(),factorySheep.end(),[id](const auto& s){return s.piece==id;});return it==factorySheep.end()?nullptr:&*it;}
+ //477e00 uses the magnet's applied Y column and nominal18a radius.
+ bool nativeMagnetAttractionPoint(WorldActorLedger::Handle magnet,std::array<int32_t,3>& out)const{
+  if(!nativeCarrierTransformOwnersLive()||!NativePhysicalLinks::same(magnet,nativeCarrierTransformActors[2]))return false;
+  const auto* pose=nativeCarrierContactPose(magnet);NativeActorGeometry geometry;if(!pose||!nativeCarrierGeometry(magnet,geometry)||geometry.radius<=0)return false;
+  std::array<int32_t,3> point;for(int axis=0;axis<3;axis++)point[axis]=NativeActorCachedPose::add(pose->world[axis*4+3],NativeComponentAttachmentMotion::momentum(-geometry.radius,pose->world[axis*4+1]));out=point;return true;
+ }
+ //477d50 publishes source f4 velocity before477eb0 electrical geometry and
+ //482f30's first-only1ec marker. It does not unparent or integrate the object.
+ int attractNativeMagnetLoad(WorldActorLedger::Handle magnet,WorldActorLedger::Handle load){
+  if(paused||!actors.valid(load)||!physicalLinksReady)return AttachmentUnknown;const int body=actorOwners.bodyForActor(load);auto* state=nativeBodyContactPose(load);
+  if(!state||body<0||body>=int(level.components.pieces.size())||!level.components.pieces[body].active||level.components.pieces[body].group<0||level.components.pieces[body].group>=int(level.components.stacks.size())||!(state->motion.known&1u)||!physicalLinks.tracked(load)||(actors.slots[load.slot].nativeClass!=0&&actors.slots[load.slot].nativeClass!=9))return AttachmentUnknown;
+  std::array<int32_t,3> point,velocity;const std::array<int32_t,3> applied{state->pose.world[3],state->pose.world[7],state->pose.world[11]};if(!nativeMagnetAttractionPoint(magnet,point))return AttachmentUnknown;
+  for(int axis=0;axis<3;axis++)velocity[axis]=NativeTankTerrainPreparation::sar(NativeActorCachedPose::add(point[axis],int32_t(0u-uint32_t(applied[axis]))),1);
+  if(!(state->motion.bits&1u))state->motion.request(state->flags,true);
+  if(!writeNativeBodyVelocity(body,velocity))throw std::runtime_error("Native magnet attraction velocity binding changed");
+  carrier.magnetStreaks.emit(point,applied,[this](){return physics.random();});
+  if(!(state->flags&0x1000000u)){state->flags|=0x1000000u;state->pickupMarkerTicks=12;}
+  return AttachmentPrepared;
+ }
  //423210: selection releases a treadmill child before later magnet contact.
  //Preserve cached rotations, history, animation, velocity and sheep private mode.
- int releaseNativeTreadmillSheep(WorldActorLedger::Handle actor,WorldActorLedger::Handle base){
+ int releaseNativeTreadmillSheep(WorldActorLedger::Handle actor,WorldActorLedger::Handle base,bool prepareOnly=false){
   if(paused||!actors.valid(actor)||!actors.valid(base)||!physicalLinksReady)return AttachmentUnknown;
   const int body=actorOwners.bodyForActor(actor);if(body<0||body>=int(level.components.pieces.size())||!level.components.pieces[body].active||actors.slots[actor.slot].nativeClass!=9)return AttachmentUnknown;
   auto* sheep=worker(body);auto* state=nativeBodyContactPose(actor);if(!sheep||!state||sheep->factory<0||sheep->factory>=int(factories.size()))return AttachmentUnknown;
   auto& factory=factories[sheep->factory];const auto expected=actorOwners.staticActor(factory.source,9),root=actorOwners.staticActor(factory.source,1);
   if(factory.phase!=FactoryRuntime::Live||!factory.registered()||level.sourceRetired(factory.source)||!actors.valid(root)||actors.slots[root.slot].nativeClass!=13||!NativePhysicalLinks::same(base,expected)||actors.slots[base.slot].nativeClass!=15)return AttachmentUnknown;
   if(!physicalLinks.tracked(actor)||!physicalLinks.tracked(base)||!NativePhysicalLinks::same(state->parent,base)||!NativePhysicalLinks::same(physicalLinks.parent(actor),base)||!physicalLinks.children(actor).empty()||!nativeContactSpatial.tracked(actor))return AttachmentUnknown;
+  if(prepareOnly)return AttachmentPrepared;
   const std::array<int32_t,3> at{state->pose.world[3],state->pose.world[7],state->pose.world[11]};
   if(!physicalLinks.attach(actor,{}))throw std::runtime_error("Native treadmill unparent admission changed");
   state->parent={};state->pose.setLocalTranslation(at);state->flags|=0x1000u;
@@ -797,6 +817,19 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   factory.sheep=uint8_t(factory.sheep-1);if(factory.sheep<6)factory.speed=uint8_t(factory.speed-1);
   sheep->factory=-1;level.sceneOverrides.erase(level.sourceIndices.at(body));level.sourceDepthOverrides.erase(level.sourceIndices.at(body));
   auto& part=level.components.pieces[body];const double x=at[0]/65536.0,z=at[2]/65536.0;part.x=int(std::floor(x));part.z=int(std::floor(z));part.offsetX=x-part.x;part.offsetZ=z-part.z;part.y=at[1]/65536.0;
+  return AttachmentPrepared;
+ }
+ //477980 case9 after477be0 has supplied an admitted new candidate. The
+ //caller owns its era-indexed selected UID; cached-selection/finder branches
+ //remain separate. Full attraction occurs before423210 and the sheep suffix.
+ int selectNativeMagnetResource(WorldActorLedger::Handle magnet,WorldActorLedger::Handle load,WorldActorLedger::Handle& selected,bool sourceCandidateKnown=false){
+  if(!sourceCandidateKnown||paused||!actors.valid(load)||actors.slots[load.slot].nativeClass!=9)return AttachmentUnknown;
+  const int body=actorOwners.bodyForActor(load);auto* state=nativeBodyContactPose(load);std::array<int32_t,3> point;
+  if(!state||body<0||body>=int(level.components.pieces.size())||!level.components.pieces[body].active||level.components.pieces[body].group<0||level.components.pieces[body].group>=int(level.components.stacks.size())||!(state->motion.known&1u)||!physicalLinksReady||!physicalLinks.tracked(load)||!nativeMagnetAttractionPoint(magnet,point))return AttachmentUnknown;
+  auto* sheep=worker(body);WorldActorLedger::Handle base;
+  if(actors.slots[load.slot].nativeResourceCategory==0&&sheep){base=physicalLinks.parent(load);if(base.slot>=0&&actors.valid(base)&&actors.slots[base.slot].nativeClass==15&&releaseNativeTreadmillSheep(load,base,true)!=AttachmentPrepared)return AttachmentUnknown;}
+  selected=load;if(attractNativeMagnetLoad(magnet,load)!=AttachmentPrepared)throw std::runtime_error("Native admitted resource selection changed");
+  if(actors.slots[load.slot].nativeResourceCategory==0&&sheep){if(base.slot>=0&&actors.valid(base)&&actors.slots[base.slot].nativeClass==15&&releaseNativeTreadmillSheep(load,base)!=AttachmentPrepared)throw std::runtime_error("Native selected treadmill release changed");if(sheep->mode!=0x10)sheep->mode=int((uint32_t(sheep->mode)&0xffff8400u)|0x400u);}
   return AttachmentPrepared;
  }
  void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;syncNativePhysicalBody(s.piece);level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
@@ -4603,6 +4636,31 @@ void levelNativeRadarRemovalTests(){
   check(sim.actors.count==actors&&sim.physics.randomState==seed&&sim.effects->pool.order.size()==effectCount,"Radar removal allocates no actors/effects and consumes no simulation RNG");sim.effects->pool.flush();check(!sim.effects->pool.slots[effect].active&&sim.effects->pool.order.size()==effectCount-1,"Deferred delay-effect cleanup completes exactly once after the radar event");
  }
  std::cout<<checks<<" original radar removal command owner group voice UI and rank-lifecycle checks passed\n";
+}
+void levelNativeMagnetSelectionTests(){
+ using Vec=std::array<int32_t,3>;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int scenario=0;scenario<6;scenario++){
+  LoadedLevel level("L:0");LevelSimulation sim(level,true);int body=-1;
+  if(!scenario){for(size_t id=0;id<level.components.pieces.size();id++)if(level.components.pieces[id].entityType==0&&level.components.stacks[level.components.pieces[id].group].size()==1){body=int(id);break;}}
+  else for(size_t obstacle=0;obstacle<sim.physics.world.obstacles.size();obstacle++)if(sim.resourceObstacle(int(obstacle))){const auto& entity=level.data.entities[sim.physics.world.sourceObstacles[obstacle][1]];if((scenario==1&&entity.model==575)||(scenario>1&&entity.subtype==4&&entity.state==0)){body=sim.registerResource(int(obstacle));break;}}
+  check(body>=0,"Magnet selection uses actual original part, boulder and white sheep actors");const auto load=sim.actorOwners.body(body),magnet=sim.nativeCarrierTransformActors[2];auto* state=sim.nativeBodyContactPose(load);sim.carrier.x=sim.carrier.z=40;sim.carrier.y=20;sim.bird.yaw=0;sim.commitNativeCarrierBasePoses();
+  Vec point;NativeActorGeometry geometry;check(state&&sim.nativeCarrierGeometry(magnet,geometry)&&sim.nativeMagnetAttractionPoint(magnet,point),"477e00 resolves the real magnet applied cache and constructor radius");const auto magnetPose=*sim.nativeCarrierContactPose(magnet);check(point==Vec{magnetPose.world[3],NativeActorCachedPose::add(magnetPose.world[7],-geometry.radius),magnetPose.world[11]},"Upright original attraction point is one exact nominal radius below the applied magnet center");
+  check(sim.setNativeIndependentContactPose(load,{point[0]+1,point[1]+3,point[2]-5},2,{}),"Actual load fixture supplies its independent logical native pose");state->pose.snapshot();state->pose.world[3]=point[0]+3;state->pose.world[7]=point[1]-7;state->pose.world[11]=point[2]+9;const auto before=state->pose;state->motion.known=3;state->motion.bits=2;state->flags&=~(0x1000000u|0x100000u);state->pickupMarkerTicks=42;state->liquidState={1,31};state->transform.start(7,sharedActorTransforms().programs[7]);
+  auto* sheep=sim.worker(body);const int mode=scenario==4?0x10:scenario==5?int(0x81234567u):0x20;if(sheep)sheep->mode=mode;WorldActorLedger::Handle base;
+  if(scenario>=3){check(bool(sheep),"Treadmill selection fixture has the real source sheep private state");base=sim.actorOwners.staticActor(sim.factories[0].source,9);check(sim.physicalLinks.attach(load,base)&&sim.nativeContactSpatial.attach(load),"Treadmill selection prepares actual class15 ancestry and cached spatial ownership");state->parent=base;sheep->factory=0;sim.factories[0].sheep=1;sim.factories[0].speed=1;}
+  WorldActorLedger::Handle selected;const auto seed=sim.physics.randomState;const int count=sim.actors.count;const auto effects=sim.effects->pool.order.size();const auto oldFlags=state->flags;sim.paused=true;check(sim.attractNativeMagnetLoad(magnet,load)==LevelSimulation::AttachmentUnknown&&sim.physics.randomState==seed&&state->flags==oldFlags,"Pause cannot mutate attraction, marker or electrical RNG");sim.paused=false;
+  if(scenario)check(sim.selectNativeMagnetResource(magnet,load,selected)==LevelSimulation::AttachmentUnknown&&selected.slot<0&&sim.physics.randomState==seed&&(!sheep||sheep->mode==mode),"A missing477be0 candidate producer cannot begin resource selection");
+  const auto known=state->motion.known;state->motion.known=0;check(sim.attractNativeMagnetLoad(magnet,load)==LevelSimulation::AttachmentUnknown&&sim.physics.randomState==seed,"Unknown native free-mode profile refuses before velocity and effects");state->motion.known=known;
+  const Vec applied{before.world[3],before.world[7],before.world[11]};uint32_t expectedSeed=seed;MagnetStreaks expected;expected.emit(point,applied,[&](){expectedSeed=expectedSeed*0x41c64e6bu+0x3039u;return int(expectedSeed>>16)&0x7fff;});
+  const int result=scenario?sim.selectNativeMagnetResource(magnet,load,selected,true):sim.attractNativeMagnetLoad(magnet,load);check(result==LevelSimulation::AttachmentPrepared&&(!scenario||NativePhysicalLinks::same(selected,load)),"Source admitted resource selection publishes the actual target UID and attraction step");ContactVector velocity;check(sim.readNativeBodyVelocity(body,velocity)&&SourceCombat::fixedPoint(velocity)==Vec{-2,3,-5},"477d50 uses current applied XYZ and signed arithmetic half-delta including negative odd differences");
+  check(state->motion.isFree()&&(state->motion.bits&2u)&&state->liquidState.remaining==31&&state->pickupMarkerTicks==12&&(state->flags&0x1000000u),"Attraction requests free motion, preserves wet state and sets first-only12 marker");
+  bool streaks=sim.carrier.magnetStreaks.strips.size()==expected.strips.size();for(size_t i=0;i<expected.strips.size()&&streaks;i++){const auto& actual=sim.carrier.magnetStreaks.strips[i];const auto& wanted=expected.strips[i];streaks=actual.previous==wanted.previous&&actual.from==wanted.from&&actual.to==wanted.to;}
+  check(streaks&&sim.physics.randomState==expectedSeed&&sim.carrier.magnetStreaks.revision==1,"Native selection uses existing original recursive electrical geometry and gameplay RNG sequence");
+  check(state->pose.world==before.world&&state->pose.previousWorld==before.previousWorld&&state->pose.previousPosition==before.previousPosition&&state->pose.previousAngles==before.previousAngles&&state->transform.program==7&&sim.actors.count==count&&sim.effects->pool.order.size()==effects,"Selection preserves applied/history/animation and creates no physical or sprite-pool actors");
+  if(scenario>=3){check(sheep->factory<0&&sim.factories[0].sheep==0&&sim.factories[0].speed==0&&sim.nativeIndependentContactPose(load)&&state->pose.logicalPosition==applied,"Resource selection runs actual treadmill release after attraction without erasing its new velocity");const int wanted=mode==0x10?0x10:int((uint32_t(mode)&0xffff8400u)|0x400u);check(sheep->mode==wanted,"477980 preserves mode10 or exact high-bit mask while selecting400 for other sheep modes");}else check(state->pose.logicalPosition==before.logicalPosition&&(!sheep||sheep->mode==int((uint32_t(mode)&0xffff8400u)|0x400u)),"Free resource selection does not rewrite logical pose and applies the separate sheep-only mode suffix");
+  state->pickupMarkerTicks=5;check(sim.attractNativeMagnetLoad(magnet,load)==LevelSimulation::AttachmentPrepared&&state->pickupMarkerTicks==5&&(!sheep||scenario<3||sheep->factory<0)&&(!sheep||scenario<3||sim.factories[0].sheep==0),"Subsequent cached attraction preserves marker countdown and cannot repeat treadmill removal");
+ }
+ std::cout<<checks<<" original native magnet attraction electrical and resource-selection ordering checks passed\n";
 }
 void levelNativeTreadmillReleaseTests(){
  using Pose=NativeActorCachedPose;using Vec=std::array<int32_t,3>;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
