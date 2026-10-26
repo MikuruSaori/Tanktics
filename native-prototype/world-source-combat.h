@@ -57,6 +57,25 @@ NativeActorTransforms decodeActorTransforms(const std::vector<uint8_t>& bytes){
  return out;
 }
 const NativeActorTransforms& sharedActorTransforms(){static const auto data=decodeActorTransforms(sourceCombatBytes("-actor-transforms.bin"));return data;}
+//47e110/47e2e0/484e50/49a240: keep base-pose commit, active transform
+//application and499f00 snapshot as distinct phases. Inactive clocks do not
+//rebuild world matrices or reset the last applied animation frame.
+struct NativeActorCachedPose {
+ using Matrix=std::array<int32_t,12>;
+ static Matrix identity(){return {65536,0,0,0,0,65536,0,0,0,0,65536,0};}
+ static int32_t shift(int32_t value){return value>=0?value/256:-int32_t((-int64_t(value)+255)/256);}
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ static int32_t term(int32_t a,int32_t b){return int32_t(uint32_t(int64_t(shift(a))*shift(b)));}
+ static Matrix multiply(const Matrix& a,const Matrix& b){Matrix out{};for(int row=0;row<3;row++){for(int column=0;column<3;column++)for(int i=0;i<3;i++)out[row*4+column]=add(out[row*4+column],term(a[row*4+i],b[i*4+column]));out[row*4+3]=a[row*4+3];for(int i=0;i<3;i++)out[row*4+3]=add(out[row*4+3],term(a[row*4+i],b[i*4+3]));}return out;}
+ bool known=false;Matrix local=identity(),world=identity(),previousWorld=identity();int appliedFrame=-1;
+ void commitBase(const Matrix& base,const Matrix* parentBase=nullptr){local=base;world=parentBase?multiply(*parentBase,local):local;appliedFrame=-1;if(!known)previousWorld=world;known=true;}
+ void snapshot(){if(known)previousWorld=world;}
+ bool applyAnimation(const NativeActorTransformClock& clock,const NativeActorTransforms& data,const Matrix* parentApplied=nullptr){
+  if(!known||!clock.active())return false;if(clock.program>=21)throw std::runtime_error("Invalid cached actor transform program");const auto& program=data.programs[clock.program];if(clock.frame<program.base||clock.frame>=int(program.base)+(program.span&127))throw std::runtime_error("Invalid cached actor transform frame");
+  Matrix animated;if(clock.beforeLocal()){animated=multiply(data.matrices[clock.frame],local);for(int row=0;row<3;row++)animated[row*4+3]=local[row*4+3];}else animated=multiply(local,data.matrices[clock.frame]);
+  const auto root=identity();world=multiply(parentApplied?*parentApplied:root,animated);appliedFrame=clock.frame;return true;
+ }
+};
 const NativeConstructorBounds& sharedSwitchBounds(){static const auto bounds=decodeSwitchBounds(sourceCombatBytes("-switch-bounds.bin"));return bounds;}
 const NativeConstructorBounds& sharedResourceBounds(){static const auto bounds=decodeResourceBounds(sourceCombatBytes("-resource-bounds.bin"));return bounds;}
 const std::array<int32_t,982>& sharedActorMasses(){static const auto mass=decodeActorMasses(sourceCombatBytes("-actor-mass.bin"));return mass;}
