@@ -1,4 +1,5 @@
 #pragma once
+#include "world-native-number.h"
 #include <algorithm>
 #include <array>
 #include <climits>
@@ -8,13 +9,6 @@
 // atan bytes are resource 1:0 [0x5200,0x5300), loaded at original VA 0x61c000.
 struct TerrainAlignment {int pitch=0,roll=0,height=0;};
 
-// Original 4227b0: float call spill, then x87 FISTP under nearest-even mode.
-// Invalid conversions return the x87 indefinite integer rather than a C++ cast.
-inline int nativeFloatCallInteger(long double value){
- const float spilled=float(value);if(!std::isfinite(spilled))return INT32_MIN;
- const long double rounded=std::nearbyint(static_cast<long double>(spilled));
- return rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);
-}
 inline int terrainAlignmentAngle(int rise,int run,const std::array<uint16_t,128>& atan){
  if(!run)return 0;
  const int fixed=nativeFloatCallInteger(static_cast<long double>(rise)/run*65536.0L);

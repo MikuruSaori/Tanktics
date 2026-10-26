@@ -139,6 +139,7 @@
     "native-prototype/prepare-part-meshes.cjs",
     "native-prototype/world-part-meshes.h",
     "native-prototype/world-alignment.h",
+    "native-prototype/world-native-number.h",
     "native-prototype/test-world-alignment.cjs",
     "docs/TERRAIN-ALIGNMENT.md",
     "native-prototype/prepare-world-audio.cjs",

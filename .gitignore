@@ -188,6 +188,7 @@
 !/native-prototype/world-model-animation.h
 !/native-prototype/world-native-combat.h
 !/native-prototype/world-native-navigation.h
+!/native-prototype/world-native-number.h
 !/native-prototype/world-native-path.h
 !/native-prototype/world-native-reservations.h
 !/native-prototype/world-native-shading.h

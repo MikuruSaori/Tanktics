@@ -261,7 +261,7 @@ struct NativeActorPoseConversion {
  static bool inverseLocal(const std::array<int32_t,3>& position,const std::array<int16_t,3>& angles,int descriptor,const std::array<int,5120>& sine,Matrix& out){
   if(descriptor!=0&&descriptor!=2)return false;
   const auto axis=[&](int p,int y,int r){const auto rotation=modelEffectRotation(p,y,r,sine);Matrix result=NativeActorCachedPose::identity();for(int row=0;row<3;row++)for(int col=0;col<3;col++)result[row*4+col]=rotation[row][col];return result;};
-  const auto fullProduct=[](const Matrix& a,const Matrix& b){Matrix result{};for(int row=0;row<3;row++)for(int col=0;col<3;col++)for(int k=0;k<3;k++)result[row*4+col]=NativeActorCachedPose::add(result[row*4+col],int32_t(std::trunc(float(float(a[row*4+k])*float(b[k*4+col]))/65536.0f)));return result;};
+  const auto fullProduct=[](const Matrix& a,const Matrix& b){Matrix result{};for(int row=0;row<3;row++)for(int col=0;col<3;col++)for(int k=0;k<3;k++)result[row*4+col]=NativeActorCachedPose::add(result[row*4+col],nativeFloatCallInteger(static_cast<long double>(a[row*4+k])*b[k*4+col]/65536.0L));return result;};
   const Matrix x=axis(-int(angles[0]),0,0),y=axis(0,-int(angles[1]),0),z=axis(0,0,-int(angles[2]));Matrix rotation;
   if(descriptor==0)rotation=fullProduct(fullProduct(x,y),z);
   else if(!angles[0]&&!angles[1])rotation=NativeActorCachedPose::identity();
