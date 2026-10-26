@@ -80,6 +80,19 @@ struct NativeActorCachedPose {
   const auto root=identity();world=multiply(parentApplied?*parentApplied:root,animated);appliedFrame=clock.frame;return true;
  }
 };
+//49af60 grounded roots /49b530 free roots. Ground alignment/projection
+//occurs between prepare and finish, so compare angles after that callback.
+struct NativeRootPoseUpdate {
+ enum Action {None,Rotate,Translate,FullPose};
+ struct Preparation {bool free=false,moved=false,forced=false,contact=false,align=false,project=false;};
+ struct Decision {Action action=None;bool rebuildBounds=false,forced=false;bool stampsGrid()const{return action==Translate||action==FullPose;}uint32_t flagsAfter(uint32_t flags)const{if(stampsGrid())flags|=0x1000u;if(action==None)flags&=~0x1000u;if(forced)flags&=~0x400u;return flags;}};
+ static Preparation prepare(uint32_t flags,bool free,const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous){Preparation out;out.free=free;out.moved=current!=previous;out.forced=(flags&0x400u)!=0;out.contact=(flags&0x20u)!=0;out.project=!free&&(out.moved||out.forced);out.align=out.project&&(flags&0x800u);return out;}
+ static Decision finish(const Preparation& before,const std::array<int16_t,3>& angles,const std::array<int16_t,3>& previousAngles,bool children){Decision result;result.forced=before.forced;const bool turned=angles!=previousAngles;if(before.forced)result.action=FullPose;else if(before.moved)result.action=turned?FullPose:Translate;else if(turned||(before.free&&before.contact))result.action=Rotate;result.rebuildBounds=children&&(result.action==Rotate||result.action==FullPose);return result;}
+ //Grid removal/insertion belongs to the pose setter itself (484fd0/485460).
+ //4895f0 follows it, writing bounds only; no implicit restamp or radius rebuild.
+ template<class Pose,class Bounds> static void apply(const Decision& decision,uint32_t& flags,Pose pose,Bounds bounds){if(decision.action!=None)pose(decision.action);flags=decision.flagsAfter(flags);if(decision.rebuildBounds)bounds();}
+
+};
 const NativeConstructorBounds& sharedSwitchBounds(){static const auto bounds=decodeSwitchBounds(sourceCombatBytes("-switch-bounds.bin"));return bounds;}
 const NativeConstructorBounds& sharedResourceBounds(){static const auto bounds=decodeResourceBounds(sourceCombatBytes("-resource-bounds.bin"));return bounds;}
 const std::array<int32_t,982>& sharedActorMasses(){static const auto mass=decodeActorMasses(sourceCombatBytes("-actor-mass.bin"));return mass;}
