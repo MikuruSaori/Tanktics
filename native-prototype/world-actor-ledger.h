@@ -129,6 +129,22 @@ struct NativePlayerTankRosters {
   for(int index=found;index<player.count;index++)player.uids[index]=index<int(player.count)-1?player.uids[index+1]:0xffff;player.count=uint16_t(player.count-1);return Changed;
  }
 };
+//485ab0/486000/486060: intrusive control-group chains. Player creation
+//assigns seven buckets per owner; constructor af=ff means unlinked.
+struct NativeTankControlBuckets {
+ using Handle=WorldActorLedger::Handle;struct Node {Handle actor,previous,next;uint8_t bucket=255;};
+ WorldActorLedger& ledger;bool ready=false;std::array<Handle,28> heads{};std::vector<Node> nodes;
+ explicit NativeTankControlBuckets(WorldActorLedger& actors):ledger(actors),nodes(512){}
+ static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
+ bool tracked(Handle actor)const{return ledger.valid(actor)&&same(nodes[actor.slot].actor,actor);}
+ void initializeEmpty(){heads.fill({});std::fill(nodes.begin(),nodes.end(),Node{});ready=true;}
+ bool constructor(Handle actor){if(!ready||!ledger.valid(actor)||ledger.slots[actor.slot].nativeClass!=2)return false;auto& node=nodes[actor.slot];if(tracked(actor))return node.bucket==255;if(node.actor.slot>=0&&node.bucket!=255)return false;node={};node.actor=actor;return true;}
+ bool canPrepend(Handle actor,int bucket)const{if(!ready||bucket<0||bucket>=int(heads.size())||!tracked(actor))return false;const auto& node=nodes[actor.slot];if(node.bucket!=255||node.previous.slot>=0||node.next.slot>=0)return false;const auto head=heads[bucket];return head.slot<0||(tracked(head)&&!same(head,actor)&&nodes[head.slot].bucket==bucket&&nodes[head.slot].previous.slot<0);}
+ bool prepend(Handle actor,int bucket){if(!canPrepend(actor,bucket))return false;auto& node=nodes[actor.slot];node.bucket=uint8_t(bucket);node.next=heads[bucket];if(node.next.slot>=0)nodes[node.next.slot].previous=actor;heads[bucket]=actor;return true;}
+ bool unlink(Handle actor){if(!ready||!tracked(actor))return false;auto& node=nodes[actor.slot];if(node.bucket==255)return true;if(node.bucket>=heads.size())return false;const bool head=same(heads[node.bucket],actor);if(head){if(node.previous.slot>=0)return false;}else if(!tracked(node.previous)||nodes[node.previous.slot].bucket!=node.bucket||!same(nodes[node.previous.slot].next,actor))return false;if(node.next.slot>=0&&(!tracked(node.next)||nodes[node.next.slot].bucket!=node.bucket||!same(nodes[node.next.slot].previous,actor)))return false;
+  if(head)heads[node.bucket]=node.next;else nodes[node.previous.slot].next=node.next;if(node.next.slot>=0)nodes[node.next.slot].previous=node.previous;node.bucket=255;node.previous=node.next={};return true;
+ }
+};
 //488fb0/485730/48bfc0: class19 has a separate64-entry, eight-byte
 //private registry in addition to its ordinary512-entry global actor identity.
 //Graphic acquisition precedes this allocation in the eventual live constructor.

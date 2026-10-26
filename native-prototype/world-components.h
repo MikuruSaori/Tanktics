@@ -16,6 +16,7 @@ struct TankPiece {
  void stepFeedback(){graphic.observe(health.flash);const bool recovering=recovery.active;recovery.step();if(recovering&&(!recovery.active||recovery.remaining<25))writeGraphicMode(recovery.highlight?1:0);const bool flash=health.flash.remaining!=0;health.flash.step();if(flash){graphic.shade=health.flash.shade;if(!health.flash.remaining){writeGraphicMode(recovery.active?1:0);if(recovery.active)recovery.highlight=true;}}}
  ModelAnimationClock trackClock;bool trackAttached=false;
  uint64_t animationBirth=0,radarGroupEpoch=0; // Port lifetime guard for original radar detach/reattach group reset.
+ uint16_t radarWorkTicks=0;bool radarWorkKnown=false;
  int stackVelocity=0,nativeStateTicks=0;
  int instanceColor=-1,instanceColorFaces=0,renderedInstanceColor=-2;
  int hoverShade=0,renderedHoverShade=-1,renderedGraphicMode=-1,renderedGraphicShade=-1; // Hover input; graphic.shade retains the ordered display value.
