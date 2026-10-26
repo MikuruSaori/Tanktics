@@ -101,6 +101,17 @@ struct ContactParentBody {int group=-1,mass=0;ContactVector position;ContactVect
 struct ContactMotionMode {
  uint16_t bits=0,known=0;
  void request(uint32_t flags,bool free){if(free&&!(flags&0x100000)){bits|=1;known|=1;}else if(!(flags&0x80000)){bits&=uint16_t(~1);known|=1;}}
+ //49dad0: takeoff uses applied Y; settling uses logical Y. Every request
+ //forces pose400, even when484fa0 prevents the requested mode change.
+ enum Refresh {NoRequest,RequestFree,RequestGround};
+ Refresh refresh(uint32_t& flags,int32_t logicalY,int32_t appliedY,int32_t minimumY,int32_t terrain,int32_t velocityY){
+  const auto add=[](int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));};
+  const auto neg=[](int32_t v){return int32_t(0u-uint32_t(v));};
+  Refresh event=NoRequest;
+  if(!isFree()){const int32_t distance=add(add(appliedY,minimumY),neg(terrain));if(velocityY>8192||distance>8192)event=RequestFree;}
+  else if(!(flags&0x80000u)){const int32_t speed=velocityY<0?neg(velocityY):velocityY;const int32_t distance=add(add(logicalY,neg(terrain)),minimumY);const int32_t gap=distance<0?neg(distance):distance;if(speed<8192&&gap<8192)event=RequestGround;}
+  if(event!=NoRequest){request(flags,event==RequestFree);flags|=0x400u;}return event;
+ }
  bool isFree()const{return (bits&1)!=0;}
  bool freeKnown()const{return (known&1)!=0;}
 };
@@ -158,6 +169,7 @@ struct ContactPhysics {
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> rootVerticalPrepared;
  std::function<bool(int,uint32_t&)> sourceRootForceFlags;
+ std::function<void(int)> rootModeInvalidated;
  mutable int nativeSlopeKey=INT32_MIN;mutable std::array<std::array<int32_t,3>,9> nativeSlopeVectors{},nativeSlopeForces{};
  std::function<bool(int)> preserveRootRotation;
  std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
@@ -167,12 +179,12 @@ struct ContactPhysics {
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  void requestRootMotion(int group,bool free){if(motionRootFlags&&!c.stacks[group].empty())rootMotion(group).request(motionRootFlags(group),free);}
  void updateRootMotion(int group){
-  if(!motionRootFlags||c.stacks[group].empty())return;auto& mode=rootMotion(group);const int id=c.stacks[group].front();const auto pos=position(id);const double distance=pos.y+world.parts[id].bounds[2]/65536.0-world.height(pos.x,pos.z)/65536.0,vy=states[group].velocity.y;
-  // 49dad0's two thresholds are8192 fixed units. A near-rest sample
-  // converges to grounded from either branch; other unknown modes stay unknown.
-  if(!mode.freeKnown()){if(std::abs(vy)<.125&&std::abs(distance)<.125)mode.request(motionRootFlags(group),false);return;}
-  if(!mode.isFree()){if(vy>.125||distance>.125)mode.request(motionRootFlags(group),true);}
-  else if(std::abs(vy)<.125&&std::abs(distance)<.125)mode.request(motionRootFlags(group),false);
+  if(!motionRootFlags||c.stacks[group].empty())return;auto& mode=rootMotion(group);const int id=c.stacks[group].front();const auto pos=position(id);
+  const int32_t y=int32_t(std::llround(pos.y*65536)),minimum=world.parts[id].bounds[2],terrain=world.height(pos.x,pos.z),velocity=int32_t(std::trunc(states[group].velocity.y*65536));uint32_t flags=motionRootFlags(group);
+  //Unresolved constructor initialization remains an explicit portable adapter.
+  //This sample has identical logical/applied unparented Y until pose migration.
+  if(!mode.freeKnown()){if(std::abs(states[group].velocity.y)<.125&&std::abs(pos.y+minimum/65536.0-terrain/65536.0)<.125)mode.request(flags,false);return;}
+  if(mode.refresh(flags,y,y,minimum,terrain,velocity)!=ContactMotionMode::NoRequest&&rootModeInvalidated)rootModeInvalidated(group);
  }
  void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.pieces.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
  bool parented(int group)const{return group>=0&&group==parentBody.group&&parentBody.mass>0&&parentBody.velocity;}

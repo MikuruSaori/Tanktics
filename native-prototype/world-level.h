@@ -369,6 +369,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.motionRootFlags=[this](int group){const auto& members=level.components.stacks[group];const int root=members.front();if(members.size()==1)return physics.world.parts[root].flags;uint32_t flags=(0x40069c0fu&0xbfff77ffu)|0x200102u;const auto& tracks=level.components.pieces[root];if(tracks.kind==0){const auto trackFlags=drive.data.tracks.at(tracks.variant).flags;if(!(trackFlags&1))flags|=0x80000;if((trackFlags&2)&&std::any_of(members.begin(),members.end(),[this](int id){return level.components.pieces[id].kind==3;}))flags|=0x4000000;}return flags;};
   physics.rootForceOverride=[this](int group,ContactVector& velocity){if(nativeBoat(group)&&!(group<int(tanks.size())&&tanks[group].live&&tanks[group].deployment.active())){velocity.y=ContactPhysics::quant(velocity.y+physics.liquidLift(group)/65536.0);return true;}if(group>=int(tanks.size())||!tanks[group].live||!tanks[group].deployment.active()||physics.states[group].grounded||physics.states[group].submerged)return false;velocity={TankDeployment::airVelocity(int32_t(std::trunc(velocity.x*65536)))/65536.0,TankDeployment::airVelocity(int32_t(std::trunc(velocity.y*65536)),true)/65536.0,TankDeployment::airVelocity(int32_t(std::trunc(velocity.z*65536)))/65536.0};return true;};
   physics.rootVerticalPrepared=[this](int group){return nativeTankControllerPrepared(group,nativeLandVerticalPrepared);};
+  physics.rootModeInvalidated=[this](int group){if(auto* root=nativeTankContactPose(group))root->flags|=0x400u;};
   physics.sourceRootForceFlags=[this](int group,uint32_t& flags){const auto* root=nativeTurretContactPose(group);if(!root||!physics.rootMotion(group).freeKnown())return false;flags=root->flags;return true;};
   physics.preserveRootRotation=[this](int group){return nativeBoat(group)||(group<int(tanks.size())&&tanks[group].live&&tanks[group].deployment.active());};
   physics.terrainContact=[this](int group,int32_t y,int32_t minimum,int32_t terrain){landTankDeployment(group,y,minimum,terrain);};physics.initializeMotion();
@@ -3468,6 +3469,32 @@ void levelNativePoseAndDripOrderTests(){
  sim.paused=true;sim.liquidDrips[li].flags|=0x400u;sim.nativeCarrierPoseFlags|=0x400u;const auto pausedPose=sim.nativeCarrierPoses[0].world;sim.stepNativePoseAndDripRoots(false);check((sim.liquidDrips[li].flags&0x400u)&&(sim.nativeCarrierPoseFlags&0x400u)&&sim.nativeCarrierPoses[0].world==pausedPose&&head()==high.slot,"Pause freezes migrated physical families and their source ordering events");sim.paused=false;sim.liquidDrips[li].contactDeath=true;sim.stepNativePoseAndDripRoots(false);check(sim.actors.valid(low)&&!(sim.liquidDrips[li].flags&0x400u),"Pending low-UID death still completes its physical pose without inline retirement");sim.flushNativeLiquidDripDeaths();check(!sim.actors.valid(low)&&sim.actors.valid(high)&&sim.nativeLiquidDrips.count==1,"Ascending end-physical cleanup follows all migrated roots and preserves other live droplets");
  sim.liquidDrips[hi].flags|=0x400u;sim.nativeCarrierPoseFlags|=0x400u;sim.step();check(sim.actors.valid(high)&&!(sim.liquidDrips[hi].flags&0x400u)&&!(sim.nativeCarrierPoseFlags&0x400u)&&sim.nativeCarrierTransforms[0].frame==34,"Normal shared world step consumes migrated physical flags and only then advances the transform tail");sim.retireNativeLiquidDrip(high);check(!sim.nativeLiquidDrips.count&&!sim.nativeContactSpatial.tracked(high),"Ordering fixture retires genuine physical droplets without leaking cached occupancy");
  std::cout<<checks<<" original migrated pose/droplet global actor-order and cleanup checks passed\n";
+}
+void levelNativeMotionModeRefreshTests(){
+ int checks=0;auto check=[&](bool ok,const char* label){++checks;if(!ok)throw std::runtime_error(label);};using Mode=ContactMotionMode;
+ struct Case{bool initial;uint32_t flags;int32_t logical,applied,minimum,terrain,velocity;Mode::Refresh event;bool result;};
+ const Case cases[]={
+ {false,0,0,0,0,0,8192,Mode::NoRequest,false},{false,0,0,0,0,0,8193,Mode::RequestFree,true},
+ {false,0,8193,0,0,0,0,Mode::NoRequest,false},{false,0,0,8193,0,0,0,Mode::RequestFree,true},
+ {false,0,0,8192,0,0,0,Mode::NoRequest,false},{false,0,0,-8193,0,0,-8193,Mode::NoRequest,false},
+ {true,0,0,999999,0,0,8191,Mode::RequestGround,false},{true,0,0,0,0,0,8192,Mode::NoRequest,true},
+ {true,0,0,0,0,0,-8192,Mode::NoRequest,true},{true,0,8191,0,0,0,0,Mode::RequestGround,false},
+ {true,0,-8191,0,0,0,0,Mode::RequestGround,false},{true,0,8192,0,0,0,0,Mode::NoRequest,true},
+ {true,0,-8192,0,0,0,0,Mode::NoRequest,true},{true,0x80000u,0,0,0,0,0,Mode::NoRequest,true},
+ {false,0x100000u,0,0,0,0,8193,Mode::RequestFree,false},{false,0x180000u,0,0,0,0,8193,Mode::RequestFree,false},
+ {true,0x100000u,0,0,0,0,0,Mode::RequestGround,false},{false,0,0,INT32_MAX,1,0,0,Mode::NoRequest,false},
+ {true,0,INT32_MIN,0,0,0,0,Mode::RequestGround,false},{true,0,0,0,0,0,INT32_MIN,Mode::RequestGround,false},
+ {false,0,0,0,8193,0,0,Mode::RequestFree,true},{true,0,100,999,50,150,0,Mode::RequestGround,false}};
+ for(const auto& sample:cases){Mode mode;mode.bits=uint16_t(0xa0u|unsigned(sample.initial));mode.known=1;uint32_t flags=sample.flags;
+  check(mode.refresh(flags,sample.logical,sample.applied,sample.minimum,sample.terrain,sample.velocity)==sample.event,"49dad0 requests use strict native thresholds and logical/applied height separately");
+  check(mode.isFree()==sample.result&&(mode.bits&0xa0u)==0xa0u&&flags==(sample.flags|(sample.event==Mode::NoRequest?0u:0x400u)),"Native mode constraints preserve unrelated bits and every request forces pose400");}
+ LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& c=level.components;auto& p=sim.physics;int group=-1;
+ for(size_t g=0;g<c.stacks.size();g++)if(c.stacks[g].size()==4&&sim.pickupOwner(int(g))&&c.pieces[c.stacks[g].front()].kind==0){group=int(g);break;}
+ check(group>=0,"Mode event fixture uses an original friendly assembled tank");const int base=c.stacks[group].front();const auto at=p.position(base);const double rest=p.world.height(at.x,at.z)/65536.0-p.world.parts[base].bounds[2]/65536.0;p.translate(group,{0,rest-at.y,0});auto* root=sim.nativeTankContactPose(group);check(root!=nullptr,"Mode event reaches a generation-owned native tank pose");
+ root->flags&=~0x400u;p.requestRootMotion(group,false);p.states[group].velocity={0,8193/65536.0,0};p.updateRootMotion(group);check(p.rootMotion(group).isFree()&&(root->flags&0x400u),"Actual takeoff request invalidates the live tank pose cache");
+ const auto logical=root->pose.previousPosition;const auto before=NativeTankRootPoseUpdate::prepare(root->flags,logical,logical);const auto decision=NativeTankRootPoseUpdate::finish(before,root->pose.previousAngles,root->pose.previousAngles);check(decision.action==NativeRootPoseUpdate::FullPose&&sim.applyNativeTankContactPose(group,decision,root->flags)&&!(root->flags&0x400u),"Mode invalidation forces a real pose event even without coordinate or Euler change");
+ p.states[group].velocity={};p.updateRootMotion(group);check(!p.rootMotion(group).isFree()&&(root->flags&0x400u),"Actual settling request forces the next live pose event");root->flags&=~0x400u;p.rootMotion(group).known=0;p.updateRootMotion(group);check(p.rootMotion(group).freeKnown()&&!(root->flags&0x400u),"Unmigrated constructor inference remains an adapter and does not invent a native request event");
+ std::cout<<checks<<" original free/ground transition and live forced-pose checks passed\n";
 }
 void levelNativeTurretControllerTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);auto& p=sim.physics;auto& c=level.components;int checks=0;auto check=[&](bool ok,const char* label){++checks;if(!ok)throw std::runtime_error(label);};check(p.world.slopeK==18059,"Original slope-basis scalar is the prepared resource1:0 value");
