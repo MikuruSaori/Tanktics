@@ -113,6 +113,22 @@ void nativePhysicalLinkTests(){
  check(ledger.release(root),"Physical root retirement retains its live child identity");links.prune();check(links.tracked(a)&&links.parent(a).slot<0&&links.children(root).empty(),"Retired physical parent leaves no stale inherited child ownership");check(!links.attach(a,root)&&!links.attach({},other)&&links.parent(a).slot<0,"Invalid generation-owned endpoints cannot fabricate physical attachments");
  std::cout<<checks<<" native physical attachment history and generation checks passed\n";
 }
+//4a0040/4a02a0/4a02f0: per-player ordered tank UID roster, distinct
+//from both the global/private actor registry and target-acquisition slots.
+struct NativePlayerTankRosters {
+ using Handle=WorldActorLedger::Handle;static constexpr int Capacity=96;
+ struct Player {bool known=false,present=false;uint16_t count=0;std::array<uint16_t,Capacity> uids{};};
+ enum Result {Unknown=-1,Refused=0,Changed=1};WorldActorLedger& ledger;std::array<Player,4> players{};
+ explicit NativePlayerTankRosters(WorldActorLedger& actors):ledger(actors){}
+ void initializeEmptyPointers(){for(auto& player:players){player={};player.known=true;}}
+ bool create(int owner){if(owner<0||owner>=4||!players[owner].known||players[owner].present)return false;auto& player=players[owner];player={};player.known=player.present=true;player.uids.fill(0xffff);return true;}
+ Result append(int owner,Handle actor){if(owner<0||owner>=4||actor.slot<0)return Refused;auto& player=players[owner];if(!player.known)return Unknown;if(!player.present||player.count>=Capacity)return Refused;if(!ledger.valid(actor))return Unknown;player.uids[player.count++]=uint16_t(actor.slot);return Changed;}
+ Result erase(int owner,Handle actor){if(owner<0||owner>=4||actor.slot<0)return Refused;auto& player=players[owner];if(!player.known||!player.present||!ledger.valid(actor)||player.count>Capacity)return Unknown;int found=0;while(found<Capacity&&player.uids[found]!=actor.slot)++found;if(found==Capacity)return Refused;
+  //Source searches all96 words, not just count. A match outside active count
+  //still decrements the ushort (including zero->ffff); do not sanitize it.
+  for(int index=found;index<player.count;index++)player.uids[index]=index<int(player.count)-1?player.uids[index+1]:0xffff;player.count=uint16_t(player.count-1);return Changed;
+ }
+};
 //488fb0/485730/48bfc0: class19 has a separate64-entry, eight-byte
 //private registry in addition to its ordinary512-entry global actor identity.
 //Graphic acquisition precedes this allocation in the eventual live constructor.
