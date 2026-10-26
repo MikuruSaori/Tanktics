@@ -196,6 +196,20 @@ struct NativeLiquidContactSelection {
   }}}
   return {Miss,{},{}};
  }
+ //49e410 keeps X/radius as integer-loaded x87 operands, but spills Z to
+ //float32 before squaring. Each squared value is a float32 argument to4227b0.
+ static int32_t scenerySquared(int32_t coordinate,bool spillInput=false){const long double value=spillInput?static_cast<long double>(float(coordinate)):static_cast<long double>(coordinate);const float scaled=float(value*value/65536.0L);const long double rounded=std::nearbyint(static_cast<long double>(scaled));return !std::isfinite(scaled)||rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);}
+ static bool sceneryOverlap(const Node& query,int x,int z,int32_t top){
+  const int32_t dx=NativeActorCachedPose::add(NativeActorCachedPose::add(query.shape.center[0],-x*65536),-32768),dz=NativeActorCachedPose::add(NativeActorCachedPose::add(query.shape.center[2],-z*65536),-32768);
+  const int32_t distance=NativeActorCachedPose::add(scenerySquared(dx),scenerySquared(dz,true)),threshold=query.nativeClass==2?65536:scenerySquared(NativeActorCachedPose::add(query.shape.radius,32768));return distance<threshold&&query.worldBounds[2]<top;
+ }
+ struct SceneryCell {int index=-1;int32_t top=0;};
+ struct SceneryResult {Status status=Unresolved;int index=-1;};
+ //49e2c0 scans current fine extents in X/Z order and stops at first hit.
+ static SceneryResult lookupScenery(const Node& query,int width,int height,const std::function<bool(int,int,SceneryCell&)>& read){
+  if(!read||width<1||width>128||height<1||height>128)return {};const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){SceneryCell cell;if(read(x,z,cell)&&sceneryOverlap(query,x,z,cell.top))return {Hit,cell.index};}}return {Miss,-1};
+ }
  //49e1d0 copies the current42-word pose once.484fd0 reads, but does not
  //modify, that copy: both retries use the SAME midpoint, never a quarter-step.
  static std::array<int32_t,3> backout(const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous,const std::function<void(const std::array<int32_t,3>&)>& commit,const std::function<bool()>& overlaps){
