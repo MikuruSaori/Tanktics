@@ -50,7 +50,10 @@ struct IgnitionStatus {
  uint8_t remaining=0,period=0,delay=0,intensity=0;bool lit=false;
  bool active()const{return lit;}
  bool start(uint8_t count,uint8_t interval,uint8_t amount){if(active())return false;lit=true;remaining=count;period=delay=interval;intensity=amount;return true;}
- bool step(DamagePacket& packet){if(!active())return false;if(delay){--delay;return false;}packet={};packet[2]=intensity;if(remaining>1){--remaining;delay=period;}else *this={};return true;}
+ //4918f0 dispatches damage BEFORE re-reading count/period and ending the flag.
+ //Native callers enter by main10000;482d70 leaves the private bytes intact.
+ template<class Damage,class End> void stepPulse(Damage damage,End end){if(delay){--delay;return;}DamagePacket packet{};packet[2]=intensity;damage(packet);if(remaining>1){delay=period;--remaining;}else end();}
+ bool step(DamagePacket& packet){if(!active())return false;bool pulse=false;stepPulse([&](DamagePacket& value){packet=value;pulse=true;},[&](){*this={};});return pulse;}
 };
 HealthData decodeHealth(const std::vector<uint8_t>& b){
  if(b.size()!=12+982*12||std::memcmp(b.data(),"TNHD",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=982)throw std::runtime_error("Invalid shared health data");HealthData data;
