@@ -224,6 +224,12 @@ struct NativeActorPoseConversion {
   out=result;return true;
  }
 };
+//402000 projected-node flag10: rectangle edges are last-pixel inclusive;
+//the active46a000 drawing-surface clip rectangle has exclusive maxima.
+struct NativeActorProjection {
+ static bool intersects(int64_t x,int64_t y,int width,int height,const std::array<int,4>& viewport){return width>0&&height>0&&viewport[0]<viewport[2]&&viewport[1]<viewport[3]&&x<viewport[2]&&x+width-1>=viewport[0]&&y<viewport[3]&&y+height-1>=viewport[1];}
+ static uint8_t flags(uint8_t current,int64_t x,int64_t y,int width,int height,const std::array<int,4>& viewport){return uint8_t((current&~0x10u)|(intersects(x,y,width,height,viewport)?0x10u:0u));}
+};
 //49a3c0 angular tail. The graphic+0xc node's flag10 is produced by the
 //native viewport projection; it is not the portable model visibility flag.
 struct NativeActorAngularMotion {
