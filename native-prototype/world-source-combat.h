@@ -93,6 +93,24 @@ struct NativeRootPoseUpdate {
  template<class Pose,class Bounds> static void apply(const Decision& decision,uint32_t& flags,Pose pose,Bounds bounds){if(decision.action!=None)pose(decision.action);flags=decision.flagsAfter(flags);if(decision.rebuildBounds)bounds();}
 
 };
+//49ae00 integrates logical XYZ once, then runs each native class's pose
+//and subclass/member phases. Root contacts and animation belong to callers.
+struct NativeRootPoseDispatch {
+ enum Stage {GeneralPose,ComponentMotion,TankPose,TankMembers,MagnetMotion,CarrierMotion,FactoryMotion,TransmitterMotion,ReceiverMotion};
+ template<class Visit> static void step(int nativeClass,std::array<int32_t,3>& logical,const std::array<int32_t,3>& velocity,Visit visit){
+  for(int axis=0;axis<3;axis++)logical[axis]=NativeActorCachedPose::add(logical[axis],velocity[axis]);
+  switch(nativeClass){
+   case 1:visit(ComponentMotion);visit(GeneralPose);break;
+   case 2:visit(TankPose);visit(TankMembers);break;
+   case 10:visit(MagnetMotion);visit(GeneralPose);break;
+   case 11:visit(CarrierMotion);visit(GeneralPose);break;
+   case 13:visit(GeneralPose);visit(FactoryMotion);break;
+   case 17:visit(GeneralPose);visit(TransmitterMotion);break;
+   case 30:visit(GeneralPose);visit(ReceiverMotion);break;
+   default:visit(GeneralPose);break;
+  }
+ }
+};
 //49bf00/49c2e0: tank2 uses a dedicated terrain preparation and
 //fixed XZ wrapper envelope, not4895f0's union of descendant extents.
 struct NativeTankRootPoseUpdate {
