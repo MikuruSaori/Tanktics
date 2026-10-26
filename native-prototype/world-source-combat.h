@@ -71,7 +71,15 @@ struct NativeActorCachedPose {
  void commitBase(const Matrix& base,const Matrix* parentBase=nullptr){local=base;for(int axis=0;axis<3;axis++)logicalPosition[axis]=base[axis*4+3];world=parentBase?multiply(*parentBase,local):local;appliedFrame=-1;if(!known){previousWorld=world;previousPosition=logicalPosition;previousAngles=angles;}known=true;}
  //484fd0 unparented translation preserves cached rotation;4853a0 shifts
  //descendant world centers without changing local or previous matrices.
- void setRootTranslation(const std::array<int32_t,3>& at){if(!known)throw std::runtime_error("Unknown native root translation pose");for(int axis=0;axis<3;axis++)logicalPosition[axis]=local[axis*4+3]=world[axis*4+3]=at[axis];}
+ //484fd0: local rotation stays cached; a parent recomposes the full applied
+ //matrix through47e2e0. Return the wrapped world delta for4853a0 descendants.
+ std::array<int32_t,3> setLocalTranslation(const std::array<int32_t,3>& at,const Matrix* parentApplied=nullptr){
+  if(!known)throw std::runtime_error("Unknown native translation pose");const auto previous=world;
+  for(int axis=0;axis<3;axis++)logicalPosition[axis]=local[axis*4+3]=at[axis];
+  if(parentApplied){world=multiply(*parentApplied,local);appliedFrame=-1;}else for(int axis=0;axis<3;axis++)world[axis*4+3]=at[axis];
+  std::array<int32_t,3> delta{};for(int axis=0;axis<3;axis++)delta[axis]=add(world[axis*4+3],int32_t(0u-uint32_t(previous[axis*4+3])));return delta;
+ }
+ void setRootTranslation(const std::array<int32_t,3>& at){setLocalTranslation(at);}
  void translateWorld(const std::array<int32_t,3>& delta){if(known)for(int axis=0;axis<3;axis++)world[axis*4+3]=add(world[axis*4+3],delta[axis]);}
  void snapshot(){if(known){previousWorld=world;previousPosition=logicalPosition;previousAngles=angles;}}
  bool applyAnimation(const NativeActorTransformClock& clock,const NativeActorTransforms& data,const Matrix* parentApplied=nullptr){
