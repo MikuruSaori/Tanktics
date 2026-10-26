@@ -260,6 +260,14 @@ struct NativeActorAngularMotion {
 //contact shape.499780 rejects spheres;499850/499930 compare directional
 //radii along the center displacement, using the cached world Y axes.
 //This is deliberately separate from the port's swept box contacts.
+//41fce0/41fd20 x87 __ftol returns its low32 word. Cross spills only
+//A.y,A.x,B.x through float; dot keeps integer operands and adds YZ before X.
+struct NativeContactVectorArithmetic {
+ using Vec=std::array<int32_t,3>;
+ static int32_t word(long double value){return int32_t(uint32_t(uint64_t(int64_t(std::trunc(value)))));}
+ static int32_t dot(const Vec& a,const Vec& b){return word(((static_cast<long double>(a[1])*b[1]+static_cast<long double>(a[2])*b[2])+static_cast<long double>(a[0])*b[0])/65536.0L);}
+ static Vec cross(const Vec& a,const Vec& b){return {word((static_cast<long double>(float(a[1]))*b[2]-static_cast<long double>(a[2])*b[1])/65536.0L),word((static_cast<long double>(a[2])*float(b[0])-static_cast<long double>(float(a[0]))*b[2])/65536.0L),word((static_cast<long double>(float(a[0]))*b[1]-static_cast<long double>(float(a[1]))*float(b[0]))/65536.0L)};}
+};
 struct NativeRadialContact {
  struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
  static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
@@ -289,7 +297,7 @@ struct NativeRadialContact {
  }
  struct Response {std::array<int32_t,3> first{},second{};int impactSpeed=0;};
  static int normalize(const std::array<int32_t,3>& vector,std::array<int32_t,3>& unit){return ContactPhysics::normalizeFixed(vector,unit);}
- static std::array<int32_t,3> cross(const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){std::array<int32_t,3> out{};for(int i=0;i<3;i++){const int j=(i+1)%3,k=(i+2)%3;out[i]=int32_t(std::trunc((static_cast<long double>(a[j])*b[k]-static_cast<long double>(a[k])*b[j])/65536));}return out;}
+ static std::array<int32_t,3> cross(const std::array<int32_t,3>& a,const std::array<int32_t,3>& b){return NativeContactVectorArithmetic::cross(a,b);}
  //496130/496660: quantized normal/tangent decomposition, nearest-even mass
  //exchange and anchored mass adjustment. This adapter does not
  //replace accepted portable resource/crane contacts or dispatch fire effects.
@@ -316,6 +324,18 @@ struct NativeTerrainContactResponse {
   const int polar=NativeRadialContact::angle(meshes,normal,unit);const int along=polar?neg(NativeActorPoseConversion::product(sine[(polar+1024)&4095],speed)):neg(speed),across=polar?NativeActorPoseConversion::product(sine[polar&4095],speed):0;const int rebound=NativeActorPoseConversion::product(along,neg(restitution));Vec result{};
   for(int axis=0;axis<3;axis++)result[axis]=NativeActorCachedPose::add(ContactPhysics::forceProduct(normal[axis],rebound),ContactPhysics::forceProduct(tangent[axis],across));return result;
  }
+};
+//49da00/49d900/49d690 with41fe00 angle and496660 zero-restitution
+//exchange against the original map mass1000. This is not a wall reflection.
+struct NativeBoundaryContactResponse {
+ using Vec=std::array<int32_t,3>;using Bounds=std::array<int32_t,6>;
+ static int length(const Vec& v){return ContactPhysics::forceLength({v[0]/65536.0,v[1]/65536.0,v[2]/65536.0});}
+ static int32_t neg(int32_t value){return int32_t(0u-uint32_t(value));}
+ static uint8_t query(uint32_t flags,const Vec& applied,const Bounds& bounds,int width,int depth){if(!(flags&8u))return 0;uint8_t mask=0;const Vec limit{int32_t(uint32_t(width)*65536u-65536u),0x4000000,int32_t(uint32_t(depth)*65536u-65536u)};for(int axis=0;axis<3;axis++){if(NativeActorCachedPose::add(applied[axis],bounds[axis*2])<0)mask|=uint8_t(1u<<(axis*2));else{const auto top=NativeActorCachedPose::add(applied[axis],bounds[axis*2+1]);if(axis==1?top>limit[axis]:top>=limit[axis])mask|=uint8_t(2u<<(axis*2));}}return mask;}
+ static Vec clamp(Vec logical,uint8_t mask,const Bounds& bounds,int width,int depth){const Vec limit{int32_t(uint32_t(width)*65536u-65536u),0x4000000,int32_t(uint32_t(depth)*65536u-65536u)};for(int axis=0;axis<3;axis++){if(mask&(1u<<(axis*2)))logical[axis]=neg(bounds[axis*2]);if(mask&(2u<<(axis*2)))logical[axis]=NativeActorCachedPose::add(limit[axis],neg(bounds[axis*2+1]));}return logical;}
+ static Vec normal(uint8_t mask){Vec result{};int axes=0;for(int axis=0;axis<3;axis++){result[axis]=mask&(1u<<(axis*2))?65536:mask&(2u<<(axis*2))?-65536:0;axes+=result[axis]!=0;}if(axes>1){Vec unit;NativeRadialContact::normalize(result,unit);return unit;}return result;}
+ static int angle(const Vec& a,const Vec& b,const PartMeshes& meshes){const int first=length(a),second=length(b),denominator=NativeActorPoseConversion::product(first,second);if(!denominator)return 4096;const int dot=NativeContactVectorArithmetic::dot(a,b);const int ratio=nativeFloatCallInteger(static_cast<long double>(float(dot))/float(denominator)*65536.0L),cosine=std::clamp(ratio,-65536,65536),index=nativeFloatCallInteger(static_cast<long double>(float(cosine<0?-cosine:cosine))*127.0L)/65536,value=meshes.atan.at(128+size_t(index));return cosine<0?2048-value:value;}
+ static bool velocity(uint8_t mask,const Vec& before,int32_t mass,const PartMeshes& meshes,const std::array<int,5120>& sine,Vec& out){const int sum=NativeActorCachedPose::add(mass,0x3e80000);if(mass<0||!sum)return false;const auto axis=normal(mask);Vec incoming{},tangent{};for(int i=0;i<3;i++)incoming[i]=neg(before[i]);NativeRadialContact::normalize(NativeRadialContact::cross(NativeRadialContact::cross(incoming,axis),axis),tangent);const int polar=angle(axis,incoming,meshes),speed=length(incoming),along=neg(NativeActorPoseConversion::product(sine[(polar+1024)&4095],speed)),across=NativeActorPoseConversion::product(sine[polar&4095],speed),momentum=NativeActorPoseConversion::product(along,mass);const int center=NativeActorPoseConversion::product(nativeFloatCallInteger(static_cast<long double>(float(momentum))/float(sum)*65536.0L),65536);Vec result{};for(int i=0;i<3;i++)result[i]=NativeActorCachedPose::add(ContactPhysics::forceProduct(axis[i],center),ContactPhysics::forceProduct(tangent[i],across));out=result;return true;}
 };
 //4990a0/499160/499380/4993d0: a class19 query tests an independent
 //leaf directly, but admits compound roots through their cached world AABB,
