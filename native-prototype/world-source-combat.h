@@ -93,6 +93,18 @@ struct NativeRootPoseUpdate {
  template<class Pose,class Bounds> static void apply(const Decision& decision,uint32_t& flags,Pose pose,Bounds bounds){if(decision.action!=None)pose(decision.action);flags=decision.flagsAfter(flags);if(decision.rebuildBounds)bounds();}
 
 };
+//49bf00/49c2e0: tank2 uses a dedicated terrain preparation and
+//fixed XZ wrapper envelope, not4895f0's union of descendant extents.
+struct NativeTankRootPoseUpdate {
+ struct Preparation {NativeRootPoseUpdate::Preparation root;bool terrain=false;};
+ //49c000 is mandatory on forced/moved paths, but dispatches ground, free
+ //basic-track and free amphibious preparation separately. It is not a
+ //request to apply generic ground projection/alignment to every tank.
+ static Preparation prepare(uint32_t flags,const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous){Preparation before;before.root=NativeRootPoseUpdate::prepare(flags,false,current,previous);before.terrain=before.root.moved||before.root.forced;before.root.project=before.root.align=false;return before;}
+ static NativeRootPoseUpdate::Decision finish(const Preparation& before,const std::array<int16_t,3>& angles,const std::array<int16_t,3>& previous){return NativeRootPoseUpdate::finish(before.root,angles,previous,true);}
+ static std::array<int32_t,6> bounds(int32_t baseMinimum,int32_t topMaximum,int32_t topLocalY){return {-32768,32768,baseMinimum,NativeActorCachedPose::add(topMaximum,topLocalY),-32768,32768};}
+ static constexpr int32_t radius=32768;
+};
 //4895f0 writes only six cached local extents. Keep these independent
 //of pose matrices, already-stamped grid rectangles and cached radii.
 struct NativeActorContactBounds {

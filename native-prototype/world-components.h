@@ -29,7 +29,9 @@ struct Components {
  void enableNativeLighting(Scenery& targetScene){nativeLighting=true;for(auto& angles:cachedAngles)angles={-1,-1,-1,-1};updateMeshImages(targetScene);}
  std::function<bool(int,int)> allowStack;
  // Post-mutation topology notification. added==-1 denotes removal/dissolution.
- std::function<void(int,int)> groupChanged;
+ //49cc60 completes a player/contact assembly after raw4897e0 attachment.
+ //Templates use raw attachment and do not issue this additional event.
+ std::function<void(int,int)> groupChanged,contactAssembly;
  std::function<bool(int,SceneryInstance&)> renderPose;
  std::function<double(int)> meshClipPlane;std::vector<double> cachedClipPlanes;
  int dimension=0;Scenery artwork;std::vector<double> staticDepths;std::vector<uint8_t> staticVisible;std::vector<int32_t> ground;
@@ -84,7 +86,7 @@ struct Components {
    if(upper.era!=5&&std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].era!=5&&pieces[id].era!=upper.era;}))continue;
    if(std::any_of(lower.begin(),lower.end(),[&](int id){return pieces[id].kind==3;}))continue;
    if(lower.size()==1){if(!((top.kind==0&&upper.kind==1)||(top.kind==1&&upper.kind==2)))continue;}else if(upper.kind==0||(top.kind==2&&upper.kind==1))continue;
-   return attachMember(selected,int(i),contact,0);
+   if(!attachMember(selected,int(i),contact,0))return false;if(contactAssembly)contactAssembly(int(i),selected);return true;
   }return false;
  }
  SceneryInstance meshPose(int id)const{const auto& p=pieces.at(id);if(meshes&&((nativeLighting&&p.entityType==0)||trackMesh(id)>=0||visualMeshes.at(id)>=0||p.pitch||p.roll||p.spinYaw||p.localYaw||p.damageRow()||p.instanceColor>=0||std::isfinite(cachedClipPlanes.at(id)))){const auto f=dynamicPartPose.at(id);const double x=p.x+p.offsetX,z=p.z+p.offsetZ;return {f.x+int(std::lround((x-z)*24+(dimension-1)*24+48)),f.y+int(std::lround((x+z)*12+234-p.y*(6*7.9289566e-05*65536))),f.sprite};}const auto f=p.frames.at(p.turn);if(p.localFrames){const double x=p.x+p.offsetX,z=p.z+p.offsetZ;return {f.x+int(std::lround((x-z)*24+(dimension-1)*24+48)),f.y+int(std::lround((x+z)*12+234-p.y*(6*7.9289566e-05*65536))),f.sprite};}const double dx=p.x+p.offsetX-p.sourceX/65536.0,dz=p.z+p.offsetZ-p.sourceZ/65536.0,dy=p.y-p.sourceY/65536.0;return {f.x+int(std::lround((dx-dz)*24)),f.y+int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536))),f.sprite};}
