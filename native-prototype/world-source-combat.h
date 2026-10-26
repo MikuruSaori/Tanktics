@@ -163,6 +163,35 @@ struct NativeRadialContact {
   for(int i=0;i<3;i++){result.first[i]=NativeExplosion::add(NativeExplosion::product(normal[i],first.along),NativeExplosion::product(first.tangent[i],first.across));result.second[i]=NativeExplosion::add(NativeExplosion::product(normal[i],second.along),NativeExplosion::product(second.tangent[i],second.across));}return result;
  }
 };
+//4990a0/499160/499380/4993d0: a class19 query tests an independent
+//leaf directly, but admits compound roots through their cached world AABB,
+//then tests each ordered child itself before descending after a miss.
+struct NativeLiquidContactSelection {
+ using Handle=WorldActorLedger::Handle;
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1;uint16_t parent=0xffff;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
+ enum Status {Unresolved,Miss,Hit};
+ struct Result {Status status=Unresolved;Handle leaf;};
+ using Reader=std::function<bool(Handle,Node&)>;
+ //49e1d0 copies the current42-word pose once.484fd0 reads, but does not
+ //modify, that copy: both retries use the SAME midpoint, never a quarter-step.
+ static std::array<int32_t,3> backout(const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous,const std::function<void(const std::array<int32_t,3>&)>& commit,const std::function<bool()>& overlaps){
+  if(!commit||!overlaps)throw std::runtime_error("Missing native contact backout adapter");std::array<int32_t,3> midpoint;for(int axis=0;axis<3;axis++){const int32_t sum=NativeActorCachedPose::add(current[axis],previous[axis]);midpoint[axis]=sum>=0?sum/2:-int32_t((-int64_t(sum)+1)/2);}
+  commit(midpoint);if(overlaps())commit(midpoint);if(overlaps()){commit(previous);return previous;}return midpoint;
+ }
+ static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
+ static bool boundsOverlap(const std::array<int32_t,6>& a,const std::array<int32_t,6>& b){for(int axis=0;axis<3;axis++)if(a[axis*2]>b[axis*2+1]||b[axis*2]>a[axis*2+1])return false;return true;}
+ static Result select(const Node& query,Handle other,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!read||query.nativeClass!=19||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
+  Node root;if(!read(other,root)||!same(root.actor,other))return {};if(!(query.flags&4)||!(root.flags&4))return {Miss,{}};
+  auto leafHit=[&](const Node& node){return (node.flags&4)&&NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,node.nativeClass,query.parent,node.parent)&&NativeRadialContact::overlaps(query.shape,node.shape,meshes,sine);};
+  if(root.children.empty())return leafHit(root)?Result{Hit,root.actor}:Result{Miss,{}};
+  //4994f0 has no class19 exclusion for any compound-root class.
+  if(!boundsOverlap(root.worldBounds,query.worldBounds))return {Miss,{}};
+  std::array<bool,512> visited{};if(other.slot<0||other.slot>=512)return {};visited[other.slot]=true;
+  std::function<Result(Handle)> descend=[&](Handle actor)->Result{if(actor.slot<0||actor.slot>=512||visited[actor.slot])return {};visited[actor.slot]=true;Node node;if(!read(actor,node)||!same(node.actor,actor))return {};if(leafHit(node))return {Hit,actor};for(const auto child:node.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};};
+  for(const auto child:root.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};
+ }
+};
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
  struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
