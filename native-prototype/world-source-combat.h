@@ -171,6 +171,22 @@ struct NativeTankRootPoseUpdate {
  static std::array<int32_t,6> bounds(int32_t baseMinimum,int32_t topMaximum,int32_t topLocalY){return {-32768,32768,baseMinimum,NativeActorCachedPose::add(topMaximum,topLocalY),-32768,32768};}
  static constexpr int32_t radius=32768;
 };
+//4897e0 successful raw attachment motion, before graphic/type registration
+//and the unconditional template/history/graphic/derived-state follow-up.
+struct NativeComponentAttachmentMotion {
+ using Vec=std::array<int32_t,3>;
+ struct Result {int32_t mass=0;Vec rootVelocity{},childVelocity{},childPosition{};};
+ static int32_t momentum(int32_t mass,int32_t velocity){return nativeFloatCallInteger(static_cast<long double>(mass)*velocity/65536.0L);}
+ static int32_t velocity(int32_t childMass,int32_t childVelocity,int32_t rootMass,int32_t rootVelocity){
+  const int32_t mass=NativeActorCachedPose::add(childMass,rootMass),sum=NativeActorCachedPose::add(momentum(childMass,childVelocity),momentum(rootMass,rootVelocity));
+  return mass?nativeFloatCallInteger(static_cast<long double>(sum)/mass*65536.0L):INT32_MIN;
+ }
+ static Result prepare(int32_t childMass,const Vec& childVelocity,int32_t rootMass,const Vec& rootVelocity,int previousCount,int32_t topLocalY,int32_t topMaximum,int32_t childMinimum){
+  Result out;out.mass=NativeActorCachedPose::add(rootMass,childMass);for(int axis=0;axis<3;axis++)out.rootVelocity[axis]=velocity(childMass,childVelocity[axis],rootMass,rootVelocity[axis]);
+  out.childVelocity={0,NativeActorCachedPose::add(childVelocity[1],32768),0};
+  if(previousCount)out.childPosition[1]=NativeActorCachedPose::add(NativeActorCachedPose::add(topMaximum,int32_t(0u-uint32_t(childMinimum))),topLocalY);return out;
+ }
+};
 //4895f0 writes only six cached local extents. Keep these independent
 //of pose matrices, already-stamped grid rectangles and cached radii.
 struct NativeActorContactBounds {
