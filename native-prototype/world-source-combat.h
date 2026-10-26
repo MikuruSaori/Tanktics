@@ -343,6 +343,22 @@ struct NativeActorPoseConversion {
   while(target.slot>=0){if(target.slot>=WorldActorLedger::Capacity||seen[target.slot]||count>=int(inverses.size()))return false;seen[target.slot]=true;if(!read(target,local,inverse,parent))return false;inverses[count++]=inverse;target=parent;}
   while(count)result=NativeActorCachedPose::multiply(inverses[--count],result);out=result;return true;
  }
+ //484b30/484d70: query locals through the common ancestor (inclusive),
+ //then target inverse locals below it in root-to-leaf order. The ancestor
+ //query branch begins with selector1 and copies uninitialized scratch in
+ //484a40; refuse that unbound state rather than inventing an identity.
+ template<class Read> static bool relativeCachedActors(WorldActorLedger::Handle actor,WorldActorLedger::Handle target,Read read,Matrix& out){
+  using Handle=WorldActorLedger::Handle;struct Step{Handle actor;Matrix local,inverse;};std::vector<Step> from,to;
+  const auto same=[](Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;};
+  auto collect=[&](Handle current,std::vector<Step>& path){std::array<bool,512> seen{};while(current.slot>=0){if(current.slot>=512||seen[current.slot]||path.size()>=32)return false;seen[current.slot]=true;Step step;step.actor=current;Handle parent;if(!read(current,step.local,step.inverse,parent))return false;path.push_back(step);current=parent;}return true;};
+  if(actor.slot<0||target.slot<0||!collect(actor,from)||!collect(target,to))return false;
+  for(const auto& step:to)if(same(step.actor,actor))return false;
+  int fromCount=int(from.size()),inverseCount=int(to.size());bool ancestor=false,shared=false;
+  for(size_t i=0;i<from.size();i++)if(same(from[i].actor,target)){fromCount=int(i)+1;inverseCount=0;ancestor=true;break;}
+  if(!ancestor){for(size_t j=1;j<to.size()&&!shared;j++)for(size_t i=0;i<from.size();i++)if(same(from[i].actor,to[j].actor)){fromCount=int(i)+1;inverseCount=int(j);shared=true;break;}}
+  if(fromCount+inverseCount+(ancestor?0:shared?1:2)>32)return false;
+  Matrix result=NativeActorCachedPose::identity();for(int i=0;i<fromCount;i++)result=NativeActorCachedPose::multiply(from[i].local,result);for(int i=inverseCount;i>0;i--)result=NativeActorCachedPose::multiply(to[i-1].inverse,result);out=result;return true;
+ }
  //49cef0 uses half of483320's max-absolute Y extent, not half the
  //complete mesh height. Strict comparison and signed shifts are observable.
  static bool above(const Matrix& relative,const std::array<int,6>& first,const std::array<int,6>& second){
