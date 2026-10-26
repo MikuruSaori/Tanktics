@@ -143,6 +143,13 @@ struct NativeActorLiquidState {
   event.remembered=material;out=event;return true;
  }
 };
+//49ee20's seven descriptors: contact, root-update, exit. All exit
+//slots are null; exitMaterialLookup is an eligibility query, not a callback.
+struct NativeLiquidMaterialCallbacks {
+ enum Contact {BlackSheep,RestorePerformance,MudPerformance,ClearProtection,Quicksand};enum Root {NoRoot,LavaRoot,AcidRoot};
+ struct Policy {Contact contact=BlackSheep;Root root=NoRoot;bool exit=false;};
+ static bool lookup(int material,Policy& out){if(material<0||material>6)return false;Policy policy;switch(material){case 0:policy.contact=BlackSheep;policy.root=LavaRoot;break;case 1:case 4:policy.contact=RestorePerformance;break;case 2:policy.contact=MudPerformance;break;case 3:policy.contact=BlackSheep;policy.root=AcidRoot;break;case 5:policy.contact=ClearProtection;break;case 6:policy.contact=Quicksand;break;}out=policy;return true;}
+};
 //49bf00/49c2e0: tank2 uses a dedicated terrain preparation and
 //fixed XZ wrapper envelope, not4895f0's union of descendant extents.
 struct NativeTankRootPoseUpdate {
