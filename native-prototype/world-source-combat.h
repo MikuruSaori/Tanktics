@@ -67,13 +67,13 @@ struct NativeActorCachedPose {
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
  static int32_t term(int32_t a,int32_t b){return int32_t(uint32_t(int64_t(shift(a))*shift(b)));}
  static Matrix multiply(const Matrix& a,const Matrix& b){Matrix out{};for(int row=0;row<3;row++){for(int column=0;column<3;column++)for(int i=0;i<3;i++)out[row*4+column]=add(out[row*4+column],term(a[row*4+i],b[i*4+column]));out[row*4+3]=a[row*4+3];for(int i=0;i<3;i++)out[row*4+3]=add(out[row*4+3],term(a[row*4+i],b[i*4+3]));}return out;}
- bool known=false;Matrix local=identity(),world=identity(),previousWorld=identity();int appliedFrame=-1;
- void commitBase(const Matrix& base,const Matrix* parentBase=nullptr){local=base;world=parentBase?multiply(*parentBase,local):local;appliedFrame=-1;if(!known)previousWorld=world;known=true;}
+ bool known=false;Matrix local=identity(),world=identity(),previousWorld=identity();std::array<int32_t,3> logicalPosition{},previousPosition{};std::array<int16_t,3> angles{},previousAngles{};int appliedFrame=-1;
+ void commitBase(const Matrix& base,const Matrix* parentBase=nullptr){local=base;for(int axis=0;axis<3;axis++)logicalPosition[axis]=base[axis*4+3];world=parentBase?multiply(*parentBase,local):local;appliedFrame=-1;if(!known){previousWorld=world;previousPosition=logicalPosition;previousAngles=angles;}known=true;}
  //484fd0 unparented translation preserves cached rotation;4853a0 shifts
  //descendant world centers without changing local or previous matrices.
- void setRootTranslation(const std::array<int32_t,3>& at){if(!known)throw std::runtime_error("Unknown native root translation pose");for(int axis=0;axis<3;axis++)local[axis*4+3]=world[axis*4+3]=at[axis];}
+ void setRootTranslation(const std::array<int32_t,3>& at){if(!known)throw std::runtime_error("Unknown native root translation pose");for(int axis=0;axis<3;axis++)logicalPosition[axis]=local[axis*4+3]=world[axis*4+3]=at[axis];}
  void translateWorld(const std::array<int32_t,3>& delta){if(known)for(int axis=0;axis<3;axis++)world[axis*4+3]=add(world[axis*4+3],delta[axis]);}
- void snapshot(){if(known)previousWorld=world;}
+ void snapshot(){if(known){previousWorld=world;previousPosition=logicalPosition;previousAngles=angles;}}
  bool applyAnimation(const NativeActorTransformClock& clock,const NativeActorTransforms& data,const Matrix* parentApplied=nullptr){
   if(!known||!clock.active())return false;if(clock.program>=21)throw std::runtime_error("Invalid cached actor transform program");const auto& program=data.programs[clock.program];if(clock.frame<program.base||clock.frame>=int(program.base)+(program.span&127))throw std::runtime_error("Invalid cached actor transform frame");
   Matrix animated;if(clock.beforeLocal()){animated=multiply(data.matrices[clock.frame],local);for(int row=0;row<3;row++)animated[row*4+3]=local[row*4+3];}else animated=multiply(local,data.matrices[clock.frame]);
@@ -92,6 +92,21 @@ struct NativeRootPoseUpdate {
  //4895f0 follows it, writing bounds only; no implicit restamp or radius rebuild.
  template<class Pose,class Bounds> static void apply(const Decision& decision,uint32_t& flags,Pose pose,Bounds bounds){if(decision.action!=None)pose(decision.action);flags=decision.flagsAfter(flags);if(decision.rebuildBounds)bounds();}
 
+};
+//4895f0 writes only six cached local extents. Keep these independent
+//of pose matrices, already-stamped grid rectangles and cached radii.
+struct NativeActorContactBounds {
+ using Handle=WorldActorLedger::Handle;
+ struct Entry {Handle actor;std::array<int32_t,6> bounds{};};
+ WorldActorLedger& ledger;std::vector<Entry> entries;
+ explicit NativeActorContactBounds(WorldActorLedger& actors):ledger(actors),entries(512){}
+ bool known(Handle actor)const{return ledger.valid(actor)&&entries[actor.slot].actor.slot==actor.slot&&entries[actor.slot].actor.generation==actor.generation;}
+ bool initialize(Handle actor,const std::array<int32_t,6>& bounds){if(!ledger.valid(actor))return false;entries[actor.slot]={actor,bounds};return true;}
+ const std::array<int32_t,6>* local(Handle actor)const{return known(actor)?&entries[actor.slot].bounds:nullptr;}
+ bool writeWorld(Handle actor,const std::array<int32_t,3>& center,const std::array<int32_t,6>& world){if(!known(actor))return false;auto& bounds=entries[actor.slot].bounds;for(int i=0;i<6;i++)bounds[i]=int32_t(uint32_t(world[i])-uint32_t(center[i/2]));return true;}
+ bool world(Handle actor,const std::array<int32_t,3>& center,std::array<int32_t,6>& out)const{const auto* bounds=local(actor);if(!bounds)return false;for(int i=0;i<6;i++)out[i]=int32_t(uint32_t(center[i/2])+uint32_t((*bounds)[i]));return true;}
+ //48ad10 modifies XZ only.48b0a0 restores nominal magnet bounds on release.
+ bool expandXZ(Handle actor,const std::array<int32_t,6>& child){if(!known(actor))return false;auto& bounds=entries[actor.slot].bounds;for(int axis:{0,4}){bounds[axis]=std::min(bounds[axis],child[axis]);bounds[axis+1]=std::max(bounds[axis+1],child[axis+1]);}return true;}
 };
 const NativeConstructorBounds& sharedSwitchBounds(){static const auto bounds=decodeSwitchBounds(sourceCombatBytes("-switch-bounds.bin"));return bounds;}
 const NativeConstructorBounds& sharedResourceBounds(){static const auto bounds=decodeResourceBounds(sourceCombatBytes("-resource-bounds.bin"));return bounds;}
