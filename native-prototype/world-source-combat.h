@@ -133,6 +133,15 @@ struct NativeRootPhysicalClock {
 //48c840/485600 leave both liquid bytes zero in a new common actor.
 //49dcf0 refreshes exposure on EVERY immersed visit;49df60 clears only wet
 //mode. Ring and material callbacks are separate ordered dispatcher events.
+//40be50/40bb30: only acid (material3) retains a root shadow.
+//49dcf0/49df60 call474ec0/474ea0 on the root graphic before child traversal.
+struct NativeLiquidShadowState {
+ uint8_t graphicFlags=0;bool known=false;
+ void initialize(bool hasShadow){graphicFlags=uint8_t(hasShadow?0x18:0);known=true;}
+ bool visible()const{return known&&(graphicFlags&0x18)==0x18;}
+ bool contact(int material,bool root){if(!known||material<0||material>=7)return false;if(root&&(graphicFlags&8u)&&material!=3)graphicFlags&=uint8_t(~0x10u);return true;}
+ bool exit(bool root){if(!known)return false;if(root&&(graphicFlags&8u))graphicFlags|=0x10u;return true;}
+};
 struct NativeActorLiquidState {
  uint8_t material=0,remaining=0;
  struct Event {bool contact=false,entered=false,left=false,ring=false,rootUpdate=false,exitCallback=false;uint8_t encountered=7,remembered=0;};
