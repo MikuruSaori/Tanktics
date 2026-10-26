@@ -139,6 +139,8 @@ struct NativeLiquidShadowState {
  uint8_t graphicFlags=0;bool known=false;
  void initialize(bool hasShadow){graphicFlags=uint8_t(hasShadow?0x18:0);known=true;}
  bool visible()const{return known&&(graphicFlags&0x18)==0x18;}
+ //474ea0/474ec0 also serve48a180 bottom/upper attachment graphics.
+ bool assemblyPosition(bool bottom){if(!known)return false;if(graphicFlags&8u){if(bottom)graphicFlags|=0x10u;else graphicFlags&=uint8_t(~0x10u);}return true;}
  bool contact(int material,bool root){if(!known||material<0||material>=7)return false;if(root&&(graphicFlags&8u)&&material!=3)graphicFlags&=uint8_t(~0x10u);return true;}
  bool exit(bool root){if(!known)return false;if(root&&(graphicFlags&8u))graphicFlags|=0x10u;return true;}
 };
@@ -214,6 +216,13 @@ struct NativeConstructionRecognition {
    if(entry.callback&&!ready(entry.callback))return Unknown;
    entry.completed=1;if(selected)*selected=int(index);if(entry.callback)dispatch(entry.callback,entry,int(index));return Activated;
   }if(selected)*selected=-1;return NoMatch;
+ }
+};
+//48a1e0 private+d2: retain its numeric meaning without borrowing the
+//portable ready/owner predicate.61738c is sine[227] in the617000 table.
+struct NativeTankAssemblyDerived {
+ static int32_t value(int32_t mass,uint8_t capacity,uint8_t demand,int32_t sine227){
+  if(demand>capacity)return 0;const int32_t angleTerm=nativeFloatCallInteger(static_cast<long double>(sine227)*-8192/65536.0L);const int32_t square=nativeFloatCallInteger(static_cast<long double>(angleTerm)*angleTerm/65536.0L);const int32_t weighted=nativeFloatCallInteger(static_cast<long double>(mass)*square/65536.0L);return weighted>=0?weighted/2:-int32_t((-int64_t(weighted)+1)/2);
  }
 };
 //4895f0 writes only six cached local extents. Keep these independent
