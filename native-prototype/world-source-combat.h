@@ -255,6 +255,37 @@ struct NativeActorPoseConversion {
   if(pitch){const int a=(-int(pitch))&4095;const int32_t c=sine((a+1024)&4095),v=sine(a),y=column[1];column[1]=add(product(c,y),negative(product(v,column[2])));column[2]=add(product(c,column[2]),product(v,y));}
   if(!angle(column[2],column[0],65536,meshes,yaw))return false;out={pitch,yaw,roll};return true;
  }
+ //483bd0 inverse descriptors0/2, then484930: reconstruct from saved
+ //Euler/logical XYZ, never transpose the animated applied matrix. The mode2
+ //zero-X/Y branch really discards nonzero Z (483e36..483e89).
+ static bool inverseLocal(const std::array<int32_t,3>& position,const std::array<int16_t,3>& angles,int descriptor,const std::array<int,5120>& sine,Matrix& out){
+  if(descriptor!=0&&descriptor!=2)return false;
+  const auto axis=[&](int p,int y,int r){const auto rotation=modelEffectRotation(p,y,r,sine);Matrix result=NativeActorCachedPose::identity();for(int row=0;row<3;row++)for(int col=0;col<3;col++)result[row*4+col]=rotation[row][col];return result;};
+  const auto fullProduct=[](const Matrix& a,const Matrix& b){Matrix result{};for(int row=0;row<3;row++)for(int col=0;col<3;col++)for(int k=0;k<3;k++)result[row*4+col]=NativeActorCachedPose::add(result[row*4+col],int32_t(std::trunc(float(float(a[row*4+k])*float(b[k*4+col]))/65536.0f)));return result;};
+  const Matrix x=axis(-int(angles[0]),0,0),y=axis(0,-int(angles[1]),0),z=axis(0,0,-int(angles[2]));Matrix rotation;
+  if(descriptor==0)rotation=fullProduct(fullProduct(x,y),z);
+  else if(!angles[0]&&!angles[1])rotation=NativeActorCachedPose::identity();
+  else if(!angles[0])rotation=angles[2]?fullProduct(y,z):y;
+  else if(!angles[1])rotation=angles[2]?fullProduct(x,z):x;
+  else{rotation=fullProduct(y,x);if(angles[2])rotation=fullProduct(rotation,z);}
+  Matrix translation=NativeActorCachedPose::identity();for(int axis=0;axis<3;axis++)translation[axis*4+3]=int32_t(0u-uint32_t(position[axis]));out=NativeActorCachedPose::multiply(rotation,translation);return true;
+ }
+ //484a40 for an independent query and a disjoint target ancestry. The
+ //query is multiplied by identity once; target inverse locals follow from
+ //root to leaf. Shared/parented query paths remain explicitly unresolved.
+ template<class Read> static bool relativeFromRoot(WorldActorLedger::Handle actor,WorldActorLedger::Handle target,Read read,Matrix& out){
+  if(actor.slot<0||actor.slot>=WorldActorLedger::Capacity||target.slot<0||target.slot>=WorldActorLedger::Capacity)return false;
+  Matrix local,inverse;WorldActorLedger::Handle parent;if(!read(actor,local,inverse,parent)||parent.slot>=0)return false;Matrix result=NativeActorCachedPose::multiply(local,NativeActorCachedPose::identity());
+  std::array<Matrix,29> inverses;std::array<bool,WorldActorLedger::Capacity> seen{};seen[actor.slot]=true;int count=0;
+  while(target.slot>=0){if(target.slot>=WorldActorLedger::Capacity||seen[target.slot]||count>=int(inverses.size()))return false;seen[target.slot]=true;if(!read(target,local,inverse,parent))return false;inverses[count++]=inverse;target=parent;}
+  while(count)result=NativeActorCachedPose::multiply(inverses[--count],result);out=result;return true;
+ }
+ //49cef0 uses half of483320's max-absolute Y extent, not half the
+ //complete mesh height. Strict comparison and signed shifts are observable.
+ static bool above(const Matrix& relative,const std::array<int,6>& first,const std::array<int,6>& second){
+  const auto extent=[](const auto& b){const int32_t magnitude=b[2]<0?int32_t(0u-uint32_t(b[2])):b[2];return std::max(magnitude,int32_t(b[3]));};
+  const auto half=[](int32_t value){return value>=0?value/2:-int32_t((-int64_t(value)+1)/2);};return half(extent(second))<NativeActorCachedPose::add(relative[7],int32_t(0u-uint32_t(half(extent(first)))));
+ }
  //484a40(actor,0) chooses484d00 selector3 at each ancestor and multiplies
  //cached LOCAL bases leaf-to-root. Applied animation/world matrices differ.
  template<class Read> static bool logicalWorld(WorldActorLedger::Handle actor,Read read,Matrix& out){
