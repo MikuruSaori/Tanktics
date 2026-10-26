@@ -249,7 +249,7 @@ struct NativeRadialContact {
 //then tests each ordered child itself before descending after a miss.
 struct NativeLiquidContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1;uint16_t parent=0xffff;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1;uint16_t parent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
@@ -270,7 +270,7 @@ struct NativeLiquidContactSelection {
  //49eac0 is a separate pass after coarse contact: any occupied fine tile
  //triggers a descending global-slot scan, not a per-tile ownership lookup.
  static LookupResult lookupFine(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!read||!cellFlags||query.nativeClass!=19||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
+  if(!read||!cellFlags||query.nativeClass!=19||!query.geometryKnown||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
   const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
   for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&0x80))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=0xffff)continue;
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
@@ -302,12 +302,15 @@ struct NativeLiquidContactSelection {
  static Result select(const Node& query,Handle other,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
   if(!read||query.nativeClass!=19||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
   Node root;if(!read(other,root)||!same(root.actor,other))return {};if(!(query.flags&4)||!(root.flags&4))return {Miss,{}};
-  auto leafHit=[&](const Node& node){return (node.flags&4)&&NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,node.nativeClass,query.parent,node.parent)&&NativeRadialContact::overlaps(query.shape,node.shape,meshes,sine);};
-  if(root.children.empty())return leafHit(root)?Result{Hit,root.actor}:Result{Miss,{}};
+  if(!query.geometryKnown)return {};
+  //499a70 rejects disabled/shared-parent/class-excluded leaves before radial
+  //geometry is needed. An admitted but unmigrated profile stays unresolved.
+  auto leafHit=[&](const Node& node){if(!(node.flags&4)||!NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,node.nativeClass,query.parent,node.parent))return Miss;if(!node.geometryKnown)return Unresolved;return NativeRadialContact::overlaps(query.shape,node.shape,meshes,sine)?Hit:Miss;};
+  if(root.children.empty()){const auto status=leafHit(root);return {status,status==Hit?root.actor:Handle{}};}
   //4994f0 has no class19 exclusion for any compound-root class.
-  if(!boundsOverlap(root.worldBounds,query.worldBounds))return {Miss,{}};
+  if(!root.geometryKnown)return {};if(!boundsOverlap(root.worldBounds,query.worldBounds))return {Miss,{}};
   std::array<bool,512> visited{};if(other.slot<0||other.slot>=512)return {};visited[other.slot]=true;
-  std::function<Result(Handle)> descend=[&](Handle actor)->Result{if(actor.slot<0||actor.slot>=512||visited[actor.slot])return {};visited[actor.slot]=true;Node node;if(!read(actor,node)||!same(node.actor,actor))return {};if(leafHit(node))return {Hit,actor};for(const auto child:node.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};};
+  std::function<Result(Handle)> descend=[&](Handle actor)->Result{if(actor.slot<0||actor.slot>=512||visited[actor.slot])return {};visited[actor.slot]=true;Node node;if(!read(actor,node)||!same(node.actor,actor))return {};const auto status=leafHit(node);if(status!=Miss)return {status,status==Hit?actor:Handle{}};for(const auto child:node.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};};
   for(const auto child:root.children){const auto result=descend(child);if(result.status!=Miss)return result;}return {Miss,{}};
  }
 };
