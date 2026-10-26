@@ -216,7 +216,9 @@ struct ContactPhysics {
  //49c440 invokes484fd0 only when the integrated local velocity was nonzero,
  //including a collision that subsequently clamps that velocity to zero. A native
  //pose caller owns translation composition; compatibility callers retain theirs.
- void settleGroupMembers(size_t group,int held=-1,const std::function<void(int,int32_t)>& localPose={}){if(group>=c.stacks.size())return;const auto& members=c.stacks[group];if(members.size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;const int root=members.front();c.pieces[root].stackVelocity=0;
+ //The native physical actor clock has already admitted this root. Portable
+ //movement eligibility belongs only to the compatibility wrapper below.
+ void settleActiveGroupMembers(size_t group,const std::function<void(int,int32_t)>& localPose={}){if(group>=c.stacks.size())return;const auto& members=c.stacks[group];if(members.size()<2)return;const int root=members.front();c.pieces[root].stackVelocity=0;
    for(int i=int(members.size())-1;i>0;i--){const int id=members[i],lower=members[i-1];auto& part=c.pieces[id];auto& below=c.pieces[lower];int offset=int(std::lround(part.stackOffsetY*65536));const int floor=int(std::lround(below.stackOffsetY*65536))+below.maxY;auto& velocity=part.stackVelocity;velocity=stackDamping(velocity);if(offset+part.minY!=floor)velocity-=8192;offset+=velocity;const bool moved=velocity!=0;
     if(velocity<0&&offset+part.minY<floor){offset=floor-part.minY;if(i<2)velocity=(-velocity)>>2;else stackExchange(world.parts[id].mass,velocity,world.parts[lower].mass,below.stackVelocity);if(velocity>0&&velocity<8192)velocity=0;}
     else if(velocity>0&&i+1<int(members.size())){auto& above=c.pieces[members[i+1]];const int ceiling=int(std::lround(above.stackOffsetY*65536))+above.minY;if(offset+part.maxY>ceiling){offset=ceiling-part.maxY;stackExchange(world.parts[id].mass,velocity,world.parts[members[i+1]].mass,above.stackVelocity);}}
@@ -224,6 +226,7 @@ struct ContactPhysics {
    }
 
  }
+ void settleGroupMembers(size_t group,int held=-1,const std::function<void(int,int32_t)>& localPose={}){if(group>=c.stacks.size()||c.stacks[group].size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;settleActiveGroupMembers(group,localPose);}
  void settleMembers(int held=-1){for(size_t group=0;group<c.stacks.size();group++)settleGroupMembers(group,held);}
  void flushRemovals(){
   if(removals.empty())return;std::vector<int> groups;
