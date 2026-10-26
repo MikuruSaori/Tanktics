@@ -69,6 +69,10 @@ struct NativeActorCachedPose {
  static Matrix multiply(const Matrix& a,const Matrix& b){Matrix out{};for(int row=0;row<3;row++){for(int column=0;column<3;column++)for(int i=0;i<3;i++)out[row*4+column]=add(out[row*4+column],term(a[row*4+i],b[i*4+column]));out[row*4+3]=a[row*4+3];for(int i=0;i<3;i++)out[row*4+3]=add(out[row*4+3],term(a[row*4+i],b[i*4+3]));}return out;}
  bool known=false;Matrix local=identity(),world=identity(),previousWorld=identity();int appliedFrame=-1;
  void commitBase(const Matrix& base,const Matrix* parentBase=nullptr){local=base;world=parentBase?multiply(*parentBase,local):local;appliedFrame=-1;if(!known)previousWorld=world;known=true;}
+ //484fd0 unparented translation preserves cached rotation;4853a0 shifts
+ //descendant world centers without changing local or previous matrices.
+ void setRootTranslation(const std::array<int32_t,3>& at){if(!known)throw std::runtime_error("Unknown native root translation pose");for(int axis=0;axis<3;axis++)local[axis*4+3]=world[axis*4+3]=at[axis];}
+ void translateWorld(const std::array<int32_t,3>& delta){if(known)for(int axis=0;axis<3;axis++)world[axis*4+3]=add(world[axis*4+3],delta[axis]);}
  void snapshot(){if(known)previousWorld=world;}
  bool applyAnimation(const NativeActorTransformClock& clock,const NativeActorTransforms& data,const Matrix* parentApplied=nullptr){
   if(!known||!clock.active())return false;if(clock.program>=21)throw std::runtime_error("Invalid cached actor transform program");const auto& program=data.programs[clock.program];if(clock.frame<program.base||clock.frame>=int(program.base)+(program.span&127))throw std::runtime_error("Invalid cached actor transform frame");
