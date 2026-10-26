@@ -187,6 +187,35 @@ struct NativeComponentAttachmentMotion {
   if(previousCount)out.childPosition[1]=NativeActorCachedPose::add(NativeActorCachedPose::add(topMaximum,int32_t(0u-uint32_t(childMinimum))),topLocalY);return out;
  }
 };
+//48c940/489c10/489ba0: eight special-build recognition records. These
+//are cheat callbacks, not mission-objective or reinforcement templates.
+struct NativeConstructionRecognition {
+ struct Entry {uint8_t completed=0,count=0;std::array<uint32_t,10> models{};uint32_t callback=0;};
+ std::array<Entry,8> entries{};
+ enum Result {Unknown=-1,NoMatch=0,Activated=1,AlreadyComplete=2};
+ NativeConstructionRecognition(){initialize();}
+ void initialize(){
+  //The original reset loop clears only records0..4; records5..7 retain
+  //their completion bytes on repeated initialization. Used recipes follow.
+  for(int i=0;i<5;i++){entries[i].completed=0;entries[i].callback=0;}
+  const std::array<std::array<uint32_t,5>,8> models{{{{0,8,9,10,0}},{{0,10,37,37,37}},{{283,294,295,296,0}},{{422,433,434,435,0}},{{422,433,434,49,0}},{{422,433,434,183,0}},{{422,433,434,321,0}},{{422,433,434,464,0}}}};
+  constexpr uint32_t callbacks[]={0x48cae0,0x48cbc0,0x48cc40,0x48ccc0,0x48cd40,0x48cd50,0x48cd60,0x48cd70};
+  for(size_t i=0;i<entries.size();i++){auto& entry=entries[i];entry.count=i==1?5:4;for(int n=0;n<entry.count;n++)entry.models[n]=models[i][n];entry.callback=callbacks[i];}
+ }
+ template<class Read> static Result matches(const Entry& entry,int count,Read read){
+  if(count!=entry.count)return NoMatch;if(count<0||count>10)return Unknown;
+  for(int i=0;i<count;i++){uint16_t model;if(!read(i,model))return Unknown;if(uint32_t(model)!=entry.models[i])return NoMatch;}return Activated;
+ }
+ template<class Read,class Ready,class Dispatch> Result check(int count,Read read,Ready ready,Dispatch dispatch,int* selected=nullptr){
+  for(size_t index=0;index<entries.size();index++){auto& entry=entries[index];const auto match=matches(entry,count,read);if(match==Unknown)return Unknown;if(match==NoMatch)continue;
+   //A completed first match stops the original scan, even if another recipe
+   //later in the table would also match. Latch precedes callback invocation.
+   if(entry.completed){if(selected)*selected=int(index);return AlreadyComplete;}
+   if(entry.callback&&!ready(entry.callback))return Unknown;
+   entry.completed=1;if(selected)*selected=int(index);if(entry.callback)dispatch(entry.callback,entry,int(index));return Activated;
+  }if(selected)*selected=-1;return NoMatch;
+ }
+};
 //4895f0 writes only six cached local extents. Keep these independent
 //of pose matrices, already-stamped grid rectangles and cached radii.
 struct NativeActorContactBounds {
