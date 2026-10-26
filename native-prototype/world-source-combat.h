@@ -208,6 +208,16 @@ struct NativeActorPoseConversion {
   const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(fixed<0?-fixed:fixed))*127.0L);if(scaled<0)return false;const int index=scaled/65536;if(index>=128)return false;
   int result=meshes.atan.at(size_t(index));if(fixed<0)result=-result;if(cosine<0||(cosine==0&&sine>0))result=2048-result;out=int16_t(result&4095);return true;
  }
+ //483180 descriptor0 inverse, including its nonconventional source operand order.
+ //4376d0 copies the saved descriptor/angles directly; no loader conversion applies.
+ template<class Sine> static bool euler0(const Matrix& matrix,const PartMeshes& meshes,Sine sine,std::array<int16_t,3>& out){
+  const int32_t squared=NativeActorCachedPose::add(product(matrix[1],matrix[1]),product(matrix[0],matrix[0]));const int32_t norm=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);int16_t roll,yaw,pitch;
+  if(!angle(matrix[0],matrix[1],norm,meshes,roll)||!angle(matrix[2],norm,65536,meshes,yaw))return false;
+  auto add=NativeActorCachedPose::add;auto negative=[](int32_t v){return int32_t(0u-uint32_t(v));};std::array<int32_t,3> column{matrix[2],matrix[6],matrix[10]};
+  if(roll){const int a=(-int(roll))&4095;const int32_t c=sine((a+1024)&4095),v=sine(a),x=column[0];column[0]=add(product(c,x),negative(product(v,column[1])));column[1]=add(product(c,column[1]),product(v,x));}
+  if(yaw){const int a=(-int(yaw))&4095;const int32_t c=sine((a+1024)&4095),v=sine(a),z=column[2];column[2]=add(product(c,z),negative(product(v,column[0])));column[0]=add(product(c,column[0]),product(v,z));}
+  if(!angle(column[1],column[2],65536,meshes,pitch))return false;out={pitch,yaw,roll};return true;
+ }
  template<class Sine> static bool euler2(const Matrix& matrix,const PartMeshes& meshes,Sine sine,std::array<int16_t,3>& out){
   const int32_t squared=NativeActorCachedPose::add(product(matrix[1],matrix[1]),product(matrix[5],matrix[5]));const int32_t norm=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);int16_t roll,pitch,yaw;
   if(!angle(matrix[5],int32_t(0u-uint32_t(matrix[1])),norm,meshes,roll)||!angle(norm,matrix[9],65536,meshes,pitch))return false;
@@ -239,9 +249,9 @@ struct NativeActorAngularMotion {
   const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(float(shifted))/float(radius)*65536.0L);const int32_t amount=NativeActorPoseConversion::product(745654,ratio);const int count=amount/65536;out=uint16_t((count&4095)-(ratio<0?1:0));return true;
  }
  static Result euler(const NativeActorCachedPose::Matrix& applied,const std::array<int32_t,3>& velocity,int32_t radius,int descriptor,uint32_t flags,uint16_t mode,uint8_t graphicFlags,const PartMeshes& meshes,const std::array<int,5120>& sine,std::array<int16_t,3>& out){
-  if(!partAngularEligible(flags,(mode&1u)!=0,(graphicFlags&0x10u)!=0))return Skipped;if(descriptor!=2)return Unresolved;uint16_t pitch,roll;if(!magnitude(velocity[2],radius,pitch)||!magnitude(velocity[0],radius,roll))return Unresolved;if(velocity[2]<0)pitch=uint16_t(0u-pitch);if(velocity[0]>0)roll=uint16_t(0u-roll);
+  if(!partAngularEligible(flags,(mode&1u)!=0,(graphicFlags&0x10u)!=0))return Skipped;if(descriptor!=0&&descriptor!=2)return Unresolved;uint16_t pitch,roll;if(!magnitude(velocity[2],radius,pitch)||!magnitude(velocity[0],radius,roll))return Unresolved;if(velocity[2]<0)pitch=uint16_t(0u-pitch);if(velocity[0]>0)roll=uint16_t(0u-roll);
   const auto rotation=modelEffectRotation(int16_t(pitch),0,int16_t(roll),sine);NativeActorCachedPose::Matrix increment{},base=applied;for(int row=0;row<3;row++){base[row*4+3]=0;for(int column=0;column<3;column++)increment[row*4+column]=rotation[row][column];}
-  const auto rotated=NativeActorCachedPose::multiply(increment,base);std::array<int16_t,3> angles;if(!NativeActorPoseConversion::euler2(rotated,meshes,[&](int a){return sine[a];},angles))return Unresolved;out=angles;return Applied;
+  const auto rotated=NativeActorCachedPose::multiply(increment,base);std::array<int16_t,3> angles;const auto lookup=[&](int a){return sine[a];};if(!(descriptor==0?NativeActorPoseConversion::euler0(rotated,meshes,lookup,angles):NativeActorPoseConversion::euler2(rotated,meshes,lookup,angles)))return Unresolved;out=angles;return Applied;
  }
 };
 
