@@ -190,12 +190,16 @@ struct ContactPhysics {
  bool retireScriptedMember(int id){return queueBodyRetirement(id,true);}
  // 49c440: top-down vertical member motion continues inside a surviving tank.
  // These local velocities are distinct from the wrapper's world velocity.
+ //4227b0 accepts a spilled float and FISTP rounds nearest/even; integer
+ //FILD operands stay exact until that call boundary. Invalid yields80000000.
+ static int stackInteger(long double value){const float spilled=float(value);if(!std::isfinite(spilled))return INT32_MIN;const long double rounded=std::nearbyint(static_cast<long double>(spilled));return rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);}
+ static int stackDamping(int velocity){return stackInteger(static_cast<long double>(velocity)*.9750061f);}
  static void stackExchange(int massA,int& a,int massB,int& b){
-  if(massA<=0||massB<=0)return;const int momentumA=int(float(a)*float(massA)/65536.0f),momentumB=int(float(b)*float(massB)/65536.0f);const int average=int((float(momentumA+momentumB)/float(massA+massB))*65536.0f),shared=int(float(average)*1.5f);const int oldA=a,oldB=b;a=shared-int(float(oldA)*.5f);b=shared-int(float(oldB)*.5f);
+  const int momentumA=stackInteger(static_cast<long double>(a)*massA/65536.0L),momentumB=stackInteger(static_cast<long double>(b)*massB/65536.0L);const int total=int32_t(uint32_t(massA)+uint32_t(massB)),momentum=int32_t(uint32_t(momentumA)+uint32_t(momentumB));const int average=total?stackInteger(static_cast<long double>(momentum)/total*65536.0L):INT32_MIN,shared=stackInteger(static_cast<long double>(average)*1.5L);a=int32_t(uint32_t(shared)-uint32_t(stackInteger(static_cast<long double>(a)*.5L)));b=int32_t(uint32_t(shared)-uint32_t(stackInteger(static_cast<long double>(b)*.5L)));
  }
  bool stackUnsettled(int group)const{const auto& members=c.stacks[group];for(size_t i=1;i<members.size();i++){const auto& part=c.pieces[members[i]];const auto& below=c.pieces[members[i-1]];if(part.stackVelocity||std::lround(part.stackOffsetY*65536)+part.minY!=std::lround(below.stackOffsetY*65536)+below.maxY)return true;}return false;}
  void settleGroupMembers(size_t group,int held=-1){if(group>=c.stacks.size())return;const auto& members=c.stacks[group];if(members.size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;const int root=members.front();c.pieces[root].stackVelocity=0;
-   for(int i=int(members.size())-1;i>0;i--){const int id=members[i],lower=members[i-1];auto& part=c.pieces[id];auto& below=c.pieces[lower];int offset=int(std::lround(part.stackOffsetY*65536));const int floor=int(std::lround(below.stackOffsetY*65536))+below.maxY;auto& velocity=part.stackVelocity;velocity=int(float(velocity)*.9750061f);if(offset+part.minY!=floor)velocity-=8192;offset+=velocity;
+   for(int i=int(members.size())-1;i>0;i--){const int id=members[i],lower=members[i-1];auto& part=c.pieces[id];auto& below=c.pieces[lower];int offset=int(std::lround(part.stackOffsetY*65536));const int floor=int(std::lround(below.stackOffsetY*65536))+below.maxY;auto& velocity=part.stackVelocity;velocity=stackDamping(velocity);if(offset+part.minY!=floor)velocity-=8192;offset+=velocity;
     if(velocity<0&&offset+part.minY<floor){offset=floor-part.minY;if(i<2)velocity=(-velocity)>>2;else stackExchange(world.parts[id].mass,velocity,world.parts[lower].mass,below.stackVelocity);if(velocity>0&&velocity<8192)velocity=0;}
     else if(velocity>0&&i+1<int(members.size())){auto& above=c.pieces[members[i+1]];const int ceiling=int(std::lround(above.stackOffsetY*65536))+above.minY;if(offset+part.maxY>ceiling){offset=ceiling-part.maxY;stackExchange(world.parts[id].mass,velocity,world.parts[members[i+1]].mass,above.stackVelocity);}}
     part.stackOffsetY=offset/65536.0;const auto& base=c.pieces[root];const auto local=transformPartVector(0,part.stackOffsetY,0,base.pitch,base.turn*256+base.spinYaw,base.roll);const auto point=position(root)+ContactVector{local[0],local[1],local[2]};part.x=int(std::floor(point.x));part.z=int(std::floor(point.z));part.offsetX=quant(point.x-part.x);part.offsetZ=quant(point.z-part.z);part.y=quant(point.y);
@@ -353,7 +357,7 @@ struct ContactPhysics {
  void finishPointGround(int group){auto& state=states[group];state.grounded=true;updateRootMotion(group);state.grounded=!rootMotion(group).isFree();for(int id:c.stacks[group])c.pieces[id].airborne=!state.grounded;if(state.grounded&&state.velocity.length()==0)state.moving=false;}
  ContactVector rootForces(int group,ContactVector velocity,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(rootForceOverride&&rootForceOverride(group,velocity))return velocity;const auto point=position(c.stacks[group].front());const int type=world.cells.at(world.cell(point.x,point.z)).type;return forces(velocity,submerged,gravity,material,snap,type,liquidLift(group),leafForceFlags(group));}
  //41fbb0 stages only the scalar through float, then rounds the final float
- //via4227b0. Keep this distinct from truncating contact/momentum helpers.
+ //via4227b0. Keep its conversion boundaries separate from other contact/momentum helpers.
  static int forceProduct(int value,int scalar){return int(std::nearbyint(float(double(value)*double(float(scalar))/65536.0)));}
  //41fc20 uses x87 x*float(x)+y*float(y)+z*z, truncates scaled sum to
  //the low32-bit word, then42a730 integer square root and<<8.
