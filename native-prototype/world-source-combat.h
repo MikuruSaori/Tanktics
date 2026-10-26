@@ -127,7 +127,7 @@ struct NativeRootPhysicalClock {
 struct NativeTankRootPoseUpdate {
  struct Preparation {NativeRootPoseUpdate::Preparation root;bool terrain=false;};
  //49c000 is mandatory on forced/moved paths, but dispatches ground, free
- //basic-track and free amphibious preparation separately. It is not a
+ //track-bit1-clear and free amphibious preparation separately. It is not a
  //request to apply generic ground projection/alignment to every tank.
  static Preparation prepare(uint32_t flags,const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous){Preparation before;before.root=NativeRootPoseUpdate::prepare(flags,false,current,previous);before.terrain=before.root.moved||before.root.forced;before.root.project=before.root.align=false;return before;}
  static NativeRootPoseUpdate::Decision finish(const Preparation& before,const std::array<int16_t,3>& angles,const std::array<int16_t,3>& previous){return NativeRootPoseUpdate::finish(before.root,angles,previous,true);}

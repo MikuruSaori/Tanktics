@@ -156,6 +156,7 @@ struct ContactPhysics {
  bool resourceDynamics=false;std::vector<int> removals;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
+ std::function<bool(int)> rootVerticalPrepared;
  std::function<bool(int)> preserveRootRotation;
  std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
  std::function<void(int,int,int32_t)> liquidTransition;
@@ -355,7 +356,9 @@ struct ContactPhysics {
  bool pointGrounded(int group)const{return motionRootFlags&&c.stacks[group].size()==1&&states[group].grounded&&rootMotion(group).freeKnown()&&!rootMotion(group).isFree();}
  ContactVector groundMovement(int group,ContactVector delta)const{const int root=c.stacks[group].front();const auto at=position(root);const double x=quant(at.x+delta.x),z=quant(at.z+delta.z);return {x-at.x,(world.height(x,z)-world.parts[root].bounds[2])/65536.0-at.y,z-at.z};}
  void finishPointGround(int group){auto& state=states[group];state.grounded=true;updateRootMotion(group);state.grounded=!rootMotion(group).isFree();for(int id:c.stacks[group])c.pieces[id].airborne=!state.grounded;if(state.grounded&&state.velocity.length()==0)state.moving=false;}
- ContactVector rootForces(int group,ContactVector velocity,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(rootForceOverride&&rootForceOverride(group,velocity))return velocity;const auto point=position(c.stacks[group].front());const int type=world.cells.at(world.cell(point.x,point.z)).type;return forces(velocity,submerged,gravity,material,snap,type,liquidLift(group),leafForceFlags(group));}
+ //Migrated controller vertical motion is already damped and accelerated.
+ //Keep the legacy horizontal adapter until its own source controller migrates.
+ ContactVector rootForces(int group,ContactVector velocity,bool submerged,bool gravity=true,int material=-1,bool snap=true)const{if(rootForceOverride&&rootForceOverride(group,velocity))return velocity;const auto point=position(c.stacks[group].front());const int type=world.cells.at(world.cell(point.x,point.z)).type;const bool prepared=rootVerticalPrepared&&rootVerticalPrepared(group);auto result=forces(velocity,submerged,gravity&&!prepared,material,snap,type,liquidLift(group),leafForceFlags(group));if(prepared)result.y=velocity.y+liquidLift(group)/65536.0;return result;}
  //41fbb0 stages only the scalar through float, then rounds the final float
  //via4227b0. Keep its conversion boundaries separate from other contact/momentum helpers.
  static int forceProduct(int value,int scalar){return int(std::nearbyint(float(double(value)*double(float(scalar))/65536.0)));}
