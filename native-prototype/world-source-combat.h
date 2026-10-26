@@ -172,6 +172,30 @@ struct NativeLiquidContactSelection {
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
+ struct LookupResult {Status status=Unresolved;Handle root,leaf;};
+ //499d40/499e60 scan cached coarse cells X then Z, in intrusive next order.
+ //Repeated roots in different cells are intentionally not deduplicated.
+ static LookupResult lookup(const Node& query,uint16_t spatialFlags,const std::array<int16_t,4>& cachedRectangle,const NativeCoarseActorLinks& links,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!read||query.nativeClass!=19||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};if(!(query.flags&4)||!(spatialFlags&1))return {Miss,{},{}};
+  std::array<int,4> rectangle;for(int i=0;i<4;i++)rectangle[i]=std::clamp(int(cachedRectangle[i]),0,63);
+  LookupResult result{Miss,{},{}};
+  for(int x=rectangle[0];x<=rectangle[1];x++){for(int z=rectangle[2];z<=rectangle[3];z++){
+   links.first(x,z,[&](Handle actor){if(same(actor,query.actor))return false;Node root;if(!read(actor,root)||!same(root.actor,actor)){result={Unresolved,{},{}};return true;}if(root.parent!=0xffff||!(root.flags&4))return false;
+    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status==Miss)return false;result={selected.status,actor,selected.leaf};return true;
+   });if(result.status!=Miss)return result;
+  }}
+  return result;
+ }
+ //49eac0 is a separate pass after coarse contact: any occupied fine tile
+ //triggers a descending global-slot scan, not a per-tile ownership lookup.
+ static LookupResult lookupFine(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!read||!cellFlags||query.nativeClass!=19||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
+  const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&0x80))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=0xffff)continue;
+   const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
+  }}}
+  return {Miss,{},{}};
+ }
  //49e1d0 copies the current42-word pose once.484fd0 reads, but does not
  //modify, that copy: both retries use the SAME midpoint, never a quarter-step.
  static std::array<int32_t,3> backout(const std::array<int32_t,3>& current,const std::array<int32_t,3>& previous,const std::function<void(const std::array<int32_t,3>&)>& commit,const std::function<bool()>& overlaps){
