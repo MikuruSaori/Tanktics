@@ -1,5 +1,17 @@
 #pragma once
 struct SpriteEffectProgram {int sequence=0,first=0,count=0,ticks=0,base=0;bool loop=false;};
+//47f000/47f0d0/47f0c0 packed sprite clock, shared by actor+1bc/effect+40.
+//The image is absolute11-bit, delay5-bit, sequence signed8-bit and pause bit0.
+struct NativeSpriteGraphicClock {
+ uint16_t imageAndDelay=0;uint8_t sequence=0xff,flags=0;
+ int image()const{return imageAndDelay&0x7ffu;}int delay()const{return imageAndDelay>>11;}
+ void stop(){imageAndDelay&=0x7ffu;sequence=0xff;}
+ bool start(uint8_t selected,const SpriteEffectProgram& program){if(selected==0xff)return true;if(program.first<0||program.first>2047)return false;imageAndDelay=uint16_t(program.first|((uint8_t(program.ticks)&31u)<<11));sequence=selected;return true;}
+ template<class Read> bool advance(Read&& read){
+  if(sequence==0xff||(flags&1u))return true;auto next=*this;if(next.delay()>1){next.imageAndDelay=uint16_t(next.image()|((next.delay()-1)<<11));*this=next;return true;}const auto* program=read(int(int8_t(sequence)));if(!program||program->first<0||program->first>2047||program->count<1||program->count>32)return false;const int end=program->first+program->count-1;if(next.image()<end)next.imageAndDelay=uint16_t(((next.image()+1)&0x7ff)|((uint8_t(program->ticks)&31u)<<11));else if(program->loop){if(!next.start(next.sequence,*program))return false;}else next.stop();*this=next;return true;
+ }
+};
+static_assert(sizeof(NativeSpriteGraphicClock)==4,"Native sprite clock layout");
 // 47f0d0/47f000/47f0c0: the last frame is retained when the program stops;
 // type3 checks that inactive program later in the same update and queues death.
 struct SpriteEffectClock {

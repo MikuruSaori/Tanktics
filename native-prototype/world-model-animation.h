@@ -11,6 +11,17 @@ TrackAnimations decodeTrackAnimations(const std::vector<uint8_t>& b){
  const int models[]={0,2,4,6,134,136,138,140,-1,283,285,287,289,291,-1,-1,423,425,427,429,431,559,561,-1,-1};
  int index=0;for(int variant=0;variant<25;variant++){if(selectors[variant]<0)continue;const auto* p=b.data()+20+index*16;const int first=index*2;if(le32(p)!=uint32_t(variant)||le32(p+4)!=uint32_t(selectors[variant])||le32(p+8)!=5||le32(p+12)!=uint32_t(first))throw std::runtime_error("Mixed original track program");auto& program=out.programs[variant];program.selector=selectors[variant];program.flags=5;out.firstMesh[variant]=first;for(int frame=0;frame<2;frame++){const auto* f=b.data()+20+20*16+(first+frame)*12;const int model=models[variant]+frame;if(le32(f)!=uint32_t(model)||le32(f+4)!=1||le32(f+8)!=uint32_t(first+frame)||out.meshes.parts[first+frame].model!=model)throw std::runtime_error("Mixed original track frame");program.frames.push_back({model,1});}++index;}return out;
 }
+//Raw common-actor/effect four-byte model clock. Program selectors are native
+//table selectors, not portable catalog indices. Resolution must be read-only.
+struct NativeModelGraphicClock {
+ uint16_t selector=0xff;uint8_t frame=0,control=0x40;
+ void stop(){selector=0xff;}
+ bool start(uint16_t selected,const ModelEffectProgram& program,int& model){if(program.frames.empty())return false;auto next=*this;next.selector=selected;next.frame=0;next.control=uint8_t((next.control&0xc0u)|(uint8_t(program.frames[0][1])&63u));const int value=int16_t(uint16_t(program.frames[0][0]));*this=next;model=value;return true;}
+ template<class Read> bool advance(Read&& read,std::array<int,3>& models,int& count){
+  auto next=*this;std::array<int,3> writes{};int total=0;for(int update=0;update<(next.control>>6);++update){if(next.selector==0xff)continue;if((next.control&63u)>1){--next.control;continue;}const auto* program=read(next.selector);if(!program)return false;const uint8_t header=uint8_t(program->flags);const int frames=header>>1;int target=-1;if(int(next.frame)<frames-1)target=int(next.frame)+1;else if(header&1u)target=0;else{next.stop();continue;}if(target>=int(program->frames.size()))return false;next.frame=uint8_t(target);next.control=uint8_t((next.control&0xc0u)|(uint8_t(program->frames[target][1])&63u));writes[total++]=int16_t(uint16_t(program->frames[target][0]));}*this=next;models=writes;count=total;return true;
+ }
+};
+static_assert(sizeof(NativeModelGraphicClock)==4,"Native model clock layout");
 // 41e360/41e450/41e550: a separate two-bit update rate survives restarts;
 // frame dwell uses only six bits, and a stopped sequence retains its last model.
 struct ModelAnimationClock {
