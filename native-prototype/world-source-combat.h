@@ -305,6 +305,21 @@ struct NativeWeaponTargetReference {
  Point point()const{Point out{};for(int axis=0;axis<3;axis++){uint32_t word=0;for(int b=0;b<4;b++)word|=uint32_t(bytes[axis*4+b])<<(b*8);out[axis]=int32_t(word);}return out;}
  static int resolve(const NativeWeaponTargetReference& ref,const std::function<int(uint16_t,Point&)>& actor,const std::function<int(uint16_t,Point&)>& cached,Point& out){Point next{};int result=Invalid;if(ref.mode()==0){next=ref.point();result=Resolved;}else if(ref.mode()==1||ref.mode()==2){const auto uid=ref.uid();if(uid>=512)return Invalid;const auto& query=ref.mode()==1?actor:cached;if(!query)return Unknown;result=query(uid,next);if(result!=Resolved&&result!=Invalid)return Unknown;}if(result==Resolved)out=next;return result;}
 };
+//4430c0 installs native callback identities;4430b0 publishes66a998 LAST.
+//These are source procedure IDs, never callable host pointers. Backend support
+//and allocation readiness remain separate from the original initialized flag.
+struct NativeWeaponDispatch {
+ std::array<uint32_t,80> callbacks{};bool known=false;int32_t ready=0;
+ void initialize(){
+  const std::array<std::array<uint32_t,12>,4> rows{{
+   {{0,0x4218f0,0x421930,0x421980,0x4219f0,0,0,0x421be0,0x421cd0,0x421d90,0,0}},
+   {{0x420060,0,0x4200c0,0x420160,0x420350,0x420420,0x420470,0,0,0,0,0x4204f0}},
+   {{0x420f50,0,0x421140,0,0x4211d0,0x421350,0x421410,0x421470,0,0x4215c0,0,0}},
+   {{0x4205c0,0,0x4207b0,0x420880,0x420980,0,0x420b50,0x420cf0,0,0,0,0x420eb0}}
+  }};for(int row=0;row<4;row++)for(int slot=0;slot<12;slot++)callbacks[row*16+slot]=rows[row][slot];
+  const uint32_t final[]={0x4a7430,0x4a70c0,0x4a74e0,0x4a7550,0x4a7180,0x4a71c0,0x4a7060};std::copy(std::begin(final),std::end(final),callbacks.begin()+64);known=true;ready=1;
+ }
+};
 struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;uint16_t deltaYaw=0,desiredYaw=0;NativeWeaponTargetReference currentTarget,pendingTarget;};
 //442240 uses independently rounded horizontal squares;41fe00 uses quantized
 // lengths, a truncated dot product and the original128-entry acos table.
