@@ -25,7 +25,7 @@ struct TransmitterPresentation {
  bool disabled=false;ModelAnimationClock clock;
  void initialize(bool off,const TransmitterBinding& b,const TransmitterCatalog& catalog){disabled=off;if(off)clock.start(b.deactivate,catalog.programs.at(b.deactivate));}
  bool request(bool active,const TransmitterBinding& b,const TransmitterCatalog& catalog){if(disabled==!active)return false;disabled=!active;const int program=active?b.activate:b.deactivate;clock.start(program,catalog.programs.at(program));return true;}
- void step(const TransmitterBinding& b,const TransmitterCatalog& catalog){if(clock.program>=0)clock.step(catalog.programs.at(clock.program));if(!disabled&&!clock.active)clock.start(b.idle,catalog.programs.at(b.idle));}
+ void step(const TransmitterBinding& b,const TransmitterCatalog& catalog){if(!clock.nativeOwner.expired())return;if(clock.program>=0)clock.step(catalog.programs.at(clock.program));if(!disabled&&!clock.active)clock.start(b.idle,catalog.programs.at(b.idle));}
  int mesh(const TransmitterBinding& b,const TransmitterCatalog& catalog)const{const int program=clock.program<0?b.idle:clock.program,frame=clock.program<0?0:clock.frame;return catalog.programs.at(program).frameMeshes.at(frame);}
 };
 struct TransmitterRuntime {int source=-1,sprite=-1,binding=-1,cachedMesh=-1;bool nativeBoundsDisabled=false;TransmitterPresentation state;};
