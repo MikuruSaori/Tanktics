@@ -3,12 +3,13 @@
 PartMeshes loadBirdMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run build-world.ps1");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),14);for(int i=0;i<14;i++)if(out.parts[i].model!=71+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
 struct BirdMagnet {
  Crane& crane;PartMeshes meshes;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
+ ModelAnimationClock nativeWingClock;
  bool nativeBankPending=false,nativeWingRatePending=false;int nativeWingRate=1;std::array<int32_t,3> nativeBankVelocity{};
  std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
  int streakSlot=-1;uint64_t streakRevision=UINT64_MAX;PartMeshImage streakImage;MagnetStreaks::Point streakOrigin{};
  BirdMagnet(Crane& c,PartMeshes source):crane(c),meshes(std::move(source)){}
  void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}streakSlot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});enabled=true;reset();}
- void reset(){nativeWingRatePending=false;nativeWingRate=1;nativeBankPending=false;nativeBankVelocity={};known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};streakRevision=UINT64_MAX;}
+ void reset(){nativeWingClock={};nativeWingRatePending=false;nativeWingRate=1;nativeBankPending=false;nativeBankVelocity={};known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};streakRevision=UINT64_MAX;}
  static PartVector magnetScale(int frame){constexpr int coefficients[7][3]={{65536,65536,65536},{72089,65536,52428},{65536,65536,65536},{58982,65536,78643},{65536,65536,65536},{63897,67174,63897},{62259,68812,62259}};return {coefficients[frame%7][0]/65536.0,coefficients[frame%7][1]/65536.0,coefficients[frame%7][2]/65536.0};}
  static int rate(double speed){return speed<0x6666/65536.0?1:speed<=0xb332/65536.0?2:3;}
  static int approach(int current,int target){return (current+int(std::floor(partAngularSigned(target-current)/4.0)))&4095;}
@@ -18,17 +19,22 @@ struct BirdMagnet {
  static int nativeDelta(int delta){if(delta<0)delta+=360;if(delta>=180)delta-=360;return delta;}
  static int nativeAngle(int degrees){return ((int64_t(degrees)*4096/360)&4095)-(degrees<0?1:0);}
  static int nativePitchAngle(int degrees){const int multiplier=int(std::nearbyint(745654.0625f));const float scaled=float(double(multiplier)*double(float(degrees))/65536.0);const int value=int(std::nearbyint(scaled));return ((value/65536)&4095)-(degrees<0?1:0);}
- int nativeBank(std::array<int32_t,3> velocity){
+ struct NativeBankPose {int speed=0,yaw=0,pitch=0,roll=0;};
+ NativeBankPose planNativeBank(std::array<int32_t,3> velocity)const{
+  int yaw=this->yaw,pitch=this->pitch,roll=this->roll;
   velocity[1]=0;const int speed=ContactPhysics::forceLength({velocity[0]/65536.0,0,velocity[2]/65536.0});int target=yaw;
   if(speed){const int ratio=int(std::nearbyint(float(double(float(velocity[2]))/double(float(speed))*65536.0)));const int scaled=int(std::nearbyint(float(double(std::abs(int64_t(ratio)))*127.0)));const int index=scaled/65536;const int angle=meshes.atan.at(128+index);const int cosine=ratio<0?2048-angle:angle;target=(velocity[0]<1?-cosine:cosine)&4095;}
   if(target!=4096){const int oldYaw=nativeDegrees(yaw),turn=nativeDelta(nativeDegrees(target)-oldYaw),oldPitch=nativeDegrees(pitch),oldRoll=nativeDegrees(roll);const int desiredPitch=int32_t(uint32_t(speed)<<6);pitch=partAngularSigned(nativePitchAngle((nativeDelta(desiredPitch-oldPitch)>>2)+oldPitch));roll=partAngularSigned(nativeAngle((nativeDelta((-turn>>1)-oldRoll)>>2)+oldRoll));yaw=nativeAngle((turn>>2)+oldYaw)&4095;}
-  return speed;
+  return {speed,yaw,pitch,roll};
  }
+ int nativeBank(std::array<int32_t,3> velocity){const auto pose=planNativeBank(velocity);yaw=pose.yaw;pitch=pose.pitch;roll=pose.roll;return pose.speed;}
+ void stepMagnet(){const bool on=crane.magnetEnabled();if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;}
  void step(){
+  if(!nativeWingClock.nativeOwner.expired()){if(enabled&&(crane.visible||crane.held>=0))stepMagnet();return;}
   if(!enabled){nativeBankPending=false;return;}if(!crane.visible&&crane.held<0){known=false;nativeBankPending=false;return;}
   const double dx=known?crane.x-previousX:0,dz=known?crane.z-previousZ:0,speed=std::hypot(dx,dz);previousX=crane.x;previousZ=crane.z;known=true;
   // 41e450: thirteen looping poses, dwell1, with one/two/three advances per tick.
-  const bool native=nativeBankPending;const int previousRate=nativeWingRate;const bool originalCadence=native||nativeWingRatePending;const int nativeSpeed=native?nativeBank(nativeBankVelocity):0;nativeBankPending=false;nativeWingRatePending=native;nativeWingRate=native?(nativeSpeed<0x6666?1:nativeSpeed<0xb333?2:3):rate(speed);/*425bf0 advances graphics before the root writes next wing rate.*/frame=(frame+(originalCadence?previousRate:rate(speed)))%13;const bool on=crane.magnetEnabled();if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;
+  const bool native=nativeBankPending;const int previousRate=nativeWingRate;const bool originalCadence=native||nativeWingRatePending;const int nativeSpeed=native?nativeBank(nativeBankVelocity):0;nativeBankPending=false;nativeWingRatePending=native;nativeWingRate=native?(nativeSpeed<0x6666?1:nativeSpeed<0xb333?2:3):rate(speed);/*425bf0 advances graphics before the root writes next wing rate.*/frame=(frame+(originalCadence?previousRate:rate(speed)))%13;stepMagnet();
   if(native)return;
   if(speed>1.0/65536){const int target=int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;const int error=partAngularSigned(target-yaw);roll=partAngularSigned(approach(roll,-error/2));yaw=approach(yaw,target);}
   else roll=partAngularSigned(approach(roll,0));

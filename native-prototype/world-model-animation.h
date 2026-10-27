@@ -51,9 +51,10 @@ static_assert(sizeof(NativeModelGraphicClock)==4,"Native model clock layout");
 // frame dwell uses only six bits, and a stopped sequence retains its last model.
 struct ModelAnimationClock {
  int program=-1,frame=0,remaining=0,rate=1;bool active=false;
+ std::weak_ptr<void> nativeOwner;
  bool selected(int index)const{return active&&program==index;}
  void start(int index,const ModelEffectProgram& p){program=index;frame=0;remaining=p.frames.front()[1]&63;active=true;}
- void step(const ModelEffectProgram& p){for(int update=0;update<rate&&active;update++){if(remaining>1){--remaining;continue;}if(frame<int(p.frames.size())-1){++frame;remaining=p.frames[frame][1]&63;}else if(p.flags&1){frame=0;remaining=p.frames.front()[1]&63;}else active=false;}}
+ void step(const ModelEffectProgram& p){if(!nativeOwner.expired())return;for(int update=0;update<rate&&active;update++){if(remaining>1){--remaining;continue;}if(frame<int(p.frames.size())-1){++frame;remaining=p.frames[frame][1]&63;}else if(p.flags&1){frame=0;remaining=p.frames.front()[1]&63;}else active=false;}}
 };
 void trackAnimationArtworkTests(){
  std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-track-animations.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing original track animations; run prepareTrackAnimations");const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});const auto data=decodeTrackAnimations(bytes);int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
