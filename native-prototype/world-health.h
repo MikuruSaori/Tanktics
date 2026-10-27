@@ -3,7 +3,7 @@
 struct ModelHealth {int maximum=0,armor=0,kind=0;};
 struct HealthData {std::array<ModelHealth,982> models;};
 //482bc0/491890: damage strength refreshes a private timer; actor phase sets shade before decrement.
-struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int damage){const int n=damage?std::min(31,(int(healthShortValue(damage))>>5)+1):0;if(n>0){remaining=uint8_t(n);if(!++revision)++revision;}}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
+struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int damage){const int signedDamage=healthShortValue(damage);const int n=signedDamage?std::min(31,(signedDamage>>5)+1):0;if(n>0){remaining=uint8_t(n);if(!++revision)++revision;}}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
 //476520 bank writes and482bc0 damage requests share one graphic mode byte.
 //A later timed/recovery write supersedes an earlier hit, including before draw.
 struct ActorGraphicFeedback {
