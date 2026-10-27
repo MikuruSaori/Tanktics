@@ -1418,6 +1418,34 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(ready){runtime.attachment.pickupCategory=uint8_t(category);runtime.attachment.pickupKnown=true;}
   }
  }
+ //4301f0 ->485ab0/4897e0: reconstruct only the contact-consumed private
+ //registration subset from the original member constructor stream. No live
+ //graphics, current health or inferred current composition supplies the totals.
+ bool prepareNativeLoadedTankRegistration(int group,NativeTankAttachmentRegistration& output,std::array<int,2>& outputRange)const{
+  if(group<0||group>=int(tanks.size())||group>=int(level.components.stacks.size())||!combat)return false;
+  const auto wrapper=actorOwners.wrapper(group);if(!actors.valid(wrapper)||!tanks[group].live||!NativePhysicalLinks::same(tanks[group].actor,wrapper))return false;
+  const int source=actors.slots[wrapper.slot].provenance.source;if(source<0||source>=int(level.data.entities.size()))return false;const auto& root=level.data.entities[source];const auto& members=level.components.stacks[group];
+  if(root.role!=2||root.members<1||root.members>10||members.size()!=size_t(root.members))return false;
+  NativeTankAttachmentRegistration registration;registration.constructor();std::array<int,2> range{};int weapons=0;auto recognition=nativeConstructionRecognition;std::vector<uint16_t> models;
+  for(size_t index=0;index<members.size();index++){
+   const int body=members[index],memberSource=source+1+int(index);if(body<0||body>=int(level.components.pieces.size())||body>=int(level.sourceIndices.size())||memberSource>=int(level.data.entities.size())||level.sourceIndices[body]!=memberSource||body>=int(level.activationSetup.partEras.size())||level.activationSetup.partEras[body][0]!=memberSource)return false;
+   const auto& entry=level.data.entities[memberSource];const auto& part=level.components.pieces[body];const auto actor=actorOwners.body(body);const auto* state=nativeTankMemberContactPose(body);const int era=level.activationSetup.partEras[body][1];
+   if(entry.role!=3||entry.parent!=source||entry.kind<0||entry.kind>3||entry.subtype<0||!part.active||part.group!=group||part.kind!=entry.kind||part.variant!=entry.subtype||!state||!NativePhysicalLinks::same(state->parent,wrapper)||era<0||era>5||!actors.valid(actor))return false;
+   int model=entry.model;
+   if(entry.kind==0){if(entry.subtype>=int(drive.data.tracks.size())||!level.components.trackArt)return false;const auto& art=*level.components.trackArt;if(entry.subtype>=int(art.firstMesh.size()))return false;const int first=art.firstMesh[entry.subtype];if(first>=0){if(first>=int(art.meshes.parts.size())||art.programs[entry.subtype].frames.empty())return false;model=art.meshes.parts[first].model;}}
+   else if(entry.kind==1){if(entry.subtype>=int(drive.data.engines.size()))return false;registration.capacity=uint8_t(registration.capacity+drive.data.engines[entry.subtype]);}
+   else if(entry.kind==2){if(entry.subtype>=int(drive.data.weapons.size())||entry.subtype>=int(combat->data.weapons.size()))return false;registration.demand=uint8_t(registration.demand+drive.data.weapons[entry.subtype]);const auto& weapon=combat->data.weapons[entry.subtype];NativeTankAttachmentRegistration::addWeaponRange(range,weapon.minimum,weapon.maximum,++weapons==1);}
+   else{if(entry.subtype>=4||std::none_of(level.activationSetup.players.begin(),level.activationSetup.players.end(),[&](const auto& player){return player.owner==entry.subtype;}))return false;registration.owner=uint8_t(entry.subtype);}
+   if(model<0||model>=int(healthData.models.size()))return false;registration.graphicHealthSum=uint16_t(registration.graphicHealthSum+uint16_t(healthData.models[model].maximum));registration.pickupCategory=uint8_t(entry.kind==3?entry.subtype:5);registration.observeEra(uint8_t(era));
+   models.push_back(uint16_t(model));const auto recognized=recognition.check(int(models.size()),[&](int slot,uint16_t& current){current=models[slot];return true;},[](uint32_t address){return address>=0x48cd40&&address<=0x48cd70&&(address&15u)==0;},[](uint32_t,auto&,int){});if(recognized==NativeConstructionRecognition::Unknown)return false;
+  }
+  output=registration;outputRange=range;return true;
+ }
+ //Explicit native startup phase only. The ordinary compatibility mutators do
+ //not yet own these private fields and must not consume a stale startup copy.
+ void initializeNativeLoadedTankRegistrations(){
+  for(int group=0;group<int(tanks.size());group++){auto& runtime=tanks[group];if(runtime.attachment.known)continue;NativeTankAttachmentRegistration registration;std::array<int,2> range;if(prepareNativeLoadedTankRegistration(group,registration,range)){runtime.attachment=registration;runtime.weaponRange=range;}}
+ }
  void visitNativeBodyContactPose(WorldActorLedger::Handle actor){if(auto* state=nativeBodyContactPose(actor)){state->pose.snapshot();state->snapshotTaken=true;}}
  void visitNativeTankMemberContactPose(int body){if(auto* state=nativeTankMemberContactPose(body))visitNativeBodyContactPose(state->actor);}
  //Observe the renderer's cached draw rectangles after its scene pass. No
@@ -4893,6 +4921,24 @@ void levelNativeTreadmillReleaseTests(){
   if(!scenario){const auto magnet=sim.nativeCarrierTransformActors[2],rig=sim.nativeCarrierTransformActors[0];sim.carrier.magnetControl=sim.carrier.magnetArmed=true;sim.syncNativeMagnetTransform();LevelSimulation::NativeCarrierAttachmentServices services;services.activeRigKnown=true;services.activeRig=rig;int callbacks=0;services.carriedHealth=[&](auto load){++callbacks;check(NativePhysicalLinks::same(load,actor)&&sheep->factory<0&&factory.sheep==0,"Actual carry health follows prior selection-time treadmill release");};Vec rigVelocity{},loadVelocity{123,456,789};check(sim.tryNativeMagnetCapture(magnet,actor,rigVelocity,loadVelocity,services)==LevelSimulation::AttachmentPrepared&&sim.carrier.held==body&&callbacks==1&&state->liquidState.remaining==37,"Released worker proceeds through actual category admission and raw native carry with residue intact");}
  }
  std::cout<<checks<<" original native treadmill unparent pose counter and capture checks passed\n";
+}
+void levelNativeLoadedTankRegistrationTests(){
+ using Registration=NativeTankAttachmentRegistration;using Vec=std::array<int32_t,3>;int checks=0,roots=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ //Training1 uses its separate original Training runtime, not LoadedLevel assets.
+ for(const char* selector:{"L:0","L:1","L:2","L:3","L:5","L:25","L:26"}){
+  LoadedLevel level(selector);LevelSimulation sim(level,true);sim.initializeNativeLoadedTankRegistrations();int removable=-1,removalGroup=-1;
+  for(int group=0;group<int(sim.tanks.size());group++){
+   auto& runtime=sim.tanks[group];if(!runtime.live)continue;++roots;const auto wrapper=sim.actorOwners.wrapper(group);Registration replay;std::array<int,2> range{-1,-1};check(sim.prepareNativeLoadedTankRegistration(group,replay,range)&&runtime.attachment.known&&runtime.attachment.pickupKnown,"Every loaded native wrapper has a complete source registration subset");const auto& members=level.components.stacks[group];int engines=0,demand=0,owner=255;uint16_t health=0;bool weapon=false;
+   for(int body:members){const auto& part=level.components.pieces[body];const auto& source=level.data.entities[level.sourceIndices[body]];int model=source.model;if(source.kind==0&&level.components.trackArt->firstMesh[source.subtype]>=0)model=level.components.trackArt->meshes.parts[level.components.trackArt->firstMesh[source.subtype]].model;health=uint16_t(health+uint16_t(sim.healthData.models[model].maximum));if(source.kind==1)engines+=sim.drive.data.engines[source.subtype];if(source.kind==2){demand+=sim.drive.data.weapons[source.subtype];weapon=true;removable=body;removalGroup=group;}if(source.kind==3)owner=source.subtype;check(part.kind==source.kind&&part.variant==source.subtype,"Replay keeps original member identity");}
+   check(runtime.attachment.capacity==uint8_t(engines)&&runtime.attachment.demand==uint8_t(demand)&&runtime.attachment.owner==owner&&runtime.attachment.graphicHealthSum==health,"Loaded engine, weapon, owner and graphic-health fields match constructor stream");check(runtime.weaponRange==range&&(!weapon?range==std::array<int,2>{0,0}:range[0]<=range[1]),"Loaded weapon range is initialized through original sequential range accumulation");
+   auto& first=level.components.pieces[members.front()];const int kind=first.kind;Registration unknown;unknown.graphicHealthSum=123;std::array<int,2> sentinel{7,8};first.kind=4;check(!sim.prepareNativeLoadedTankRegistration(group,unknown,sentinel)&&!unknown.known&&unknown.graphicHealthSum==123&&sentinel==std::array<int,2>{7,8},"Changed source membership refuses without partial publication");first.kind=kind;
+   const auto liveHealth=first.health;first.health.value=0;const int age=first.era;first.era=5;check(sim.prepareNativeLoadedTankRegistration(group,replay,range)&&replay.graphicHealthSum==health&&replay.eraFlags==runtime.attachment.eraFlags,"Live health and game-age changes cannot rewrite source startup totals");first.health=liveHealth;first.era=age;
+   const auto recipes=sim.nativeConstructionRecognition;auto& recipe=sim.nativeConstructionRecognition.entries[0];recipe.count=1;recipe.completed=0;recipe.callback=0x48cae0;const auto& sourceFirst=level.data.entities[level.sourceIndices[members.front()]];int firstModel=sourceFirst.model;if(sourceFirst.kind==0&&level.components.trackArt->firstMesh[sourceFirst.subtype]>=0)firstModel=level.components.trackArt->meshes.parts[level.components.trackArt->firstMesh[sourceFirst.subtype]].model;recipe.models[0]=uint32_t(firstModel);unknown={};unknown.graphicHealthSum=123;sentinel={7,8};check(!sim.prepareNativeLoadedTankRegistration(group,unknown,sentinel)&&!unknown.known&&unknown.graphicHealthSum==123&&!recipe.completed&&sentinel==std::array<int,2>{7,8},"Unimplemented matching constructor-cheat effects refuse before output or global latch mutation");sim.nativeConstructionRecognition=recipes;
+   const auto before=runtime.attachment;runtime.attachment.graphicHealthSum=uint16_t(health+1);sim.initializeNativeLoadedTankRegistrations();check(runtime.attachment.graphicHealthSum==uint16_t(health+1)&&runtime.attachment.owner==before.owner,"Repeated initialization preserves event-owned registration after startup");runtime.attachment=before;check(NativePhysicalLinks::same(wrapper,runtime.actor),"Registration initialization preserves actor generation");
+  }
+  if(removable>=0){auto& runtime=sim.tanks[removalGroup];const auto before=runtime.attachment;const int load=sim.drive.data.weapons[level.components.pieces[removable].variant];const auto wrapper=runtime.actor,child=sim.actorOwners.body(removable);LevelSimulation::NativeDetachmentServices services;services.displayKnown=true;Vec velocity{11,22,33};const auto count=sim.actors.count;check(sim.detachNativeComponent(wrapper,child,velocity,services)==LevelSimulation::AttachmentPrepared,"Actual loaded weapon detaches without a fabricated private registration profile");check(runtime.attachment.demand==uint8_t(before.demand-load)&&runtime.attachment.capacity==before.capacity&&runtime.attachment.owner==before.owner&&sim.actors.count==count&&sim.nativeIndependentContactPose(child),"Loaded private counters compose with original detachment and preserve owner and actor identity");}
+ }
+ check(roots>0,"Source registration suite covers genuine loaded wrappers");std::cout<<checks<<" original loaded tank registration and native detachment checks passed\n";
 }
 void levelNativeMagnetCaptureCallerTests(){
  using CategoryHandle=WorldActorLedger::Handle;
