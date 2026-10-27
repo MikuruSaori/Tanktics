@@ -305,7 +305,7 @@ struct NativeWeaponTargetReference {
  Point point()const{Point out{};for(int axis=0;axis<3;axis++){uint32_t word=0;for(int b=0;b<4;b++)word|=uint32_t(bytes[axis*4+b])<<(b*8);out[axis]=int32_t(word);}return out;}
  static int resolve(const NativeWeaponTargetReference& ref,const std::function<int(uint16_t,Point&)>& actor,const std::function<int(uint16_t,Point&)>& cached,Point& out){Point next{};int result=Invalid;if(ref.mode()==0){next=ref.point();result=Resolved;}else if(ref.mode()==1||ref.mode()==2){const auto uid=ref.uid();if(uid>=512)return Invalid;const auto& query=ref.mode()==1?actor:cached;if(!query)return Unknown;result=query(uid,next);if(result!=Resolved&&result!=Invalid)return Unknown;}if(result==Resolved)out=next;return result;}
 };
-struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;NativeWeaponTargetReference currentTarget,pendingTarget;};
+struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;uint16_t deltaYaw=0,desiredYaw=0;NativeWeaponTargetReference currentTarget,pendingTarget;};
 //442240 uses independently rounded horizontal squares;41fe00 uses quantized
 // lengths, a truncated dot product and the original128-entry acos table.
 struct SourceWeaponAim {
