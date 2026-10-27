@@ -65,12 +65,12 @@ struct WorldActorLedger {
 //Both lists share the same prev/next cells; allocations and frees prepend.
 //Owner/generation are port identity metadata, not extra native eligibility.
 //Model setup, shadows and node storage remain separate constructor services.
-struct NativeGraphicPool {
- static constexpr int Capacity=0x590,Missing=-1;
+template<int Size> struct NativePresentationPool {
+ static constexpr int Capacity=Size,Missing=-1;
  struct Handle {int slot=Missing;uint64_t generation=0;};
  struct Record {bool live=false;uint64_t generation=0;WorldActorLedger::Handle owner;uint16_t model=0;uint8_t kind=0;};
  std::array<Record,Capacity> records{};std::array<int,Capacity> previous{},next{};int freeHead=0,activeHead=Missing,count=0;
- NativeGraphicPool(){reset();}
+ NativePresentationPool(){reset();}
  void reset(){count=0;freeHead=0;activeHead=Missing;for(int i=0;i<Capacity;i++){records[i].live=false;if(++records[i].generation==0)++records[i].generation;previous[i]=i?i-1:Missing;next[i]=i+1<Capacity?i+1:Missing;}}
  bool valid(Handle h)const{return h.slot>=0&&h.slot<Capacity&&records[h.slot].live&&records[h.slot].generation==h.generation;}
  Handle handle(int slot)const{return slot>=0&&slot<Capacity&&records[slot].live?Handle{slot,records[slot].generation}:Handle{};}
@@ -81,6 +81,10 @@ struct NativeGraphicPool {
  bool activeOrder(std::vector<Handle>& out)const{return order(activeHead,true,count,out);}
  bool freeOrder(std::vector<Handle>& out)const{return order(freeHead,false,available(),out);}
 };
+//479770/4798a0/47b600 use the same shared-link mechanics for912 effects.
+//These aliases model identity/allocation, not the full0x93-byte effect state.
+using NativeGraphicPool=NativePresentationPool<0x590>;
+using NativeTransientPool=NativePresentationPool<0x390>;
 //47d000 initializes cumulative base offsets before these descriptors are used.
 //47d2e0/47d330/47d2d0 operate on a separate three-byte actor transform clock;
 //this is not the graphic mesh/sprite animation clock.
