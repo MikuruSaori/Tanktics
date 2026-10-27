@@ -464,6 +464,16 @@ struct NativeSceneryContactResponse {
   const auto half=[](int value){return nativeFloatCallInteger(static_cast<long double>(value)*.5L);};const int along=half(ContactPhysics::forceProduct(sine[(polar+1024)&4095],out.impactSpeed)),across=half(ContactPhysics::forceProduct(sine[polar&4095],out.impactSpeed));for(int axis=0;axis<3;axis++)out.velocity[axis]=NativeActorCachedPose::add(ContactPhysics::forceProduct(normal[axis],along),ContactPhysics::forceProduct(tangent[axis],across));return out;
  }
 };
+//496920 follows refused component assembly and generic496130. Its small
+//separation velocity belongs to the original query component, even if a raw
+//assembly step already parented that component into a partial wrapper.
+struct NativeComponentContactBump {
+ using Vec=std::array<int32_t,3>;
+ template<class Random> static Vec step(const Vec& first,const Vec& second,Vec velocity,Random random){
+  Vec delta{NativeActorCachedPose::add(first[0],int32_t(0u-uint32_t(second[0]))),0,NativeActorCachedPose::add(first[2],int32_t(0u-uint32_t(second[2])))},unit{};const int length=NativeRadialContact::normalize(delta,unit);velocity[1]=NativeActorCachedPose::add(velocity[1],0x1999);
+  if(length){velocity[0]=NativeActorCachedPose::add(velocity[0],ContactPhysics::forceProduct(unit[0],0x1999));velocity[2]=NativeActorCachedPose::add(velocity[2],ContactPhysics::forceProduct(unit[2],0x1999));}else{velocity[0]=NativeActorCachedPose::add(velocity[0],int32_t(uint32_t(random())%0x3333u-0x1999u));velocity[2]=NativeActorCachedPose::add(velocity[2],int32_t(uint32_t(random())%0x3333u-0x1999u));}return velocity;
+ }
+};
 //49f690 cached terrain normals and498d30/499050 landing velocity.
 //Inputs to cross are normalized fixed vectors, whose integer components are
 //exactly representable in float at41fd20's operand spill boundaries.
