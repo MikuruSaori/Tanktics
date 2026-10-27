@@ -320,12 +320,13 @@ struct SourceWeaponAim {
 struct NativeActorPoseConversion {
  using Matrix=NativeActorCachedPose::Matrix;
  static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(float(a))*float(b)/65536.0L);}
- static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){
+ template<class Lookup> static bool angleLookup(int32_t cosine,int32_t sine,int32_t length,Lookup lookup,int16_t& out){
   if(!length){out=cosine>0&&sine>=0?0:cosine<=0&&sine>0?1024:cosine<0&&sine<=0?2048:3072;return true;}
   const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(float(sine))/float(length)*65536.0L);if(fixed==INT32_MIN)return false;
-  const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(fixed<0?-fixed:fixed))*127.0L);if(scaled<0)return false;const int index=scaled/65536;if(index>=128)return false;
-  int result=meshes.atan.at(size_t(index));if(fixed<0)result=-result;if(cosine<0||(cosine==0&&sine>0))result=2048-result;out=int16_t(result&4095);return true;
+  const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(fixed<0?-fixed:fixed))*127.0L);if(scaled<0)return false;const int index=scaled/65536;int result;if(!lookup(index,result))return false;
+  if(fixed<0)result=-result;if(cosine<0||(cosine==0&&sine>0))result=2048-result;out=int16_t(result&4095);return true;
  }
+ static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){return angleLookup(cosine,sine,length,[&](int index,int& value){if(index>=128)return false;value=meshes.atan.at(size_t(index));return true;},out);}
  //483180 descriptor0 inverse, including its nonconventional source operand order.
  //4376d0 copies the saved descriptor/angles directly; no loader conversion applies.
  template<class Sine> static bool euler0(const Matrix& matrix,const PartMeshes& meshes,Sine sine,std::array<int16_t,3>& out){
@@ -397,6 +398,35 @@ struct NativeActorPoseConversion {
   Matrix result=NativeActorCachedPose::identity();std::array<bool,WorldActorLedger::Capacity> seen{};int depth=0;
   while(actor.slot>=0){if(actor.slot>=WorldActorLedger::Capacity||seen[actor.slot]||depth++>=32)return false;seen[actor.slot]=true;Matrix local;WorldActorLedger::Handle parent;if(!read(actor,local,parent))return false;result=NativeActorCachedPose::multiply(local,result);actor=parent;}
   out=result;return true;
+ }
+};
+//442240/4b82d0 and442030/441ec0 operate on native fixed positions and
+//logical word yaw. These policies do not advance graphics or fire projectiles.
+struct NativeWeaponAim {
+ using Point=NativeWeaponTargetReference::Point;
+ static int32_t subtract(int32_t a,int32_t b){return int32_t(uint32_t(a)-uint32_t(b));}
+ static bool range(const Point& target,const Point& own,const SourceWeapon& weapon,int32_t& distance){
+  const auto x=subtract(own[0],target[0]),z=subtract(own[2],target[2]);
+  const auto sum=NativeActorCachedPose::add(NativeActorPoseConversion::product(x,x),NativeActorPoseConversion::product(z,z));
+  distance=int32_t(SourceWeaponAim::root(uint32_t(sum))<<8);return weapon.minimum<=distance&&distance<=weapon.maximum;
+ }
+ static bool heading(const Point& target,const Point& own,int32_t distance,const PartMeshes& meshes,int16_t& out){
+  //4b8000/432eb0 load0x100-byte chunks in order61c100,61c300,61c000,61c200.
+  //The native lookup can cross into61c200/61c300 for short quantized distances.
+  return NativeActorPoseConversion::angleLookup(subtract(target[2],own[2]),subtract(target[0],own[0]),distance,[&](int index,int& value){
+   if(index>=384)return false;const int cache=index<128?index:index<256?index+256:index-128;value=meshes.atan.at(size_t(cache));return true;
+  },out);
+ }
+ static uint16_t delta(uint16_t desired,uint16_t own,uint16_t parent){return uint16_t((uint32_t(desired)-own-parent)&4095u);}
+ static int degrees(uint16_t angle){return ((int(angle&4095u)*360+180)>>12);}
+ static int signedDegrees(uint16_t angle){const int value=degrees(angle);return value>180?value-360:value;}
+ static void request(uint16_t desired,uint16_t own,uint16_t parent,uint16_t& pending,uint32_t& flags){pending=delta(desired,own,parent);flags=pending?flags|4u:flags&~4u;}
+ static bool turn(uint16_t pending,uint16_t step,int32_t performance,uint16_t& own,uint32_t& flags){
+  const int difference=signedDegrees(pending);const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(performance))*float(degrees(step)<<16)/65536.0L);
+  const int64_t threshold=std::abs(int64_t(scaled)/65536);const int64_t magnitude=std::abs(int64_t(difference));bool changed=false;
+  if(magnitude>threshold){if(difference){own=uint16_t(uint32_t(own)+(difference>0?uint32_t(step):0u-uint32_t(step)));changed=true;}}
+  else if(difference){own=uint16_t(uint32_t(own)+pending);changed=true;}
+  flags&=~4u;return changed;
  }
 };
 //402000 projected-node flag10: rectangle edges are last-pixel inclusive;
