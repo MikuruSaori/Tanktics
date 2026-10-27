@@ -228,8 +228,8 @@ struct NativeTankAssemblyDerived {
 //Event-owned subset of type2 private bytes used by4897e0. Loaded roots
 //stay unknown until their original constructor/attachment profile is bound.
 struct NativeTankAttachmentRegistration {
- bool known=false;uint16_t graphicHealthSum=0;uint8_t capacity=0,demand=0,eraFlags=5,pickupCategory=4,owner=255;
- void constructor(){*this={};known=true;}
+ bool known=false,pickupKnown=false;uint16_t graphicHealthSum=0;uint8_t capacity=0,demand=0,eraFlags=5,pickupCategory=4,owner=255;
+ void constructor(){*this={};known=pickupKnown=true;}
  void observeEra(uint8_t era){if((eraFlags&7u)==5u||era!=5u)eraFlags=uint8_t((eraFlags&~7u)|(era&7u));}
  static int rangeWord(int32_t value){const uint16_t bits=uint16_t(value/256);return (bits<32768?int(bits):int(bits)-65536)*256;}
  static void addWeaponRange(std::array<int,2>& range,int32_t minimum,int32_t maximum,bool first){const std::array<int,2> incoming{rangeWord(minimum),rangeWord(maximum)};if(first)range=incoming;else{range[0]=std::min(range[0],incoming[0]);range[1]=std::max(range[1],incoming[1]);}}
