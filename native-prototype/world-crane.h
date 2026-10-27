@@ -210,7 +210,7 @@ struct Crane {
  void forgetMagnetCandidate(int id){if(magnetControl&&id>=0&&size_t(id)<c.pieces.size()&&c.pieces[id].entityType==0)c.pieces[id].state&=~8;}
  void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;forgetMagnetCandidate(id);physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
  void prepareMagnet(){
-  c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
+  if(!c.externalComponentState)c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
   if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;worldSound(sound,4,18,x,y,z);
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}

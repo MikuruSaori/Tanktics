@@ -26,7 +26,7 @@ struct TankPiece {
  bool active=true,airborne=false,localFrames=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;
 };
 struct Components {
- bool externalFeedback=false,nativeLighting=false;
+ bool externalFeedback=false,externalComponentState=false,nativeLighting=false;
  void enableNativeLighting(Scenery& targetScene){nativeLighting=true;for(auto& angles:cachedAngles)angles={-1,-1,-1,-1};updateMeshImages(targetScene);}
  std::function<bool(int,int)> allowStack;
  // Post-mutation topology notification. added==-1 denotes removal/dissolution.
@@ -45,7 +45,11 @@ struct Components {
  void trackMotion(int id,int forward,bool stopped){if(id<0||id>=int(pieces.size()))return;auto& p=pieces[id];if(p.trackAttached&&p.trackClock.program>=0)p.trackClock.rate=!stopped&&forward>0?1:0;}
  int trackMesh(int id)const{const auto& p=pieces[id];return trackArt&&p.entityType==0&&p.kind==0&&p.trackClock.program>=0?trackArt->firstMesh[p.trackClock.program]+p.trackClock.frame:-1;}
  PartMeshes* meshes=nullptr;std::vector<int> dynamicSlots,meshBindings,visualMeshes;std::vector<std::array<int,4>> cachedAngles;std::vector<PartPose> dynamicPartPose;std::vector<int> cachedDamageShade;
- void stepComponentState(const std::function<void(int)>& attraction={}){for(size_t id=0;id<pieces.size();id++){auto& p=pieces[id];if(!p.active)continue;if(!externalFeedback)p.stepFeedback();if(p.entityType!=0)continue;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(int(id));}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}}
+ //4429d0: lock-expiry visits do not also query attraction. The explicit
+ //actor owner calls this once at that body's native UID; legacy Training
+ //keeps its existing bulk clock until its own actor pass is migrated.
+ void stepComponentStateBody(int id,const std::function<void(int)>& attraction={}){if(id<0||id>=int(pieces.size()))return;auto& p=pieces[id];if(!p.active)return;if(!externalFeedback)p.stepFeedback();if(p.entityType!=0)return;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(id);}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}
+ void stepComponentState(const std::function<void(int)>& attraction={}){for(size_t id=0;id<pieces.size();id++)stepComponentStateBody(int(id),attraction);}
  // 442dd0 attraction is narrower than contact assembly: equal eras only,
  // and a radar needs a tank wrapper rather than an independent engine.
  int attractionTarget(int upper,int lowerGroup)const{
