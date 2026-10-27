@@ -26,14 +26,15 @@ struct SourceSceneAudio {
  LevelSimulation& sim;const Camera& camera;WorldAudio& audio;
  SourceSceneAudio(LevelSimulation& s,const Camera& c,WorldAudio& a):sim(s),camera(c),audio(a){}
  ContactVector listener()const{return sourceMissionSoundPoint(sim,camera);}
+ bool bindConstructorAudio(LevelSimulation::NativeResourceStartupContext& context){if(context.source!=&sim.level)return false;context.bindConstructorAudio(audio,[this](WorldActorLedger::Handle,int bank,int sample,std::array<int32_t,3> origin){play({bank,sample,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0});});return true;}
  //Use the existing terrain-view listener and backend-enabled adapter. Volume0
  //does not suppress native cache production; exact inverse rounding remains
  //the existing documented listener limitation, separate from this scan.
  bool sampleFactoryPoint(const ContactVector& at,bool preflight=false){const auto point=SourceCombat::fixedPoint(at);return sim.stepNativeFactoryAudioPoint({point[0],point[2]},audio.ready(),preflight);}
 
  //43e0a0/43e1f0 bypass positional voices: center pan, volume100, shared response channel.
- bool warning(int sample,int rate=0){return !sim.paused&&audio.volume()>0&&(sample==48||sample==49)&&!audio.responsePlaying()&&audio.playResponse(4,sample,100/127.0f,rate);}
- bool play(const WorldSoundEvent& event,float gain=1){const auto* clip=audio.clip(event.bank,event.sample);if(!clip)return false;const auto at=listener();const auto voice=sim.soundPolicy.request(event,at.x,at.z,clip->rate);return voice.mix.volume>0&&audio.play(event.bank,event.sample,gain*voice.mix.volume/127.0f,voice.mix.pan,voice.rate,voice.mix.distance);}
+ bool warning(int sample,int rate=0){return !sim.paused&&audio.nativeSoundState().accepts(sample)&&audio.volume()>0&&(sample==48||sample==49)&&!audio.responsePlaying()&&audio.playResponse(4,sample,100/127.0f,rate);}
+ bool play(const WorldSoundEvent& event,float gain=1){if(!audio.nativeSoundState().accepts(event.sample))return false;const auto* clip=audio.clip(event.bank,event.sample);if(!clip)return false;const auto at=listener();const auto voice=sim.soundPolicy.request(event,at.x,at.z,clip->rate);return voice.mix.volume>0&&audio.play(event.bank,event.sample,gain*voice.mix.volume/127.0f,voice.mix.pan,voice.rate,voice.mix.distance);}
 };
 struct SourceMissionAudio {
  LevelSimulation& simulation;std::function<ContactVector()> point;
