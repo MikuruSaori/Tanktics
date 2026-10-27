@@ -450,17 +450,17 @@ struct NativeWeaponAim {
 //from missing port providers; failed allocation consumes only the first draw.
 struct NativeWeaponTailRandom {static uint32_t draw(uint32_t& seed){seed=seed*0x41c64e6bu+0x3039u;return (seed>>16)&0x7fffu;}};
 struct NativeWeapon27Tail {
- struct Plan {uint32_t afterLife=0,afterScatter=0,afterFlip=0;uint8_t life=0;bool emit=false,flip=false;std::array<int32_t,3> position{},velocity{};};
+ struct Plan {uint32_t afterLife=0,afterScatter=0,afterPalette=0;uint8_t life=0;bool emit=false,alternatePalette=false;std::array<int32_t,3> position{},velocity{};};
  static uint32_t draw(uint32_t& seed){return NativeWeaponTailRandom::draw(seed);}
  static bool prepare(bool firing,uint32_t seed,int allocation,const NativeActorCachedPose::Matrix& matrix,int32_t maximumZ,Plan& out){
-  Plan plan;plan.afterLife=plan.afterScatter=plan.afterFlip=seed;if(!firing){out=plan;return true;}const auto first=draw(seed);plan.life=uint8_t(first%6+6);plan.afterLife=plan.afterScatter=plan.afterFlip=seed;if(allocation<0||allocation>1)return false;if(!allocation){out=plan;return true;}plan.emit=true;
+  Plan plan;plan.afterLife=plan.afterScatter=plan.afterPalette=seed;if(!firing){out=plan;return true;}const auto first=draw(seed);plan.life=uint8_t(first%6+6);plan.afterLife=plan.afterScatter=plan.afterPalette=seed;if(allocation<0||allocation>1)return false;if(!allocation){out=plan;return true;}plan.emit=true;
   const auto a=draw(seed),b=draw(seed),c=draw(seed),d=draw(seed),e=draw(seed);const int32_t x=int32_t(((a&65535u)-(b&65535u))*2u),y=int32_t(((c&65535u)-(d&65535u))*2u),forward=int32_t((e&65535u)+0x8000u),z=NativeActorCachedPose::add(forward,maximumZ);plan.afterScatter=seed;
   auto product=[](int32_t coefficient,int32_t value){return nativeFloatCallInteger(static_cast<long double>(coefficient)*float(value)/65536.0L);};auto sum=[](int32_t a,int32_t b,int32_t c){return NativeActorCachedPose::add(NativeActorCachedPose::add(a,b),c);};
   //The original really uses13a (matrix0) for the X contribution to ALL
   //three position rows; velocity uses each row's normal first coefficient.
   for(int row=0;row<3;row++)plan.position[row]=NativeActorCachedPose::add(sum(product(matrix[row*4+1],y),product(matrix[row*4+2],z),product(matrix[0],x)),matrix[row*4+3]);
   const auto divide=[&](int32_t value){return nativeFloatCallInteger(static_cast<long double>(float(value))/float(int(plan.life)*65536)*65536.0L);};const int32_t vx=int32_t(0u-uint32_t(divide(x))),vy=int32_t(0u-uint32_t(divide(y))),vz=int32_t(0u-uint32_t(divide(forward)));
-  for(int row=0;row<3;row++)plan.velocity[row]=sum(product(matrix[row*4+1],vy),product(matrix[row*4+2],vz),product(matrix[row*4],vx));plan.flip=(draw(seed)&1u)!=0;plan.afterFlip=seed;out=plan;return true;
+  for(int row=0;row<3;row++)plan.velocity[row]=sum(product(matrix[row*4+1],vy),product(matrix[row*4+2],vz),product(matrix[row*4],vx));plan.alternatePalette=(draw(seed)&1u)!=0;plan.afterPalette=seed;out=plan;return true;
  }
 };
 //442870 is unconditional: smoke may emit even outside the firing cycle.
