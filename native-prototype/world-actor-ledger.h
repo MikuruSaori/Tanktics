@@ -61,6 +61,26 @@ struct WorldActorLedger {
  // higher slots update this pass; reused lower slots wait for the next pass.
  template<class Callback> void visit(Callback callback){for(int i=0;i<Capacity;i++)if(slots[i].live)callback(handle(i),slots[i].provenance);}
 };
+//473020/4731e0/473480: the separate1424-entry graphic free/active lists.
+//Both lists share the same prev/next cells; allocations and frees prepend.
+//Owner/generation are port identity metadata, not extra native eligibility.
+//Model setup, shadows and node storage remain separate constructor services.
+struct NativeGraphicPool {
+ static constexpr int Capacity=0x590,Missing=-1;
+ struct Handle {int slot=Missing;uint64_t generation=0;};
+ struct Record {bool live=false;uint64_t generation=0;WorldActorLedger::Handle owner;uint16_t model=0;uint8_t kind=0;};
+ std::array<Record,Capacity> records{};std::array<int,Capacity> previous{},next{};int freeHead=0,activeHead=Missing,count=0;
+ NativeGraphicPool(){reset();}
+ void reset(){count=0;freeHead=0;activeHead=Missing;for(int i=0;i<Capacity;i++){records[i].live=false;if(++records[i].generation==0)++records[i].generation;previous[i]=i?i-1:Missing;next[i]=i+1<Capacity?i+1:Missing;}}
+ bool valid(Handle h)const{return h.slot>=0&&h.slot<Capacity&&records[h.slot].live&&records[h.slot].generation==h.generation;}
+ Handle handle(int slot)const{return slot>=0&&slot<Capacity&&records[slot].live?Handle{slot,records[slot].generation}:Handle{};}
+ int available()const{return Capacity-count;}
+ Handle allocate(WorldActorLedger::Handle owner,uint16_t model,uint8_t kind){if(freeHead==Missing)return {};const int slot=freeHead;freeHead=next[slot];if(freeHead!=Missing)previous[freeHead]=Missing;previous[slot]=Missing;next[slot]=activeHead;if(activeHead!=Missing)previous[activeHead]=slot;activeHead=slot;auto& record=records[slot];record.live=true;if(++record.generation==0)++record.generation;record.owner=owner;record.model=model;record.kind=kind;++count;return handle(slot);}
+ bool release(Handle h){if(!valid(h))return false;const int before=previous[h.slot],after=next[h.slot];if(before==Missing)activeHead=after;else next[before]=after;if(after!=Missing)previous[after]=before;previous[h.slot]=Missing;next[h.slot]=freeHead;if(freeHead!=Missing)previous[freeHead]=h.slot;freeHead=h.slot;records[h.slot].live=false;--count;return true;}
+ bool order(int head,bool live,int expected,std::vector<Handle>& out)const{out.clear();int before=Missing;for(int slot=head;slot!=Missing;slot=next[slot]){if(slot<0||slot>=Capacity||int(out.size())>=expected||records[slot].live!=live||previous[slot]!=before){out.clear();return false;}out.push_back({slot,records[slot].generation});before=slot;}if(int(out.size())!=expected){out.clear();return false;}return true;}
+ bool activeOrder(std::vector<Handle>& out)const{return order(activeHead,true,count,out);}
+ bool freeOrder(std::vector<Handle>& out)const{return order(freeHead,false,available(),out);}
+};
 //47d000 initializes cumulative base offsets before these descriptors are used.
 //47d2e0/47d330/47d2d0 operate on a separate three-byte actor transform clock;
 //this is not the graphic mesh/sprite animation clock.
