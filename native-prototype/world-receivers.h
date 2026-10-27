@@ -20,12 +20,15 @@ ReceiverModelCatalog decodeReceiverModels(const std::vector<uint8_t>& bytes){
  if(at+geometry!=bytes.size())throw std::runtime_error("Trailing receiver model metadata");out.meshes=decodePartMeshes(std::vector<uint8_t>(bytes.begin()+at,bytes.end()),meshes);for(size_t i=0;i<out.programs.size();i++)for(int frame=0;frame<10;frame++)if(out.meshes.parts[out.frameMeshes[i*10+frame]].model!=out.programs[i].frames[frame][0])throw std::runtime_error("Mixed receiver frame geometry");
  const int open[]={0x1005,0x1005,0x2005,0x3004,0x4000},close[]={0x1006,0x1006,0x2006,0x3005,0x4001},sounds[]={100,11,9,13,57};for(const auto& b:out.bindings){const auto& a=out.programs[b.open];const auto& c=out.programs[b.close];if(a.selector!=open[b.era]||c.selector!=close[b.era]||b.sound!=sounds[b.era])throw std::runtime_error("Mixed original receiver program identity");for(int i=0;i<10;i++)if(a.frames[i]!=c.frames[9-i])throw std::runtime_error("Receiver close geometry must reverse opening");}return out;
 }
+//4922e0 binds class32/33 to494d80/494da0. Each callback adds a
+//signed word to logical yaw then calls485510; this is not a graphic tick.
+struct NativeReceiverRotationProfile {static bool next(int cls,int16_t before,int16_t& after){if(cls!=32&&cls!=33)return false;after=int16_t(uint16_t(uint16_t(before)+uint16_t(cls==32?125:-56)));return true;}};
 struct ReceiverMechanicalState {
- bool closed=true;int shellYaw=0,coreYaw=0;ModelAnimationClock clock;
+ bool closed=true;int shellYaw=0,coreYaw=0;ModelAnimationClock clock;std::weak_ptr<void> nativeRotationOwner;
  void request(bool open,const ReceiverModelBinding& binding,const ReceiverModelCatalog& catalog){closed=!open;const int program=open?binding.open:binding.close;clock.start(program,catalog.programs.at(program));}
- void step(const ReceiverModelCatalog& catalog){shellYaw=(shellYaw+125)&4095;coreYaw=(coreYaw-56)&4095;if(clock.program>=0)clock.step(catalog.programs.at(clock.program));}
+ void step(const ReceiverModelCatalog& catalog){if(nativeRotationOwner.expired()){shellYaw=(shellYaw+125)&4095;coreYaw=(coreYaw-56)&4095;}if(clock.program>=0)clock.step(catalog.programs.at(clock.program));}
 };
 struct ReceiverRuntime {
  int obstacle=-1;bool retiring=false,effectsEmitted=false,nativeBoundsDisabled=false; /*4876a0 bounds persist after re-enabling.*/CompoundHealth health;std::array<ContactObstacle,3> contacts{};
- int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;std::array<int32_t,6> nativeBounds{};std::array<uint32_t,3> nativeProtectionBits{};ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
+ int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;std::array<int32_t,6> nativeBounds{};std::array<uint32_t,3> nativeProtectionBits{};std::array<NativeActorCachedPose,4> nativePoses{};std::array<uint32_t,4> nativePoseFlags{};ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
 };
