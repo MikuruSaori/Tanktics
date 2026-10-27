@@ -13,12 +13,13 @@ TrackAnimations decodeTrackAnimations(const std::vector<uint8_t>& b){
 }
 //Raw common-actor/effect four-byte model clock. Program selectors are native
 //table selectors, not portable catalog indices. Resolution must be read-only.
+struct NativeModelGraphicWrite {int model=0;uint16_t selector=0xff;uint8_t frame=0,control=0x40;};
 struct NativeModelGraphicClock {
  uint16_t selector=0xff;uint8_t frame=0,control=0x40;
  void stop(){selector=0xff;}
  bool start(uint16_t selected,const ModelEffectProgram& program,int& model){if(program.frames.empty())return false;auto next=*this;next.selector=selected;next.frame=0;next.control=uint8_t((next.control&0xc0u)|(uint8_t(program.frames[0][1])&63u));const int value=int16_t(uint16_t(program.frames[0][0]));*this=next;model=value;return true;}
- template<class Read> bool advance(Read&& read,std::array<int,3>& models,int& count){
-  auto next=*this;std::array<int,3> writes{};int total=0;for(int update=0;update<(next.control>>6);++update){if(next.selector==0xff)continue;if((next.control&63u)>1){--next.control;continue;}const auto* program=read(next.selector);if(!program)return false;const uint8_t header=uint8_t(program->flags);const int frames=header>>1;int target=-1;if(int(next.frame)<frames-1)target=int(next.frame)+1;else if(header&1u)target=0;else{next.stop();continue;}if(target>=int(program->frames.size()))return false;next.frame=uint8_t(target);next.control=uint8_t((next.control&0xc0u)|(uint8_t(program->frames[target][1])&63u));writes[total++]=int16_t(uint16_t(program->frames[target][0]));}*this=next;models=writes;count=total;return true;
+ template<class Read> bool advance(Read&& read,std::array<int,3>& models,int& count,std::array<NativeModelGraphicWrite,3>* events=nullptr){
+  auto next=*this;std::array<int,3> writes{};std::array<NativeModelGraphicWrite,3> snapshots{};int total=0;for(int update=0;update<(next.control>>6);++update){if(next.selector==0xff)continue;if((next.control&63u)>1){--next.control;continue;}const auto* program=read(next.selector);if(!program)return false;const uint8_t header=uint8_t(program->flags);const int frames=header>>1;int target=-1;if(int(next.frame)<frames-1)target=int(next.frame)+1;else if(header&1u)target=0;else{next.stop();continue;}if(target>=int(program->frames.size()))return false;next.frame=uint8_t(target);next.control=uint8_t((next.control&0xc0u)|(uint8_t(program->frames[target][1])&63u));writes[total]=int16_t(uint16_t(program->frames[target][0]));snapshots[total]={writes[total],next.selector,next.frame,next.control};++total;}*this=next;models=writes;count=total;if(events)*events=snapshots;return true;
  }
 };
 static_assert(sizeof(NativeModelGraphicClock)==4,"Native model clock layout");
