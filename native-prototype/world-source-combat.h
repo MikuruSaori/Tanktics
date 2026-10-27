@@ -448,9 +448,10 @@ struct NativeWeaponAim {
 };
 //442480 variant27 tail. Native exhaustion is a known outcome, distinct
 //from missing port providers; failed allocation consumes only the first draw.
+struct NativeWeaponTailRandom {static uint32_t draw(uint32_t& seed){seed=seed*0x41c64e6bu+0x3039u;return (seed>>16)&0x7fffu;}};
 struct NativeWeapon27Tail {
  struct Plan {uint32_t afterLife=0,afterScatter=0,afterFlip=0;uint8_t life=0;bool emit=false,flip=false;std::array<int32_t,3> position{},velocity{};};
- static uint32_t draw(uint32_t& seed){seed=seed*0x41c64e6bu+0x3039u;return (seed>>16)&0x7fffu;}
+ static uint32_t draw(uint32_t& seed){return NativeWeaponTailRandom::draw(seed);}
  static bool prepare(bool firing,uint32_t seed,int allocation,const NativeActorCachedPose::Matrix& matrix,int32_t maximumZ,Plan& out){
   Plan plan;plan.afterLife=plan.afterScatter=plan.afterFlip=seed;if(!firing){out=plan;return true;}const auto first=draw(seed);plan.life=uint8_t(first%6+6);plan.afterLife=plan.afterScatter=plan.afterFlip=seed;if(allocation<0||allocation>1)return false;if(!allocation){out=plan;return true;}plan.emit=true;
   const auto a=draw(seed),b=draw(seed),c=draw(seed),d=draw(seed),e=draw(seed);const int32_t x=int32_t(((a&65535u)-(b&65535u))*2u),y=int32_t(((c&65535u)-(d&65535u))*2u),forward=int32_t((e&65535u)+0x8000u),z=NativeActorCachedPose::add(forward,maximumZ);plan.afterScatter=seed;
@@ -460,6 +461,18 @@ struct NativeWeapon27Tail {
   for(int row=0;row<3;row++)plan.position[row]=NativeActorCachedPose::add(sum(product(matrix[row*4+1],y),product(matrix[row*4+2],z),product(matrix[0],x)),matrix[row*4+3]);
   const auto divide=[&](int32_t value){return nativeFloatCallInteger(static_cast<long double>(float(value))/float(int(plan.life)*65536)*65536.0L);};const int32_t vx=int32_t(0u-uint32_t(divide(x))),vy=int32_t(0u-uint32_t(divide(y))),vz=int32_t(0u-uint32_t(divide(forward)));
   for(int row=0;row<3;row++)plan.velocity[row]=sum(product(matrix[row*4+1],vy),product(matrix[row*4+2],vz),product(matrix[row*4],vx));plan.flip=(draw(seed)&1u)!=0;plan.afterFlip=seed;out=plan;return true;
+ }
+};
+//442870 is unconditional: smoke may emit even outside the firing cycle.
+//Its inverted/unlocked branch spends native actor health1da, not a new timer.
+struct NativeWeapon4Tail {
+ struct Input {NativeActorCachedPose::Matrix matrix=NativeActorCachedPose::identity();std::array<int32_t,6> bounds{};std::array<int32_t,3> velocity{};bool unlockKnown=false,unlocked=false,parentKnown=false,healthKnown=false,projectileBoundsKnown=false;uint16_t parent=65535,health=0;uint32_t flags=0;int smokeAllocation=-1,projectileAllocation=-1;int32_t projectileMaximumY=0;};
+ struct Plan {uint32_t afterChance=0,afterX=0,afterZ=0,flags=0;uint16_t health=0;bool smoke=false,projectile=false;std::array<int32_t,3> smokePosition{},projectilePosition{},velocity{};};
+ static bool prepare(const Input& in,uint32_t seed,Plan& out){
+  Plan plan;plan.health=in.health;plan.flags=in.flags;const bool chance=NativeWeaponTailRandom::draw(seed)%5>3;plan.afterChance=plan.afterX=plan.afterZ=seed;
+  if(chance){if(in.smokeAllocation<0||in.smokeAllocation>1)return false;plan.smoke=in.smokeAllocation==1;if(plan.smoke)plan.smokePosition={in.matrix[3],NativeActorCachedPose::add(in.matrix[7],in.bounds[3]),in.matrix[11]};}
+  if(!in.unlockKnown)return false;if(in.unlocked&&in.matrix[5]<0){if(!in.parentKnown)return false;if(in.parent!=65535){if(in.projectileAllocation<0||in.projectileAllocation>1)return false;if(in.projectileAllocation){if(!in.healthKnown||!in.projectileBoundsKnown)return false;const uint32_t width=uint32_t(in.bounds[1])*2u,depth=uint32_t(in.bounds[5])*2u;if(!width||!depth)return false;plan.projectile=true;const auto x=NativeWeaponTailRandom::draw(seed);plan.afterX=seed;plan.projectilePosition[0]=int32_t(x%width+uint32_t(in.matrix[3])-uint32_t(in.bounds[1]));plan.projectilePosition[1]=int32_t(uint32_t(in.matrix[7])-uint32_t(in.projectileMaximumY)-0x1999u+uint32_t(in.bounds[2]));const auto z=NativeWeaponTailRandom::draw(seed);plan.afterZ=seed;plan.projectilePosition[2]=int32_t(z%depth+uint32_t(in.matrix[11])-uint32_t(in.bounds[5]));plan.velocity=in.velocity;if(in.health)plan.health=uint16_t(in.health-1u);else plan.flags|=0x10u;}}}
+  out=plan;return true;
  }
 };
 //402000 projected-node flag10: rectangle edges are last-pixel inclusive;
