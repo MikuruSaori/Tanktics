@@ -26,6 +26,11 @@ struct SourceSceneAudio {
  LevelSimulation& sim;const Camera& camera;WorldAudio& audio;
  SourceSceneAudio(LevelSimulation& s,const Camera& c,WorldAudio& a):sim(s),camera(c),audio(a){}
  ContactVector listener()const{return sourceMissionSoundPoint(sim,camera);}
+ //Use the existing terrain-view listener and backend-enabled adapter. Volume0
+ //does not suppress native cache production; exact inverse rounding remains
+ //the existing documented listener limitation, separate from this scan.
+ bool sampleFactoryPoint(const ContactVector& at,bool preflight=false){const auto point=SourceCombat::fixedPoint(at);return sim.stepNativeFactoryAudioPoint({point[0],point[2]},audio.ready(),preflight);}
+
  //43e0a0/43e1f0 bypass positional voices: center pan, volume100, shared response channel.
  bool warning(int sample,int rate=0){return !sim.paused&&audio.volume()>0&&(sample==48||sample==49)&&!audio.responsePlaying()&&audio.playResponse(4,sample,100/127.0f,rate);}
  bool play(const WorldSoundEvent& event,float gain=1){const auto* clip=audio.clip(event.bank,event.sample);if(!clip)return false;const auto at=listener();const auto voice=sim.soundPolicy.request(event,at.x,at.z,clip->rate);return voice.mix.volume>0&&audio.play(event.bank,event.sample,gain*voice.mix.volume/127.0f,voice.mix.pan,voice.rate,voice.mix.distance);}
@@ -199,6 +204,8 @@ void sourceMapWideWarningTests(){
 }
 void sourceSceneListenerAudioTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);SourceMissionSystems systems(sim,SourceMissionProfile::StoneAge1);systems.audio.point=[](){return ContactVector{};};if(!systems.skipCutscene())throw std::runtime_error("Live audio fixture enters original campaign");sim.physicalInput();Camera camera;camera.reset(level.world);WorldAudio audio;if(!audio.open())throw std::runtime_error("Open actual device for camera-listener audio");audio.setVolume(20);SourceSceneAudio scene(sim,camera,audio);TankAudio tanks(sim.drive,audio);
+ level.focus(camera,sim.factories.front().source);const auto factoryListener=scene.listener();const auto factoryOrigin=sim.factories.front().base.position;if(!scene.sampleFactoryPoint(factoryListener,true)||sim.nativeFactoryAudioPoint.known||!scene.sampleFactoryPoint(factoryListener)||!sim.nativeFactoryAudioPoint.known||sim.nativeFactoryAudioPoint.point!=factoryOrigin)throw std::runtime_error("Actual scene audio pass must capture the nearby original factory cache");audio.setVolume(0);sim.nativeFactoryAudioPoint={};if(!scene.sampleFactoryPoint(factoryListener)||!sim.nativeFactoryAudioPoint.known||sim.nativeFactoryAudioPoint.point!=factoryOrigin)throw std::runtime_error("Muted backend still runs native factory position production independently of audible volume");audio.setVolume(20);
+
  int boat=-1,boatSource=-1;for(const auto& a:sim.activation.assemblies)if(a.owner==1&&sim.nativeBoat(a.group)){boat=a.group;boatSource=a.source;break;}if(boat<0)throw std::runtime_error("Original audio fixture requires a saved patrol boat");level.focus(camera,boatSource);sim.carrier.x=sim.carrier.z=1;bool liveBoat=false;int sheepRequests=0,sheepSubmitted=0;
  sim.physics.sound=[&](const WorldSoundEvent& event){if(event.bank==4&&(event.sample==37||event.sample==38||event.sample==40||event.sample==41||event.sample==47)){++sheepRequests;if(scene.play(event)&&audio.queued()>0)++sheepSubmitted;}};
  int readyTicks=0,commandTicks=0,floatTicks=0;double nearest=1e9;
