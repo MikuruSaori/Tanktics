@@ -69,7 +69,7 @@ struct TankDrive {
  DriveStats stats(int group)const{auto s=physicalStats(group);s.ready=s.ready&&(eligible?eligible(group):c.pieces[s.radar].variant==0);s.active=s.active&&s.ready;return s;}
  DriveStats actorStats(int group)const{auto s=physicalStats(group);s.ready=s.ready&&(actorEligible?actorEligible(group):eligible?eligible(group):c.pieces[s.radar].variant==0);s.active=s.active&&s.ready;return s;}
  DriveStats orderStats(int group)const{return group>=0&&group<int(orders.size())&&orders[group].actor?actorStats(group):stats(group);}
- void reset(){controlGroups.reset();searches.clear();orders.assign(c.pieces.size(),{});selected=-1;selectionSet.clear();physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
+ void reset(){controlGroups.reset();searches.clear();orders.assign(c.stacks.size(),{});selected=-1;selectionSet.clear();physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
  void revalidate(){pruneSelection();for(size_t group=0;group<orders.size();group++){const bool ready=orderStats(int(group)).active;if(!ready){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!selectionMember(int(group))&&selected==int(group))selected=-1;}else orders[group].members=c.stacks[group];}}
  bool controls()const{return !crane.tutorial||crane.training.control;}
  bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).ready){status="This assembly needs engine power and radar";return false;}const bool changed=selected!=g;selected=g;selectionSet={{{g,stats(g).radar}}};if(changed&&response)response(g,0);status=stats(selected).active?"Tank selected - left-click terrain to move":"Turret selected - choose an attack target";return true;}
@@ -314,7 +314,7 @@ struct TankDrive {
  bool click(double px,double py){if(!enabled||!controls())return false;int id=crane.pick(px,py);if(id>=0){if(stats(c.pieces[id].group).ready)return select(id);status="Loose parts are handled with right-click";return false;}double x=0,z=0;return terrain(px,py,x,z)&&destination(x,z);}
  void step(){
   c.stepTrackAnimations();pruneSelection();
-  const auto previously=physics.driven;physics.driven.assign(c.pieces.size(),0);physics.driveVelocity.assign(c.pieces.size(),{});if(!enabled)return;
+  const auto previously=physics.driven;physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});if(!enabled)return;
   for(size_t g=0;g<c.stacks.size();g++){auto s=orderStats(int(g));auto& o=orders[g];if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;status="Tank inactive - reassemble before selecting";}continue;}
    if(!physics.integrates(int(g)))continue;
    if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);auto& state=physics.states[g];

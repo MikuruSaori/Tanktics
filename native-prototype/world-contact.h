@@ -1,4 +1,5 @@
 #pragma once
+#include <deque>
 // Recovered fixed-point forces and contact outcomes; broad-phase geometry is portable.
 struct ContactCell {int base,shape;std::array<int,4> material;int water,type;};
 //446840/446890: four owner bits belong to each original liquid group,
@@ -186,7 +187,7 @@ struct ContactPhysics {
   if(!mode.freeKnown()){if(std::abs(states[group].velocity.y)<.125&&std::abs(pos.y+minimum/65536.0-terrain/65536.0)<.125)mode.request(flags,false);return;}
   if(mode.refresh(flags,y,y,minimum,terrain,velocity)!=ContactMotionMode::NoRequest&&rootModeInvalidated)rootModeInvalidated(group);
  }
- void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.pieces.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
+ void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.stacks.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
  bool parented(int group)const{return group>=0&&group==parentBody.group&&parentBody.mass>0&&parentBody.velocity;}
  int responseMass(int group)const{if(parented(group))return parentBody.mass;if(anchoredParent)if(const auto* p=anchoredParent(group))return p->mass;return mass(group);}
  ContactVector responsePosition(int group)const{if(parented(group))return parentBody.position;if(anchoredParent)if(const auto* p=anchoredParent(group))return {p->position[0]/65536.0,p->position[1]/65536.0,p->position[2]/65536.0};return position(c.stacks[group].front());}
@@ -237,17 +238,19 @@ struct ContactPhysics {
    bool valid=false;for(size_t i=1;i<members.size();i++){const int a=c.pieces[members[i-1]].kind,b=c.pieces[members[i]].kind;valid|=(a==0&&b==1)||(a==1&&b==2);}
    const double baseOffset=c.pieces[members.front()].stackOffsetY;
    if(valid){for(int id:members){c.pieces[id].stackOffsetY-=baseOffset;c.pieces[id].airborne=true;}states[group].moving=true;requestRootMotion(group,true);}
-   else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=id;part.clearGraphicFeedback();part.stackOffsetY=0;part.airborne=true;c.stacks[id]={id};states[id]={};states[id].moving=true;driven[id]=0;driveVelocity[id]={};requestRootMotion(id,true);}if(c.groupChanged)c.groupChanged(group,-1);}
+   else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=c.homeGroup(id);part.clearGraphicFeedback();part.stackOffsetY=0;part.airborne=true;c.stacks[part.group]={id};states[part.group]={};states[part.group].moving=true;driven[part.group]=0;driveVelocity[part.group]={};requestRootMotion(part.group,true);}if(c.groupChanged)c.groupChanged(group,-1);}
   }removals.clear();lifecycleRevision++;
  }
  bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
- WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::vector<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::deque<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){liquidKnowledge.reset(world.liquidRegionCount);if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
- void reset(){removals.clear();protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.pieces.size(),{});driven.assign(c.pieces.size(),0);driveVelocity.assign(c.pieces.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";initializeMotion();}
+ void reset(){removals.clear();protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.stacks.size(),{});driven.assign(c.stacks.size(),0);driveVelocity.assign(c.stacks.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";initializeMotion();}
+ //Part rows and independent group motion rows have separate lifetimes.
+ void syncGroupStorage(){states.resize(c.stacks.size());driven.resize(c.stacks.size());driveVelocity.resize(c.stacks.size());wrapperMotion.resize(c.stacks.size());}
  void appendBody(ContactPart body){
-  if(world.parts.size()+1!=c.pieces.size()||states.size()!=world.parts.size())throw std::runtime_error("Invalid runtime contact registration order");
-  world.parts.push_back(body);states.emplace_back();protectedParts.push_back(0);driven.push_back(0);driveVelocity.emplace_back();angularVisible.push_back(1);leafMotion.emplace_back();wrapperMotion.emplace_back();updateRootMotion(int(c.pieces.size()-1));
+  if(world.parts.size()+1!=c.pieces.size()||leafMotion.size()!=world.parts.size())throw std::runtime_error("Invalid runtime contact registration order");
+  world.parts.push_back(body);protectedParts.push_back(0);angularVisible.push_back(1);leafMotion.emplace_back();syncGroupStorage();updateRootMotion(c.pieces.back().group);
  }
  int random(){randomState=randomState*0x41c64e6bu+0x3039;return int(randomState>>16)&0x7fff;}
  static double quant(double v){return std::trunc(float(v*65536))/65536.0;}
@@ -354,7 +357,7 @@ struct ContactPhysics {
  int mass(int group)const{int n=0;for(int id:c.stacks[group])n+=world.parts[id].mass;return n;}
  bool owned(int group)const{return c.stacks[group].size()>1&&std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return c.pieces[id].kind==3;});}
  void launch(int id,ContactVector velocity={}){int group=c.pieces.at(id).group;states[group].velocity=velocity;states[group].moving=true;states[group].grounded=false;states[group].treeSliding=false;requestRootMotion(group,true);for(int member:c.stacks[group])c.pieces[member].airborne=true;}
- void forget(int id){states.at(id)={};}
+ void forget(int id){states.at(c.pieces.at(id).group)={};}
  bool moving(int id)const{return c.pieces.at(id).active&&states.at(c.pieces.at(id).group).moving;}
  int submergedCount()const{int n=0;for(size_t i=0;i<states.size();i++)if(!c.stacks[i].empty()&&states[i].submerged)n++;return n;}
  //46a600/40be50/40bb30: default acid3 is blended; other liquids clip
