@@ -7,6 +7,7 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-model-clocks.bin')){node .\prepare-destruction-effects.cjs --native-model-clocks;if($LASTEXITCODE -ne 0){throw 'Original native model clock preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-shading.bin')){node .\prepare-native-shading.cjs;if($LASTEXITCODE -ne 0){throw 'Original native shading preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-timed-powerups.bin')){node .\prepare-destruction-effects.cjs --timed-powerups;if($LASTEXITCODE -ne 0){throw 'Original timed powerup artwork preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-destruction-effects-powerup.bin')){node .\prepare-destruction-effects.cjs --powerup;if($LASTEXITCODE -ne 0){throw 'Original powerup ring artwork preparation failed'}}

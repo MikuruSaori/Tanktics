@@ -1,5 +1,15 @@
 #pragma once
 struct ModelEffectProgram {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
+//Complete41e230/41e3b0 model descriptor catalog. Geometry readiness remains
+//a separate endpoint; the first four banks require the native loaded-era mask.
+struct NativeModelGraphicCatalog {
+ std::array<ModelEffectProgram,113> programs;
+ const ModelEffectProgram* find(uint16_t selector,uint8_t loadedEras)const{const int bank=selector>>12,index=selector&4095;const int counts[]={15,19,20,20,39},starts[]={0,15,34,54,74};if(bank>4||index>=counts[bank]||(bank<4&&!(loadedEras&(1u<<bank))))return nullptr;return &programs[starts[bank]+index];}
+};
+NativeModelGraphicCatalog decodeNativeModelGraphicCatalog(const std::vector<uint8_t>& bytes){
+ constexpr size_t start=16+113*16;if(bytes.size()!=start+906*8||std::memcmp(bytes.data(),"TNMC",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=113||le32(bytes.data()+12)!=906)throw std::runtime_error("Invalid native model clock catalog");NativeModelGraphicCatalog out;const int counts[]={15,19,20,20,39};int row=0,frame=0;for(int bank=0;bank<5;bank++)for(int index=0;index<counts[bank];index++,row++){const auto* data=bytes.data()+16+row*16;auto& program=out.programs[row];const auto flags=le32(data+4),count=le32(data+8);if(le32(data)!=uint32_t((bank<<12)|index)||flags>255||count!=(flags>>1)||le32(data+12)!=uint32_t(frame)||count>906u-uint32_t(frame))throw std::runtime_error("Mixed native model clock descriptor");program.selector=(bank<<12)|index;program.flags=int(flags);for(uint32_t i=0;i<count;i++,frame++){const auto* value=bytes.data()+start+frame*8;const int32_t model=int32_t(le32(value));const uint32_t dwell=le32(value+4);if(model<int16_t(-32768)||model>32767||dwell>255)throw std::runtime_error("Mixed native model clock frame");program.frames.push_back({model,int(dwell)});}}if(frame!=906)throw std::runtime_error("Incomplete native model clock frames");return out;
+}
+const NativeModelGraphicCatalog& sharedNativeModelGraphicCatalog(){static const auto catalog=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-model-clocks.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native model clock catalog");return decodeNativeModelGraphicCatalog(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return catalog;}
 struct ModelEffectAnimations {std::array<ModelEffectProgram,5> programs;PartMeshes meshes;};
 //Original489cf0 variants without a model program remain static.
 struct TrackAnimations {std::array<ModelEffectProgram,25> programs;std::array<int,25> firstMesh;PartMeshes meshes;};

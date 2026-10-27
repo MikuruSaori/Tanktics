@@ -84,4 +84,17 @@ function prepareTimedPowerupArtwork({write=true,quiet=false}={}){
  if(write)fs.writeFileSync(path.join(__dirname,'bin/world-assets/shared-timed-powerups.bin'),bytes);if(!quiet)console.log('Prepared original timed powerup sprites: '+bytes.length+' bytes, '+crypto.createHash('sha256').update(bytes).digest('hex'));return {bytes,programs,frames};
 }
 
-if(require.main===module)(process.argv.includes('--timed-powerups')?prepareTimedPowerupArtwork:process.argv.includes('--scenery-flame-impact')?prepareSceneryFlameImpact:process.argv.includes('--burning')?prepareBurningEffects:process.argv.includes('--powerup')?preparePowerupRing:process.argv.includes('--deployment')?prepareTankDeploymentEffect:process.argv.includes('--liquids')?prepareLiquidEffects:prepareDestructionEffects)();module.exports={prepareTimedPowerupArtwork,prepareSceneryFlameImpact,prepareBurningEffects,prepareDestructionEffects,prepareLiquidEffects,prepareTankDeploymentEffect,preparePowerupRing,FACTORY_EFFECTS};
+
+//41e230 relocates the four era streams;41e3b0 selects these plus the static
+//generic bank. Copy descriptor data only, never executable code or game assets
+//into authored source. The resulting local catalog stays excluded from Git.
+function prepareNativeModelClocks({write=true,quiet=false}={}){
+ const exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));assert.equal(crypto.createHash('sha256').update(exe).digest('hex'),'efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10');
+ const banks=[[0x625230,15,0x6246d0],[0x625280,19,0x6247f0],[0x6252e0,20,0x6249d0],[0x625348,20,0x624c40],[0x6253b0,39,0]],programs=[];let total=0;
+ banks.forEach(([table,count,start],bank)=>{let stream=start;for(let index=0;index<count;index++){const at=offset(exe,table+index*5),flags=exe[at],address=start?stream:exe.readUInt32LE(at+1),frames=[];for(let i=0;i<(flags>>1);i++){const f=offset(exe,address+i*3);frames.push([exe.readInt16LE(f),exe[f+2]]);}programs.push({selector:(bank<<12)|index,flags,first:total,frames});total+=frames.length;stream+=frames.length*3;}});
+ assert.equal(programs.length,113);assert.equal(total,906);const bytes=Buffer.alloc(16+113*16+total*8);bytes.write('TNMC');[1,113,total].forEach((n,i)=>bytes.writeUInt32LE(n,4+i*4));let frame=0;for(let i=0;i<programs.length;i++){const p=programs[i];[p.selector,p.flags,p.frames.length,p.first].forEach((n,j)=>bytes.writeUInt32LE(n,16+i*16+j*4));for(const [model,dwell] of p.frames){bytes.writeInt32LE(model,16+113*16+frame*8);bytes.writeUInt32LE(dwell,20+113*16+frame*8);frame++;}}
+ assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),'f02b0a2e84107c1033f6f9c5db51d593d1039c7b88deb9cc0600bf13cc096495');
+ if(write)for(const folder of ['world-assets','bin/world-assets'])fs.writeFileSync(path.join(__dirname,folder,'shared-native-model-clocks.bin'),bytes);if(!quiet)console.log(JSON.stringify({programs:programs.length,frames:total,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')}));return {bytes,programs};
+}
+
+if(require.main===module)(process.argv.includes('--native-model-clocks')?prepareNativeModelClocks:process.argv.includes('--timed-powerups')?prepareTimedPowerupArtwork:process.argv.includes('--scenery-flame-impact')?prepareSceneryFlameImpact:process.argv.includes('--burning')?prepareBurningEffects:process.argv.includes('--powerup')?preparePowerupRing:process.argv.includes('--deployment')?prepareTankDeploymentEffect:process.argv.includes('--liquids')?prepareLiquidEffects:prepareDestructionEffects)();module.exports={prepareNativeModelClocks,prepareTimedPowerupArtwork,prepareSceneryFlameImpact,prepareBurningEffects,prepareDestructionEffects,prepareLiquidEffects,prepareTankDeploymentEffect,preparePowerupRing,FACTORY_EFFECTS};
