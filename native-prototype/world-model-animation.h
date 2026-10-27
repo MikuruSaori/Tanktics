@@ -1,10 +1,21 @@
 #pragma once
 struct ModelEffectProgram {int selector=0,flags=0;std::vector<std::array<int,2>> frames;};
 //Complete41e230/41e3b0 model descriptor catalog. Geometry readiness remains
-//a separate endpoint; the first four banks require the native loaded-era mask.
+//a separate endpoint; the first four banks require the native enabled-bank mask.
+//41f7a0 selects requested banks from the scenario header (430da0 byte1),
+//not from successful mesh I/O. Mode3/selection5 requests every bank.
+struct NativeModelBankStartup {
+ std::array<uint8_t,40> era{};
+ static uint8_t select(uint8_t era,uint8_t mode,uint8_t selection,uint8_t previous=0){if(mode==3&&selection==5)return 31;const uint8_t masks[]={19,22,28,24};return era<4?masks[era]:uint8_t((previous&15u)|16u);}
+ uint8_t banks(int level,uint8_t mode=0,uint8_t selection=0)const{if(level<0||level>=int(era.size()))throw std::runtime_error("Unknown native scenario model-bank header");return select(era[level],mode,selection);}
+};
+NativeModelBankStartup decodeNativeModelBankStartup(const std::vector<uint8_t>& bytes){
+ if(bytes.size()!=332||std::memcmp(bytes.data(),"TNMB",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=40)throw std::runtime_error("Invalid native scenario model-bank catalog");NativeModelBankStartup out;for(int i=0;i<40;i++){const auto* row=bytes.data()+12+i*8;if(le32(row)!=uint32_t(i)||le32(row+4)>3)throw std::runtime_error("Mixed native scenario model-bank header");out.era[i]=uint8_t(le32(row+4));}return out;
+}
+const NativeModelBankStartup& sharedNativeModelBankStartup(){static const auto catalog=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-model-banks.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native scenario model-bank catalog");return decodeNativeModelBankStartup(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return catalog;}
 struct NativeModelGraphicCatalog {
  std::array<ModelEffectProgram,113> programs;
- const ModelEffectProgram* find(uint16_t selector,uint8_t loadedEras)const{const int bank=selector>>12,index=selector&4095;const int counts[]={15,19,20,20,39},starts[]={0,15,34,54,74};if(bank>4||index>=counts[bank]||(bank<4&&!(loadedEras&(1u<<bank))))return nullptr;return &programs[starts[bank]+index];}
+ const ModelEffectProgram* find(uint16_t selector,uint8_t enabledBanks)const{const int bank=selector>>12,index=selector&4095;const int counts[]={15,19,20,20,39},starts[]={0,15,34,54,74};if(bank>4||index>=counts[bank]||(bank<4&&!(enabledBanks&(1u<<bank))))return nullptr;return &programs[starts[bank]+index];}
 };
 NativeModelGraphicCatalog decodeNativeModelGraphicCatalog(const std::vector<uint8_t>& bytes){
  constexpr size_t start=16+113*16;if(bytes.size()!=start+906*8||std::memcmp(bytes.data(),"TNMC",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=113||le32(bytes.data()+12)!=906)throw std::runtime_error("Invalid native model clock catalog");NativeModelGraphicCatalog out;const int counts[]={15,19,20,20,39};int row=0,frame=0;for(int bank=0;bank<5;bank++)for(int index=0;index<counts[bank];index++,row++){const auto* data=bytes.data()+16+row*16;auto& program=out.programs[row];const auto flags=le32(data+4),count=le32(data+8);if(le32(data)!=uint32_t((bank<<12)|index)||flags>255||count!=(flags>>1)||le32(data+12)!=uint32_t(frame)||count>906u-uint32_t(frame))throw std::runtime_error("Mixed native model clock descriptor");program.selector=(bank<<12)|index;program.flags=int(flags);for(uint32_t i=0;i<count;i++,frame++){const auto* value=bytes.data()+start+frame*8;const int32_t model=int32_t(le32(value));const uint32_t dwell=le32(value+4);if(model<int16_t(-32768)||model>32767||dwell>255)throw std::runtime_error("Mixed native model clock frame");program.frames.push_back({model,int(dwell)});}}if(frame!=906)throw std::runtime_error("Incomplete native model clock frames");return out;
