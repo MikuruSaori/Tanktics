@@ -1,8 +1,14 @@
 #pragma once
-//486fc0 selects the shell close program before private flag/audio/protection.
+//486fc0/4876a0 select shell programs before private flag/audio/protection.
+//The historical profile name is retained for constructor callers.
 struct NativeReceiverCloseProfile {
  struct Plan {NativeModelGraphicClock clock;int model=0,bank=0,sample=100;};
- template<class Read> static bool prepare(int era,const NativeModelGraphicClock& before,Read&& read,Plan& output){constexpr int selectors[]={0x1006,0x1006,0x2006,0x3005,0x4001},sounds[]={100,11,9,13,57};if(era<0||era>4)return false;const auto* program=read(uint16_t(selectors[era]));if(!program)return false;Plan next;next.clock=before;next.bank=era;next.sample=sounds[era];if(!next.clock.start(uint16_t(selectors[era]),*program,next.model))return false;output=next;return true;}
+ template<class Read> static bool prepare(int era,const NativeModelGraphicClock& before,Read&& read,Plan& output,bool open=false){constexpr int closed[]={0x1006,0x1006,0x2006,0x3005,0x4001},opened[]={0x1005,0x1005,0x2005,0x3004,0x4000},sounds[]={100,11,9,13,57};if(era<0||era>4)return false;const int selector=open?opened[era]:closed[era];const auto* program=read(uint16_t(selector));if(!program)return false;Plan next;next.clock=before;next.bank=era;next.sample=sounds[era];if(!next.clock.start(uint16_t(selector),*program,next.model))return false;output=next;return true;}
+};
+//488650 attaches31,32,33 by PREPENDING through4833b0.4876a0 reads
+//root.first(33) and shell.next(31): opened Ymin31/Ymax33, not reversed.
+struct NativeReceiverBounds {
+ static std::array<int32_t,6> compose(const std::array<std::array<int32_t,6>,3>& children,bool open){std::array<int32_t,6> out{};for(int axis:{0,2}){out[axis*2]=std::min({children[0][axis*2],children[1][axis*2],children[2][axis*2]});out[axis*2+1]=std::max({children[0][axis*2+1],children[1][axis*2+1],children[2][axis*2+1]});}out[2]=children[0][2];out[3]=open?children[2][3]:ModelEffect::add(children[1][3],int32_t(uint32_t(children[0][3])-uint32_t(children[1][2])));return out;}
 };
 struct ReceiverModelBinding {int era=0,open=0,close=0,sound=0;};
 struct ReceiverModelCatalog {std::vector<ReceiverModelBinding> bindings;std::vector<ModelEffectProgram> programs;std::vector<int> frameMeshes;PartMeshes meshes;};
@@ -21,5 +27,5 @@ struct ReceiverMechanicalState {
 };
 struct ReceiverRuntime {
  int obstacle=-1;bool retiring=false,effectsEmitted=false,nativeBoundsDisabled=false; /*4876a0 bounds persist after re-enabling.*/CompoundHealth health;std::array<ContactObstacle,3> contacts{};
- int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
+ int source=-1,binding=-1,base=-1,shell=-1,core=-1,sprite=-1;std::array<int32_t,6> nativeBounds{};std::array<uint32_t,3> nativeProtectionBits{};ReceiverMechanicalState state;std::array<int,6> cached{-1,-1,-1,-1,-1,-1};SceneryInstance pose{};
 };
