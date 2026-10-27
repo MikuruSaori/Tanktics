@@ -2,6 +2,7 @@
 struct PowerupArtwork {
  struct Program {int sequence=0,first=0,count=0,ticks=0,base=0;bool loop=false;};
  std::array<Program,12> programs{};Scenery art;
+ int imageFrame(int subtype,int image)const{if(subtype<0||subtype>=12)return -1;const auto& p=programs[subtype];return image>=p.first&&image<p.first+p.count?p.base+image-p.first:-1;}
  int frame(int subtype,uint64_t elapsed)const{const auto& p=programs.at(subtype);return p.base+int((elapsed/uint64_t(p.ticks))%uint64_t(p.count));}
 };
 PowerupArtwork decodePowerupArtwork(const std::vector<uint8_t>& b){

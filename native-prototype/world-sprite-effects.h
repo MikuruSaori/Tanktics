@@ -1,4 +1,7 @@
 #pragma once
+//A published native image is a view of a live common clock, never a second
+//animation timer. Its weak binding cannot outlive that clock's context.
+struct NativeSpriteImageView {int family=-1,image=-1;std::weak_ptr<void> owner;};
 struct SpriteEffectProgram {int sequence=0,first=0,count=0,ticks=0,base=0;bool loop=false;};
 //Recovered native selectors0..94; no invented descriptors for adjacent data.
 struct NativeSpriteGraphicCatalog {
