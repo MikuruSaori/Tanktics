@@ -417,6 +417,8 @@ struct NativeWeaponAim {
    if(index>=384)return false;const int cache=index<128?index:index<256?index+256:index-128;value=meshes.atan.at(size_t(cache));return true;
   },out);
  }
+ static int elevationAngle(const PartMeshes& meshes,const Point& a,const Point& b);
+ static bool elevation(const PartMeshes& meshes,const Point& target,const Point& own,int32_t forwardY,uint16_t maximum);
  static uint16_t delta(uint16_t desired,uint16_t own,uint16_t parent){return uint16_t((uint32_t(desired)-own-parent)&4095u);}
  static int degrees(uint16_t angle){return ((int(angle&4095u)*360+180)>>12);}
  static int signedDegrees(uint16_t angle){const int value=degrees(angle);return value>180?value-360:value;}
@@ -460,9 +462,20 @@ struct NativeActorAngularMotion {
 struct NativeContactVectorArithmetic {
  using Vec=std::array<int32_t,3>;
  static int32_t word(long double value){return int32_t(uint32_t(uint64_t(int64_t(std::trunc(value)))));}
+ static int32_t length(const Vec& v){const long double x=static_cast<long double>(v[0])*float(v[0]),y=static_cast<long double>(v[1])*float(v[1]),z=static_cast<long double>(v[2])*v[2];return int32_t(SourceWeaponAim::root(uint32_t(word(((x+y)+z)/65536.0L)))<<8);}
  static int32_t dot(const Vec& a,const Vec& b){return word(((static_cast<long double>(a[1])*b[1]+static_cast<long double>(a[2])*b[2])+static_cast<long double>(a[0])*b[0])/65536.0L);}
  static Vec cross(const Vec& a,const Vec& b){return {word((static_cast<long double>(float(a[1]))*b[2]-static_cast<long double>(a[2])*b[1])/65536.0L),word((static_cast<long double>(a[2])*float(b[0])-static_cast<long double>(float(a[0]))*b[2])/65536.0L),word((static_cast<long double>(float(a[0]))*b[1]-static_cast<long double>(float(a[1]))*float(b[0]))/65536.0L)};}
 };
+//41fe00 normalizes with quantized41fc20 lengths, the41fce0 low-word dot,
+//a spilled/rounded ratio and scaled index, then the original61c300 acos block.
+inline int NativeWeaponAim::elevationAngle(const PartMeshes& meshes,const Point& a,const Point& b){
+ const int32_t denominator=NativeActorPoseConversion::product(NativeContactVectorArithmetic::length(a),NativeContactVectorArithmetic::length(b));if(!denominator)return 4096;
+ const int32_t dot=NativeContactVectorArithmetic::dot(a,b);const int32_t cosine=std::clamp(nativeFloatCallInteger(static_cast<long double>(dot)/denominator*65536.0L),-65536,65536);
+ const int index=nativeFloatCallInteger(static_cast<long double>(cosine<0?-cosine:cosine)*127.0L)/65536;const int value=meshes.atan.at(size_t(128+index));return cosine<0?2048-value:value;
+}
+inline bool NativeWeaponAim::elevation(const PartMeshes& meshes,const Point& target,const Point& own,int32_t forwardY,uint16_t maximum){
+ if(target[1]<=own[1])return true;const Point a{subtract(target[0],own[0]),subtract(target[1],own[1]),subtract(target[2],own[2])},b{a[0],forwardY,a[2]};const int value=elevationAngle(meshes,a,b);return value!=4096&&value<=maximum;
+}
 struct NativeRadialContact {
  struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
  static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
