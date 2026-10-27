@@ -269,10 +269,10 @@ SourceCombatData decodeSourceCombat(const std::vector<uint8_t>& b){
 }
 // 441e10/441bb0: frame-transition updates do not also decrement/fire.
 struct SourceWeaponClock {
- int frame=0,remaining=0,progress=0,rate=65536;bool firing=false;
+ int frame=0,remaining=0,progress=0,rate=65536;bool firing=false;std::weak_ptr<void> nativeOwner;
  struct Events {int shots=0;bool cycleSound=false,started=false;};
  Events step(const SourceWeapon& w,bool ready,bool targetActive){
-  Events out;if(!firing&&ready){firing=true;frame=0;remaining=w.program[1];out.started=true;}if(!firing)return out;
+  Events out;if(!nativeOwner.expired())return out;if(!firing&&ready){firing=true;frame=0;remaining=w.program[1];out.started=true;}if(!firing)return out;
   out.cycleSound=(w.flags()&1)&&frame==0&&remaining==w.program[1];progress+=rate;
   while(progress>65535){progress-=65536;if(!targetActive){const int last=w.frames()-1;if(w.program[last*2])remaining=0;else if(w.program[frame*2])remaining=w.program[last*2+1];frame=last;}
    if(!remaining){if(frame<w.frames()-1){++frame;remaining=w.program[frame*2+1];}else{frame=0;firing=false;}}
@@ -280,6 +280,23 @@ struct SourceWeaponClock {
   }return out;
  }
 };
+//441e10/441bb0 use private progress4, flags10 and byte frame34/dwell35.
+//Auxiliary byte0f is separate: an explicit reset must not overwrite later
+//projectile callback writes to it. Graphic clocks remain a different owner.
+struct NativeWeaponFiringClock {
+ struct State {int32_t progress=0;uint32_t flags=0;uint8_t frame=0,remaining=0;};
+ enum Kind {Transform,Model,Sound,Shot,ResetAux};
+ struct Event {Kind kind;int first=0,second=0;int32_t progress=0;uint32_t flags=0;uint8_t frame=0,remaining=0;};
+ struct Plan {State before,after;std::vector<Event> events;};
+ static bool same(const State& a,const State& b){return a.progress==b.progress&&a.flags==b.flags&&a.frame==b.frame&&a.remaining==b.remaining;}
+ static bool prepare(const State& before,const SourceWeapon& w,int32_t rate,bool ready,bool parentClass2,Plan& output){
+  if(before.flags&4u)return false;auto next=before;Plan plan;plan.before=before;auto event=[&](Kind kind,int first=0,int second=0){plan.events.push_back({kind,first,second,next.progress,next.flags,next.frame,next.remaining});};const auto selector=[&](int offset){return int(w.raw[offset])|(int(w.raw[offset+1])<<8);};if((next.flags&3u)&&(w.frames()<1||w.frames()>22))return false;
+  if((next.flags&2u)&&!(next.flags&1u)){if(ready){next.flags|=1u;if(w.flags()&0x20)event(Transform,w.raw[18]);if(w.flags()&2)event(Model,selector(14));}next.frame=0;next.flags&=~2u;event(ResetAux);next.remaining=w.program[1];}
+  if(next.flags&1u){if(next.frame>=w.frames())return false;if((w.flags()&1)&&next.frame==0&&next.remaining==w.program[1])event(Sound,w.raw[23],w.raw[22]);next.progress=int32_t(uint32_t(next.progress)+uint32_t(rate));while(next.progress>65535){next.progress=int32_t(uint32_t(next.progress)-65536u);if(!(next.flags&8u)){const int last=w.frames()-1;if(w.program[last*2])next.remaining=0;else if(w.program[next.frame*2])next.remaining=w.program[last*2+1];next.frame=uint8_t(last);}if(!next.remaining){if(next.frame<w.frames()-1){++next.frame;next.remaining=w.program[next.frame*2+1];}else{next.frame=0;next.flags&=~1u;}}else{--next.remaining;if(w.program[next.frame*2]&&parentClass2){if(w.flags()&0x40)event(Transform,w.raw[19]);if(w.flags()&4)event(Model,selector(16));if(!(w.flags()&1))event(Sound,w.raw[23],w.raw[22]);event(Shot);}}}}
+  plan.after=next;output=std::move(plan);return true;
+ }
+};
+struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;};
 //442240 uses independently rounded horizontal squares;41fe00 uses quantized
 // lengths, a truncated dot product and the original128-entry acos table.
 struct SourceWeaponAim {
@@ -711,7 +728,7 @@ struct SourceCombat {
   if(first){result.hit=true;result.fraction=1;result.obstacle=first;result.targetMass=first->mass;}return result;
  }
  void beginStep(){collectShotOwners();stepWeaponModels();for(auto& shot:shots)if(shot.active&&shot.payload.type==3)shot.animation.step(lavaFlight);attacks.resize(components.pieces.size());}
- void stepWeapon(int id){if(id<0||id>=int(attacks.size()))return;auto& a=attacks[id];auto& gun=components.pieces[id];if(gun.kind!=2||!SourceWeaponRecipe::lookup(gun.variant).ready||!gun.active)return;const auto& w=data.weapons[gun.variant];int target=a.target;const bool active=targetable(target)&&(a.actor?actorEligible&&actorEligible(gun.group):eligible&&eligible(gun.group));if(!active){a.target=a.wrapper=-1;target=-1;resetWeaponModel(int(id));}
+ void stepWeapon(int id){if(id<0||id>=int(attacks.size()))return;auto& a=attacks[id];if(!a.clock.nativeOwner.expired())return;auto& gun=components.pieces[id];if(gun.kind!=2||!SourceWeaponRecipe::lookup(gun.variant).ready||!gun.active)return;const auto& w=data.weapons[gun.variant];int target=a.target;const bool active=targetable(target)&&(a.actor?actorEligible&&actorEligible(gun.group):eligible&&eligible(gun.group));if(!active){a.target=a.wrapper=-1;target=-1;resetWeaponModel(int(id));}
    bool ready=false;if(active){const auto delta=targetPosition(target)-physics.position(int(id));const int distance=SourceWeaponAim::range(delta);const int desired=int(std::lround(std::atan2(delta.x,delta.z)*2048/3.14159265358979323846))&4095,facing=(gun.yaw+gun.turn*256+gun.spinYaw+gun.localYaw)&4095,error=((desired-facing+6144)&4095)-2048;ready=distance>0&&distance>=w.minimum&&distance<=w.maximum&&std::abs(degrees(error))<=std::abs(degrees(w.tolerance))&&SourceWeaponAim::elevation(meshes,delta,modelEffectRotation(gun.pitch,facing,gun.roll,sine)[1][2],w.elevation);const int move=std::abs(degrees(error))<=std::abs(degrees(w.turn))?error:std::clamp(error,-w.turn,w.turn);gun.localYaw=(gun.localYaw+move)&4095;}
    a.clock.rate=gun.performance;const auto events=a.clock.step(w,ready,active);if(events.started&&(w.flags()&2))startWeaponModel(int(id),int(w.raw[14])|(int(w.raw[15])<<8));if(events.shots&&(w.flags()&4))startWeaponModel(int(id),int(w.raw[16])|(int(w.raw[17])<<8));const auto point=physics.position(int(id));if(events.cycleSound)worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);for(int shot=0;shot<events.shots;shot++){if(active)emit(int(id),target);if(!(w.flags()&1))worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);}
  }
