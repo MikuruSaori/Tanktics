@@ -450,6 +450,20 @@ struct NativeRadialContact {
   for(int i=0;i<3;i++){result.first[i]=NativeExplosion::add(NativeExplosion::product(normal[i],first.along),NativeExplosion::product(first.tangent[i],first.across));result.second[i]=NativeExplosion::add(NativeExplosion::product(normal[i],second.along),NativeExplosion::product(second.tangent[i],second.across));}return result;
  }
 };
+//49e590/49e7b0 generic scenery response for independent class0/9 roots.
+//The normal includes height. Head-on polar0 uses a constant half-unit kick;
+//angled contacts normalize BOTH cross products and halve rounded components.
+//Retain the shipped1023 grazing angle rather than idealizing it to1024.
+struct NativeSceneryContactResponse {
+ using Vec=std::array<int32_t,3>;struct Result {Vec velocity{};int impactSpeed=0;};
+ static int32_t neg(int32_t value){return int32_t(0u-uint32_t(value));}
+ static Result step(const Vec& applied,const Vec& scenery,const Vec& before,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  Vec delta{},normal{},incoming{},unit{},crossUnit{},tangent{};for(int axis=0;axis<3;axis++){delta[axis]=NativeActorCachedPose::add(applied[axis],neg(scenery[axis]));incoming[axis]=neg(before[axis]);}NativeRadialContact::normalize(delta,normal);Result out;out.impactSpeed=NativeRadialContact::normalize(incoming,unit);
+  NativeRadialContact::normalize(NativeRadialContact::cross(unit,normal),crossUnit);NativeRadialContact::normalize(NativeRadialContact::cross(crossUnit,normal),tangent);const int polar=NativeRadialContact::angle(meshes,normal,unit);
+  if(!polar){for(int axis=0;axis<3;axis++)out.velocity[axis]=ContactPhysics::forceProduct(normal[axis],0x8000);return out;}
+  const auto half=[](int value){return nativeFloatCallInteger(static_cast<long double>(value)*.5L);};const int along=half(ContactPhysics::forceProduct(sine[(polar+1024)&4095],out.impactSpeed)),across=half(ContactPhysics::forceProduct(sine[polar&4095],out.impactSpeed));for(int axis=0;axis<3;axis++)out.velocity[axis]=NativeActorCachedPose::add(ContactPhysics::forceProduct(normal[axis],along),ContactPhysics::forceProduct(tangent[axis],across));return out;
+ }
+};
 //49f690 cached terrain normals and498d30/499050 landing velocity.
 //Inputs to cross are normalized fixed vectors, whose integer components are
 //exactly representable in float at41fd20's operand spill boundaries.
