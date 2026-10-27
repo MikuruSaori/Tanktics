@@ -1,4 +1,9 @@
 #pragma once
+//486fc0 selects the shell close program before private flag/audio/protection.
+struct NativeReceiverCloseProfile {
+ struct Plan {NativeModelGraphicClock clock;int model=0,bank=0,sample=100;};
+ template<class Read> static bool prepare(int era,const NativeModelGraphicClock& before,Read&& read,Plan& output){constexpr int selectors[]={0x1006,0x1006,0x2006,0x3005,0x4001},sounds[]={100,11,9,13,57};if(era<0||era>4)return false;const auto* program=read(uint16_t(selectors[era]));if(!program)return false;Plan next;next.clock=before;next.bank=era;next.sample=sounds[era];if(!next.clock.start(uint16_t(selectors[era]),*program,next.model))return false;output=next;return true;}
+};
 struct ReceiverModelBinding {int era=0,open=0,close=0,sound=0;};
 struct ReceiverModelCatalog {std::vector<ReceiverModelBinding> bindings;std::vector<ModelEffectProgram> programs;std::vector<int> frameMeshes;PartMeshes meshes;};
 ReceiverModelCatalog decodeReceiverModels(const std::vector<uint8_t>& bytes){
