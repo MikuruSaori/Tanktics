@@ -22,6 +22,15 @@ struct FactoryZoneHighlight {
  //16:0 row24 is RGB identity for the raw-texture source raster; bank6 damage uses a different origin.
  int row(int child)const{return remaining[child]?1+std::clamp(24+shade[child],0,31):0;}
 };
+//43c900: separate tile-byte5 factory regions, not byte4 fine occupancy.
+struct NativeFactoryRegionStamp {
+ struct Plan {std::array<uint32_t,4> rectangle{};uint8_t marker=0;bool writes=false;};
+ static int32_t coordinate(int32_t value){if(value>=0)return value/65536;const int32_t neg=int32_t(0u-uint32_t(value));const int32_t shifted=neg>=0?neg/65536:-int32_t((-int64_t(neg)+65535)/65536);return int32_t(0u-uint32_t(shifted));}
+ static bool prepare(const std::array<int32_t,3>& point,const std::array<int,6>& bounds,int index,Plan& out){
+  const auto cell=[](int32_t p,int b){return uint32_t(coordinate(int32_t(uint32_t(p)+uint32_t(b))));};Plan next;next.rectangle={cell(point[0],bounds[0]),cell(point[0],bounds[1]),cell(point[2],bounds[4]),cell(point[2],bounds[5])};next.marker=uint8_t((uint32_t(uint8_t(index))+1u)*64u);const auto& r=next.rectangle;next.writes=r[0]<=r[1]&&r[2]<=r[3];if(next.writes&&(r[1]>=128||r[3]>=128))return false;out=next;return true;
+ }
+ static bool apply(const Plan& plan,std::vector<uint8_t>& tiles){if(tiles.size()!=128*128)return false;if(plan.writes){const auto& r=plan.rectangle;for(uint32_t x=r[0];x<=r[1];++x)for(uint32_t z=r[2];z<=r[3];++z){auto& value=tiles[x*128+z];value=uint8_t((value&0x3fu)|plan.marker);}}return true;}
+};
 // Private26 controls color/conversion; private28 is remaining factory work.
 // They have different constructor values and must never share a predicate.
 struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;int colorProgress=0,actorEra=5,visualColor=102;bool initialized=false,painHit=false;int panicSpin=0;int timer=0,direction=0,desiredYaw=0,turn=0,speed=0,preySlot=-1;uint64_t preyGeneration=0;std::array<int32_t,2> destination{};ModelAnimationClock animation;
