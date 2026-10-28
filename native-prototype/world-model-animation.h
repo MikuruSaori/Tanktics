@@ -166,6 +166,51 @@ struct NativeTerrainMaterials {
  }
  bool read(int32_t index,std::array<uint8_t,4>& material,std::array<uint8_t,2>& edge)const{if(index<0||index>=int(cells.size()))return false;const auto& cell=cells[index];if(!std::all_of(cell.knownMaterial.begin(),cell.knownMaterial.end(),[](uint8_t value){return value==255;})||!std::all_of(cell.knownEdge.begin(),cell.knownEdge.end(),[](uint8_t value){return value==255;}))return false;material=cell.material;edge=cell.edge;return true;}
 };
+//4a8220 counts every bounded call; bound0 does not advance4a8200's stream.
+struct NativeRandomCounter {uint32_t value=0;bool known=false;explicit NativeRandomCounter(bool cold=false):known(cold){}bool draw(uint32_t& state,uint32_t bound,uint32_t& out){if(!known)return false;++value;if(!bound){out=0;return true;}state=state*0x41c64e6bu+0x3039u;out=((state>>16)&0x7fffu)%bound;return true;}};
+struct NativeTerrainTransitions {
+ struct State {uint8_t a=0,b=0,edge=0,flags=0,prevDir=0,nextDir=0,prevA=0,prevB=0,prevEdge=0,prevFlags=0,nextA=0,nextB=0,nextEdge=0,nextFlags=0;};
+ struct Random {uint32_t state=0;NativeRandomCounter counter;bool resolved=true;uint32_t draws=0;Random(uint32_t seed,const NativeRandomCounter& count):state(seed),counter(count){}bool bit(){uint32_t value=0;if(!counter.draw(state,2,value)){resolved=false;return false;}++draws;return value!=0;}};
+ struct Stats {uint32_t eligible=0,applied=0,rejected=0,randomCalls=0;};struct Ref {int row=0,column=0,quadrant=0;};
+ static bool straight(int value){return value==2||value==5;}
+ static bool adjacent(int a,int b){a>>=2;b>>=2;return (std::abs(a-b)==1&&std::max(a,b)<=4)||(a==5&&b==0)||(a==0&&b==5);}
+ static int unique(int a,int b,const std::array<uint8_t,6>& values){a>>=2;b>>=2;std::array<int,6> c;for(int i=0;i<6;i++)c[i]=values[i]>>2;if((c[1]==a&&c[2]==b)||(c[3]==a&&c[4]==b))return -1;int found=-1;for(int i:{0,2,4})if(c[i]==a&&c[i+1]==b){if(found>=0)return -1;found=i;}return found;}
+ static void nibble(uint8_t& edge,bool high,int delta){const int shift=high?4:0;edge=uint8_t((edge&~(15<<shift))|((((edge>>shift)+delta)&15)<<shift));}
+ static void mark(State& s,int which,bool high,bool reverse=false){auto& flags=which==0?s.flags:which==1?s.prevFlags:s.nextFlags;auto& edge=which==0?s.edge:which==1?s.prevEdge:s.nextEdge;flags|=high?16:1;const bool larger=s.a>s.b;const int delta=high?(larger?2:1):(larger?1:2);nibble(edge,high,reverse?3-delta:delta);}
+ static void both(State& s,int variant){s.a=uint8_t(s.a+variant);s.b=uint8_t(s.b+variant);mark(s,0,false);mark(s,0,true);}
+ static bool horizontalNext(State& s){if(!straight(s.nextEdge>>4))return false;if(straight(s.nextEdge&15))mark(s,2,false);return true;}
+ static bool verticalNext(State& s){if(!straight(s.nextEdge&15))return true;if(!straight(s.nextEdge>>4))return false;mark(s,2,false,true);return true;}
+ static bool verticalMain(State& s){if(!straight(s.edge&15))return false;if(!straight(s.edge>>4))s.edge=uint8_t((~s.edge&15)^((s.edge&240)-(s.a>s.b?17:1)));return true;}
+ static void horizontalCorner(State& s){s.prevB=uint8_t(s.prevB+2);s.prevA=uint8_t(s.prevA-1);s.flags|=16;s.prevFlags=17;s.b=uint8_t(s.b+3);const bool larger=s.a>s.b;nibble(s.prevEdge,false,larger?-1:-2);nibble(s.edge,true,larger?2:1);}
+ static void verticalCorner(State& s){s.prevB=uint8_t(s.prevB-2);s.prevA=uint8_t(s.prevA+1);s.flags|=1;s.prevFlags=17;s.a=uint8_t(s.a+3);const bool larger=s.a>s.b;s.prevEdge=uint8_t((~s.prevEdge&15)^((s.prevEdge&240)-(larger?17:1)));nibble(s.edge,false,larger?1:2);}
+ static bool horizontal(State& s,Random& random){s.flags=s.prevFlags=0;s.nextFlags&=0xf0u;const bool low=straight(s.prevEdge&15),high=straight(s.prevEdge>>4);switch((int(int8_t(s.prevDir))*8)|int8_t(s.nextDir)){
+  case 0:case 6:mark(s,0,true);return true;
+  case 4:if(horizontalNext(s)){both(s,1);return true;}break;
+  case 16:if(low){if(!high){both(s,2);return true;}mark(s,1,false);mark(s,0,true);return true;}if(high){mark(s,0,true);return true;}break;
+  case 20:if(!low&&high&&horizontalNext(s)){both(s,1);return true;}if(low&&horizontalNext(s)){if(high)mark(s,1,true);mark(s,0,false);return true;}break;
+  case 22:if(low){if(high){if(random.bit())mark(s,1,true);else{mark(s,1,false);mark(s,0,true);return true;}}mark(s,0,false);return true;}if(high){mark(s,0,true);return true;}break;
+  case 32:if(!low){if(high)both(s,2);else horizontalCorner(s);return true;}if(high){mark(s,1,false);both(s,2);return true;}break;
+  case 36:if(!low&&horizontalNext(s)){mark(s,0,false);return true;}if(low&&high&&horizontalNext(s)){mark(s,1,false);mark(s,0,false);return true;}break;
+  case 38:if(!low){mark(s,0,false);return true;}if(high){mark(s,1,false);mark(s,0,false);return true;}break;
+ }return false;}
+ static bool vertical(State& s,Random& random){s.flags=s.prevFlags=0;s.nextFlags&=0xf0u;const bool low=straight(s.prevEdge&15),high=straight(s.prevEdge>>4);const auto guards=[&](){return verticalNext(s)&&verticalMain(s);};switch((int(int8_t(s.prevDir))*8)|int8_t(s.nextDir)){
+  case 16:if(!low&&high)return false;if(low&&high)mark(s,1,true);mark(s,0,true);return true;
+  case 18:if(!low&&high)return false;if(guards()){if(low&&high)mark(s,1,true);mark(s,0,true);return true;}break;
+  case 22:if(low){if(high)mark(s,1,true);both(s,1);return true;}if(!high){verticalCorner(s);return true;}break;
+  case 32:if(!low){if(high){mark(s,0,true);return true;}return false;}if(high){if(!random.bit()){mark(s,1,false);mark(s,0,true);return true;}mark(s,1,true);}mark(s,0,false);return true;
+  case 48:case 54:mark(s,0,false);return true;
+  case 34:if(!low&&high&&guards()){mark(s,0,true);return true;}if(low&&guards()){if(high){mark(s,1,false);mark(s,0,true);}else both(s,2);return true;}break;
+  case 38:if(!low){if(high){both(s,1);return true;}return false;}if(high)mark(s,1,true);mark(s,0,false);return true;
+  case 50:if(guards()){both(s,2);return true;}break;
+ }return false;}
+ static bool apply(NativeTerrainMaterials& materials,const NativeTerrainThresholdCatalog::Entry& entry,uint32_t& state,NativeRandomCounter& counter,bool preflight=false,Stats* out=nullptr){const int rows=entry.rows,columns=entry.columns;if(rows<=0||columns<=0||rows>128||columns>128||materials.cells.size()!=128*128)return false;auto prepared=materials.cells;Random random(state,counter);Stats stats;
+  auto value=[&](Ref r,uint8_t& out){if(r.row<0||r.column<0||r.row>=128||r.column>=128||r.quadrant<0||r.quadrant>=4)return false;const auto& cell=prepared[r.row*128+r.column];if((cell.knownMaterial[r.quadrant]&31u)!=31u)return false;out=cell.material[r.quadrant]&31u;return true;};
+  auto edge=[&](Ref r,uint8_t& out){if(r.row<0||r.column<0||r.row>=128||r.column>=128||r.quadrant<0||r.quadrant>=4)return false;const auto& cell=prepared[r.row*128+r.column];const int at=r.quadrant/2,shift=(r.quadrant%2)*4;if((cell.knownEdge[at]&(15<<shift))!=(15<<shift))return false;out=(cell.edge[at]>>shift)&15u;return true;};
+  auto put=[&](Ref r,uint8_t material,uint8_t nib){auto& cell=prepared[r.row*128+r.column];cell.material[r.quadrant]=uint8_t((cell.material[r.quadrant]&224u)|(material&31u));cell.knownMaterial[r.quadrant]|=31u;const int at=r.quadrant/2,shift=(r.quadrant%2)*4;cell.edge[at]=uint8_t((cell.edge[at]&~(15<<shift))|((nib&15)<<shift));cell.knownEdge[at]|=uint8_t(15<<shift);};
+  auto process=[&](int x,int y,bool v){const std::array<Ref,2> main=v?std::array<Ref,2>{{{x,y-1,3},{x,y,1}}}:std::array<Ref,2>{{{x,y,0},{x-1,y,2}}};State s;if(!value(main[0],s.a)||!value(main[1],s.b))return false;if(!adjacent(s.a,s.b))return true;++stats.eligible;const std::array<Ref,6> before=v?std::array<Ref,6>{{{x,y-1,0},{x-1,y-1,2},{x-1,y-1,3},{x-1,y,1},{x-1,y,2},{x,y,0}}}:std::array<Ref,6>{{{x,y,1},{x,y-1,3},{x,y-1,0},{x-1,y-1,2},{x-1,y-1,3},{x-1,y,1}}};const std::array<Ref,6> after=v?std::array<Ref,6>{{{x,y,2},{x+1,y,0},{x+1,y,1},{x+1,y-1,3},{x+1,y-1,0},{x,y-1,2}}}:std::array<Ref,6>{{{x-1,y,3},{x-1,y+1,1},{x-1,y+1,2},{x,y+1,0},{x,y+1,1},{x,y,3}}};std::array<uint8_t,6> prior,next;for(int i=0;i<6;i++)if(!value(before[i],prior[i]))return false;const int pi=unique(s.a,s.b,prior);if(pi<0){++stats.rejected;return true;}for(int i=0;i<6;i++)if(!value(after[i],next[i]))return false;const int ni=unique(s.b,s.a,next);if(ni<0){++stats.rejected;return true;}const std::array<Ref,2> previous{before[pi],before[pi+1]},following{after[ni],after[ni+1]};s.prevDir=uint8_t(pi+(v?2:0));s.nextDir=uint8_t((ni+(v?6:4))%8);s.prevA=prior[pi];s.prevB=prior[pi+1];s.nextA=next[ni];s.nextB=next[ni+1];uint8_t a,b;if(!edge(main[0],a)||!edge(main[1],b))return false;s.edge=uint8_t(a|(b<<4));if(!edge(previous[0],a)||!edge(previous[1],b))return false;s.prevEdge=uint8_t(a|(b<<4));if(!edge(following[0],a)||!edge(following[1],b))return false;s.nextEdge=v?uint8_t(a|(b<<4)):uint8_t(b|(a<<4));const bool accepted=v?vertical(s,random):horizontal(s,random);if(!random.resolved)return false;if(!accepted){++stats.rejected;return true;}auto commit=[&](const std::array<Ref,2>& refs,uint8_t first,uint8_t second,uint8_t edges,uint8_t flags){if((flags&15u)==1)put(refs[0],first,edges&15u);if((flags&240u)==16)put(refs[1],second,edges>>4);};commit(main,s.a,s.b,s.edge,s.flags);commit(previous,s.prevA,s.prevB,s.prevEdge,s.prevFlags);if((s.nextFlags&15u)==1){if(!v&&s.nextDir==4)put(following[1],s.nextB,s.nextEdge&15u);if(v&&s.nextDir==2)put(following[0],s.nextA,s.nextEdge&15u);}++stats.applied;return true;};
+  for(int column=1;column<columns-1;column++)for(int row=1;row<rows-1;row++)if(!process(row,column,false)||!process(row,column,true))return false;stats.randomCalls=random.draws;if(preflight)return true;materials.cells=std::move(prepared);state=random.state;counter.value=random.counter.value;if(out)*out=stats;return true;
+ }
+};
 struct NativeTerrainPixelCatalog {
  struct Fragment {uint16_t source=0,count=0;uint32_t start=0;};struct Quadrant {uint8_t fragment=0,dy=0;};
  std::array<std::vector<uint8_t>,52> tiles;std::array<Fragment,36> fragments;std::array<std::array<Quadrant,4>,47> shapes;std::array<uint16_t,5184> points;
