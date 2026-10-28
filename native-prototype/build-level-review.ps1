@@ -11,6 +11,7 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-liquid-regions.bin')){node .\prepare-world.cjs --native-liquid-regions;if($LASTEXITCODE -ne 0){throw 'Original native liquid-region preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-terrain-lookup.bin')){node .\prepare-world.cjs --native-terrain-lookup;if($LASTEXITCODE -ne 0){throw 'Original native terrain lookup preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-terrain-startup.bin')){node .\prepare-world.cjs --native-terrain-startup;if($LASTEXITCODE -ne 0){throw 'Original native terrain startup preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-overlay-frames.bin')){node .\prepare-destruction-effects.cjs --native-overlay-frames;if($LASTEXITCODE -ne 0){throw 'Original native overlay frame preparation failed'}}
