@@ -43,6 +43,15 @@ struct NativeCachedSpriteStorage {
  NativeCachedSpriteTextureLayout layout;std::array<NativeCachedSpriteResource,215> resources;
  NativeCachedSpriteStorage(const NativeCachedSpriteCatalog& catalog,NativeCachedSpriteTextureLayout profile):layout(profile){for(int id=0;id<215;id++){const auto& entry=catalog.entries[id];auto& resource=resources[id];resource.texture=uint16_t(layout.bases[entry.family]+entry.localTexture);resource.flags=uint16_t(0x12u|entry.extraFlags);resource.uv=entry.uv;}}
 };
+//466150/4662a0: six-byte animated frames live at5282e8. Animation changes
+//only primitive flags and UVs, retaining the cached model's texture/material.
+struct NativeSpriteFrameCatalog {
+ struct Frame {std::array<uint8_t,4> uv{};uint8_t operation=0;};std::array<Frame,631> frames;
+ static uint16_t primitiveFlags(uint8_t operation){const uint16_t flags[]{0x10,0x2018,0x4018,0x1010,0x6018,0x8018};return operation<6?flags[operation]:0;}
+ bool apply(int image,NativeCachedSpriteResource& resource)const{if(image<0||image>=int(frames.size())||frames[image].operation>=6)return false;resource.flags=primitiveFlags(frames[image].operation);resource.uv=frames[image].uv;return true;}
+};
+NativeSpriteFrameCatalog decodeNativeSpriteFrames(const std::vector<uint8_t>& bytes){if(bytes.size()!=12+631*6||std::memcmp(bytes.data(),"TNSF",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=631)throw std::runtime_error("Invalid native sprite frame catalog");NativeSpriteFrameCatalog out;for(int image=0;image<631;image++){const auto* row=bytes.data()+12+image*6;auto& frame=out.frames[image];std::copy(row,row+4,frame.uv.begin());frame.operation=row[4];if(frame.uv[2]<frame.uv[0]||frame.uv[3]<frame.uv[1]||frame.operation>=6||row[5])throw std::runtime_error("Mixed native sprite frame entry");}return out;}
+const NativeSpriteFrameCatalog& sharedNativeSpriteFrames(){static const auto catalog=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-sprite-frames.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native sprite frame catalog");return decodeNativeSpriteFrames(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return catalog;}
 //467000/473620/46ade0 keep geometry selection separate from native model
 //metadata and sprite/proxy draw flags. Resource readiness is never inferred.
 struct NativeGraphicModelCatalog {
