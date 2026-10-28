@@ -11,13 +11,13 @@ function parseSpriteTable(bytes){
   return {index,name,page,x,y,width,height};
  });
 }
-function spriteAliases(exe){
- assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');
+function spriteAliases(exe,count=980){
+ assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');assert(Number.isInteger(count)&&count>=0&&count<=982,'Unsupported native sprite alias count');
  // 0x467040 has a two-stage byte-selector -> code-target dispatch. Decode only
  // its pinned MOV AX,imm16 / RET leaves; never execute code or normalize cases
  // using the decompiler's ambiguous switch labels.
  const byteTable=offset(exe,0x4677ec),jumpTable=offset(exe,0x4674f4);
- return Array.from({length:980},(_,id)=>{
+ return Array.from({length:count},(_,id)=>{
   if(id>=224){const selector=exe[byteTable+id-224];assert(selector<190,'Invalid sprite selector');const p=offset(exe,exe.readUInt32LE(jumpTable+selector*4));if(exe.subarray(p,p+5).equals(Buffer.from('660dffffc3','hex')))return 65535;assert(exe[p]===0x66&&exe[p+1]===0xb8&&exe[p+4]===0xc3,'Unsupported sprite dispatch leaf');return exe.readUInt16LE(p+2);}
   if(id===56)return 0;if(id===70)return 189;if(id>=85&&id<=99)return id-85+72;
   return ({193:1,194:2,223:190})[id]??65535;
