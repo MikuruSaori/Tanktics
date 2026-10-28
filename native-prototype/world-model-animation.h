@@ -299,6 +299,16 @@ struct NativeLiquidSurfacePolicy {
  void defaults(){for(int type=0;type<7;type++)set(type,uint8_t(type==3));initialized=true;}
  bool read(int type,Entry& out)const{if(type<0||type>=7||!types[type].known)return false;out=types[type];return true;}
 };
+//40b820: native20-stride wave samples. Canonical scene ticks supply the
+//40b6e0 word-angle advances; this stage does not create a second clock.
+struct NativeLiquidWaveGeometry {
+ struct Profile {int16_t phaseU=0,phaseV=0;int8_t speedU=0,speedV=0;int rows=0,columns=0;int32_t amplitudeU=0,amplitudeV=0;};
+ struct Grid {std::array<int16_t,400> value{};std::array<bool,400> known{};};
+ static bool fromSource(const std::array<float,8>& source,Profile& out){for(float value:source)if(!std::isfinite(value))return false;for(int i=0;i<6;i++)if(std::trunc(source[i])!=source[i])return false;if(source[0]<-32768||source[0]>32767||source[1]<-32768||source[1]>32767||source[2]<-128||source[2]>127||source[3]<-128||source[3]>127||source[4]<1||source[4]>20||source[5]<1||source[5]>20)return false;const long double u=static_cast<long double>(source[6])*65536.0L,v=static_cast<long double>(source[7])*65536.0L;if(u<INT32_MIN||u>INT32_MAX||v<INT32_MIN||v>INT32_MAX||std::trunc(u)!=u||std::trunc(v)!=v)return false;out={int16_t(source[0]),int16_t(source[1]),int8_t(source[2]),int8_t(source[3]),int(source[4]),int(source[5]),int32_t(u),int32_t(v)};return true;}
+ static int16_t phase(int16_t initial,int8_t speed,int32_t tick){return int16_t(uint16_t(uint32_t(int32_t(initial))+uint32_t(int32_t(speed))*uint32_t(tick)));}
+ static int32_t component(int angle,int32_t amplitude,bool spilled,const std::array<int,5120>& sine){const int index=(int(int32_t(angle*4096)/360)-(angle<0?1:0))&4095;const long double magnitude=spilled?static_cast<long double>(float(amplitude)):static_cast<long double>(amplitude);const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(sine[index])*magnitude/65536.0L);return fixed<0?-(int32_t(0u-uint32_t(fixed))>>16):fixed>>16;}
+ static bool prepare(const Profile& profile,int32_t tick,const std::array<int,5120>& sine,const Grid& before,Grid& out){if(profile.rows<1||profile.rows>20||profile.columns<1||profile.columns>20)return false;Grid grid=before;const int u=phase(profile.phaseU,profile.speedU,tick),v=phase(profile.phaseV,profile.speedV,tick);int outer=0;for(int row=profile.rows-1;row>=0;row--){const int first=int16_t(component(u+int16_t(outer),profile.amplitudeU,true,sine));int inner=0;for(int column=profile.columns-1;column>=0;column--){const int second=component(v+int16_t(inner),profile.amplitudeV,false,sine);const int32_t sum=int32_t(uint32_t(first)+uint32_t(second));const int index=row*20+column;grid.value[index]=int16_t(sum>>1);grid.known[index]=true;inner+=360/profile.rows;}outer+=360/profile.columns;}out=std::move(grid);return true;}
+};
 struct NativeLiquidRegionCatalog {
  using Point=std::array<int16_t,2>;
  struct Region {uint8_t group=0;std::array<uint8_t,16> raw{};std::vector<Point> outline,interior;};
