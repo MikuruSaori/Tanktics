@@ -29,7 +29,8 @@ struct NativeFactoryRegionStamp {
  static bool prepare(const std::array<int32_t,3>& point,const std::array<int,6>& bounds,int index,Plan& out){
   const auto cell=[](int32_t p,int b){return uint32_t(coordinate(int32_t(uint32_t(p)+uint32_t(b))));};Plan next;next.rectangle={cell(point[0],bounds[0]),cell(point[0],bounds[1]),cell(point[2],bounds[4]),cell(point[2],bounds[5])};next.marker=uint8_t((uint32_t(uint8_t(index))+1u)*64u);const auto& r=next.rectangle;next.writes=r[0]<=r[1]&&r[2]<=r[3];if(next.writes&&(r[1]>=128||r[3]>=128))return false;out=next;return true;
  }
- static bool apply(const Plan& plan,std::vector<uint8_t>& tiles){if(tiles.size()!=128*128)return false;if(plan.writes){const auto& r=plan.rectangle;for(uint32_t x=r[0];x<=r[1];++x)for(uint32_t z=r[2];z<=r[3];++z){auto& value=tiles[x*128+z];value=uint8_t((value&0x3fu)|plan.marker);}}return true;}
+ template<class Writer> static bool visit(const Plan& plan,size_t size,Writer write){if(size!=128*128)return false;if(plan.writes){const auto& r=plan.rectangle;if(r[0]>r[1]||r[2]>r[3]||r[1]>=128||r[3]>=128)return false;for(uint32_t x=r[0];x<=r[1];++x)for(uint32_t z=r[2];z<=r[3];++z)write(x*128+z,plan.marker);}return true;}
+ static bool apply(const Plan& plan,std::vector<uint8_t>& tiles){return visit(plan,tiles.size(),[&](uint32_t index,uint8_t marker){tiles[index]=uint8_t((tiles[index]&63u)|marker);});}
 };
 // Private26 controls color/conversion; private28 is remaining factory work.
 // They have different constructor values and must never share a predicate.
