@@ -67,6 +67,16 @@ struct NativeGraphicProjection {
  void toggleSidebar(bool& sidebar){sidebar=!sidebar;const int margin=byte(0x41),pane=sidebar?word(0x20):0;putWord(0x14,word(0x18)-2*margin-pane);putWord(0x16,word(0x1a)-2*margin);putWord(8,pane+margin);putWord(0xa,margin);putWord(0x22,-pane-margin);putWord(0x24,-margin);if(!sidebar&&word(4)<-margin)putWord(4,-margin);putWord(0x2a,pane+margin+0x30);putWord(0x2c,margin+0x24);}
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
  static int floorHalf(int value){return value>=0?value/2:-((-value+1)/2);}
+ //447410 stages signed32 quarter-distance deltas, then narrows to words.
+ //A zero result does not clear either existing dirty flag.
+ void stageFollow(const std::array<int32_t,2>& target,bool& outerDirty){for(int axis=0;axis<2;axis++){const int32_t delta=add(target[axis],int32_t(0u-uint32_t(word(4+axis*2))));const int32_t quarter=delta>=0?delta/4:-int32_t((-int64_t(delta)+3)/4);putWord(0x36+axis*2,quarter);}if(word(0x36)||word(0x38)){view[0x3a]=1;outerDirty=true;}}
+ //447460 writes camera position before limiting retained framebuffer deltas.
+ void prepareUpdate(NativeGraphicProjection& after,bool& scroll)const{after=*this;scroll=false;if(!view[0x3a])return;if(!word(0x36)&&!word(0x38)){after.view[0x3a]=0;return;}scroll=true;for(int axis=0;axis<2;axis++){const int delta=word(0x36+axis*2);after.putWord(4+axis*2,int(word(4+axis*2))+delta);const int limit=word(0x14+axis*2)-byte(axis?0x3e:0x40);if(std::abs(delta)>limit)after.putWord(0x36+axis*2,delta<0?-limit:limit);}}
+ //448650 inverts the ground-plane projection with the original word/shift
+ //writes and x87 float call spill. Renderer camera Y is separately owned.
+ std::array<int32_t,2> inverse(const std::array<int16_t,2>& screen)const{const int difference=NativeCachedSpriteClip::word(int(screen[0])-floorHalf(word(0xc))),sum=NativeCachedSpriteClip::word(int(screen[1])+byte(0x3c)*4*NativeCachedSpriteClip::word(int(word(0))-1)-word(0xe))*2;const int32_t first=int32_t(uint32_t(sum+difference)<<16),second=int32_t(uint32_t(sum-difference)<<16);const long double denominator=byte(0x40)*65536;return {nativeFloatCallInteger(static_cast<long double>(first)/denominator*65536.0L),nativeFloatCallInteger(static_cast<long double>(second)/denominator*65536.0L)};}
+ //46a120 refreshes the renderer from view center and adds ten world units.
+ std::array<int32_t,2> rendererAnchor()const{const std::array<int16_t,2> center{NativeCachedSpriteClip::word(int(word(4))+floorHalf(int(word(0x1c))-96)),NativeCachedSpriteClip::word(int(word(6))+floorHalf(int(word(0x1e))-72))};auto anchor=inverse(center);for(auto& value:anchor)value=add(value,0xa0000);return anchor;}
  std::array<int16_t,2> project(const std::array<int32_t,3>& point)const{
   const float difference=float(add(point[2],int32_t(0u-uint32_t(point[0])))),sum=float(add(point[2],point[0]));
   const int32_t horizontal=nativeFloatCallInteger(static_cast<long double>((byte(0x40)&~1)*32768)*difference/65536.0L);
