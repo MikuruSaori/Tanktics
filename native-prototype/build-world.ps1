@@ -7,6 +7,7 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-overlay-frames.bin')){node .\prepare-destruction-effects.cjs --native-overlay-frames;if($LASTEXITCODE -ne 0){throw 'Original native overlay frame preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-sprite-frames.bin')){node .\prepare-destruction-effects.cjs --native-sprite-frames;if($LASTEXITCODE -ne 0){throw 'Original native sprite frame preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-sprite-pixels.bin')){node .\prepare-destruction-effects.cjs --native-sprite-pixels;if($LASTEXITCODE -ne 0){throw 'Original native sprite pixel preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-cached-sprites.bin')){node .\prepare-destruction-effects.cjs --native-cached-sprites;if($LASTEXITCODE -ne 0){throw 'Original native cached sprite preparation failed'}}
