@@ -43,6 +43,15 @@ struct NativeCachedSpriteStorage {
  NativeCachedSpriteTextureLayout layout;std::array<NativeCachedSpriteResource,215> resources;
  NativeCachedSpriteStorage(const NativeCachedSpriteCatalog& catalog,NativeCachedSpriteTextureLayout profile):layout(profile){for(int id=0;id<215;id++){const auto& entry=catalog.entries[id];auto& resource=resources[id];resource.texture=uint16_t(layout.bases[entry.family]+entry.localTexture);resource.flags=uint16_t(0x12u|entry.extraFlags);resource.uv=entry.uv;}}
 };
+//402000 cached primitive bounds. The distortion path shifts its packet X
+//center and requires full containment; normal sprites retain clipped bounds.
+struct NativeCachedSpriteClip {
+ struct Viewport {int16_t left=0,top=0,right=0,bottom=0;};
+ struct Result {bool visible=false,distortion=false;std::array<int16_t,2> packetCenter{};std::array<int16_t,4> raw{},bounds{};};
+ static int16_t word(int value){return int16_t(uint16_t(value));}
+ static bool prepare(const NativeCachedSpriteResource& primitive,const std::array<int16_t,2>& center,const Viewport& clip,Result& out){if(clip.left>=clip.right||clip.top>=clip.bottom)return false;Result result;result.distortion=(primitive.flags&0x1000u)!=0;auto half=[](int value){return (value>=0?value/2:-((-value+1)/2))&255;};const int halfWidth=half(primitive.width()),halfHeight=half(primitive.height());result.packetCenter=center;if(result.distortion)result.packetCenter[0]=word(int(center[0])+(halfWidth>>1));const int16_t left=word(int(result.packetCenter[0])-halfWidth),right=word(int(result.packetCenter[0])-1+halfWidth),top=word(int(center[1])-halfHeight),bottom=word(int(center[1])-1+halfHeight);result.raw={left,right,top,bottom};
+  if(result.distortion){result.visible=left>=clip.left&&right<int(clip.right)-1&&top>=clip.top&&bottom<int(clip.bottom)-1;if(result.visible)result.bounds=result.raw;}else{result.visible=left<clip.right&&right>=clip.left&&top<clip.bottom&&bottom>=clip.top;if(result.visible)result.bounds={std::max(left,clip.left),word(std::min(int(right),int(clip.right)-1)),std::max(top,clip.top),word(std::min(int(bottom),int(clip.bottom)-1))};}out=result;return true;}
+};
 //466150/4662a0: six-byte animated frames live at5282e8. Animation changes
 //only primitive flags and UVs, retaining the cached model's texture/material.
 struct NativeSpriteFrameCatalog {
