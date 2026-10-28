@@ -143,6 +143,32 @@ struct NativeCachedSpritePixels {
  out=std::move(plan);return true;}
  static void apply(Plan& plan,Packet& packet,NativeIndexedFramebuffer& buffer){if(!buffer.ready()||buffer.pixels.size()!=plan.targetSize||packet.bytes!=plan.before.bytes||packet.known!=plan.before.known)throw std::runtime_error("Stale native cached sprite pixel plan");if(plan.distortion){for(size_t i=0;i<plan.jobs.size();i++)plan.scratch[i]=buffer.pixels[plan.jobs[i].source];for(size_t i=0;i<plan.jobs.size();i++)buffer.pixels[plan.jobs[i].destination]=plan.scratch[i];}else for(const auto& job:plan.jobs)buffer.pixels[job.destination]=job.palette<0?job.color:plan.palettes[job.palette][buffer.pixels[job.destination]];packet=plan.after;}
 };
+//402000 owns separate33-byte packet slots and8-byte pointer/depth records.
+//405b70 resets counts only;4051a0 leaves counts and mutated packets intact.
+struct NativeDrawQueues {
+ using Packet=NativeCachedSpritePixels::Packet;
+ struct Record {uint16_t slot=0;int32_t depth=0;bool operator==(const Record& other)const{return slot==other.slot&&depth==other.depth;}};
+ struct Queue {std::vector<Packet> packets;std::vector<Record> records;size_t count=0;explicit Queue(size_t capacity=0):packets(capacity),records(capacity){}};
+ std::array<Queue,5> queues{Queue(0),Queue(1024),Queue(512),Queue(6144),Queue(128)};
+ struct Services {bool bound=false;std::weak_ptr<void> owner;std::function<bool(int,uint16_t,const Packet&,bool)> ready;std::function<void(int,uint16_t,Packet&,bool)> draw;};
+ struct Entry {int queue=0;uint16_t slot=0;bool sprite=false;Packet before;};
+ struct Plan {std::array<size_t,5> counts{};std::array<std::vector<Record>,5> before,after;std::vector<Entry> entries;};
+ bool valid(int queue)const{return queue>=1&&queue<=4;}
+ const Packet* next(int queue)const{if(!valid(queue))return nullptr;const auto& q=queues[queue];return q.count<q.packets.size()?&q.packets[q.count]:nullptr;}
+ bool append(int queue,const Packet& packet,int32_t depth){if(!valid(queue))return false;auto& q=queues[queue];if(q.count>=q.packets.size())return false;q.packets[q.count]=packet;q.records[q.count]={uint16_t(q.count),depth};++q.count;return true;}
+ void reset(){for(auto& q:queues)q.count=0;}
+ //4050c0 shares its scan registers across recursive calls. In particular,
+ //the caller resumes from the LEFT register returned by the left recursion.
+ //Stable sort or a locally saved partition boundary changes equal-depth order.
+ struct SortRegisters {int left=0,right=0;int32_t pivot=0;};
+ static void sortRange(std::vector<Record>& records,int first,int last,SortRegisters& scan){do{scan.left=first;scan.right=last;scan.pivot=records[(first+last)>>1].depth;do{while(records[scan.left].depth<scan.pivot)++scan.left;while(scan.pivot<records[scan.right].depth)--scan.right;if(scan.right<scan.left)break;std::swap(records[scan.left],records[scan.right]);++scan.left;--scan.right;}while(scan.left<=scan.right);if(first<scan.right)sortRange(records,first,scan.right,scan);first=scan.left;if(last<=first)return;}while(true);}
+ static void sort(std::vector<Record>& records){if(records.empty())return;SortRegisters scan;sortRange(records,0,int(records.size())-1,scan);}
+ //46abf0 drains1,2,sorted3,4. Stage all reads before changing source queue
+ //order or pixels. Polygon packets require an explicit polygon endpoint.
+ bool prepare(const Services& services,Plan& out)const{if(!services.ready||!services.draw||(services.bound&&services.owner.expired()))return false;Plan plan;for(int queue=1;queue<=4;queue++){const auto& q=queues[queue];if(q.count>q.packets.size()||q.count>q.records.size())return false;plan.counts[queue]=q.count;plan.before[queue].assign(q.records.begin(),q.records.begin()+q.count);plan.after[queue]=plan.before[queue];if(queue==3)sort(plan.after[queue]);for(const auto& record:plan.after[queue]){if(record.slot>=q.packets.size())return false;const auto& packet=q.packets[record.slot];uint8_t flags;if(!packet.byte(3,flags))return false;const bool sprite=(flags&16u)!=0;if(!services.ready(queue,record.slot,packet,sprite))return false;plan.entries.push_back({queue,record.slot,sprite,packet});}}out=std::move(plan);return true;}
+ bool matches(const Plan& plan)const{for(int queue=1;queue<=4;queue++){const auto& q=queues[queue];if(q.count!=plan.counts[queue]||plan.before[queue].size()!=q.count||plan.after[queue].size()!=q.count||!std::equal(plan.before[queue].begin(),plan.before[queue].end(),q.records.begin()))return false;}for(const auto& entry:plan.entries){if(!valid(entry.queue)||entry.slot>=queues[entry.queue].packets.size())return false;const auto& packet=queues[entry.queue].packets[entry.slot];if(packet.bytes!=entry.before.bytes||packet.known!=entry.before.known)return false;}return true;}
+ void apply(const Plan& plan,const Services& services){if(!services.draw||(services.bound&&services.owner.expired())||!matches(plan))throw std::runtime_error("Stale native draw queue plan");std::copy(plan.after[3].begin(),plan.after[3].end(),queues[3].records.begin());for(const auto& entry:plan.entries)services.draw(entry.queue,entry.slot,queues[entry.queue].packets[entry.slot],entry.sprite);}
+};
 struct NativeSpritePixelCatalog {std::array<std::vector<std::vector<uint8_t>>,5> families;std::array<std::vector<uint8_t>,4> blends;};
 NativeSpritePixelCatalog decodeNativeSpritePixels(const std::vector<uint8_t>& bytes){if(bytes.size()!=64+size_t(41)*65536||std::memcmp(bytes.data(),"TNSP",4))throw std::runtime_error("Invalid native sprite pixel catalog");const uint32_t header[]{1,5,37,4,65536},bases[]{21,27,34,41,0},counts[]{5,5,5,5,17};for(int i=0;i<5;i++)if(le32(bytes.data()+4+i*4)!=header[i]||le32(bytes.data()+24+i*8)!=bases[i]||le32(bytes.data()+28+i*8)!=counts[i])throw std::runtime_error("Mixed native sprite pixel layout");NativeSpritePixelCatalog out;size_t offset=64;for(int family=0;family<5;family++)for(uint32_t page=0;page<counts[family];page++){out.families[family].emplace_back(bytes.begin()+offset,bytes.begin()+offset+65536);offset+=65536;}for(auto& blend:out.blends){blend.assign(bytes.begin()+offset,bytes.begin()+offset+65536);offset+=65536;}return out;}
 const NativeSpritePixelCatalog& sharedNativeSpritePixels(){static const auto data=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-sprite-pixels.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native sprite pixels");return decodeNativeSpritePixels(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return data;}
