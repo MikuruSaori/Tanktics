@@ -377,10 +377,50 @@ struct NativeLiquidSurfacePackets {
  write.packet.putWord(7,material.texture);write.packet.putWord(3,material.flags);write.packet.put(2,style.shade);plan.writes.push_back(std::move(write));state.gap=false;}
  out=std::move(plan);return true;}
 };
+//40beb0/40b6e0/40c0f0: per-region disturbance strength and countdown.
+// Render-profile/texture tables and body-entry adapters remain separate.
+struct LiquidDisturbanceClock {
+ int material=7;uint8_t strength=0,remaining=0,period=0;
+ explicit LiquidDisturbanceClock(int type=7){reset(type);}
+ void reset(int type){if(type<0||type>7)throw std::runtime_error("Invalid original disturbance material");material=type;strength=uint8_t(type<6?8:0);remaining=0;period=uint8_t(type==7?0:type==1?20:(type==2||type==4)?80:100);}
+ bool add(int amount){if(material==7||amount<0||amount>255)return false;strength=uint8_t(std::min(8,int(strength)+amount));remaining=period;return true;}
+ bool step(bool paused=false){if(paused||material==7)return false;if(remaining){--remaining;return false;}if(!strength)return false;--strength;remaining=period;return true;}
+ template<class Knowledge> bool observeVisible(Knowledge& knowledge,int group,int owner,bool visible)const{return material==6&&strength&&visible&&knowledge.observe(group,owner);}
+};
+//40beb0/40c160/40b6e0: separate per-region wave profile, UV-band dwell and
+// fourteen-frame texture timer. Global wave phases are advanced by the scene.
+struct LiquidSurfaceClock {
+ LiquidDisturbanceClock disturbance;int profile=11,band=2,uvDwell=0,uvRemaining=0,textureFrame=0;
+ explicit LiquidSurfaceClock(int material=7):disturbance(material){reset(material);}
+ void reset(int material){disturbance.reset(material);profile=material==6?0:11;band=material==6?15:2;uvDwell=material==6?-1:0;uvRemaining=0;textureFrame=0;}
+ void selectProfile(bool restartUV){static constexpr int sandProfiles[]={0,3,4,5,6,7,8,9,10},sandDwell[]={-1,20,15,10,5,3,2,1,0};const int strength=disturbance.strength;profile=disturbance.material==6?sandProfiles[strength]:strength;uvDwell=disturbance.material==6?sandDwell[strength]:0;if(restartUV)uvRemaining=uvDwell;if(uvDwell==-1)band=15;}
+ bool add(int amount){if(!disturbance.add(amount))return false;selectProfile(true);return true;}
+ bool step(bool paused=false){if(paused||disturbance.material==7)return false;textureFrame=(textureFrame+1)%14;const bool changed=disturbance.step();if(changed)selectProfile(false);if(uvRemaining!=-1){if(uvRemaining==0){++band;if(band==8)band=10;else if(band==16)band=2;uvRemaining=uvDwell;}else --uvRemaining;}return changed;}
+};
+//445c00/445f80 source links;444b10/444b50 visit next before child,
+//propagating head material and constructing40beb0 clock/shade fields.
+struct NativeLiquidRegionState {
+ struct Region {uint8_t height=0,shade=0;bool known=false,shadeKnown=false;int next=-1,child=-1;LiquidSurfaceClock clock;NativeLiquidRegionProjection::Geometry projection;std::vector<NativeLiquidPolygonGeometry::Record> polygons;int16_t polygonCount=0;bool polygonsKnown=false;int& type(){return clock.disturbance.material;}int type()const{return clock.disturbance.material;}};
+ const NativeLiquidRegionCatalog::Entry* source=nullptr;std::vector<Region> regions;std::vector<int> heads;
+ explicit NativeLiquidRegionState(const NativeLiquidRegionCatalog::Entry& entry):source(&entry),regions(entry.regions.size()),heads(entry.heads){for(size_t index=0;index<regions.size();index++){const auto& raw=entry.regions[index].raw;auto& region=regions[index];region.height=raw[6];region.known=true;region.next=int16_t(uint16_t(raw[0])|(uint16_t(raw[1])<<8));if(region.next<-1||region.next>=int(regions.size()))throw std::runtime_error("Unowned source liquid next link");if(index+1<regions.size()&&entry.regions[index+1].group==entry.regions[index].group&&!raw[7]&&!entry.regions[index+1].raw[7])region.child=int(index+1);}std::vector<bool> path(regions.size());std::function<void(int,int)> construct=[&](int index,int type){if(index==-1)return;if(index<0||index>=int(regions.size())||path[index]||type<0||type>=7)throw std::runtime_error("Invalid source liquid constructor graph");path[index]=true;auto& region=regions[index];region.clock.reset(type);region.shade=24;region.shadeKnown=true;construct(region.next,type);construct(region.child,type);path[index]=false;};for(int head:heads){if(head<0||head>=int(regions.size()))throw std::runtime_error("Unowned source liquid constructor head");construct(head,entry.regions[head].raw[12]);}}
+ bool activeOrder(std::vector<std::pair<int,int>>& out)const{std::vector<std::pair<int,int>> order;for(size_t group=heads.size();group>0;){--group;std::vector<bool> path(regions.size());for(int index=heads[group];index!=-1;index=regions[index].next){if(index<0||index>=int(regions.size())||path[index])return false;path[index]=true;order.push_back({int(group),index});}}out=std::move(order);return true;}
+};
+//Existing gameplay callers address a group; all clock storage belongs to its
+//actual region. Source40b6e0 advances only descending active head/next chains.
+struct NativeLiquidClockView {
+ std::shared_ptr<NativeLiquidRegionState> state;
+ size_t size()const{return state?state->heads.size():0;}
+ LiquidSurfaceClock& at(size_t group){return state->regions.at(size_t(state->heads.at(group))).clock;}const LiquidSurfaceClock& at(size_t group)const{return state->regions.at(size_t(state->heads.at(group))).clock;}
+ LiquidSurfaceClock& operator[](size_t group){return at(group);}const LiquidSurfaceClock& operator[](size_t group)const{return at(group);}
+ struct Iterator {NativeLiquidClockView* owner;size_t index;LiquidSurfaceClock& operator*()const{return owner->at(index);}Iterator& operator++(){++index;return *this;}bool operator!=(const Iterator& other)const{return index!=other.index;}};
+ struct ConstIterator {const NativeLiquidClockView* owner;size_t index;const LiquidSurfaceClock& operator*()const{return owner->at(index);}ConstIterator& operator++(){++index;return *this;}bool operator!=(const ConstIterator& other)const{return index!=other.index;}};
+ Iterator begin(){return {this,0};}Iterator end(){return {this,size()};}ConstIterator begin()const{return {this,0};}ConstIterator end()const{return {this,size()};}
+ bool step(){if(!state)return false;std::vector<std::pair<int,int>> order;if(!state->activeOrder(order))return false;for(const auto& entry:order){const auto& region=state->regions[entry.second];if(!region.known||region.type()<0||region.type()>=7)return false;}for(const auto& entry:order)state->regions[entry.second].clock.step();return true;}
+};
 struct NativeLiquidRegionStorage {
- struct Region {uint8_t height=0,type=0;bool known=false;NativeLiquidRegionProjection::Geometry projection;std::vector<NativeLiquidPolygonGeometry::Record> polygons;int16_t polygonCount=0;bool polygonsKnown=false;};const NativeLiquidRegionCatalog::Entry* source=nullptr;std::vector<Region> regions;std::vector<int> heads;std::shared_ptr<NativeTerrainProjectedGrid> terrain;std::shared_ptr<NativeTerrainMaterials> materials;
- NativeLiquidRegionStorage(const NativeLiquidRegionCatalog::Entry& entry,std::shared_ptr<NativeTerrainProjectedGrid> grid,std::shared_ptr<NativeTerrainMaterials> material):source(&entry),heads(entry.heads),terrain(std::move(grid)),materials(std::move(material)){for(const auto& region:entry.regions)regions.push_back({region.raw[6],region.raw[12],true,{},{},0,false});}
- bool type(int group,int& out)const{if(group<0||group>=int(heads.size()))return false;const int head=heads[group];if(head<0||head>=int(regions.size())||!regions[head].known||regions[head].type>=7)return false;out=regions[head].type;return true;}
+ using Region=NativeLiquidRegionState::Region;std::shared_ptr<NativeLiquidRegionState> state;const NativeLiquidRegionCatalog::Entry* source=nullptr;std::vector<Region>& regions;std::vector<int>& heads;std::shared_ptr<NativeTerrainProjectedGrid> terrain;std::shared_ptr<NativeTerrainMaterials> materials;
+ NativeLiquidRegionStorage(std::shared_ptr<NativeLiquidRegionState> data,std::shared_ptr<NativeTerrainProjectedGrid> grid,std::shared_ptr<NativeTerrainMaterials> material):state(std::move(data)),source(state->source),regions(state->regions),heads(state->heads),terrain(std::move(grid)),materials(std::move(material)){}
+ bool type(int group,int& out)const{if(group<0||group>=int(heads.size()))return false;const int head=heads[group];if(head<0||head>=int(regions.size())||!regions[head].known||regions[head].type()<0||regions[head].type()>=7)return false;out=regions[head].type();return true;}
 };
 
 //4a8220 counts every bounded call; bound0 does not advance4a8200's stream.
