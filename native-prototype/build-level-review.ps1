@@ -11,6 +11,7 @@ $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
 try {
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-cached-sprites.bin')){node .\prepare-destruction-effects.cjs --native-cached-sprites;if($LASTEXITCODE -ne 0){throw 'Original native cached sprite preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-graphic-models.bin')){node .\prepare-destruction-effects.cjs --native-graphic-models;if($LASTEXITCODE -ne 0){throw 'Original native graphic model preparation failed'}}
  if($PrepareStartup -or !(Test-Path -LiteralPath 'bin/world-assets/startup/dmaman.bin')){
   & $Python .\prepare-startup.py

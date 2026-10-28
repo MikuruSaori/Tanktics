@@ -21,6 +21,28 @@ NativeModelGraphicCatalog decodeNativeModelGraphicCatalog(const std::vector<uint
  constexpr size_t start=16+113*16;if(bytes.size()!=start+906*8||std::memcmp(bytes.data(),"TNMC",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=113||le32(bytes.data()+12)!=906)throw std::runtime_error("Invalid native model clock catalog");NativeModelGraphicCatalog out;const int counts[]={15,19,20,20,39};int row=0,frame=0;for(int bank=0;bank<5;bank++)for(int index=0;index<counts[bank];index++,row++){const auto* data=bytes.data()+16+row*16;auto& program=out.programs[row];const auto flags=le32(data+4),count=le32(data+8);if(le32(data)!=uint32_t((bank<<12)|index)||flags>255||count!=(flags>>1)||le32(data+12)!=uint32_t(frame)||count>906u-uint32_t(frame))throw std::runtime_error("Mixed native model clock descriptor");program.selector=(bank<<12)|index;program.flags=int(flags);for(uint32_t i=0;i<count;i++,frame++){const auto* value=bytes.data()+start+frame*8;const int32_t model=int32_t(le32(value));const uint32_t dwell=le32(value+4);if(model<int16_t(-32768)||model>32767||dwell>255)throw std::runtime_error("Mixed native model clock frame");program.frames.push_back({model,int(dwell)});}}if(frame!=906)throw std::runtime_error("Incomplete native model clock frames");return out;
 }
 const NativeModelGraphicCatalog& sharedNativeModelGraphicCatalog(){static const auto catalog=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-model-clocks.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native model clock catalog");return decodeNativeModelGraphicCatalog(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return catalog;}
+//46e060 supplies dynamic texture-family bases, independently of archive
+//page numbering or whether a cached primitive is currently drawn.
+struct NativeCachedSpriteTextureLayout {
+ std::array<uint16_t,5> bases{};int32_t cameraScale=0,geometryScale=0;
+ static NativeCachedSpriteTextureLayout fromBanks(uint8_t banks,bool high){NativeCachedSpriteTextureLayout out;const int low[]{2,3,3,3};int total=0;for(int bank=0;bank<4;bank++){out.bases[bank]=uint16_t(total);if(banks&(1u<<bank))total+=high?5:low[bank];}out.bases[4]=uint16_t(total);out.cameraScale=high?0x21f0ed:0x10f876;out.geometryScale=high?65536:32768;return out;}
+};
+struct NativeCachedSpriteDefinition {
+ uint16_t localTexture=0;std::array<uint8_t,4> uv{};uint8_t family=4,extraFlags=0;
+ static uint8_t sourceFamily(int id){return id==0||id==189||(id>=72&&id<=86)?0:id==1||id==2||id==190||(id>=94&&id<=109)?1:id==3||id==4||id==191||id==113||(id>=117&&id<=137)?2:(id>=5&&id<=7)||id==192||(id>=140&&id<=164)?3:4;}
+ int width()const{return int(uv[2])-int(uv[0])+1;}int height()const{return int(uv[3])-int(uv[1])+1;}
+};
+struct NativeCachedSpriteResource {
+ uint16_t tag=65535,faceCount=1,vectorCount=0,material=0,texture=0,flags=0x12;uint8_t operation=0;std::array<uint8_t,4> uv{};
+ int width()const{return int(uv[2])-int(uv[0])+1;}int height()const{return int(uv[3])-int(uv[1])+1;}
+};
+struct NativeCachedSpriteCatalog {std::array<NativeCachedSpriteDefinition,215> entries;};
+NativeCachedSpriteCatalog decodeNativeCachedSprites(const std::vector<uint8_t>& bytes){if(bytes.size()!=12+215*8||std::memcmp(bytes.data(),"TNCS",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=215)throw std::runtime_error("Invalid native cached sprite catalog");NativeCachedSpriteCatalog out;for(int id=0;id<215;id++){const auto* row=bytes.data()+12+id*8;auto& entry=out.entries[id];entry.localTexture=uint16_t(row[0]|(uint16_t(row[1])<<8));std::copy(row+2,row+6,entry.uv.begin());entry.family=row[6];entry.extraFlags=row[7];const bool extra=id==8||id==42||id==43||id==48||id==55||id==63||id==213||id==214;if(entry.uv[2]<entry.uv[0]||entry.uv[3]<entry.uv[1]||entry.family!=NativeCachedSpriteDefinition::sourceFamily(id)||entry.extraFlags!=(extra?8:0))throw std::runtime_error("Mixed native cached sprite entry");}return out;}
+const NativeCachedSpriteCatalog& sharedNativeCachedSprites(){static const auto catalog=[](){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-native-cached-sprites.bin",std::ios::binary);if(!file)throw std::runtime_error("Missing native cached sprite catalog");return decodeNativeCachedSprites(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{}));}();return catalog;}
+struct NativeCachedSpriteStorage {
+ NativeCachedSpriteTextureLayout layout;std::array<NativeCachedSpriteResource,215> resources;
+ NativeCachedSpriteStorage(const NativeCachedSpriteCatalog& catalog,NativeCachedSpriteTextureLayout profile):layout(profile){for(int id=0;id<215;id++){const auto& entry=catalog.entries[id];auto& resource=resources[id];resource.texture=uint16_t(layout.bases[entry.family]+entry.localTexture);resource.flags=uint16_t(0x12u|entry.extraFlags);resource.uv=entry.uv;}}
+};
 //467000/473620/46ade0 keep geometry selection separate from native model
 //metadata and sprite/proxy draw flags. Resource readiness is never inferred.
 struct NativeGraphicModelCatalog {
