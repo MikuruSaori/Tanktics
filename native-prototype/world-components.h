@@ -7,13 +7,13 @@ struct TankPiece {
  ActorGraphicFeedback graphic;
  int graphicMode()const{return graphic.current(health.flash);}
  void writeGraphicMode(int mode){graphic.write(mode,health.flash);}
- void clearGraphicFeedback(){writeGraphicMode(0);graphic.shade=0;}
+ void clearGraphicFeedback(){writeGraphicMode(0);graphic.setShade(0);}
  bool requestRecovery(uint32_t flags,int ticks){if(!recovery.request(flags,ticks))return false;writeGraphicMode(1);return true;}
  // Original component private0 drives tracks and weapon clocks, independently of health.
  int performance=65536;
  int liquidPerformance(int material){if(entityType!=0)return 0;if(material==2&&(kind==0||kind==2)&&performance==65536){performance=32768;return 1;}if((material==1||material==4)&&performance<65536){performance=65536;return 2;}return 0;}
  int damageRow()const{return health.flash.row()?health.flash.row():recovery.row();}
- void stepFeedback(){graphic.observe(health.flash);const bool recovering=recovery.active;recovery.step();if(recovering&&(!recovery.active||recovery.remaining<25))writeGraphicMode(recovery.highlight?1:0);const bool flash=health.flash.remaining!=0;health.flash.step();if(flash){graphic.shade=health.flash.shade;if(!health.flash.remaining){writeGraphicMode(recovery.active?1:0);if(recovery.active)recovery.highlight=true;}}}
+ void stepFeedback(){graphic.observe(health.flash);const bool recovering=recovery.active;recovery.step();if(recovering&&(!recovery.active||recovery.remaining<25))writeGraphicMode(recovery.highlight?1:0);const bool flash=health.flash.remaining!=0;health.flash.step();if(flash){graphic.setShade(health.flash.shade);if(!health.flash.remaining){writeGraphicMode(recovery.active?1:0);if(recovery.active)recovery.highlight=true;}}}
  ModelAnimationClock trackClock;bool trackAttached=false;
  uint64_t animationBirth=0,radarGroupEpoch=0; // Port lifetime guard for original radar detach/reattach group reset.
  uint16_t radarWorkTicks=0;bool radarWorkKnown=false;

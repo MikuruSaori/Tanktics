@@ -7,9 +7,11 @@ struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int
 //476520 bank writes and482bc0 damage requests share one graphic mode byte.
 //A later timed/recovery write supersedes an earlier hit, including before draw.
 struct ActorGraphicFeedback {
- uint8_t mode=0,shade=0;uint64_t damageRevision=0;
+ uint8_t mode=0,shade=0;uint64_t damageRevision=0,modeRevision=0,shadeRevision=0;std::weak_ptr<void> nativeOwner;
  int current(const DamageFlash& flash)const{return flash.revision!=damageRevision?(flash.remaining?6:0):mode;}
- void write(int value,const DamageFlash& flash){mode=uint8_t(value)&7;damageRevision=flash.revision;}
+ //Port write stamps distinguish a source write from an imported node value.
+ void write(int value,const DamageFlash& flash){mode=uint8_t(value)&7;damageRevision=flash.revision;if(!++modeRevision)++modeRevision;}
+ void setShade(uint8_t value){shade=value;if(!++shadeRevision)++shadeRevision;}
  void observe(const DamageFlash& flash){if(flash.revision!=damageRevision)write(flash.remaining?6:0,flash);}
 };
 std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
