@@ -190,5 +190,7 @@ function polygonBlendReference(points,uvs,texel,blend,clip=[0,1,736,552]){const 
 
  const maskedResults=log.match(/^Native masked polygon blend framebuffer hashes: (\[[^\r\n]+\])/m);assert(maskedResults,'Missing masked blend results');const maskedExpected=[];for(const count of [3,4])for(const uv of blendUVs)for(let bank=1;bank<=4;bank++)for(let cropped=0;cropped<2;cropped++)maskedExpected.push(hashImage(polygonBlendReference(count===3?triangleShapes[3]:blendShapes[0],uv,offset=>((offset&255)*3+(offset>>>8)*5)&255,(src,dst)=>src?(src*3+dst*(bank+1)+17*bank)&255:dst,triangleClips[cropped])));check(JSON.parse(maskedResults[1]),maskedExpected);
 
+ const shadedResults=log.match(/^Native shaded polygon blend framebuffer hashes: (\[[^\r\n]+\])/m);assert(shadedResults,'Missing shaded blend results');const shadedExpected=[];for(const count of [3,4])for(const uv of blendUVs)for(let bank=0;bank<=4;bank++)for(const shade of [0,37,255])for(let cropped=0;cropped<2;cropped++){const shadeTable=(bank+4)%5,row=count===3&&!cropped?0:shade;shadedExpected.push(hashImage(polygonBlendReference(count===3?triangleShapes[3]:blendShapes[0],uv,offset=>((offset&255)*3+(offset>>>8)*5)&255,(src,dst)=>{const mapped=(row*3+src*(shadeTable+1)+17*shadeTable)&255;return(mapped*3+dst*(bank+1)+17*bank)&255;},triangleClips[cropped])));}check(JSON.parse(shadedResults[1]),shadedExpected);
+
 }
 console.log(checks+' source/native liquid-region records and canonical terrain writes passed');
