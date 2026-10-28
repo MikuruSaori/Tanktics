@@ -15,6 +15,7 @@ try {
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-cached-sprites.bin')){node .\prepare-destruction-effects.cjs --native-cached-sprites;if($LASTEXITCODE -ne 0){throw 'Original native cached sprite preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-graphic-models.bin')){node .\prepare-destruction-effects.cjs --native-graphic-models;if($LASTEXITCODE -ne 0){throw 'Original native graphic model preparation failed'}}
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-graphic-bounds.bin')){node .\prepare-destruction-effects.cjs --native-graphic-bounds;if($LASTEXITCODE -ne 0){throw 'Original native graphic bounds preparation failed'}}
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-native-terrain-pixels.bin')){node .\prepare-world.cjs --native-terrain-pixels;if($LASTEXITCODE -ne 0){throw 'Original native terrain pixel preparation failed'}}
  if($PrepareStartup -or !(Test-Path -LiteralPath 'bin/world-assets/startup/dmaman.bin')){
   & $Python .\prepare-startup.py
   if($LASTEXITCODE -ne 0){throw 'Startup movie preparation failed; provide Python with PyAV16.0.1 using -Python'}
