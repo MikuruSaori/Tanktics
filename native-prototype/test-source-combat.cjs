@@ -183,5 +183,7 @@ const blendHashes=log.match(/^Native polygon blend framebuffer hashes: (\[[^\r\n
 
 
 
+ const rendererClips=log.match(/^Native renderer clip states: (\[[^\r\n]+\])/m);assert(rendererClips,'Missing renderer clip state vectors');const clipStates=JSON.parse(rendererClips[1]);assert.strictEqual(clipStates.length,18);for(const state of clipStates){const [left,top,width,height,total]=state.input,word=x=>(x<<16)>>16,right=word(left+width),bottom=word(top+height),lower=word(total-top-height-1),upper=word(total-top-1);check(state.screen,[left,top,width,height,right,bottom]);check(state.raster,[left,lower,word(right-1),upper]);check(state.pixel,[left,word(lower+1),right,word(upper+1)]);}
+
 }
 console.log(checks+' source/native liquid-region records and canonical terrain writes passed');
