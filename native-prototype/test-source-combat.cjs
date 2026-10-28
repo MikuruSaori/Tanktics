@@ -188,5 +188,7 @@ function polygonBlendReference(points,uvs,texel,blend,clip=[0,1,736,552]){const 
 
  const triangleResults=log.match(/^Native triangle blend framebuffer hashes: (\[[^\r\n]+\])/m);assert(triangleResults,'Missing triangle blend pixel results');const triangleShapes=[[[40,10],[15,60],[70,60]],[[20,20],[20,60],[60,20]],[[40,10],[10,40],[70,60]],[[40,10],[10,60],[70,40]],[[70,60],[40,10],[10,40]],[[10,60],[70,40],[40,10]],[[23,21],[20,25],[30,30]],[[10,10],[11,60],[12,10]]],triangleClips=[[0,1,736,552],[24,24,54,54],[0,30,736,45]],triangleExpected=[];for(const shape of triangleShapes)for(const uv of blendUVs)for(let bank=1;bank<=4;bank++)for(const clip of triangleClips)triangleExpected.push(hashImage(polygonBlendReference(shape,uv,offset=>((offset&255)*3+(offset>>>8)*5)&255,(src,dst)=>(src*3+dst*(bank+1)+17*bank)&255,clip)));check(JSON.parse(triangleResults[1]),triangleExpected);
 
+ const maskedResults=log.match(/^Native masked polygon blend framebuffer hashes: (\[[^\r\n]+\])/m);assert(maskedResults,'Missing masked blend results');const maskedExpected=[];for(const count of [3,4])for(const uv of blendUVs)for(let bank=1;bank<=4;bank++)for(let cropped=0;cropped<2;cropped++)maskedExpected.push(hashImage(polygonBlendReference(count===3?triangleShapes[3]:blendShapes[0],uv,offset=>((offset&255)*3+(offset>>>8)*5)&255,(src,dst)=>src?(src*3+dst*(bank+1)+17*bank)&255:dst,triangleClips[cropped])));check(JSON.parse(maskedResults[1]),maskedExpected);
+
 }
 console.log(checks+' source/native liquid-region records and canonical terrain writes passed');
