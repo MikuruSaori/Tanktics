@@ -59,6 +59,12 @@ struct NativeGraphicProjection {
  struct Region {bool visible=false;std::array<int16_t,2> point{};};
  int16_t word(int offset)const{return int16_t(uint16_t(view[offset])|(uint16_t(view[offset+1])<<8));}
  int byte(int offset)const{return int8_t(view[offset]);}
+ void putWord(int offset,int value){const uint16_t bits=uint16_t(value);view[offset]=uint8_t(bits);view[offset+1]=uint8_t(bits>>8);}
+ //447bf0 through448860, with the two explicit4488f0/448930 profiles.
+ //Other view bytes retain their caller-owned history.
+ void initialize(int16_t rows,bool sidebar,bool high){const int width=high?640:320,height=high?480:240,pane=high?160:80,margin=high?8:4,vertical=high?36:18,diagonal=high?24:12,horizontal=high?48:24;putWord(0,rows);putWord(2,rows);putWord(0x14,width-(sidebar?pane:0));putWord(0x16,height);putWord(8,sidebar?pane:0);putWord(0xa,0);putWord(0x22,-margin-(sidebar?pane:0));putWord(0x24,-margin);view[0x41]=uint8_t(margin);putWord(0x20,pane);putWord(0x18,width);putWord(0x1a,height);putWord(0xc,horizontal*(int(rows)-1));view[0x3c]=uint8_t((vertical-diagonal)/2);putWord(0xe,(int(rows)-1)*diagonal+byte(0x3c)*31);view[0x3e]=uint8_t(vertical);view[0x3f]=uint8_t(diagonal);view[0x40]=uint8_t(horizontal);view[0x3d]=uint8_t(byte(0x3c)*31);putWord(0x14,word(0x14)-2*margin);putWord(0x16,word(0x16)-2*margin);putWord(8,word(8)+margin);putWord(0xa,word(0xa)+margin);putWord(0x1c,0x2e0);putWord(0x1e,0x228);putWord(0x2a,pane+margin+0x30);putWord(0x2c,margin+0x24);putWord(0x26,std::max<int>(NativeCachedSpriteClip::word(word(0xc)+margin),word(0x14)));putWord(0x28,std::max<int>(NativeCachedSpriteClip::word(word(0xe)+margin),word(0x16)));putWord(4,word(0x26)/2-word(0x14)/2);putWord(6,word(0x28)/2-word(0x16)/2);putWord(0x26,word(0x26)-word(0x14));putWord(0x28,word(0x28)-word(0x16));putWord(0x10,word(0xa)+word(0x16)-1+margin);putWord(0x12,word(8)+word(0x14)-1+margin);view[0x3a]=0;}
+ //447f20 changes pane framing without rebuilding the map projection.
+ void toggleSidebar(bool& sidebar){sidebar=!sidebar;const int margin=byte(0x41),pane=sidebar?word(0x20):0;putWord(0x14,word(0x18)-2*margin-pane);putWord(0x16,word(0x1a)-2*margin);putWord(8,pane+margin);putWord(0xa,margin);putWord(0x22,-pane-margin);putWord(0x24,-margin);if(!sidebar&&word(4)<-margin)putWord(4,-margin);putWord(0x2a,pane+margin+0x30);putWord(0x2c,margin+0x24);}
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
  static int floorHalf(int value){return value>=0?value/2:-((-value+1)/2);}
  std::array<int16_t,2> project(const std::array<int32_t,3>& point)const{
@@ -70,7 +76,7 @@ struct NativeGraphicProjection {
   return {NativeCachedSpriteClip::word(floorHalf(word(0xc))-horizontal/65536),NativeCachedSpriteClip::word(int(word(0xe))-byte(0x3c)*4*NativeCachedSpriteClip::word(int(word(0))-1)+add(diagonal,int32_t(0u-uint32_t(elevated)))/65536)};
  }
  bool region(const std::array<int16_t,2>& center,uint8_t kind,Region& out)const{
-  if(kind>7)return false;Region result;const int x=NativeCachedSpriteClip::word(int(center[0])-word(8)),y=NativeCachedSpriteClip::word(int(center[1])-word(0xc)),margin=byte(0x41),width=word(0x18),height=word(0x1a),sidebar=word(0x20);result.point={int16_t(x),int16_t(y)};
+  if(kind>7)return false;Region result;const int x=NativeCachedSpriteClip::word(int(center[0])-word(4)),y=NativeCachedSpriteClip::word(int(center[1])-word(6)),margin=byte(0x41),width=word(0x18),height=word(0x1a),sidebar=word(0x20);result.point={int16_t(x),int16_t(y)};
   switch(kind){case 0:result.point={-1,-1};break;case 1:result.visible=x>=0&&y>=0&&x<=word(0x1c)&&y<=word(0x1e);break;case 2:result.visible=x>=0&&y>=0&&x<width&&y<height;break;
    case 3:result.point={NativeCachedSpriteClip::word(x-margin),NativeCachedSpriteClip::word(y-margin)};result.visible=x>=margin&&y>=margin&&x<width-margin&&y<height-margin;break;
    case 4:result.point={NativeCachedSpriteClip::word(x-margin-sidebar),NativeCachedSpriteClip::word(y-margin)};result.visible=x>=sidebar&&y>=margin&&x<width-margin&&y<height-margin;break;
