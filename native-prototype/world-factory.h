@@ -22,6 +22,11 @@ struct FactoryZoneHighlight {
  //16:0 row24 is RGB identity for the raw-texture source raster; bank6 damage uses a different origin.
  int row(int child)const{return remaining[child]?1+std::clamp(24+shade[child],0,31):0;}
 };
+//4af350 reads applied world X/Z (+146/+166), stored radius18a and localY bounds.
+//The x delta stays x87 extended until its call spill; z and radius spill first.
+struct NativeFactorySurfaceHeight {
+ static int32_t sample(int32_t x,int32_t z,const std::array<int32_t,3>& point,int32_t radius,int32_t minimum,int32_t maximum){const int32_t dx=int32_t(uint32_t(x)-uint32_t(point[0])),dz=int32_t(uint32_t(z)-uint32_t(point[2]));const float fz=float(dz),fr=float(radius);const int32_t sx=nativeFloatCallInteger(static_cast<long double>(dx)*dx/65536.0L),sz=nativeFloatCallInteger(static_cast<long double>(fz)*fz/65536.0L),sr=nativeFloatCallInteger(static_cast<long double>(fr)*fr/65536.0L);return int32_t(uint32_t(sx)+uint32_t(sz))<=sr?int32_t(uint32_t(maximum)-uint32_t(minimum)):0;}
+};
 //43c900: separate tile-byte5 factory regions, not byte4 fine occupancy.
 struct NativeFactoryRegionStamp {
  struct Plan {std::array<uint32_t,4> rectangle{};uint8_t marker=0;bool writes=false;};
