@@ -95,6 +95,36 @@ struct NativeGraphicProjection {
   }out=result;return true;
  }
 };
+//The original view+2e points at a736x552 indexed framebuffer. Adoption
+//requires actual supplied pixels; this does not infer initialized image data.
+struct NativeIndexedFramebuffer {
+ static constexpr int pitch=736,height=552,padding=36*pitch+48;
+ std::vector<uint8_t> pixels;
+ explicit NativeIndexedFramebuffer(std::vector<uint8_t> supplied):pixels(std::move(supplied)){if(pixels.size()!=size_t(pitch)*height)throw std::runtime_error("Invalid native indexed framebuffer");}
+ bool ready()const{return pixels.size()==size_t(pitch)*height;}
+};
+//43e8b0's ordered copy/clear/terrain calls. Draw rectangles retain the raw
+//4ab5c0 arguments, including the source's direction-specific extra rows.
+struct NativeFramebufferScroll {
+ enum Kind {Copy,Clear,Terrain};
+ struct Command {Kind kind=Copy;int source=0,destination=0,width=0,height=0;bool backward=false;std::array<int,4> rectangle{};};
+ struct Plan {std::vector<Command> commands;};
+ struct TerrainServices {std::function<bool(const NativeGraphicProjection&,const std::array<int,4>&)> ready;std::function<void(const NativeGraphicProjection&,const std::array<int,4>&)> draw;};
+ static bool clearSpan(const std::array<int,4>& rectangle,int& offset,int& width,int& height){const int x=rectangle[0],y=rectangle[1],w=rectangle[2],h=rectangle[3];if(w<=0||h<=0)return false;const uint32_t left=std::min(uint32_t(x),639u),right=std::min(uint32_t(x)+uint32_t(w)-1,639u),top=std::min(uint32_t(y),479u),bottom=std::min(uint32_t(y)+uint32_t(h)-1,479u);if(right<left||bottom<top)return false;offset=int(top)*736+int(left)+NativeIndexedFramebuffer::padding;width=int(right-left+1);height=int(bottom-top+1);return true;}
+ static bool span(int offset,int width,int height,size_t size){return offset>=0&&width>0&&width<=736&&height>0&&uint64_t(offset)+uint64_t(height-1)*736+uint64_t(width)<=size;}
+ static bool prepare(const NativeGraphicProjection& view,Plan& out){Plan plan;const int dx=view.word(0x36),dy=view.word(0x38);if(!dx&&!dy){out=std::move(plan);return true;}const int x=view.word(8),y=view.word(0xa),w=view.word(0x14),h=view.word(0x16),ax=std::abs(dx),ay=std::abs(dy),cw=w-ax,ch=h-ay;if(w<=0||h<=0||cw<=0||ch<=0)return false;const int base=(y+36)*736+x+48;
+  auto copy=[&](int source,int destination,int width,int height,bool backward){Command c;c.kind=Copy;c.source=source;c.destination=destination;c.width=width;c.height=height;c.backward=backward;plan.commands.push_back(c);};auto strip=[&](int left,int top,int width,int height,int right,int bottom){Command clear;clear.kind=Clear;clear.rectangle={left,top,width,height};plan.commands.push_back(clear);Command terrain;terrain.kind=Terrain;terrain.rectangle={left,top,right,bottom};plan.commands.push_back(terrain);};
+  if(dx<0){if(!dy){copy(base,base+ax,cw,ch+1,true);strip(x,y,ax,h,x+ax,y+h);}else if(dy>0){copy(base+ay*736,base+ax,cw,ch,false);strip(x,y+h-ay,w,ay,x+w,y+h);strip(x,y,ax,ch,x+ax,y+ch);}else{copy(base,base+ay*736+ax,cw,ch,true);strip(x,y,w,ay,x+w,y+ay+1);strip(x,y+ay,ax,ch,x+ax,y+h);}}
+  else if(!dx){if(dy<0){copy(base,base+ay*736,cw,ch,true);strip(x,y,w,ay,x+w,y+ay+1);}else{copy(base+ay*736,base,cw,ch,false);strip(x,y+h-ay,w,ay,x+w,y+h+1);}}
+  else if(!dy){copy(base+ax,base,cw,ch+1,false);strip(x+w-ax,y,ax,h+1,x+w,y+h);}else if(dy>0){copy(base+ay*736+ax,base,cw,ch,false);strip(x,y+h-ay,w,ay,x+w,y+h);strip(x+w-ax,y,ax,ch+1,x+w,y+ch+1);}else{copy(base+ax,base+ay*736,cw,ch,true);strip(x,y,w,ay,x+w,y+ay+1);strip(x+w-ax,y+ay,ax,ch,x+w,y+h);}
+  out=std::move(plan);return true;
+ }
+ static bool ready(const NativeGraphicProjection& view,const Plan& plan,const NativeIndexedFramebuffer& buffer,const TerrainServices& terrain){if(!buffer.ready())return false;for(const auto& c:plan.commands){if(c.kind==Copy){if(!span(c.source,c.width,c.height,buffer.pixels.size())||!span(c.destination,c.width,c.height,buffer.pixels.size()))return false;}else if(c.kind==Clear){int offset,width,height;if(!clearSpan(c.rectangle,offset,width,height)||!span(offset,width,height,buffer.pixels.size()))return false;}else if(c.kind==Terrain){if(!terrain.ready||!terrain.draw||!terrain.ready(view,c.rectangle))return false;}else return false;}return true;}
+ //42a760/42a820 use explicit dword then byte traversal. Backward widths
+ //below4 intentionally copy nothing, matching the original assembly branch.
+ static void copy(const Command& c,std::vector<uint8_t>& pixels){const int words=c.width/4,remainder=c.width%4;int source=c.source,destination=c.destination;if(c.backward){if(!words)return;source+=(c.height-1)*736+c.width-4;destination+=(c.height-1)*736+c.width-4;}for(int row=0;row<c.height;row++){for(int word=0;word<words;word++){uint8_t values[4];std::memcpy(values,pixels.data()+source,4);std::memcpy(pixels.data()+destination,values,4);source+=c.backward?-4:4;destination+=c.backward?-4:4;}if(c.backward&&remainder){source+=3;destination+=3;}for(int byte=0;byte<remainder;byte++){pixels[destination]=pixels[source];source+=c.backward?-1:1;destination+=c.backward?-1:1;}if(c.backward&&remainder){source-=3;destination-=3;}source+=c.backward?-(736-c.width):736-c.width;destination+=c.backward?-(736-c.width):736-c.width;}}
+ static void apply(const NativeGraphicProjection& view,const Plan& plan,NativeIndexedFramebuffer& buffer,const TerrainServices& terrain){for(const auto& c:plan.commands)if(c.kind==Copy)copy(c,buffer.pixels);else if(c.kind==Clear){int offset,width,height;if(!clearSpan(c.rectangle,offset,width,height))throw std::runtime_error("Unadmitted native clear rectangle");for(int row=0;row<height;row++)std::fill_n(buffer.pixels.begin()+offset+row*736,width,uint8_t(0));}else terrain.draw(view,c.rectangle);}
+};
 //466150/4662a0: six-byte animated frames live at5282e8. Animation changes
 //only primitive flags and UVs, retaining the cached model's texture/material.
 struct NativeSpriteFrameCatalog {
