@@ -251,12 +251,18 @@ struct NativeCoarseActorLinks {
 struct NativeActorSpatialCache {
  using Handle=WorldActorLedger::Handle;
  struct Entry {Handle actor;std::array<int16_t,4> rectangle{-1,-1,-1,-1};uint16_t mode=0;bool root=true;};
- WorldActorLedger& ledger;NativeCoarseActorLinks coarse;std::vector<Entry> entries;std::vector<uint8_t> fine;
+ struct FineField {std::shared_ptr<void> owner;std::function<uint8_t(int)> read;std::function<void(int,bool)> write;};
+ WorldActorLedger& ledger;NativeCoarseActorLinks coarse;std::vector<Entry> entries;std::vector<uint8_t> fine;FineField fineField;
  explicit NativeActorSpatialCache(WorldActorLedger& actors):ledger(actors),coarse(actors),entries(512),fine(128*128){}
+ //Constructor staging may copy an unbound cache. A live process terrain field
+ //must never be shallow-copied into a speculative writer.
+ NativeActorSpatialCache(const NativeActorSpatialCache& other):ledger(other.ledger),coarse(other.coarse),entries(other.entries),fine(other.unboundFine()){}
+ const std::vector<uint8_t>& unboundFine()const{if(fineField.owner)throw std::runtime_error("Cannot copy live native terrain occupancy into a speculative cache");return fine;}
+ bool bindFineField(FineField field,bool preflight=false){if(fineField.owner||!field.owner||!field.read||!field.write||fine.size()!=128*128)return false;if(preflight)return true;for(int index=0;index<128*128;index++)field.write(index,(fine[index]&128u)!=0);fineField=std::move(field);std::vector<uint8_t>().swap(fine);return true;}
  static int16_t coordinate(int32_t position,int32_t bound,bool coarse){const int32_t sum=int32_t(uint32_t(position)+uint32_t(bound));int value=sum/65536;value=int16_t(uint16_t(value));if(coarse)value=value>=0?value/2:-int((-int64_t(value)+1)/2);return int16_t(value);}
  static std::array<int16_t,4> rectangle(const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds,bool coarse){return {coordinate(position[0],bounds[0],coarse),coordinate(position[0],bounds[1],coarse),coordinate(position[2],bounds[4],coarse),coordinate(position[2],bounds[5],coarse)};}
  bool tracked(Handle actor)const{return ledger.valid(actor)&&actor.slot>=0&&actor.slot<512&&entries[actor.slot].actor.generation==actor.generation&&entries[actor.slot].actor.slot==actor.slot;}
- void writeFine(const std::array<int16_t,4>& r,bool occupied){if(r[0]<0||r[2]<0||r[0]>r[1]||r[2]>r[3])return;if(r[1]>=128||r[3]>=128)throw std::runtime_error("Unsupported original fine actor rectangle outside128 storage");for(int x=r[1];x>=r[0];x--)for(int z=r[3];z>=r[2];z--){auto& flags=fine[x*128+z];flags=uint8_t((flags&0x7fu)|(occupied?0x80u:0));}}
+ void writeFine(const std::array<int16_t,4>& r,bool occupied){if(r[0]<0||r[2]<0||r[0]>r[1]||r[2]>r[3])return;if(r[1]>=128||r[3]>=128)throw std::runtime_error("Unsupported original fine actor rectangle outside128 storage");for(int x=r[1];x>=r[0];x--)for(int z=r[3];z>=r[2];z--){const int index=x*128+z;if(fineField.owner)fineField.write(index,occupied);else{auto& flags=fine[index];flags=uint8_t((flags&0x7fu)|(occupied?0x80u:0));}}}
  bool ensure(Handle actor){if(!ledger.valid(actor))return false;if(tracked(actor))return true;auto& old=entries[actor.slot];if(old.actor.slot>=0){coarse.erase(old.actor);if(!(old.mode&1)&&(old.mode&2)&&old.root)writeFine(old.rectangle,false);}old={};old.actor=actor;old.mode=ledger.slots[actor.slot].nativeSpatialFlags;return true;}
  bool remove(Handle actor){if(!tracked(actor))return false;auto& state=entries[actor.slot];state.mode=ledger.slots[actor.slot].nativeSpatialFlags;if(state.mode&1)coarse.erase(actor);else if((state.mode&2)&&state.root)writeFine(state.rectangle,false);state.rectangle={-1,-1,-1,-1};return true;}
  bool stampRoot(Handle actor,const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds){if(!ensure(actor))return false;auto& state=entries[actor.slot];state.root=true;state.mode=ledger.slots[actor.slot].nativeSpatialFlags;if(state.mode&1){const auto r=rectangle(position,bounds,true);if(int(r[1])-r[0]<2&&int(r[3])-r[2]<2){state.rectangle=r;coarse.pose(actor,{r[0],r[1],r[2],r[3]});}}else if(state.mode&2){const auto r=rectangle(position,bounds,false);writeFine(r,true);state.rectangle=r;}return true;}
@@ -269,7 +275,7 @@ struct NativeActorSpatialCache {
  //4833b0 removes root occupancy before linking the child at the parent head.
  bool attach(Handle actor){if(!ensure(actor))return false;remove(actor);entries[actor.slot].root=false;return true;}
  bool erase(Handle actor){if(!tracked(actor))return false;remove(actor);entries[actor.slot]={};return true;}
- uint8_t cellFlags(int x,int z)const{return x>=0&&z>=0&&x<128&&z<128?fine[x*128+z]:0;}
+ uint8_t cellFlags(int x,int z)const{if(x<0||z<0||x>=128||z>=128)return 0;const int index=x*128+z;return fineField.owner?fineField.read(index):fine[index];}
 };
 inline void nativeActorSpatialCacheTests(){
  WorldActorLedger ledger;NativeActorSpatialCache cache(ledger);int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const std::array<int32_t,6> box{-32768,32768,-1,1,-32768,32768};const auto a=ledger.allocate({},9,1),b=ledger.allocate({},9,1);const std::array<int32_t,3> position{10*65536,0,12*65536};
