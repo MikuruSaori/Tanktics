@@ -52,6 +52,33 @@ struct NativeCachedSpriteClip {
  static bool prepare(const NativeCachedSpriteResource& primitive,const std::array<int16_t,2>& center,const Viewport& clip,Result& out){if(clip.left>=clip.right||clip.top>=clip.bottom)return false;Result result;result.distortion=(primitive.flags&0x1000u)!=0;auto half=[](int value){return (value>=0?value/2:-((-value+1)/2))&255;};const int halfWidth=half(primitive.width()),halfHeight=half(primitive.height());result.packetCenter=center;if(result.distortion)result.packetCenter[0]=word(int(center[0])+(halfWidth>>1));const int16_t left=word(int(result.packetCenter[0])-halfWidth),right=word(int(result.packetCenter[0])-1+halfWidth),top=word(int(center[1])-halfHeight),bottom=word(int(center[1])-1+halfHeight);result.raw={left,right,top,bottom};
   if(result.distortion){result.visible=left>=clip.left&&right<int(clip.right)-1&&top>=clip.top&&bottom<int(clip.bottom)-1;if(result.visible)result.bounds=result.raw;}else{result.visible=left<clip.right&&right>=clip.left&&top<clip.bottom&&bottom>=clip.top;if(result.visible)result.bounds={std::max(left,clip.left),word(std::min(int(right),int(clip.right)-1)),std::max(top,clip.top),word(std::min(int(bottom),int(clip.bottom)-1))};}out=result;return true;}
 };
+//4480d0/448340 read the original view bytes; no port camera defaults are
+//inferred. Float spills and signed word/byte fields are part of this contract.
+struct NativeGraphicProjection {
+ std::array<uint8_t,0x42> view{};
+ struct Region {bool visible=false;std::array<int16_t,2> point{};};
+ int16_t word(int offset)const{return int16_t(uint16_t(view[offset])|(uint16_t(view[offset+1])<<8));}
+ int byte(int offset)const{return int8_t(view[offset]);}
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ static int floorHalf(int value){return value>=0?value/2:-((-value+1)/2);}
+ std::array<int16_t,2> project(const std::array<int32_t,3>& point)const{
+  const float difference=float(add(point[2],int32_t(0u-uint32_t(point[0])))),sum=float(add(point[2],point[0]));
+  const int32_t horizontal=nativeFloatCallInteger(static_cast<long double>((byte(0x40)&~1)*32768)*difference/65536.0L);
+  const float height=float(static_cast<long double>(point[1])*0x1.4c9086p-14L*65536.0L);
+  const int32_t elevated=nativeFloatCallInteger(static_cast<long double>(byte(0x3c)*65536)*nativeFloatCallInteger(height)/65536.0L);
+  const int32_t diagonal=nativeFloatCallInteger(static_cast<long double>((byte(0x3f)&~1)*32768)*sum/65536.0L);
+  return {NativeCachedSpriteClip::word(floorHalf(word(0xc))-horizontal/65536),NativeCachedSpriteClip::word(int(word(0xe))-byte(0x3c)*4*NativeCachedSpriteClip::word(int(word(0))-1)+add(diagonal,int32_t(0u-uint32_t(elevated)))/65536)};
+ }
+ bool region(const std::array<int16_t,2>& center,uint8_t kind,Region& out)const{
+  if(kind>7)return false;Region result;const int x=NativeCachedSpriteClip::word(int(center[0])-word(8)),y=NativeCachedSpriteClip::word(int(center[1])-word(0xc)),margin=byte(0x41),width=word(0x18),height=word(0x1a),sidebar=word(0x20);result.point={int16_t(x),int16_t(y)};
+  switch(kind){case 0:result.point={-1,-1};break;case 1:result.visible=x>=0&&y>=0&&x<=word(0x1c)&&y<=word(0x1e);break;case 2:result.visible=x>=0&&y>=0&&x<width&&y<height;break;
+   case 3:result.point={NativeCachedSpriteClip::word(x-margin),NativeCachedSpriteClip::word(y-margin)};result.visible=x>=margin&&y>=margin&&x<width-margin&&y<height-margin;break;
+   case 4:result.point={NativeCachedSpriteClip::word(x-margin-sidebar),NativeCachedSpriteClip::word(y-margin)};result.visible=x>=sidebar&&y>=margin&&x<width-margin&&y<height-margin;break;
+   case 5:result.visible=x>=margin&&y>=margin&&x<sidebar-2*margin&&y<height-margin;break;
+   case 6:case 7:{result.point={NativeCachedSpriteClip::word(x-margin-(kind==6?sidebar:0)),NativeCachedSpriteClip::word(y-margin)};const int halfX=floorHalf(byte(0x40)),halfY=floorHalf(byte(0x3e));result.visible=x>=(kind==6?sidebar:0)-halfX&&y>=margin-halfY&&x<width-margin+halfX&&y<height-margin+halfY;break;}
+  }out=result;return true;
+ }
+};
 //466150/4662a0: six-byte animated frames live at5282e8. Animation changes
 //only primitive flags and UVs, retaining the cached model's texture/material.
 struct NativeSpriteFrameCatalog {
