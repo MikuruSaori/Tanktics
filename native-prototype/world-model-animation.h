@@ -95,6 +95,29 @@ struct NativeGraphicProjection {
   }out=result;return true;
  }
 };
+//4ab0c0 updates only projected coordinates and flag40 in the process-owned
+//128-stride terrain records. Other bytes and unvisited cells retain history.
+struct NativeTerrainProjectedGrid {
+ struct Cell {int16_t x=0,y=0;uint8_t flags=0,knownFlags=0;bool projected=false;};
+ using Height=std::function<bool(int,int,uint8_t&)>;
+ std::vector<Cell> cells=std::vector<Cell>(128*128);std::array<uint32_t,2> maxima{};bool maximaKnown=false;
+ explicit NativeTerrainProjectedGrid(bool cold=false){if(cold){for(auto& cell:cells){cell.projected=true;cell.knownFlags=255;}maximaKnown=true;}}
+ bool read(int32_t index,Cell& out)const{if(index<0||index>=int(cells.size())||!cells[index].projected)return false;out=cells[index];return true;}
+ bool project(const NativeGraphicProjection& view,const Height& height,bool preflight=false){const int rows=view.word(0),columns=view.word(2);if(!maximaKnown||!height||rows<=0||columns<=0||rows>128||columns>128||cells.size()!=128*128)return false;auto prepared=cells;auto maximum=maxima;for(int column=0;column<columns;column++)for(int row=0;row<rows;row++){uint8_t packed;if(!height(row,column,packed))return false;const int h=NativeGraphicProjection::floorHalf(NativeGraphicProjection::floorHalf(int8_t(uint8_t(packed<<2))));auto& cell=prepared[row*128+column];cell.x=NativeCachedSpriteClip::word((row-column-1)*NativeGraphicProjection::floorHalf(view.byte(0x40))+NativeGraphicProjection::floorHalf(view.word(0xc)));const int quarter=NativeGraphicProjection::floorHalf(NativeGraphicProjection::floorHalf(view.byte(0x40)));cell.y=NativeCachedSpriteClip::word((row+column)*quarter+(31-h)*view.byte(0x3c));cell.flags&=0xbfu;cell.knownFlags|=0x40u;cell.projected=true;const int values[]{cell.x,cell.y};for(int axis=0;axis<2;axis++)if(int(maximum[axis]&65535u)<values[axis])maximum[axis]=(maximum[axis]&0xffff0000u)|uint16_t(values[axis]);}if(preflight)return true;cells=std::move(prepared);maxima=maximum;return true;}
+};
+//4ab5c0 preserves the original diagonal traversal and look-ahead reads.
+//An unbound record (including outside the owned array) refuses; no edge
+//clamp, fake zero sentinel, cell deduplication or alternate sort is inserted.
+struct NativeTerrainStrip {
+ using Cell=NativeTerrainProjectedGrid::Cell;using Reader=std::function<bool(int32_t,Cell&)>;
+ struct Plan {std::vector<int32_t> cells;};
+ static bool prepare(const NativeGraphicProjection& view,const std::array<int,4>& rectangle,const Reader& read,Plan& out){const int rows=view.word(0),columns=view.word(2);if(!read||rows<=0||columns<=0||rows>128||columns>128)return false;const auto word=NativeCachedSpriteClip::word;const int left=word(int(word(rectangle[0]))+view.word(4)-view.byte(0x40)),right=word(int(word(rectangle[2]))+view.word(4)),top=word(int(word(rectangle[1]))-view.byte(0x3e)+view.word(6)),bottom=word(int(word(rectangle[3]))+view.word(6));int row=0,column=0,previous=0;Cell cell;auto at=[&](int r,int c,Cell& result){return read(int(word(r))*128+int(word(c)),result);};if(!at(0,0,cell))return false;
+  if(left<NativeGraphicProjection::floorHalf(view.word(0xc))-NativeGraphicProjection::floorHalf(view.byte(0x40))){if(left<cell.x){do{if(column>=columns-1)break;column=word(column+1);if(!at(0,column,cell))return false;}while(left<cell.x);}column=word(column-1);if(!at(row,column,cell))return false;if(cell.y<top){do{if(row>=rows-1)break;if(column<columns-2)column=word(column+1);row=word(row+1);if(!at(row,column,cell))return false;}while(cell.y<top);}}
+  else{if(cell.x<left){do{if(row>=rows-1)break;row=word(row+1);if(!at(row,0,cell))return false;}while(cell.x<left);}if(!at(row,column,cell))return false;if(cell.y<top){do{if(row>=rows-1||column>=columns-1)break;column=word(column+1);row=word(row+1);if(!at(row,column,cell))return false;}while(cell.y<top);}}
+  Plan plan;for(int pass=0;pass<128*128*2;pass++){if(!at(row,column,cell))return false;if(right<=cell.x||previous>=rows-1){out=std::move(plan);return true;}if(cell.y<=bottom){const int difference=row-column;int along=column,drawRow=row;while(drawRow<rows-1&&along<columns-1){plan.cells.push_back(int(word(along+difference))*128+int(word(along)));along=word(along+1);drawRow=word(along+difference);if(!at(drawRow,along,cell))return false;if(cell.y>bottom)break;}}previous=row;column=word(column-1);if(column<0){column=0;row=word(row+1);}if(!at(row,column,cell))return false;if(cell.y<top){row=word(row+1);if(row>rows-1)row=rows;column=word(column+1);if(column>columns-1)column=columns;}}
+  return false;
+ }
+};
 //The original view+2e points at a736x552 indexed framebuffer. Adoption
 //requires actual supplied pixels; this does not infer initialized image data.
 struct NativeIndexedFramebuffer {
@@ -109,7 +132,7 @@ struct NativeFramebufferScroll {
  enum Kind {Copy,Clear,Terrain};
  struct Command {Kind kind=Copy;int source=0,destination=0,width=0,height=0;bool backward=false;std::array<int,4> rectangle{};};
  struct Plan {std::vector<Command> commands;};
- struct TerrainServices {std::function<bool(const NativeGraphicProjection&,const std::array<int,4>&)> ready;std::function<void(const NativeGraphicProjection&,const std::array<int,4>&)> draw;};
+ struct TerrainServices {bool bound=false;std::weak_ptr<void> owner;std::function<bool(const NativeGraphicProjection&,const std::array<int,4>&)> ready;std::function<void(const NativeGraphicProjection&,const std::array<int,4>&)> draw;};
  static bool clearSpan(const std::array<int,4>& rectangle,int& offset,int& width,int& height){const int x=rectangle[0],y=rectangle[1],w=rectangle[2],h=rectangle[3];if(w<=0||h<=0)return false;const uint32_t left=std::min(uint32_t(x),639u),right=std::min(uint32_t(x)+uint32_t(w)-1,639u),top=std::min(uint32_t(y),479u),bottom=std::min(uint32_t(y)+uint32_t(h)-1,479u);if(right<left||bottom<top)return false;offset=int(top)*736+int(left)+NativeIndexedFramebuffer::padding;width=int(right-left+1);height=int(bottom-top+1);return true;}
  static bool span(int offset,int width,int height,size_t size){return offset>=0&&width>0&&width<=736&&height>0&&uint64_t(offset)+uint64_t(height-1)*736+uint64_t(width)<=size;}
  static bool prepare(const NativeGraphicProjection& view,Plan& out){Plan plan;const int dx=view.word(0x36),dy=view.word(0x38);if(!dx&&!dy){out=std::move(plan);return true;}const int x=view.word(8),y=view.word(0xa),w=view.word(0x14),h=view.word(0x16),ax=std::abs(dx),ay=std::abs(dy),cw=w-ax,ch=h-ay;if(w<=0||h<=0||cw<=0||ch<=0)return false;const int base=(y+36)*736+x+48;
