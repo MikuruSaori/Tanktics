@@ -167,6 +167,31 @@ struct NativeTerrainMaterials {
  bool read(int32_t index,std::array<uint8_t,4>& material,std::array<uint8_t,2>& edge)const{if(index<0||index>=int(cells.size()))return false;const auto& cell=cells[index];if(!std::all_of(cell.knownMaterial.begin(),cell.knownMaterial.end(),[](uint8_t value){return value==255;})||!std::all_of(cell.knownEdge.begin(),cell.knownEdge.end(),[](uint8_t value){return value==255;}))return false;material=cell.material;edge=cell.edge;return true;}
 };
 //4a8220 counts every bounded call; bound0 does not advance4a8200's stream.
+//4a8620: ordered terrain shape writes retain upper bits and unvisited cells.
+struct NativeTerrainShapes {
+ struct Cell {uint8_t value=0,known=0;};std::vector<Cell> cells=std::vector<Cell>(128*128);
+ explicit NativeTerrainShapes(bool cold=false){if(cold)for(auto& cell:cells)cell.known=255;}
+ static bool in(int v,std::initializer_list<int> values){return std::find(values.begin(),values.end(),v)!=values.end();}
+ bool apply(int rows,int columns,const NativeTerrainProjectedGrid::Height& height,bool preflight=false){if(rows<1||columns<1||rows>128||columns>128||cells.size()!=128*128)return false;if(rows==1||columns==1)return true;if(!height)return false;auto prepared=cells;std::vector<int> heights(128*128);for(int x=0;x<rows;x++)for(int y=0;y<columns;y++){uint8_t h;if(!height(x,y,h))return false;heights[x*128+y]=int(int8_t(uint8_t(h<<2)))/4;}auto h=[&](int x,int y){return heights[x*128+y];};bool ready=true;auto shape=[&](int x,int y){const auto& c=prepared[x*128+y];if((c.known&63)!=63)ready=false;return int(c.value&63);};
+ for(int y=0;y<columns-1;y++){for(int x=0;x<rows-1;x++){
+  const int q=x*128+y,H=h(x,y),left=x?shape(x-1,y):0,up=y?shape(x,y-1):0,diag=x&&y?shape(x-1,y-1):0;if(!ready)return false;int code=0,result=-1;
+  if(H==h(x+1,y+1)+2)code=67;else{const int d=H-h(x+1,y),e=H-h(x+1,y+1),f=H-h(x,y+1);code=(d==1?48:d==-1?16:0)|(e==1?12:e==-1?4:e==-2?8:0)|(f==1?3:f==-1?1:0);}
+  switch(code){case 0:result=0;break;case 1:result=32;break;case 3:result=33;break;case 5:result=8;break;case 15:result=4;break;case 16:result=31;break;case 19:result=3;break;case 20:result=2;break;case 25:result=1;break;case 48:result=34;break;case 49:result=7;break;case 60:result=6;break;case 63:result=39;break;case 67:result=5;break;
+  case 4:result=H==0||x==0||in(left,{0,29,28,32,33,39,37,40,38,6})||in(up,{0,27,29,30,31,34,39,37,40,38,4})?35:36;break;
+  case 12:result=left==6&&up==4?42:41;break;
+  case 17:result=45;if(x&&((left==44&&up==44)||(((left==43&&up==44)||(left==44&&up==43))&&diag!=46)||(left==34&&up==33&&diag==46)))result=46;
+   else if(x&&!((left==34&&up==3)||(left==7&&up==33)||(left==34&&up==33)||(left==43&&up==3)||(left==7&&up==43)||(left==43&&up==33)||(left==34&&up==43)||(left==43&&up==43&&diag==45))){if((in(left,{30,34,37,35,43,36,1,8})&&up!=44)||(!in(left,{30,34,37,35,43,36,1,8})&&in(up,{29,33,35,38,43,36,1,2})&&left!=44))result=46;}break;
+  case 21:result=!x||(left==7&&up==3)||(left==8&&up==2)||in(left,{30,34,35,43,44,36,1,7})||in(up,{29,33,35,43,44,36,1,3})?37:38;break;
+  case 51:result=43;if(!x||(left==46&&up==46))result=44;
+   else if(!(((left==45&&up==46)||(left==46&&up==45))&&diag!=43)){if((in(left,{45,46,31})&&up==32)||(left==31&&in(up,{45,46}))||(up==2&&in(left,{45,46})))result=43;
+    else if(left==45&&up==45){result=diag==44||shape(x+1,y)!=1?44:43;}
+    else if(in(left,{27,31,41,45,42,4,5}))result=up==6||up==7?43:44;
+    else if(in(up,{28,32,41,45,42,5,6}))result=left==3||left==31?43:44;}break;
+  }if(!ready)return false;if(result>=0){prepared[q].value=uint8_t((prepared[q].value&192)|result);prepared[q].known|=63;}
+ }}
+ if(preflight)return true;
+ cells=std::move(prepared);return true;}
+};
 struct NativeRandomCounter {uint32_t value=0;bool known=false;explicit NativeRandomCounter(bool cold=false):known(cold){}bool draw(uint32_t& state,uint32_t bound,uint32_t& out){if(!known)return false;++value;if(!bound){out=0;return true;}state=state*0x41c64e6bu+0x3039u;out=((state>>16)&0x7fffu)%bound;return true;}};
 struct NativeTerrainTransitions {
  struct State {uint8_t a=0,b=0,edge=0,flags=0,prevDir=0,nextDir=0,prevA=0,prevB=0,prevEdge=0,prevFlags=0,nextA=0,nextB=0,nextEdge=0,nextFlags=0;};
