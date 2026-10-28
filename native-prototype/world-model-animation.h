@@ -458,6 +458,17 @@ struct NativeDirectionalLighting {
  bool local(const Matrix& applied,Vector& out)const{if(!known)return false;Vector result{};for(int axis=0;axis<3;axis++){uint32_t sum=0;for(int row=0;row<3;row++)sum+=uint32_t(applied[row*4+axis])*uint32_t(direction[row]);result[axis]=int32_t(sum)>>16;}out=result;return true;}
  bool normalDot(const Matrix& applied,const std::array<int16_t,3>& normal,int32_t& out)const{Vector light;if(!local(applied,light))return false;uint32_t sum=0;for(int axis=0;axis<3;axis++)sum+=uint32_t(light[axis])*uint32_t(int32_t(normal[axis]));out=int32_t(sum);return true;}
 };
+//469650/4696e0: normal-based UV coordinates use signed squares and the
+//native acos block, not normalized atan2 or the directional brightness light.
+struct NativeNormalTextureCoordinates {
+ using Vector=std::array<int32_t,3>;using Matrix=std::array<int32_t,12>;using UV=std::array<uint8_t,2>;using Lookup=std::function<bool(int,int&)>;
+ static int32_t neg(int32_t value){return int32_t(0u-uint32_t(value));}
+ static Vector transform(const Matrix& applied,const std::array<int16_t,3>& normal){Vector out{};for(int row=0;row<3;row++){uint32_t sum=0;for(int axis=0;axis<3;axis++)sum+=uint32_t(applied[row*4+axis]>>8)*uint32_t(int32_t(normal[axis])>>7);out[row]=int32_t(sum);}return out;}
+ static int32_t square(int32_t value,bool spilled){const long double operand=spilled?static_cast<long double>(float(value)):static_cast<long double>(value);return nativeFloatCallInteger(operand*operand/65536.0L);}
+ static bool acosFixed(int32_t value,const Lookup& lookup,int& out){const int32_t magnitude=value<0?neg(value):value,scaled=nativeFloatCallInteger(static_cast<long double>(magnitude)*127.0L);const int index=int16_t(scaled/65536);int angle;if(index<0||!lookup||!lookup(index,angle))return false;out=value<0?2048-angle:angle;return true;}
+ static bool bearing(int32_t cosine,int32_t sign,int32_t denominator,const Lookup& lookup,int& out){if(!denominator){out=sign>0&&cosine>=0?1024:sign<=0&&cosine>0?0:sign<0&&cosine<=0?3072:2048;return true;}const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(cosine)/denominator*65536.0L);int angle;if(!acosFixed(ratio,lookup,angle))return false;const bool negative=(sign<=0&&cosine>0)||(sign<0&&cosine<=0);out=(negative?-angle:angle)&4095;return true;}
+ static bool coordinates(const Vector& normal,const Lookup& lookup,UV& out){int polar;if(!acosFixed(std::clamp(normal[1],-65536,65536),lookup,polar))return false;const int32_t denominator=int32_t(uint32_t(square(normal[2],false))+uint32_t(square(normal[0],true))),zSquare=square(normal[2],true),xSquare=square(normal[0],false);int azimuth;if(!bearing(normal[2]<0?neg(zSquare):zSquare,normal[0]<0?neg(xSquare):xSquare,denominator,lookup,azimuth))return false;const auto scaled=[](int angle,float factor){return nativeFloatCallInteger(static_cast<long double>((angle&4095)*5760)*factor)/65536;};out={uint8_t(scaled(azimuth,0.71099853515625f)+96),uint8_t(scaled(polar,1.4219970703125f))};return true;}
+};
 //469000/4692b0 own computed signed-word normals, independently of polygon
 //positions/materials. Inject41fdb0 to reuse the canonical native math owner.
 struct NativePolygonNormalGeometry {
