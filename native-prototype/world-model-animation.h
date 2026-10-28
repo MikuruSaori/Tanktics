@@ -150,6 +150,15 @@ struct NativeIndexedFramebuffer {
  explicit NativeIndexedFramebuffer(std::vector<uint8_t> supplied):pixels(std::move(supplied)){if(pixels.size()!=size_t(pitch)*height)throw std::runtime_error("Invalid native indexed framebuffer");}
  bool ready()const{return pixels.size()==size_t(pitch)*height;}
 };
+//4487a0 tests the projected MAP diamond, not the framebuffer viewport.
+//41b360 ->4bd180 ->42a7b0 fills inclusive masked-word endpoints in the
+//original640x480 area at the indexed buffer's48/36 padding.
+struct NativeMapEdgePixels {
+ struct Plan {size_t targetSize=0;uint32_t start=0,width=0,rows=0;uint8_t color=0;};
+ static bool inside(const NativeGraphicProjection& view,int32_t inputX,int32_t inputY){const auto word=NativeCachedSpriteClip::word;const int pad=uint8_t(view.byte(0x3d)),width=view.word(0xc),height=view.word(0xe),halfX=NativeGraphicProjection::floorHalf(width),halfY=NativeGraphicProjection::floorHalf(height);int x=word(int(word(inputX))+view.word(4)),y=word(int(word(inputY))+view.word(6));if(x<pad||x>width-pad||y<pad||y>height-pad)return false;if(x<halfX){x=word(width-x);if(y>=halfY)y=word(height-y);}else if(y>halfY)y=word(height-y);return int(word(y-pad))*2-int(word(x-halfX))>0;}
+ static bool prepare(const std::array<int32_t,4>& rectangle,uint32_t color,const NativeIndexedFramebuffer& buffer,Plan& out){if(!buffer.ready())return false;const uint32_t left=std::min<uint32_t>(uint16_t(rectangle[0]),639),top=std::min<uint32_t>(uint16_t(rectangle[1]),479),right=std::min<uint32_t>(uint16_t(rectangle[2]),639),bottom=std::min<uint32_t>(uint16_t(rectangle[3]),479);Plan plan;plan.targetSize=buffer.pixels.size();plan.start=top*NativeIndexedFramebuffer::pitch+left+NativeIndexedFramebuffer::padding;plan.width=right-left+1;plan.rows=bottom-top+1;plan.color=uint8_t(color);if(!plan.width){plan.rows=0;out=plan;return true;}const uint64_t lastRow=plan.rows?uint64_t(plan.rows)-1:UINT32_MAX,end=uint64_t(plan.start)+lastRow*NativeIndexedFramebuffer::pitch+plan.width;if(end>buffer.pixels.size())return false;out=plan;return true;}
+ static void apply(const Plan& plan,NativeIndexedFramebuffer& buffer){if(!buffer.ready()||buffer.pixels.size()!=plan.targetSize)throw std::runtime_error("Retired native map-edge framebuffer plan");for(uint32_t row=0;row<plan.rows;row++)std::fill_n(buffer.pixels.begin()+plan.start+size_t(row)*NativeIndexedFramebuffer::pitch,plan.width,plan.color);}
+};
 //43e8b0's ordered copy/clear/terrain calls. Draw rectangles retain the raw
 //4ab5c0 arguments, including the source's direction-specific extra rows.
 //43d870/461199 and all four cached sprite pixel leaves. Packet UVs are bytes;
