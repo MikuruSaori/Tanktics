@@ -458,6 +458,23 @@ struct NativeDirectionalLighting {
  bool local(const Matrix& applied,Vector& out)const{if(!known)return false;Vector result{};for(int axis=0;axis<3;axis++){uint32_t sum=0;for(int row=0;row<3;row++)sum+=uint32_t(applied[row*4+axis])*uint32_t(direction[row]);result[axis]=int32_t(sum)>>16;}out=result;return true;}
  bool normalDot(const Matrix& applied,const std::array<int16_t,3>& normal,int32_t& out)const{Vector light;if(!local(applied,light))return false;uint32_t sum=0;for(int axis=0;axis<3;axis++)sum+=uint32_t(light[axis])*uint32_t(int32_t(normal[axis]));out=int32_t(sum);return true;}
 };
+//47c340 procedural chrome/reveal programs. Reverse program1 deliberately
+//overwrites frame7 and leaves calloc frame8{0,0}; preserve the native quirk.
+struct NativeChromePrograms {
+ struct Frame {uint16_t percent=0;uint8_t dwell=0;};struct Program {uint8_t flags=1,count=0;std::array<Frame,9> frames{};};
+ static const std::array<Program,6>& catalog(){static const auto values=[](){std::array<Program,6> out{};const auto set=[&](int id,std::initializer_list<Frame> rows){out[id].count=uint8_t(rows.size());std::copy(rows.begin(),rows.end(),out[id].frames.begin());};set(0,{{0,1},{12,1},{24,1},{36,1},{48,1},{60,1},{72,1},{84,1},{100,1}});set(1,{{100,1},{84,1},{72,1},{60,1},{48,1},{36,1},{24,1},{0,1},{0,0}});set(2,{{100,2},{0,2},{100,2},{0,2},{100,4},{0,4},{100,1}});set(3,{{0,2},{100,2},{0,2},{100,2},{0,4},{100,4},{0,2}});set(4,{{100,1},{0,1},{100,1},{0,1},{100,2},{0,2},{100,1}});set(5,{{100,1}});return out;}();return values;}
+ static const Program* find(uint8_t selector){return selector<catalog().size()?&catalog()[selector]:nullptr;}
+ static int16_t faceCount(uint16_t count,uint16_t percent){const int32_t shiftedPercent=int32_t(uint32_t(percent)<<16),fraction=nativeFloatCallInteger(static_cast<long double>(shiftedPercent)*1.5258788721439487e-7f*65536.0L),shiftedCount=int32_t(uint32_t(count)<<16),product=nativeFloatCallInteger(static_cast<long double>(fraction)*shiftedCount/65536.0L);return int16_t(product/65536);}
+};
+struct NativeChromeClock {
+ std::array<uint8_t,3> raw{};uint8_t known=0;
+ struct Plan {std::array<uint8_t,3> raw{};uint8_t known=0;bool flagWrite=false,enabled=false,countWrite=false;int16_t faces=0;};
+ using Count=std::function<bool(uint16_t&)>;
+ static NativeChromeClock cold(){NativeChromeClock out;out.known=7;return out;}
+ bool prepareStart(uint8_t selector,const Count& count,Plan& out)const{Plan plan;plan.raw=raw;plan.known=known;const auto* program=NativeChromePrograms::find(selector);if(!program){out=plan;return true;}uint16_t faces;if(!count||!count(faces))return false;plan.raw={selector,0,program->frames[0].dwell};plan.known=7;plan.flagWrite=plan.enabled=plan.countWrite=true;plan.faces=NativeChromePrograms::faceCount(faces,program->frames[0].percent);out=plan;return true;}
+ bool prepareTick(const Count& count,Plan& out)const{if(!(known&4u))return false;Plan plan;plan.raw=raw;plan.known=known;if(raw[2]>1){--plan.raw[2];out=plan;return true;}if((known&3u)!=3u)return false;const auto* program=NativeChromePrograms::find(raw[0]);if(!program)return false;if(raw[1]>=program->count-1){plan.raw[0]=255;if(!program->flags){plan.flagWrite=true;plan.enabled=false;}out=plan;return true;}uint16_t faces;if(!count||!count(faces))return false;++plan.raw[1];plan.raw[2]=program->frames[plan.raw[1]].dwell;plan.countWrite=true;plan.faces=NativeChromePrograms::faceCount(faces,program->frames[plan.raw[1]].percent);out=plan;return true;}
+ void apply(const Plan& plan){raw=plan.raw;known=plan.known;}
+};
 //469650/4696e0: normal-based UV coordinates use signed squares and the
 //native acos block, not normalized atan2 or the directional brightness light.
 struct NativeNormalTextureCoordinates {
