@@ -150,6 +150,7 @@ struct NativeDrawQueues {
  struct Record {uint16_t slot=0;int32_t depth=0;bool operator==(const Record& other)const{return slot==other.slot&&depth==other.depth;}};
  struct Queue {std::vector<Packet> packets;std::vector<Record> records;size_t count=0;explicit Queue(size_t capacity=0):packets(capacity),records(capacity){}};
  std::array<Queue,5> queues{Queue(0),Queue(1024),Queue(512),Queue(6144),Queue(128)};
+ uint8_t ambient=0;bool ambientKnown=false;void setAmbient(uint8_t value){ambient=value;ambientKnown=true;} //405b20
  struct Services {bool bound=false;std::weak_ptr<void> owner;std::function<bool(int,uint16_t,const Packet&,bool)> ready;std::function<void(int,uint16_t,Packet&,bool)> draw;};
  struct Entry {int queue=0;uint16_t slot=0;bool sprite=false;Packet before;};
  struct Plan {std::array<size_t,5> counts{};std::array<std::vector<Record>,5> before,after;std::vector<Entry> entries;};
