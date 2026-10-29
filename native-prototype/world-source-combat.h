@@ -726,7 +726,7 @@ using NativeLiquidContactSelection=NativeActorContactSelection; //Compatibility 
 //488360/4a1020/4a11f0/4a1300 construction state. This becomes known
 //only through the native constructor, never by importing a legacy flight pose.
 struct NativeProjectileBody {
- bool known=false;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
+ bool known=false;IgnitionStatus nativeBurn;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
 };
 struct NativeProjectileConstruction {
  enum Route {Graphic,HalfCube,Wide};
@@ -739,7 +739,7 @@ struct NativeProjectileConstruction {
   constexpr std::array<int32_t,6> fallback{-65536,65536,-6553,6553,-65536,65536};if(route==Wide)return fallback;for(int i=0;i<6;i++)if(!graphic[i])graphic[i]=fallback[i];return graphic;
  }
  static NativeProjectileBody body(const SourceProjectileType& type,Route route,const std::array<int32_t,6>& graphic={}){
-  NativeProjectileBody value;value.known=true;value.flags=type.nativeActorFlags();value.physics=type.physics;value.category=type.variant;value.model=route==Graphic?type.model:-1;value.mass=type.mass;value.bounds=value.nominal=bounds(route,graphic);value.radius=NativeExplosion::radius(value.bounds);value.pose.commitBase({});return value;
+  NativeProjectileBody value;value.known=true;value.flags=type.nativeActorFlags();value.nativeBurn.lit=(value.flags&0x10000u)!=0;value.physics=type.physics;value.category=type.variant;value.model=route==Graphic?type.model:-1;value.mass=type.mass;value.bounds=value.nominal=bounds(route,graphic);value.radius=NativeExplosion::radius(value.bounds);value.pose.commitBase({});return value;
  }
 };
 struct SourceCombat {
