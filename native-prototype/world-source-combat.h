@@ -856,6 +856,23 @@ struct NativeActorContactSelection {
  }
  static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
  static bool boundsOverlap(const std::array<int32_t,6>& a,const std::array<int32_t,6>& b){for(int axis=0;axis<3;axis++)if(a[axis*2]>b[axis*2+1]||b[axis*2]>a[axis*2+1])return false;return true;}
+ //4990a0/499160/499c30 preserve both contacted outputs and asymmetric
+ //child/sibling traversal. Class-specific ownership gates remain explicit.
+ struct PairResult {Status status=Unresolved;Handle first,second;};
+ using PairAdmission=std::function<Status(const Node&,const Node&)>;
+ static PairResult selectPair(const Node& first,const Node& second,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(first.actor.slot<0||first.actor.slot>=512||second.actor.slot<0||second.actor.slot>=512)return {};if(!(first.flags&4u)||!(second.flags&4u))return {Miss,{},{}};
+  const auto leaf=[&](const Node& a,const Node& b)->PairResult{if(!(a.flags&4u)||!(b.flags&4u))return {Miss,{},{}};if(!leafAdmission)return {};const auto admitted=leafAdmission(a,b);if(admitted!=Hit)return {admitted,{},{}};if(!a.geometryKnown||!b.geometryKnown)return {};return NativeRadialContact::overlaps(a.shape,b.shape,meshes,sine)?PairResult{Hit,a.actor,b.actor}:PairResult{Miss,{},{}};};
+  const auto get=[&](Handle actor,Node& node){return read&&actor.slot>=0&&actor.slot<512&&read(actor,node)&&same(actor,node.actor);};
+  //An explicit stack retains source lazy preorder without recursive C++ stack use.
+  const auto walk=[&](const std::vector<Handle>& siblings,const auto& visit)->PairResult{struct Frame {std::vector<Handle> siblings;size_t next=0;int owner=-1;};std::vector<Frame> frames;frames.push_back({siblings,0,-1});std::array<bool,512> active{};while(!frames.empty()){auto& frame=frames.back();if(frame.next==frame.siblings.size()){if(frame.owner>=0)active[frame.owner]=false;frames.pop_back();continue;}const auto actor=frame.siblings[frame.next++];Node candidate;if(!get(actor,candidate)||active[actor.slot])return {};const auto result=visit(candidate);if(result.status!=Miss)return result;if(!candidate.children.empty()){active[actor.slot]=true;frames.push_back({std::move(candidate.children),0,actor.slot});}}return {Miss,{},{}};};
+  const auto single=[&](const Node& fixed,const std::vector<Handle>& siblings){return walk(siblings,[&](const Node& candidate){return leaf(fixed,candidate);});};
+  if(first.children.empty()&&second.children.empty())return leaf(first,second);
+  if(first.children.empty()!=second.children.empty()){const Node& compound=first.children.empty()?second:first;const Node& fixed=first.children.empty()?first:second;if(!rootAdmission)return {};const auto admitted=rootAdmission(compound,fixed);if(admitted!=Hit)return {admitted,{},{}};}
+  if(!first.geometryKnown||!second.geometryKnown)return {};if(!boundsOverlap(first.worldBounds,second.worldBounds))return {Miss,{},{}};
+  if(first.children.empty())return single(first,second.children);if(second.children.empty()){auto result=single(second,first.children);std::swap(result.first,result.second);return result;}
+  return walk(first.children,[&](const Node& candidate){return single(candidate,second.children);});
+ }
  static Result select(const Node& query,Handle other,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
   if(!read||!supportedQuery(query.nativeClass)||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
   Node root;if(!read(other,root)||!same(root.actor,other))return {};if(!(query.flags&4)||!(root.flags&4))return {Miss,{}};
