@@ -1,6 +1,7 @@
 #pragma once
 #include <unordered_map>
 #include <memory>
+#include "world-native-number.h"
 // Original part statistics and steering; bounded navigation/contact adapter.
 struct DriveTrack {uint32_t flags;int speed;std::array<int,5> surfaces;};
 struct DriveData {std::array<DriveTrack,25> tracks;std::array<uint8_t,14> engines;std::array<uint8_t,80> weapons;};
@@ -16,6 +17,20 @@ struct NativeEngineInfo {
  struct Record {std::array<uint8_t,104> raw{};uint8_t count()const{return raw[96];}uint8_t power()const{return raw[100];}};
  std::array<Record,14> records;
  bool emitter(unsigned variant,unsigned index,std::array<int32_t,6>& out)const{if(variant>=12||index>=4||index>=records[variant].count())return false;std::array<int32_t,6> value{};for(int i=0;i<6;i++)value[i]=int32_t(le32(records[variant].raw.data()+index*24+i*4));out=value;return true;}
+};
+//441520: integer FILD products spill at each4227b0 call. The X/Z
+//intermediates spill again before matrix products; the calculated Y socket
+//terms are discarded by the original. Velocity alone shifts right by2.
+struct NativeEngineEmission {std::array<int32_t,3> position{},velocity{};};
+struct NativeEngineEmitterTransform {
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ static int32_t quarter(int32_t value){return value>=0?value/4:-int32_t((-int64_t(value)+3)/4);}
+ static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
+ static NativeEngineEmission apply(const std::array<int32_t,6>& socket,const std::array<int32_t,6>& nominal,const std::array<int32_t,12>& matrix){
+  const int32_t depth=nominal[4]<0?int32_t(0u-uint32_t(nominal[4])):nominal[4];NativeEngineEmission result;
+  for(int group=0;group<2;group++){int32_t x=product(nominal[1],socket[group*3]),z=product(depth,socket[group*3+2]);(void)product(nominal[3],socket[group*3+1]);if(group){x=quarter(x);z=quarter(z);}const float fx=float(x),fz=float(z);auto& out=group?result.velocity:result.position;for(int row=0;row<3;row++){const int32_t alongZ=nativeFloatCallInteger(static_cast<long double>(matrix[row*4+2])*fz/65536.0L),alongX=nativeFloatCallInteger(static_cast<long double>(matrix[row*4])*fx/65536.0L);out[row]=add(alongZ,alongX);if(!group)out[row]=add(out[row],matrix[row*4+3]);}}
+  return result;
+ }
 };
 NativeEngineInfo decodeNativeEngineInfo(const std::vector<uint8_t>& bytes){if(bytes.size()!=1472||std::memcmp(bytes.data(),"TNEI",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=14||le32(bytes.data()+12)!=104)throw std::runtime_error("Invalid native engine-info cache");NativeEngineInfo info;for(size_t variant=0;variant<14;variant++){auto& row=info.records[variant];std::copy_n(bytes.data()+16+variant*104,104,row.raw.begin());if(variant<12&&row.count()>4)throw std::runtime_error("Unsupported native engine emitter count");}return info;}
 const NativeEngineInfo& sharedNativeEngineInfo(){static const NativeEngineInfo info=[](){std::ifstream stream(std::string(SDL_GetBasePath())+"world-assets/native-engine-info.bin",std::ios::binary);if(!stream)throw std::runtime_error("Missing native engine-info cache; run build-world.ps1");return decodeNativeEngineInfo(std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)),{}));}();return info;}
