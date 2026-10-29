@@ -337,8 +337,8 @@ struct NativeActorPoseConversion {
  static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(float(a))*float(b)/65536.0L);}
  template<class Lookup> static bool angleLookup(int32_t cosine,int32_t sine,int32_t length,Lookup lookup,int16_t& out){
   if(!length){out=cosine>0&&sine>=0?0:cosine<=0&&sine>0?1024:cosine<0&&sine<=0?2048:3072;return true;}
-  const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(float(sine))/float(length)*65536.0L);if(fixed==INT32_MIN)return false;
-  const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(float(fixed<0?-fixed:fixed))*127.0L);if(scaled<0)return false;const int index=scaled/65536;int result;if(!lookup(index,result))return false;
+  const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(sine)/length*65536.0L);if(fixed==INT32_MIN)return false;
+  const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(fixed<0?-fixed:fixed)*127.0L);if(scaled<0)return false;const int index=scaled/65536;int result;if(!lookup(index,result))return false;
   if(fixed<0)result=-result;if(cosine<0||(cosine==0&&sine>0))result=2048-result;out=int16_t(result&4095);return true;
  }
  static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){return angleLookup(cosine,sine,length,[&](int index,int& value){if(index>=128)return false;value=meshes.atan.at(size_t(index));return true;},out);}
@@ -549,6 +549,18 @@ struct NativeProjectileGuidanceGeometry {
  using Vec=std::array<int32_t,3>;
  static Vec velocity(const Vec& delta,int32_t speed){const int length=NativeContactVectorArithmetic::length(delta);Vec out;for(int axis=0;axis<3;axis++){const int unit=length?nativeFloatCallInteger(static_cast<long double>(delta[axis])/float(length)*65536.0L):delta[axis];out[axis]=nativeFloatCallInteger(static_cast<long double>(unit)*float(speed)/65536.0L);}return out;}
  static int16_t angle(int32_t degrees){const int factor=nativeFloatCallInteger(745654.0625L),converted=nativeFloatCallInteger(static_cast<long double>(degrees)*factor/65536.0L);const auto neg=[](int32_t n){return int32_t(0u-uint32_t(n));};const auto sar16=[](int32_t n){return n>=0?n/65536:int32_t(-((-int64_t(n)+65535)/65536));};const int quotient=converted<0?neg(sar16(neg(converted))):sar16(converted);return int16_t(uint16_t((uint32_t(quotient)&4095u)-(degrees<0?1u:0u)));}
+};
+//4b8930 uses61c300 acos, unlike4b82d0's sine lookup. Both ratios
+//load integer operands and spill only the final4227b0 argument.
+struct NativeProjectileReturnGeometry {
+ using Vec=std::array<int32_t,3>;
+ static int32_t add(int32_t a,int32_t b){return NativeActorCachedPose::add(a,b);}
+ static Vec difference(const Vec& a,const Vec& b){Vec result;for(int axis=0;axis<3;axis++)result[axis]=add(a[axis],int32_t(0u-uint32_t(b[axis])));return result;}
+ static int32_t distance(const Vec& a,const Vec& b){return int32_t(SourceWeaponAim::root(uint32_t(NativeProjectileProximityGeometry::squared(a,b)))<<8);}
+ static bool heading(int32_t z,int32_t x,int32_t length,const PartMeshes& meshes,int16_t& out){if(!length){out=x>0&&z>=0?1024:x<=0&&z>0?0:x<0&&z<=0?3072:2048;return true;}const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(z)/length*65536.0L);if(ratio==INT32_MIN)return false;const int32_t scaled=nativeFloatCallInteger(static_cast<long double>(ratio<0?-ratio:ratio)*127.0L);if(scaled<0||scaled/65536>=128)return false;int result=meshes.atan[size_t(128+scaled/65536)];if(ratio<0)result=2048-result;if(x<0||(x==0&&z>0))result=-result;out=int16_t(result&4095);return true;}
+ static int wrapDegrees(int value){if(value< -180)value+=360;if(value>180)value-=360;return value;}
+ static int eighth(int value){return value>=0?value/8:-int((-int64_t(value)+7)/8);}
+ static int16_t word(int degrees){return int16_t(uint16_t(((degrees*4096/360)&4095)-(degrees<0?1:0)));}
 };
 struct NativeProjectileOrientation {
  static bool angles(const std::array<int32_t,3>& velocity,const PartMeshes& meshes,std::array<int16_t,3>& out){
