@@ -534,6 +534,13 @@ inline bool NativeWeaponAim::elevation(const PartMeshes& meshes,const Point& tar
 }
 //491540 aligns source projectile1/9 (and the later30 tail) to own XYZ velocity.
 //The pitch conversion deliberately retains the extra -1 on negative degrees.
+//493610/4937d0: area radius thresholds and wrapped APPLIED displacement.
+//The X difference stays integer-loaded; Y/Z are spilled to single first.
+struct NativeProjectileProximityGeometry {
+ using Vec=std::array<int32_t,3>;
+ static int32_t squared(const Vec& a,const Vec& b){int32_t sum=0;for(int axis=0;axis<3;axis++){const int32_t delta=int32_t(uint32_t(a[axis])-uint32_t(b[axis]));const long double v=axis?static_cast<long double>(float(delta)):static_cast<long double>(delta);sum=NativeActorCachedPose::add(sum,nativeFloatCallInteger(v*v/65536.0L));}return sum;}
+ static std::array<int32_t,2> thresholds(int32_t area){const int32_t grown=nativeFloatCallInteger(static_cast<long double>(area)*1.25L);return {nativeFloatCallInteger(static_cast<long double>(grown)*float(grown)/65536.0L),nativeFloatCallInteger(static_cast<long double>(area)*area/65536.0L)};}
+};
 struct NativeProjectileOrientation {
  static bool angles(const std::array<int32_t,3>& velocity,const PartMeshes& meshes,std::array<int16_t,3>& out){
   const int32_t squared=NativeActorCachedPose::add(NativeActorPoseConversion::product(velocity[0],velocity[0]),NativeActorPoseConversion::product(velocity[2],velocity[2]));const int32_t horizontal=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);const int angle=NativeWeaponAim::elevationAngle(meshes,velocity,{0,65536,0});const int degrees=((angle&4095)*360+180)>>12;int pitch=degrees-90;if(pitch>180)pitch-=360;const uint16_t word=uint16_t(((pitch*4096/360)&4095)-(pitch<0?1:0));int16_t yaw;if(!NativeWeaponAim::heading({velocity[0],0,velocity[2]}, {},horizontal,meshes,yaw))return false;out={int16_t(word),yaw,0};return true;
