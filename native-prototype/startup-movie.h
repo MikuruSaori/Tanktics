@@ -9,6 +9,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <vector>
+#include "media-backend.h"
 // Native446932..44694e startup order: Interplay, DMA, game intro.
 // Generated RGB24/PCM cache keeps playback independent of Windows Indeo codecs.
 struct StartupMovie {
@@ -42,4 +43,22 @@ inline StartupResult playStartupMovie(SDL_Window*,SDL_Renderer* renderer,const s
  auto pcm=movie.audio();if(SDL_InitSubSystem(SDL_INIT_AUDIO)){playback.audio=true;SDL_AudioSpec spec{SDL_AUDIO_S16LE,2,22050};playback.stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(playback.stream){if(!SDL_SetAudioStreamGain(playback.stream,float(std::clamp(volume,0,100)*127/100)/127.0f)||!SDL_PutAudioStreamData(playback.stream,pcm.data(),int(pcm.size()))||!SDL_FlushAudioStream(playback.stream)||!SDL_ResumeAudioStreamDevice(playback.stream))throw std::runtime_error(SDL_GetError());}}
  const auto started=SDL_GetTicks();uint32_t previous=UINT32_MAX;std::vector<uint8_t> pixels;while(SDL_GetTicks()-started<movie.duration()){SDL_Event event{};while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED)gamepads.scan();if(displayEvent&&displayEvent(event))continue;if(event.type==SDL_EVENT_QUIT)return StartupResult::Quit;if(startupSkip(event))return StartupResult::Skipped;}const auto frame=movie.frameAt(SDL_GetTicks()-started);if(frame!=previous){movie.read(frame,pixels);if(!SDL_UpdateTexture(playback.texture,nullptr,pixels.data(),int(movie.width*3)))throw std::runtime_error(SDL_GetError());previous=frame;}SDL_SetRenderDrawColor(renderer,0,0,0,255);if(!SDL_RenderClear(renderer)||!SDL_RenderTexture(renderer,playback.texture,nullptr,nullptr)||!SDL_RenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(4);}return StartupResult::Finished;
 }
-inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(const char* clip:{"inter","dmaman","intro"}){const auto result=playStartupMovie(window,renderer,home/"bin/world-assets/startup"/(std::string(clip)+".bin"),volume,displayEvent,&gamepads);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}
+//40c1c0 native slots. Slot5 end.avi is absent from the supplied files.
+//Slot8 is the user-requested supplied promotional exit clip, used on confirmed exit.
+inline const char* mediaMovieName(int id){static const char* clips[]={nullptr,"intro","dragon","heli","saucer","end","dmaman","inter","exit"};return id>=1&&id<=8?clips[id]:nullptr;}
+inline std::filesystem::path enhancedMoviePath(const std::filesystem::path& home,int id){const auto* name=mediaMovieName(id);if(!name)throw std::runtime_error("Unavailable original movie slot");return home.parent_path()/"game/media-enhanced/real-esrgan-1280x960"/(std::string(name)+".mp4");}
+inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={},StartupGamepads* owner=nullptr){
+ EnhancedMovie movie(path);auto pcm=movie.audio(path);StartupGamepads local(!owner);auto& pads=owner?*owner:local;
+ struct Playback {SDL_Texture* texture=nullptr;SDL_AudioStream* stream=nullptr;bool audio=false;~Playback(){if(stream)SDL_DestroyAudioStream(stream);if(audio)SDL_QuitSubSystem(SDL_INIT_AUDIO);if(texture)SDL_DestroyTexture(texture);}} playback;
+ playback.texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_XRGB8888,SDL_TEXTUREACCESS_STREAMING,int(movie.width),int(movie.height));if(!playback.texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(playback.texture,SDL_SCALEMODE_LINEAR);
+ if(!movie.next())throw std::runtime_error("Enhanced movie has no video frames");
+ if(SDL_InitSubSystem(SDL_INIT_AUDIO)){playback.audio=true;SDL_AudioSpec spec{SDL_AUDIO_S16LE,int(movie.audioChannels),int(movie.audioRate)};playback.stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(playback.stream&&(!SDL_SetAudioStreamGain(playback.stream,float(std::clamp(volume,0,100)*127/100)/127.0f)||!SDL_PutAudioStreamData(playback.stream,pcm.data(),int(pcm.size()))||!SDL_FlushAudioStream(playback.stream)||!SDL_ResumeAudioStreamDevice(playback.stream)))throw std::runtime_error(SDL_GetError());}
+ const Uint64 started=SDL_GetTicksNS();bool pending=true,displayed=false;
+ const auto duration=std::max<Uint64>(Uint64(movie.duration)*100,Uint64(pcm.size())*1000000000/(2*movie.audioChannels*movie.audioRate));
+ while(SDL_GetTicksNS()-started<duration){SDL_Event event{};while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED)pads.scan();if(displayEvent&&displayEvent(event))continue;if(event.type==SDL_EVENT_QUIT)return StartupResult::Quit;if(startupSkip(event))return StartupResult::Skipped;}
+  const auto elapsed=SDL_GetTicksNS()-started;while(pending&&Uint64(std::max<LONGLONG>(0,movie.timestamp))*100<=elapsed){if(!SDL_UpdateTexture(playback.texture,nullptr,movie.pixels.data(),int(movie.width*4)))throw std::runtime_error(SDL_GetError());displayed=true;pending=movie.next();}
+  SDL_SetRenderDrawColor(renderer,0,0,0,255);if(!SDL_RenderClear(renderer)||(displayed&&!SDL_RenderTexture(renderer,playback.texture,nullptr,nullptr))||!SDL_RenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(4);
+ }return StartupResult::Finished;
+}
+inline StartupResult playMediaMovie(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int id,int volume,const std::function<bool(const SDL_Event&)>& event={}){const auto path=enhancedMoviePath(home,id);if(!std::filesystem::is_regular_file(path)){std::cerr<<"Movie unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}return playEnhancedMovie(window,renderer,path,volume,event);}
+inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}

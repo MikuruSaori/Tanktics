@@ -3,10 +3,8 @@ $ErrorActionPreference='Stop'
 $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Set-Location -LiteralPath $PSScriptRoot
-if(!(Test-Path -LiteralPath 'bin/world-assets/startup/dmaman.bin')){
- & $Python .\prepare-startup.py
- if($LASTEXITCODE -ne 0){throw 'Startup movie preparation failed; provide Python with PyAV16.0.1 using -Python'}
-}
+foreach($clip in @('inter','dmaman','intro','dragon','heli','saucer','exit')){if(!(Test-Path -LiteralPath ("../game/media-enhanced/real-esrgan-1280x960/"+$clip+".mp4"))){throw "Missing supplied enhanced movie: $clip.mp4"}}
+
 node .\prepare-assets.cjs
 if($LASTEXITCODE -ne 0){throw 'Asset preparation failed'}
 node .\prepare-audio.cjs | Out-Null
@@ -16,7 +14,7 @@ if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
 node .\prepare-campaign-credits.cjs
 if($LASTEXITCODE -ne 0){throw 'Campaign/Credits preparation failed'}
 New-Item -ItemType Directory -Force -Path .\bin | Out-Null
-& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-menu.exe'
+& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-menu.exe'
 if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
 Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
 # LLVM-MinGW dynamically links these C++/exception runtimes by default.

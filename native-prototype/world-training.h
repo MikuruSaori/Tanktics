@@ -10,7 +10,7 @@ using TrainingProgram=MissionProgram;
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 0:case 1:case 45:case 46:case 78:case 79:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 36:return 0;default:return -1;}}
  switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:return 2;case 84:return 5;
- case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:return 1;default:return -1;}
+ case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:case 81:return 1;default:return -1;}
 }
 void validateTrainingOperands(const TrainingCommand& c,bool condition){
  const auto& a=c.args;auto below=[&](size_t i,int bound){if(a.at(i)>=bound)throw std::runtime_error("Training operand out of range");};
@@ -78,14 +78,15 @@ void missionObservationPredicateTests(){
 // Original presentation commands are shared; world adapters retain typed actor effects.
 // messageRevision is portable event bookkeeping, not an original simulation field.
 struct MissionPresentation {
- int message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,controlMask=1;bool control=true;uint64_t messageRevision=0;
+ int movie=-1,message=-1,winner=-1,cameraObject=-1,cameraX=0,cameraZ=0,cameraMode=0,controlMask=1;bool control=true;uint64_t messageRevision=0;
  std::function<void(int)> showMessage;
  bool presentationEffect(int op,const std::vector<int>& a){switch(op){
   case 16:case 73:message=a.at(0);++messageRevision;if(showMessage)showMessage(message);break;
   case 24:cameraMode=1;break;case 25:cameraMode=2;cameraObject=a.at(0);break;case 26:cameraMode=3;cameraX=a.at(0);cameraZ=a.at(1);break;
+  case 81:movie=uint8_t(a.at(0));break;
   case 27:controlMask=a.at(0);control=controlMask!=0;break;case 38:winner=a.at(0);break;default:return false;
  }return true;}
- void resetPresentation(){message=winner=cameraObject=-1;cameraX=cameraZ=cameraMode=0;controlMask=1;control=true;messageRevision=0;}
+ void resetPresentation(){movie=message=winner=cameraObject=-1;cameraX=cameraZ=cameraMode=0;controlMask=1;control=true;messageRevision=0;}
 };
 void missionPresentationTests(){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};MissionPresentation p;int events=0,last=-1;p.showMessage=[&](int id){++events;last=id;};check(p.control&&p.controlMask==1&&p.message==-1&&p.winner==-1&&!p.cameraMode,"Shared mission presentation starts with the existing Training defaults");check(p.presentationEffect(73,{7})&&p.message==7&&p.messageRevision==1&&events==1&&last==7,"Original reset/show message command emits one presentation event");p.presentationEffect(16,{7});check(p.messageRevision==2&&events==2,"Repeated same-message commands remain distinct original dialogue events");check(p.presentationEffect(25,{30})&&p.cameraMode==2&&p.cameraObject==30,"Shared named camera focus retains the original reference");check(p.presentationEffect(26,{107,112})&&p.cameraMode==3&&p.cameraX==107&&p.cameraZ==112,"Shared ground camera focus retains literal source coordinates");check(p.presentationEffect(24,{})&&p.cameraMode==1,"Player camera follow remains its own native mode");check(p.presentationEffect(27,{0})&&!p.control&&!p.controlMask,"Original zero control mask blocks mission input");check(p.presentationEffect(27,{1})&&p.control&&p.controlMask==1,"Original control restoration uses the same shared state");check(p.presentationEffect(38,{1})&&p.winner==1,"Mission winner presentation retains the original player id");const auto revision=p.messageRevision;check(!p.presentationEffect(51,{4})&&!p.presentationEffect(99,{})&&p.messageRevision==revision&&events==2,"World-specific and unknown effects remain owned by the level adapter");p.resetPresentation();check(p.message==-1&&p.winner==-1&&p.cameraObject==-1&&!p.cameraX&&!p.cameraZ&&!p.cameraMode&&p.control&&p.controlMask==1&&!p.messageRevision,"Reset clears all prior level presentation state");p.presentationEffect(73,{2});check(events==3&&last==2&&p.messageRevision==1,"Reset preserves the installed narration callback");std::cout<<checks<<" shared original mission camera, message and control checks passed\n";}
 struct TrainingSession : MissionPresentation {
