@@ -17,6 +17,9 @@ struct ActorGraphicFeedback {
 std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
 const std::vector<uint8_t>& damageShade(){static const auto shade=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-damage-shade.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original damage shade; run prepare-health.cjs");return decodeDamageShade(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return shade;}
 struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};};
+//442b00: component-private08 reload,09 delay and0a signed health step.
+//Known bits are port admission metadata, not additional original state.
+struct NativeComponentRepairState {uint8_t period=0,delay=0;int16_t amount=0;uint8_t known=0;};
 //482ee0/491810: main actor800000, distinct from private tank move flags.
 //New requests replace the signed-short duration; expiry is after decrement.
 struct ActorRecovery {
