@@ -550,7 +550,7 @@ struct NativeProjectileOrientation {
 //separate FISTP products. Test the raw low word BEFORE the angle12 mask.
 struct NativeProjectileSpiralGeometry {
  using Vec=std::array<int32_t,3>;
- static Vec spacing(const Vec& velocity,int count){Vec out;const float divisor=float(count*65536);for(int i=0;i<3;i++)out[i]=nativeFloatCallInteger(static_cast<long double>(float(velocity[i]))/divisor*65536.0L);return out;}
+ static Vec spacing(const Vec& velocity,int count){Vec out;const float divisor=float(count*65536);for(int i=0;i<3;i++)out[i]=nativeFloatCallInteger(static_cast<long double>(velocity[i])/divisor*65536.0L);return out;}
  static uint16_t step(int type){const int32_t degrees=nativeFloatCallInteger(type==36?1966080.0L:1474560.0L),factor=nativeFloatCallInteger(745654.0625L);return uint16_t((uint32_t(NativeActorPoseConversion::product(degrees,factor))>>16)&4095u);}
  static void rotate(Vec& value,uint16_t raw,int a,int b,const std::array<int,5120>& sine){if(!raw)return;const int index=raw&4095u;const int32_t x=value[a],y=value[b],cs=sine[size_t(index)+1024],sn=sine[size_t(index)];value[a]=NativeActorCachedPose::add(NativeActorPoseConversion::product(cs,x),int32_t(0u-uint32_t(NativeActorPoseConversion::product(y,sn))));value[b]=NativeActorCachedPose::add(NativeActorPoseConversion::product(y,cs),NativeActorPoseConversion::product(sn,x));}
  static Vec radial(Vec value,uint16_t roll,const std::array<int16_t,3>& angles,const std::array<int,5120>& sine){rotate(value,roll,0,1,sine);rotate(value,uint16_t(angles[0]),1,2,sine);rotate(value,uint16_t(angles[1]),2,0,sine);return value;}
