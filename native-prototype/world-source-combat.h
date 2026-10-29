@@ -716,9 +716,28 @@ struct NativeActorContactSelection {
  }
 };
 using NativeLiquidContactSelection=NativeActorContactSelection; //Compatibility for the existing class19 adapters.
+//488360/4a1020/4a11f0/4a1300 construction state. This becomes known
+//only through the native constructor, never by importing a legacy flight pose.
+struct NativeProjectileBody {
+ bool known=false;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
+};
+struct NativeProjectileConstruction {
+ enum Route {Graphic,HalfCube,Wide};
+ //485730 zeroes the complete0x27-byte class1 private record;488360
+ //writes factor/emitter and4a1120 writes type. Preserve opaque zero tails.
+ static std::array<uint8_t,39> privateRecord(int type,int factor,uint16_t emitter){std::array<uint8_t,39> data{};for(int i=0;i<4;i++){data[i]=uint8_t(uint32_t(type)>>(i*8));data[4+i]=uint8_t(uint32_t(factor)>>(i*8));}data[8]=uint8_t(emitter);data[9]=uint8_t(emitter>>8);return data;}
+
+ static std::array<int32_t,6> bounds(Route route,std::array<int32_t,6> graphic={}){
+  if(route==HalfCube)return {-32768,32768,-32768,32768,-32768,32768};
+  constexpr std::array<int32_t,6> fallback{-65536,65536,-6553,6553,-65536,65536};if(route==Wide)return fallback;for(int i=0;i<6;i++)if(!graphic[i])graphic[i]=fallback[i];return graphic;
+ }
+ static NativeProjectileBody body(const SourceProjectileType& type,Route route,const std::array<int32_t,6>& graphic={}){
+  NativeProjectileBody value;value.known=true;value.flags=type.nativeActorFlags();value.physics=type.physics;value.category=type.variant;value.model=route==Graphic?type.model:-1;value.mass=type.mass;value.bounds=value.nominal=bounds(route,graphic);value.radius=NativeExplosion::radius(value.bounds);value.pose.commitBase({});return value;
+ }
+};
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
@@ -779,13 +798,13 @@ struct SourceCombat {
  // Keep presentation effects in their separate912-entry pool.
  void collectShotOwners(){if(actors)for(auto& s:shots)if(!s.active&&actors->valid(s.actor))retireShot(s);}
  auto freeShot(){for(int n=0;n<256;n++){const int id=(shotCursor+n)%256;if(!shots[id].active)return shots.begin()+id;}return shots.end();}
- bool reserveShot(Shot& s){if(actors&&actors->valid(s.actor))return false;s.health={0,0,0,0,0,true};s.healthDeathPending=false;if(!actors){s.transform={};shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
-  s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;s.transform={};shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
+ bool reserveShot(Shot& s){if(actors&&actors->valid(s.actor))return false;s.health={0,0,0,0,0,true};s.healthDeathPending=false;if(!actors){s.transform={};s.nativeBody={};shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
+  s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;s.transform={};s.nativeBody={};shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
  void destroyShot(Shot& s,bool healthCleanup=false){if(!s.active||s.destroying||(s.healthDeathPending&&!healthCleanup))return;s.destroying=true;if(shotDeath)shotDeath(s);retireShot(s);}
  //48c390 scans dead global UIDs after root integration;48bd50 runs48e000
  //type-specific retirement effects before releasing the projectile pool slot.
  void flushHealthDeaths(){if(actors){for(int slot=0;slot<512;++slot){const int id=shotForActor(actors->handle(slot));if(id>=0&&shots[id].healthDeathPending)destroyShot(shots[id],true);}}else for(auto& s:shots)if(s.active&&s.healthDeathPending)destroyShot(s,true);}
- void retireShot(Shot& s){s.active=false;s.destroying=false;s.healthDeathPending=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
+ void retireShot(Shot& s){if(s.nativeBody.known&&!s.nativeBody.graphicOwner.expired())throw std::runtime_error("Native projectile retirement requires shared owner cleanup");s.active=false;s.destroying=false;s.healthDeathPending=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
  int shotForActor(WorldActorLedger::Handle h)const{if(!actors||!actors->valid(h))return -1;const int id=shotSlots[h.slot];return id>=0&&shots[id].active&&shots[id].actor.generation==h.generation?id:-1;}
  //488360 ->485730 inherits stopped common1DC.4a1020/4a11f0/4a1300
  //and sprite-start4a11a0 preserve it; shot slots and actor generations own it.
@@ -843,7 +862,7 @@ struct SourceCombat {
    bool ready=false;if(active){const auto delta=targetPosition(target)-physics.position(int(id));const int distance=SourceWeaponAim::range(delta);const int desired=int(std::lround(std::atan2(delta.x,delta.z)*2048/3.14159265358979323846))&4095,facing=(gun.yaw+gun.turn*256+gun.spinYaw+gun.localYaw)&4095,error=((desired-facing+6144)&4095)-2048;ready=distance>0&&distance>=w.minimum&&distance<=w.maximum&&std::abs(degrees(error))<=std::abs(degrees(w.tolerance))&&SourceWeaponAim::elevation(meshes,delta,modelEffectRotation(gun.pitch,facing,gun.roll,sine)[1][2],w.elevation);const int move=std::abs(degrees(error))<=std::abs(degrees(w.turn))?error:std::clamp(error,-w.turn,w.turn);gun.localYaw=(gun.localYaw+move)&4095;}
    a.clock.rate=gun.performance;const auto events=a.clock.step(w,ready,active);if(events.started&&(w.flags()&2))startWeaponModel(int(id),int(w.raw[14])|(int(w.raw[15])<<8));if(events.shots&&(w.flags()&4))startWeaponModel(int(id),int(w.raw[16])|(int(w.raw[17])<<8));const auto point=physics.position(int(id));if(events.cycleSound)worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);for(int shot=0;shot<events.shots;shot++){if(active)emit(int(id),target);if(!(w.flags()&1))worldSound(physics.sound,w.raw[23],w.raw[22],point.x,point.y,point.z);}
  }
- void stepShot(Shot& s){if(!s.active)return;if(s.payload.type==3&&lavaTrail)lavaTrail(s);if(!s.life){destroyShot(s);++expired;return;}--s.life;if(s.payload.type==53&&sheepTrail)sheepTrail(s);if(s.payload.type==16){alignDirectedShot(s);if(ballisticTrail)ballisticTrail(s);}if(s.payload.type==2||s.ballistic)s.velocity.y=quant(s.velocity.y-.125);const int emitter=s.payload.emitterPiece,group=emitter>=0&&emitter<int(components.pieces.size())&&components.pieces[emitter].active?components.pieces[emitter].group:-1;const int owner=collisionOwner?collisionOwner(s):4;const ContactPhysics::SweepAdmission admit=[&](int piece,const ContactObstacle* obstacle){return (!obstacle||obstacle->kind!=4)&&(!collisionCandidate||collisionCandidate(owner,piece,obstacle));};ContactSweep hit;for(size_t retry=0;retry<=physics.world.obstacles.size();retry++){hit=physics.worldSweep(box(s),s.velocity,group,true,true,false,admit);if(!physics.activateContact(hit))break;}if(!hit.hit)hit=gridContact(s);
+ void stepShot(Shot& s){if(s.nativeBody.known)throw std::runtime_error("Native projectile requires its physical root backend");if(!s.active)return;if(s.payload.type==3&&lavaTrail)lavaTrail(s);if(!s.life){destroyShot(s);++expired;return;}--s.life;if(s.payload.type==53&&sheepTrail)sheepTrail(s);if(s.payload.type==16){alignDirectedShot(s);if(ballisticTrail)ballisticTrail(s);}if(s.payload.type==2||s.ballistic)s.velocity.y=quant(s.velocity.y-.125);const int emitter=s.payload.emitterPiece,group=emitter>=0&&emitter<int(components.pieces.size())&&components.pieces[emitter].active?components.pieces[emitter].group:-1;const int owner=collisionOwner?collisionOwner(s):4;const ContactPhysics::SweepAdmission admit=[&](int piece,const ContactObstacle* obstacle){return (!obstacle||obstacle->kind!=4)&&(!collisionCandidate||collisionCandidate(owner,piece,obstacle));};ContactSweep hit;for(size_t retry=0;retry<=physics.world.obstacles.size();retry++){hit=physics.worldSweep(box(s),s.velocity,group,true,true,false,admit);if(!physics.activateContact(hit))break;}if(!hit.hit)hit=gridContact(s);
    if(hit.hit){s.position=quant(s.position+s.velocity*hit.fraction);if(s.payload.type==22&&electricContact&&(hit.piece>=0||hit.obstacle))electricContact(s,hit.piece);if(hit.piece>=0){if(s.payload.type==2){auto& velocity=physics.states[components.pieces[hit.piece].group].velocity;velocity.y+=s.velocity.y;physics.launch(hit.piece,velocity);}if(impact&&impact(s.payload,hit.piece))++hits;if((s.payload.type==4||s.payload.type==14)&&flameContact)flameContact(s);}if(hit.piece<0&&hit.obstacle&&((gridImpact&&gridImpact(s,*hit.obstacle))||(sceneImpact&&sceneImpact(s.payload,*hit.obstacle))))++hits;if(s.payload.type==15){destroyShot(s);if(rapidImpact)rapidImpact(s);}else{if(s.payload.type!=4&&s.payload.type!=14&&s.payload.type!=53&&s.payload.type!=3&&s.payload.type!=22&&s.payload.type!=16&&s.payload.type!=13)worldSound(physics.sound,4,0x24,s.position.x,s.position.y,s.position.z);destroyShot(s);}}
    else{s.position=quant(s.position+s.velocity);if(s.payload.type==15||s.payload.type==53||s.payload.type==3||s.payload.type==22||s.payload.type==16||s.payload.type==13)return;const auto& t=data.types[s.payload.type];const int radius=std::max({std::abs(t.bounds[0]),std::abs(t.bounds[1]),std::abs(t.bounds[4]),std::abs(t.bounds[5])});const auto a=updatePartAngular(meshes,s.pitch,s.yaw,s.roll,int(s.velocity.x*65536),int(s.velocity.z*65536),radius);s.pitch=a.pitch;s.yaw=a.yaw;s.roll=a.roll;}
  }
