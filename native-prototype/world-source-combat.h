@@ -539,6 +539,8 @@ inline bool NativeWeaponAim::elevation(const PartMeshes& meshes,const Point& tar
 struct NativeProjectileProximityGeometry {
  using Vec=std::array<int32_t,3>;
  static int32_t squared(const Vec& a,const Vec& b){int32_t sum=0;for(int axis=0;axis<3;axis++){const int32_t delta=int32_t(uint32_t(a[axis])-uint32_t(b[axis]));const long double v=axis?static_cast<long double>(float(delta)):static_cast<long double>(delta);sum=NativeActorCachedPose::add(sum,nativeFloatCallInteger(v*v/65536.0L));}return sum;}
+ //408c80: X remains integer-loaded; Z spills to float before squaring.
+ static int32_t horizontalDistance(const Vec& a,const Vec& b){const int32_t x=int32_t(uint32_t(a[0])-uint32_t(b[0])),z=int32_t(uint32_t(a[2])-uint32_t(b[2]));const int32_t xx=nativeFloatCallInteger(static_cast<long double>(x)*x/65536.0L),zz=nativeFloatCallInteger(static_cast<long double>(float(z))*float(z)/65536.0L);return int32_t(SourceWeaponAim::root(uint32_t(NativeActorCachedPose::add(xx,zz)))<<8);}
  static std::array<int32_t,2> thresholds(int32_t area){const int32_t grown=nativeFloatCallInteger(static_cast<long double>(area)*1.25L);return {nativeFloatCallInteger(static_cast<long double>(grown)*float(grown)/65536.0L),nativeFloatCallInteger(static_cast<long double>(area)*area/65536.0L)};}
 };
 //4931f0 uses41fdb0/41fbb0 then direct angle WORD writes. These are
