@@ -10,6 +10,15 @@ DriveData decodeDrive(const std::vector<uint8_t>& b){
  std::copy_n(b.data()+1020,14,d.engines.begin());std::copy_n(b.data()+1034,80,d.weapons.begin());return d;
 }
 DriveData loadDrive(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-drive.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing driving cache; run build-world.ps1");return decodeDrive(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+//41ec20 loads14 complete104-byte ENGINFO records (24:0). Keep unused
+//record/tail bytes verbatim; only motor variants0..11 have exhaust dispatch.
+struct NativeEngineInfo {
+ struct Record {std::array<uint8_t,104> raw{};uint8_t count()const{return raw[96];}uint8_t power()const{return raw[100];}};
+ std::array<Record,14> records;
+ bool emitter(unsigned variant,unsigned index,std::array<int32_t,6>& out)const{if(variant>=12||index>=4||index>=records[variant].count())return false;std::array<int32_t,6> value{};for(int i=0;i<6;i++)value[i]=int32_t(le32(records[variant].raw.data()+index*24+i*4));out=value;return true;}
+};
+NativeEngineInfo decodeNativeEngineInfo(const std::vector<uint8_t>& bytes){if(bytes.size()!=1472||std::memcmp(bytes.data(),"TNEI",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=14||le32(bytes.data()+12)!=104)throw std::runtime_error("Invalid native engine-info cache");NativeEngineInfo info;for(size_t variant=0;variant<14;variant++){auto& row=info.records[variant];std::copy_n(bytes.data()+16+variant*104,104,row.raw.begin());if(variant<12&&row.count()>4)throw std::runtime_error("Unsupported native engine emitter count");}return info;}
+const NativeEngineInfo& sharedNativeEngineInfo(){static const NativeEngineInfo info=[](){std::ifstream stream(std::string(SDL_GetBasePath())+"world-assets/native-engine-info.bin",std::ios::binary);if(!stream)throw std::runtime_error("Missing native engine-info cache; run build-world.ps1");return decodeNativeEngineInfo(std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)),{}));}();return info;}
 #include "world-native-navigation.h"
 #include "world-tank-groups.h"
 struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool ready=false,active=false;};
