@@ -576,6 +576,13 @@ struct NativeProjectileSpiralGeometry {
  static void rotate(Vec& value,uint16_t raw,int a,int b,const std::array<int,5120>& sine){if(!raw)return;const int index=raw&4095u;const int32_t x=value[a],y=value[b],cs=sine[size_t(index)+1024],sn=sine[size_t(index)];value[a]=NativeActorCachedPose::add(NativeActorPoseConversion::product(cs,x),int32_t(0u-uint32_t(NativeActorPoseConversion::product(y,sn))));value[b]=NativeActorCachedPose::add(NativeActorPoseConversion::product(y,cs),NativeActorPoseConversion::product(sn,x));}
  static Vec radial(Vec value,uint16_t roll,const std::array<int16_t,3>& angles,const std::array<int,5120>& sine){rotate(value,roll,0,1,sine);rotate(value,uint16_t(angles[0]),1,2,sine);rotate(value,uint16_t(angles[1]),2,0,sine);return value;}
 };
+//48e340: byte count, float-call phase/degrees conversions, then4b8110.
+//The source factor rounds to745654 before fixed-angle conversion; a quarter
+//turn may therefore be1023, not an idealized1024. No RNG is consumed here.
+struct NativeRadialSpriteBurstGeometry {
+ static int16_t yaw(uint8_t count,int index){if(!count)return 0;const int32_t phase=nativeFloatCallInteger(static_cast<long double>(float(index*65536))/float(int(count)*65536)*65536.0L);return NativeProjectileGuidanceGeometry::angle(nativeFloatCallInteger(static_cast<long double>(phase)*360.0L));}
+ static std::array<int32_t,3> initial(uint8_t count){return {0,32768,nativeFloatCallInteger(static_cast<long double>(float(int(count)*65536))*float(0.049987793))};}
+};
 //48fe00 and46b2d0: exact electrical recursion and ordered ribbon input.
 //No actor/effect slot is allocated. Renderer submission is a separate owner;
 //its failure stops this strip only and does not alter the recursion RNG.
