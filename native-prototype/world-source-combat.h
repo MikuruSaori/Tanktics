@@ -742,7 +742,7 @@ using NativeLiquidContactSelection=NativeActorContactSelection; //Compatibility 
 //488360/4a1020/4a11f0/4a1300 construction state. This becomes known
 //only through the native constructor, never by importing a legacy flight pose.
 struct NativeProjectileBody {
- bool known=false;IgnitionStatus nativeBurn;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
+ bool known=false;IgnitionStatus nativeBurn;ActorRecovery recovery;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
 };
 struct NativeProjectileConstruction {
  enum Route {Graphic,HalfCube,Wide};
