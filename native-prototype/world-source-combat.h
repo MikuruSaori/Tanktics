@@ -564,6 +564,20 @@ struct NativeProjectileSpiralGeometry {
  static void rotate(Vec& value,uint16_t raw,int a,int b,const std::array<int,5120>& sine){if(!raw)return;const int index=raw&4095u;const int32_t x=value[a],y=value[b],cs=sine[size_t(index)+1024],sn=sine[size_t(index)];value[a]=NativeActorCachedPose::add(NativeActorPoseConversion::product(cs,x),int32_t(0u-uint32_t(NativeActorPoseConversion::product(y,sn))));value[b]=NativeActorCachedPose::add(NativeActorPoseConversion::product(y,cs),NativeActorPoseConversion::product(sn,x));}
  static Vec radial(Vec value,uint16_t roll,const std::array<int16_t,3>& angles,const std::array<int,5120>& sine){rotate(value,roll,0,1,sine);rotate(value,uint16_t(angles[0]),1,2,sine);rotate(value,uint16_t(angles[1]),2,0,sine);return value;}
 };
+//48fe00 and46b2d0: exact electrical recursion and ordered ribbon input.
+//No actor/effect slot is allocated. Renderer submission is a separate owner;
+//its failure stops this strip only and does not alter the recursion RNG.
+struct NativeElectricalBeamGeometry {
+ using Point=std::array<int32_t,3>;
+ struct Strip {Point previous,from,to;uint32_t randomAtDraw=0;};
+ struct Triangle {std::array<Point,3> points;uint8_t color=0,shade=24;uint16_t flags=0x6008;};
+ struct Plan {std::vector<Strip> strips;Point targetAfter{};uint32_t after=0;};
+ static Point offset(Point value,int amount){for(int axis:{0,2})value[axis]=NativeActorCachedPose::add(value[axis],amount);return value;}
+ static std::array<Triangle,8> triangles(const Strip& strip){const auto ap=offset(strip.previous,6553),am=offset(strip.previous,-6553),bp=offset(strip.from,6553),bm=offset(strip.from,-6553),cp=offset(strip.to,6553),cm=offset(strip.to,-6553);return {{{{ap,am,strip.from},108},{{strip.from,am,ap},108},{{strip.previous,bm,bp},27},{{bp,bm,strip.previous},27},{{cp,cm,strip.from},108},{{strip.from,cm,cp},108},{{bp,bm,strip.to},27},{{strip.to,bp,bm},27}}};}
+ template<class Emit> static bool submit(const Strip& strip,Emit emit){for(const auto& triangle:triangles(strip))if(!emit(triangle))return false;return true;}
+ static void branch(Point previous,Point from,Point& target,int count,uint32_t& random,std::vector<Strip>& strips){if(!count)return;Point delta,next;for(int axis=0;axis<3;axis++)delta[axis]=NativeActorCachedPose::add(target[axis],int32_t(0u-uint32_t(from[axis])));const auto step=NativeProjectileSpiralGeometry::spacing(delta,count);for(int axis=0;axis<3;axis++)next[axis]=NativeActorCachedPose::add(NativeActorCachedPose::add(from[axis],step[axis]),-32768+int(NativeWeaponTailRandom::draw(random)&32767u)*2);strips.push_back({previous,from,next,random});if((NativeWeaponTailRandom::draw(random)&3u)>2u){branch(from,next,target,count-1,random,strips);for(int axis=0;axis<3;axis++)target[axis]=NativeActorCachedPose::add(next[axis],-131072+int(NativeWeaponTailRandom::draw(random)&32767u)*8);branch(from,next,target,count>>1,random,strips);}else branch(from,next,target,count-1,random,strips);}
+ static bool prepare(Point previous,Point from,Point target,int count,uint32_t random,Plan& out){/*Recovered magnet4/projectile6 entry depths and their recursive suffixes.*/if(count<0||count>6)return false;Plan plan;branch(previous,from,target,count,random,plan.strips);plan.targetAfter=target;plan.after=random;out=std::move(plan);return true;}
+};
 struct NativeRadialContact {
  struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
  static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
