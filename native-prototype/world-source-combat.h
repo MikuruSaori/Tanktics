@@ -718,7 +718,7 @@ struct NativeActorContactSelection {
 using NativeLiquidContactSelection=NativeActorContactSelection; //Compatibility for the existing class19 adapters.
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
@@ -779,14 +779,17 @@ struct SourceCombat {
  // Keep presentation effects in their separate912-entry pool.
  void collectShotOwners(){if(actors)for(auto& s:shots)if(!s.active&&actors->valid(s.actor))retireShot(s);}
  auto freeShot(){for(int n=0;n<256;n++){const int id=(shotCursor+n)%256;if(!shots[id].active)return shots.begin()+id;}return shots.end();}
- bool reserveShot(Shot& s){s.health={0,0,0,0,0,true};s.healthDeathPending=false;if(!actors){shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
-  s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
+ bool reserveShot(Shot& s){if(actors&&actors->valid(s.actor))return false;s.health={0,0,0,0,0,true};s.healthDeathPending=false;if(!actors){s.transform={};shotCursor=int(&s-shots.data());return true;}ActorProvenance provenance;provenance.kind=ActorProvenance::Projectile; // Emitting body remains in payload; no invented serialized source.
+  s.actor=actors->allocate(provenance,1);if(!actors->valid(s.actor))return false;s.transform={};shotCursor=int(&s-shots.data());shotSlots[s.actor.slot]=shotCursor;return true;}
  void destroyShot(Shot& s,bool healthCleanup=false){if(!s.active||s.destroying||(s.healthDeathPending&&!healthCleanup))return;s.destroying=true;if(shotDeath)shotDeath(s);retireShot(s);}
  //48c390 scans dead global UIDs after root integration;48bd50 runs48e000
  //type-specific retirement effects before releasing the projectile pool slot.
  void flushHealthDeaths(){if(actors){for(int slot=0;slot<512;++slot){const int id=shotForActor(actors->handle(slot));if(id>=0&&shots[id].healthDeathPending)destroyShot(shots[id],true);}}else for(auto& s:shots)if(s.active&&s.healthDeathPending)destroyShot(s,true);}
  void retireShot(Shot& s){s.active=false;s.destroying=false;s.healthDeathPending=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
  int shotForActor(WorldActorLedger::Handle h)const{if(!actors||!actors->valid(h))return -1;const int id=shotSlots[h.slot];return id>=0&&shots[id].active&&shots[id].actor.generation==h.generation?id:-1;}
+ //488360 ->485730 inherits stopped common1DC.4a1020/4a11f0/4a1300
+ //and sprite-start4a11a0 preserve it; shot slots and actor generations own it.
+ NativeActorTransformClock* nativeActorTransformClock(WorldActorLedger::Handle actor){const int id=shotForActor(actor);if(id<0||actors->slots[actor.slot].nativeClass!=1||actors->slots[actor.slot].provenance.kind!=ActorProvenance::Projectile||!NativePhysicalLinks::same(shots[id].actor,actor))return nullptr;return &shots[id].transform;}
  bool fireFlame(int id,int target){if(id<0||id>=int(components.pieces.size())||!components.pieces[id].active||components.pieces[id].kind!=2||flameType(components.pieces[id].variant)<0||!hasTarget(target))return false;collectShotOwners();auto free=freeShot();const bool allocated=free!=shots.end()&&reserveShot(*free);if(allocated){auto prepared=flameShot(id,target);prepared.sprite=free->sprite;prepared.actor=free->actor;prepared.emitter=emitterIdentity?emitterIdentity(id):WorldActorLedger::Handle{};*free=prepared;++fired;}if(flameEffects)flameEffects(id);return allocated;}
  static int nativeProduct(int a,int b){return SourceWeaponAim::rounded(float(double(float(a))*double(float(b))/65536.0));}
  static int nativeRatio(int a,int b){return SourceWeaponAim::rounded(float(double(float(a))/double(float(b))*65536.0));}
