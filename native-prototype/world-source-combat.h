@@ -532,6 +532,13 @@ inline int NativeWeaponAim::elevationAngle(const PartMeshes& meshes,const Point&
 inline bool NativeWeaponAim::elevation(const PartMeshes& meshes,const Point& target,const Point& own,int32_t forwardY,uint16_t maximum){
  if(target[1]<=own[1])return true;const Point a{subtract(target[0],own[0]),subtract(target[1],own[1]),subtract(target[2],own[2])},b{a[0],forwardY,a[2]};const int value=elevationAngle(meshes,a,b);return value!=4096&&value<=maximum;
 }
+//491540 aligns source projectile1/9 (and the later30 tail) to own XYZ velocity.
+//The pitch conversion deliberately retains the extra -1 on negative degrees.
+struct NativeProjectileOrientation {
+ static bool angles(const std::array<int32_t,3>& velocity,const PartMeshes& meshes,std::array<int16_t,3>& out){
+  const int32_t squared=NativeActorCachedPose::add(NativeActorPoseConversion::product(velocity[0],velocity[0]),NativeActorPoseConversion::product(velocity[2],velocity[2]));const int32_t horizontal=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);const int angle=NativeWeaponAim::elevationAngle(meshes,velocity,{0,65536,0});const int degrees=((angle&4095)*360+180)>>12;int pitch=degrees-90;if(pitch>180)pitch-=360;const uint16_t word=uint16_t(((pitch*4096/360)&4095)-(pitch<0?1:0));int16_t yaw;if(!NativeWeaponAim::heading({velocity[0],0,velocity[2]}, {},horizontal,meshes,yaw))return false;out={int16_t(word),yaw,0};return true;
+ }
+};
 struct NativeRadialContact {
  struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
  static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
