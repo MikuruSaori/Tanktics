@@ -539,6 +539,15 @@ struct NativeProjectileOrientation {
   const int32_t squared=NativeActorCachedPose::add(NativeActorPoseConversion::product(velocity[0],velocity[0]),NativeActorPoseConversion::product(velocity[2],velocity[2]));const int32_t horizontal=int32_t(SourceWeaponAim::root(uint32_t(squared))<<8);const int angle=NativeWeaponAim::elevationAngle(meshes,velocity,{0,65536,0});const int degrees=((angle&4095)*360+180)>>12;int pitch=degrees-90;if(pitch>180)pitch-=360;const uint16_t word=uint16_t(((pitch*4096/360)&4095)-(pitch<0?1:0));int16_t yaw;if(!NativeWeaponAim::heading({velocity[0],0,velocity[2]}, {},horizontal,meshes,yaw))return false;out={int16_t(word),yaw,0};return true;
  }
 };
+//41fc70 and4b81d0/4b8050/4b8110: fixed component division and
+//separate FISTP products. Test the raw low word BEFORE the angle12 mask.
+struct NativeProjectileSpiralGeometry {
+ using Vec=std::array<int32_t,3>;
+ static Vec spacing(const Vec& velocity,int count){Vec out;const float divisor=float(count*65536);for(int i=0;i<3;i++)out[i]=nativeFloatCallInteger(static_cast<long double>(float(velocity[i]))/divisor*65536.0L);return out;}
+ static uint16_t step(int type){const int32_t degrees=nativeFloatCallInteger(type==36?1966080.0L:1474560.0L),factor=nativeFloatCallInteger(745654.0625L);return uint16_t((uint32_t(NativeActorPoseConversion::product(degrees,factor))>>16)&4095u);}
+ static void rotate(Vec& value,uint16_t raw,int a,int b,const std::array<int,5120>& sine){if(!raw)return;const int index=raw&4095u;const int32_t x=value[a],y=value[b],cs=sine[size_t(index)+1024],sn=sine[size_t(index)];value[a]=NativeActorCachedPose::add(NativeActorPoseConversion::product(cs,x),int32_t(0u-uint32_t(NativeActorPoseConversion::product(y,sn))));value[b]=NativeActorCachedPose::add(NativeActorPoseConversion::product(y,cs),NativeActorPoseConversion::product(sn,x));}
+ static Vec radial(Vec value,uint16_t roll,const std::array<int16_t,3>& angles,const std::array<int,5120>& sine){rotate(value,roll,0,1,sine);rotate(value,uint16_t(angles[0]),1,2,sine);rotate(value,uint16_t(angles[1]),2,0,sine);return value;}
+};
 struct NativeRadialContact {
  struct Shape {std::array<int32_t,3> center{},axis{0,65536,0};int32_t horizontal=0,vertical=0,radius=0;};
  static Shape shape(const std::array<int32_t,3>& center,const PartRotation& matrix,const std::array<int32_t,6>& bounds){
