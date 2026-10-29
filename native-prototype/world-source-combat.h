@@ -510,6 +510,18 @@ struct NativeContactVectorArithmetic {
  static int32_t dot(const Vec& a,const Vec& b){return word(((static_cast<long double>(a[1])*b[1]+static_cast<long double>(a[2])*b[2])+static_cast<long double>(a[0])*b[0])/65536.0L);}
  static Vec cross(const Vec& a,const Vec& b){return {word((static_cast<long double>(float(a[1]))*b[2]-static_cast<long double>(a[2])*b[1])/65536.0L),word((static_cast<long double>(a[2])*float(b[0])-static_cast<long double>(float(a[0]))*b[2])/65536.0L),word((static_cast<long double>(float(a[0]))*b[1]-static_cast<long double>(float(a[1]))*float(b[0]))/65536.0L)};}
 };
+//4871e0 sizes protection from retained nominal bounds, independently of
+//the collision lowerY used for its origin. Preserve wrapped abs/add and the
+//41fc20 float-spill/unsigned-root length; scales outside1..10 do not animate.
+struct NativeProtectionConstruction {
+ static int32_t magnitude(int32_t n){return n<0?int32_t(0u-uint32_t(n)):n;}
+ static int32_t radius(const std::array<int32_t,6>& bounds){
+  const auto add=[](int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));};
+  const NativeContactVectorArithmetic::Vec extent{add(std::max(magnitude(bounds[0]),bounds[1]),32768),add(magnitude(add(bounds[3],int32_t(0u-uint32_t(magnitude(bounds[2]))))),32768),add(std::max(magnitude(bounds[4]),bounds[5]),32768)};
+  return add(NativeContactVectorArithmetic::length(extent),32768);
+ }
+ static int program(int32_t radius){const int scale=radius/65536;return scale>=1&&scale<=10?scale+10:-1;}
+};
 //41fe00 normalizes with quantized41fc20 lengths, the41fce0 low-word dot,
 //a spilled/rounded ratio and scaled index, then the original61c300 acos block.
 inline int NativeWeaponAim::elevationAngle(const PartMeshes& meshes,const Point& a,const Point& b){
