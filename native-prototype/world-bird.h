@@ -20,13 +20,15 @@ struct BirdMagnet {
  static int nativeAngle(int degrees){return ((int64_t(degrees)*4096/360)&4095)-(degrees<0?1:0);}
  static int nativePitchAngle(int degrees){const int multiplier=int(std::nearbyint(745654.0625f));const float scaled=float(double(multiplier)*double(float(degrees))/65536.0);const int value=int(std::nearbyint(scaled));return ((value/65536)&4095)-(degrees<0?1:0);}
  struct NativeBankPose {int speed=0,yaw=0,pitch=0,roll=0;};
- NativeBankPose planNativeBank(std::array<int32_t,3> velocity)const{
-  int yaw=this->yaw,pitch=this->pitch,roll=this->roll;
+ NativeBankPose planNativeBankState(std::array<int32_t,3> velocity,int yaw,int pitch,int roll,bool rawWords)const{
   velocity[1]=0;const int speed=ContactPhysics::forceLength({velocity[0]/65536.0,0,velocity[2]/65536.0});int target=yaw;
   if(speed){const int ratio=int(std::nearbyint(float(double(float(velocity[2]))/double(float(speed))*65536.0)));const int scaled=int(std::nearbyint(float(double(std::abs(int64_t(ratio)))*127.0)));const int index=scaled/65536;const int angle=meshes.atan.at(128+index);const int cosine=ratio<0?2048-angle:angle;target=(velocity[0]<1?-cosine:cosine)&4095;}
-  if(target!=4096){const int oldYaw=nativeDegrees(yaw),turn=nativeDelta(nativeDegrees(target)-oldYaw),oldPitch=nativeDegrees(pitch),oldRoll=nativeDegrees(roll);const int desiredPitch=int32_t(uint32_t(speed)<<6);pitch=partAngularSigned(nativePitchAngle((nativeDelta(desiredPitch-oldPitch)>>2)+oldPitch));roll=partAngularSigned(nativeAngle((nativeDelta((-turn>>1)-oldRoll)>>2)+oldRoll));yaw=nativeAngle((turn>>2)+oldYaw)&4095;}
+  if(target!=4096){const int oldYaw=nativeDegrees(yaw),turn=nativeDelta(nativeDegrees(target)-oldYaw),oldPitch=nativeDegrees(pitch),oldRoll=nativeDegrees(roll);const int desiredPitch=int32_t(uint32_t(speed)<<6);const int pitchWord=nativePitchAngle((nativeDelta(desiredPitch-oldPitch)>>2)+oldPitch),rollWord=nativeAngle((nativeDelta((-turn>>1)-oldRoll)>>2)+oldRoll);pitch=rawWords?int16_t(pitchWord):partAngularSigned(pitchWord);roll=rawWords?int16_t(rollWord):partAngularSigned(rollWord);yaw=nativeAngle((turn>>2)+oldYaw)&4095;}
   return {speed,yaw,pitch,roll};
  }
+ //49b780 writes the original raw words; the legacy raster view uses signed angles.
+ NativeBankPose planNativeBankFields(std::array<int32_t,3> velocity,const std::array<int16_t,3>& fields)const{return planNativeBankState(velocity,fields[1],fields[0],fields[2],true);}
+ NativeBankPose planNativeBank(std::array<int32_t,3> velocity)const{return planNativeBankState(velocity,yaw,pitch,roll,false);}
  int nativeBank(std::array<int32_t,3> velocity){const auto pose=planNativeBank(velocity);yaw=pose.yaw;pitch=pose.pitch;roll=pose.roll;return pose.speed;}
  void stepMagnet(){const bool on=crane.magnetEnabled();if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;}
  void step(){
