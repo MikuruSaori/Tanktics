@@ -9,6 +9,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <iomanip>
 #include <stdexcept>
 #include <string>
