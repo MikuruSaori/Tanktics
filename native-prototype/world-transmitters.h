@@ -1,9 +1,9 @@
 #pragma once
 // Class17 is the single transmitter beside the factory, separate from the
 // compound hostile receiver and the factory's output satellite.
-//Owns common1DC transform, recovered80000000/200 bits and private byte1. Other
+//Owns common1DC transform, saved-placement/applied pose, recovered80000000/200 bits and private byte1. Other
 //common flags remain with existing owners until full common-state migration.
-struct NativeTransmitterCommonState {WorldActorLedger::Handle actor;NativeActorTransformClock transform;bool known=false,boundsDisabled=false;uint8_t privateFlags=0;uint32_t mainBits=0x200u;std::array<int32_t,6> bounds{},savedBounds{};};
+struct NativeTransmitterCommonState {WorldActorLedger::Handle actor;NativeActorTransformClock transform;NativeActorCachedPose pose;bool known=false,boundsDisabled=false;uint8_t privateFlags=0;uint32_t mainBits=0x200u;std::array<int32_t,6> bounds{},savedBounds{};};
 struct NativeTransmitterTransitionProfile {
  struct Plan {NativeModelGraphicClock clock;int model=0,offModel=0,bank=0,sample=100;};
  template<class Read> static bool prepare(int era,bool active,const NativeModelGraphicClock& before,Read&& read,Plan& output){constexpr int selectors[]={1,0x1002,0x2002,0x3001},models[]={100,240,379,513},sounds[]={10,8,6,10};if(era<0||era>3)return false;const int selector=selectors[era]+(active?1:2);const auto* p=read(uint16_t(selector));if(!p)return false;Plan next;next.clock=before;next.offModel=models[era]+14;next.bank=era;next.sample=sounds[era];if(!next.clock.start(uint16_t(selector),*p,next.model))return false;output=next;return true;}
@@ -36,5 +36,5 @@ struct TransmitterPresentation {
  void step(const TransmitterBinding& b,const TransmitterCatalog& catalog){if(!clock.nativeOwner.expired())return;if(clock.program>=0)clock.step(catalog.programs.at(clock.program));if(!disabled&&!clock.active)clock.start(b.idle,catalog.programs.at(b.idle));}
  int mesh(const TransmitterBinding& b,const TransmitterCatalog& catalog)const{const int program=clock.program<0?b.idle:clock.program,frame=clock.program<0?0:clock.frame;return catalog.programs.at(program).frameMeshes.at(frame);}
 };
-struct TransmitterRuntime {int source=-1,sprite=-1,binding=-1,cachedMesh=-1;bool nativeBoundsDisabled=false;uint32_t nativeMainBits=0x200u;std::array<int32_t,6> nativeBounds{};TransmitterPresentation state;};
+struct TransmitterRuntime {int source=-1,sprite=-1,binding=-1,cachedMesh=-1;bool nativeBoundsDisabled=false;uint32_t nativeMainBits=0x200u;std::array<int32_t,6> nativeBounds{};const NativeTransmitterCommonState* nativeCommon=nullptr;TransmitterPresentation state;};
 const TransmitterCatalog& sharedTransmitterCatalog(){static const auto catalog=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-transmitter-models.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original transmitter model catalog; prepare-level.cjs L:0 --transmitters");return decodeTransmitterCatalog(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return catalog;}
