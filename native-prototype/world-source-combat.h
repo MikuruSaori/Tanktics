@@ -910,7 +910,8 @@ struct NativeActorPickupClock {uint8_t remaining=0,saved=0;bool remainingKnown=f
 //48c840 copied health/feedback bytes, for constructors that do not install
 //model health. Flags, motion, liquid and geometry remain with their real owners.
 struct NativeActorHealthFeedback {PartHealth health{0,0,0,0,0,true};ActorRecovery recovery;ActorGraphicFeedback feedback;};
-struct NativeActorTemplateFeedback : NativeActorHealthFeedback {NativeActorPickupClock pickupRestore{0,0,true,true};uint8_t projectionFlags=0,interactionMarker=255,pulseTicks=0;bool nativeGraphicFeedbackOwned=false;int actorPickupCategory=4;};
+struct NativeActorCommonFeedback : NativeActorHealthFeedback {NativeActorPickupClock pickupRestore{0,0,true,true};uint8_t projectionFlags=0,interactionMarker=255,pulseTicks=0;bool nativeGraphicFeedbackOwned=false;};
+struct NativeActorTemplateFeedback : NativeActorCommonFeedback {int actorPickupCategory=4;};
 struct NativeProjectileBody {
  bool known=false;IgnitionStatus nativeBurn;NativeActorLiquidState liquidState;NativeActorPickupClock pickupRestore;ActorRecovery recovery;ActorGraphicFeedback feedback;uint8_t projectionFlags=0,interactionMarker=255,pulseTicks=0;bool nativeGraphicFeedbackOwned=false;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
 };
