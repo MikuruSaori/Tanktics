@@ -169,3 +169,8 @@ User requested removal of the first startup video's black border in the current 
 ### 2026-10-31 - Playable exit promo disabled; age-menu return clarified
 
 User accepted the opening border correction, clarified alternate menu music starts upon returning to age selection, and requested removal of the demo outro trigger on normal exit. The promotional video files and slot mapping remain preserved; only automatic exit playback is removed. This supersedes the prior requested exit-video integration. HD presentation remains separate.
+
+
+### 2026-10-31 - Campaign dialogue left-click shortcut
+
+User requested LMB match Space for single-dialogue advancement. During campaign cinematics, a left-button press in the scene window now uses the existing Space input/narration-finish path; it does not trigger the full-scene skip. Mouse release and other buttons are excluded, and gameplay/pause clicks retain their existing handling. This is an intentional input modernization.

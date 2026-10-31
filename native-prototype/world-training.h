@@ -122,6 +122,8 @@ struct TrainingSession : MissionPresentation {
 };
 bool missionSkipEvent(const SDL_Event& event,bool active=true){return active&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_RETURN||event.key.key==SDLK_KP_ENTER);}
 bool trainingSkipEvent(const SDL_Event& event,bool tutorial){return missionSkipEvent(event,tutorial);}
+// Requested alternate gesture for a single campaign dialogue advance.
+bool missionDialogueAdvanceEvent(const SDL_Event& event,SDL_WindowID window){return (event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.key==SDLK_SPACE)||(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&event.button.windowID==window);}
 void trainingTests(const TrainingProgram& program,Components& components,Interactions& interactions){
  int checks=0;auto check=[&](bool ok,const char* name){checks++;if(!ok)throw std::runtime_error(name);};TrainingSession s(program,components,interactions);
  s.step();check(s.vm.timers[1]==1599&&!s.vm.enabled[83],"Training boot and timer order");check(s.protectedObjects[6]&&s.protectedObjects[10],"Training protected objects");
