@@ -170,11 +170,15 @@ void nativePhysicalLinkTests(){
 //from both the global/private actor registry and target-acquisition slots.
 struct NativePlayerTankRosters {
  using Handle=WorldActorLedger::Handle;static constexpr int Capacity=96;
- struct Player {bool known=false,present=false;uint16_t count=0;std::array<uint16_t,Capacity> uids{};};
+ struct Player {bool known=false,present=false,factoryKnown=false;uint16_t count=0,factoryUID=65535;std::array<uint16_t,Capacity> uids{};};
  enum Result {Unknown=-1,Refused=0,Changed=1};WorldActorLedger& ledger;std::array<Player,4> players{};
  explicit NativePlayerTankRosters(WorldActorLedger& actors):ledger(actors){}
  void initializeEmptyPointers(){for(auto& player:players){player={};player.known=true;}}
- bool create(int owner){if(owner<0||owner>=4||!players[owner].known||players[owner].present)return false;auto& player=players[owner];player={};player.known=player.present=true;player.uids.fill(0xffff);return true;}
+ bool create(int owner){if(owner<0||owner>=4||!players[owner].known||players[owner].present)return false;auto& player=players[owner];player={};player.known=player.present=player.factoryKnown=true;player.uids.fill(0xffff);return true;}
+ //4a0040 initializes player+D8 toFFFF;4a0470 overwrites the raw common UID.
+ //Known/null player pointers remain separate from that known invalid UID.
+ Result registerFactory(int owner,Handle actor){if(owner<0||owner>=4)return Refused;auto& player=players[owner];if(!player.known)return Unknown;if(!player.present)return Refused;if(!ledger.valid(actor))return Unknown;player.factoryUID=uint16_t(actor.slot);player.factoryKnown=true;return Changed;}
+ bool factoryUID(int owner,uint16_t& uid)const{if(owner<0||owner>=4)return false;const auto& player=players[owner];if(!player.known||!player.present||!player.factoryKnown)return false;uid=player.factoryUID;return true;}
  Result append(int owner,Handle actor){if(owner<0||owner>=4||actor.slot<0)return Refused;auto& player=players[owner];if(!player.known)return Unknown;if(!player.present||player.count>=Capacity)return Refused;if(!ledger.valid(actor))return Unknown;player.uids[player.count++]=uint16_t(actor.slot);return Changed;}
  Result erase(int owner,Handle actor){if(owner<0||owner>=4||actor.slot<0)return Refused;auto& player=players[owner];if(!player.known||!player.present||!ledger.valid(actor)||player.count>Capacity)return Unknown;int found=0;while(found<Capacity&&player.uids[found]!=actor.slot)++found;if(found==Capacity)return Refused;
   //Source searches all96 words, not just count. A match outside active count
