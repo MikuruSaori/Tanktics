@@ -62,6 +62,12 @@ struct NativeTankCommandPackets {
  void initializeMove(){move=pendingMove;move[16]=move[17]=0;}
  void initializeAttack(){attack=pendingAttack;std::copy(attack.bytes.begin()+1,attack.bytes.end(),stagedTarget.begin());}
 };
+//Wrapper private10..12 pending destination,13..15 current destination,
+//and E1 path index. Knowledge bits1/2/4 track each independent source span.
+struct NativeTankRouteState {
+ std::array<uint8_t,3> pending{},current{};uint16_t progress=0;uint8_t known=0;
+ void constructor(){*this={};known=7;}
+};
 //485cb0 initializes deployment;49d600 clears it on actual ground contact.
 // Scene placement, physics, per-member40000 flags and rendering are adapters.
 struct TankDeployment {
