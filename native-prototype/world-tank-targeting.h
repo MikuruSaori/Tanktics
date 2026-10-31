@@ -119,14 +119,32 @@ struct TankOrderModes {
   if(phase==TankOrderPhases::StopActive){moving();idle();attack();flags&=~0x08080000u;flags|=0x100000u;routeInitialized=false;}
   return e;
  }
- //4b1350 nested helper order, including repeated release/cancel/reset
- //calls. Descriptor cancellation preserves destination, nodes and witnesses.
- template<class Release,class Descriptor,class Motors,class Weapons> void cancelAllNative(bool stopForTracks,Release release,Descriptor descriptor,Motors motors,Weapons weapons){
-  auto releaseRoute=[&](){release();flags&=~0x1c0u;};
-  auto route=[&](){releaseRoute();flags&=~0x1c00u;flags|=0x10u;idleAccumulator=0;descriptor();if(stopForTracks)motors();};
-  auto target=[&](){flags&=~0x8000u;currentTargetUid=nextTargetUid=0xffff;currentTargetMode=nextTargetMode=1;weapons();};
-  route();releaseRoute();flags&=~0x800000u;route();flags&=~0x200000u;flags&=~0x20000000u;target();flags&=~0x20000u;target();route();flags&=~0x8000000u;flags&=~0x80000u;flags|=0x100000u;flags&=~0x20000000u;target();
+ //Original command helpers share the same B3/B7 and target words. Callbacks
+ //run at their native positions, including repeated cancellation/reset visits.
+ enum class NativeCommand {WaypointResult,RouteResult,IdleState,ResetTarget,CancelAcquisition,CancelIdle,CancelMovement,CancelAttack,CancelStop,StopInitialize,StopActive,IdleInitialize,IdleActive,CancelAll};
+ static bool nativeCommandUsesRoute(NativeCommand command){switch(command){case NativeCommand::RouteResult:case NativeCommand::CancelMovement:case NativeCommand::CancelAttack:case NativeCommand::StopActive:case NativeCommand::IdleInitialize:case NativeCommand::CancelAll:return true;default:return false;}}
+ template<class Release,class Descriptor,class Motors,class Weapons> bool nativeCommand(NativeCommand command,uint8_t mode,bool stopForTracks,Release release,Descriptor descriptor,Motors motors,Weapons weapons){
+  if(unsigned(command)>unsigned(NativeCommand::CancelAll))return false;
+  const auto waypoint=[&](uint8_t result){release();if(result==0)flags=(flags|0x80u)&~0x100u;else if(result==1)flags=(flags|0x100u)&~0x80u;else if(result==2)flags&=~0x180u;flags&=~0x40u;};
+  const auto idle=[&](uint8_t value){if(value){flags|=0x10u;idleAccumulator=0;}else flags&=~0x10u;};
+  const auto route=[&](uint8_t result){waypoint(2);if(result==0)flags=(flags|0x800u)&~0x1000u;else if(result==1)flags=(flags|0x1000u)&~0x800u;else if(result==2)flags&=~0x1800u;flags&=~0x400u;idle(1);descriptor();if(stopForTracks)motors();};
+  const auto target=[&](){flags&=~0x8000u;currentTargetUid=nextTargetUid=0xffff;currentTargetMode=nextTargetMode=1;weapons();};
+  const auto scan=[&](){flags&=~0x20000000u;target();};
+  const auto cancelIdle=[&](){flags&=~0x200000u;scan();};
+  const auto moving=[&](uint8_t result){flags&=~0x800000u;route(2);if(result<2)flags|=0x100000u;};
+  const auto attack=[&](uint8_t result){flags&=~0x20000u;target();route(2);if(result<2)flags|=0x100000u;};
+  const auto stop=[&](uint8_t result){flags&=~0x80000u;if(result<2)flags|=0x100000u;};
+  switch(command){
+   case NativeCommand::WaypointResult:waypoint(mode);break;case NativeCommand::RouteResult:route(mode);break;case NativeCommand::IdleState:idle(mode);break;case NativeCommand::ResetTarget:target();break;case NativeCommand::CancelAcquisition:scan();break;case NativeCommand::CancelIdle:cancelIdle();break;case NativeCommand::CancelMovement:moving(mode);break;case NativeCommand::CancelAttack:attack(mode);break;case NativeCommand::CancelStop:stop(mode);break;
+   case NativeCommand::StopInitialize:flags=(flags&~0x40000u)|0x80000u;break;
+   case NativeCommand::StopActive:moving(2);cancelIdle();attack(2);flags&=~0x8000000u;stop(1);break;
+   case NativeCommand::IdleInitialize:stop(2);moving(2);attack(2);cancelIdle();flags&=~0x8100000u;flags|=0x200000u;break;
+   case NativeCommand::IdleActive:if(!(flags&0x20000000u))flags|=0x10000000u;break;
+   case NativeCommand::CancelAll:route(2);waypoint(2);moving(2);cancelIdle();attack(2);flags&=~0x8000000u;stop(1);scan();break;
+  }return true;
  }
+ //4b1350 retains the exact nested source order through the same primitives.
+ template<class Release,class Descriptor,class Motors,class Weapons> void cancelAllNative(bool stopForTracks,Release release,Descriptor descriptor,Motors motors,Weapons weapons){nativeCommand(NativeCommand::CancelAll,2,stopForTracks,release,descriptor,motors,weapons);}
  Events step(bool ready,bool routeEnded=false){Events e;if(!ready||!supported()){e.supported=supported();return e;}TankOrderPhases::visit(flags,[&](auto phase){const auto part=stepPhase(phase,routeEnded);e.cancelMovement=e.cancelMovement||part.cancelMovement;e.resetTarget=e.resetTarget||part.resetTarget;e.startMovement=e.startMovement||part.startMovement;});return e;
  }
 };

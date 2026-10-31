@@ -170,16 +170,20 @@ inline void sourcePlayerDestinationTests(){
 //than zeroing its entire storage. Native tank IDs still own reservation cells.
 struct SourceNativePathDescriptors {
  struct Record {WorldActorLedger::Handle actor;uint64_t allocation=0;NativePathDescriptor path;NativeGridPath::Result result;};
- LevelSimulation& sim;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
+ LevelSimulation& sim;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;std::shared_ptr<void> commandLifetime=std::make_shared<int>(0);
  explicit SourceNativePathDescriptors(LevelSimulation& s):sim(s),solver(s.level.def.dimension,s.level.def.dimension){if(sim.actors.nativePathRetiring)throw std::runtime_error("Native path buffer retirement already bound");sim.actors.nativePathRetiring=[this](auto actor,int index){if(index<0||index>=int(records.size()))throw std::runtime_error("Native path retirement descriptor outside registry");auto& row=records[index];if(!NativePhysicalLinks::same(row.actor,actor)||row.allocation!=sim.actors.nativePathGenerations[index])return;std::vector<NativePathDescriptor::Cell>().swap(row.path.nodes);row.result={};row.actor={};row.allocation=0;};}
  SourceNativePathDescriptors(const SourceNativePathDescriptors&)=delete;
  SourceNativePathDescriptors& operator=(const SourceNativePathDescriptors&)=delete;
- ~SourceNativePathDescriptors(){sim.actors.nativePathRetiring={};}
+ ~SourceNativePathDescriptors(){commandLifetime.reset();sim.actors.nativePathRetiring={};}
  Record* lookup(int index){
   if(index<0||index>=int(records.size()))return nullptr;const auto owner=sim.actors.nativePaths[index];if(sim.actors.nativePathIndex(owner)!=index)return nullptr;
   auto& row=records[index];const auto allocation=sim.actors.nativePathGenerations[index];if(row.actor.slot!=owner.slot||row.actor.generation!=owner.generation||row.allocation!=allocation){row.actor=owner;row.allocation=allocation;row.path.reset(true);row.result={};}return &row;
  }
  Record* forActor(WorldActorLedger::Handle actor){const int index=sim.actors.nativePathIndex(actor);auto* row=lookup(index);return row&&row->actor.slot==actor.slot&&row->actor.generation==actor.generation?row:nullptr;}
+ //Adopt current constructor allocations once when exposing native services.
+ //The retained callback itself is read-only, including command preflight. New
+ //unadopted allocations refuse until their existing constructor lookup runs.
+ LevelSimulation::NativeTankCommandServices tankCommandServices(){for(int index=0;index<int(records.size());index++)lookup(index);LevelSimulation::NativeTankCommandServices services;services.source=&sim;services.owner=commandLifetime;const auto owner=services.owner;services.path=[this,owner](auto actor)->NativePathDescriptor*{if(owner.expired()||!sim.actors.valid(actor))return nullptr;const int index=sim.actors.nativePathIndex(actor);if(index<0||index>=int(records.size()))return nullptr;auto& row=records[index];return NativePhysicalLinks::same(row.actor,actor)&&row.allocation==sim.actors.nativePathGenerations[index]?&row.path:nullptr;};return services;}
  bool request(int group,int32_t x,int32_t z,int32_t minimumSquared,int32_t maximumSquared,bool fresh){
   if(sim.paused||minimumSquared<0||maximumSquared<0||group<0||group>=int(sim.level.components.stacks.size())||sim.level.components.stacks[group].empty())return false;
   auto* row=forActor(sim.actorOwners.wrapper(group));if(!row)return false;const auto at=sim.physics.position(sim.level.components.stacks[group].front());
