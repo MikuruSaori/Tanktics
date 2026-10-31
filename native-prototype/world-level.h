@@ -1586,15 +1586,21 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void stepNativeLiquidDripGraphics(){if(paused||!nativeLiquidDrips.count)return;for(size_t i=0;i<liquidDrips.size();i++)if(nativeLiquidDrips.find(nativeLiquidDrips.entries[i].actor)>=0&&liquidDrips[i].nativeGraphicOwner.expired())liquidDrips[i].graphic.step(level.effectArtwork.programs[13+nativeLiquidDrips.entries[i].data[2]]);}
  //49a3c0/49ae00 point forces and49d9b0/49d590 terrain landing.
  //Actor-pair contacts remain a prerequisite for connecting ordinary residue.
+ //49a360 only: the caller owns wake/sleep and49a240 animation.
+ bool stepNativeLiquidDripMotion(WorldActorLedger::Handle actor){
+  if(paused)return false;const int index=nativeLiquidDrips.find(actor);if(index<0)return false;auto& drip=liquidDrips[index];WorldActorLedger::Handle parent;
+  if(!nativePhysicalParent(actor,parent)||parent.slot>=0||(drip.motion.known&3u)!=3u||!(drip.flags&1u))return false;
+  const ContactVector velocity=physics.forces({drip.velocity[0]/65536.0,drip.velocity[1]/65536.0,drip.velocity[2]/65536.0},bool(drip.motion.bits&2u)&&drip.liquidState.material<7,true,-1,true,drip.liquidState.material,0,drip.flags);drip.velocity=SourceCombat::fixedPoint(velocity);NativeRootPhysicalClock::constrain(drip.flags,drip.velocity);
+  NativeRootPoseDispatch::step(actors.slots[actor.slot].nativeClass,drip.pose.logicalPosition,drip.velocity,[&](auto stage){if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Invalid native droplet pose dispatch");const auto poseUpdate=updateNativeLiquidDripRootPose(drip);if(poseUpdate.stampsGrid())stampNativeLiquidDrip(actor);});
+  if(NativeRootPhysicalClock::contacts(drip.flags,true))stepNativeLiquidDripContacts(actor);
+  return true;
+ }
  void stepNativeLiquidDripRoot(WorldActorLedger::Handle actor){if(paused)return;const int index=nativeLiquidDrips.find(actor);if(index<0)return;auto& drip=liquidDrips[index];WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent)||parent.slot>=0)return;
    //488fb0 calls484fa0(1);80000 prevents a class19 root becoming grounded.
-   if((drip.motion.known&3u)!=3u)throw std::runtime_error("Native droplet root requires actual known physical mode");const uint16_t mode=drip.motion.bits;
-   if(NativeRootPhysicalClock::begin(drip.flags,mode,drip.pose.logicalPosition,drip.pose.previousPosition,drip.pose.angles,drip.pose.previousAngles)){
-
-   const ContactVector velocity=physics.forces({drip.velocity[0]/65536.0,drip.velocity[1]/65536.0,drip.velocity[2]/65536.0},bool(drip.motion.bits&2u)&&drip.liquidState.material<7,true,-1,true,drip.liquidState.material,0,drip.flags);drip.velocity=SourceCombat::fixedPoint(velocity);NativeRootPhysicalClock::constrain(drip.flags,drip.velocity);
-   NativeRootPoseDispatch::step(actors.slots[actor.slot].nativeClass,drip.pose.logicalPosition,drip.velocity,[&](auto stage){if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Invalid native droplet pose dispatch");const auto poseUpdate=updateNativeLiquidDripRootPose(drip);if(poseUpdate.stampsGrid())stampNativeLiquidDrip(actor);});
-   if(NativeRootPhysicalClock::contacts(drip.flags,true))stepNativeLiquidDripContacts(actor);
-   NativeRootPhysicalClock::finish(drip.flags,drip.motion.bits,true);
+   if((drip.motion.known&3u)!=3u)throw std::runtime_error("Native droplet root requires actual known physical mode");
+   if(NativeRootPhysicalClock::begin(drip.flags,drip.motion.bits,drip.pose.logicalPosition,drip.pose.previousPosition,drip.pose.angles,drip.pose.previousAngles)){
+    if(!stepNativeLiquidDripMotion(actor))throw std::runtime_error("Native droplet movement unresolved");
+    NativeRootPhysicalClock::finish(drip.flags,drip.motion.bits,true);
    }
    //499f80 calls49a240 after movement/contact/sleep, even for inactive roots.
    if(!stepNativePhysicalSubtreeAnimation(actor,[this](auto current,auto& access){return nativeBodyPhysicalAnimationAccess(current,access);}))throw std::runtime_error("Native droplet applied animation unresolved uid="+std::to_string(actor.slot));
@@ -4346,13 +4352,23 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;if(!(spatial&4u)&&(spatial&1u)&&stepNativeIndependentSceneryContact(actor)==Selection::Unresolved)return IndependentTailUnresolved;if(!nativePhysicalParent(actor,parent))return IndependentTailUnresolved;if(parent.slot>=0)return IndependentTailParented;
   if(!nativePhysicalRootVelocity(actor,velocity))return IndependentTailUnresolved;const auto result=stepNativeIndependentContactTail(actor,velocity,out);if(result==IndependentTailComplete&&!writeNativeIndependentVelocity(actor,velocity))throw std::runtime_error("Native resource contact tail lost admitted velocity storage");return result;
  }
+ //49a360 for migrated independent class0/9. This phase does not sleep,
+ //apply animation or retire actors; the shared ordered caller owns those.
+ bool stepNativeIndependentPhysicalMotion(WorldActorLedger::Handle actor,NativeActorLiquidState::Event* event=nullptr){
+  const auto* known=nativeIndependentContactPose(actor);
+  if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||!known->nativeVelocityOwned||!physicalLinks.children(actor).empty())return false;
+  std::array<int32_t,3> velocity;if(!nativePhysicalRootVelocity(actor,velocity))return false;
+  if(prepareNativeIndependentPhysicalRoot(actor,velocity,known->liquidState.material)!=IndependentPoseReady)return false;
+  if(!writeNativeIndependentVelocity(actor,velocity))throw std::runtime_error("Native independent root lost admitted velocity ownership");
+  return stepNativeIndependentContactPass(actor,event)!=IndependentTailUnresolved;
+ }
  //499f80 independent class0/9 continuation. Each stage consumes actual
  //predecessor output; contact may reparent the actor before final animation.
  //Canonical velocity ownership is required only for an awake root. Sleeping
  //actors still apply49a240 without reading an unrelated velocity provider.
  bool stepNativeIndependentPhysicalVisit(WorldActorLedger::Handle actor,const NativePhysicalAnimationLookup& animation,NativeActorLiquidState::Event* event=nullptr){
   const auto* known=nativeIndependentContactPose(actor);if(paused||!animation||!known||!known->snapshotTaken||!known->motion.freeKnown()||!physicalLinks.children(actor).empty())return false;uint32_t projected=known->flags;const bool awake=NativeRootPhysicalClock::begin(projected,known->motion.bits,known->pose.logicalPosition,known->pose.previousPosition,known->pose.angles,known->pose.previousAngles);
-  if(awake){std::array<int32_t,3> velocity;if(!known->nativeVelocityOwned||!nativePhysicalRootVelocity(actor,velocity))return false;const int liquid=known->liquidState.material;if(prepareNativeIndependentPhysicalRoot(actor,velocity,liquid)!=IndependentPoseReady)return false;if(!writeNativeIndependentVelocity(actor,velocity))throw std::runtime_error("Native independent root lost admitted velocity ownership");if(stepNativeIndependentContactPass(actor,event)==IndependentTailUnresolved||!finishNativeIndependentPhysicalRoot(actor))return false;}
+  if(awake&&(!stepNativeIndependentPhysicalMotion(actor,event)||!finishNativeIndependentPhysicalRoot(actor)))return false;
   return stepNativePhysicalSubtreeAnimation(actor,animation);
  }
  //499f80 reads the same live pose/flags/18e owners as class callbacks.
@@ -4384,6 +4400,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   uint16_t mode;if(!value.readMode(mode))return false;out=value;return true;
  }
  using NativePhysicalRootMotion=std::function<bool(WorldActorLedger::Handle)>;
+ bool stepNativePhysicalRootMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor){
+  if(paused||context.source!=&level||context.frameActorSource||!actors.valid(actor))return false;
+  const auto* flags=nativeContactFlags(context,actor);if(!flags||!(*flags&1u))return false;
+  const int cls=actors.slots[actor.slot].nativeClass;
+  if(cls==0||cls==9)return stepNativeIndependentPhysicalMotion(actor);
+  if(cls==19){const int index=nativeLiquidDrips.find(actor);return index>=0&&liquidDrips[index].nativeGraphicOwner.lock()==context.clockLifetime&&stepNativeLiquidDripMotion(actor);}
+  return false; //Other class motion/contact owners must be joined explicitly.
+ }
+ NativePhysicalRootMotion nativeSharedPhysicalRootMotion(NativeResourceStartupContext& context){const std::weak_ptr<void> owner=context.clockLifetime;return [this,&context,owner](auto actor){return !owner.expired()&&stepNativePhysicalRootMotion(context,actor);};}
  //The root portion of499f80. Motion is49a360 only, not another complete
  //root visit. Death cleanup, conditional49a0e0 and the phase counter belong
  //to its caller. Read each global slot at visitation time, not a saved list.
@@ -10165,6 +10190,27 @@ void levelNativePhysicalRootFrameTests(LevelSimulation& sim,LevelSimulation::Nat
  check(sim.nativePhysicalFrameAccess(context,probe,body),"Sleep fixture retains original body mode/flags pointers");body.pose->snapshot();body.mode->bits=1u;body.mode->known=3;*body.flags=0x2000u;int wakeCalls=0;
  check(sim.stepNativePhysicalRootActors(context,[&](auto actor){check(NativePhysicalLinks::same(actor,probe)&&(*body.flags&1u),"Source wake publishes awake on the real root before49a360");++wakeCalls;body.mode->bits=0u;return true;},&unresolved)&&wakeCalls==1&&!(*body.flags&1u),"Post-motion sleep rereads changed actual free mode before final animation");
  const auto beforeFlags=*body.flags;sim.paused=true;check(!sim.stepNativePhysicalRootActors(context,[&](auto){++wakeCalls;return true;},&unresolved)&&*body.flags==beforeFlags&&wakeCalls==1,"Paused native root scan does not publish another frame");sim.paused=false;
+ //Now use actual49a360 motion, not the scheduling witnesses above.
+ const auto nativeMotion=sim.nativeSharedPhysicalRootMotion(context);using Vec=std::array<int32_t,3>;
+ for(int cls:{0,9}){
+  for(const auto actor:roots){Sim::NativePhysicalFrameAccess access;check(sim.nativePhysicalFrameAccess(context,actor,access),"Real motion fixture retains all canonical root owners");*access.flags=0x200000u;}
+  Actor moving;for(const auto actor:roots){const auto* state=sim.nativeIndependentContactPose(actor);if(sim.actors.slots[actor.slot].nativeClass==cls&&state&&state->nativeVelocityOwned){moving=actor;break;}}
+  check(sim.actors.valid(moving),"Actual scene supplies both independent part and resource motion owners");auto* state=sim.nativeBodyContactPose(moving);const Vec at{40*65536,100*65536,40*65536};
+  check(sim.setNativeIndependentContactPose(moving,at,2,{}),"Ordered real motion starts from the canonical independent root cache");state->flags=3u;state->motion.bits=1u;state->motion.known=3;state->liquidState={};state->transform.start(7,sharedActorTransforms().programs[7]);
+  check(sim.writeNativeIndependentVelocity(moving,{4096,0,8192})&&sim.snapshotNativePhysicalSubtree(context,moving),"Ordered motion uses actual velocity and source history ownership");const auto history=state->pose.previousWorld;const int clock=state->transform.frame;const auto seed=sim.physics.randomState;
+  check(sim.stepNativePhysicalRootActors(context,nativeMotion,&unresolved),("Actual native root motion unresolved uid="+std::to_string(unresolved)+" class="+std::to_string(cls)).c_str());
+  Vec velocity;check(sim.nativePhysicalRootVelocity(moving,velocity)&&velocity==Vec{4096,-8192,8192}&&state->pose.logicalPosition==Vec{at[0]+4096,at[1]-8192,at[2]+8192},"Native ordered scan applies original free gravity and XYZ integration exactly once to parts and resources");
+  check(state->pose.previousWorld==history&&state->pose.appliedFrame==33&&state->pose.world[5]==512&&state->transform.frame==clock&&sim.physics.randomState==seed,"Real force/contact motion is followed by source animation without advancing clocks history or RNG");
+  const auto pose=state->pose.world;state->nativeVelocityOwned=false;check(!nativeMotion(moving)&&state->pose.world==pose,"Native dispatch refuses an awake independent root missing its actual velocity before pose mutation");state->nativeVelocityOwned=true;
+ }
+ for(const auto actor:roots){Sim::NativePhysicalFrameAccess access;check(sim.nativePhysicalFrameAccess(context,actor,access),"Droplet motion fixture retains canonical sleeping neighbors");*access.flags=0x200000u;}
+ Actor falling;check(sim.constructNativeSharedLiquidDrip(context,1,models,falling)==Sim::SharedTransientCreated,"Real ordered movement allocates its canonical physical liquid actor");auto& drip=sim.liquidDrips[sim.nativeLiquidDrips.find(falling)];const Vec at{40*65536,100*65536,40*65536};drip.flags=3u;drip.motion.bits=1u;drip.motion.known=3;drip.velocity={4096,0,8192};drip.pose.logicalPosition=at;sim.commitNativeLiquidDripPose(drip);sim.stampNativeLiquidDrip(falling);drip.pose.snapshot();
+ const auto history=drip.pose.previousWorld;const auto sprite=context.clocks->owners[falling.slot].sprite;const auto seed=sim.physics.randomState;
+ check(sim.stepNativePhysicalRootActors(context,nativeMotion,&unresolved),"Canonical ordered frame invokes actual class19 forces pose and contact continuation");
+ check(drip.velocity==Vec{4096,-8192,8192}&&drip.pose.logicalPosition==Vec{at[0]+4096,at[1]-8192,at[2]+8192},"Physical droplet gravity and translation run exactly once through shared dispatch");
+ check(drip.pose.previousWorld==history&&NativeGraphicAnimationPhase::same(context.clocks->owners[falling.slot].sprite,sprite)&&sim.physics.randomState==seed,"Droplet root motion does not advance graphic animation, history or residue RNG");
+ check(sim.retireNativeSharedLiquidDrip(context,falling,sim.nativeSharedTransientCleanupServices(context))&&sim.actors.count==actorCount&&context.graphics.count==graphicCount,"Real moving droplet releases actual shared owners after ordered frame work");
+ const auto bird=sim.nativeCarrierTransformActors[1];auto* birdFlags=sim.nativeContactFlags(context,bird);check(birdFlags!=nullptr,"Actual bird retains canonical flags while its full motion dispatch is unfinished");*birdFlags|=1u;const auto birdPose=context.flyingBody->pose.world;check(!nativeMotion(bird)&&context.flyingBody->pose.world==birdPose,"Unjoined native flying motion refuses rather than running an older compatibility update");
  std::cout<<checks<<" native ordered physical-root frame checks passed ("<<roots.size()<<" actual roots)\n";
 }
 void levelNativeStartingScenePoseAdmissionTests(){
