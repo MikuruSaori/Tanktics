@@ -25,13 +25,17 @@ struct GameplayPauseArt {
    for(int y=0;y<127;y++)for(int x=0;x<111;x++){const auto index=tanks[frame][size_t(y)*111+x];if(index||frame!=0)source[size_t(y+16)*640+x+265]=index;}
    // Preserve the original banner silhouette and its two-pixel black shadow.
    // The source button placeholders begin below it and are cleared separately.
-   std::array<int,640> bannerBottom{};bannerBottom.fill(119);for(int x=36;x<609;x++)for(int y=80;y<160;y++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
-   for(int x=36;x<609;x++){const int bottom=bannerBottom[x],shadowBottom=(x>=240&&x<=400)?std::max(bottom,bannerBottom[640-x]):bottom;for(int y=120;y<160;y++)if(y>shadowBottom+2)source[size_t(y)*640+x]=blue;else if(y>bottom)source[size_t(y)*640+x]=0;}
+   std::array<int,640> bannerBottom{};bannerBottom.fill(-1);for(int x=36;x<609;x++)for(int y=40;y<160;y++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
+   for(int x=36;x<609;x++){const int bottom=bannerBottom[x],shadowBottom=(x>=240&&x<=400)?std::max(bottom,bannerBottom[640-x]):bottom;const int shadowEnd=((x>=48&&x<=250)||(x>=390&&x<=590))?125:shadowBottom+2;for(int y=120;y<160;y++)if(y>shadowEnd)source[size_t(y)*640+x]=blue;else if(y>bottom)source[size_t(y)*640+x]=0;}
+   // Continue the original straight right rail behind the banner. Preserve its
+   // foreground red art and two-pixel shadow; borrow only the unobscured rail.
+   for(int y=40;y<160;y++){int logoRight=-1;for(int x=390;x<640;x++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)logoRight=x;}for(int x=std::max(609,logoRight+3);x<=628;x++)source[size_t(y)*640+x]=background[160*640+x];}
    for(int y=0;y<40;y++)for(int x=0;x<466;x++)source[size_t(y+424)*640+x+90]=helpBackground[size_t(y)*466+x];
    // Explicit scanline silhouette follows the original colored outer contour.
    // Fill its interior regardless of pixel darkness; never flood through shadows.
    std::array<int,480> left,right,footerLeft,footerRight;left.fill(640);right.fill(-1);footerLeft.fill(640);footerRight.fill(-1);
    for(int y=0;y<480;y++)for(int x=0;x<640;x++){const int k=background[size_t(y)*640+x]*3;const int r=palette[k],g=palette[k+1],b=palette[k+2];if(std::max({r,g,b})>32){left[y]=std::min(left[y],x);right[y]=std::max(right[y],x);}if(y>=417&&r>32&&r>g*2&&r>b*2){footerLeft[y]=std::min(footerLeft[y],x);footerRight[y]=std::max(footerRight[y],x);}}
+   for(int y=40;y<160;y++)right[y]=std::max(right[y],628);
    auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(int y=0;y<480;y++)for(int x=0;x<640;x++){const bool body=x>=left[y]&&x<=right[y];const bool footerShadow=y>=3&&x>=footerLeft[y-3]+2&&x<=footerRight[y-3]+2;if(body||footerShadow)pixels[size_t(y)*640+x]=color(source[size_t(y)*640+x]);}
 
   }

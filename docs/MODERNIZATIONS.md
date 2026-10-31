@@ -206,3 +206,7 @@ User requested removing the left exterior black line, reducing the footer shadow
 ### 2026-10-31 - Framed pause menu accepted and installed
 
 User accepted the final contour-refined menu and explicitly requested it as the default. Original main-menu art/logo and NEWHEAD font pixels are reused; new pause layout, exterior alpha silhouette, symmetric emblem shadow repair, short contour-following footer shadow and checkbox-only hover are accepted presentation modernizations. Prior pause-review pending statuses are superseded. Normal playable3ABBE337 now includes this menu; original/enhanced HD presentation switch remains separate.
+
+### 2026-10-31 - User-specified pause banner pixel cleanup
+
+User supplied manually cleaned banner-edge pixels in red circles and requested right outer rail/shadow continue behind the logo through the green-circled notch. Matched the straight black lower banner edge on both sides, retained the actual curved corner contour instead of the previous119px minimum, and continued the right rail from the unobscured original source row160 while preserving foreground logo pixels and its two-pixel shadow. Explicit alpha reaches the rail's actual628px edge through source y40..159; no extra outer width is added. Original fonts/buttons/footer remain unchanged. This refines the accepted presentation modernization, not recovered original behavior.
