@@ -60,6 +60,9 @@ struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool vali
 // deliberately does not manufacture physical velocity from mouse displacement.
 struct NativeFlyingCommandState {
  uint32_t flags=0;int32_t x=0,z=0;
+ //488b40 cold private bytes4..A;4920b0 shifts six and appends once.
+ std::array<uint8_t,7> history{};
+ void record(uint8_t opcode){for(size_t i=0;i+1<history.size();i++)history[i]=history[i+1];history.back()=opcode;}
  //492000 type1: disabled input drops a new packet, preserving earlier words.
  bool queue(int16_t dx,int16_t dz){if(flags&0x80u)return false;flags|=8u;x=int32_t(dx)*256;z=int32_t(dz)*256;return true;}
  bool pending()const{return (flags&8u)!=0;}
