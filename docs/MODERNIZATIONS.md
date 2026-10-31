@@ -179,3 +179,8 @@ User requested LMB match Space for single-dialogue advancement. During campaign 
 ### 2026-10-31 - Credits font restoration supersedes temporary typography
 
 The normal credits now use original FENDFNT1/FENDFNT2 glyph pixels, advances and palette colours, including normal-mode '*'/'*0' selection. This is recovered original presentation, not a modernization or HD enhancement. Original18px font height now determines19px line pitch, superseding the temporary SDL8px/16px spacing. The previously accepted uniform row-insertion improvement remains; exact original insertion quirks and optional M-key special mode are not claimed reproduced.
+
+
+### 2026-10-31 - Training submenu music exception
+
+User specifically requested returning from Training selection preserve the currently playing menu track without restarting it. Training is excluded from the requested alternate-theme return transition; age selection and Time Trial keep that transition. This is a user-directed menu-music policy, not a new recovered-original timing claim. Actual Training gameplay exit remains outside this submenu change.
