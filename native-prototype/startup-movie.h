@@ -47,7 +47,25 @@ inline StartupResult playStartupMovie(SDL_Window*,SDL_Renderer* renderer,const s
 //Slot8 is the user-requested supplied promotional exit clip, used on confirmed exit.
 inline const char* mediaMovieName(int id){static const char* clips[]={nullptr,"intro","dragon","heli","saucer","end","dmaman","inter","exit"};return id>=1&&id<=8?clips[id]:nullptr;}
 inline std::filesystem::path enhancedMoviePath(const std::filesystem::path& home,int id){const auto* name=mediaMovieName(id);if(!name)throw std::runtime_error("Unavailable original movie slot");return home.parent_path()/"game/media-enhanced/real-esrgan-1280x960"/(std::string(name)+".mp4");}
-inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={},StartupGamepads* owner=nullptr){
+// Interplay's supplied clip has17 black source rows at each edge of its240px
+// canvas. Trim those only for this requested fullscreen opening presentation.
+inline SDL_FRect openingMovieSource(int width,int height,int outputWidth,int outputHeight){
+ const float border=height*(17.0f/240.0f);SDL_FRect source{0,border,float(width),height-2*border};
+ const float aspect=float(outputWidth)/outputHeight;
+ if(source.w/source.h>aspect){const float w=source.h*aspect;source.x+=(source.w-w)/2;source.w=w;}
+ else{const float h=source.w/aspect;source.y+=(source.h-h)/2;source.h=h;}return source;
+}
+struct OpeningMoviePresentation {
+ SDL_Renderer* renderer;bool enabled;int width=0,height=0;SDL_RendererLogicalPresentation mode=SDL_LOGICAL_PRESENTATION_DISABLED;SDL_Rect viewport{},clip{};bool customViewport=false,clipped=false;float scaleX=1,scaleY=1;
+ OpeningMoviePresentation(SDL_Renderer* r,bool fill):renderer(r),enabled(fill){if(!enabled)return;
+  if(!SDL_GetRenderLogicalPresentation(r,&width,&height,&mode)||!SDL_GetRenderViewport(r,&viewport)||!SDL_GetRenderClipRect(r,&clip)||!SDL_GetRenderScale(r,&scaleX,&scaleY))throw std::runtime_error(SDL_GetError());customViewport=SDL_RenderViewportSet(r);clipped=SDL_RenderClipEnabled(r);
+  if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED)||!SDL_SetRenderViewport(r,nullptr)||!SDL_SetRenderClipRect(r,nullptr)||!SDL_SetRenderScale(r,1,1))throw std::runtime_error(SDL_GetError());
+ }
+ ~OpeningMoviePresentation(){if(enabled){SDL_SetRenderLogicalPresentation(renderer,width,height,mode);SDL_SetRenderViewport(renderer,customViewport?&viewport:nullptr);SDL_SetRenderClipRect(renderer,clipped?&clip:nullptr);SDL_SetRenderScale(renderer,scaleX,scaleY);}}
+ bool draw(SDL_Texture* texture,int w,int h){if(!enabled)return SDL_RenderTexture(renderer,texture,nullptr,nullptr);int ow=0,oh=0;if(!SDL_GetCurrentRenderOutputSize(renderer,&ow,&oh)||ow<=0||oh<=0)return false;const auto source=openingMovieSource(w,h,ow,oh);return SDL_RenderTexture(renderer,texture,&source,nullptr);}
+};
+inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={},StartupGamepads* owner=nullptr,bool fillOpening=false){
+ OpeningMoviePresentation presentation(renderer,fillOpening);
  EnhancedMovie movie(path);auto pcm=movie.audio(path);StartupGamepads local(!owner);auto& pads=owner?*owner:local;
  struct Playback {SDL_Texture* texture=nullptr;SDL_AudioStream* stream=nullptr;bool audio=false;~Playback(){if(stream)SDL_DestroyAudioStream(stream);if(audio)SDL_QuitSubSystem(SDL_INIT_AUDIO);if(texture)SDL_DestroyTexture(texture);}} playback;
  playback.texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_XRGB8888,SDL_TEXTUREACCESS_STREAMING,int(movie.width),int(movie.height));if(!playback.texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(playback.texture,SDL_SCALEMODE_LINEAR);
@@ -57,8 +75,8 @@ inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const 
  const auto duration=std::max<Uint64>(Uint64(movie.duration)*100,Uint64(pcm.size())*1000000000/(2*movie.audioChannels*movie.audioRate));
  while(SDL_GetTicksNS()-started<duration){SDL_Event event{};while(SDL_PollEvent(&event)){if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED)pads.scan();if(displayEvent&&displayEvent(event))continue;if(event.type==SDL_EVENT_QUIT)return StartupResult::Quit;if(startupSkip(event))return StartupResult::Skipped;}
   const auto elapsed=SDL_GetTicksNS()-started;while(pending&&Uint64(std::max<LONGLONG>(0,movie.timestamp))*100<=elapsed){if(!SDL_UpdateTexture(playback.texture,nullptr,movie.pixels.data(),int(movie.width*4)))throw std::runtime_error(SDL_GetError());displayed=true;pending=movie.next();}
-  SDL_SetRenderDrawColor(renderer,0,0,0,255);if(!SDL_RenderClear(renderer)||(displayed&&!SDL_RenderTexture(renderer,playback.texture,nullptr,nullptr))||!SDL_RenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(4);
+  SDL_SetRenderDrawColor(renderer,0,0,0,255);if(!SDL_RenderClear(renderer)||(displayed&&!presentation.draw(playback.texture,int(movie.width),int(movie.height)))||!SDL_RenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(4);
  }return StartupResult::Finished;
 }
 inline StartupResult playMediaMovie(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int id,int volume,const std::function<bool(const SDL_Event&)>& event={}){const auto path=enhancedMoviePath(home,id);if(!std::filesystem::is_regular_file(path)){std::cerr<<"Movie unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}return playEnhancedMovie(window,renderer,path,volume,event);}
-inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}
+inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads,id==7);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}
