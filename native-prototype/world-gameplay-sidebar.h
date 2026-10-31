@@ -14,12 +14,14 @@ struct NativeCarriedHealthReadout {
   return height-whole;
  }
 };
+//419c60 owns cached stock-fill geometry and masked redraw writes, not stock.
+struct NativeFactoryStockReadout {bool known=false,fillKnown=false;uint8_t redraw=0,redrawMask=0,backgroundFlags=0,backgroundMask=0;int skip=0,rows=0,sourceOffset=0,reserved=0;std::array<int,4> dirty{};};
 struct SidebarReadouts {
  // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
  // invented by this artwork layer. Original carried-object health max is1024;
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
  int carriedHealth=-1,partomaticHealth=-1;const NativeCarriedHealthReadout* nativeCarried=nullptr;
- int stock=-1,production=-1,controlGroup=-1;
+ int stock=-1,production=-1,controlGroup=-1;const NativeFactoryStockReadout* nativeStock=nullptr;
 };
 struct GameplaySidebar {
  std::vector<SidebarImage> images;
@@ -50,7 +52,7 @@ struct GameplaySidebar {
   // artwork only. They do not expose unimplemented gameplay commands.
   for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
-  if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
+  if(readouts.nativeStock){if(!drawNativeFactoryStock(*readouts.nativeStock,palette,pixels,pitch))throw std::runtime_error("Native factory stock display unavailable");}else if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
   if(readouts.nativeCarried){if(!drawNativeCarriedHealth(*readouts.nativeCarried,palette,pixels,pitch))throw std::runtime_error("Native carried-health display geometry unavailable");}else if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
   if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
  }
@@ -78,6 +80,12 @@ struct GameplaySidebar {
   if(!state.known)return false;const auto& fill=image(state.fill);const auto& marker=image(18);if(state.skip<0||state.skip>fill.height||state.markerY<0||state.markerY+marker.height>480)return false;
   blit(image(state.icon),palette,pixels,pitch);blit(fill,palette,pixels,pitch,0,state.skip);blit(marker,palette,pixels,pitch,0,0,marker.height,state.markerY);return true;
  }
+ //419c60: present-window booleans are explicit source41a820 lookup results.
+ //Absent windows retain old cached geometry; unknown providers refuse before here.
+ bool prepareNativeFactoryStock(uint32_t stock,uint8_t interfaceEnabled,NativeFactoryStockReadout& state,bool fillPresent=true,bool backgroundPresent=true)const{
+  const auto find=[&](int id)->const SidebarImage*{for(const auto& item:images)if(item.id==id)return &item;return nullptr;};const auto* fill=fillPresent?find(56):nullptr;const auto* background=backgroundPresent?find(57):nullptr;if((fillPresent&&(!fill||fill->width<1||fill->height<1||fill->width>640||fill->height>480||fill->states.empty()||fill->states[0].size()!=size_t(fill->width)*fill->height))||(backgroundPresent&&(!background||background->states.empty()||background->states[0].size()!=size_t(background->width)*background->height)))return false;auto next=state;next.known=true;next.redraw|=0x14;next.redrawMask|=0x14;if(background&&interfaceEnabled){next.backgroundFlags|=1;next.backgroundMask|=1;}if(fill){next.rows=std::min(fill->height,int((stock&65535u)*uint32_t(fill->height))/20);next.skip=fill->height-next.rows;next.sourceOffset=next.skip*fill->width;next.reserved=0;next.dirty={fill->x,fill->y+next.skip,fill->width,next.rows};next.fillKnown=true;}state=next;return true;
+ }
+ bool drawNativeFactoryStock(const NativeFactoryStockReadout& state,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{if(!state.known)return false;if(state.fillKnown){const auto& fill=image(56);if(state.skip<0||state.rows<0||state.skip+state.rows!=fill.height||state.sourceOffset!=state.skip*fill.width||state.dirty!=std::array<int,4>{fill.x,fill.y+state.skip,fill.width,state.rows})return false;}if((state.backgroundMask&state.backgroundFlags&1u)!=0)blit(image(57),palette,pixels,pitch);if(state.fillKnown)blit(image(56),palette,pixels,pitch,0,state.skip,state.rows);return true;}
  void bar(int fillId,int markerId,int value,int maximum,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
   const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;
   blit(fill,palette,pixels,pitch,0,skip);blit(marker,palette,pixels,pitch,0,0,marker.height,fill.y+skip-marker.height/2);
