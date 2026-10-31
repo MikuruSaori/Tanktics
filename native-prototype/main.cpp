@@ -25,7 +25,7 @@ struct MenuGlyph {int width=0,height=0;uint32_t offset=0;};
 struct Widget { Def d; std::vector<std::vector<unsigned char>> frames; int frame=0,normalFrame=0; bool opaque=false,enabled=true; };
 struct Menu {
  std::vector<Widget> widgets; std::vector<unsigned char> base,palette; std::array<std::vector<unsigned char>,10> cursors;
- int hover=-1,mx=320,my=240,emblem=0,cursor=0,pendingControllerAction=-1; bool exitMovie=false,tough=false,confirm=false,quit=false,left=false,hoverOverlay=true,smoothMotion=true,widescreen=true,fullscreen=true,wide1610=true;
+ int hover=-1,mx=320,my=240,emblem=0,cursor=0,pendingControllerAction=-1; bool tough=false,confirm=false,quit=false,left=false,hoverOverlay=true,smoothMotion=true,widescreen=true,fullscreen=true,wide1610=true;
  std::string help,notice; int destination=-1;std::function<void(int)> sound;std::function<void(int)> volumeChanged,musicVolumeChanged,screenChanged;
  fs::path assetRoot;int screen=0,musicVolume=75,fxVolume=75,dragKnob=-1;
  // Fresh-game progression: no completed era levels; training/time-trial use bit masks.
@@ -83,7 +83,7 @@ struct Menu {
  void heldTick(){if(screen!=11||!left||dragKnob<0)return;int id=dragKnob;auto&w=widget(id);int x=std::clamp(mx-29,186,394);if(x!=w.d.x){w.d.x=x;applyVolume(id,(x-186)*100/208,false);}}
  void loadSettings(const fs::path&p){std::ifstream f(p);std::string line;while(std::getline(f,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();if(line=="WIDE1610=0")wide1610=false;else if(line=="WIDE1610=1")wide1610=true;if(line=="FULLSCREEN=0")fullscreen=false;else if(line=="FULLSCREEN=1")fullscreen=true;if(line=="WIDESCREEN=0")widescreen=false;else if(line=="WIDESCREEN=1")widescreen=true;if(line=="SMOOTHMOTION=0")smoothMotion=false;else if(line=="SMOOTHMOTION=1")smoothMotion=true;for(auto key:{"FXVOL=","AUDIOVOL="})if(line.rfind(key,0)==0){auto value=line.substr(std::char_traits<char>::length(key));try{size_t used=0;int n=std::stoi(value,&used);if(used==value.size()&&n>=0&&n<=100){if(key[0]=='F')fxVolume=n;else musicVolume=n;}}catch(...) {}}}}
  void saveSettings(const fs::path&p)const{std::ofstream f(p);if(!f)throw std::runtime_error("Cannot save prototype settings");f<<"[SOUND]\nFXVOL="<<fxVolume<<"\nAUDIOVOL="<<musicVolume<<"\n[DISPLAY]\nSMOOTHMOTION="<<(smoothMotion?1:0)<<"\nWIDESCREEN="<<(widescreen?1:0)<<"\nFULLSCREEN="<<(fullscreen?1:0)<<"\nWIDE1610="<<(wide1610?1:0)<<"\n";if(!f)throw std::runtime_error("Cannot write prototype settings");}
- void answer(bool yes){if(!confirm)return;confirm=false;if(yes){quit=true;exitMovie=true;}else{help=originalText(5);notice.clear();}}
+ void answer(bool yes){if(!confirm)return;confirm=false;if(yes){quit=true;}else{help=originalText(5);notice.clear();}}
  static void blit(std::vector<unsigned char>&dst,const std::vector<unsigned char>&src,int x,int y,int w,int h,bool opaque){for(int yy=0;yy<h;yy++)for(int xx=0;xx<w;xx++){int dx=x+xx,dy=y+yy;auto v=src[yy*w+xx];if(dx>=0&&dx<640&&dy>=0&&dy<480&&(opaque||v))dst[dy*640+dx]=v;}}
  std::vector<unsigned char> compose(bool withCursor=false)const{auto b=base;for(auto&w:widgets){int frame=w.d.type==16?emblem:w.frame;blit(b,w.frames[frame],w.d.x,w.d.y,w.d.w,w.d.h,w.opaque||(w.d.type==16&&emblem!=0));if(&w== (hover>=0?&widgets[hover]:nullptr)&&clickable(hover)&&w.d.type!=7&&hoverOverlay)blit(b,w.frames[1],w.d.x,w.d.y,w.d.w,w.d.h,false);}for(const auto& w:widgets)if(w.d.id==332)drawHelp(b,w.d);if(withCursor)blit(b,cursors[cursor],std::clamp(mx,0,604),std::clamp(my,0,444),36,36,false);return b;}
 };
@@ -279,6 +279,5 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(capture){auto*surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());auto name=captures/(verifyMenus?"menu_"+std::to_string(verifyStep)+".bmp":verifySound?"sound_"+std::to_string(verifyStep)+".bmp":verify?"verify_"+std::to_string(verifyStep)+".bmp":"capture_"+std::to_string(now)+".bmp");require(SDL_SaveBMP(surface,name.string().c_str()),SDL_GetError());SDL_DestroySurface(surface);capture=false;}
  SDL_RenderPresent(renderer);menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?9:verifySound?8:5))menu.quit=true;SDL_Delay(10);
  }}
- if(interactive&&menu.exitMovie){soundtrack.stop();playMediaMovie(window,renderer,home,8,menu.fxVolume,[&](const SDL_Event& event){return GameplayWindow::fullscreenKey(event);});}
  soundtrack.close();SDL_ShowCursor();SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();if(interactive)menu.saveSettings(home/"native-settings.ini");return 0;
  }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;if(interactive)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics startup error",e.what(),nullptr);return 1;}}

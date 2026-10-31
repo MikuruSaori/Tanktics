@@ -164,3 +164,8 @@ The user explicitly requested integrating all seven supplied enhanced animations
 ### 2026-10-31 — Opening-video window fill
 
 User requested removal of the first startup video's black border in the current playable build. Interplay playback now trims the embedded matte and uses aspect-preserving cover of the current window, with centered cropping where necessary. The menu viewport is restored afterward. This is a requested presentation modernization, not original observed scaling behavior. Other clips and original/enhanced source files remain unchanged. The accompanying alternate-menu-theme return fixes a missing context transition without claiming new original-source evidence. HD menu/cursor enhancements remain separate.
+
+
+### 2026-10-31 - Playable exit promo disabled; age-menu return clarified
+
+User accepted the opening border correction, clarified alternate menu music starts upon returning to age selection, and requested removal of the demo outro trigger on normal exit. The promotional video files and slot mapping remain preserved; only automatic exit playback is removed. This supersedes the prior requested exit-video integration. HD presentation remains separate.
