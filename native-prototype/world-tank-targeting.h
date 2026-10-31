@@ -44,6 +44,24 @@ struct TankAttackPacket {
  int actor()const{return int(bytes[1])|(int(bytes[2])<<8);}
  std::array<int32_t,3> position()const{return {int32_t(le32(bytes.data()+1)),int32_t(le32(bytes.data()+5)),int32_t(le32(bytes.data()+9))};}
 };
+//Original wrapper-private command spans: pending/current move59/6d (20 bytes),
+//pending/current attack81/92 (17 bytes), and staged target17 (16 bytes).
+//Receipt changes only source-written bytes; unrelated and tail bytes survive.
+struct NativeTankCommandPackets {
+ std::array<uint8_t,20> pendingMove{},move{};TankAttackPacket pendingAttack,attack;std::array<uint8_t,16> stagedTarget{};bool known=false;
+ void constructor(){*this={};known=true;}
+ template<size_t N> static void word(std::array<uint8_t,N>& bytes,size_t offset,uint16_t value){bytes[offset]=uint8_t(value);bytes[offset+1]=uint8_t(value>>8);}
+ template<size_t N> static void integer(std::array<uint8_t,N>& bytes,size_t offset,int32_t value){for(int i=0;i<4;i++)bytes[offset+i]=uint8_t(uint32_t(value)>>(8*i));}
+ bool receive(const NativeCommandPacket& packet,uint32_t& flags){
+  const int op=packet.operation();if(op<6||op>12)return false;if((op==6||op==8||op==9||op==10)&&!known)return false;
+  if(op==6){flags|=0x400000u;const int mode=packet.signedWord(3);pendingMove[12]=uint8_t(mode);if(!mode){integer(pendingMove,0,int32_t(packet.signedWord(5))*256);integer(pendingMove,8,int32_t(packet.signedWord(7))*256);word(pendingMove,18,packet.word(9));}else if(mode==1){word(pendingMove,0,packet.word(5));word(pendingMove,18,packet.word(7));}}
+  else if(op==8||op==10){flags|=0x10000u;pendingAttack.bytes[13]=uint8_t(op==8?1:2);word(pendingAttack.bytes,1,packet.word(3));pendingAttack.bytes[0]=packet.bytes[5];}
+  else if(op==9){flags|=0x10000u;pendingAttack.bytes[13]=0;for(int axis=0;axis<3;axis++)integer(pendingAttack.bytes,1+axis*4,int32_t(packet.signedWord(3+axis*2))*256);}
+  else flags|=op==7?0x40000u:op==11?0x100000u:0x4000000u;return true;
+ }
+ void initializeMove(){move=pendingMove;move[16]=move[17]=0;}
+ void initializeAttack(){attack=pendingAttack;std::copy(attack.bytes.begin()+1,attack.bytes.end(),stagedTarget.begin());}
+};
 //485cb0 initializes deployment;49d600 clears it on actual ground contact.
 // Scene placement, physics, per-member40000 flags and rendering are adapters.
 struct TankDeployment {
@@ -121,8 +139,8 @@ struct TankOrderModes {
  }
  //Original command helpers share the same B3/B7 and target words. Callbacks
  //run at their native positions, including repeated cancellation/reset visits.
- enum class NativeCommand {WaypointResult,RouteResult,IdleState,ResetTarget,CancelAcquisition,CancelIdle,CancelMovement,CancelAttack,CancelStop,StopInitialize,StopActive,IdleInitialize,IdleActive,CancelAll};
- static bool nativeCommandUsesRoute(NativeCommand command){switch(command){case NativeCommand::RouteResult:case NativeCommand::CancelMovement:case NativeCommand::CancelAttack:case NativeCommand::StopActive:case NativeCommand::IdleInitialize:case NativeCommand::CancelAll:return true;default:return false;}}
+ enum class NativeCommand {WaypointResult,RouteResult,IdleState,ResetTarget,CancelAcquisition,CancelIdle,CancelMovement,CancelAttack,CancelStop,StopInitialize,StopActive,IdleInitialize,IdleActive,MoveInitialize,AttackInitialize,CancelAll};
+ static bool nativeCommandUsesRoute(NativeCommand command){switch(command){case NativeCommand::RouteResult:case NativeCommand::CancelMovement:case NativeCommand::CancelAttack:case NativeCommand::StopActive:case NativeCommand::IdleInitialize:case NativeCommand::MoveInitialize:case NativeCommand::AttackInitialize:case NativeCommand::CancelAll:return true;default:return false;}}
  template<class Release,class Descriptor,class Motors,class Weapons> bool nativeCommand(NativeCommand command,uint8_t mode,bool stopForTracks,Release release,Descriptor descriptor,Motors motors,Weapons weapons){
   if(unsigned(command)>unsigned(NativeCommand::CancelAll))return false;
   const auto waypoint=[&](uint8_t result){release();if(result==0)flags=(flags|0x80u)&~0x100u;else if(result==1)flags=(flags|0x100u)&~0x80u;else if(result==2)flags&=~0x180u;flags&=~0x40u;};
@@ -140,6 +158,8 @@ struct TankOrderModes {
    case NativeCommand::StopActive:moving(2);cancelIdle();attack(2);flags&=~0x8000000u;stop(1);break;
    case NativeCommand::IdleInitialize:stop(2);moving(2);attack(2);cancelIdle();flags&=~0x8100000u;flags|=0x200000u;break;
    case NativeCommand::IdleActive:if(!(flags&0x20000000u))flags|=0x10000000u;break;
+   case NativeCommand::MoveInitialize:stop(2);cancelIdle();attack(2);flags=(flags&~0x400000u)|0x800000u;break;
+   case NativeCommand::AttackInitialize:moving(2);cancelIdle();stop(2);flags=(flags&~0x10000u)|0x24000u;break;
    case NativeCommand::CancelAll:route(2);waypoint(2);moving(2);cancelIdle();attack(2);flags&=~0x8000000u;stop(1);scan();break;
   }return true;
  }
