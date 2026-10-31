@@ -173,11 +173,21 @@ void nativePhysicalLinkTests(){
 //from both the global/private actor registry and target-acquisition slots.
 struct NativePlayerTankRosters {
  using Handle=WorldActorLedger::Handle;static constexpr int Capacity=96;
- struct Player {bool known=false,present=false,factoryKnown=false;uint16_t count=0,factoryUID=65535;std::array<uint16_t,Capacity> uids{};};
- enum Result {Unknown=-1,Refused=0,Changed=1};WorldActorLedger& ledger;std::array<Player,4> players{};
+ struct Player {bool known=false,present=false,factoryKnown=false,birdKnown=false,rigKnown=false;uint16_t count=0,factoryUID=65535,birdUID=65535,rigUID=65535;std::array<uint16_t,Capacity> uids{};};
+ enum Result {Unknown=-1,Refused=0,Changed=1};WorldActorLedger& ledger;std::array<Player,4> players{};bool countKnown=false;uint8_t activeCount=0;
  explicit NativePlayerTankRosters(WorldActorLedger& actors):ledger(actors){}
- void initializeEmptyPointers(){for(auto& player:players){player={};player.known=true;}}
- bool create(int owner){if(owner<0||owner>=4||!players[owner].known||players[owner].present)return false;auto& player=players[owner];player={};player.known=player.present=player.factoryKnown=true;player.uids.fill(0xffff);return true;}
+ void initializeEmptyPointers(){for(auto& player:players){player={};player.known=true;}countKnown=true;activeCount=0;}
+ bool create(int owner){if(owner<0||owner>=4||!countKnown||activeCount>=4||!players[owner].known||players[owner].present)return false;auto& player=players[owner];player={};player.known=player.present=player.factoryKnown=player.birdKnown=player.rigKnown=true;player.uids.fill(0xffff);++activeCount;return true;}
+ //4a04a0/4a04f0 store raw UID words at player+D2/D4, without a class
+ //or generation filter. Counts/pointer presence are separate native owners.
+ Result registerCarrier(int owner,uint16_t uid,bool rig,bool preflight=false){if(uid==65535||owner<0||owner>=4)return Refused;if(!countKnown)return Unknown;if(owner>=activeCount)return Refused;if(uid>=512||!players[owner].known||!players[owner].present)return Unknown;if(!ledger.valid(ledger.handle(uid)))return Refused;if(!preflight){auto& player=players[owner];if(rig){player.rigUID=uid;player.rigKnown=true;}else{player.birdUID=uid;player.birdKnown=true;}}return Changed;}
+ Result registerBird(int owner,uint16_t uid,bool preflight=false){return registerCarrier(owner,uid,false,preflight);}
+ Result registerRig(int owner,uint16_t uid,bool preflight=false){return registerCarrier(owner,uid,true,preflight);}
+ //4a0540 uses the byte count and fixed player data, then current raw UID.
+ bool birdActor(uint8_t owner,Handle& out)const{if(!countKnown)return false;if(owner>=activeCount){out={};return true;}if(owner>=4)return false;const auto& player=players[owner];if(!player.known||!player.birdKnown)return false;if(player.birdUID==65535){out={};return true;}if(player.birdUID>=512)return false;out=ledger.handle(player.birdUID);return true;}
+ //4a0590 masks owner to a byte and dereferences the player pointer directly;
+ //it has NO active-count test. Null/unknown player memory remains unbound.
+ bool rigActor(uint32_t owner,Handle& out)const{owner&=255;if(owner>=4)return false;const auto& player=players[owner];if(!player.known||!player.present||!player.rigKnown)return false;out=player.rigUID<512?ledger.handle(player.rigUID):Handle{};return true;}
  //4a0040 initializes player+D8 toFFFF;4a0470 overwrites the raw common UID.
  //Known/null player pointers remain separate from that known invalid UID.
  Result registerFactory(int owner,Handle actor){if(owner<0||owner>=4)return Refused;auto& player=players[owner];if(!player.known)return Unknown;if(!player.present)return Refused;if(!ledger.valid(actor))return Unknown;player.factoryUID=uint16_t(actor.slot);player.factoryKnown=true;return Changed;}
