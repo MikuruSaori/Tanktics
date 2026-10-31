@@ -184,3 +184,8 @@ The normal credits now use original FENDFNT1/FENDFNT2 glyph pixels, advances and
 ### 2026-10-31 - Training submenu music exception
 
 User specifically requested returning from Training selection preserve the currently playing menu track without restarting it. Training is excluded from the requested alternate-theme return transition; age selection and Time Trial keep that transition. This is a user-directed menu-music policy, not a new recovered-original timing claim. Actual Training gameplay exit remains outside this submenu change.
+
+
+### 2026-10-31 - Main-menu framed pause overlay (review pending)
+
+User requested an in-play version of the pause mockup with original menu edge graphics, visible surrounding gameplay and clean transparency while keeping original font pixels. Candidate reuses original art as modular frame pieces and native-size NEWHEAD text; new layout/frame/matte treatment and lighter backdrop are intentional presentation modernizations. Pause actions and simulation freezing are retained. Source is isolated on codex/pause-menu-frame and the normal playable is not replaced pending visual acceptance.
