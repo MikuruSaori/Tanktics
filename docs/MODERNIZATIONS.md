@@ -193,3 +193,7 @@ User requested an in-play version of the pause mockup with original menu edge gr
 ### 2026-10-31 - Pause review: original surround proportions and checkbox hover
 
 User authorized replacing the custom assembled border with the complete original640x480 main-menu surround uniformly scaled to576x432, with original footer/help artwork and its label bounds. Original logo/emblem frames and transparent exterior are retained; NEWHEAD letters remain native pixel size. Central controls fit the original proportions; Resume/Main Menu keep their existing button styling. Settings hover changes only the checkbox outline to yellow; full row targets remain interactive. This is a presentation modernization awaiting visual acceptance on codex/pause-menu-frame; normal playable and HD experiment are separate.
+
+### 2026-10-31 - Explicit pause surround mask (review)
+
+User requested preserving black pixels at logo joins and below the footer. The surround now uses a fixed geometric outer rail/footer silhouette with a small drop-shadow allowance, independent of RGB darkness. Original interior black pixels remain opaque. Banner cleanup now follows its original red silhouette per column and retains a two-source-pixel black edge instead of flood-clearing dark edge shading. Bright checkerboard compositor inspected; native font/button styling and full-row settings targets retained. Intentional presentation modernization, awaiting review on codex/pause-menu-frame; no normal playable promotion.

@@ -23,11 +23,15 @@ struct GameplayPauseArt {
   for(int frame=0;frame<10;frame++){
    auto source=background;for(int y=160;y<418;y++)for(int x=36;x<609;x++)source[size_t(y)*640+x]=blue;
    for(int y=0;y<127;y++)for(int x=0;x<111;x++){const auto index=tanks[frame][size_t(y)*111+x];if(index||frame!=0)source[size_t(y+16)*640+x+265]=index;}
-   // Clear the adjacent button placeholders without drawing a new logo contour.
-   std::vector<uint8_t> cleared(source.size(),0);std::vector<size_t> pending;auto admit=[&](int x,int y){if(x<36||x>=609||y<120||y>=160)return;const size_t at=size_t(y)*640+x;const int k=source[at]*3;const bool logo=palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2;if(!logo&&!cleared[at]){cleared[at]=1;pending.push_back(at);}};
-   for(int x=36;x<609;x++)admit(x,159);for(int y=120;y<160;y++){admit(36,y);admit(608,y);}while(!pending.empty()){const size_t at=pending.back();pending.pop_back();const int x=int(at%640),y=int(at/640);source[at]=blue;admit(x-1,y);admit(x+1,y);admit(x,y-1);admit(x,y+1);}
+   // Preserve the original banner silhouette and its two-pixel black shadow.
+   // The source button placeholders begin below it and are cleared separately.
+   for(int x=36;x<609;x++){int bottom=119;for(int y=80;y<160;y++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bottom=y;}for(int y=120;y<160;y++)if(y>bottom+2)source[size_t(y)*640+x]=blue;else if(y>bottom)source[size_t(y)*640+x]=0;}
    for(int y=0;y<40;y++)for(int x=0;x<466;x++)source[size_t(y+424)*640+x+90]=helpBackground[size_t(y)*466+x];
-   surroundArt[size_t(frame)]=cutout(source,640,480,palette);
+   // Explicit artwork silhouette: outer rail plus footer and their drop shadow.
+   // Alpha is geometric, never inferred from the brightness of the artwork.
+   auto rounded=[](int x,int y,int left,int top,int width,int height,int radius){if(x<left||y<top||x>=left+width||y>=top+height)return false;const int cx=std::clamp(x,left+radius,left+width-radius-1),cy=std::clamp(y,top+radius,top+height-radius-1);return (x-cx)*(x-cx)+(y-cy)*(y-cy)<=radius*radius;};
+   auto silhouette=[&](int x,int y){return rounded(x,y,5,7,630,444,40)||rounded(x,y,43,417,568,63,30);};
+   auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(int y=0;y<480;y++)for(int x=0;x<640;x++)if(silhouette(x,y)||silhouette(x-3,y-4))pixels[size_t(y)*640+x]=color(source[size_t(y)*640+x]);
   }
   cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,36,36);if(!cursorTexture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
   texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,640,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
