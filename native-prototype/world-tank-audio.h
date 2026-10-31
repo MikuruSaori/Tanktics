@@ -82,7 +82,7 @@ struct TankAudio {
  //407070 class3/subtype1: active electromagnet, independent of whether a
  // load has latched. Shares the original eight persistent sources with tanks.
  void stepMagnet(double listenerX,double listenerZ){
-  const auto& crane=drive.crane;if(!crane.magnetControl||!crane.magnetArmed){stop(-2);magnet={};return;}
+  const auto& crane=drive.crane;if(!crane.magnetControl||!crane.magnetCommands.state){stop(-2);magnet={};return;}
   const auto spatial=worldSoundSpatial({4,54,crane.x,crane.y,crane.z},listenerX,listenerZ);int volume=spatial.volume>>1;if(volume>=16)volume-=15;
   const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
   magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);

@@ -107,12 +107,24 @@ struct CarrierMotion {
  }
  void stop(bool flag20=false){if(!flag20)velocity={};}
 };
+//488250/485730 clear all four private bytes.477690 consumes request2
+//before toggle1; byte3 remains retained even though these callbacks omit it.
+struct NativeMagnetCommands {
+ uint8_t flags=0,state=0,requested=0,reserved=0;
+ bool pending()const{return (flags&1u)!=0;}
+ void queueToggle(){flags|=1u;}
+ void request(uint8_t value){requested=value;flags|=2u;}
+ void cancelToggle(){flags&=~1u;}
+ void matchRequested(){flags&=~2u;if(state!=requested)flags|=1u;}
+ int consumeToggle(){flags&=~1u;if(state==0){state=1;return 1;}if(state==1){state=0;return 0;}return -1;}
+};
+static_assert(sizeof(NativeMagnetCommands)==4,"Original magnet private record is four bytes");
 struct Crane {
  CarrierMotion motion;
  int rigMass=0;std::array<int,6> rigBounds{};
  int yaw=0;bool loadFrame=false;PartRotation loadLocalRotation{};double loadLocalY=0;
  bool pendingClick=false;double clickX=0,clickY=0;
- bool magnetControl=false,magnetArmed=false,pendingMagnet=false;MagnetStreaks magnetStreaks;
+ bool magnetControl=false;NativeMagnetCommands magnetCommands;MagnetStreaks magnetStreaks;
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
  std::function<void(int,bool)> attachmentChanged;
@@ -195,10 +207,10 @@ struct Crane {
   return (ContactVector{x,y,z}-origin).length()>0;
  }
  void install(Scenery& scene){art.sprite=int(scene.sprites.size());scene.sprites.push_back(art.scene.sprites.at(0));}
- void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=magnetArmed=pendingMagnet=false;clickX=clickY=0;attachmentPoint={};motion={};magnetStreaks.clear();yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
+ void reset(){if(physics)physics->reset();for(auto& p:c.pieces)if(p.airborne){p.airborne=false;p.offsetX=p.offsetZ=0;p.y=(c.ground.at(p.x*c.dimension+p.z)-p.collisionMinY)/65536.0;}held=falling=-1;attached=false;pointerKnown=pendingClick=magnetControl=false;magnetCommands={};clickX=clickY=0;attachmentPoint={};motion={};magnetStreaks.clear();yaw=0;restoreRig();velocity=0;visible=false;target={};status="Right-click a part to grab; right-click again to drop";}
  bool allowed(int id,bool includeHeld=false)const{return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&(!physics||(id<int(physics->protectedParts.size())&&!physics->protectedParts[id]))&&(includeHeld||id!=held)&&(!eligible||eligible(id))&&(physics||!c.pieces[id].airborne)&&(!tutorial||training.editable(id));}
- bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
- bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
+ bool magnetEnabled()const{return magnetControl?magnetCommands.state==1:held>=0;}
+ bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;magnetCommands.queueToggle();pendingClick=false;motion.commanded=true;return true;}
  ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}
  ContactVector magnetSeekPoint()const{
   int radius=0;for(int bound:art.bounds)radius=std::max(radius,std::abs(bound));
@@ -222,17 +234,17 @@ struct Crane {
  void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;forgetMagnetCandidate(id);physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
  void prepareMagnet(){
   if(!c.externalComponentState)c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
-  if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
-  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;worldSound(sound,4,18,x,y,z);
-   if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
+  if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){magnetCommands.cancelToggle();return;}
+  if(magnetCommands.flags&2u)magnetCommands.matchRequested();if(magnetCommands.pending()){magnetCommands.consumeToggle();worldSound(sound,4,18,x,y,z);
+   if(!magnetCommands.state){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
   }
-  if(!magnetArmed)return;
+  if(!magnetCommands.state)return;
   if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
   if(held<0){const int id=findMagnetCandidate?findMagnetCandidate():nearestMagnetPart();if(id>=0)grab(id,true);}
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
  }
  bool captureMagnet(int id){
-  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  if(!magnetControl||!magnetCommands.state||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
   if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
   captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};if(attachmentChanged)attachmentChanged(id,true);status="Magnet contact captured component";return true;
@@ -254,7 +266,7 @@ struct Crane {
  //477220 changes only the flying root's X/Z. This original return shortcut
  // bypasses travel contacts and preserves height, heading, velocity and load.
  bool returnToFactory(double destinationX,double destinationZ,const std::function<void(ContactVector)>& departure={}){sync();if(!physics||!visible||!std::isfinite(destinationX)||!std::isfinite(destinationZ)||destinationX<0||destinationZ<0||destinationX>=physics->world.dimension||destinationZ>=physics->world.dimension||(attached&&!loadFrame))return false;const ContactVector origin{x,y,z},destination{ContactPhysics::quant(destinationX),y,ContactPhysics::quant(destinationZ)};if(departure)departure(origin);const auto delta=destination-origin;x=destination.x;z=destination.z;if(attached){physics->translate(c.pieces[held].group,delta);attachmentPoint=attachmentPoint+delta;}if(recalled)recalled();pointerKnown=false;status="Returned to Part-o-matic";return true;}
- void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=magnetArmed=pendingMagnet=false;if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
+ void pointer(double px,double py){sync();if(tutorial&&!training.control){if(held<0)visible=false;return;}magnetControl=false;magnetCommands={};if(physics&&held>=0&&pointerKnown&&px==pointerX&&py==pointerY)return;pointerKnown=true;pointerX=px;pointerY=py;target=locate(px,py);visible=target.valid;if(!visible)return;x=target.worldX;z=target.worldZ;
   if(held>=0){auto& p=c.pieces[held];if(physics){attachmentPoint={x,target.top-p.minY/65536.0+3.2,z};if(attached)physics->translate(p.group,attachmentPoint-physics->position(held));y=attachmentPoint.y+p.maxY/65536.0-art.minY/65536.0;}else{p.x=target.x;p.z=target.z;p.offsetX=x-p.x;p.offsetZ=z-p.z;p.y=target.top-p.minY/65536.0+0.8;y=p.y+p.maxY/65536.0-art.minY/65536.0;}}
   else y=target.top-art.minY/65536.0+(physics?3.2:0.1);
  }
@@ -281,7 +293,7 @@ struct Crane {
    const auto difference=attachmentPoint-physics->position(held);seeking=held;
    auto half=[](double n){return std::floor(ContactPhysics::quant(n)*65536/2)/65536.0;};
    seek={half(difference.x),half(difference.y),half(difference.z)};
-   if(magnetControl&&magnetArmed){const auto target=physics->position(held);auto fixed=[](ContactVector p){return MagnetStreaks::Point{int32_t(std::llround(p.x*65536)),int32_t(std::llround(p.y*65536)),int32_t(std::llround(p.z*65536))};};magnetStreaks.emit(fixed(attachmentPoint),fixed(target),[this](){return physics->random();});}
+   if(magnetControl&&magnetCommands.state){const auto target=physics->position(held);auto fixed=[](ContactVector p){return MagnetStreaks::Point{int32_t(std::llround(p.x*65536)),int32_t(std::llround(p.y*65536)),int32_t(std::llround(p.z*65536))};};magnetStreaks.emit(fixed(attachmentPoint),fixed(target),[this](){return physics->random();});}
    // Retain the convergence envelope, but resolve the final alignment through
    // contacts too. A part above the magnet's lower plane cannot be captured.
    if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
