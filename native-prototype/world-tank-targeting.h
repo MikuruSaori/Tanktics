@@ -63,11 +63,14 @@ struct NativeTankCommandPackets {
  void initializeAttack(){attack=pendingAttack;std::copy(attack.bytes.begin()+1,attack.bytes.end(),stagedTarget.begin());}
 };
 //Wrapper private10..12 pending destination,13..15 current destination,
-//and E1 path index. Knowledge bits1/2/4 track each independent source span.
+//E1 path index and DWORD0/4 waypoint. Knowledge bits1/2/4/8 are independent.
 struct NativeTankRouteState {
- std::array<uint8_t,3> pending{},current{};uint16_t progress=0;uint8_t known=0;
- void constructor(){*this={};known=7;}
+ std::array<uint8_t,3> pending{},current{};std::array<uint32_t,2> waypoint{};uint16_t progress=0;uint8_t known=0;
+ void constructor(){*this={};known=15;}
 };
+//Original privateE3..E8 raw cargo UIDs and E9 count. Constructor485730
+//zeros all four spans; portable cargo changes invalidate this independent owner.
+struct NativeTankCargoState {std::array<uint16_t,3> members{};uint8_t count=0,known=0;void constructor(){*this={};known=15;}};
 //4b20b0 motor starts an actor transform; later variants intentionally do nothing.
 struct NativeTankMotorStart {
  static int program(uint8_t variant){return variant<3?6:variant<6?1:variant<9?0:-1;}
