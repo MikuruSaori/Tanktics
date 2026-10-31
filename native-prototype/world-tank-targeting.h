@@ -152,6 +152,12 @@ struct TankOrderModes {
  uint32_t flags=0x40040010u;bool routeInitialized=false;
  //Native private+b7/bb/ea,38/44,48/54; constructor storage is zeroed.
  int32_t idleAccumulator=0,desiredSpeed=0;uint16_t steeringYaw=0,currentTargetUid=0,nextTargetUid=0;uint8_t currentTargetMode=0,nextTargetMode=0;
+ //Current native38..58 has33 bytes. These27 bytes exclude the two UID
+ //words and mode bytes already owned above; encode/decode aliases rather
+ //than retain a second independently mutable copy of those six bytes.
+ std::array<uint8_t,27> nativeTargetPayload{};
+ std::array<uint8_t,33> nativeTargetBytes()const{std::array<uint8_t,33> bytes{};size_t at=0;for(size_t i=0;i<bytes.size();i++)if(i!=0&&i!=1&&i!=12&&i!=16&&i!=17&&i!=28)bytes[i]=nativeTargetPayload[at++];NativeTankCommandPackets::word(bytes,0,currentTargetUid);NativeTankCommandPackets::word(bytes,16,nextTargetUid);bytes[12]=currentTargetMode;bytes[28]=nextTargetMode;return bytes;}
+ void assignNativeTargetBytes(const std::array<uint8_t,33>& bytes){currentTargetUid=uint16_t(bytes[0])|(uint16_t(bytes[1])<<8);nextTargetUid=uint16_t(bytes[16])|(uint16_t(bytes[17])<<8);currentTargetMode=bytes[12];nextTargetMode=bytes[28];size_t at=0;for(size_t i=0;i<bytes.size();i++)if(i!=0&&i!=1&&i!=12&&i!=16&&i!=17&&i!=28)nativeTargetPayload[at++]=bytes[i];}
  struct Events {bool supported=true,cancelMovement=false,resetTarget=false,startMovement=false;};
  void requestMove(){flags|=0x400000u;routeInitialized=false;}
  void requestAttack(){flags|=0x10000u;}
