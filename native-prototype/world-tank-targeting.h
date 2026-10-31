@@ -45,10 +45,10 @@ struct TankAttackPacket {
  std::array<int32_t,3> position()const{return {int32_t(le32(bytes.data()+1)),int32_t(le32(bytes.data()+5)),int32_t(le32(bytes.data()+9))};}
 };
 //Original wrapper-private command spans: pending/current move59/6d (20 bytes),
-//pending/current attack81/92 (17 bytes), and staged target17 (16 bytes).
+//pending/current attack81/92 (17 bytes), and staged target17..37 (33 bytes). Attack initialization writes only its first16.
 //Receipt changes only source-written bytes; unrelated and tail bytes survive.
 struct NativeTankCommandPackets {
- std::array<uint8_t,20> pendingMove{},move{};TankAttackPacket pendingAttack,attack;std::array<uint8_t,16> stagedTarget{};bool known=false;
+ std::array<uint8_t,20> pendingMove{},move{};TankAttackPacket pendingAttack,attack;std::array<uint8_t,33> stagedTarget{};bool known=false;
  void constructor(){*this={};known=true;}
  template<size_t N> static void word(std::array<uint8_t,N>& bytes,size_t offset,uint16_t value){bytes[offset]=uint8_t(value);bytes[offset+1]=uint8_t(value>>8);}
  template<size_t N> static void integer(std::array<uint8_t,N>& bytes,size_t offset,int32_t value){for(int i=0;i<4;i++)bytes[offset+i]=uint8_t(uint32_t(value)>>(8*i));}
@@ -82,6 +82,14 @@ struct NativeTankPathArrival {
  static int square(long double value){return nativeFloatCallInteger(value*value/65536.0L);}
  static int32_t distance(int32_t x,int32_t z,int32_t targetX,int32_t targetZ){const int32_t dx=int32_t(uint32_t(x)-uint32_t(targetX)),dz=int32_t(uint32_t(z)-uint32_t(targetZ));return int32_t(uint32_t(square(dx))+uint32_t(square(float(dz))));}
  static bool reached(int32_t x,int32_t z,int32_t targetX,int32_t targetZ,int32_t radius){return distance(x,z,targetX,targetZ)<=square(radius);}
+};
+//4b4400/43b0: exact FILD range operands, individual float-call spills.
+//Unlike the compatibility TankAttackRange, native overflow is x87 indefinite.
+struct NativeTankAttackRange {
+ int32_t minimum=0,maximum=0,stop=0;
+ NativeTankAttackRange(int16_t low,int16_t high){minimum=NativeTankPathArrival::square(int32_t(low)*256);maximum=NativeTankPathArrival::square(int32_t(high)*256);stop=NativeTankPathArrival::square((int32_t(high)-512)*256);}
+ bool within(int32_t distance)const{return distance<=maximum&&minimum<=distance;}
+ bool stopApproach(int32_t distance)const{return distance<stop;}
 };
 //4b23c0 full native desired-speed arithmetic, with separate4227b0
 //float argument spills.4b25d0 load is distinct from capacity/demand/mass.
