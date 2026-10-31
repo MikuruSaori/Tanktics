@@ -68,6 +68,18 @@ struct NativeTankRouteState {
  std::array<uint8_t,3> pending{},current{};uint16_t progress=0;uint8_t known=0;
  void constructor(){*this={};known=7;}
 };
+//4b20b0 motor starts an actor transform; later variants intentionally do nothing.
+struct NativeTankMotorStart {
+ static int program(uint8_t variant){return variant<3?6:variant<6?1:variant<9?0:-1;}
+};
+//4b2230 compares APPLIED XZ with the descriptor destination. The original
+//keeps X/radius FILD operands exact but spills Z to float before squaring.
+//Each square then crosses4227b0 independently; the signed sum wraps32 bits.
+struct NativeTankPathArrival {
+ static int square(long double value){return nativeFloatCallInteger(value*value/65536.0L);}
+ static int32_t distance(int32_t x,int32_t z,int32_t targetX,int32_t targetZ){const int32_t dx=int32_t(uint32_t(x)-uint32_t(targetX)),dz=int32_t(uint32_t(z)-uint32_t(targetZ));return int32_t(uint32_t(square(dx))+uint32_t(square(float(dz))));}
+ static bool reached(int32_t x,int32_t z,int32_t targetX,int32_t targetZ,int32_t radius){return distance(x,z,targetX,targetZ)<=square(radius);}
+};
 //485cb0 initializes deployment;49d600 clears it on actual ground contact.
 // Scene placement, physics, per-member40000 flags and rendering are adapters.
 struct TankDeployment {
