@@ -201,3 +201,8 @@ User requested preserving black pixels at logo joins and below the footer. The s
 ### 2026-10-31 - Pause contour/shadow refinement (review)
 
 User requested removing the left exterior black line, reducing the footer shadow to follow the label curve and restoring missing lower-right emblem black edge pixels using the left side as reference. Replaced approximate rounded surround geometry with explicit filled scanlines derived from the original colored outer silhouette; dark interior pixels remain opaque. Footer alone receives a2px-right/3px-down contour shadow, superseding the broad previous black allowance. Emblem lower shadow uses the symmetric maximum contour about source x320; source red/blue pixels are retained. Original-sized fonts, controls and gameplay targets unchanged. Magenta/checkerboard image inspected. Remains intentional presentation modernization on codex/pause-menu-frame, pending visual acceptance; normal playable not replaced.
+
+
+### 2026-10-31 - Framed pause menu accepted and installed
+
+User accepted the final contour-refined menu and explicitly requested it as the default. Original main-menu art/logo and NEWHEAD font pixels are reused; new pause layout, exterior alpha silhouette, symmetric emblem shadow repair, short contour-following footer shadow and checkbox-only hover are accepted presentation modernizations. Prior pause-review pending statuses are superseded. Normal playable3ABBE337 now includes this menu; original/enhanced HD presentation switch remains separate.

@@ -1,6 +1,6 @@
 #pragma once
-// Requested pause-menu presentation trial. Uses the original frontend assets;
-// its layout and panel colors are a modernization, pending user acceptance.
+// User-accepted default pause menu. Uses original frontend assets;
+// its layout, silhouette mask and shadows are presentation modernizations.
 struct GameplayPauseArt {
  struct Glyph{int width=0,height=0;uint32_t offset=0;};
  std::vector<uint32_t> buttonArt,hoverArt;
