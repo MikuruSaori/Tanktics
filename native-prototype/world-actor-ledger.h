@@ -290,6 +290,9 @@ struct NativeActorSpatialCache {
  bool poseRoot(Handle actor,const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds){if(!ensure(actor))return false;remove(actor);return stampRoot(actor,position,bounds);}
  //4833b0 removes root occupancy before linking the child at the parent head.
  bool attach(Handle actor){if(!ensure(actor))return false;remove(actor);entries[actor.slot].root=false;return true;}
+ //483430 can remove an unstamped constructor, but a known fine rectangle
+ //must admit its writes before any later owner cleanup is committed.
+ bool canErase(Handle actor)const{if(!ledger.valid(actor))return false;if(!tracked(actor))return true;const auto& state=entries[actor.slot];const int mode=ledger.slots[actor.slot].nativeSpatialFlags;if((mode&1u)||!(mode&2u)||!state.root)return true;const auto& r=state.rectangle;return r[0]<0||r[2]<0||r[0]>r[1]||r[2]>r[3]||(r[1]<128&&r[3]<128);}
  bool erase(Handle actor){if(!tracked(actor))return false;remove(actor);entries[actor.slot]={};return true;}
  uint8_t cellFlags(int x,int z)const{if(x<0||z<0||x>=128||z>=128)return 0;const int index=x*128+z;return fineField.owner?fineField.read(index):fine[index];}
 };
