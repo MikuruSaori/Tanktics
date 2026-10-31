@@ -63,10 +63,10 @@ struct NativeTankCommandPackets {
  void initializeAttack(){attack=pendingAttack;std::copy(attack.bytes.begin()+1,attack.bytes.end(),stagedTarget.begin());}
 };
 //Wrapper private10..12 pending destination,13..15 current destination,
-//E1 path index and DWORD0/4 waypoint. Knowledge bits1/2/4/8 are independent.
+//E1 path index, DWORD0/4 next and DWORD8/C active waypoint. Bits1..16 are independent.
 struct NativeTankRouteState {
- std::array<uint8_t,3> pending{},current{};std::array<uint32_t,2> waypoint{};uint16_t progress=0;uint8_t known=0;
- void constructor(){*this={};known=15;}
+ std::array<uint8_t,3> pending{},current{};std::array<uint32_t,2> waypoint{},activeWaypoint{};uint16_t progress=0;uint8_t known=0;
+ void constructor(){*this={};known=31;}
 };
 //Original privateE3..E8 raw cargo UIDs and E9 count. Constructor485730
 //zeros all four spans; portable cargo changes invalidate this independent owner.
@@ -82,6 +82,12 @@ struct NativeTankPathArrival {
  static int square(long double value){return nativeFloatCallInteger(value*value/65536.0L);}
  static int32_t distance(int32_t x,int32_t z,int32_t targetX,int32_t targetZ){const int32_t dx=int32_t(uint32_t(x)-uint32_t(targetX)),dz=int32_t(uint32_t(z)-uint32_t(targetZ));return int32_t(uint32_t(square(dx))+uint32_t(square(float(dz))));}
  static bool reached(int32_t x,int32_t z,int32_t targetX,int32_t targetZ,int32_t radius){return distance(x,z,targetX,targetZ)<=square(radius);}
+};
+//4b23c0 full native desired-speed arithmetic, with separate4227b0
+//float argument spills.4b25d0 load is distinct from capacity/demand/mass.
+struct NativeTankDesiredSpeed {
+ static int32_t motorLoad(uint8_t variant){if(variant<12){static constexpr int32_t values[]{0xe000,0x183fa,0x1c000};return values[variant%3];}return variant<14?0x15ba5:0;}
+ static bool value(uint8_t selector,int32_t speed,int32_t performance,int32_t surface,int32_t motorWeight,int weapons,uint8_t capacity,int32_t& out){if(selector>5)return false;static constexpr int32_t throttle[]{0,0x4000,0x6666,0x8000,0xc000,0x10000};const auto product=[](int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);};const int32_t base=product(throttle[selector],speed),conditioned=product(performance,base),ground=product(conditioned,surface);const int32_t denominator=int32_t(uint32_t(motorWeight)+(uint32_t(weapons)+2u)*65536u),numerator=int32_t(uint32_t(capacity)<<17);const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(numerator)/denominator*65536.0L);const int32_t scale=int32_t(SourceWeaponAim::root(uint32_t(ratio))<<8);out=product(scale,ground);return true;}
 };
 //485cb0 initializes deployment;49d600 clears it on actual ground contact.
 // Scene placement, physics, per-member40000 flags and rendering are adapters.

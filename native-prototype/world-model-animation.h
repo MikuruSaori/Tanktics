@@ -472,6 +472,16 @@ struct NativeTerrainShapes {
  if(preflight)return true;
  cells=std::move(prepared);return true;}
 };
+//4ae000/4ae100 read the original two material bytes, not a blended
+//portable contact quadrant. Unused shape/material bits remain unqueried.
+struct NativeTerrainMaterialQuery {
+ static int diagonal(uint8_t shape){switch(shape&63u){case 27:case 28:case 29:case 30:case 35:case 37:case 39:case 41:case 44:case 46:return 1;case 31:case 32:case 33:case 34:case 36:case 38:case 40:case 42:case 43:case 45:return 2;default:return 0;}}
+ static bool sample(int rows,int columns,const NativeTerrainShapes* shapes,const NativeTerrainMaterials* materials,int32_t x,int32_t z,uint8_t& out){
+  if(rows<1||columns<1||rows>128||columns>128)return false;if(x<0||z<0||int64_t(x)>=int64_t(rows)*65536||int64_t(z)>=int64_t(columns)*65536){out=127;return true;}const int index=(x>>16)*128+(z>>16),fx=(uint32_t(x)>>11)&31u,fz=(uint32_t(z)>>11)&31u;int q;
+  if(fz<fx&&fx+fz<32)q=0;else if(fx<fz&&fx+fz>31)q=2;else{if(!shapes||shapes->cells.size()!=128*128||(shapes->cells[index].known&63u)!=63u)return false;const bool first=diagonal(shapes->cells[index].value)==1;const bool far=fz<fx||(fx==fz&&fx>15);q=far?(first?0:2):(first?2:0);}if(!materials||materials->cells.size()!=128*128||(materials->cells[index].knownMaterial[q]&28u)!=28u)return false;out=uint8_t((materials->cells[index].material[q]&28u)>>2);return true;
+ }
+};
+
 struct NativeRandomCounter {uint32_t value=0;bool known=false;explicit NativeRandomCounter(bool cold=false):known(cold){}bool draw(uint32_t& state,uint32_t bound,uint32_t& out){if(!known)return false;++value;if(!bound){out=0;return true;}state=state*0x41c64e6bu+0x3039u;out=((state>>16)&0x7fffu)%bound;return true;}};
 struct NativeTerrainTransitions {
  struct State {uint8_t a=0,b=0,edge=0,flags=0,prevDir=0,nextDir=0,prevA=0,prevB=0,prevEdge=0,prevFlags=0,nextA=0,nextB=0,nextEdge=0,nextFlags=0;};
