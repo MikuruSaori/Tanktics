@@ -7,6 +7,7 @@ param(
  [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 )
 $ErrorActionPreference='Stop'
+if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'generated-presentation.h'))){throw 'Run prepare-presentation.py with the accepted menu experiment folder before building; see docs/BUILD.md.'}
 $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
@@ -387,7 +388,7 @@ try {
   node .\prepare-scene-powerups.cjs
   if($LASTEXITCODE -ne 0){throw 'Original scene powerup preparation failed'}
  }
- & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-stoneage-contact-review.exe'
+ & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-lwindowscodecs' '-luuid' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
  & .\bin\tanktics-stoneage-contact-review.exe --level-loading-test | Out-Host
  if($LASTEXITCODE -ne 0){throw 'Original level runtime checks failed'}

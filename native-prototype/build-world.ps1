@@ -3,6 +3,7 @@ param(
  [string]$SDLRoot="$PSScriptRoot\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 )
 $ErrorActionPreference='Stop'
+if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'generated-presentation.h'))){throw 'Run prepare-presentation.py with the accepted menu experiment folder before building; see docs/BUILD.md.'}
 $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Push-Location -LiteralPath $PSScriptRoot
@@ -69,7 +70,7 @@ try {
  if($LASTEXITCODE -ne 0){throw 'World audio preparation failed'}
  New-Item -ItemType Directory -Force -Path .\bin\world-assets | Out-Null
  Copy-Item -LiteralPath .\world-assets\shared-health.bin -Destination .\bin\world-assets\shared-health.bin
- & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-o' 'bin\tanktics-world.exe'
+ & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lole32' '-lwindowscodecs' '-luuid' '-o' 'bin\tanktics-world.exe'
  if($LASTEXITCODE -ne 0){throw 'World compilation failed'}
  Copy-Item -LiteralPath .\world-assets\training1.bin -Destination .\bin\world-assets\training1.bin
  Copy-Item -LiteralPath .\world-assets\training1-water.bin -Destination .\bin\world-assets\training1-water.bin

@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Compiler,[Parameter(Mandatory=$true)][string]$SDLRoot,[string]$Python="python")
 $ErrorActionPreference='Stop'
+if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'generated-presentation.h'))){throw 'Run prepare-presentation.py with the accepted menu experiment folder before building; see docs/BUILD.md.'}
 $Compiler=(Resolve-Path -LiteralPath $Compiler).Path
 $SDLRoot=(Resolve-Path -LiteralPath $SDLRoot).Path
 Set-Location -LiteralPath $PSScriptRoot
@@ -14,7 +15,7 @@ if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
 node .\prepare-campaign-credits.cjs
 if($LASTEXITCODE -ne 0){throw 'Campaign/Credits preparation failed'}
 New-Item -ItemType Directory -Force -Path .\bin | Out-Null
-& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-menu.exe'
+& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-lwindowscodecs' '-luuid' '-o' 'bin\tanktics-menu.exe'
 if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
 Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
 # LLVM-MinGW dynamically links these C++/exception runtimes by default.

@@ -265,3 +265,10 @@ Weapon20 recovery catalog (2026-10-23): `node native-prototype/prepare-source-co
 Weapon20 catalog version2 adds the original aura fallback and uses the actual model634 smoke atlas14 binding;20:0 TB=1 is stale for this graphic. The build detects/regenerates older version1 caches. The bounded decoder and lazy trail/impact services are under verification; this does not yet enable the live weapon recipe.
 
 2026-10-23 scenery flame impact companion: existing prepare-destruction-effects.cjs --scenery-flame-impact writes excluded shared-scenery-flame-impact.bin to both world-assets paths. This retains model635, sequence38, eight two-update minus/slot4 frames from original atlas6; build-level-review.ps1 prepares the companion when absent. Persistent part-fire catalog and recovery builds remain unchanged.
+
+
+### Optional original/enhanced presentation assets
+
+The graphics-switch branch requires the accepted local menu experiment. Run `python native-prototype/prepare-presentation.py <experiment-folder>` from the project root before building. This generates `native-prototype/generated-presentation.h` and installs paired artwork plus original-resolution compatibility videos in `native-prototype/presentation-assets`; these commercial/generated files are deliberately excluded from Git. The source AVIs and enhanced movies remain preserved separately. Keep `game/media-enhanced/real-esrgan-1280x960` in its existing location.
+
+The native `0`/numpad `0` switch selects original or enhanced menu, pause and cursor presentation immediately. The same selection chooses the next video; an active clip completes normally. No restart is needed. The preference persists as `ENHANCEDGRAPHICS` in the existing native settings file. World rendering and logical hit coordinates do not change. `--presentation-test` exercises live menu/pause rendering, cursor textures, persistence, movie paths/decoding and toggle consumption without writing user preferences.

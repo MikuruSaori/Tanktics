@@ -1,5 +1,6 @@
 #pragma once
 #include <SDL3/SDL.h>
+#include "presentation-art.h"
 #include <string>
 #include <functional>
 #include <algorithm>
@@ -63,7 +64,7 @@ struct TrainingSceneHost {
  bool fullscreen=true;
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
- bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
+ bool displayEvent(const SDL_Event& event){if(tankticsPresentationEvent(event))return true;if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
 };
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
