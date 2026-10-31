@@ -4,7 +4,7 @@
 struct GameplayPauseArt {
  struct Glyph{int width=0,height=0;uint32_t offset=0;};
  std::vector<uint32_t> frameArt,buttonArt,hoverArt,footerArt;
- std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;
+ std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> logoArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
  static SDL_FRect option(int index){return index<2?SDL_FRect{130,191.0f+index*62,380,54}:index==2?SDL_FRect{112,320,416,30}:index<5?SDL_FRect{112.0f+(index-3)*208,354,208,30}:SDL_FRect{112,388,416,30};}
  SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;bool previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
@@ -18,6 +18,11 @@ struct GameplayPauseArt {
   frameArt=cutout(background,640,480,palette);const auto button=read("widget_0_0.idx",206*93),hover=read("widget_0_1.idx",206*93);buttonArt=cutout(button,206,93,palette);hoverArt.resize(hover.size());for(size_t i=0;i<hover.size();i++)if(hover[i])hoverArt[i]=color(hover[i]);
   std::vector<uint8_t> footer(568*64);for(int y=0;y<64;y++)for(int x=0;x<568;x++){const int sx=x+40,sy=y+416;footer[size_t(y)*568+x]=(sx>=90&&sx<556&&sy>=424&&sy<464)?background[size_t(sy)*640+558]:background[size_t(sy)*640+sx];}footerArt=cutout(footer,568,64,palette);
   for(int i=0;i<10;i++){const auto name="widget_6_"+std::to_string(i)+".idx",cursor="cursor_"+std::to_string(i)+".idx";tanks[i]=read(name.c_str(),111*127);cursors[i]=read(cursor.c_str(),36*36);}
+  // Exact main-menu header composition, reduced uniformly; no custom logo contour.
+  for(int frame=0;frame<10;frame++){std::vector<uint8_t> header(background.begin(),background.begin()+640*160);for(int y=0;y<127;y++)for(int x=0;x<111;x++){const auto index=tanks[frame][size_t(y)*111+x];if(index||frame!=0)header[size_t(y+16)*640+x+265]=index;}// Below the banner, remove only the adjacent main-menu button placeholders;
+   // retain the original red medallion outline and every pixel inside it.
+   for(int y=124;y<160;y++){int left=640,right=-1;for(int x=40;x<600;x++){const int k=header[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){left=std::min(left,x);right=std::max(right,x);}}for(int x=40;x<600;x++)if(x<left-2||x>right+2)header[size_t(y)*640+x]=background[200*640+40];}
+   logoArt[size_t(frame)]=cutout(header,640,160,palette);}
   cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,36,36);if(!cursorTexture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
   texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,640,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
  }
@@ -29,15 +34,14 @@ struct GameplayPauseArt {
   auto rect=[&](int x,int y,int w,int h,uint32_t rgb){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)pixel(xx,yy,rgb);};
   auto border=[&](int x,int y,int w,int h,uint32_t rgb){rect(x,y,w,1,rgb);rect(x,y+h-1,w,1,rgb);rect(x,y,1,h,rgb);rect(x+w-1,y,1,h,rgb);};
   auto patch=[&](const std::vector<uint32_t>& source,int stride,int sx,int sy,int sw,int sh,int dx,int dy,int dw,int dh,bool flip=false){for(int y=0;y<dh;y++)for(int x=0;x<dw;x++){const int py=sy+(flip?sh-1-y*sh/dh:y*sh/dh);const auto c=source[size_t(py)*stride+sx+x*sw/dw];if(c>>24)pixel(dx+x,dy+y,c);}};
-  // Stretch only straight frame runs; original corner and tube pixels stay intact.
-  rect(108,54,424,370,color(background[200*640+40]));
-  patch(frameArt,640,0,0,40,40,76,22,40,40);patch(frameArt,640,40,0,200,40,116,22,408,40);patch(frameArt,640,600,0,40,40,524,22,40,40);
-  patch(frameArt,640,0,160,40,240,76,62,40,354);patch(frameArt,640,600,160,40,240,524,62,40,354);
-  patch(frameArt,640,0,440,40,40,76,416,40,40);patch(frameArt,640,40,0,200,40,116,416,408,40,true);patch(frameArt,640,600,440,40,40,524,416,40,40);
+  // Original header is scaled as one complete graphic. Straight body runs
+  // match its scale, while all interface lettering below remains native size.
+  rect(106,52,428,396,color(background[200*640+40]));
+  patch(frameArt,640,0,160,40,240,76,53,31,372);patch(frameArt,640,600,160,40,240,533,53,31,372);
+  patch(frameArt,640,0,440,40,40,76,425,31,31);patch(frameArt,640,40,0,200,40,107,425,426,31,true);patch(frameArt,640,600,440,40,40,533,425,31,31);
   patch(footerArt,568,0,0,568,64,88,426,464,38);
   auto text=[&](const std::string& label,int position,int top,bool centered=true){int width=0;for(unsigned char c:label)width+=glyphs[c].width;int left=centered?position-width/2:position;for(unsigned char c:label){const auto& g=glyphs[c];for(int y=0;y<g.height;y++)for(int x=0;x<g.width;x++){const int index=letters[g.offset+size_t(y)*g.width+x];if(index)pixel(left+x,top+y,color(index));}left+=g.width;}};
-  // The logo is artwork; control labels below are rasterized at native font size.
-  const double scale=.72;const int w=int(std::lround(624*scale)),h=int(std::lround(151*scale));for(int y=0;y<h;y++)for(int x=0;x<w;x++){const int sx=8+std::min(623,int(x/scale)),sy=8+std::min(150,int(y/scale));const int capX=std::clamp(sx,52,588);const bool banner=(sx-capX)*(sx-capX)*43*43+(sy-83)*(sy-83)*44*44<=44*44*43*43;const bool circle=(sx-320)*(sx-320)+(sy-83)*(sy-83)<=76*76;if(!banner&&!circle)continue;int index=background[sy*640+sx];if(sx>=265&&sx<376&&sy>=16&&sy<143){const int tank=tanks[frame].at((sy-16)*111+sx-265);if(tank)index=tank;}pixel(320-w/2+x,34+y,color(index));}
+  patch(logoArt[size_t(frame)],640,0,0,640,160,76,22,488,122);
   text("PAUSED",320,151);
   if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",320,431);return pixels;}
   const std::array<std::string,6> labels{{"RESUME","MAIN MENU","SMOOTH MOTION","16:9","16:10","BORDERLESS FULLSCREEN"}};
