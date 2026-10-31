@@ -174,3 +174,8 @@ User accepted the opening border correction, clarified alternate menu music star
 ### 2026-10-31 - Campaign dialogue left-click shortcut
 
 User requested LMB match Space for single-dialogue advancement. During campaign cinematics, a left-button press in the scene window now uses the existing Space input/narration-finish path; it does not trigger the full-scene skip. Mouse release and other buttons are excluded, and gameplay/pause clicks retain their existing handling. This is an intentional input modernization.
+
+
+### 2026-10-31 - Credits font restoration supersedes temporary typography
+
+The normal credits now use original FENDFNT1/FENDFNT2 glyph pixels, advances and palette colours, including normal-mode '*'/'*0' selection. This is recovered original presentation, not a modernization or HD enhancement. Original18px font height now determines19px line pitch, superseding the temporary SDL8px/16px spacing. The previously accepted uniform row-insertion improvement remains; exact original insertion quirks and optional M-key special mode are not claimed reproduced.
