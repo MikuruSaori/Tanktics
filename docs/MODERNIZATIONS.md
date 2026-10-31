@@ -159,3 +159,10 @@ User requests aspect-shaped windows, fullscreen widescreen startup defaults, a16
 ### 2026-10-29 — Requested enhanced media adoption
 
 The user explicitly requested integrating all seven supplied enhanced animations and the soundtrack into the playable build, superseding the earlier asset-preparation-only scope. Use the approved1280x960 movie artwork with original timing and embedded sound. Preserve native startup and scripted campaign movie events. The supplied exit clip is a promotional outro and is adopted for confirmed program exit; it is distinct from the absent native campaign-ending end.avi. Direct Windows Media Foundation decoding is a platform implementation choice. CD soundtrack content, track assignments and Music-volume linkage are fidelity work, not a musical redesign. Native pause/outcome fade envelopes remain a separate uncompleted detail.
+
+
+## Proposed renderer memory-safety correction — 2026-10-30 (pending user acceptance)
+
+The original46a600 polygon renderer reads actor-layout liquid fields from transient/effect owners. For the final two live effect slots910/911, those reads fall beyond the original912-record allocation; their values are undefined and cannot be recovered as stable original behavior. A real native catapult-fragment rendering regression encountered this boundary.
+
+The tested proposal treats only those two out-of-allocation liquid reads as zero/dry, preventing a native frame failure without inventing liquid state. All in-range reads continue to use actual native memory/history, with the existing unknown-state refusals; invalid/stale owners still refuse. This is a narrowly bounded stability modernization, not recovered original behavior or a general dry fallback. Catapult destruction and17 exact visible redraw comparisons pass with it. It is confined to the unaccepted feature/integration branch; the normal playable executable and main are unchanged. User acceptance is required before eventual promotion.

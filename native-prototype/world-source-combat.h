@@ -641,6 +641,15 @@ struct NativeProjectileGuidanceGeometry {
  static Vec velocity(const Vec& delta,int32_t speed){const int length=NativeContactVectorArithmetic::length(delta);Vec out;for(int axis=0;axis<3;axis++){const int unit=length?nativeFloatCallInteger(static_cast<long double>(delta[axis])/float(length)*65536.0L):delta[axis];out[axis]=nativeFloatCallInteger(static_cast<long double>(unit)*float(speed)/65536.0L);}return out;}
  static int16_t angle(int32_t degrees){const int factor=nativeFloatCallInteger(745654.0625L),converted=nativeFloatCallInteger(static_cast<long double>(degrees)*factor/65536.0L);const auto neg=[](int32_t n){return int32_t(0u-uint32_t(n));};const auto sar16=[](int32_t n){return n>=0?n/65536:int32_t(-((-int64_t(n)+65535)/65536));};const int quotient=converted<0?neg(sar16(neg(converted))):sar16(converted);return int16_t(uint16_t((uint32_t(quotient)&4095u)-(degrees<0?1u:0u)));}
 };
+//48e730: FILD integer radius/shifted magnitude, float call spill, then
+//the source degree-to-angle conversion with its separate float degree spill.
+struct NativeCatapultDebrisRotation {
+ //4227b0's float argument makes its returned integer float-exact, including
+ //the indefinite INT_MIN. The existing degree conversion therefore has the
+ //same separate operand spill as this caller without duplicating its math.
+ static int16_t angle(int32_t velocity,int32_t radius){const uint32_t magnitude=velocity<0?0u-uint32_t(velocity):uint32_t(velocity);const int32_t numerator=int32_t(magnitude<<6);const int degrees=nativeFloatCallInteger(static_cast<long double>(numerator)/radius*65536.0L);return NativeProjectileGuidanceGeometry::angle(degrees);}
+ static std::array<int16_t,3> angles(const std::array<int32_t,3>& velocity,int32_t radius){auto pitch=angle(velocity[2],radius),roll=angle(velocity[0],radius);if(velocity[2]<0)pitch=int16_t(uint16_t(0u-uint16_t(pitch)));if(velocity[0]>0)roll=int16_t(uint16_t(0u-uint16_t(roll)));return {pitch,0,roll};}
+};
 //4b8930 uses61c300 acos, unlike4b82d0's sine lookup. Both ratios
 //load integer operands and spill only the final4227b0 argument.
 struct NativeProjectileReturnGeometry {
