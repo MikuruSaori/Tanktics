@@ -202,6 +202,15 @@ struct SourceNativePathDescriptors {
    const int tracks=sim.level.components.pieces[stats.tracks].variant;row.result=nativeSolveDescriptor(row.path,solver,sim.navigationReservations.grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
   });
  }
+ //Native4a29a0 scheduler path: refresh only the actor layer of the genuine
+ //bound navigation grid, then solve from canonical wrapper/private inputs.
+ //An unresolved candidate stays pending; it cannot become a false NoRoute.
+ template<class Random> int stepNative(LevelSimulation::NativeResourceStartupContext& context,Random random,std::string* failure=nullptr){
+  LevelSimulation::NativeNavigationActorPlan actors;if(!sim.prepareNativeNavigationActors(context,actors,failure))return 0;struct Facts {int tracks=-1,owner=255,index=-1;uint8_t weight=0;bool enemy=false;};std::array<Facts,96> facts{};
+  return scheduler.step([&](){sim.commitNativeNavigationActors(context,actors);},[&](int index)->uint8_t*{auto* row=lookup(index);if(!row||!supported(*row))return nullptr;if(!(row->path.flags&0x10u)&&(row->path.flags&9u)){const int group=sim.nativeTankCommandOwner(context,row->actor);WorldActorLedger::Handle track;if(group<0||!sim.tanks[group].attachment.known||!sim.nativeTankFirstTrack(row->actor,track)||track.slot<0){if(failure)*failure="native path track/owner";return nullptr;}const int body=sim.actorOwners.bodyForActor(track);auto& input=facts[index];if(body<0||!sim.nativeTankCargoWeight(group,input.weight)){if(failure)*failure="native path cargo";return nullptr;}input.tracks=sim.level.components.pieces[body].variant;input.owner=sim.tanks[group].attachment.owner;input.index=sim.actors.nativeTankIndex(row->actor);if(NativeNavigationPolicy::movementClass(input.tracks)<0||input.index<0)return nullptr;for(const auto& player:sim.level.activationSetup.players)if(player.owner==input.owner)input.enemy=player.control==2;}return &row->path.flags;},[&](int index,int mode){auto& row=*lookup(index);const auto& input=facts[index];row.result=nativeSolveDescriptor(row.path,solver,sim.navigationReservations.grid,input.tracks,input.owner,input.index,input.weight,input.enemy,mode!=0,random);return row.result.ready();});
+ }
+ int stepNative(LevelSimulation::NativeResourceStartupContext& context,std::string* failure=nullptr){return stepNative(context,[this](){return NativeWeaponTailRandom::draw(sim.physics.randomState);},failure);}
+
 };
 inline void sourcePathDescriptorStateTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);SourceNativePathDescriptors paths(sim);int checks=0,draws=0;
