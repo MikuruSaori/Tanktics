@@ -71,13 +71,13 @@ struct CarrierControls {
  bool relative(int16_t x,int16_t y){if(!carrierInputTables.ready)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  static void spawn(Crane& crane,const BirdMagnet& bird,double x,double z){crane.x=x;crane.z=z;double bodyMin=1e20;for(const auto& v:bird.meshes.parts[2].vertices)bodyMin=std::min(bodyMin,v.y);crane.y=504480/65536.0+bodyMin-crane.art.maxY/65536.0;crane.visible=true;}
  void enable(Crane& crane){if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");relativeActive=true;crane.motion.commanded=true;crane.magnetControl=true;}
- void clear(Crane& crane){relativePending=analogActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
+ void clear(Crane& crane){relativePending=analogActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.cancel();crane.pendingMagnet=false;}
  void prepare(Crane& crane,int bodyYaw,bool disabled=false){
   if(disabled){clear(crane);crane.motion.velocity={};return;}if(!relativeActive)return;
   if(analogActive){carrierInput={};relativePending=false;crane.motion.queueViewVector(analogHorizontal,analogVertical);return;}
   int horizontal=0,vertical=0;const auto saved=carrierInput;
   if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bodyYaw,horizontal,vertical,carrierSpeedMode,carrierDirection))crane.motion.queueViewVector(horizontal,vertical);
-  else{carrierInput=saved;relativeActive=false;crane.motion.pending=false;crane.status="Unsupported original carrier input arithmetic";}
+  else{carrierInput=saved;relativeActive=false;crane.motion.cancel();crane.status="Unsupported original carrier input arithmetic";}
   relativePending=false;
  }
  static std::array<int,2> cameraTarget(const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){

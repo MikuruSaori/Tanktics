@@ -58,25 +58,36 @@ struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool vali
 // Original flying-body command backend (0x4775a0 / 0x477540). Commands are
 // signed 16.16 vectors, not cursor destinations. The pointer adapter below
 // deliberately does not manufacture physical velocity from mouse displacement.
+struct NativeFlyingCommandState {
+ uint32_t flags=0;int32_t x=0,z=0;
+ //492000 type1: disabled input drops a new packet, preserving earlier words.
+ bool queue(int16_t dx,int16_t dz){if(flags&0x80u)return false;flags|=8u;x=int32_t(dx)*256;z=int32_t(dz)*256;return true;}
+ bool pending()const{return (flags&8u)!=0;}
+ void cancel(){flags&=~8u;}
+};
 struct CarrierMotion {
  ContactVector velocity;bool commanded=false,contacted=false,boundaryContact=false;
- bool pending=false;int16_t pendingX=0,pendingZ=0;
+ NativeFlyingCommandState commands;
+ bool pending()const{return commands.pending();}int16_t pendingX()const{return int16_t(commands.x/256);}int16_t pendingZ()const{return int16_t(commands.z/256);}void cancel(){commands.cancel();}
  // 492000 stores the most recent type1 packet;491680 consumes the batch
  // before entity updates. Disabled input retains the pending request.
- void queue(int16_t dx,int16_t dz){pendingX=dx;pendingZ=dz;pending=true;}
+ bool queue(int16_t dx,int16_t dz){return commands.queue(dx,dz);}
  // 43b570 initializes descriptor gains8/8. 4254c0 clears six low bits
  // before scaling; negative small deltas intentionally round downward.
  static int32_t relativeAxis(int16_t delta){const int n=int(delta)*8;return (n>=0?n/64:-int((-int64_t(n)+63)/64))*65536;}
  // The producer's filtered view vector is converted to world sum/difference,
  // then418a40 truncates signed packet components toward zero. This does not
  // replace4254c0's separate stateful direction/speed filter with raw deltas.
+ //Success reports valid input arithmetic;492000 may silently ignore disabled input.
  bool queueViewVector(int32_t horizontal,int32_t vertical){
   const int64_t sum=int64_t(vertical)+horizontal,difference=int64_t(vertical)-horizontal;
   if(sum<INT32_MIN||sum>INT32_MAX||difference<INT32_MIN||difference>INT32_MAX)return false;
   auto shift=[](int64_t n){return n>=0?n/128:-((-n+127)/128);};const auto dx=shift(sum),dz=shift(difference);
   if(!dx&&!dz)return false;queue(int16_t(uint16_t(dx/256)),int16_t(uint16_t(dz/256)));return true;
  }
- void tick(bool flag20=false,bool disabled=false){if(pending&&!disabled){command(int(pendingX)*256,int(pendingZ)*256,flag20);pending=false;}else stop(flag20);}
+ //477430 ->4775a0 /477540. An existing stop4 still follows move8;
+ //disabled80 retains a pending8 request while performing the stop branch.
+ void tick(bool flag20=false,bool disabled=false){if(pending()&&!disabled&&!(commands.flags&0x80u)){commands.flags&=~8u;command(commands.x,commands.z,flag20);}else commands.flags|=4u;if(commands.flags&4u){commands.flags&=~4u;stop(flag20);}}
  // 48ad10 stages each mass*velocity product through float and integer
  // truncation before dividing by combined mass. A single double average differs.
  static ContactVector captureVelocity(int mass,ContactVector velocity,int loadMass,ContactVector loadVelocity){
@@ -87,7 +98,7 @@ struct CarrierMotion {
  void command(int32_t dx,int32_t dz,bool flag20=false){
   commanded=true;
   auto axis=[&](int32_t input,double previous){
-   const int64_t scaled=int64_t(input)*8;
+   const int32_t scaled=int32_t(uint32_t(input)<<3);
    if(!flag20)return double(scaled)/65536;
    // Match the original single-precision multiply followed by truncation.
    return previous+std::trunc(float(scaled)*float(6553.0/65536))/65536;
