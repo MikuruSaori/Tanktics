@@ -189,3 +189,7 @@ User specifically requested returning from Training selection preserve the curre
 ### 2026-10-31 - Main-menu framed pause overlay (review pending)
 
 User requested an in-play version of the pause mockup with original menu edge graphics, visible surrounding gameplay and clean transparency while keeping original font pixels. Candidate reuses original art as modular frame pieces and native-size NEWHEAD text; new layout/frame/matte treatment and lighter backdrop are intentional presentation modernizations. Pause actions and simulation freezing are retained. Source is isolated on codex/pause-menu-frame and the normal playable is not replaced pending visual acceptance.
+
+### 2026-10-31 - Pause review: original surround proportions and checkbox hover
+
+User authorized replacing the custom assembled border with the complete original640x480 main-menu surround uniformly scaled to576x432, with original footer/help artwork and its label bounds. Original logo/emblem frames and transparent exterior are retained; NEWHEAD letters remain native pixel size. Central controls fit the original proportions; Resume/Main Menu keep their existing button styling. Settings hover changes only the checkbox outline to yellow; full row targets remain interactive. This is a presentation modernization awaiting visual acceptance on codex/pause-menu-frame; normal playable and HD experiment are separate.
