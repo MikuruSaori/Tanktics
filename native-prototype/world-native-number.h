@@ -9,3 +9,6 @@ inline int nativeFloatCallInteger(long double value){
  const long double rounded=std::nearbyint(static_cast<long double>(spilled));
  return rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);
 }
+
+// Original42a730 unsigned integer square root, shared by aim and tank speed.
+inline uint32_t nativeIntegerSquareRoot(uint32_t n){uint32_t out=0,bit=0x40000000;for(int i=0;i<16;i++){const uint32_t trial=out+bit;out>>=1;if(trial<=n){n-=trial;out+=bit;}bit>>=2;}return out;}

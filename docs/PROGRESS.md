@@ -7417,3 +7417,24 @@ Installed source16f5cdb / checkpoint/playable-cannon-launch-verified-20261101 in
 Observable benchmark: Campaign -> StoneAge1, observe cannon firing. Original cannon16/type11 now uses recovered nominal launch geometry/fixed arithmetic and original forward-moving muzzle effect. This does not activate all original weapon/physics/frame systems. Existing media, pause, controller, boulder and HEALTH/LINE features are retained.
 
 Development course: AGENTS.md now requires bounded normal-host delivery candidates, explicit minimum proven dependencies and a normal level/action/outcome before broadening research. Track researched, implemented/tested, normal-host connected, installed and accepted separately. Preserve original fidelity and private source checkpoints. Reassess stalled dependencies against other ready systems rather than treating the entire native frame as a prerequisite. Next select the highest-value source-ready normal integration after reviewing retained evidence; the unfinished crane/removal probe stays parked until its actual ownership dependencies justify resumption.
+
+
+### 2026-11-01 — Selected delivery: original tank speed arithmetic
+
+Primary candidate codex/playable-native-drive-speed begins from installed cannon source16f5cdb plus receipt10ba822, preserving the combined feature history. Benchmark: select and route a tank in StoneAge1 or Training2/3; maximum travel speed follows original motor/weapon load, tread condition and surface arithmetic instead of the compatibility floating square root. Both live TankDrive.maxSpeed and its planningScene material-speed cache must use the same recovered provider. Existing steering, acceleration, collision and portable routing remain explicit separate limitations.
+
+Retained original4b23c0/4b2570/4b25d0 assembly and verified NativeTankDesiredSpeed are available; no new binary scan is needed. Minimum connections: move the pure arithmetic to a header available before TankDrive, share the existing original integer square root with weapon aim, calculate source integer motor weight and byte capacity from actual component composition, replace both approximate formulas and add independent arithmetic plus actual ordinary-host/planning tests. No whole-frame activation, native removal/cargo ownership or new controls are needed. Gate: strict optimized compile, focused/shared and normal gameplay/lifecycle regressions; then same normal executable installation with rollback and pending acceptance.
+
+
+### 2026-11-01 — Speed integration and bounded route precision repair
+
+The normal TankDrive live and immutable planning speed paths now share recovered4b23c0 staged integer arithmetic and42a730 square root. Actual composition retains wrapped integer motor load and the original byte capacity. Shared aiming calls the same square-root provider; its algorithm is unchanged. Added independent analytical speed values plus actual starter-tank material, tread-condition and live/planning consistency checks.
+
+First optimized candidate passed cannon checks but failed the existing forbidden-snow-sector route test: position20.999984741210938,23 was exactly one16.16 X step short of waypoint21,23. The portable follower tried an unsafe shortcut to21,26, then its0.02 early-recovery threshold prevented reaching the still-clear current waypoint. Changed only that premature recovery condition: finish the reachable current waypoint; if already exactly there and the next leg is blocked, recover normally. This is a numerical correctness repair to the existing portable route adapter, not a claim to have recovered the original pathfinder. Existing terrain/contact admission remains in force.
+
+Fresh O0 development build and complete --world-self-test passed after the repair, stderr empty, including the original forbidden-sector arrival/swept-safety test. Final optimized combined cannon/shared/Training/command gate is running; no speed candidate has been installed yet. Normal cannon9778F9E4 remains the playable checkpoint.
+
+
+### 2026-11-01 — Verified ordinary native speed milestone
+
+Fresh strict O2 -Wall/-Wextra/-Werror build passed --world-cannon-launch-test (12+40 checks), --world-self-test (including18785 activation/driving checks and16 added exact-speed/composition/planning checks), --training-integration-test (50 menu/Training lifecycles), and --world-command-queue-test (including complete StoneAge3 graph/deployment and71 Training2 radar-removal failure checks). All four final stderr files empty. Candidate SHA256A0B20318752F291C64B615F54681F02F881DA5656F42DA1C5848BF0688F12231. Earlier O2 failure and the bounded portable waypoint repair are recorded above; no failed gate is described as passing. Ready for same-normal development installation; user acceptance/main merge remain pending.

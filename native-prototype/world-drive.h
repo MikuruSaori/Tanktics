@@ -2,6 +2,12 @@
 #include <unordered_map>
 #include <memory>
 #include "world-native-number.h"
+//4b23c0 full native desired-speed arithmetic, with separate4227b0
+//float argument spills.4b25d0 load is distinct from capacity/demand/mass.
+struct NativeTankDesiredSpeed {
+ static int32_t motorLoad(uint8_t variant){if(variant<12){static constexpr int32_t values[]{0xe000,0x183fa,0x1c000};return values[variant%3];}return variant<14?0x15ba5:0;}
+ static bool value(uint8_t selector,int32_t speed,int32_t performance,int32_t surface,int32_t motorWeight,int weapons,uint8_t capacity,int32_t& out){if(selector>5)return false;static constexpr int32_t throttle[]{0,0x4000,0x6666,0x8000,0xc000,0x10000};const auto product=[](int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);};const int32_t base=product(throttle[selector],speed),conditioned=product(performance,base),ground=product(conditioned,surface);const int32_t denominator=int32_t(uint32_t(motorWeight)+(uint32_t(weapons)+2u)*65536u),numerator=int32_t(uint32_t(capacity)<<17);const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(numerator)/denominator*65536.0L);const int32_t scale=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);out=product(scale,ground);return true;}
+};
 // Original part statistics and steering; bounded navigation/contact adapter.
 struct DriveTrack {uint32_t flags;int speed;std::array<int,5> surfaces;};
 struct DriveData {std::array<DriveTrack,25> tracks;std::array<uint8_t,14> engines;std::array<uint8_t,80> weapons;};
@@ -36,7 +42,7 @@ NativeEngineInfo decodeNativeEngineInfo(const std::vector<uint8_t>& bytes){if(by
 const NativeEngineInfo& sharedNativeEngineInfo(){static const NativeEngineInfo info=[](){std::ifstream stream(std::string(SDL_GetBasePath())+"world-assets/native-engine-info.bin",std::ios::binary);if(!stream)throw std::runtime_error("Missing native engine-info cache; run build-world.ps1");return decodeNativeEngineInfo(std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)),{}));}();return info;}
 #include "world-native-navigation.h"
 #include "world-tank-groups.h"
-struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;double engineWeight=0;bool ready=false,active=false;};
+struct DriveStats {int tracks=-1,radar=-1,power=0,load=0,weapons=0;int32_t motorWeight=0;double engineWeight=0;bool ready=false,active=false;};
 // Native attack goals supply squared 16.16 limits (4b1250). This is a
 // portable search adapter; ordinary point destinations retain their old path.
 struct DriveGoalRegion {
@@ -54,7 +60,7 @@ struct DriveOrder {DriveGoalRegion region;DrivePathResult result=DrivePathResult
 DriveStats tankComposition(const Components& c,const DriveData& data,int group,int held=-1){
   DriveStats s;if(group<0||group>=int(c.stacks.size())||c.stacks[group].empty())return s;
   for(int id:c.stacks[group]){const auto& p=c.pieces[id];if(!p.active||id==held)return s;if(p.kind==0&&id==c.stacks[group].front())s.tracks=id;if(p.kind==3)s.radar=id;
-   if(p.kind==1){s.power+=data.engines.at(p.variant);const std::array<int,3> weights{{0xe000,0x183fa,0x1c000}};s.engineWeight+=(p.variant<12?weights[p.variant%3]:0x15ba5)/65536.0;}
+   if(p.kind==1){s.power+=data.engines.at(p.variant);s.motorWeight=int32_t(uint32_t(s.motorWeight)+uint32_t(NativeTankDesiredSpeed::motorLoad(uint8_t(p.variant))));s.engineWeight=s.motorWeight/65536.0;}
    if(p.kind==2){s.load+=data.weapons.at(p.variant);s.weapons++;}}
   s.ready=s.radar>=0&&s.power>0&&s.power>=s.load;s.active=s.tracks>=0&&s.ready;return s;
  }
@@ -111,10 +117,12 @@ struct TankDrive {
  // A rejected replacement may leave an older physical route running; its
  // eventual arrival must not overwrite the latest request failure.
  void arrived(int group,double x,double z,double radius,DriveGoalRegion region={}){searches.erase(group);auto& o=orders[group];const bool actor=o.actor;const auto result=o.result==DrivePathResult::Failed?DrivePathResult::Failed:DrivePathResult::Reached;o={};o.actor=actor;o.result=result;o.x=x;o.z=z;o.arrivalRadius=radius;o.region=region;status="Destination area reached";}
+ // Source4b23c0 full throttle. Readiness and geometry belong to the existing host.
+ double compositionSpeed(const DriveStats& stats,int material)const{if(!stats.active||material<0||material>=5)return 0;const auto& part=c.pieces[stats.tracks];const auto& track=data.tracks.at(part.variant);int32_t value=0;if(!NativeTankDesiredSpeed::value(5,track.speed,part.performance,track.surfaces[material],stats.motorWeight,stats.weapons,uint8_t(stats.power),value))throw std::runtime_error("Unresolved native full-throttle speed");return value/65536.0;}
  double maxSpeed(int group,double x,double z)const{
-  int material=terrain(group).material(x,z);if(material<0||material>=5)return 0;if(planning&&planning->group==group)return planning->speeds[material];const auto s=orderStats(group);if(!s.active)return 0;const auto& t=data.tracks.at(c.pieces[s.tracks].variant);
+  int material=terrain(group).material(x,z);if(material<0||material>=5)return 0;if(planning&&planning->group==group)return planning->speeds[material];const auto s=orderStats(group);if(!s.active)return 0;
   // 4b23c0 at full throttle; 4b2570/25d0 count weapon and engine load.
-  return ContactPhysics::quant(t.speed/65536.0*(c.pieces[s.tracks].performance/65536.0)*(t.surfaces[material]/65536.0)*std::sqrt(2.0*s.power/(s.engineWeight+s.weapons+2)));
+  return compositionSpeed(s,material);
  }
  static double coordinate(double v){const double base=std::floor(v);return base+ContactPhysics::quant(v-base);}
  int heading(int group)const{const auto& p=c.pieces[c.stacks[group].front()];return (p.yaw+p.turn*256+p.spinYaw)&4095;}
@@ -197,7 +205,7 @@ struct TankDrive {
  // still blocks local physical movement. A blocked route must detour using
  // those live colliders rather than rebuilding the same coarse-only route.
  PlanningScene planningScene(int group,bool localClearance=false)const{
-  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);out.movementClass=out.stats.tracks<0?-1:NativeNavigationPolicy::movementClass(c.pieces[out.stats.tracks].variant);out.owner=out.stats.radar>=0?c.pieces[out.stats.radar].variant:-1;out.groundTracks=out.stats.tracks<0||(data.tracks[c.pieces[out.stats.tracks].variant].flags&1);out.liquidMasks=physics.liquidKnowledge.masks;if(out.stats.active){const auto& t=data.tracks.at(c.pieces[out.stats.tracks].variant);for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=ContactPhysics::quant(t.speed/65536.0*(c.pieces[out.stats.tracks].performance/65536.0)*(t.surfaces[material]/65536.0)*std::sqrt(2.0*out.stats.power/(out.stats.engineWeight+out.stats.weapons+2)));}out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
+  PlanningScene out;out.group=group;out.contactObstacle=contactGoal(group);out.n=c.dimension;out.stats=orderStats(group);out.movementClass=out.stats.tracks<0?-1:NativeNavigationPolicy::movementClass(c.pieces[out.stats.tracks].variant);out.owner=out.stats.radar>=0?c.pieces[out.stats.radar].variant:-1;out.groundTracks=out.stats.tracks<0||(data.tracks[c.pieces[out.stats.tracks].variant].flags&1);out.liquidMasks=physics.liquidKnowledge.masks;if(out.stats.active)for(size_t material=0;material<out.speeds.size();material++)out.speeds[material]=compositionSpeed(out.stats,int(material));out.cells.resize(out.n*out.n);const auto origin=physics.position(c.stacks[group].front());double reach=2;
   out.origin=origin;out.yaw=heading(group);out.ids=c.stacks[group];out.rootBottom=physics.world.parts[c.stacks[group].front()].bounds[2]/65536.0;out.terrain.dimension=out.n;out.terrain.cells=physics.world.cells;out.terrain.samples=physics.world.samples;out.terrain.liquidRegions=physics.world.liquidRegions;out.terrain.liquidRegionCount=physics.world.liquidRegionCount;
   for(int id:c.stacks[group]){const auto b=physics.box(id);const auto& bounds=physics.world.parts[id].bounds;const double radius=std::hypot(std::max(std::abs(bounds[0]),std::abs(bounds[1])),std::max(std::abs(bounds[4]),std::abs(bounds[5])))/65536.0+std::hypot(physics.position(id).x-origin.x,physics.position(id).z-origin.z)+.14,treeRadius=physics.owned(group)?1.0:std::sqrt(b.half.dot(b.half))+.5;out.members.push_back({b,radius,treeRadius});reach=std::max(reach,std::hypot(b.center.x-origin.x,b.center.z-origin.z)+std::max(std::hypot(b.half.x,b.half.z)+2,treeRadius));}
   auto add=[&](PlanningScene::Item item){const int index=int(out.items.size());out.items.push_back(item);const auto center=item.tree?item.origin:item.box.center;const double radius=reach+std::hypot(item.box.half.x,item.box.half.z);const int lowX=std::max(0,int(std::floor(center.x-radius))),highX=std::min(out.n-1,int(std::floor(center.x+radius))),lowZ=std::max(0,int(std::floor(center.z-radius))),highZ=std::min(out.n-1,int(std::floor(center.z+radius)));for(int xx=lowX;xx<=highX;xx++)for(int zz=lowZ;zz<=highZ;zz++)out.cells[xx*out.n+zz].push_back(index);};
@@ -354,7 +362,9 @@ struct TankDrive {
    if(!controls()&&!o.actor){o.speed=0;continue;}
    auto point=o.route[o.next];double dx=point[0]-pos.x,dz=point[1]-pos.z,distance=std::hypot(dx,dz);
    if(distance<=(o.escape&&o.next==0?.02:.125)&&(!o.region.enabled||o.next+1<o.route.size()||inArrivalArea(int(g),o.x,o.z,0,o.region))){
-    if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance<=(o.escape&&o.next==0?.0001:.02)){recover(int(g));continue;}}
+    // A blocked shortcut cannot retire the still-reachable current waypoint.
+    // At a material corner the final fixed-point step can open the next leg.
+    if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));continue;}}
     else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";continue;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
    auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;int target=escaping?o.escapeYaw:int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;int error=((target-yaw+6144)&4095)-2048;
