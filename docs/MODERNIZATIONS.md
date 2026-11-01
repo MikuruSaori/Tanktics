@@ -171,3 +171,8 @@ The user-approved correction treats only those two out-of-allocation liquid read
 ### 2026-10-31 - Input-aware pause resume help
 
 User explicitly requested the pause footer to follow the last input device, showing Options for controller use and restoring Esc/P for keyboard or mouse. Installed implementation uses the existing shared device detector and existing texture-cache invalidation; no new controls or simulation state. The original NEWHEAD font and accepted pause layout remain. Equivalent controller wording OPTIONS TO RESUME is333px; PRESS OPTIONS TO RESUME would be438px and exceed the419px footer label. This is an intentional, user-requested presentation modernization, not recovered original controller behavior.
+
+
+## 2026-11-01 — Controller training wording and R2 sidebar toggle (user approved)
+
+The user explicitly approved omitting Cruise Control from controller instructions and using R1 for Thrust. R2, previously unassigned, now supplies the existing Tab HEALTH/Part-o-Matic LINE toggle on a fresh trigger press in active gameplay. It does not advance dialogue or activate pause-menu items; release is required before another toggle. L2 remains Ctrl, L1 remains Shift and R1 remains flight. Controller training wording uses Cross for left-click, Square for magnet/right-click, L2 plus Cross for forced targeting, R1 Thrust and R2 HEALTH/LINE. Keyboard/mouse input restores original text; input changes preserve the source reveal/lifetime clock rather than replaying instructions. These are requested controller modernizations, not recovered original controls. Training3's original Tab line is adapted in the shared text layer but Training3 is not yet menu-playable.
