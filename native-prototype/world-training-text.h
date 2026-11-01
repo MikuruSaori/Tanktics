@@ -33,13 +33,16 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 // 4175c0 advances by two UTF16 units per display call; verified Training English
 // contains only printable ASCII, so byte count matches that recovered unit count.
 // The viewer supplies its display clock; original render-rate equivalence is unproved.
+//User-approved controller wording; original script text is retained verbatim.
+std::string trainingControlText(std::string text,bool controller){if(!controller)return text;const auto replace=[&](const std::string& from,const std::string& to){size_t pos=0;while((pos=text.find(from,pos))!=std::string::npos){text.replace(pos,from.size(),to);pos+=to.size();}};replace("Cruise Control 'C' key or the Thrust 'V' key","Thrust R1 button");replace("'TAB' key","R2 button");replace("'CTRL' key","L2 button");replace("clicking the right mouse button","pressing Square");replace("Left-click","Press Cross");replace("left-click","press Cross");return text;}
 struct TrainingNarration {
- int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;std::function<void()> typing;
+ int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;bool controllerInput=false;std::function<void()> typing;
  void reset(){message=-1;revision=0;lifetime=0;shown=0;text.clear();lastValue.clear();}
  // User correction: each dialogue event replaces the previous instruction.
- bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;text=id<0?"":value;shown=0;lifetime=id<0?0:200;return true;}
- bool complete()const{return shown>=text.size();}
- size_t visible()const{return shown;}
- void finish(){shown=text.size();}
- bool step(){if(text.empty())return false;if(lifetime<=0){text.clear();shown=0;return false;}lifetime--;if(complete())return false;if(typing)typing();shown=std::min(text.size(),shown+2);return true;}
+ bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;text=id<0?"":trainingControlText(value,controllerInput);shown=0;lifetime=id<0?0:200;return true;}
+ bool complete()const{return text.empty()||shown>=lastValue.size();}
+ size_t visible()const{return lastValue.empty()?0:std::min(text.size(),shown*text.size()/lastValue.size());}
+ void refreshControls(bool controller){if(controllerInput==controller)return;controllerInput=controller;if(!text.empty())text=trainingControlText(lastValue,controllerInput);}
+ void finish(){shown=lastValue.size();}
+ bool step(){if(text.empty())return false;if(lifetime<=0){text.clear();shown=0;return false;}lifetime--;if(complete())return false;if(typing)typing();shown=std::min(lastValue.size(),shown+2);return true;}
 };
