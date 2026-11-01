@@ -9,12 +9,12 @@ struct FloorSwitch {
 };
 struct GateState {
  int flags=16,position=0;bool solid=true;
- void step(bool open,bool close,const std::function<void()>& started={}){
+ void step(bool open,bool close,const std::function<void()>& started={},const std::function<void(int)>& moved={},const std::function<void()>& closed={}){
   if(open)flags|=1;if(close)flags|=4;
   if(flags&1){flags&=~1;if(!(flags&2)){flags=(flags&~12)|2;if(started)started();}}
-  if(flags&2){if(position>17)flags&=~18;else{position++;if(position>9)solid=false;}}
+  if(flags&2){if(position>17)flags&=~18;else{if(moved)moved(1);position++;if(position>9)solid=false;}}
   if(flags&4){flags&=~4;if(!(flags&24)){flags=(flags&~3)|8;if(started)started();}}
-  if(flags&8){if(position==0){flags=(flags&~8)|16;solid=true;}else{position--;if(position<9)solid=true;}}
+  if(flags&8){if(position==0){flags&=~8;solid=true;if(closed)closed();flags|=16;}else{if(moved)moved(-1);position--;if(position<9)solid=true;}}
  }
 };
 struct GateLeaf {int sourceSprite,gate;std::vector<PartPose> frames;};
