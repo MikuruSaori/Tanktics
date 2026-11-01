@@ -212,6 +212,72 @@ struct SourceNativePathDescriptors {
  int stepNative(LevelSimulation::NativeResourceStartupContext& context,std::string* failure=nullptr){return stepNative(context,[this](){return NativeWeaponTailRandom::draw(sim.physics.randomState);},failure);}
 
 };
+//425bb0 ordered simulation host. All stages use existing canonical services;
+//context/mission callbacks are explicit host bindings, never absent no-ops.
+struct SourceNativeWorldFrame {
+ using Sim=LevelSimulation;using Context=Sim::NativeResourceStartupContext;
+ enum Stage {Unavailable=-1,Graphics,Actors,TankReset,Physical,Shake,Navigation,Effects,Transforms,Scenery,Interface,Mission,Complete};
+ Sim& sim;Context& context;SourceNativePathDescriptors& paths;std::weak_ptr<void> owner,pathOwner;
+ Sim::NativeActorClassVisits visits;Sim::NativePhysicalRootMotion physical;Sim::NativeComponentRemovalServices removal;Sim::NativeCarrierAttachmentServices carry;Sim::NativeTankRetirementServices retirement;
+ Sim::NativePhysicalEnvironmentRead environment;Sim::NativePhysicalEnvironmentEmit environmentEmit;
+ std::function<bool()> interfaceStep,missionStep;NativeGraphicAnimationPhase::Plan graphics;
+ Stage stage=Unavailable;Sim::NativePhysicalFrameStage physicalStage=Sim::PhysicalFrameUnavailable;int unresolved=-1,solved=0;std::string failure;
+ SourceNativeWorldFrame(Sim& s,Context& c,SourceNativePathDescriptors& p,Sim::NativeActorClassVisits actors,Sim::NativePhysicalRootMotion motion,Sim::NativeComponentRemovalServices remove,Sim::NativeCarrierAttachmentServices attach,Sim::NativePhysicalEnvironmentRead input,std::function<bool()> ui,std::function<bool()> mission):sim(s),context(c),paths(p),owner(c.clockLifetime),pathOwner(p.commandLifetime),visits(std::move(actors)),physical(std::move(motion)),removal(std::move(remove)),carry(std::move(attach)),environment(std::move(input)),interfaceStep(std::move(ui)),missionStep(std::move(mission)){}
+ template<class Envelope,class Packet> bool step(NativeCommandQueue<Envelope>& queue,Packet extract){
+  stage=Unavailable;unresolved=-1;solved=0;failure.clear();physicalStage=Sim::PhysicalFrameUnavailable;
+  if(sim.paused||sim.bodyDynamics!=Sim::BodyDynamics::NativeConstructor||context.source!=&sim.level||context.frameActorSource||!context.clockLifetime||owner.lock()!=context.clockLifetime||pathOwner.lock()!=paths.commandLifetime||&paths.sim!=&sim||visits.source!=&sim||visits.owner.lock()!=context.clockLifetime||!physical||!environment||!interfaceStep||!missionStep||!context.actorClassPhaseKnown||!context.physicalPhaseKnown)return false;
+  stage=Graphics;if(!sim.stepNativeGraphicAnimation(context,graphics))return false;
+  stage=Actors;if(!sim.stepNativeActorClassFrame(context,queue,extract,sim.nativeCarrierPacketReceipt(context),visits,&unresolved))return false;
+  stage=TankReset;if(!sim.resetNativeTankDamageAccumulators(context))return false;
+  stage=Physical;if(!sim.stepNativePhysicalFrame(context,physical,environment,environmentEmit,&removal,&carry,&retirement,&physicalStage,&unresolved))return false;
+  stage=Shake;sim.cameraShake.step();
+  stage=Navigation;solved=paths.stepNative(context,&failure);if(!failure.empty())return false;
+  stage=Effects;if(!sim.stepNativeSharedTransientFrame(context))return false;
+  stage=Transforms;if(!sim.nativeSharedActorTransformTick(context)())return false;
+  stage=Scenery;if(!sim.flushNativeSharedSceneryDeaths(context))return false;
+  stage=Interface;if(!interfaceStep())return false;
+  stage=Mission;if(!missionStep())return false;
+  stage=Complete;return true;
+ }
+};
+inline void sourceNativeWorldFrameIntegrationTests(LevelSimulation& sim,LevelSimulation::NativeResourceStartupContext& context,SourceNativePathDescriptors& paths,LevelSimulation::NativeActorClassVisits visits,LevelSimulation::NativePhysicalRootMotion motion,LevelSimulation::NativeComponentRemovalServices removal,LevelSimulation::NativeCarrierAttachmentServices carry){
+ using Sim=LevelSimulation;using Frame=SourceNativeWorldFrame;int checks=0,uiVisits=0,missionVisits=0,flagReads=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ //The existing cold-scene fixture has completed one physical prefix. Its
+ //suffix protocol tests deliberately altered timing; resume from that first
+ //completed suffix, rather than claiming those injected values are a save.
+ context.physicalPhase=0x155;
+ std::vector<WorldSoundEvent> sounds;const auto previousSound=sim.physics.sound;struct RestoreSound {LevelSimulation& sim;decltype(previousSound) previous;~RestoreSound(){sim.physics.sound=previous;}} restoreSound{sim,previousSound};sim.physics.sound=[&](const WorldSoundEvent& event){sounds.push_back(event);if(previousSound)previousSound(event);};
+ SourceMissionSystems mission(sim,SourceMissionProfile::StoneAge1,&context);sim.physicalInput();
+ check(mission.nativeCombat&&sim.missionStep&&sim.physicalControls&&sim.contextMarkers,"Real ordered L:0 frame owns actual campaign VM, published command queue and existing host input interface");
+ uint8_t environment=0; //Explicit cold689000 input profile; not a warm-state fallback.
+ Frame frame(sim,context,paths,std::move(visits),std::move(motion),std::move(removal),std::move(carry),[&](uint8_t& value){++flagReads;value=environment;return true;},[&](){++uiVisits;return sim.stepContextInterface();},[&](){++missionVisits;sim.missionStep();return true;});
+ const auto extract=[](const auto& command){return command.packet;};auto& queue=mission.nativeCombat->commands;
+ struct Field {WorldActorLedger::Handle actor,shell;std::array<int32_t,6> nominal;int32_t radius;int16_t yaw;};std::vector<Field> fields;
+ for(const auto& pair:mission.fieldOwners.refs)if(sim.actors.valid(pair.wrapper)){auto* root=sim.nativeProtectionContactPose(pair.wrapper);auto* shell=sim.nativeProtectionContactPose(pair.shell);check(root&&shell,"Actual campaign field retains both canonical runtime pose owners");const auto before=*root;const auto beforeShell=*shell;const auto clock=*sim.nativeKnownActorTransformClock(pair.shell);const auto random=sim.physics.randomState;const auto bounds=*sim.nativeContactBounds.local(pair.wrapper);check(sim.stepNativeProtectionPhysicalMotion(context,pair.wrapper,true)&&Sim::sameNativeReceiverPose(root->pose,before.pose)&&root->flags==before.flags&&root->velocity==before.velocity&&root->nominal==before.nominal&&root->radius==before.radius&&Sim::sameNativeReceiverPose(shell->pose,beforeShell.pose)&&*sim.nativeContactBounds.local(pair.wrapper)==bounds&&sim.physics.randomState==random&&sim.nativeKnownActorTransformClock(pair.shell)->remainingMode==clock.remainingMode,"Held protection pose preflight leaves actual family, bounds, force, RNG and independent scale clock unchanged");fields.push_back({pair.wrapper,pair.shell,root->nominal,root->radius,shell->pose.angles[1]});}
+ check(!fields.empty(),"Full original campaign creates genuine runtime forcefields rather than suppressing their records");
+ const std::vector<uint8_t> background(size_t(NativeIndexedFramebuffer::pitch)*NativeIndexedFramebuffer::height,17);auto framebuffer=std::make_shared<NativeIndexedFramebuffer>(background);
+ check(sim.bindNativeGraphicFramebuffer(context,framebuffer)&&sim.initializeNativeTerrainDirtyQueue(context)&&sim.initializeNativeImmediateTriangles(context),"Ordered real scene binds original indexed target and old-frame terrain restoration");
+ const auto terrainCells=sim.nativePackedTerrainCellServices(context,sim.nativeTerrainMetadata(context));const auto terrain=sim.nativeProjectedTerrainServices(context,terrainCells);auto& view=*context.graphicView;const std::array<int,4> rectangle{view.word(8),view.word(0xa),view.word(8)+view.word(0x14),view.word(0xa)+view.word(0x16)};
+ check(terrainCells.bound&&terrain.bound&&terrain.ready(view,rectangle),"Ordered real scene uses actual native terrain materials shapes and era resources");terrain.draw(view,rectangle);context.drawQueues->reset();std::string initialRenderFailure;if(!sim.emitNativeGraphicFrame(context,false,&initialRenderFailure))throw std::runtime_error("Initial campaign runtime graphic frame: "+initialRenderFailure);const auto pixels=sim.nativeRendererDrawQueueServices(context);check(pixels.bound&&sim.drainNativeDrawQueues(context,pixels),"Primed campaign scene draws actual runtime fields, actors, scenery, liquids and shadows over native terrain");
+ const auto initialClass=context.actorClassPhase;const auto initialPhysical=context.physicalPhase;
+ sim.paused=true;check(!frame.step(queue,extract)&&frame.stage==Frame::Unavailable&&!uiVisits&&!missionVisits&&!flagReads&&context.actorClassPhase==initialClass&&context.physicalPhase==initialPhysical,"Pause prevents every ordered stage, commands and both global phases");sim.paused=false;
+ for(int tick=0;tick<21;tick++){
+  std::string eraseFailure;if(!sim.eraseNativeGraphicFrame(context,false,nullptr,&eraseFailure))throw std::runtime_error("Ordered campaign erasure tick="+std::to_string(tick)+" "+eraseFailure);check(sim.drainNativeDirtyTerrain(context,terrainCells),"Repeated native frame restores real terrain beneath previous object and shadow bounds");context.drawQueues->reset();queue.commit();
+  if(!frame.step(queue,extract)){std::cout<<"Ordered L:0 frame unresolved tick="<<tick<<" stage="<<int(frame.stage)<<" physical="<<int(frame.physicalStage)<<" actor="<<frame.unresolved<<" class="<<(frame.unresolved>=0?sim.actors.slots[frame.unresolved].nativeClass:-1)<<" detail="<<frame.failure;const auto actor=sim.actors.handle(frame.unresolved);if(auto* sheep=sim.nativeOwnedSheepPrivate(actor))std::cout<<" sheepMode="<<sim.nativeSheepMode(*sheep)<<" animation="<<sheep->animation.program<<":"<<sheep->animation.frame<<" soundReady="<<bool(sim.physics.sound);std::cout<<"\n"<<std::flush;throw std::runtime_error("Actual ordered native campaign frame incomplete");}
+  for(const auto& field:fields){const auto* root=sim.nativeProtectionContactPose(field.actor);const auto* shell=sim.nativeProtectionContactPose(field.shell);check(root&&shell&&root->velocity==std::array<int32_t,3>{}&&root->nominal==field.nominal&&root->radius==field.radius&&shell->pose.angles[1]==int16_t(uint16_t(field.yaw+(tick+1)*193)),"Real ordered campaign shell spins once per class interval while held physical wrapper preserves saved size and constrains velocity");}
+  std::string renderFailure;if(!sim.emitNativeGraphicFrame(context,false,&renderFailure)||!sim.drainNativeDrawQueues(context,pixels))throw std::runtime_error("Ordered native campaign pixels: "+renderFailure);++checks;
+  check(frame.stage==Frame::Complete&&uiVisits==tick+1&&missionVisits==tick+1&&flagReads==tick+1,"Every real ordered frame reaches actual context and campaign VM exactly once");
+  check(context.actorClassPhase==((initialClass&0xffff0000u)|uint16_t(initialClass+(tick+1)*0xa3u))&&context.physicalPhase==((initialPhysical&0xffff0000u)|uint16_t(initialPhysical+(tick+1)*0x155u)),"Repeated real native frames advance class and physical low-word clocks once");
+ }
+ //The longer run found the next genuine class0 dependency at UID97.
+ //Keep that boundary visible rather than suppressing the actor or installing
+ //this bounded profile as ordinary gameplay. Completed frame phases stay put.
+ const auto beforeClass=context.actorClassPhase;const auto beforePhysical=context.physicalPhase;const auto beforeUI=uiVisits,beforeMission=missionVisits,beforeReads=flagReads;queue.commit();
+ check(!frame.step(queue,extract)&&frame.stage==Frame::Actors&&frame.unresolved==97&&context.actorClassPhase==beforeClass&&context.physicalPhase==beforePhysical&&uiVisits==beforeUI&&missionVisits==beforeMission&&flagReads==beforeReads,"Observed unbound next component stops after its actual class prefix without running physical/context/mission or global phase completion");
+ const auto pending=sim.actors.handle(frame.unresolved);const int body=sim.actorOwners.bodyForActor(pending);check(body>=0,"Known longer-run boundary retains its actual source component owner");const auto& part=sim.level.components.pieces[body];
+ std::cout<<"Native ordered continuation boundary actor="<<pending.slot<<" kind="<<part.kind<<" subtype="<<part.variant<<" weaponAdmission="<<sim.nativeWeaponClassAdmission(context,pending)<<"\n";
+ std::cout<<checks<<" ordered native L:0 campaign, command, context, protection and21 rendered-frame integration checks passed\n"<<std::flush;
+}
 inline void sourcePathDescriptorStateTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);SourceNativePathDescriptors paths(sim);int checks=0,draws=0;
  auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto random=[&](){++draws;return 0u;};std::vector<int> groups;
