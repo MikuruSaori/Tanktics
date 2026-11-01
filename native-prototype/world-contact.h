@@ -223,6 +223,8 @@ struct ContactPhysics {
  }
  bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
+ //Canonical angular dispatch can use the existing body pose without a second motion owner.
+ std::function<bool(int,ContactVector,bool,int)> angularUpdate;
  WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::deque<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){liquidKnowledge.reset(world.liquidRegionCount);if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
  void reset(){removals.clear();protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.stacks.size(),{});driven.assign(c.stacks.size(),0);driveVelocity.assign(c.stacks.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";initializeMotion();}
@@ -495,12 +497,14 @@ struct ContactPhysics {
   const auto orientation=terrainAlignment(world,base,world.parts[root].bounds,*alignmentAtan);pos.y=orientation.height/65536.0;
   for(int id:c.stacks[group]){auto& member=c.pieces[id];member.pitch=orientation.pitch;member.roll=orientation.roll;member.spinYaw=(base.yaw+base.spinYaw-member.yaw)&4095;auto offset=transformPartVector(0,member.stackOffsetY,0,member.pitch,base.turn*256+base.spinYaw,member.roll);auto target=ContactVector{pos.x+offset[0],pos.y+offset[1],pos.z+offset[2]};member.x=int(std::floor(target.x));member.z=int(std::floor(target.z));member.offsetX=quant(target.x-member.x);member.offsetZ=quant(target.z-member.z);member.y=quant(target.y);}
  }
- // Recovered velocity-driven airborne rolling. Visibility is supplied by the viewer.
+ //49a3c0 permits grounded rolling when800 is clear (488d40 boulders).
+ //Visibility and the actual free/ground mode remain independent gates.
  void angular(int group,ContactVector velocity,bool active=true){
   if(preserveRootRotation&&preserveRootRotation(group))return;
   if(!c.meshes||c.stacks[group].empty())return;const int id=c.stacks[group].front();auto& root=c.pieces[id];
   if(!partAngularEligible(world.parts[id].flags,active,angularVisible[id]))return;
   int radius=0;for(int value:world.parts[id].bounds)radius=std::max(radius,std::abs(value));
+  if(angularUpdate&&angularUpdate(id,velocity,active,radius))return;
   const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw+root.localYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);
   for(int member:c.stacks[group]){auto& part=c.pieces[member];part.localYaw=0;part.pitch=angles.pitch;part.roll=angles.roll;part.spinYaw=(angles.yaw-part.yaw-part.turn*256)&4095;}
  }
@@ -543,9 +547,9 @@ struct ContactPhysics {
   //An outer-loop continue becomes completion of this one requested root.
   do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
-   if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));if(!state.grounded)angular(int(group),state.velocity);}
+   if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));angular(int(group),state.velocity,!state.grounded);}
    const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
-   for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!sweptBody&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),old);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));if(!state.grounded)angular(int(group),state.velocity);}auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity*(sweptBody?1.0/steps:1.0);if(following)movement=groundMovement(int(group),movement);
+   for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!sweptBody&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),old);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));angular(int(group),state.velocity,!state.grounded);}auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity*(sweptBody?1.0/steps:1.0);if(following)movement=groundMovement(int(group),movement);
    if(sweptBody){
     // Controlled approach and resource motion cannot cross a collider. Reuse
     // continuous world queries, including thin solids between sample poses.

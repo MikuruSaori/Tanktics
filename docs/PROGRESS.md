@@ -1,10 +1,27 @@
 # Tanktics project record
 
-Last updated: 2026-10-29. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
+Last updated: 2026-10-31. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
 
 The user has verified this file locally. When asked about progress, direct them here; File Explorer and Notepad are their confirmed access method.
 
 ## Current working checkpoint and continuation priorities (2026-10-29)
+
+<!-- current-snapshot:start -->
+Current playable snapshot (2026-10-31):
+
+- **Active visible feature:** codex/boulder-ground-rolling, based on latest playable frontend26c1759. User explicitly requested assessment of minimum real dependencies for a source-backed visible addition and authorized implementation in the normal build; boulders on hills were their concrete example. Main remains a recovery point; no main merge. Manual gameplay acceptance remains pending.
+- **Installed normal build:** native-prototype/bin/tanktics-world.exe, SHA256EA9D7DC03E42625BDE0357630F1C95EC6209449189724DF5545099D1D8FCA967. Existing Tanktics shortcut is unchanged. Latest media/music/dialogue/credits/controller/pause changes through26c1759 are preserved. Exact previous534C8385 recovery is bin/known-good-pre-boulder-rolling-20261031/tanktics-world.exe. No relaunch was needed.
+- **Visible change:** source488d40 sets boulder angular flag80, clears alignment flag800 and selects descriptor2. Source49a3c0 permits rolling when grounded if800 is clear. Ordinary physics incorrectly called its angular step only while airborne. Both normal force paths now call angular with the actual free/ground value; the original visibility/80/800/20 eligibility gates decide whether it runs. Boulder poses use the already recovered NativeActorAngularMotion::euler rather than the older approximate angular math. No extra body, force pass, graphic clock, debug control or replacement physics model.
+- **Minimum dependencies met:** current body Euler pose, current velocity/free state, source bounds radius, source sine/inverse tables and visibility. Same native angular routine is reused by the full native path. It does not require global actor-frame activation or liquid callbacks and does not create a competing motion owner. Existing portable terrain/box-contact approximations remain; this is not a claim that every boulder behavior is complete.
+- **NEW validation:** optimized warning-as-error build passes.15 targeted ordinary-playable checks use actual StoneAge1 slope data and verify grounded rotation, source angular golden, visibility/contact/alignment gates, one angular update per tick, downhill travel and no idle spin. Existing36 boulder stacking and233 edge/corner capture/release checks pass. Full --world-boat-navigation-test, --world-self-test, --training-integration-test (50 lifecycle checks) and --world-command-queue-test (including71 Training2 radar failure checks) pass. Four playable-boulder-rolling-*.stderr.txt logs empty. See root world-research/playable-boulder-rolling-evidence-20261031.json for retained original evidence (ignored/local).
+- **Native core continuity:** codex/liquid-carry-continuation is separately preserved at904e538 / checkpoint/native-factory-production-class-20261031. Its actual factory callback now passes107 checks and advances the native cold scene to transmitter159/class17 after158/171 completed actors. That source work is not silently promoted by this playable feature build. Root checkout docs/PROGRESS.md is the central full-port handoff; preserve both branch histories.
+- **Next:** retain this tested visible fix in subsequent normal builds; user can compare a dropped boulder on a slope. Further behavior recovery remains source-backed; existing native frame work and earlier bug/training priorities remain in the full goal. Do not re-open resolved minimap, tread sound, audio clipping or approved quicksand without new evidence.
+<!-- current-snapshot:end -->
+
+## Historical checkpoint digest (preserved; newest entries first)
+
+<details>
+<summary>Previous playable snapshot (2026-10-29, superseded)</summary>
 
 <!-- current-snapshot:start -->
 Current snapshot (2026-10-29):
@@ -22,7 +39,8 @@ Current snapshot (2026-10-29):
 - Read this bounded snapshot first; consult specific dated milestones and retained evidence as needed. The following checkpoint digest is historical and may contain superseded pending items, hashes and priorities. It is preserved for continuity, not an active task list.
 <!-- current-snapshot:end -->
 
-## Historical checkpoint digest (preserved; newest entries first)
+</details>
+
 
 Current snapshot (2026-10-29):
 - Verified native weapon4 successful tail emission locally (2026-10-29):442870 now uses actual smoke and type3/sprite18 projectile constructors by default. Prospective shared-graphic admission preserves smoke-first allocation, capacity failure, exact scatter RNG, own velocity and direct health spend; logical projectile writes preserve deferred pose/history/grid timing. Warning-free22EB4B1B passes graphic10633 (+796), focused/shared gameplay/50 training and combat gates; policy252/whitespace. Full projectile class/root/contact/death and compound/device roots still gate installed dripping.
@@ -7230,3 +7248,8 @@ User requested making only the yellow-marked square transparent, asking for clar
 Final single-pixel cutout receipt: installed native-prototype/bin/tanktics-world.exe SHA256534C838574C152BF7C7A8C8FD1E267303255432D9EEB29A8D8D16ED8A5F48B4B. NEW warning-free O2;50 menu/Training lifecycle checks and164 pause art/pointer checks per visit (two visits), exit0; final build/test stderr empty. The20 new checks verify transparency at logical41,416 and source10,435, while adjacent source10,434 and11,435 retain original values across10 frames. Previous frontend-media gates remain historical.
 
 Previous95F1BDE4 renamed into bin/known-good-pre-pause-single-pixel-20261031/tanktics-world.exe before exact tested-binary installation; no game session was closed. Existing shortcut uses the updated default next launch. Root artwork header synchronized after confirming44e97c1 content; canonical new test header remains on the playable branch (previous root test header was mapped by the core build).
+
+### Source-backed grounded boulder rolling installed — 2026-10-31
+
+- User-authorized minimum-dependency assessment found a concrete ordinary-game scheduling defect rather than requiring activation of the unfinished global native frame. Recovered488d40 constructor and49a3c0 angular-tail evidence establish ground rolling eligibility; no inferred new interaction was added. Shared native angular math now updates the existing ordinary body pose once in its force phase, while original eligibility protects aligned/contacted/invisible cases. Existing solver approximations are explicitly separate remaining work.
+- Built from latest playable26c1759 so accepted frontend/media/pause changes survive. NEW warning-as-error O2 and all focused/retained gates in the current snapshot passed. Tests were run on the exact candidate before installation; copied candidate to the normal executable and verified identical full SHA256EA9D7DC03E42625BDE0357630F1C95EC6209449189724DF5545099D1D8FCA967. Preserved exact previous534C8385 binary in its named recovery directory. No manual acceptance or main merge claimed.

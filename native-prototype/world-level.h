@@ -575,6 +575,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   carrier.eligible=[this](int id){const auto* sheep=worker(id);return supportedPart(id)&&pickupOwner(level.components.pieces[id].group)&&(!sheep||sheep->pickupEra()==5||sheep->pickupEra()==playerCarrier.era);};
   sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return magnetCandidate();};
   physics.resourceDynamics=true;
+  physics.angularUpdate=[this](int body,ContactVector velocity,bool free,int radius){return applyPlayableBoulderAngular(body,velocity,free,radius);};
   physics.activateObstacle=[this](const ContactObstacle& obstacle){for(size_t i=0;i<physics.world.obstacles.size();i++)if(&physics.world.obstacles[i]==&obstacle)return registerResource(int(i))>=0;return false;};
   physics.bodyImpact=[this](int a,int b){spreadBodyFire(a,b);};physics.gridContact=[this](int body,const ContactObstacle& leaf){spreadSceneryFire(body,leaf);};
   physics.landingSound=[this](int body,double speed){return sheepLandingSound(body,speed);};
@@ -1209,6 +1210,18 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const auto& e=level.data.entities[binding[1]];return e.role==9&&(e.subtype==0||e.subtype==4)&&e.parent<0&&e.owner<0&&e.mesh>=0&&!(size_t(id)<physics.protectedObstacles.size()&&physics.protectedObstacles[id]);
  }
  bool powerupObstacle(int id)const{return id>=0&&id<int(physics.obstacleAlive.size())&&physics.obstacleAlive[id]&&!(size_t(id)<physics.protectedObstacles.size()&&physics.protectedObstacles[id])&&std::any_of(level.scenePowerups.begin(),level.scenePowerups.end(),[&](const auto& s){return s.obstacle==id;});}
+ //49a3c0/488d40: share the recovered angular solver with ordinary
+ //boulder physics. The current body Euler pose remains the only owner;
+ //no native actor/frame/graphic-clock activation or duplicate force pass.
+ bool applyPlayableBoulderAngular(int body,ContactVector velocity,bool free,int radius){
+  auto& c=level.components;if(body<0||body>=int(c.pieces.size()))return false;auto& part=c.pieces[body];if(part.entityType!=9||part.variant!=0)return false;
+  if(!part.active||!carrierInputTables.ready||radius<=0)throw std::runtime_error("Boulder angular motion lacks its original geometry or sine table");
+  const auto rotation=modelEffectRotation(int16_t(part.pitch),int16_t((part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095),int16_t(part.roll),carrierInputTables.sine);NativeActorCachedPose::Matrix applied{};
+  for(int row=0;row<3;row++)for(int column=0;column<3;column++)applied[row*4+column]=rotation[row][column];std::array<int16_t,3> angles;
+  const auto result=NativeActorAngularMotion::euler(applied,SourceCombat::fixedPoint(velocity),radius,2,physics.world.parts[body].flags,free?1u:0u,physics.angularVisible[body]?0x10u:0u,level.meshes,carrierInputTables.sine,angles);
+  if(result==NativeActorAngularMotion::Unresolved)throw std::runtime_error("Boulder angular motion lacks its original inverse rotation");
+  if(result==NativeActorAngularMotion::Applied){part.localYaw=0;part.pitch=angles[0];part.roll=angles[2];part.spinYaw=(int(angles[1])-part.yaw-part.turn*256)&4095;}return true;
+ }
  int registerResource(int obstacle){
   if(obstacle<0||obstacle>=int(sceneBodies.size()))return -1;if(sceneBodies[obstacle]>=0)return sceneBodies[obstacle];const bool effect=powerupObstacle(obstacle),crate=crateObstacle(obstacle);if(!effect&&!crate&&!resourceObstacle(obstacle))return -1;
   const auto& o=physics.world.obstacles[obstacle];const auto entry=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[&](const auto& s){return s.obstacle==obstacle;});const int source=effect?entry->source:physics.world.sourceObstacles[obstacle][1];const auto& e=level.data.entities[source];const auto pose=level.poses[source];TankPiece p{};
@@ -5629,6 +5642,29 @@ void levelEmptyCraneBoundarySlideTests(){
  }
  //A new scene collider in the tangent leg must still stop the complete rig.
  crane.x=8;crane.z=40;crane.y=504480/65536.0;crane.yaw=0;crane.motion={};for(int i=0;i<120;i++)tick(-40,0);const double before=crane.z;ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.flags=4;wall.mass=65536;wall.position={int(std::lround(crane.x*65536)),int(std::lround(crane.y*65536)),int(std::lround((before+3)*65536))};wall.bounds={-3*65536,3*65536,-3*65536,3*65536,-32768,32768};p.world.obstacles.push_back(wall);p.obstacleAlive.assign(1,true);p.protectedObstacles.assign(1,false);for(int i=0;i<60;i++)tick(-40,8);check(crane.z<before+2.5,"Map-edge tangent travel cannot tunnel through a scene collider");check(!contactOverlap(crane.rigBox(),p.box(p.world.obstacles.front())),"Scene-blocked sliding leaves the crane clear of the solid");p.world.obstacles.clear();for(int i=0;i<120;i++)tick(-40,40);const auto corner=ContactVector{crane.x,crane.y,crane.z};for(int i=0;i<20;i++)tick(4,40);check(crane.x>corner.x+1,"Corner contact permits shallow separation along the other boundary");std::cout<<checks<<" empty crane edge sliding, tangent obstruction and corner recovery checks passed\n";
+}
+void levelBoulderGroundRollingTests(){
+ int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};LoadedLevel level("L:0");LevelSimulation sim(level);auto& physics=sim.physics;auto& c=level.components;int body=-1;
+ for(int i=0;i<int(physics.world.obstacles.size());i++)if(sim.resourceObstacle(i)&&level.data.entities[physics.world.sourceObstacles[i][1]].subtype==0){body=sim.registerResource(i);break;}
+ check(body>=0&&bool(physics.angularUpdate),"Ordinary playable boulder binds the shared recovered angular implementation");auto& part=c.pieces[body];const int group=part.group;const uint32_t flags=physics.world.parts[body].flags;check((flags&0x80u)&&!(flags&0x800u),"Original488d40 boulder constructor permits rolling while grounded");
+ const auto angles=[&](){return std::array<int,3>{part.pitch,(part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095,part.roll};};auto neutral=[&](){part.pitch=part.yaw=part.turn=part.spinYaw=part.localYaw=part.roll=0;};neutral();const auto seed=physics.randomState;const int actors=sim.actors.count;
+ check(sim.applyPlayableBoulderAngular(body,{1,0,0},false,32768)&&angles()==std::array<int,3>{0,0,2638},"Grounded ordinary boulder reaches retained original49a3c0 half-unit-radius angular golden");
+ check(physics.randomState==seed&&sim.actors.count==actors&&physics.states[group].velocity.length()==0,"Recovered angular integration changes pose without new RNG bodies or velocity");
+ neutral();physics.angularVisible[body]=0;physics.angular(group,{1,0,0},false);check(angles()==std::array<int,3>{0,0,0},"Unprojected grounded boulder retains original visibility gate");physics.angularVisible[body]=1;
+ physics.world.parts[body].flags=flags|0x800u;physics.angular(group,{1,0,0},false);check(angles()==std::array<int,3>{0,0,0},"Original800 alignment profile still suppresses grounded rolling");physics.angular(group,{1,0,0},true);check(angles()!=std::array<int,3>{0,0,0},"Same original800 profile can rotate when airborne");neutral();physics.world.parts[body].flags=flags|0x20u;physics.angular(group,{1,0,0},false);check(angles()==std::array<int,3>{0,0,0},"Original contact20 gate suppresses rotation");physics.world.parts[body].flags=flags;
+ //Keep the actual source terrain/sample/slope/material data. Remove unrelated
+ //colliders only to isolate one real bank and the ordinary boulder pipeline.
+ physics.world.obstacles.clear();physics.protectionShells.clear();physics.sceneContactLeaves={};physics.anchoredParent={};physics.activateObstacle={};physics.sceneContactOutcome={};physics.contactOutcome={};physics.integrateGroup={};
+ for(int id=0;id<int(c.pieces.size());id++)if(id!=body)c.remove(id);
+ int sx=-1,sz=-1;for(int x=3;x<physics.world.dimension-3&&sx<0;x++)for(int z=3;z<physics.world.dimension-3&&sx<0;z++){const double px=x+.45,pz=z+.45;const auto& cell=physics.world.cells[physics.world.cell(px,pz)];if(cell.water||!physics.world.slope(px,pz))continue;physics.translate(group,ContactVector{px,(physics.world.height(px,pz)-physics.world.parts[body].bounds[2])/65536.0,pz}-physics.position(body));if(physics.freeDownhill(group)){sx=x;sz=z;}}
+ check(sx>=0&&sz>=0,"Regression finds an open dry slope from actual StoneAge1 source terrain");physics.states[group]={};physics.states[group].grounded=true;physics.states[group].moving=true;physics.requestRootMotion(group,false);neutral();const auto start=physics.position(body);const int beforeHeight=physics.world.height(start.x,start.z);
+ const auto original=physics.angularUpdate;int calls=0,grounded=0;physics.angularUpdate=[&](int id,ContactVector velocity,bool free,int radius){if(id==body){++calls;if(!free)++grounded;}return original(id,velocity,free,radius);};
+ physics.step();check(calls==1&&grounded==1,"Ordinary physical step applies boulder angular motion once while grounded, before contact substeps");check(angles()!=std::array<int,3>{0,0,0},"Boulder visibly rolls on the source hillside instead of sliding with a frozen mesh");check((physics.position(body)-start).length()>0&&physics.world.height(physics.position(body).x,physics.position(body).z)<=beforeHeight,"Same normal boulder frame retains downhill travel");
+ for(int tick=0;tick<7;tick++)physics.step();check(calls<=8&&grounded>0,"Further normal boulder frames never add a second angular update per physical tick");check(std::isfinite(part.y)&&std::isfinite(part.offsetX)&&std::isfinite(part.offsetZ),"Source hillside continuation retains a finite physical pose");
+ //Stationary flat support must not acquire an invented idle spin.
+ for(auto& cell:physics.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(physics.world.samples.begin(),physics.world.samples.end(),0);std::fill(physics.world.slopes.begin(),physics.world.slopes.end(),0);
+ physics.translate(group,ContactVector{40,-physics.world.parts[body].bounds[2]/65536.0,40}-physics.position(body));physics.states[group]={};physics.states[group].grounded=true;physics.requestRootMotion(group,false);const auto idle=angles();const int previousCalls=calls;physics.step();check(angles()==idle&&calls==previousCalls,"Stationary boulder on flat terrain gains no idle rotation");
+ std::cout<<checks<<" playable original grounded boulder rolling source slope visibility and once-per-frame checks passed\n";
 }
 void levelBoulderEdgeTests(){
  int checks=0,failedFalls=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
