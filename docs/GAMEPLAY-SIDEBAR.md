@@ -121,3 +121,12 @@ Fresh validation: warning-as-error syntax check, final warning-as-error O2 build
 Remaining normal-play integration: genuine current/previous inspected-object ownership (41a460 temporary hover restoration,41a4b0 non-tank inspection,41a3c0 ordered selection), native miniature-model context/projection and dynamic widget imagery, then factory-gated41aaf0 Tab switching in both scene loops. The retained native-enemy-hover-20261025.json already contains440560 and43fb20; reuse it rather than repeat analysis. Existing queue half-scale imagery is a historical portable approximation, not proof of the original HEALTH projection. Controller Tab wording/binding remains pending the user's answer; DpadDown currently means T/aperture, not Tab.
 
 Normal-level benchmark when complete: Training3, select/hover a tank or loose part and press Tab with a live Part-o-Matic; inspect actual part models and per-part health, then switch back to the real production queue. Until selection, models and both modes compose in normal play, this milestone is a verified dependency rather than completed integration.
+
+
+### Original miniature camera recovered (2026-10-31)
+
+NativeRendererView now implements46c8a0 directly, borrowing the genuine camera Y and reusing4059a0. Its640-mode first tank row at widget origin0,164 / size48x48 yields source eyeX1365332 and eyeZ425984. Four448a80 conversions truncate extended intermediates, whereas the y/24 product alone spills to double. This is independent of4227b0's float/nearest-even contract.
+
+During that integration, original4059a0 instructions proved the port had reversed the two projection branches. Source bit2 set is radius532920.75/extent0xad7a1; clear is1065841.5/0x15af42. Corrected shared matrices have independent literal-derived projection goldens. Full native matrix, world self-test and50 training lifecycle checks pass;11 new camera/profile checks. A projection-dependent pixel fixture now crops the actual quad rather than old fixed world coordinates; the source texture/blend kernel still receives an interior clipped rectangle.
+
+The original scratch-model preparation is46b4f0 ->46c800, distinct from queue46c290/46c760. The camera dependency is complete; model geometry/pixel submission, current/previous inspected identity, dynamic widgets and ordinary Tab binding remain before normal-level activation. Reuse the existing native polygon/lighting/queue/pixel owners, and preserve unresolved constructor history rather than inventing display defaults.
