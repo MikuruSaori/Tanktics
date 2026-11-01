@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process');
-const {prepareGameplaySidebar,sidebarRecords,sidebarMiniatureStyle,encodeSidebarMiniatureStyle,validateSidebarSources}=require('./prepare-gameplay-sidebar.cjs');
+const {prepareGameplaySidebar,sidebarRecords,sidebarMiniatureStyle,encodeSidebarMiniatureStyle,encodeSidebarHealthLookup,validateSidebarSources}=require('./prepare-gameplay-sidebar.cjs');
 const archive=require('../extract_tankdata_fallback.cjs');
 let checks=0,sourcePixels=0,widgetZeros=0;const check=f=>{f();checks++;},actual=prepareGameplaySidebar({write:false,quiet:true});
 const source=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')),entry=archive.parse(source).entries.find(e=>e.selector==='0:0'),resource=source.subarray(entry.offset,entry.offset+entry.size);
@@ -21,6 +21,13 @@ check(()=>assert.deepEqual([4,8,12,16].map(q=>actual.miniatureBytes.readUInt32LE
 {const missing=Buffer.from(resource);missing.write('VOID',226552);check(()=>assert.throws(()=>sidebarMiniatureStyle(missing),/miniature style/));}
 for(const field of ['shadowColor','offsetX','offsetY'])for(const invalid of [-1,256,NaN,1.5])check(()=>assert.throws(()=>encodeSidebarMiniatureStyle({...actual.miniatureStyle,[field]:invalid}),/style byte/));
 for(const folder of ['world-assets','bin/world-assets'])check(()=>assert(fs.readFileSync(path.join(__dirname,folder,'training1-sidebar-miniature.bin')).equals(actual.miniatureBytes)));
+//Independent PE-derived pinned raw offset for4194c0's byte lookups.
+check(()=>assert.equal(actual.healthLookupBytes.length,272));check(()=>assert.equal(actual.healthLookupBytes.toString('ascii',0,4),'TNHC'));check(()=>assert.equal(actual.healthLookupBytes.readUInt32LE(4),1));
+check(()=>assert(actual.healthLookupBytes.subarray(8).equals(exe.subarray(0xb3180,0xb3288))));
+check(()=>assert.equal(actual.healthLookupBytes.subarray(8,40).toString('hex'),'3e6c7c4a93556ec1366672428a4e69c13e6c7c4a935569c1366672428a4e6ec1'));
+for(let i=0;i<256;i++)check(()=>assert.deepEqual([actual.healthLookupBytes[8+i],actual.healthLookupBytes[16+i]],[exe[0xb3180+i],exe[0xb3188+i]]));
+for(const folder of ['world-assets','bin/world-assets'])check(()=>assert(fs.readFileSync(path.join(__dirname,folder,'training1-sidebar-health-lookup.bin')).equals(actual.healthLookupBytes)));
+{const changed=Buffer.from(exe);changed[0]^=1;check(()=>assert.throws(()=>encodeSidebarHealthLookup(changed),/executable identity/));}
 const expected=[];
 for(const [id,x,y,width,height,p] of fixed)expected.push({id,x,y,width,height,states:[resource.subarray(p,p+width*height)]});
 for(const [id,p] of widgets){

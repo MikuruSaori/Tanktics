@@ -2,7 +2,7 @@
 // Build-specific original Stone Age gameplay frame and widget artwork (0:0).
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const archive=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
-const {ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs');
+const {ARCHIVE_SHA}=require('../scripts/inspect-world-terrain.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs'),{offset}=require('./prepare-world.cjs');
 function sidebarRecords(resource){
  const root=g.chunks(resource),era=root[0].children.find(n=>n.tag==='STON');assert(era,'Missing Stone Age interface');
  const records=[];let border=0;
@@ -30,6 +30,14 @@ function encodeSidebarMiniatureStyle(style){
  const bytes=Buffer.alloc(20);bytes.write('TNMS');bytes.writeUInt32LE(1,4);
  ['shadowColor','offsetX','offsetY'].forEach((field,i)=>{assert(Number.isInteger(style[field])&&style[field]>=0&&style[field]<=255,'Invalid miniature style byte');bytes.writeUInt32LE(style[field],8+i*4);});return bytes;
 }
+//419490/4194c0 narrow the relative index to one byte, then read at
+//624580+i and624588+i without an eight-entry bound. Preserve the exact
+//overlapping264-byte readable window, including adjacent shipped data.
+//This is the original lookup, not a fabricated256-entry color design.
+function encodeSidebarHealthLookup(exe){
+ assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable identity');const start=offset(exe,0x624580),end=offset(exe,0x624687);assert.equal(end-start,263,'Noncontiguous native HEALTH lookup');
+ const bytes=Buffer.alloc(272);bytes.write('TNHC');bytes.writeUInt32LE(1,4);exe.copy(bytes,8,start,end+1);return bytes;
+}
 function encodeGameplaySidebar(records){
  const ints=values=>{const b=Buffer.alloc(values.length*4);values.forEach((v,i)=>b.writeInt32LE(v,i*4));return b;},header=Buffer.alloc(16);header.write('TNSB');header.writeUInt32LE(1,4);header.writeUInt32LE(records.length,8);header.writeUInt32LE(0,12);
  return Buffer.concat([header,...records.flatMap(r=>[Buffer.from(r.tag),ints([r.id,r.x,r.y,r.width,r.height,r.states.length]),...r.states.flatMap(b=>[ints([b.length]),b])])]);
@@ -37,9 +45,9 @@ function encodeGameplaySidebar(records){
 function validateSidebarSources(source,exe){assert.equal(g.sha(source),ARCHIVE_SHA,'Unsupported archive identity');assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable identity');}
 function prepareGameplaySidebar({write=true,quiet=false}={}){
  const source=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));validateSidebarSources(source,exe);
- const manifest=archive.parse(source),entry=manifest.entries.find(e=>e.selector==='0:0');assert(entry);const resource=source.subarray(entry.offset,entry.offset+entry.size),records=sidebarRecords(resource),bytes=encodeGameplaySidebar(records),miniatureStyle=sidebarMiniatureStyle(resource),miniatureBytes=encodeSidebarMiniatureStyle(miniatureStyle),palette=g.enginePalette(source,manifest).rgb;
- const report={miniatureStyle,miniatureStyleSHA256:g.sha(miniatureBytes),resource:'0:0',era:'STON',records:records.length,frames:4,widgets:records.length-4,bytes:bytes.length,sha256:g.sha(bytes),minimap:'unimplemented',dynamicHealth:'explicit inputs only; original gameplay damage systems remain absent'};
- if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-gameplay-sidebar.bin'),bytes);fs.writeFileSync(path.join(dir,'training1-sidebar-miniature.bin'),miniatureBytes);}if(!quiet)console.log(JSON.stringify(report));return {bytes,records,miniatureStyle,miniatureBytes,palette,resource,report};
+ const manifest=archive.parse(source),entry=manifest.entries.find(e=>e.selector==='0:0');assert(entry);const resource=source.subarray(entry.offset,entry.offset+entry.size),records=sidebarRecords(resource),bytes=encodeGameplaySidebar(records),miniatureStyle=sidebarMiniatureStyle(resource),miniatureBytes=encodeSidebarMiniatureStyle(miniatureStyle),healthLookupBytes=encodeSidebarHealthLookup(exe),palette=g.enginePalette(source,manifest).rgb;
+ const report={healthLookupBytes:healthLookupBytes.length,healthLookupSHA256:g.sha(healthLookupBytes),miniatureStyle,miniatureStyleSHA256:g.sha(miniatureBytes),resource:'0:0',era:'STON',records:records.length,frames:4,widgets:records.length-4,bytes:bytes.length,sha256:g.sha(bytes),minimap:'unimplemented',dynamicHealth:'explicit inputs only; original gameplay damage systems remain absent'};
+ if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-gameplay-sidebar.bin'),bytes);fs.writeFileSync(path.join(dir,'training1-sidebar-miniature.bin'),miniatureBytes);fs.writeFileSync(path.join(dir,'training1-sidebar-health-lookup.bin'),healthLookupBytes);}if(!quiet)console.log(JSON.stringify(report));return {bytes,records,miniatureStyle,miniatureBytes,healthLookupBytes,palette,resource,report};
 }
 if(require.main===module)prepareGameplaySidebar();
-module.exports={sidebarRecords,sidebarMiniatureStyle,encodeSidebarMiniatureStyle,encodeGameplaySidebar,validateSidebarSources,prepareGameplaySidebar};
+module.exports={sidebarRecords,sidebarMiniatureStyle,encodeSidebarMiniatureStyle,encodeSidebarHealthLookup,encodeGameplaySidebar,validateSidebarSources,prepareGameplaySidebar};

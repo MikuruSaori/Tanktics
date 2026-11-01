@@ -88,6 +88,7 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
  Copy-Item -LiteralPath .\world-assets\training1-sidebar-miniature.bin -Destination .\bin\world-assets\training1-sidebar-miniature.bin
+ Copy-Item -LiteralPath .\world-assets\training1-sidebar-health-lookup.bin -Destination .\bin\world-assets\training1-sidebar-health-lookup.bin
  Copy-Item -LiteralPath .\world-assets\training1-font.bin -Destination .\bin\world-assets\training1-font.bin
  Copy-Item -LiteralPath .\world-assets\gameplay-hud-font.bin -Destination .\bin\world-assets\gameplay-hud-font.bin
  Copy-Item -LiteralPath .\world-assets\training1-command-markers.bin -Destination .\bin\world-assets\training1-command-markers.bin
