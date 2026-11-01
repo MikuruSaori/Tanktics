@@ -7481,3 +7481,27 @@ Original evidence reused: retained original-efb9650fa287-llvm-disassembly.txt,4b
 Normal benchmark: StoneAge1 campaign reinforcement near an armed opponent is omitted from automatic target scanning while descending and becomes eligible on landing; subsequent selection uses the existing scan cadence. Existing explicit targeting policies are unchanged. Combined native-speed/cannon/HEALTH/boulder/media/pause/controller history retained. Range review did not establish another ordinary-level discrepancy worth numerically equivalent churn.
 
 Next assess the retained native waypoint-heading/steering provider against the ordinary drive hook, building on installed speed arithmetic, and identify its minimum actual pose/table dependencies before selecting the next integration. Full original locomotion/pathfinding, specialized native contact/global ownership and complete game content remain incomplete. Preserve the parked crane-removal evidence without automatically widening into that dependency chain.
+
+
+### 2026-11-01 — Selected delivery: shared native waypoint heading and turning
+
+Baseline installed deployment source370f4e0 plus receipt37eac0c; branch codex/playable-native-steering. Normal benchmark: route tanks around curves in StoneAge1 or Training2/3; original4b82d0 lookup-table direction and4b3580 integer-degree turning replace atan2/uniform raw341 yaw steps outside the final half-unit waypoint approach. Source negative turns retain the extra raw yaw unit,16-bit wrapping and nearest source degree conversion. Existing pure numerical providers and original lookup tables are already recovered; reuse those implementations.
+
+Minimum connections: share angle lookup and heading/turn providers before TankDrive, reuse the same provider in native weapon aim to avoid duplicate algorithms, bind actual current/waypoint fixed positions and live component mesh tables, add analytic and ordinary route tests, then optimized combined regressions and same-normal installation. Source4b2320 consumes waypoints within0x8000; the retained portable planner needs closer corner approach for its geometry. Its existing final half-unit heading/turn behavior stays explicitly retained rather than inventing native path results. Escape/backout legs also retain the existing proven heading.
+
+Complete native steering/locomotion has additional real dependencies: canonical root/child descriptor transforms, own free/wet flags, mass/assembly-derived force cap, native B7 acceleration and renderer-owned turning mark emission. Those are not automatically required by the pure heading/turn slice; none is mocked or replaced here. This candidate does not claim full native acceleration, contact, marks or routing. If focused route safety regresses, reassess before widening or changing recovered arithmetic.
+
+
+Steering development note: first O0 shared run reached the new route tests and rejected the assumed exact-cardinal east heading. Retained shipped training1-part-meshes.bin table entry127 is1023, so original heading outputs1025 east and3073 west; corrected only those test expectations after reading actual table bytes. Recovered heading arithmetic and source table remain unchanged. No steering build installed.
+
+
+### 2026-11-01 — Heading/turn shared provider and ordinary-host validation
+
+Implemented NativeTankSteering using recovered4b82d0 fixed direction/table mapping,4b3580 integer degree conversion and asymmetric negative step. NativeActorPoseConversion and NativeWeaponAim now share the same inverse-angle provider; original weapon heading algorithm is not independently reimplemented. Normal TankDrive consumes actual current/waypoint16.16 positions and the installed component mesh table. Source direction/turning runs only where original4b2320 would still steer (distance>0x8000); final close approach and checked escape/backout remain the existing portable behavior, not native pathfinding. No force, marks, renderer owner, acceleration, sound or RNG substitute was introduced.
+
+Fresh O0 --world-self-test passes with empty stderr, including13 new source-turn and actual ordinary-route heading checks. Actual table entry127=1023 gives1025 east/3073 west; positive turn341 and negative turn-342 match retained source golden. Existing snow-sector, tight-corridor, near-wall and route-completion tests pass with the new shared arithmetic. Final optimized shared/Training/command gates are running. Normal playableAE1B5004 remains unchanged until those gates pass.
+
+
+### 2026-11-01 — Verified normal heading/turn milestone
+
+Fresh strict optimized warning-as-error build passed --world-self-test (18798 activation/driving checks including13 new shared-steering checks), --training-integration-test (50 menu/Training lifecycle checks), and --world-command-queue-test (including complete campaign/deployment, weapon and71 Training2 radar-removal failure checks). All three final stderr files empty. Candidate SHA256ED5EB5ED86F1B79E80640E5E2CD65A169A0FC1E1F0D26BC954128ABDA4D7AF2E. Installation is next; main/user acceptance remain pending. The earlier development failure was an assumed exact-cardinal test value, corrected against shipped table bytes; recovered arithmetic was not weakened.

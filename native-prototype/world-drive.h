@@ -124,6 +124,14 @@ struct TankDrive {
   // 4b23c0 at full throttle; 4b2570/25d0 count weapon and engine load.
   return compositionSpeed(s,material);
  }
+ struct Steering {int target=0,yaw=0,error=0,turn=0;bool original=false;};
+ Steering waypointSteering(int yaw,ContactVector origin,const std::array<double,2>& point,bool escaping=false,int escapeYaw=0)const{
+  Steering out;out.target=escaping?escapeYaw:int(std::lround(std::atan2(point[0]-origin.x,point[1]-origin.z)*2048/3.14159265358979323846))&4095;
+  const std::array<int32_t,3> own{{int32_t(std::trunc(origin.x*65536)),0,int32_t(std::trunc(origin.z*65536))}},target{{int32_t(std::trunc(point[0]*65536)),0,int32_t(std::trunc(point[1]*65536))}};const int32_t distance=NativeTankSteering::distance(own,target);
+  //Source4b2320 advances at half a unit. The portable planner retains its
+  //existing closer corner approach/backout until original routing is connected.
+  if(!escaping&&distance>0x8000){int16_t direction;if(!c.meshes||!NativeTankSteering::heading(target,own,distance,*c.meshes,direction))throw std::runtime_error("Unresolved original tank waypoint heading");out.target=direction;out.yaw=NativeTankSteering::turn(uint16_t(yaw),uint16_t(direction)).yaw&4095;out.turn=((out.yaw-yaw+6144)&4095)-2048;out.original=true;}else{out.turn=std::clamp(((out.target-yaw+6144)&4095)-2048,-341,341);out.yaw=(yaw+out.turn)&4095;}out.error=((out.target-yaw+6144)&4095)-2048;return out;
+ }
  static double coordinate(double v){const double base=std::floor(v);return base+ContactPhysics::quant(v-base);}
  int heading(int group)const{const auto& p=c.pieces[c.stacks[group].front()];return (p.yaw+p.turn*256+p.spinYaw)&4095;}
  const ContactWorld& terrain(int group)const{return planning&&planning->group==group?planning->terrain:physics.world;}
@@ -367,8 +375,7 @@ struct TankDrive {
     if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));continue;}}
     else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";continue;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
-   auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;int target=escaping?o.escapeYaw:int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;int error=((target-yaw+6144)&4095)-2048;
-   const int turn=std::clamp(error,-341,341);const int nextYaw=(yaw+turn)&4095;std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
+   auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
    const int samples=std::max(1,(std::abs(turn)+63)/64);for(int sample=0;sample<=samples;sample++){const int at=(yaw+turn*sample/samples)&4095;for(int id:c.stacks[g])c.pieces[id].spinYaw=(at-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;if(!freeAt(int(g),pos.x,pos.z)){turnClear=false;break;}}
    if(!turnClear){for(size_t i=0;i<c.stacks[g].size();i++)c.pieces[c.stacks[g][i]].spinYaw=saved[i];recover(int(g));continue;}
    // 4b3580 limits yaw to one thirty-degree turn per visit, while 4b38b0
