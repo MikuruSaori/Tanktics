@@ -2,6 +2,14 @@
 // Original 0:0 STON interface artwork. Widgets use the zero-key path observed
 // in 41ae80 -> 4bd310(mode1) -> 42aa10; panel/border artwork is opaque.
 struct SidebarImage {std::string tag;int id=0,x=0,y=0,width=0,height=0;std::vector<std::vector<uint8_t>> states;};
+//416ec0/4170e0: transient draw commands, never a second actor-health owner.
+//Part presence and foreignStyle are results of the original UID and
+//!437920 && 482fc0(part)!=player+5 queries, supplied by the caller.
+struct NativeInspectionHealthReadout {
+ struct Part {bool present=true;int16_t health=0;bool foreignStyle=false;};
+ struct Span {int left=0,top=0,right=0,bottom=0;uint8_t color=0;};
+ int members=0;std::vector<Span> spans;
+};
 struct SidebarReadouts {
  // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
  // invented by this artwork layer. Original carried-object health max is1024;
@@ -55,6 +63,52 @@ struct GameplaySidebar {
   for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)if(fill.states[0][y*fill.width+x])row[fill.x+x]=0xff000000u;}
   auto moved=marker;moved.x+=position;blit(moved,palette,pixels,pitch);
  }
+ //419e20/60/e0/fa0 divide positive signed health by1024;419f20
+ //uses the resolved receiver-parent health/2048.419ea0 multiplies by
+ //the shipped double at61f530 then __ftol (truncate, not nearest-even).
+ bool inspectionHealthWidth(int actorClass,int resourceVariant,int16_t health,int& result)const{
+  const int width=image(23).width;result=0;if(health<=0)return actorClass==0||actorClass==2||actorClass==9||(actorClass>=30&&actorClass<=34);
+  switch(actorClass){case 0:case 2:result=width*int(health)/1024;return true;
+   case 9:if(resourceVariant==0||resourceVariant==4)result=width*int(health)/1024;return true;
+   case 30:case 31:case 32:case 33:result=width*int(health)/2048;return true;
+   case 34:result=int(static_cast<long double>(width*int(health))*0.00009765625);return true;
+   default:return false;}
+ }
+ //Both calls to41aae0 in each rectangle return TWND height; they are
+ //not rectangle clamps. Preserve source overflow and empty-span behavior.
+ bool prepareNativeSingleHealth(int actorClass,int resourceVariant,int16_t resolvedHealth,bool highResolution,NativeInspectionHealthReadout& state)const{
+  int width=0;if(actorClass==2||!inspectionHealthWidth(actorClass,resourceVariant,resolvedHealth,width))return false;
+  const auto& bar=image(23);const int top=bar.y+image(13).height-(highResolution?20:10)-(highResolution?5:2);
+  NativeInspectionHealthReadout next;next.spans={{bar.x,top,bar.x+width,top+bar.height,0xc1},{bar.x+width,top,bar.x+bar.width,top+bar.height,0x66}};state=std::move(next);return true;
+ }
+ bool prepareNativeTankHealth(const std::vector<NativeInspectionHealthReadout::Part>& parts,bool neutralOwner,uint8_t relativeSwatch,bool highResolution,NativeInspectionHealthReadout& state)const{
+  //419490's low-byte relative swatch indexes the shipped624580/624588
+  //tables. Neutral ownership has its own4e/55 pair. Unknown indices refuse.
+  constexpr uint8_t trailing[8]={0x3e,0x6c,0x7c,0x4a,0x93,0x55,0x6e,0xc1};
+  constexpr uint8_t leading[8]={0x36,0x66,0x72,0x42,0x8a,0x4e,0x69,0xc1};
+  if(parts.size()>127||(!neutralOwner&&relativeSwatch>=8))return false;
+  const auto& bar=image(23);const uint8_t a=neutralOwner?0x4e:trailing[relativeSwatch],b=neutralOwner?0x55:leading[relativeSwatch];
+  NativeInspectionHealthReadout next;next.members=int(parts.size());int width=0;
+  for(size_t i=0;i<parts.size();i++){
+   const auto& part=parts[i];if(part.present&&!inspectionHealthWidth(2,0,part.health,width))return false;
+   const int top=bar.y+image(13).height-int(i+1)*(highResolution?18:10)-(highResolution?5:2);
+   next.spans.push_back({bar.x,top,bar.x+width,top+bar.height,b});
+   const int end=part.present&&part.foreignStyle?bar.width/2:bar.width;
+   next.spans.push_back({bar.x+width,top,bar.x+end,top+bar.height,a});
+  }
+  state=std::move(next);return true;
+ }
+ bool drawNativeInspectionHealth(const NativeInspectionHealthReadout& state,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
+  if(!pixels||palette.size()!=256||pitch<W*4)return false;
+  //41b230 ignores reversed/empty spans. Validate every nonempty span before
+  //drawing so malformed providers cannot leave a half-written inspection.
+  for(const auto& r:state.spans)if(r.left<r.right&&r.top<r.bottom&&(r.left<0||r.top<0||r.right>W||r.bottom>480))return false;
+  for(const auto& r:state.spans){if(r.left<r.right&&r.top<r.bottom){for(int y=r.top;y<r.bottom;y++){
+   auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);
+   std::fill(row+r.left,row+r.right,palette[r.color]);
+  }}}
+  return true;
+ }
  void bar(int fillId,int markerId,int value,int maximum,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
   const auto& fill=image(fillId);const auto& marker=image(markerId);const int skip=fill.height-(fill.height*std::clamp(value,0,maximum))/maximum;
   blit(fill,palette,pixels,pitch,0,skip);blit(marker,palette,pixels,pitch,0,0,marker.height,fill.y+skip-marker.height/2);
@@ -79,8 +133,31 @@ GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
 GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");return decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
 void sidebarMinimapTrimTests(const GameplaySidebar& sidebar){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101;const int pitch=640*4+16;const uint32_t sentinel=0xff12ab9e;std::vector<uint32_t> actual((pitch/4)*480,sentinel),expected=actual;sidebar.minimapTrim(palette,actual.data(),pitch);const auto& panel=sidebar.image(-1);for(int y=8;y<152;y++)for(int x=8;x<152;x++){const double a=(x+.5-80)/72,b=(y+.5-8)/72,wx=(b+a)/2,wz=(b-a)/2;if(!(wx>=0&&wz>=0&&wx<1&&wz<1))expected[y*(pitch/4)+x]=palette[panel.states[0][y*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55}){const auto& image=sidebar.image(id);for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){const auto color=image.states[0][y*image.width+x];if(color)expected[(image.y+y)*(pitch/4)+image.x+x]=palette[color];}}check(actual==expected,"Minimap trim restores original panel outside independently projected diamond and both source corner-art layers");check(actual[80*(pitch/4)+80]==sentinel&&actual[16*(pitch/4)+80]==sentinel,"Trim preserves the live map center and north interior rather than redrawing a replacement map");check(actual[8*(pitch/4)+8]==palette[panel.states[0][8*168+8]]&&actual[151*(pitch/4)+151]==palette[panel.states[0][151*168+151]],"Original stone corners survive the map's prior black rectangle");auto saved=actual;sidebar.minimapTrim(palette,actual.data(),pitch);check(actual==saved,"Repeated map presentation does not accumulate or mutate original trim");bool outside=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++)if(x<8||x>=155||y<8||y>=152)outside&=actual[y*(pitch/4)+x]==sentinel;check(outside,"Decorative trim preserves the gameplay aperture, other sidebar controls and padded pitch");std::cout<<checks<<" original minimap panel-trim and corner-art checks passed\n";}
 void sidebarGroupPointerTests(SDL_Window* window,SDL_Renderer* renderer){const auto sidebar=loadGameplaySidebar();int checks=0;for(int group=0;group<6;group++){const auto& swatch=sidebar.image(group);SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=SDL_BUTTON_LEFT;if(!SDL_RenderCoordinatesToWindow(renderer,swatch.x+swatch.width/2.0f,swatch.y+swatch.height/2.0f,&event.button.x,&event.button.y)||sidebar.swatchEvent(renderer,event)!=group)throw std::runtime_error("Scaled sidebar click must recall the corresponding native swatch");++checks;event.button.button=SDL_BUTTON_RIGHT;if(sidebar.swatchEvent(renderer,event)!=-1)throw std::runtime_error("Magnet button must not recall a sidebar group");++checks;}std::cout<<checks<<" native sidebar group pointer transform checks passed\n";}
+void sidebarInspectionHealthTests(const GameplaySidebar& sidebar){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ const int pitch=W*4+16;constexpr uint32_t sentinel=0xff123456;std::vector<uint32_t> palette(256),pixels(size_t(pitch/4)*480,sentinel);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i);
+ NativeInspectionHealthReadout bars;
+ check(sidebar.image(23).x==88&&sidebar.image(23).y==251&&sidebar.image(23).width==32&&sidebar.image(23).height==3&&sidebar.image(13).height==200,"Inspection uses actual STON HLTK and TWND geometry");
+ for(const auto& v:std::vector<std::array<int,4>>{{0,0,1024,32},{0,0,511,15},{0,0,-1,0},{9,0,1024,32},{9,4,512,16},{9,1,1024,0},{30,0,2048,32},{31,0,1024,16},{32,0,1023,15},{33,0,4096,64},{34,0,10240,32},{34,0,10239,31}}){int width=-1;check(sidebar.inspectionHealthWidth(v[0],v[1],int16_t(v[2]),width)&&width==v[3],"Original inspected-object widths preserve class-specific divisor and truncation");}
+ {int width=-1;check(!sidebar.inspectionHealthWidth(17,0,0,width)&&!sidebar.inspectionHealthWidth(17,0,1024,width),"Unrecovered actor classes cannot fabricate a zero-health inspection");}
+ check(!sidebar.prepareNativeSingleHealth(2,0,1024,true,bars),"Tanks use the per-component traversal instead of a fabricated aggregate bar");
+ check(sidebar.prepareNativeTankHealth({{true,512,false},{true,1024,false},{false,0,false}},false,0,true,bars)&&bars.members==3,"Tank bar traversal includes source missing-component slots");
+ check(sidebar.drawNativeInspectionHealth(bars,palette,pixels.data(),pitch),"Actual inspection rectangles render to padded target");
+ bool golden=true;for(int y=0;y<480;y++){for(int x=0;x<pitch/4;x++){
+  uint32_t wanted=sentinel;if(x>=88&&x<120&&((y>=428&&y<431)||(y>=410&&y<413)||(y>=392&&y<395)))wanted=palette[(y>=428&&x>=104)?0x3e:0x36];
+  golden&=pixels[size_t(y)*(pitch/4)+x]==wanted;
+ }}
+ check(golden,"Golden tank pixels retain per-part18-row spacing, three-row bars, previous width for missing UID and untouched world/padding");
+ check(sidebar.prepareNativeTankHealth({{true,256,true}},true,255,true,bars)&&bars.spans[0].right==96&&bars.spans[0].color==0x55&&bars.spans[1].right==104&&bars.spans[1].color==0x4e,"Foreign part style halves only trailing endpoint; neutral color bypasses swatch index");
+ const auto saved=bars.spans;check(!sidebar.prepareNativeTankHealth({{true,512,false}},false,8,true,bars)&&bars.spans.size()==saved.size()&&bars.spans[0].right==saved[0].right,"Unknown swatch refuses without changing cached draw commands");
+ check(sidebar.prepareNativeSingleHealth(34,0,5120,true,bars)&&bars.members==0&&bars.spans[0].top==426&&bars.spans[0].right==104&&bars.spans[1].color==0x66,"Single class34 display uses20-row offset and its own palette/divisor");
+ check(sidebar.prepareNativeTankHealth({{true,2048,true}},false,1,false,bars)&&bars.spans[0].top==439&&bars.spans[0].right==152&&bars.spans[1].right==104,"Source non-high-resolution spacing, overfull health and reversed remainder are preserved");
+ check(sidebar.drawNativeInspectionHealth(bars,palette,pixels.data(),pitch),"Reversed source remainder is an empty draw, not a negative allocation");
+ bars.spans.push_back({0,479,W+1,480,0});const auto before=pixels;check(!sidebar.drawNativeInspectionHealth(bars,palette,pixels.data(),pitch)&&pixels==before,"Invalid geometry refuses before writing any pixels");
+ std::cout<<checks<<" original HEALTH inspection bar checks passed\n";
+}
 int sidebarTests(const GameplaySidebar& sidebar){
- sidebarMinimapTrimTests(sidebar);
+ sidebarMinimapTrimTests(sidebar);sidebarInspectionHealthTests(sidebar);
  int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
  constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=W*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);
