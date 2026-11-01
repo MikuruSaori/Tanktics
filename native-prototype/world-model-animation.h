@@ -601,6 +601,12 @@ struct NativeChromeClock {
  bool prepareTick(const Count& count,Plan& out)const{if(!(known&4u))return false;Plan plan;plan.raw=raw;plan.known=known;if(raw[2]>1){--plan.raw[2];out=plan;return true;}if((known&3u)!=3u)return false;const auto* program=NativeChromePrograms::find(raw[0]);if(!program)return false;if(raw[1]>=program->count-1){plan.raw[0]=255;if(!program->flags){plan.flagWrite=true;plan.enabled=false;}out=plan;return true;}uint16_t faces;if(!count||!count(faces))return false;++plan.raw[1];plan.raw[2]=program->frames[plan.raw[1]].dwell;plan.countWrite=true;plan.faces=NativeChromePrograms::faceCount(faces,program->frames[plan.raw[1]].percent);out=plan;return true;}
  void apply(const Plan& plan){raw=plan.raw;known=plan.known;}
 };
+// One ordinary graphic's original chrome state. The native renderer's metadata
+// uses the same clock/plan policy; no replacement reveal timing is introduced.
+struct NativeChromeMaterial {
+ NativeChromeClock clock=NativeChromeClock::cold();bool enabled=false;int16_t faces=0;uint64_t drawnTick=~uint64_t(0); // Port deduplication for smooth redraws; not an original clock byte.
+ void apply(const NativeChromeClock::Plan& plan){clock.apply(plan);if(plan.flagWrite)enabled=plan.enabled;if(plan.countWrite)faces=plan.faces;}
+};
 //469650/4696e0: normal-based UV coordinates use signed squares and the
 //native acos block, not normalized atan2 or the directional brightness light.
 struct NativeNormalTextureCoordinates {
