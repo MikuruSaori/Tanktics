@@ -27,6 +27,12 @@ struct GameplayPauseArt {
    // The source button placeholders begin below it and are cleared separately.
    std::array<int,640> bannerBottom{};bannerBottom.fill(-1);for(int x=36;x<609;x++)for(int y=40;y<160;y++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
    for(int x=36;x<609;x++){const int bottom=bannerBottom[x],shadowBottom=(x>=240&&x<=400)?std::max(bottom,bannerBottom[640-x]):bottom;const int shadowEnd=((x>=48&&x<=250)||(x>=390&&x<=590))?125:shadowBottom+2;for(int y=120;y<160;y++)if(y>shadowEnd)source[size_t(y)*640+x]=blue;else if(y>bottom)source[size_t(y)*640+x]=0;}
+   // Explicit pixel contours transcribed from the two missed red-circled edits.
+   // These local corrections are independent of the already accepted middle run.
+   constexpr std::array<int,17> leftCleanup{{122,123,123,123,123,123,124,124,124,124,124,124,124,124,124,124,124}};
+   constexpr std::array<int,21> rightCleanup{{124,124,124,124,124,124,124,124,124,124,124,123,123,123,122,122,122,121,121,120,120}};
+   auto cleanEdge=[&](int first,const auto& contour){for(size_t i=0;i<contour.size();i++){const int x=first+int(i);for(int y=120;y<=126;y++)if(y>bannerBottom[x])source[size_t(y)*640+x]=y<=contour[i]?0:blue;}};
+   cleanEdge(40,leftCleanup);cleanEdge(584,rightCleanup);
    // Continue the original straight right rail behind the banner. Preserve its
    // foreground red art and two-pixel shadow; borrow only the unobscured rail.
    for(int y=40;y<160;y++){int logoRight=-1;for(int x=390;x<640;x++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)logoRight=x;}for(int x=std::max(609,logoRight+3);x<=628;x++)source[size_t(y)*640+x]=background[160*640+x];}

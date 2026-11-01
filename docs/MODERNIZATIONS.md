@@ -210,3 +210,7 @@ User accepted the final contour-refined menu and explicitly requested it as the 
 ### 2026-10-31 - User-specified pause banner pixel cleanup
 
 User supplied manually cleaned banner-edge pixels in red circles and requested right outer rail/shadow continue behind the logo through the green-circled notch. Matched the straight black lower banner edge on both sides, retained the actual curved corner contour instead of the previous119px minimum, and continued the right rail from the unobscured original source row160 while preserving foreground logo pixels and its two-pixel shadow. Explicit alpha reaches the rail's actual628px edge through source y40..159; no extra outer width is added. Original fonts/buttons/footer remain unchanged. This refines the accepted presentation modernization, not recovered original behavior.
+
+### 2026-10-31 - Two missed red-circle pixel contours
+
+User clarified the prior banner correction matched only the middle red circle. Re-examined all three distinct areas in the supplied edited screenshot. Added explicit local lower-edge pixel contours for left source x40..56 and far-right x584..604: black stepped edge and tapered curved termination, respectively. Retained the already corrected middle edge and green-circle vertical rail continuation. These are user-authored presentation edits, not recovered original art. Fast actual-compositor checks cover black/blue boundaries in both local profiles plus the middle run across all10 emblem frames; checkerboard image inspected. Full build validation and installation receipt to follow.
