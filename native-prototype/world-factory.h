@@ -102,6 +102,22 @@ std::vector<FactorySetup> decodeFactorySetup(const std::vector<uint8_t>& b,int l
  for(uint32_t n=0;n<le32(b.data()+16);n++){if(b.size()-p<24)throw std::runtime_error("Truncated factory setup");int v[6];for(int& x:v){x=int32_t(le32(b.data()+p));p+=4;}if(v[0]<0||v[0]>=2048||(!out.empty()&&v[0]<=out.back().source)||v[1]<0||v[2]<0||v[2]>3||v[3]<0||v[3]>4||v[4]<0||v[4]>255||v[5]<0||v[5]>128||b.size()-p<size_t(v[5])*4)throw std::runtime_error("Invalid factory setup binding");FactorySetup f{v[0],v[1],v[2],v[3],uint8_t(v[4]),{}};for(int i=0;i<v[5];i++){FactoryOrder order{};for(auto& x:order)x=b[p++];f.orders.push_back(order);}out.push_back(f);}
  if(p!=b.size())throw std::runtime_error("Trailing factory setup bytes");return out;
 }
+//43c048 INC WORD66cb3c;48cfb0 scores its unsigned value*50.
+//The original PE maps this word into zero-filled .data. Keep its process
+//lifetime independent of per-scene successful-output provenance and counters.
+struct NativeFactoryProductionStatistic {uint16_t value=0;bool known=true;};
+inline std::shared_ptr<NativeFactoryProductionStatistic> sharedNativeFactoryProductionStatistic(){static const auto state=std::make_shared<NativeFactoryProductionStatistic>();return state;}
+//43bd70 uses base APPLIED XZ, strict signed comparisons, x kept extended,
+//z spilled to float, and radius kept extended until the single-float call.
+struct NativeFactoryHeldZone {
+ static int choose(const std::array<int32_t,3>& base,const std::array<int32_t,3>& held,int32_t intakeRadius,int32_t baseRadius,int32_t heldRadius){
+  const int32_t dx=int32_t(uint32_t(held[0])-uint32_t(base[0])),dz=int32_t(uint32_t(held[2])-uint32_t(base[2]));
+  const auto square=[](long double n){return nativeFloatCallInteger(n*n/65536.0L);};
+  const int32_t distance=int32_t(uint32_t(square(dx))+uint32_t(square(float(dz))));
+  if(distance<square(int32_t(uint32_t(intakeRadius)+uint32_t(heldRadius))))return 0;
+  if(distance<square(int32_t(uint32_t(baseRadius)-uint32_t(heldRadius))))return 1;return -1;
+ }
+};
 struct FactoryProduction {
  int stock=0;uint16_t progress=0,cursor=0;uint8_t flags=0,sheep=0,speed=0;int meter=0;std::vector<FactoryOrder> orders;
  uint16_t speedTicks=0;bool boosted=false; //Private4e/50, separate from queue flags5c.

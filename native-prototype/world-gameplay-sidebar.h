@@ -16,12 +16,15 @@ struct NativeCarriedHealthReadout {
 };
 //419c60 owns cached stock-fill geometry and masked redraw writes, not stock.
 struct NativeFactoryStockReadout {bool known=false,fillKnown=false;uint8_t redraw=0,redrawMask=0,backgroundFlags=0,backgroundMask=0;int skip=0,rows=0,sourceOffset=0,reserved=0;std::array<int,4> dirty{};};
+//419030 initializes cached652820 to0;419640 changes only an altered
+//meter offset, then dirties49/51 and moves51 by the signed-word delta.
+struct NativeFactoryProductionReadout {bool known=false;int position=0,markerX=0;uint8_t redraw=0,backgroundFlags=0,markerFlags=0;};
 struct SidebarReadouts {
  // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
  // invented by this artwork layer. Original carried-object health max is1024;
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
  int carriedHealth=-1,partomaticHealth=-1;const NativeCarriedHealthReadout* nativeCarried=nullptr;
- int stock=-1,production=-1,controlGroup=-1;const NativeFactoryStockReadout* nativeStock=nullptr;
+ int stock=-1,production=-1,controlGroup=-1;const NativeFactoryStockReadout* nativeStock=nullptr;const NativeFactoryProductionReadout* nativeProduction=nullptr;
 };
 struct GameplaySidebar {
  std::vector<SidebarImage> images;
@@ -51,7 +54,7 @@ struct GameplaySidebar {
   // The menu/zoom controls and empty inspection backgrounds are original
   // artwork only. They do not expose unimplemented gameplay commands.
   for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
-  if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
+  if(readouts.nativeProduction){if(!drawNativeFactoryProduction(*readouts.nativeProduction,palette,pixels,pitch))throw std::runtime_error("Native factory production display unavailable");}else if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.nativeStock){if(!drawNativeFactoryStock(*readouts.nativeStock,palette,pixels,pitch))throw std::runtime_error("Native factory stock display unavailable");}else if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
   if(readouts.nativeCarried){if(!drawNativeCarriedHealth(*readouts.nativeCarried,palette,pixels,pitch))throw std::runtime_error("Native carried-health display geometry unavailable");}else if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
   if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
@@ -68,6 +71,21 @@ struct GameplaySidebar {
   // the carved panel underneath; widget51 remains the moving pointer.
   for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)if(fill.states[0][y*fill.width+x])row[fill.x+x]=0xff000000u;}
   auto moved=marker;moved.x+=position;blit(moved,palette,pixels,pitch);
+ }
+ //419640/4196b0; absent window50 is a known no-op. The two helper
+ //arguments spill to single precision, with no new progress clamp.
+ bool prepareNativeFactoryProduction(uint16_t progress,NativeFactoryProductionReadout& state,bool fillPresent=true,bool backgroundPresent=true,bool markerPresent=true)const{
+  if(!fillPresent)return true;const SidebarImage* fill=nullptr;const SidebarImage* marker=nullptr;const SidebarImage* background=nullptr;for(const auto& item:images){if(item.id==50)fill=&item;if(item.id==51)marker=&item;if(item.id==49)background=&item;}
+  if(!fill||fill->width<0||fill->width>32767)return false;auto next=state;
+  const int32_t gain=nativeFloatCallInteger(static_cast<long double>(float(int32_t(uint32_t(fill->width)<<16)))*float(3.8146972e-08)*65536.0L);
+  const int32_t fixed=nativeFloatCallInteger(static_cast<long double>(float(gain))*float(int32_t(uint32_t(progress)<<16))*float(1.5258789e-05));
+  const int position=fixed/65536;
+  if(!next.known){if(!marker)return false;next.known=true;next.position=0;next.markerX=marker->x;}
+  if(position!=next.position){if(!backgroundPresent||!markerPresent||!background||!marker)return false;next.redraw|=2u;next.backgroundFlags|=1u;next.markerFlags|=1u;next.markerX=healthShort(next.markerX+healthShort(position-next.position));next.position=position;}state=next;return true;
+ }
+ bool drawNativeFactoryProduction(const NativeFactoryProductionReadout& state,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
+  if(!state.known||palette.size()!=256||pitch<640*4)return false;const auto& fill=image(50);auto marker=image(51);marker.x=state.markerX;if(marker.x<0||marker.x+marker.width>640)return false;
+  for(int y=0;y<fill.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(fill.y+y)*pitch);for(int x=0;x<fill.width;x++)if(fill.states[0][y*fill.width+x])row[fill.x+x]=0xff000000u;}blit(marker,palette,pixels,pitch);return true;
  }
  //419a80 reads widget17/19 geometry;18 is centered at the new boundary.
  bool prepareNativeCarriedHealth(bool present,int16_t health,NativeCarriedHealthReadout& state)const{
