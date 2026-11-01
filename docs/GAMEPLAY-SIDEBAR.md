@@ -130,3 +130,14 @@ NativeRendererView now implements46c8a0 directly, borrowing the genuine camera Y
 During that integration, original4059a0 instructions proved the port had reversed the two projection branches. Source bit2 set is radius532920.75/extent0xad7a1; clear is1065841.5/0x15af42. Corrected shared matrices have independent literal-derived projection goldens. Full native matrix, world self-test and50 training lifecycle checks pass;11 new camera/profile checks. A projection-dependent pixel fixture now crops the actual quad rather than old fixed world coordinates; the source texture/blend kernel still receives an interior clipped rectangle.
 
 The original scratch-model preparation is46b4f0 ->46c800, distinct from queue46c290/46c760. The camera dependency is complete; model geometry/pixel submission, current/previous inspected identity, dynamic widgets and ordinary Tab binding remain before normal-level activation. Reuse the existing native polygon/lighting/queue/pixel owners, and preserve unresolved constructor history rather than inventing display defaults.
+
+
+### Original pixel composition and TBGC (2026-10-31)
+
+41b470 is now implemented over the original736x552 indexed framebuffer and TWND13 dimensions. It maps raw0 to opaque0x71,ff to keyed0, then casts offset shadows in the original x-major/y-minor order, excluding already-shadow-colored pixels. It preserves existing opaque targets and cannot recursively extend a newly cast shadow. It does not rasterize models or own their animation/state.
+
+STON TBGC DATA is at original0:0 resource226568, hex005c000500030000.41caad/41cab8/41cac3 read bytes1,3,5 only: palette92,offsetX5,offsetY3. The preparer writes those to a20-byte TNMS companion, training1-sidebar-miniature.bin. Existing TNSBv1/artwork bytes remain unchanged so the installed executable is compatible. The current loader accepts absent companion as unknown, and miniature composition refuses unknown style; it never invents default colors. Build-world prepares/copies both cache files. Generated caches remain ignored.
+
+Fresh validation:957 independent source/cache checks (172189 source pixels,28187 keyed zero texels),16 native composition/style/golden-pixel checks, retained11 camera/24 health-bar checks and50 training lifecycle checks pass. The old standalone capture flag is no longer routed by the combined frontend; its earlier test attempt timed out and is not an image-validation result. test-world-gameplay-sidebar.cjs now defaults to source/cache validation; --capture-executable PATH retains the independent BMP comparison for an explicitly compatible standalone target. Native drawing/composition runs through existing --world-self-test; no new game debug command or demo was added.
+
+Remaining: feed genuine scratch-model packets/pixels into this compositor, then current/previous inspected actor, dynamic widget state and ordinary Tab switching. This is not yet a normal-level HEALTH inspector.

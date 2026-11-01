@@ -10,6 +10,13 @@ struct NativeInspectionHealthReadout {
  struct Span {int left=0,top=0,right=0,bottom=0;uint8_t color=0;};
  int members=0;std::vector<Span> spans;
 };
+//Original TBGC/41b470 parameters. A separate companion retains TNSBv1
+//compatibility for the existing installed executable and its shared cache.
+struct NativeSidebarMiniatureStyle {bool known=false;uint8_t shadowColor=0,offsetX=0,offsetY=0;static constexpr int pitch=736,rows=552;};
+NativeSidebarMiniatureStyle decodeSidebarMiniatureStyle(const std::vector<uint8_t>& bytes){
+ if(bytes.size()!=20||std::memcmp(bytes.data(),"TNMS",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)>255||le32(bytes.data()+12)>255||le32(bytes.data()+16)>255)throw std::runtime_error("Invalid original sidebar miniature style");
+ return {true,uint8_t(le32(bytes.data()+8)),uint8_t(le32(bytes.data()+12)),uint8_t(le32(bytes.data()+16))};
+}
 struct SidebarReadouts {
  // Unknown/absent is -1. No damage, bird-health or Partomatic simulation is
  // invented by this artwork layer. Original carried-object health max is1024;
@@ -18,7 +25,7 @@ struct SidebarReadouts {
  int stock=-1,production=-1,controlGroup=-1;
 };
 struct GameplaySidebar {
- std::vector<SidebarImage> images;
+ std::vector<SidebarImage> images;NativeSidebarMiniatureStyle miniatureStyle;
  const SidebarImage& image(int id)const{for(const auto& i:images)if(i.id==id)return i;throw std::runtime_error("Missing gameplay sidebar image");}
  void blit(const SidebarImage& i,const std::vector<uint32_t>& palette,void* pixels,int pitch,int state=0,int skip=0,int rows=-1,int destinationY=-1)const{
   if(state<0||state>=int(i.states.size())||i.states[state].empty())return;
@@ -53,6 +60,18 @@ struct GameplaySidebar {
  // Native map rendering is followed by sidebar controls. Restore the
  // original panel outside the diamond, then its two corner-widget layers.
  void minimapTrim(const std::vector<uint32_t>& palette,void* pixels,int pitch)const{if(palette.size()!=256||pitch<640*4)throw std::runtime_error("Invalid minimap trim target");const auto& panel=image(-1);for(int y=8;y<152;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+y*pitch);for(int x=8;x<152;x++)if(x+y<87||x+y>=231||y-x< -72||y-x>=72)row[x]=palette[panel.states[0][size_t(y)*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55})blit(image(id),palette,pixels,pitch);}
+ //41b470: copy the top-left source framebuffer region, preserve its
+ //zero/ff distinction, then cast the source's in-place x-major shadow.
+ bool composeNativeMiniature(const std::vector<uint8_t>& framebuffer,ScenerySprite& output)const{
+  const auto& window=image(13);const int width=window.width,height=window.height;
+  if(!miniatureStyle.known||width<1||width>255||height<1||height>255||framebuffer.size()!=size_t(NativeSidebarMiniatureStyle::pitch)*NativeSidebarMiniatureStyle::rows)return false;
+  ScenerySprite next{width,height,std::vector<uint8_t>(size_t(width)*height),std::vector<uint8_t>(size_t(width)*height)};
+  for(int x=0;x<width;x++)for(int y=0;y<height;y++){const uint8_t color=framebuffer[size_t(y)*NativeSidebarMiniatureStyle::pitch+x];next.pixels[size_t(y)*width+x]=color==0?0x71:color==255?0:color;}
+  const int dx=miniatureStyle.offsetX,dy=miniatureStyle.offsetY;const uint8_t shadow=miniatureStyle.shadowColor;
+  for(int x=0;x<width-dx;x++)for(int y=0;y<height-dy;y++){const uint8_t color=next.pixels[size_t(y)*width+x];auto& target=next.pixels[size_t(y+dy)*width+x+dx];if(color&&color!=shadow&&!target)target=shadow;}
+  for(size_t i=0;i<next.pixels.size();i++)next.coverage[i]=uint8_t(next.pixels[i]!=0);
+  output=std::move(next);return true;
+ }
  void production(int value,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
   const auto& marker=image(51);const auto& fill=image(50);
   // 4196b0 performs two single-precision fixed conversions before truncating.
@@ -130,9 +149,31 @@ GameplaySidebar decodeGameplaySidebar(const std::vector<uint8_t>& bytes){
  const std::array<std::array<int,5>,4> frame{{{{-1,0,0,168,480}},{{-2,168,0,472,8}},{{-3,168,472,472,8}},{{-4,632,8,8,464}}}};
  for(const auto& r:frame){const auto& i=out.image(r[0]);if(i.x!=r[1]||i.y!=r[2]||i.width!=r[3]||i.height!=r[4])throw std::runtime_error("Unsupported gameplay sidebar frame layout");}return out;
 }
-GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");return decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
+GameplaySidebar loadGameplaySidebar(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-gameplay-sidebar.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing gameplay sidebar cache; run build-world.ps1");auto out=decodeGameplaySidebar(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));std::ifstream style(std::string(SDL_GetBasePath())+"world-assets/training1-sidebar-miniature.bin",std::ios::binary);if(style)out.miniatureStyle=decodeSidebarMiniatureStyle(std::vector<uint8_t>((std::istreambuf_iterator<char>(style)),{}));return out;}
 void sidebarMinimapTrimTests(const GameplaySidebar& sidebar){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101;const int pitch=640*4+16;const uint32_t sentinel=0xff12ab9e;std::vector<uint32_t> actual((pitch/4)*480,sentinel),expected=actual;sidebar.minimapTrim(palette,actual.data(),pitch);const auto& panel=sidebar.image(-1);for(int y=8;y<152;y++)for(int x=8;x<152;x++){const double a=(x+.5-80)/72,b=(y+.5-8)/72,wx=(b+a)/2,wz=(b-a)/2;if(!(wx>=0&&wz>=0&&wx<1&&wz<1))expected[y*(pitch/4)+x]=palette[panel.states[0][y*panel.width+x]];}for(int id:{24,25,26,27,52,53,54,55}){const auto& image=sidebar.image(id);for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){const auto color=image.states[0][y*image.width+x];if(color)expected[(image.y+y)*(pitch/4)+image.x+x]=palette[color];}}check(actual==expected,"Minimap trim restores original panel outside independently projected diamond and both source corner-art layers");check(actual[80*(pitch/4)+80]==sentinel&&actual[16*(pitch/4)+80]==sentinel,"Trim preserves the live map center and north interior rather than redrawing a replacement map");check(actual[8*(pitch/4)+8]==palette[panel.states[0][8*168+8]]&&actual[151*(pitch/4)+151]==palette[panel.states[0][151*168+151]],"Original stone corners survive the map's prior black rectangle");auto saved=actual;sidebar.minimapTrim(palette,actual.data(),pitch);check(actual==saved,"Repeated map presentation does not accumulate or mutate original trim");bool outside=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++)if(x<8||x>=155||y<8||y>=152)outside&=actual[y*(pitch/4)+x]==sentinel;check(outside,"Decorative trim preserves the gameplay aperture, other sidebar controls and padded pitch");std::cout<<checks<<" original minimap panel-trim and corner-art checks passed\n";}
 void sidebarGroupPointerTests(SDL_Window* window,SDL_Renderer* renderer){const auto sidebar=loadGameplaySidebar();int checks=0;for(int group=0;group<6;group++){const auto& swatch=sidebar.image(group);SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=SDL_BUTTON_LEFT;if(!SDL_RenderCoordinatesToWindow(renderer,swatch.x+swatch.width/2.0f,swatch.y+swatch.height/2.0f,&event.button.x,&event.button.y)||sidebar.swatchEvent(renderer,event)!=group)throw std::runtime_error("Scaled sidebar click must recall the corresponding native swatch");++checks;event.button.button=SDL_BUTTON_RIGHT;if(sidebar.swatchEvent(renderer,event)!=-1)throw std::runtime_error("Magnet button must not recall a sidebar group");++checks;}std::cout<<checks<<" native sidebar group pointer transform checks passed\n";}
+void sidebarMiniatureCompositionTests(const GameplaySidebar& sidebar){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ check(sidebar.miniatureStyle.known&&sidebar.miniatureStyle.shadowColor==92&&sidebar.miniatureStyle.offsetX==5&&sidebar.miniatureStyle.offsetY==3,"Prepared STON TBGC style retains original low-byte color and offsets");
+ std::vector<uint8_t> frame(size_t(736)*552,255);frame[0]=0;frame[1]=7;frame[2]=92;frame[3]=8;frame[3*736+6]=9;frame[736]=35;frame[736+48]=200;frame[199*736+47]=31;
+ const auto original=frame;ScenerySprite out{1,1,{23},{1}};
+ check(sidebar.composeNativeMiniature(frame,out)&&out.width==48&&out.height==200&&frame==original,"Native composition reads the source pitch without changing framebuffer or TWND size");
+ //Independent golden pixels: raw0 is opaque71; ff is keyed0. Existing
+ //opaque pixels block shadow, existing92 pixels do not cast another one.
+ std::vector<uint8_t> expected(48*200);expected[0]=0x71;expected[1]=7;expected[2]=92;expected[3]=8;expected[3*48+6]=9;expected[48]=35;expected[199*48+47]=31;expected[3*48+5]=92;expected[3*48+8]=92;expected[6*48+11]=92;expected[4*48+5]=92;
+ check(out.pixels==expected,"Source copy and shadow produce exact keyed golden pixels without recursive shadow casting or reading row padding");
+ bool coverage=true;for(size_t i=0;i<expected.size();i++)coverage&=out.coverage[i]==uint8_t(expected[i]!=0);check(coverage,"Coverage is derived after native zero/ff conversion and shadow composition");
+ const auto saved=out;check(sidebar.composeNativeMiniature(frame,out)&&out.pixels==saved.pixels&&out.coverage==saved.coverage,"Repeated native composition cannot accumulate shadows");
+ auto unknown=sidebar;unknown.miniatureStyle.known=false;check(!unknown.composeNativeMiniature(frame,out)&&out.pixels==saved.pixels,"Missing metadata refuses rather than inventing style defaults");
+ auto shortFrame=frame;shortFrame.pop_back();check(!sidebar.composeNativeMiniature(shortFrame,out)&&out.pixels==saved.pixels,"Truncated native framebuffer refuses before replacing output");
+ auto badWindow=sidebar;for(auto& image:badWindow.images)if(image.id==13)image.height=256;check(!badWindow.composeNativeMiniature(frame,out)&&out.pixels==saved.pixels,"Out-of-domain byte-counter dimensions refuse without a native wraparound loop");
+ auto zeroOffset=sidebar;zeroOffset.miniatureStyle.offsetX=zeroOffset.miniatureStyle.offsetY=0;check(zeroOffset.composeNativeMiniature(frame,out)&&out.pixels[3*48+5]==0&&out.pixels[0]==0x71,"Zero native offsets retain opaque pixels and do not fabricate shadows");
+ auto noShadow=sidebar;noShadow.miniatureStyle.offsetX=255;check(noShadow.composeNativeMiniature(frame,out)&&out.pixels[3*48+5]==0,"Source negative loop extent draws no shadow rather than underflowing allocation");
+ const std::vector<uint8_t> good={'T','N','M','S',1,0,0,0,92,0,0,0,5,0,0,0,3,0,0,0};
+ check(decodeSidebarMiniatureStyle(good).shadowColor==92,"Companion style uses bounded original bytes");
+ for(int mode=0;mode<5;mode++){auto bad=good;if(mode==0)bad.pop_back();else if(mode==1)bad.push_back(0);else if(mode==2)bad[0]^=1;else if(mode==3)bad[4]=2;else bad[9]=1;bool refused=false;try{decodeSidebarMiniatureStyle(bad);}catch(const std::exception&){refused=true;}check(refused,"Malformed style companion refuses instead of reading past the original field contract");}
+ std::cout<<checks<<" original sidebar miniature pixel/composition checks passed\n";
+}
 void sidebarInspectionHealthTests(const GameplaySidebar& sidebar){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  const int pitch=W*4+16;constexpr uint32_t sentinel=0xff123456;std::vector<uint32_t> palette(256),pixels(size_t(pitch/4)*480,sentinel);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i);
@@ -157,7 +198,7 @@ void sidebarInspectionHealthTests(const GameplaySidebar& sidebar){
  std::cout<<checks<<" original HEALTH inspection bar checks passed\n";
 }
 int sidebarTests(const GameplaySidebar& sidebar){
- sidebarMinimapTrimTests(sidebar);sidebarInspectionHealthTests(sidebar);
+ sidebarMinimapTrimTests(sidebar);sidebarInspectionHealthTests(sidebar);sidebarMiniatureCompositionTests(sidebar);
  int checks=0;auto check=[&](bool ok){checks++;if(!ok)throw std::runtime_error("Gameplay sidebar regression");};
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
  constexpr uint32_t sentinel=0xfffe12a9u;const int pitch=W*4+16;std::vector<uint32_t> pixels((pitch/4)*480,sentinel);sidebar.draw(palette,pixels.data(),pitch);
