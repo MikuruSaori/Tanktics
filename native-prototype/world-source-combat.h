@@ -602,6 +602,24 @@ struct NativeContactVectorArithmetic {
  static int32_t dot(const Vec& a,const Vec& b){return word(((static_cast<long double>(a[1])*b[1]+static_cast<long double>(a[2])*b[2])+static_cast<long double>(a[0])*b[0])/65536.0L);}
  static Vec cross(const Vec& a,const Vec& b){return {word((static_cast<long double>(float(a[1]))*b[2]-static_cast<long double>(a[2])*b[1])/65536.0L),word((static_cast<long double>(a[2])*float(b[0])-static_cast<long double>(float(a[0]))*b[2])/65536.0L),word((static_cast<long double>(float(a[0]))*b[1]-static_cast<long double>(float(a[1]))*float(b[0]))/65536.0L)};}
 };
+//4a63c0 precision1 ->4a6510: full applied emitter matrix, independently
+//rounded local products, quantized41fdb0 normalization, minZ and one-step
+//backshift. FILD integer operands stay exact until the float CALL spill.
+struct NativePreciseProjectileLaunch {
+ using Vec=std::array<int32_t,3>;using Matrix=NativeActorCachedPose::Matrix;
+ struct Plan {Vec position{},velocity{},muzzlePosition{},muzzleVelocity{};int16_t life=1;};
+ static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
+ static int32_t ratio(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)/b*65536.0L);}
+ static Plan prepare(const Matrix& applied,const Vec& local,const Vec* target,int32_t minZ,int32_t speedLimit,int32_t weaponRange,int32_t emitterMaxZ){
+  Plan plan;Vec start{},aim{},delta{},unit{};
+  for(int row=0;row<3;row++){start[row]=applied[row*4+3];for(int axis=0;axis<3;axis++)start[row]=NativeActorCachedPose::add(start[row],product(local[axis],applied[row*4+axis]));aim[row]=target?(*target)[row]:NativeActorCachedPose::add(applied[row*4+3],product(applied[row*4+2],weaponRange));delta[row]=NativeActorCachedPose::add(aim[row],int32_t(0u-uint32_t(start[row])));plan.muzzlePosition[row]=NativeActorCachedPose::add(applied[row*4+3],product(applied[row*4+2],emitterMaxZ));plan.muzzleVelocity[row]=nativeFloatCallInteger(static_cast<long double>(applied[row*4+2]));}
+  const int32_t distance=ContactPhysics::normalizeFixed(delta,unit),speed=std::min(distance,speedLimit);
+  if(speed)plan.life=int16_t(NativeActorCachedPose::add(ratio(weaponRange,speed),0x18000)/65536);
+  const int32_t scale=distance?ratio(speed,distance):0;
+  for(int axis=0;axis<3;axis++){plan.velocity[axis]=distance?product(delta[axis],scale):0;plan.position[axis]=NativeActorCachedPose::add(NativeActorCachedPose::add(start[axis],int32_t(0u-uint32_t(product(minZ,unit[axis])))),int32_t(0u-uint32_t(plan.velocity[axis])));}
+  return plan;
+ }
+};
 //4871e0 sizes protection from retained nominal bounds, independently of
 //the collision lowerY used for its origin. Preserve wrapped abs/add and the
 //41fc20 float-spill/unsigned-root length; scales outside1..10 do not animate.

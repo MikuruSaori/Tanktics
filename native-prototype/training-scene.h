@@ -71,6 +71,7 @@ int trainingSceneSelfTest(bool seekingOnly=false);
 int trainingSceneCombatTest();
 int trainingSceneTankAudioTest();
 int trainingSceneBoatNavigationTest();
+int trainingSceneNativeFrameTest();
 int trainingSceneCommandQueueTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
