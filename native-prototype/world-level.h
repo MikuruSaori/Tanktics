@@ -1800,6 +1800,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   //4922b0 initializes the shared491680 phase word; borrowed render views
   //never acquire this simulation owner. Import requires explicit known state.
   bool actorClassPhaseKnown=false;uint16_t actorClassPhase=0;
+  //49edd0 initializes low5AB008;499f80 advances only that low word.
+  bool physicalPhaseKnown=false;uint32_t physicalPhase=0;
   //Ephemeral render transaction borrows canonical poses; it never owns histories.
   const NativeResourceStartupContext* frameActorSource=nullptr;std::weak_ptr<void> frameActorLease;
   std::unique_ptr<std::array<NativeActorGraphicFeedbackBinding,512>> actorFeedbackBindings;
@@ -5108,6 +5110,27 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(!stepNativePhysicalSubtreeAnimation(actor,animation,false,parentPose))return fail(slot);
   }
   return true;
+ }
+ //49edd0 writes the low word of5AB008. A virgin source image has a
+ //zero upper word; warm/imported contexts require their actual known value.
+ bool initializeNativePhysicalFramePhase(NativeResourceStartupContext& context){
+  if(paused||bodyDynamics!=BodyDynamics::NativeConstructor||context.source!=&level||context.frameActorSource)return false;if(context.physicalPhaseKnown)return true;if(!context.coldGraphics||!context.coldTransientMemory)return false;context.physicalPhase=0;context.physicalPhaseKnown=true;return true;
+ }
+ enum NativePhysicalFrameStage {PhysicalFrameUnavailable=-1,PhysicalFrameRoots=0,PhysicalFrameCleanup,PhysicalFrameEnvironment,PhysicalFrameComplete};
+ using NativePhysicalEnvironmentRead=std::function<bool(uint8_t&)>;
+ using NativePhysicalEnvironmentEmit=std::function<bool()>;
+ //499f80 suffix:48c390 first, then fresh689000 byte, conditional49a0e0,
+ //then low-word phase+=155. The caller supplies authoritative flag ownership.
+ bool stepNativePhysicalFrameTail(NativeResourceStartupContext& context,const NativePhysicalEnvironmentRead& environment,const NativePhysicalEnvironmentEmit& emit={},const NativeComponentRemovalServices* removal=nullptr,const NativeCarrierAttachmentServices* carry=nullptr,const NativeTankRetirementServices* tanks=nullptr,NativePhysicalFrameStage* failed=nullptr){
+  if(failed)*failed=PhysicalFrameUnavailable;if(paused||bodyDynamics!=BodyDynamics::NativeConstructor||context.source!=&level||context.frameActorSource||!context.physicalPhaseKnown)return false;
+  if(failed)*failed=PhysicalFrameCleanup;if(!flushNativeSharedActorDeaths(context,nativeGeneralTransientServices(context),nativeSharedTransientCleanupServices(context),removal,carry,tanks))return false;
+  if(failed)*failed=PhysicalFrameEnvironment;uint8_t mode;if(!environment||!environment(mode)||(mode&&(!emit||!emit())))return false;
+  context.physicalPhase=(context.physicalPhase&0xffff0000u)|uint16_t(context.physicalPhase+0x155u);if(failed)*failed=PhysicalFrameComplete;return true;
+ }
+ bool stepNativePhysicalFrame(NativeResourceStartupContext& context,const NativePhysicalRootMotion& motion,const NativePhysicalEnvironmentRead& environment,const NativePhysicalEnvironmentEmit& emit={},const NativeComponentRemovalServices* removal=nullptr,const NativeCarrierAttachmentServices* carry=nullptr,const NativeTankRetirementServices* tanks=nullptr,NativePhysicalFrameStage* failed=nullptr,int* unresolved=nullptr){
+  if(failed)*failed=PhysicalFrameUnavailable;if(unresolved)*unresolved=-1;if(paused||bodyDynamics!=BodyDynamics::NativeConstructor||context.source!=&level||context.frameActorSource||!context.physicalPhaseKnown||!motion)return false;
+  if(failed)*failed=PhysicalFrameRoots;if(!stepNativePhysicalRootActors(context,motion,unresolved))return false;
+  return stepNativePhysicalFrameTail(context,environment,emit,removal,carry,tanks,failed);
  }
  //484a40 relative cached ancestry for native bodies, wrappers and the
  //known pure-Y rig / descriptor2 magnet. Never invert an applied matrix.
@@ -12739,6 +12762,34 @@ void levelNativeStaticDevicePhysicalTests(LevelSimulation& sim,LevelSimulation::
  }
  restoreSpatial();sim.physics.sound=physicsSound;context.constructorSound=constructorSound;check(panels>0&&switches>0&&panels+switches==13,"Actual L:0 covers all thirteen panel/switch physical owners");check(sim.physics.randomState==random&&sim.actors.count==actorCount&&context.transients.count==effectCount&&audio==0,"Static held physics allocates no actors/effects and emits no audio or RNG");std::cout<<checks<<" native panel switch held-physics bounds lease and timer-isolation checks passed ("<<panels<<" panels "<<switches<<" switches)\n"<<std::flush;
 }
+void levelNativePhysicalFrameTailTests(LevelSimulation& sim,LevelSimulation::NativeResourceStartupContext& context){
+ using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const auto random=sim.physics.randomState;const auto classPhase=context.actorClassPhase;const auto modelRevision=context.clocks->revision;const int actorCount=sim.actors.count,effectCount=context.transients.count;const bool coldGraphics=context.coldGraphics,coldMemory=context.coldTransientMemory;const auto results=sim.actors.nativeCleanupResults;
+ check(!context.physicalPhaseKnown&&sim.initializeNativePhysicalFramePhase(context)&&context.physicalPhaseKnown&&context.physicalPhase==0,"49edd0 initializes physical timing from actual virgin source image zero words");
+ context.physicalPhase=0x12345678;check(sim.initializeNativePhysicalFramePhase(context)&&context.physicalPhase==0x12345678,"Rebinding a known physical clock cannot reset its current phase");
+ context.physicalPhaseKnown=false;context.physicalPhase=0x43211234;context.coldGraphics=context.coldTransientMemory=false;check(!sim.initializeNativePhysicalFramePhase(context)&&!context.physicalPhaseKnown&&context.physicalPhase==0x43211234,"Unknown warm physical globals require explicit state rather than fabricated zero");context.coldGraphics=coldGraphics;context.coldTransientMemory=coldMemory;check(sim.initializeNativePhysicalFramePhase(context)&&context.physicalPhase==0,"Known virgin physical phase rebinds through original reset after imported-state refusal");
+ Sim::NativePhysicalFrameStage stage;int reads=0,emissions=0;bool ordered=true;uint8_t environment=0; //Observed initial689000 byte in original PE, not a claim about warm history.
+ const auto read=[&](uint8_t& value){++reads;for(auto result:sim.actors.nativeCleanupResults)ordered&=result==0;value=environment;return true;};
+ sim.actors.nativeCleanupResults.fill(0xa5);check(sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameComplete&&reads==1&&ordered&&context.physicalPhase==0x155,"Actual L:0 suffix runs48c390 across all512 rows before reading original zero689000 and advances phase last");
+ check(sim.actors.count==actorCount&&context.transients.count==effectCount&&context.clocks->revision==modelRevision&&sim.physics.randomState==random&&context.actorClassPhase==classPhase,"Quiet actual cleanup/timing suffix does not rerun class graphic/transform clocks or spawn substitute effects");
+ context.physicalPhase=0xabcdfff0;check(sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&context.physicalPhase==0xabcd0145,"499f80 adds155 to low16 only and preserves original upper timing word");
+ const auto phase=context.physicalPhase;sim.actors.nativeCleanupResults.fill(0x5a);bool cleared=false;const auto unknown=[&](uint8_t&){cleared=std::all_of(sim.actors.nativeCleanupResults.begin(),sim.actors.nativeCleanupResults.end(),[](auto value){return value==0;});return false;};
+ check(!sim.stepNativePhysicalFrameTail(context,unknown,{},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameEnvironment&&cleared&&context.physicalPhase==phase,"Unavailable fresh environment byte refuses after source cleanup without rolling back or advancing phase");
+ check(!sim.stepNativePhysicalFrameTail(context,{}, {},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameEnvironment&&context.physicalPhase==phase,"Missing source flag ownership is not silently treated as an inactive condition");
+ environment=255;check(!sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameEnvironment&&context.physicalPhase==phase,"Any nonzero source byte needs actual49a0e0 emitter, with no invented substitute");
+ check(!sim.stepNativePhysicalFrameTail(context,read,[&](){++emissions;return false;},nullptr,nullptr,nullptr,&stage)&&emissions==1&&context.physicalPhase==phase,"Unresolved conditional emitter retains completed cleanup and prevents the later timing write");environment=0;
+ const auto receiver=sim.actorOwners.staticActor(sim.receivers.front().source,1);auto* receiverFlags=sim.nativeContactFlags(context,receiver);check(receiverFlags!=nullptr,"Actual receiver supplies an unsupported-death-tail refusal witness");const auto beforeFlags=*receiverFlags;*receiverFlags|=0x10u;sim.actors.nativeCleanupResults[receiver.slot]=0x5b;const int beforeReads=reads;
+ check(!sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameCleanup&&reads==beforeReads&&context.physicalPhase==phase&&sim.actors.nativeCleanupResults[receiver.slot]==0x5b,"Unsupported actual receiver retirement stops before environment/timing and preserves its result byte");*receiverFlags=beforeFlags;sim.actors.nativeCleanupResults=results;
+ Sim::NativeSharedLiquidDripConstructionPlan birth;const auto shared=sim.nativeGeneralTransientServices(context);check(sim.prepareNativeSharedLiquidDrip(context,1,shared,birth)==Sim::SharedTransientCreated,"Physical tail fixture constructs a real canonical water-droplet actor/private/graphic owner");const auto drip=sim.commitNativeSharedLiquidDrip(context,birth);const int index=sim.nativeLiquidDrips.find(drip);check(index>=0,"Real deferred water actor retains its original64-entry private owner");const auto graphic=context.graphicOwners[drip.slot];sim.markNativeLiquidDripDead(sim.liquidDrips[index]);bool retiredBeforeFlag=false;
+ const auto readAfterRetirement=[&](uint8_t& value){retiredBeforeFlag=!sim.actors.valid(drip)&&sim.actors.nativeCleanupResults[drip.slot]==1&&!context.graphics.valid(graphic)&&!context.graphicKnown[drip.slot];value=0;return true;};
+ check(sim.stepNativePhysicalFrameTail(context,readAfterRetirement,{},nullptr,nullptr,nullptr,&stage)&&retiredBeforeFlag&&context.physicalPhase==0xabcd029a&&sim.actors.count==actorCount&&sim.actors.freeHead==drip.slot&&context.graphics.freeHead==graphic.slot,"Real48c390 retires pending native droplet and releases actual graphic/private/clock ownership before flag read and low-word advance");
+ check(sim.nativeLiquidDrips.find(drip)<0&&!context.clocks->owners[drip.slot].known&&sim.actors.nativeCleanupResults[drip.slot]==1,"Physical suffix publishes original raw cleanup result without a generation-filtered or manual retirement");
+ const auto first=sim.actors.handle(0);auto* firstFlags=sim.nativeContactFlags(context,first);check(firstFlags!=nullptr,"Actual first independent movement owner remains available for combined-frame ordering");const auto flags=*firstFlags;*firstFlags|=1u;sim.actors.nativeCleanupResults[501]=0x7d;const auto beforePhase=context.physicalPhase;int motions=0,unresolved=-1;
+ check(!sim.stepNativePhysicalFrame(context,[&](auto){++motions;return false;},read,{},nullptr,nullptr,nullptr,&stage,&unresolved)&&stage==Sim::PhysicalFrameRoots&&unresolved==0&&motions==1&&context.physicalPhase==beforePhase&&sim.actors.nativeCleanupResults[501]==0x7d,"Combined physical frame preserves source movement failure and does not run later cleanup/flag/timing stages");*firstFlags=flags;
+ context.physicalPhaseKnown=false;check(!sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&stage==Sim::PhysicalFrameUnavailable&&sim.actors.nativeCleanupResults[501]==0x7d,"Unknown physical clock cannot silently skip source global timing");context.physicalPhaseKnown=true;
+ sim.paused=true;motions=0;check(!sim.stepNativePhysicalFrame(context,[&](auto){++motions;return true;},read,{},nullptr,nullptr,nullptr,&stage)&&motions==0&&context.physicalPhase==beforePhase,"Pause freezes whole physical frame including source globals");sim.paused=false;
+ context.frameActorSource=&context;check(!sim.stepNativePhysicalFrameTail(context,read,{},nullptr,nullptr,nullptr,&stage)&&context.physicalPhase==beforePhase,"Borrowed render context cannot acquire the simulation physical clock");context.frameActorSource=nullptr;
+ sim.actors.nativeCleanupResults=results;check(sim.actors.count==actorCount&&context.transients.count==effectCount&&sim.physics.randomState==random&&context.actorClassPhase==classPhase,"Actual physical suffix leaves original starting scene live and advances no unrelated class/RNG/effect phase");std::cout<<checks<<" native physical frame cleanup conditional-input and low-word timing checks passed"<<std::endl;
+}
 void levelNativeTankDamageCounterTests(LevelSimulation& sim,LevelSimulation::NativeResourceStartupContext& context){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};std::vector<std::pair<int,NativeTankAttachmentRegistration>> originals;const auto registry=sim.actors.nativeTanks;const auto random=sim.physics.randomState;const auto revision=context.clocks->revision;const int count=sim.actors.count;
  for(const auto entry:registry){if(entry.slot==WorldActorLedger::Missing)continue;const auto actor=sim.actors.handle(entry.slot);const int group=sim.actorOwners.wrapperForActor(actor);check(sim.actors.valid(actor)&&group>=0&&sim.tanks[group].attachment.known,"Real96-entry tank registry resolves an actual constructor-owned private100/102 pair");originals.push_back({group,sim.tanks[group].attachment});sim.tanks[group].attachment.damageAccumulator=uint16_t(0x8123u+originals.size());}
@@ -12938,6 +12989,7 @@ if(group>=0)std::cout<<" modes="<<sim.tanks[group].modes.flags<<" alliancesKnown
  check(physicalCalls==physicalCompleted&&physicalCalls.size()>104&&physicalCalls.front()==0&&std::is_sorted(physicalCalls.begin(),physicalCalls.end())&&std::adjacent_find(physicalCalls.begin(),physicalCalls.end())==physicalCalls.end(),"Original complete root physical loop visits actual movement owners once in source UID order");
  check(context->actorClassPhase==0xa3&&completed.size()==171,"Initial native drawing and physical pass do not repeat the completed actor-class phase");
  std::cout<<checks-classChecks<<" cold native initial-render and actual physical-prefix checks passed\n"<<std::flush;
+ levelNativePhysicalFrameTailTests(sim,*context);
 }
 
 void levelNativeFactoryRecycleTests(){
