@@ -801,12 +801,14 @@ struct NativeActorContactSelection {
  using Reader=std::function<bool(Handle,Node&)>;
  using ParentReader=std::function<bool(Handle,uint16_t&)>;
  struct LookupResult {Status status=Unresolved;Handle root,leaf;};
- static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==19;}
+ static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==19||nativeClass==20;}
  //499a70 subset for the migrated independent queries. Physical parent IDs
  //are not team IDs. A subtype7 droplet has a separate saved emitter parent.
  static Status admission(const Node& query,const Node& other){
   if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(other.nativeClass==10)return Miss;
   if(query.nativeClass==19){if(query.liquidSubtype<0||query.liquidSubtype>255)return Unresolved;if(other.nativeClass==1)return Hit;if(other.nativeClass<19)return query.liquidSubtype==7&&query.parent==other.parent?Miss:Hit;return NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,other.nativeClass,query.parent,other.parent)?Hit:Miss;}
+  //499bc8 returns the ORIGINAL query pointer low byte for a20/19 pair.
+  if(query.nativeClass==20&&other.nativeClass==19)return NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,19,query.parent,other.parent)?Hit:Miss;
   if(other.nativeClass==19){if(other.liquidSubtype<0||other.liquidSubtype>255)return Unresolved;if(other.liquidSubtype==7&&other.emitterParent==query.parent)return Miss;}return Hit;
  }
  //499d40/499e60 scan cached coarse cells X then Z, in intrusive next order.
