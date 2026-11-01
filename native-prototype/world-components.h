@@ -53,7 +53,7 @@ struct Components {
  //4429d0: lock-expiry visits do not also query attraction. The explicit
  //actor owner calls this once at that body's native UID; legacy Training
  //keeps its existing bulk clock until its own actor pass is migrated.
- void stepComponentStateBody(int id,const std::function<void(int)>& attraction={}){if(id<0||id>=int(pieces.size()))return;auto& p=pieces[id];if(!p.active)return;if(!externalFeedback)p.stepFeedback();if(p.entityType!=0)return;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(id);}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}}
+ void stepComponentStateBody(int id,const std::function<void(int)>& attraction={}){if(id<0||id>=int(pieces.size()))return;auto& p=pieces[id];if(!p.active)return;if(!externalFeedback)p.stepFeedback();if(p.entityType!=0)return;if(!(p.state&1)||!p.assemblyLockTicks){if(attraction)attraction(id);}else if(p.assemblyLockTicks!=255){if(!--p.assemblyLockTicks)p.state&=~1;}NativeTemporaryArmor::clearExpired(p.health,p.state);}
  void stepComponentState(const std::function<void(int)>& attraction={}){for(size_t id=0;id<pieces.size();id++)stepComponentStateBody(int(id),attraction);}
  // 442dd0 attraction is narrower than contact assembly: equal eras only,
  // and a radar needs a tank wrapper rather than an independent engine.
