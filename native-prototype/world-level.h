@@ -468,6 +468,19 @@ struct NativePolygonFacePacket {
 struct NativeSidebarInspection {
  using Handle=WorldActorLedger::Handle;
  Handle current{},previous{};bool line=false,objectChanged=false;
+ //Presentation update bits from66d4f8; bit0 selection status is not owned
+ //here. Stock value is the419c60 readout argument, never simulation stock.
+ uint16_t pendingUpdates=0,stockReadout=0;bool stockReadoutKnown=false;
+ void inspectionRefresh(){pendingUpdates|=0x44a;}
+ void stockUpdate(uint16_t value){stockReadout=value;stockReadoutKnown=true;pendingUpdates|=0x14;}
+ void fullRedraw(){pendingUpdates|=0x7fe;}
+ bool healthModelsDrawn(){if(line||!(pendingUpdates&2))return false;pendingUpdates&=uint16_t(~2u);return true;}
+ bool healthBarsDrawn(){if(line||!(pendingUpdates&8))return false;pendingUpdates&=uint16_t(~8u);return true;}
+ bool lineModelsDrawn(){if(!line||!(pendingUpdates&4))return false;pendingUpdates&=uint16_t(~4u);return true;}
+ //416af0 clears the inspected pointer even if stock pixels are absent.
+ //No419020/41a100 refresh is issued, and previous remains untouched.
+ bool lineStockDrawn(){if(!line||!(pendingUpdates&0x10))return false;current={};pendingUpdates&=uint16_t(~0x10u);return true;}
+
  static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
  //41a3c0: selection writes both pointers; its caller owns UI refresh.
  void selectedTank(Handle actor){current=previous=actor;}
@@ -486,7 +499,7 @@ struct NativeSidebarInspection {
  //41aaf0: only the real current-player factory pointer gates Tab. The
  //caller supplies the original LINE or HEALTH refresh sequence in order.
  template<class LineRefresh,class HealthRefresh> bool tab(const WorldActorLedger& actors,Handle factory,LineRefresh refreshLine,HealthRefresh refreshHealth){
-  if(!actors.valid(factory))return false;line=!line;if(line)refreshLine();else refreshHealth();return true;
+  if(!actors.valid(factory))return false;line=!line;if(line){pendingUpdates|=0x414;refreshLine();}else{inspectionRefresh();refreshHealth();}return true;
  }
  //A retained inspection may outlive its actor. Refuse that old lifetime;
  //do not silently reinterpret a recycled slot or rewrite source pointers.
@@ -721,7 +734,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  struct NativeMagnetSelectionState {bool known=false,defaultsKnown=false;std::array<uint16_t,4> targets{{65535,65535,65535,65535}};std::array<uint8_t,26> sourceDefaults{};} nativeMagnetSelection;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- WorldActorLedger actors;std::unique_ptr<NativeSidebarModelPainter> sharedSidebarPainter;NativeSidebarInspection sidebarInspection;bool sidebarInspectionDirty=false,sidebarUnselectedActorHit=false;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip {NativeActorCachedPose pose;NativeActorTransformClock transform;SpriteEffectClock graphic;std::weak_ptr<void> nativeGraphicOwner;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;std::array<int32_t,3> position{},velocity{};int sprite=-1;uint32_t flags=NativeLiquidDripRegistry::constructorFlags;uint8_t liquid=0,residue=0;bool wet=false,submerged=false,contactDeath=false;};std::array<LiquidDrip,64> liquidDrips;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
+ WorldActorLedger actors;std::unique_ptr<NativeSidebarModelPainter> sharedSidebarPainter;NativeSidebarInspection sidebarInspection;bool sidebarUnselectedActorHit=false;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip {NativeActorCachedPose pose;NativeActorTransformClock transform;SpriteEffectClock graphic;std::weak_ptr<void> nativeGraphicOwner;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;std::array<int32_t,3> position{},velocity{};int sprite=-1;uint32_t flags=NativeLiquidDripRegistry::constructorFlags;uint8_t liquid=0,residue=0;bool wet=false,submerged=false,contactDeath=false;};std::array<LiquidDrip,64> liquidDrips;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  NativePhysicalLinks physicalLinks{actors};bool physicalLinksReady=false;
  std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands;std::function<bool(int)> actorStopPacket;
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
@@ -741,7 +754,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::vector<FactoryOutput> factoryOutputs;std::unique_ptr<TankTemplateCatalog> templateCatalog;bool templateMeshesInstalled=false;uint64_t templateSerial=0;
  explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false,BodyDynamics dynamics=BodyDynamics::Compatibility):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),ignition(ordered.size()),bodyDynamics(dynamics),actorOwners(l,actors),navigationReservations(actors,l.def.dimension){
   // The empty compatibility host never runs a Training VM or imports its scene.
-  resetNativeMagnetSelection();actors.initialize(l.actorStartup);actorOwners.initialize();const auto retireTankSpatial=actors.nativeTankRetiring;actors.nativeTankRetiring=[this,retireTankSpatial](auto actor){nativeContactSpatial.erase(actor);sidebarInspection.removedSelection(actor,[this](){sidebarInspectionDirty=true;});if(retireTankSpatial)retireTankSpatial(actor);};
+  resetNativeMagnetSelection();actors.initialize(l.actorStartup);actorOwners.initialize();const auto retireTankSpatial=actors.nativeTankRetiring;actors.nativeTankRetiring=[this,retireTankSpatial](auto actor){nativeContactSpatial.erase(actor);sidebarInspection.removedSelection(actor,[this](){sidebarInspection.inspectionRefresh();});if(retireTankSpatial)retireTankSpatial(actor);};
   l.components.externalFeedback=l.components.externalComponentState=true;l.components.enableNativeLighting(l.scene);
   liquidSurfaces.state=std::make_shared<NativeLiquidRegionState>(sharedNativeLiquidRegions().levels.at(size_t(l.def.index)));if(liquidSurfaces.size()!=size_t(physics.world.liquidRegionCount))throw std::runtime_error("Source liquid clock/contact group mismatch");for(const auto& water:l.waters){if(water.groupCount!=physics.world.liquidRegionCount)throw std::runtime_error("Water/contact pool count mismatch");for(const auto& polygon:water.polygons)if(liquidSurfaces.at(size_t(polygon.group)).disturbance.material!=water.type)throw std::runtime_error("Conflicting source liquid pool material");}
   factoryReturnTarget=[this](ContactVector& point){if(paused)return false;for(const auto& f:factories)if(f.owner==playerCarrier.owner&&f.phase==FactoryRuntime::Live&&!level.sourceRetired(f.source)){const auto& at=level.data.entities[f.source].source;point={at[0]/65536.0,at[1]/65536.0,at[2]/65536.0};return true;}return false;};
@@ -750,8 +763,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   drive.selectionEvent=[this](int group,bool selected){
    if(group<0||group>=int(actorOwners.wrappers.size()))return;const auto actor=actorOwners.wrappers[group];
    if(selected){if(actors.valid(actor))sidebarInspection.selectedTank(actor);}
-   else sidebarInspection.removedSelection(actor,[this](){sidebarInspectionDirty=true;});
-   sidebarInspectionDirty=true;
+   else sidebarInspection.removedSelection(actor,[this](){sidebarInspection.inspectionRefresh();});
+   sidebarInspection.inspectionRefresh();
   };
   drive.controlIdentity=[this](int group){const auto actor=actorOwners.wrapper(group);return actors.valid(actor)?((uint64_t(actor.generation)<<9)|uint64_t(actor.slot))+1:0;};
   drive.orderAccepted=[this](int group,bool){if(group>=0&&group<int(tanks.size())&&tanks[group].live)tanks[group].modes.requestMove();};
@@ -993,7 +1006,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  void stepCargo(){
   cargo.resize(level.components.stacks.size());for(size_t group=0;group<cargo.size();group++)if(cargo[group].count){if(group>=tanks.size()||!tanks[group].live||level.components.stacks[group].empty()||level.components.pieces[level.components.stacks[group].front()].kind!=0){dropCargo(int(group));continue;}cargoPose(int(group));
-   const int owner=cargoOwner(int(group));const auto point=physics.position(level.components.stacks[group].front());for(auto& factory:factories)if(factory.phase==FactoryRuntime::Live&&factory.owner==owner){const auto& origin=level.data.entities[factory.source].source;if(!TankCargo::withinFactory(point-ContactVector{origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0}))continue;const int source=cargo[group].release(),body=level.entityToPiece[source];cargoParents[body]=-1;launchCargo(body,factory);if(physics.retireSingleton(body)){factory.credit(20);factory.accepted++;level.retiredSources.resize(level.data.entities.size(),0);level.retiredSources[source]=1;}break;}
+   const int owner=cargoOwner(int(group));const auto point=physics.position(level.components.stacks[group].front());for(auto& factory:factories)if(factory.phase==FactoryRuntime::Live&&factory.owner==owner){const auto& origin=level.data.entities[factory.source].source;if(!TankCargo::withinFactory(point-ContactVector{origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0}))continue;const int source=cargo[group].release(),body=level.entityToPiece[source];cargoParents[body]=-1;launchCargo(body,factory);if(physics.retireSingleton(body)){factory.credit(20);notifySidebarStock(factory);factory.accepted++;level.retiredSources.resize(level.data.entities.size(),0);level.retiredSources[source]=1;}break;}
   }
  }
  void initializeFactories(){
@@ -1070,7 +1083,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //43c650/47aa50: copied source model shrinks and travels to intake;43c730
  // requests4:28 on effect cleanup. Logical recycling remains allocation-free.
  int emitFactoryIntake(const FactoryRuntime& f,int body){const auto pose=componentEffectPose(body);const int id=effects->spawnMesh(pose.mesh,10);if(id<0)return -1;auto& e=effects->pool.slots[id];e.position=pose.position;e.rotation=pose.matrix;PartRotation scale{};for(int axis=0;axis<3;axis++)scale[axis][axis]=0xcccc;e.increment=multiplyPartRotation(scale,partRotation(0,0,0));e.rotates=true;for(int axis=0;axis<3;axis++)e.velocity[axis]=int32_t(std::trunc(float(double(float(int64_t(f.intake.position[axis])-pose.position[axis]))*double(1.5258789e-6f)*65536.0)));e.removed=[this](ModelEffect& effect){worldSound(physics.sound,4,0x1c,effect.position[0]/65536.0,effect.position[1]/65536.0,effect.position[2]/65536.0);};return id;}
- void stepFactories(){for(auto& s:factorySheep)if(s.factory>=0&&!level.components.pieces[s.piece].active)detachWorker(s);for(auto& f:factories){if(f.phase!=FactoryRuntime::Live)continue;FactoryProduction next=f;const int queue=f.cursor;FactoryOrder order{};if(next.step(order)&&appendOutput(f,order,queue)<0){f.stepSpeed();continue;}static_cast<FactoryProduction&>(f)=std::move(next);}}
+ //43c0a0 notifies local stock only AFTER successful output construction.
+ void notifySidebarStock(const FactoryRuntime& factory){if(factory.owner==playerCarrier.owner)sidebarInspection.stockUpdate(uint16_t(factory.stock));}
+ void stepFactories(){for(auto& s:factorySheep)if(s.factory>=0&&!level.components.pieces[s.piece].active)detachWorker(s);for(auto& f:factories){if(f.phase!=FactoryRuntime::Live)continue;FactoryProduction next=f;const int queue=f.cursor;FactoryOrder order{};const bool produced=next.step(order);if(produced&&appendOutput(f,order,queue)<0){f.stepSpeed();continue;}static_cast<FactoryProduction&>(f)=std::move(next);if(produced)notifySidebarStock(f);}}
  FactoryEffectPose factoryEffectPose(const FactoryRuntime& f)const{FactoryEffectPose p;p.era=f.era;p.wrapper=level.data.entities[f.source].source;p.base=f.base.position;p.intake=f.intake.position;const auto& satellite=physics.world.obstacles[f.outputObstacle];p.satellite=satellite.position;p.baseYaw=(f.base.yaw+f.baseYaw)&4095;p.intakeYaw=(f.intake.yaw-f.baseYaw)&4095;p.baseMatrix=modelEffectRotation(0,p.baseYaw,0,carrierInputTables.sine);p.intakeMatrix=modelEffectRotation(0,p.intakeYaw,0,carrierInputTables.sine);p.satelliteMatrix=modelEffectRotation(0,satellite.yaw,0,carrierInputTables.sine);p.baseRadius=groundEffectRadius(f.base.bounds);p.satelliteRadius=groundEffectRadius(satellite.bounds);return p;}
  //420060 allocates type1 muzzle only after a successful type11 projectile.
  int emitWeapon16Muzzle(int id){const auto& c=level.components;if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||c.pieces[id].kind!=2||c.pieces[id].variant!=16)return -1;const auto pose=componentEffectPose(id);const int effect=effects->spawnSprite(1);if(effect>=0){auto& e=effects->pool.slots[effect];e.position=effectMuzzlePosition(pose.position,pose.matrix,factoryEffects->bindingBounds(pose.mesh)[5]);e.rotation=pose.matrix;}return effect;}
@@ -1388,7 +1403,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    // consume on base contact or through an earlier intervening collider.
    if(!leaf.hit||leaf.fraction>hit.fraction+1e-9||!physics.retireSingleton(id))return false;
    // 43c500/40d470 dispatch factory repair without the tank's arming gate.
-   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else{f.credit(value);f.accepted++;emitFactoryIntake(f,id);}return true;
+   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else{sidebarInspection.clear([this](){sidebarInspection.inspectionRefresh();});f.credit(value);f.accepted++;emitFactoryIntake(f,id);notifySidebarStock(f);}return true;
   }
   return false;
  }
@@ -5192,7 +5207,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //press branch, not the ordinary hover branch that would otherwise run.
  void updateSidebarInspection(){
   const bool selected=!drive.selectedGroups().empty();const auto actor=contextInspectionActor();
-  auto refresh=[this](){sidebarInspectionDirty=true;};
+  auto refresh=[this](){sidebarInspection.inspectionRefresh();};
   if(selected&&attackHeld)return;
   if(context.kind!=1){
    if(selected)sidebarInspection.temporaryTank({},refresh);
@@ -5293,6 +5308,27 @@ FactorySidebar::NativeQueue nativeFactorySidebarRenderer(LevelSimulation& simula
   output=state->image;return true;
  };
 }
+void levelNativeSidebarUpdateTests(){
+ auto level=std::make_unique<LoadedLevel>("L:0");auto sim=std::make_unique<LevelSimulation>(*level);auto& ui=sim->sidebarInspection;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ int local=-1;for(const auto& a:sim->activation.assemblies)if(a.ready&&a.owner==sim->playerCarrier.owner){local=a.group;break;}check(local>=0&&!sim->factories.empty(),"Actual StoneAge1 provides a selected tank and real factory for original UI events");auto& factory=sim->factories.front();const auto actor=sim->actorOwners.wrapper(local),factoryActor=sim->actorOwners.staticActor(factory.source,1);ui.selectedTank(actor);ui.inspectionRefresh();
+ check(ui.pendingUpdates==0x44a&&ui.healthModelsDrawn()&&ui.healthBarsDrawn()&&(ui.pendingUpdates&0xa)==0,"HEALTH model and bar passes consume their distinct original update bits");
+ ui.pendingUpdates=0;ui.stockUpdate(20);check(ui.pendingUpdates==0x14&&ui.stockReadoutKnown&&ui.stockReadout==20&&NativeSidebarInspection::same(ui.current,actor),"419c60 stores a derived readout and queues LINE model/stock bits without clearing inspection");
+ check(!ui.lineModelsDrawn()&&!ui.lineStockDrawn()&&ui.pendingUpdates==0x14&&NativeSidebarInspection::same(ui.current,actor),"HEALTH mode leaves pending LINE updates and inspected actor intact");
+ int line=0,health=0;check(ui.tab(sim->actors,factoryActor,[&](){line++;},[&](){health++;})&&line==1&&!health&&ui.line&&(ui.pendingUpdates&0x414)==0x414,"Factory-gated Tab queues the original LINE refresh sequence");
+ check(!ui.healthModelsDrawn()&&!ui.healthBarsDrawn()&&ui.lineModelsDrawn(),"LINE paints its own preview rather than consuming HEALTH update bits");
+ const auto before=ui.pendingUpdates;check(ui.lineStockDrawn()&&ui.current.slot==-1&&NativeSidebarInspection::same(ui.previous,actor)&&ui.pendingUpdates==uint16_t(before&~0x10u),"Original LINE stock draw clears only current inspection and its own bit, without a refresh or previous-pointer reset");
+ ui.temporaryTank(actor,[&](){ui.inspectionRefresh();});const auto stable=ui.pendingUpdates;check(!ui.lineStockDrawn()&&NativeSidebarInspection::same(ui.current,actor)&&ui.pendingUpdates==stable,"Repeated render without a stock event cannot clear a newly hovered tank");
+ ui.stockUpdate(20);check(ui.lineStockDrawn()&&ui.current.slot==-1,"A genuine repeated same-value stock event still performs the source clear on its next draw");
+ check(ui.tab(sim->actors,factoryActor,[&](){line++;},[&](){health++;})&&!ui.line&&health==1&&(ui.pendingUpdates&0x44a)==0x44a,"Returning to HEALTH queues original inspection refresh without manufacturing a selection");
+ ui.pendingUpdates=0;ui.fullRedraw();check(ui.pendingUpdates==0x7fe,"Original full-sidebar redraw queues the recovered presentation mask");
+ ui.pendingUpdates=0;factory.orders={FactoryOrder{0,0,0,0}};factory.flags=0;factory.cursor=0;factory.progress=399;factory.speed=0;factory.speedTicks=0;factory.stock=4;ui.selectedTank(actor);sim->stepFactories();check(factory.progress==400&&factory.stock==4&&ui.pendingUpdates==0,"Exact400 production does not emit a fabricated stock UI event");
+ const int actors=sim->actors.count;sim->stepFactories();check(factory.stock==2&&factory.cursor==1&&sim->actors.count==actors+1&&ui.pendingUpdates==0x14&&ui.stockReadout==2,"Actual successful output creation publishes one local source stock event after real actor construction");
+ check(NativeSidebarInspection::same(ui.current,actor),"Output notification alone does not eagerly clear the inspected tank");
+ ui.line=true;const int afterBirth=sim->actors.count;const auto random=sim->physics.randomState;check(ui.lineModelsDrawn()&&ui.lineStockDrawn()&&sim->actors.count==afterBirth&&sim->physics.randomState==random,"Original presentation passes consume output events without another actor, factory or random update");
+ ui.pendingUpdates=0;const int owner=factory.owner;factory.owner=1;sim->notifySidebarStock(factory);check(ui.pendingUpdates==0,"Enemy factory notification cannot overwrite the local stock readout");factory.owner=owner;
+ factory.credit(20);sim->notifySidebarStock(factory);check(ui.pendingUpdates==0x14&&ui.stockReadout==22,"Source credit notification reads current canonical stock without a second stock counter");
+ std::cout<<checks<<" actual StoneAge1 original sidebar update/event checks passed\n";
+}
 void levelNativeInspectionSnapshotTests(){
  auto level=std::make_unique<LoadedLevel>("L:0");auto sim=std::make_unique<LevelSimulation>(*level);const auto art=loadGameplaySidebar();auto* context=sim->sidebarNativeResources();if(!context)throw std::runtime_error("Missing native inspection snapshot resources");const auto& view=*context->graphicView;auto& c=level->components;NativeSidebarInspectionFrame frame;
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};int local=-1,enemy=-1,loose=-1;for(const auto& a:sim->activation.assemblies)if(a.ready){if(a.owner==sim->playerCarrier.owner&&local<0)local=a.group;if(a.owner==1&&enemy<0)enemy=a.group;}for(size_t g=0;g<c.stacks.size();g++)if(c.stacks[g].size()==1&&c.pieces[c.stacks[g].front()].active&&c.pieces[c.stacks[g].front()].entityType==0&&!sim->actors.valid(sim->actorOwners.wrapper(int(g)))){loose=int(g);break;}
@@ -5370,7 +5406,7 @@ void levelNativeSidebarInspectionTests(){
  const auto random=sim->physics.randomState;const int count=sim->actors.count;const auto position=sim->physics.position(c.stacks[local].front());const auto stock=sim->factories.front().stock;
  check(drive.select(c.stacks[local].back())&&same(state.current,localActor)&&same(state.previous,localActor),"Real normal-drive selection binds the actual original tank inspection lifetime");
  sim->context={1,enemy,{}};sim->updateSidebarInspection();check(same(state.current,enemyActor)&&same(state.previous,localActor),"Selected normal hover temporarily inspects the actual enemy wrapper");
- sim->sidebarInspectionDirty=false;sim->updateSidebarInspection();check(!sim->sidebarInspectionDirty,"Stable normal hover does not repeatedly request inspection refresh");
+ sim->sidebarInspection.pendingUpdates=0;sim->updateSidebarInspection();check(sim->sidebarInspection.pendingUpdates==0,"Stable normal hover does not repeatedly request inspection refresh");
  sim->attackHeld=true;sim->context={1,loose,{}};sim->updateSidebarInspection();check(same(state.current,enemyActor),"Selected Ctrl targeting leaves the original inspection pointer unchanged");sim->attackHeld=false;
  sim->context={0,-1,{}};sim->updateSidebarInspection();check(same(state.current,localActor),"Selected terrain hover restores the previously inspected local tank");
  sim->contextPending=true;sim->context={1,loose,{}};sim->updateSidebarInspection();check(same(state.current,localActor),"Selected loose-part press does not execute the ordinary hover inspection branch");sim->contextPending=false;
