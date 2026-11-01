@@ -265,3 +265,8 @@ Weapon20 recovery catalog (2026-10-23): `node native-prototype/prepare-source-co
 Weapon20 catalog version2 adds the original aura fallback and uses the actual model634 smoke atlas14 binding;20:0 TB=1 is stale for this graphic. The build detects/regenerates older version1 caches. The bounded decoder and lazy trail/impact services are under verification; this does not yet enable the live weapon recipe.
 
 2026-10-23 scenery flame impact companion: existing prepare-destruction-effects.cjs --scenery-flame-impact writes excluded shared-scenery-flame-impact.bin to both world-assets paths. This retains model635, sequence38, eight two-update minus/slot4 frames from original atlas6; build-level-review.ps1 prepares the companion when absent. Persistent part-fire catalog and recovery builds remain unchanged.
+
+
+## Focused cannon launch regression
+
+The combined executable accepts --world-cannon-launch-test for original precision1 analytic vectors and ordinary StoneAge1 cannon emission, muzzle movement, cadence, billboard artwork and allocation checks. This is an automated existing-level test, with no new gameplay control or separate application. Use it during cannon development; run the relevant optimized shared/normal lifecycle gates before installing a normal build.

@@ -72,6 +72,7 @@ int trainingSceneCombatTest();
 int trainingSceneTankAudioTest();
 int trainingSceneBoatNavigationTest();
 int trainingSceneCommandQueueTest();
+int trainingSceneCannonLaunchTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
 int trainingSceneWeapon18Test();
