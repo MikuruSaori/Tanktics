@@ -226,3 +226,8 @@ User identified the last sharp cutoff at the lower-right rail-to-footer curve. C
 ### 2026-10-31 - Exact lower-left pause curve cutout
 
 User requested making only the yellow-marked square transparent, asking for clarification if uncertain. First screenshot did not show the mark clearly; user supplied the red-circled replacement. Matched screenshot pixel blocks against the actual compositor: yellow display block x422..425/y244..247 is logical menu x41/y416, sampled from source x10/y435. Explicitly clears only that source alpha pixel on all10 emblem frames; neighboring curve colors/alpha remain unchanged. This is the user's intentional artwork cleanup, not an original-game restoration. Added actual rendered pixel and adjacent source pixel checks. Final build and installation receipt follows.
+
+
+### 2026-10-31 - Input-aware pause resume help
+
+User explicitly requested the pause footer to follow the last input device, showing Options for controller use and restoring Esc/P for keyboard or mouse. Installed implementation uses the existing shared device detector and existing texture-cache invalidation; no new controls or simulation state. The original NEWHEAD font and accepted pause layout remain. Equivalent controller wording OPTIONS TO RESUME is333px; PRESS OPTIONS TO RESUME would be438px and exceed the419px footer label. This is an intentional, user-requested presentation modernization, not recovered original controller behavior.
