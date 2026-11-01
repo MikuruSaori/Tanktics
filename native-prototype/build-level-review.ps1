@@ -61,6 +61,13 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original Training3 source foundation preparation failed'}
   foreach($training3Suffix in $training3Companions){Copy-Item -LiteralPath ('world-assets/training3'+$training3Suffix) -Destination ('bin/world-assets/training3'+$training3Suffix) -Force}
  }
+ $training4Companions=$training2Companions+@('-powerups.bin','-powerup-meshes.bin')
+ $training4Missing=$training4Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training4'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $training4Missing){
+  node .\prepare-level.cjs L:27 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Training4 source foundation preparation failed'}
+  foreach($training4Suffix in $training4Companions){Copy-Item -LiteralPath ('world-assets/training4'+$training4Suffix) -Destination ('bin/world-assets/training4'+$training4Suffix) -Force}
+ }
  $stoneage2Companions=$finaleCompanions+@('-receiver-models.bin')
  $stoneage2Missing=$stoneage2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage2'+$_)) }
  if($PrepareAssets -or $PrepareContacts -or $stoneage2Missing){
