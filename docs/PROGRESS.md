@@ -7449,3 +7449,24 @@ Normal live movement and route-planning material costs now share original4b23c0 
 The first candidate exposed a portable route follower precision bug: the tank stopped exactly one16.16 X step before a material corner because an early recovery threshold prevented reaching its still-clear current waypoint. Bounded correction completes the current waypoint before shortcut/recovery; existing snow-sector test proves arrival without crossing forbidden terrain. This is a repair of the declared portable routing adapter, not invented original pathfinding. Original source arithmetic goldens plus16 new actual speed/composition/planning checks pass. Strict O2 warning-as-error cannon/shared/50 Training lifecycle/command gates passed, including71 Training2 radar-removal failure checks; all four final stderr files empty. Earlier failed gate and O0 development validation retained in feature handoff.
 
 Next assess normal attack-distance/range and waypoint completion against the retained original numerical providers, then select the most valuable demonstrated combat/movement gap. Reuse this shared arithmetic and preserved full native work. Do not widen into the parked crane/top-removal/cargo chain without reassessing its actual playable dependencies. Full faithful port remains active/incomplete.
+
+
+### 2026-11-01 — Selected delivery: reinforcement automatic-target exclusion
+
+Baseline installed speed sourceef1aca2 plus receipt24232ee, branch codex/playable-deployment-targeting in existing .worktrees/playable-cannon-launch. Retained original4b2d20 at4b2d81 tests candidate wrapper privateB2 bit80 before ownership/distance;485cb0 at485d0c..18 sets that bit on deployment;49d600 at49d608..17 clears it on actual contact. Existing TankDeployment.flags already represents that source lifecycle, but normal syncTankTargets never writes its derived excluded field. Normal AI can therefore choose a descending reinforcement prematurely.
+
+Benchmark: StoneAge1/other existing campaign reinforcement deployments near an armed hostile tank; automatic scanning skips the descending tank and can choose a grounded hostile instead, then considers the reinforcement after actual landing. No new waiting timer, height threshold or restriction on explicit orders. Minimum connections are snapshot exclusion derivation plus immediate publication from existing deployment begin/land synchronization, and actual constructor/landing/acquisition regression checks. Existing deployment, scan clocks, source template construction, damage immunity and route phases stay owned by their current systems. Gate: optimized combined regressions, same normal executable install/receipt/rollback; no main merge or gameplay-design change.
+
+Range arithmetic review did not identify a demonstrated ordinary-level behavior difference that justifies replacing it now. Rather than churn numerically equivalent code, this confirmed combat/reinforcement omission is the primary candidate. Full original steering/path solving remains incomplete.
+
+
+### 2026-11-01 — Deployment exclusion connected and focused-tested
+
+Normal syncTankTargets now derives candidate excluded from the existing TankDeployment.active/privateB2 bit80 lifecycle. Existing syncTankCommandFlags also publishes that derived field immediately when deployTankTemplate begins and landTankDeployment clears it; later wrappers need not wait for a full snapshot rebuild. No separate timer, copied deployment flag, physical immunity rule, explicit-order policy or RNG owner was added.
+
+Fresh O0 focused --world-deployment-target-test passed134 original registry/scan-clock checks and30 actual StoneAge1 target snapshot/acquisition checks (12 new lifecycle checks), stderr empty. The new fixture constructs an actual ordinary hostile reinforcement, checks immediate publication, skips it in favor of a farther grounded enemy through the real scan/assignment path, validates pause and strict terrain equality, then invokes the actual normal landing callback and verifies immediate eligibility and next-scan reassignment while the separate delay remains active. Final strict O2 deployment/shared/Training/command regressions are running; normal installedA0B20318 remains unchanged until these gates pass.
+
+
+### 2026-11-01 — Verified deployment target admission
+
+Fresh strict optimized warning-as-error combined build passed --world-deployment-target-test (134 original registry/clock plus30 actual ordinary target checks), --world-self-test, --training-integration-test (50 lifecycle checks), and --world-command-queue-test (including the new target fixture, complete existing campaign/deployment checks and71 Training2 radar-removal failure checks). All four final stderr files empty. Candidate SHA256AE1B5004058AD002E056FEE1F1CEA444A5160D4CF4FBCA096357E1D6AF83F289. Source implementation and normal-host connection verified; installation is next. Main/user acceptance remain pending.

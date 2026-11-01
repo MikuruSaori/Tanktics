@@ -270,3 +270,6 @@ Weapon20 catalog version2 adds the original aura fallback and uses the actual mo
 ## Focused cannon launch regression
 
 The combined executable accepts --world-cannon-launch-test for original precision1 analytic vectors and ordinary StoneAge1 cannon emission, muzzle movement, cadence, billboard artwork and allocation checks. This is an automated existing-level test, with no new gameplay control or separate application. Use it during cannon development; run the relevant optimized shared/normal lifecycle gates before installing a normal build.
+
+
+`native-prototype/bin/tanktics-world.exe --world-deployment-target-test` runs the noninteractive original targeting registry and ordinary reinforcement begin/strict-contact/landing/automatic-acquisition lifecycle checks using StoneAge1 data. The broader command-queue regression includes these checks as well.
