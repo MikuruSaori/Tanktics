@@ -283,6 +283,8 @@ struct NativeCoarseActorLinks {
  //Fixed-size vectors keep the native bounded storage off large scene stack frames.
  WorldActorLedger& ledger;std::vector<int> heads;std::vector<Node> nodes;std::vector<uint64_t> generations;std::vector<uint8_t> roots;
  explicit NativeCoarseActorLinks(WorldActorLedger& actors):ledger(actors),heads(4096,-1),nodes(2048),generations(512),roots(512){}
+ //Read-only allocator forecasts rebind the bounded coarse table only; no live fine-terrain field is copied.
+ NativeCoarseActorLinks(WorldActorLedger& actors,const NativeCoarseActorLinks& source):ledger(actors),heads(source.heads),nodes(source.nodes),generations(source.generations),roots(source.roots){}
  void clearSlot(int slot){for(int i=0;i<4;i++){auto& n=nodes[slot*4+i];if(n.bucket>=0){if(n.previous<0)heads[n.bucket]=n.next;else nodes[n.previous].next=n.next;if(n.next>=0)nodes[n.next].previous=n.previous;}n={};}generations[slot]=0;roots[slot]=false;}
  bool erase(WorldActorLedger::Handle actor){if(actor.slot<0||actor.slot>=512||generations[actor.slot]!=actor.generation)return false;clearSlot(actor.slot);return true;}
  bool tracked(WorldActorLedger::Handle actor)const{return ledger.valid(actor)&&generations[actor.slot]==actor.generation;}
