@@ -236,3 +236,8 @@ User explicitly requested the pause footer to follow the last input device, show
 ## 2026-11-01 — Controller training wording and R2 sidebar toggle (user approved)
 
 The user explicitly approved omitting Cruise Control from controller instructions and using R1 for Thrust. R2, previously unassigned, now supplies the existing Tab HEALTH/Part-o-Matic LINE toggle on a fresh trigger press in active gameplay. It does not advance dialogue or activate pause-menu items; release is required before another toggle. L2 remains Ctrl, L1 remains Shift and R1 remains flight. Controller training wording uses Cross for left-click, Square for magnet/right-click, L2 plus Cross for forced targeting, R1 Thrust and R2 HEALTH/LINE. Keyboard/mouse input restores original text; input changes preserve the source reveal/lifetime clock rather than replaying instructions. These are requested controller modernizations, not recovered original controls. Training3's original Tab line is adapted in the shared text layer but Training3 is not yet menu-playable.
+
+
+### Opening movie skip handoff (user requested 2026-11-01)
+
+Consume the opening skip gesture across mouse, keyboard and controller before allowing main-menu activation. Require the queue to drain, a350ms minimum settling interval and release of held buttons. This is an intentional input-safety modernization, not a claim about recovered original behavior.

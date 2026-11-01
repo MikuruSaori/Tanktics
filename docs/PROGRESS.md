@@ -7587,3 +7587,10 @@ Past-week native recovery is preserved and already supplies installed cannon lau
 Next source-ready integration assessment found an existing concrete blocker: installed powerupContact still uses local supportedGroup admission for enemy powerups. Retained a9b5607/native-enemy-powerup-admission and original40cd20 evidence already implement actual wrapper identity without owner filtering; original Training3 cease-fire delivery requires it. Preserve/reuse that source/tests rather than rediscovering it. Training3 stays unavailable until full course validation; motor exhaust still needs path start/transforms, visibility and art/clock links.
 
 Latest user steering takes immediate priority: add opening-movie input handoff protection so the same skip press/click cannot activate a main-menu button. Existing controller-only guard is not sufficient for keyboard/mouse. Assess startup exit and ordinary menu event handling, use one shared fresh-input barrier and focused release/queued-input checks, then appropriate frontend validation and same-normal update. Current installed source6467119/hash78802673 remains unchanged before that implementation.
+
+
+### 2026-11-01 — Opening skip handoff protection
+
+- Implemented user-requested input-safety modernization in the normal frontend: after opening movies, consume queued mouse/keyboard/controller activations, wait at least350ms and for held keyboard/mouse/controller buttons to release, then require fresh menu input. Release gating advances only after the event queue drains; quit/window/device events remain available. The existing startup skip eligibility (including volume-key exclusion) is unchanged.
+- New19 targeted handoff checks pass in the actual menu self-test (88 controller/menu checks total, plus28 native menu,5 input-mode and6 sound checks). Warning-free O2 combined build passed. The broad --startup-test was deliberately stopped during its unrelated level-route prelude; it did not reach movie tests and is NOT a passing result. No asset/media code changed.
+- Connected to normal main-menu dispatch/tick. Candidate ready for normal executable installation; main and user acceptance remain separate.
