@@ -3,6 +3,7 @@
 struct FactorySidebarModel {uint16_t model=0;bool radar=false;};
 struct FactorySidebar {
  using NativeQueue=std::function<bool(const std::vector<FactorySidebarModel>&,const GameplaySidebar&,ScenerySprite&)>;
+ struct Inspection {bool line=true;int background=0;const ScenerySprite* model=nullptr;const NativeInspectionHealthReadout* health=nullptr;};
  NativeQueue nativeQueue;
  GameplaySidebar art=loadGameplaySidebar();
  std::vector<PartMeshImage> icons;
@@ -16,8 +17,9 @@ struct FactorySidebar {
   }
  }
  void camera(Camera& c)const{c.left=168;c.top=8;c.right=W-8;c.bottom=H-8;}
- void draw(const FactoryProduction* factory,const std::vector<FactoryOutput>& definitions,const std::vector<uint32_t>& palette,void* pixels,int pitch,const FactoryHealth* health=nullptr,int carriedHealth=-1,int controlGroup=-1)const{
-  SidebarReadouts values;values.carriedHealth=carriedHealth;values.controlGroup=controlGroup;if(factory){values.stock=uint16_t(factory->stock);values.production=factory->meter;if(health&&health->known())values.partomaticHealth=health->children[FactoryHealth::Intake].value;}art.draw(palette,pixels,pitch,values);if(!factory)return;
+ void draw(const FactoryProduction* factory,const std::vector<FactoryOutput>& definitions,const std::vector<uint32_t>& palette,void* pixels,int pitch,const FactoryHealth* health=nullptr,int carriedHealth=-1,int controlGroup=-1,const Inspection* inspection=nullptr)const{
+  SidebarReadouts values;values.carriedHealth=carriedHealth;values.controlGroup=controlGroup;if(factory){if(!inspection||inspection->line)values.stock=uint16_t(factory->stock);values.production=factory->meter;if(health&&health->known())values.partomaticHealth=health->children[FactoryHealth::Intake].value;}values.inspectionBackground=inspection?inspection->background:0;art.draw(palette,pixels,pitch,values);
+  if(inspection&&!inspection->line){if(inspection->model){const auto& image=*inspection->model;const auto& box=art.image(13);if(image.width!=box.width||image.height!=box.height||image.pixels.size()!=size_t(box.width)*box.height||image.coverage.size()!=image.pixels.size())throw std::runtime_error("Invalid native HEALTH widget");for(int y=0;y<box.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(box.y+y)*pitch);for(int x=0;x<box.width;x++){const size_t at=size_t(y)*box.width+x;if(image.coverage[at])row[box.x+x]=palette[image.pixels[at]];}}}if(inspection->health&&!art.drawNativeInspectionHealth(*inspection->health,palette,pixels,pitch))throw std::runtime_error("Invalid native HEALTH bars");return;}if(!factory)return;
   const auto& window=art.image(13);const auto queue=factory->preview();
   if(nativeQueue){std::vector<FactorySidebarModel> requests;for(const auto& order:queue){const int kind=order[1]==0?order[2]:-1,variant=order[1]==0?order[3]:order[2];const auto found=std::find_if(definitions.begin(),definitions.end(),[&](const auto& d){return d.type==order[1]&&d.kind==kind&&d.variant==variant;});if(found==definitions.end())throw std::runtime_error("Unmapped native production preview descriptor");requests.push_back({uint16_t(found->model),found->kind==3});}
    ScenerySprite image;if(!nativeQueue(requests,art,image)||image.width!=window.width||image.height!=window.height||image.pixels.size()!=size_t(window.width)*window.height||image.coverage.size()!=image.pixels.size())throw std::runtime_error("Native production preview rendering unavailable");

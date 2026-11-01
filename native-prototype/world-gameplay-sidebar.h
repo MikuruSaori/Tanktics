@@ -29,7 +29,7 @@ struct SidebarReadouts {
  // invented by this artwork layer. Original carried-object health max is1024;
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
  int carriedHealth=-1,partomaticHealth=-1;
- int stock=-1,production=-1,controlGroup=-1;
+ int stock=-1,production=-1,controlGroup=-1,inspectionBackground=0;
 };
 struct GameplaySidebar {
  std::vector<SidebarImage> images;NativeSidebarMiniatureStyle miniatureStyle;NativeSidebarHealthLookup healthLookup;
@@ -58,7 +58,7 @@ struct GameplaySidebar {
   drawFrame(palette,pixels,pitch);
   // The menu/zoom controls and empty inspection backgrounds are original
   // artwork only. They do not expose unimplemented gameplay commands.
-  for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
+  for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch,id==12?readouts.inspectionBackground:0);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
   if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
