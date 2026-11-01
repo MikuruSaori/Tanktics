@@ -1,4 +1,6 @@
 #pragma once
+//4b20b0: original motor transform selection; electric variants retain their clock.
+struct NativeTankMotorStart {static int program(uint8_t variant){return variant<3?6:variant<6?1:variant<9?0:-1;}};
 // Original485730/485ab0 typed tank registry and4b2d20 primary acquisition.
 // Target assignment, fallback classes and autonomous control are separate.
 struct TankTargetEntry {int identity=-1,owner=255,minimum=0,maximum=0;ContactVector position{};uint32_t commandFlags=0;bool excluded=false,ready=false;};
