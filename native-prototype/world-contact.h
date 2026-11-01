@@ -145,7 +145,7 @@ struct ContactPhysics {
  std::function<void(std::vector<const ContactObstacle*>&)> projectileLeaves;
  // Stationary source parents retain child colliders but own impulse response.
  std::function<const ContactObstacle*(int)> anchoredParent;
- bool resourceDynamics=false;std::vector<int> removals;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
+ bool resourceDynamics=false;std::vector<int> removals;std::function<int(int)> bodyRetirementUID;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> rootVerticalPrepared;
@@ -210,7 +210,11 @@ struct ContactPhysics {
  void settleGroupMembers(size_t group,int held=-1,const std::function<void(int,int32_t)>& localPose={}){if(group>=c.stacks.size()||c.stacks[group].size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;settleActiveGroupMembers(group,localPose);}
  void settleMembers(int held=-1){for(size_t group=0;group<c.stacks.size();group++)settleGroupMembers(group,held);}
  void flushRemovals(){
-  if(removals.empty())return;std::vector<int> groups;
+  if(removals.empty())return;
+  //Original global cleanup walks ascending raw actor UIDs, not body indices
+  //or the order damage/script producers happened to queue their marks.
+  if(bodyRetirementUID){std::vector<std::pair<int,int>> ordered;ordered.reserve(removals.size());for(int body:removals){const int uid=bodyRetirementUID(body);if(uid<0||uid>=512)throw std::runtime_error("Unknown deferred body retirement UID");ordered.push_back({uid,body});}std::sort(ordered.begin(),ordered.end());for(size_t i=1;i<ordered.size();i++)if(ordered[i-1].first==ordered[i].first)throw std::runtime_error("Aliased deferred body retirement UID");for(size_t i=0;i<ordered.size();i++)removals[i]=ordered[i].second;}
+  std::vector<int> groups;
   for(int id:removals){const int group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);}
   for(int group:groups){auto& members=c.stacks[group];states[group]={};driven[group]=0;driveVelocity[group]={};if(members.empty())continue;
    // 48a350 retains a wrapper while any adjacent tracks/engine or

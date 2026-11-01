@@ -11,6 +11,10 @@ struct WorldActorLedger {
  static constexpr int Capacity=512,Missing=-1;
  struct Handle {int slot=Missing;uint64_t generation=0;};
  struct Slot {bool live=false,nativeTankPoseCommitted=false;uint64_t generation=0;ActorProvenance provenance;int nativeClass=-1,nativeTankIndex=-1,nativePathIndex=-1,nativeResourceCategory=-1;uint16_t nativeSpatialFlags=0;};
+ //48cda0 zeroes549088 once per scene;48c390 publishes cleanup results.
+ //Allocation and direct release preserve the previous byte across UID reuse.
+ std::array<uint8_t,Capacity> nativeCleanupResults{};
+ bool nativeCleanupResult(uint16_t uid,uint8_t& result)const{if(uid>=Capacity)return false;result=nativeCleanupResults[uid];return true;}
  std::array<int,ActorProvenance::ProtectionWrapper+1> kindCounts{};std::array<Slot,Capacity> slots{};std::array<int,Capacity> next{},activePrevious{},activeNext{};int freeHead=0,activeHead=Missing,count=0;
  std::array<Handle,96> nativeTanks{};int nativeTankCursor=0,nativeTankCount=0;
  //485ab0 allocates a separate4a2ab0 descriptor and stores its ID at private+e0.
@@ -20,7 +24,7 @@ struct WorldActorLedger {
  std::array<uint64_t,96> nativePathGenerations{}; //Port guard for reallocating a descriptor to the same live actor.
  std::function<void(Handle)> nativeTankRetiring;
  WorldActorLedger(){reset();}
- void reset(){if(nativeTankRetiring)for(const auto h:nativeTanks)if(nativeTankIndex(h)>=0)nativeTankRetiring(h);nativeTanks.fill(Handle{});nativeTankCursor=nativeTankCount=0;nativePaths.fill(Handle{});nativePathCursor=nativePathCount=0;count=0;freeHead=0;activeHead=Missing;kindCounts.fill(0);for(int i=0;i<Capacity;i++){slots[i].live=false;++slots[i].generation;slots[i].provenance={};slots[i].nativeClass=slots[i].nativeTankIndex=slots[i].nativePathIndex=slots[i].nativeResourceCategory=-1;slots[i].nativeSpatialFlags=0;slots[i].nativeTankPoseCommitted=false;next[i]=i+1<Capacity?i+1:Missing;activePrevious[i]=activeNext[i]=Missing;}}
+ void reset(){nativeCleanupResults.fill(0);if(nativeTankRetiring)for(const auto h:nativeTanks)if(nativeTankIndex(h)>=0)nativeTankRetiring(h);nativeTanks.fill(Handle{});nativeTankCursor=nativeTankCount=0;nativePaths.fill(Handle{});nativePathCursor=nativePathCount=0;count=0;freeHead=0;activeHead=Missing;kindCounts.fill(0);for(int i=0;i<Capacity;i++){slots[i].live=false;++slots[i].generation;slots[i].provenance={};slots[i].nativeClass=slots[i].nativeTankIndex=slots[i].nativePathIndex=slots[i].nativeResourceCategory=-1;slots[i].nativeSpatialFlags=0;slots[i].nativeTankPoseCommitted=false;next[i]=i+1<Capacity?i+1:Missing;activePrevious[i]=activeNext[i]=Missing;}}
  int available()const{return Capacity-count;}
  int countKind(int kind)const{return kind>=0&&kind<int(kindCounts.size())?kindCounts[kind]:0;}
  bool valid(Handle h)const{return h.slot>=0&&h.slot<Capacity&&slots[h.slot].live&&slots[h.slot].generation==h.generation;}
@@ -375,4 +379,13 @@ void actorLedgerTests(const std::vector<ActorStartupEvent>& startup,const std::v
  ledger.initialize(startup);const auto before=ledger.handle(0);auto malformed=startup;malformed[53].slot=52;bool refused=false;try{ledger.initialize(malformed);}catch(const std::exception&){refused=true;}check(refused&&ledger.valid(before)&&ledger.count==171,"Malformed allocation replay fails atomically without replacing a valid ledger");
  for(int mode=0;mode<8;mode++){auto corrupt=bytes;if(mode==0)corrupt.pop_back();if(mode==1)corrupt[8]=24;if(mode==2)corrupt[16]=172;if(mode==3)corrupt[24]=1;if(mode==4)corrupt[24+51*24+4]=1;if(mode==5)for(int k=0;k<4;k++)corrupt[24+12+k]=0;if(mode==6)corrupt[24+20]=14;if(mode==7){for(int k=0;k<4;k++)corrupt[24+8+k]=0x7f;}refused=false;try{decodeActorStartup(corrupt,0,sources);}catch(const std::exception&){refused=true;}check(refused,"Source actor package rejects truncated, mixed, malformed or incorrectly rotated constructor provenance");}
  std::cout<<checks<<" global actor ledger and source startup checks passed\n";
+}
+
+void nativeCleanupResultOwnershipTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};WorldActorLedger ledger;uint8_t value=99;
+ check(std::all_of(ledger.nativeCleanupResults.begin(),ledger.nativeCleanupResults.end(),[](uint8_t byte){return byte==0;}),"48cda0 zeroes every prior cleanup-result byte at scene initialization");
+ check(ledger.nativeCleanupResult(511,value)&&value==0,"Cleanup reader accepts an empty global slot independently of live actor identity");value=99;check(!ledger.nativeCleanupResult(512,value)&&value==99,"Out-of-range result lookup refuses without changing its output");
+ const auto actor=ledger.allocate();ledger.nativeCleanupResults[actor.slot]=7;check(ledger.nativeCleanupResult(uint16_t(actor.slot),value)&&value==7,"Original result reader retains the complete byte rather than converting it to a death flag");
+ check(ledger.release(actor)&&ledger.nativeCleanupResult(uint16_t(actor.slot),value)&&value==7,"Raw global actor release does not impersonate the later48c390 result publication");const auto reused=ledger.allocate();check(reused.slot==actor.slot&&reused.generation!=actor.generation&&ledger.nativeCleanupResult(uint16_t(reused.slot),value)&&value==7,"UID reuse retains prior-pass result while port generation guards stay independent");
+ ledger.reset();check(ledger.nativeCleanupResult(uint16_t(actor.slot),value)&&value==0&&!ledger.valid(reused),"New scene resets cleanup bytes with the actor table");std::cout<<checks<<" original actor cleanup-result ownership and UID-reuse checks passed\n";
 }
