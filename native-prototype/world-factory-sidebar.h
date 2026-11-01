@@ -1,9 +1,13 @@
 #pragma once
 // Source-bound read-only production view. It never constructs gameplay bodies.
+struct FactorySidebarModel {uint16_t model=0;bool radar=false;};
 struct FactorySidebar {
+ using NativeQueue=std::function<bool(const std::vector<FactorySidebarModel>&,const GameplaySidebar&,ScenerySprite&)>;
+ NativeQueue nativeQueue;
  GameplaySidebar art=loadGameplaySidebar();
  std::vector<PartMeshImage> icons;
- explicit FactorySidebar(const PartMeshes& meshes,const std::vector<FactoryOutput>& definitions,const PowerupArtwork* powerups=nullptr){
+ explicit FactorySidebar(const PartMeshes& meshes,const std::vector<FactoryOutput>& definitions,const PowerupArtwork* powerups=nullptr,NativeQueue native={}):nativeQueue(std::move(native)){
+  if(nativeQueue)return;
   // Reuse native model rasterization; source46c290 has a separate small-model
   // projection. Half-scale is a portable presentation adapter, not pixel parity.
   for(const auto& d:definitions){if(d.type!=20||!powerups){icons.push_back(rasterPartMesh(meshes,d.mesh,0,0,0,{.5,.5,.5}));continue;}
@@ -15,6 +19,11 @@ struct FactorySidebar {
  void draw(const FactoryProduction* factory,const std::vector<FactoryOutput>& definitions,const std::vector<uint32_t>& palette,void* pixels,int pitch,const FactoryHealth* health=nullptr,int carriedHealth=-1,int controlGroup=-1)const{
   SidebarReadouts values;values.carriedHealth=carriedHealth;values.controlGroup=controlGroup;if(factory){values.stock=uint16_t(factory->stock);values.production=factory->meter;if(health&&health->known())values.partomaticHealth=health->children[FactoryHealth::Intake].value;}art.draw(palette,pixels,pitch,values);if(!factory)return;
   const auto& window=art.image(13);const auto queue=factory->preview();
+  if(nativeQueue){std::vector<FactorySidebarModel> requests;for(const auto& order:queue){const int kind=order[1]==0?order[2]:-1,variant=order[1]==0?order[3]:order[2];const auto found=std::find_if(definitions.begin(),definitions.end(),[&](const auto& d){return d.type==order[1]&&d.kind==kind&&d.variant==variant;});if(found==definitions.end())throw std::runtime_error("Unmapped native production preview descriptor");requests.push_back({uint16_t(found->model),found->kind==3});}
+   ScenerySprite image;if(!nativeQueue(requests,art,image)||image.width!=window.width||image.height!=window.height||image.pixels.size()!=size_t(window.width)*window.height||image.coverage.size()!=image.pixels.size())throw std::runtime_error("Native production preview rendering unavailable");
+   for(int y=0;y<window.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(window.y+y)*pitch);for(int x=0;x<window.width;x++){const size_t at=size_t(y)*window.width+x;if(image.coverage[at])row[window.x+x]=palette[image.pixels[at]];}}return;
+  }
+
   for(size_t i=0;i<queue.size();i++){
    const auto& order=queue[i];const int kind=order[1]==0?order[2]:-1,variant=order[1]==0?order[3]:order[2];
    const auto found=std::find_if(definitions.begin(),definitions.end(),[&](const auto& d){return d.type==order[1]&&d.kind==kind&&d.variant==variant;});

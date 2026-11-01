@@ -141,3 +141,14 @@ STON TBGC DATA is at original0:0 resource226568, hex005c000500030000.41caad/41ca
 Fresh validation:957 independent source/cache checks (172189 source pixels,28187 keyed zero texels),16 native composition/style/golden-pixel checks, retained11 camera/24 health-bar checks and50 training lifecycle checks pass. The old standalone capture flag is no longer routed by the combined frontend; its earlier test attempt timed out and is not an image-validation result. test-world-gameplay-sidebar.cjs now defaults to source/cache validation; --capture-executable PATH retains the independent BMP comparison for an explicitly compatible standalone target. Native drawing/composition runs through existing --world-self-test; no new game debug command or demo was added.
 
 Remaining: feed genuine scratch-model packets/pixels into this compositor, then current/previous inspected actor, dynamic widget state and ordinary Tab switching. This is not yet a normal-level HEALTH inspector.
+
+
+## Native production-preview integration (2026-11-01)
+
+Normal unified source scenes now use NativeSidebarModelPainter via FactorySidebar's native callback. The old half-scale icon adapter is skipped by that constructor path; it remains only for unbound historical artwork fixtures. This is ordinary level rendering, not a demo or new inspection command.
+
+The painter borrows the scene's original enabled-bank model/runtime/pixel data and reuses existing native vertex projection, source normal lighting, reverse face iteration, queue3 sorting and pixel kernels. It retains only source scratch matrix/vertices/queues/indexed output.46c380's18-pixel stepping feeds real FactoryOutput.model values; original467ae0 chooses small cached aliases. Radar leading faces use46ac60/46ac30 color0 on a draw-local copy.41b470 and TBGC then compose the complete widget, including inter-item shadows; shadows are not pre-baked per icon.
+
+LevelSimulation retains one native resource context for those assets. Later full native startup should reuse its prepared catalogs/view/pixels and finish the remaining actor/renderer owners; it is not yet a complete native world frame. No actor allocation, production mutation, RNG draw or extra update clock is introduced by the preview. Cached indexed output is invalidated by source model/primitive inputs, so ordinary queue changes and mutable model colors/flags are reflected.
+
+Fresh validation:49 native painter checks,9 actual StoneAge1 preview/state/pitch/cache checks,19 normal level/menu lifecycle checks and50 training lifecycle checks pass with warning-free O2. All three final stderr logs empty. The real source-level base capture refreshed2026-11-01T05:21:33Z was visually reviewed. Existing test diagnostics are separate from ordinary gameplay. Normal benchmark is StoneAge1L:0's left production list and its advance after an output. Manual native-game comparison is pending. HEALTH/Tab and inspected-actor binding remain the next integration step.
