@@ -23,6 +23,7 @@ struct GameplayPauseArt {
   for(int frame=0;frame<10;frame++){
    auto source=background;for(int y=160;y<418;y++)for(int x=36;x<609;x++)source[size_t(y)*640+x]=blue;
    for(int y=0;y<127;y++)for(int x=0;x<111;x++){const auto index=tanks[frame][size_t(y)*111+x];if(index||frame!=0)source[size_t(y+16)*640+x+265]=index;}
+   const auto originalHeader=source;
    // Preserve the original banner silhouette and its two-pixel black shadow.
    // The source button placeholders begin below it and are cleared separately.
    std::array<int,640> bannerBottom{};bannerBottom.fill(-1);for(int x=36;x<609;x++)for(int y=40;y<160;y++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
@@ -33,15 +34,19 @@ struct GameplayPauseArt {
    constexpr std::array<int,21> rightCleanup{{124,124,124,124,124,124,124,124,124,124,124,123,123,123,122,122,122,121,121,120,120}};
    auto cleanEdge=[&](int first,const auto& contour){for(size_t i=0;i<contour.size();i++){const int x=first+int(i);for(int y=120;y<=126;y++)if(y>bannerBottom[x])source[size_t(y)*640+x]=y<=contour[i]?0:blue;}};
    cleanEdge(40,leftCleanup);cleanEdge(584,rightCleanup);
-   // Continue the original straight right rail behind the banner. Preserve its
-   // foreground red art and two-pixel shadow; borrow only the unobscured rail.
-   for(int y=40;y<160;y++){int logoRight=-1;for(int x=390;x<640;x++){const int k=source[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)logoRight=x;}for(int x=std::max(609,logoRight+3);x<=628;x++)source[size_t(y)*640+x]=background[160*640+x];}
+   // Copy the actual original medallion contour and terminal dark pixels.
+   // Row bounds exclude both neighboring button outlines in the source canvas.
+   for(int y=126;y<160;y++)for(int x=253;x<386;x++)source[size_t(y)*640+x]=blue;
+   for(int y=120;y<160;y++){int left=640,right=-1;for(int x=250;x<=390;x++){const int k=originalHeader[size_t(y)*640+x]*3;if(palette[k]>0&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){left=std::min(left,x);right=std::max(right,x);}}if(right>=left){for(int x=std::max(253,left-1);x<=std::min(385,right+1);x++)source[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}else for(int x=300;x<=340;x++)if(originalHeader[size_t(y)*640+x]!=blue)source[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}
+   // Retain the actual original rail shading and outer dark pixels, rather
+   // than replacing them with a bright straight profile from a lower row.
+   for(int y=40;y<418;y++)for(int x=609;x<=631;x++)source[size_t(y)*640+x]=background[size_t(y)*640+x];
    for(int y=0;y<40;y++)for(int x=0;x<466;x++)source[size_t(y+424)*640+x+90]=helpBackground[size_t(y)*466+x];
    // Explicit scanline silhouette follows the original colored outer contour.
    // Fill its interior regardless of pixel darkness; never flood through shadows.
    std::array<int,480> left,right,footerLeft,footerRight;left.fill(640);right.fill(-1);footerLeft.fill(640);footerRight.fill(-1);
    for(int y=0;y<480;y++)for(int x=0;x<640;x++){const int k=background[size_t(y)*640+x]*3;const int r=palette[k],g=palette[k+1],b=palette[k+2];if(std::max({r,g,b})>32){left[y]=std::min(left[y],x);right[y]=std::max(right[y],x);}if(y>=417&&r>32&&r>g*2&&r>b*2){footerLeft[y]=std::min(footerLeft[y],x);footerRight[y]=std::max(footerRight[y],x);}}
-   for(int y=40;y<160;y++)right[y]=std::max(right[y],628);
+   for(int y=40;y<418;y++)right[y]=std::max(right[y],631);
    auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(int y=0;y<480;y++)for(int x=0;x<640;x++){const bool body=x>=left[y]&&x<=right[y];const bool footerShadow=y>=3&&x>=footerLeft[y-3]+2&&x<=footerRight[y-3]+2;if(body||footerShadow)pixels[size_t(y)*640+x]=color(source[size_t(y)*640+x]);}
 
   }
