@@ -222,3 +222,7 @@ User supplied a replacement original-menu screenshot with both green circles, re
 ### 2026-10-31 - Lower-right pause rail shadow join
 
 User identified the last sharp cutoff at the lower-right rail-to-footer curve. Cause: opaque dark rail restoration ended at source y417 while subsequent scanlines retained only brighter curve pixels. Continued the same three dark source pixels beyond the original cyan edge for rows418..448, until the curve disappears behind the footer. Original pixel colors are preserved; no rectangle or new shadow color is drawn. Left side, footer shadow, medallion restoration and all three user-edited banner profiles remain unchanged. Fast actual-compositor checks cover start, middle and end of the arc across10 frames; checkerboard inspected. Final full build/lifecycle and installation receipt follows.
+
+### 2026-10-31 - Exact lower-left pause curve cutout
+
+User requested making only the yellow-marked square transparent, asking for clarification if uncertain. First screenshot did not show the mark clearly; user supplied the red-circled replacement. Matched screenshot pixel blocks against the actual compositor: yellow display block x422..425/y244..247 is logical menu x41/y416, sampled from source x10/y435. Explicitly clears only that source alpha pixel on all10 emblem frames; neighboring curve colors/alpha remain unchanged. This is the user's intentional artwork cleanup, not an original-game restoration. Added actual rendered pixel and adjacent source pixel checks. Final build and installation receipt follows.

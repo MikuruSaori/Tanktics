@@ -52,6 +52,8 @@ struct GameplayPauseArt {
    for(int y=418;y<=448;y++){int railEdge=-1;for(int x=580;x<640;x++){const int k=background[size_t(y)*640+x]*3;if(palette[k+1]>palette[k]&&palette[k+2]>palette[k]&&std::max(palette[k+1],palette[k+2])>32)railEdge=x;}if(railEdge>=0)right[y]=std::max(right[y],std::min(639,railEdge+3));}
    auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(int y=0;y<480;y++)for(int x=0;x<640;x++){const bool body=x>=left[y]&&x<=right[y];const bool footerShadow=y>=3&&x>=footerLeft[y-3]+2&&x<=footerRight[y-3]+2;if(body||footerShadow)pixels[size_t(y)*640+x]=color(source[size_t(y)*640+x]);}
 
+   // User-marked one-pixel cutout beneath the lower-left rail curve.
+   pixels[435*640+10]=0;
   }
   cursorTexture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,36,36);if(!cursorTexture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(cursorTexture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(cursorTexture,SDL_SCALEMODE_NEAREST);
   texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,640,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);
