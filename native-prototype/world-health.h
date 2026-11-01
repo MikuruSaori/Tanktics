@@ -89,8 +89,8 @@ int applyHealthDamage(PartHealth& health,uint32_t flags,bool temporary,DamagePac
 // 482540 shares minimum child health across factory and receiver compounds.
 struct CompoundHealth {
  struct DamageResult {bool accepted=false,crossedZero=false,negative=false;int damage=0;};
- std::array<PartHealth,3> children{};int wrapper=0;
- void initialize(const HealthData& data,const std::array<int,3>& models){for(size_t i=0;i<children.size();i++)children[i]=initializeHealth(data,models[i]);wrapper=children[0].value;}
+ std::array<PartHealth,3> children{};PartHealth wrapper{};
+ void initialize(const HealthData& data,const std::array<int,3>& models){for(size_t i=0;i<children.size();i++)children[i]=initializeHealth(data,models[i]);wrapper={children[0].value,0,0,0,0,children[0].known};}
  bool known()const{return std::all_of(children.begin(),children.end(),[](const auto& h){return h.known;});}
  // 482540 dispatches14/15/16 through common damage, then copies the minimum
  // current health to all three children. Wrapper/death side effects are separate.
