@@ -463,6 +463,56 @@ struct NativePolygonFacePacket {
 //46b4f0/46c380/46c800: sidebar-only scratch drawing. Model/resource
 //tables are borrowed from the scene; this owns only the original temporary
 //matrix, vertex/queue scratch and indexed drawing surface, never game actors.
+//Original66d502/66d506 are inspection pointers, not the selected-tank list.
+//Keep their transitions independent of model drawing and actor ownership.
+struct NativeSidebarInspection {
+ using Handle=WorldActorLedger::Handle;
+ Handle current{},previous{};bool line=false,objectChanged=false;
+ static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
+ //41a3c0: selection writes both pointers; its caller owns UI refresh.
+ void selectedTank(Handle actor){current=previous=actor;}
+ //419020 deliberately leaves the previous inspection pointer alone.
+ template<class Refresh> void clear(Refresh refresh){current={};refresh();}
+ //41a560 clears only when the removed selection is the inspected actor.
+ template<class Refresh> void removedSelection(Handle actor,Refresh refresh){if(same(actor,current))clear(refresh);}
+ //41a460: a direct B->C hover remembers B. Do not turn this into a
+ //second permanent selected actor or normalize it to the selection list.
+ template<class Refresh> void temporaryTank(Handle actor,Refresh refresh){
+  if(actor.slot==WorldActorLedger::Missing){if(!same(current,previous)){current=previous;refresh();previous=current;}}
+  else if(!same(current,actor)){previous=current;current=actor;refresh();}
+ }
+ //41a4b0: non-tank inspection never overwrites the previous pointer.
+ template<class Refresh> void object(Handle actor,Refresh refresh){if(!same(current,actor)){current=actor;refresh();objectChanged=true;}}
+ //41aaf0: only the real current-player factory pointer gates Tab. The
+ //caller supplies the original LINE or HEALTH refresh sequence in order.
+ template<class LineRefresh,class HealthRefresh> bool tab(const WorldActorLedger& actors,Handle factory,LineRefresh refreshLine,HealthRefresh refreshHealth){
+  if(!actors.valid(factory))return false;line=!line;if(line)refreshLine();else refreshHealth();return true;
+ }
+ //A retained inspection may outlive its actor. Refuse that old lifetime;
+ //do not silently reinterpret a recycled slot or rewrite source pointers.
+ Handle readableCurrent(const WorldActorLedger& actors)const{return actors.valid(current)?current:Handle{};}
+};
+void nativeSidebarInspectionTests(){
+ WorldActorLedger actors;ActorProvenance origin;const auto a=actors.allocate(origin,2),b=actors.allocate(origin,2),c=actors.allocate(origin,2),item=actors.allocate(origin,0),factory=actors.allocate(origin,13);
+ int checks=0,refreshes=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};NativeSidebarInspection state;auto refresh=[&](){++refreshes;};
+ state.selectedTank(a);check(NativeSidebarInspection::same(state.current,a)&&NativeSidebarInspection::same(state.previous,a)&&!refreshes,"Original selection sets both inspection pointers without drawing");
+ state.temporaryTank(b,refresh);state.temporaryTank(b,refresh);check(refreshes==1&&NativeSidebarInspection::same(state.previous,a),"Stable tank hover does not redraw or replace the previous inspection");
+ state.temporaryTank(c,refresh);check(refreshes==2&&NativeSidebarInspection::same(state.previous,b),"Direct tank hover transition preserves original previous-hover semantics");
+ state.temporaryTank({},[&](){refresh();check(NativeSidebarInspection::same(state.current,b)&&NativeSidebarInspection::same(state.previous,b),"Restoration refresh observes the source current and previous pointers");});
+ state.temporaryTank({},refresh);check(refreshes==3&&NativeSidebarInspection::same(state.current,b),"Repeated empty hover does not repeatedly restore or draw");
+ state.object(item,refresh);check(refreshes==4&&state.objectChanged&&NativeSidebarInspection::same(state.previous,b),"Loose-object inspection changes current without replacing previous tank");
+ state.objectChanged=false;state.object(item,refresh);check(refreshes==4&&!state.objectChanged,"Unchanged loose-object inspection preserves the source change flag");
+ state.removedSelection(a,refresh);check(refreshes==4&&NativeSidebarInspection::same(state.current,item),"Removing another tank selection does not clear object inspection");
+ state.selectedTank(c);state.removedSelection(c,refresh);check(refreshes==5&&state.current.slot==-1&&NativeSidebarInspection::same(state.previous,c),"Removing the inspected selection clears current but preserves previous");
+ state.temporaryTank({},refresh);check(refreshes==6&&NativeSidebarInspection::same(state.current,c),"Subsequent empty hover follows the original retained previous pointer");
+ std::vector<int> order;auto line=[&](){order.push_back(1);};auto health=[&](){order.push_back(2);};
+ check(!state.tab(actors,{},line,health)&&!state.line&&order.empty(),"Tab without a live current-player factory changes neither mode nor UI");
+ check(state.tab(actors,factory,line,health)&&state.line&&order==std::vector<int>{1},"Factory-gated Tab enters production and refreshes LINE only");
+ check(state.tab(actors,factory,line,health)&&!state.line&&order==std::vector<int>({1,2}),"Second Tab restores HEALTH through its own refresh sequence");
+ actors.release(c);const auto replacement=actors.allocate(origin,2);check(replacement.slot==c.slot&&!NativeSidebarInspection::same(replacement,c)&&state.readableCurrent(actors).slot==-1&&NativeSidebarInspection::same(state.current,c),"Retained inspection cannot display a recycled actor lifetime or silently mutate source pointers");
+ actors.release(factory);check(!state.tab(actors,factory,line,health)&&!state.line&&order.size()==2,"Retired factory cannot toggle the production view");
+ std::cout<<checks<<" native sidebar inspection identity and mode checks passed\n";
+}
 struct NativeSidebarModelPainter {
  using Matrix=NativeActorCachedPose::Matrix;
  struct Inputs {const NativeGraphicProjection& view;const NativeRendererView& renderer;const NativePolygonModelCatalog& geometry;const NativeGraphicModelCatalog& routes;const NativePolygonRuntimeStorage& models;const NativeSpritePixelStorage& pixels;const std::array<int,5120>& sine;};
