@@ -517,7 +517,7 @@ struct NativeSidebarModelPainter {
  using Matrix=NativeActorCachedPose::Matrix;
  struct Inputs {const NativeGraphicProjection& view;const NativeRendererView& renderer;const NativePolygonModelCatalog& geometry;const NativeGraphicModelCatalog& routes;const NativePolygonRuntimeStorage& models;const NativeSpritePixelStorage& pixels;const std::array<int,5120>& sine;};
  struct Window {uint16_t x=0,y=0,width=0,height=0,yaw=0;};
- NativeIndexedFramebuffer framebuffer{std::vector<uint8_t>(size_t(736)*552)};NativeDrawQueues queues;NativePolygonVertexStorage vertices;Matrix lastPose=NativeActorCachedPose::identity();
+ NativeIndexedFramebuffer framebuffer{std::vector<uint8_t>(size_t(736)*552)};NativeDrawQueues queues;NativePolygonVertexStorage vertices;Matrix lastPose=NativeActorCachedPose::identity();std::array<int16_t,2> cachedCenter{};bool cachedCenterKnown=false;
  static uint16_t smallModel(uint16_t model){switch(model){case 655:return 921;case 657:return 920;case 685:case 686:case 891:return 919;case 880:return 926;case 881:return 923;case 882:return 928;case 883:return 931;case 884:return 922;case 885:return 925;case 886:return 924;case 887:return 927;case 888:return 930;case 889:return 929;case 890:return 932;default:return 65535;}}
  bool clearWidget(const SidebarImage& window){if(window.width<1||window.height<1||window.width>736||window.height>552)return false;for(int y=0;y<window.height;y++)std::fill_n(framebuffer.pixels.begin()+size_t(y)*736,window.width,255);queues.reset();return true;}
  static bool window(const Inputs& in,const Window& w,NativeRendererView& renderer,NativeCachedSpriteClip::Viewport& raster){
@@ -551,13 +551,41 @@ struct NativeSidebarModelPainter {
   }
   if(!flush(in,raster))return false;vertices.apply(projection);lastPose=pose;return true;
  }
- bool cached(const Inputs& in,uint16_t model,const Window& w){
+ bool cached(const Inputs& in,uint16_t model,const Window& w,bool setCenter=true){
   if(model>=in.routes.entries.size())return false;const auto alias=in.routes.entries[model].cached;if(alias==65535||alias>=in.models.cached.size())return false;const auto& primitive=in.models.cached[alias];
   NativeRendererView renderer;NativeCachedSpriteClip::Viewport raster;if(!window(in,w,renderer,raster))return false;
-  const std::array<int16_t,2> center{int16_t(w.x+w.width/2),int16_t(w.y+w.height/2)};NativeCachedSpriteClip::Result clip;
+  //46c380 explicitly sets node+20/+22.46b750/46c800 do not:
+  //402000 cached dispatch reads the retained node center, not actor matrix.
+  if(setCenter){cachedCenter={int16_t(w.x+w.width/2),int16_t(w.y+w.height/2)};cachedCenterKnown=true;}
+  if(!cachedCenterKnown)return false;const auto center=cachedCenter;NativeCachedSpriteClip::Result clip;
   const NativeCachedSpriteClip::Viewport bounds{0,0,736,552};if(!NativeCachedSpriteClip::prepare(primitive,center,bounds,clip))return false;if(!clip.visible)return true;
   queues.reset();auto packet=*queues.next(3);packet.putWord(7,primitive.texture);packet.putWord(9,clip.packetCenter[0]);packet.putWord(11,552-clip.packetCenter[1]);for(int i=0;i<4;i++)packet.put(25+i,primitive.uv[i]);packet.putWord(3,uint16_t(primitive.tag&primitive.flags));
   if(!queues.append(3,packet,NativeRendererView::cachedDepth(renderer.combined,lastPose)))return false;return flush(in,raster);
+ }
+ //46b6a0 dispatches current graphic models, not467ae0 production aliases.
+ struct InspectionModel {uint16_t model=65535;int prefixColor=-1;};
+ static bool inspectionWindows(int actorClass,size_t count,const SidebarImage& box,uint16_t yaw,std::vector<Window>& output){
+  if(box.width<1||box.width>255||box.height<1||box.height>255)return false;std::vector<Window> next;
+  if(actorClass==0||actorClass==9){if(count!=1)return false;next.push_back({0,uint16_t(box.height-2*(box.height/10)),uint16_t(box.width),uint16_t(box.width),yaw});}
+  else if(actorClass==2){if(count>255)return false;uint16_t y=uint16_t(box.height-18);for(size_t i=0;i<count;i++){y=uint16_t(y-18);next.push_back({0,y,uint16_t(box.width),uint16_t(box.width),yaw});}}
+  else if(actorClass==30){if(count!=3)return false;for(size_t i=0;i<count;i++)next.push_back({0,uint16_t(box.height-80-(i?20:0)),50,100,yaw});}
+  else if(actorClass==34){if(count>1)return false;if(count)next.push_back({0,uint16_t(box.height-80),50,100,yaw});}
+  else return false;output=std::move(next);return true;
+ }
+ bool inspected(const Inputs& in,const InspectionModel& model,const Window& w){
+  if(model.model>=in.routes.entries.size()||model.prefixColor< -1||model.prefixColor>255)return false;
+  return in.routes.entries[model.model].cached!=65535?cached(in,model.model,w,false):polygon(in,model.model,w,model.prefixColor);
+ }
+ //46b750/46bf60/46bb10/46b920 clear, place current models, flush queue3
+ //per model, then46c9a0/41b470 copy and shadow the original TWND region.
+ //Receiver item order is supplied by its actual parent/child/state producer:
+ //first linked descendant, then the two overlapping source models in source order.
+ bool inspection(const Inputs& in,int actorClass,const std::vector<InspectionModel>& models,const GameplaySidebar& art,uint16_t yaw,ScenerySprite& output){
+  const auto& box=art.image(13);std::vector<Window> windows;if(!art.miniatureStyle.known||!inspectionWindows(actorClass,models.size(),box,yaw,windows))return false;
+  for(size_t i=0;i<models.size();i++){NativeRendererView renderer;NativeCachedSpriteClip::Viewport raster;if(models[i].model>=in.routes.entries.size()||models[i].prefixColor< -1||models[i].prefixColor>255||(in.routes.entries[models[i].model].cached!=65535&&!cachedCenterKnown)||!window(in,windows[i],renderer,raster))return false;}
+  auto clear=box;if(actorClass==30||actorClass==34)clear.width=50;if(!clearWidget(clear))return false;
+  for(size_t i=0;i<models.size();i++)if(!inspected(in,models[i],windows[i]))return false;
+  ScenerySprite image;if(!art.composeNativeMiniature(framebuffer.pixels,image))return false;output=std::move(image);return true;
  }
  bool preview(const Inputs& in,uint16_t model,const Window& w,bool radar=false){if(model>=in.routes.entries.size())return false;if(model==686||in.routes.entries[model].cached!=65535){const uint16_t converted=smallModel(model);return converted!=65535&&cached(in,converted,w);}return polygon(in,model,w,radar?0:-1);}
 };
@@ -683,7 +711,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  struct NativeMagnetSelectionState {bool known=false,defaultsKnown=false;std::array<uint16_t,4> targets{{65535,65535,65535,65535}};std::array<uint8_t,26> sourceDefaults{};} nativeMagnetSelection;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- WorldActorLedger actors;NativeSidebarInspection sidebarInspection;bool sidebarInspectionDirty=false,sidebarUnselectedActorHit=false;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip {NativeActorCachedPose pose;NativeActorTransformClock transform;SpriteEffectClock graphic;std::weak_ptr<void> nativeGraphicOwner;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;std::array<int32_t,3> position{},velocity{};int sprite=-1;uint32_t flags=NativeLiquidDripRegistry::constructorFlags;uint8_t liquid=0,residue=0;bool wet=false,submerged=false,contactDeath=false;};std::array<LiquidDrip,64> liquidDrips;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
+ WorldActorLedger actors;std::unique_ptr<NativeSidebarModelPainter> sharedSidebarPainter;NativeSidebarInspection sidebarInspection;bool sidebarInspectionDirty=false,sidebarUnselectedActorHit=false;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip {NativeActorCachedPose pose;NativeActorTransformClock transform;SpriteEffectClock graphic;std::weak_ptr<void> nativeGraphicOwner;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;std::array<int32_t,3> position{},velocity{};int sprite=-1;uint32_t flags=NativeLiquidDripRegistry::constructorFlags;uint8_t liquid=0,residue=0;bool wet=false,submerged=false,contactDeath=false;};std::array<LiquidDrip,64> liquidDrips;NativeCoarseActorLinks sheepPreyLinks{actors};bool sheepPreyLinksReady=false;SourceActorOwners actorOwners;NativeTankReservations navigationReservations;TankTargetRegistry tankTargets;ComponentTargetRegistry componentTargets;std::vector<TankAcquisitionController> acquisition;std::unique_ptr<SourceCombat> combat;std::unique_ptr<SceneEffects> effects;CameraShake cameraShake;std::unique_ptr<FactoryEffects> factoryEffects;std::unique_ptr<ReceiverEffects> receiverEffects;std::unique_ptr<ComponentEffects> componentEffects;std::unique_ptr<BoulderEffects> boulderEffects;
  NativePhysicalLinks physicalLinks{actors};bool physicalLinksReady=false;
  std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands;std::function<bool(int)> actorStopPacket;
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
@@ -2084,6 +2112,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeGraphicViewServices nativeGraphicFramebufferServices(const NativeResourceStartupContext& context,const NativeFramebufferScroll::TerrainServices& terrain,NativeGraphicViewServices renderer)const{if(context.source!=&level||!context.graphicView||!context.graphicFramebuffer||(terrain.bound&&terrain.owner.lock()!=context.clockLifetime)||(renderer.bound&&renderer.owner.lock()!=context.clockLifetime))return {};auto buffer=context.graphicFramebuffer;renderer.bound=true;renderer.owner=context.clockLifetime;renderer.scrollReady=[buffer,terrain](const auto& view){NativeFramebufferScroll::Plan plan;return NativeFramebufferScroll::prepare(view,plan)&&NativeFramebufferScroll::ready(view,plan,*buffer,terrain);};renderer.scroll=[buffer,terrain](const auto& view){NativeFramebufferScroll::Plan plan;if(!NativeFramebufferScroll::prepare(view,plan))throw std::runtime_error("Unadmitted native framebuffer scroll");NativeFramebufferScroll::apply(view,plan,*buffer,terrain);};return renderer;}
  bool bindNativeRendererView(NativeResourceStartupContext& context,const std::shared_ptr<NativeRendererView>& renderer){if(context.source!=&level||!context.graphicView||context.rendererView||!renderer)return false;context.rendererView=renderer;return true;}
  bool initializeNativeRendererCameraHeight(NativeResourceStartupContext& context,bool preflight=false){if(context.source!=&level||!context.rendererView||!carrierInputTables.ready)return false;int32_t y;if(!NativeRendererView::height(carrierInputTables.sine[341],carrierInputTables.sine[512],carrierInputTables.sine[682],y))return false;if(!preflight){context.rendererView->cameraY=y;context.rendererView->cameraYKnown=true;}return true;}
+ NativeSidebarModelPainter& sidebarModelPainter(){if(!sharedSidebarPainter)sharedSidebarPainter=std::make_unique<NativeSidebarModelPainter>();return *sharedSidebarPainter;}
  NativeResourceStartupContext* sidebarNativeResources(){
   if(nativeResources)return nativeResources.get();auto next=std::make_unique<NativeResourceStartupContext>(*this);
   next->graphicView=std::make_unique<NativeGraphicProjection>();next->graphicView->initialize(int16_t(level.def.dimension),true,true);next->graphicView->applyEngineProfile(0x40);
@@ -5207,18 +5236,51 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
 //46c1e0/46c380 queue input stays read-only. Cached indexed pixels depend
 //on every mutable native face/primitive input, not a second animation clock.
 FactorySidebar::NativeQueue nativeFactorySidebarRenderer(LevelSimulation& simulation){
- struct State {NativeSidebarModelPainter painter;bool ready=false;uint64_t key=0;ScenerySprite image;};auto state=std::make_shared<State>();
+ struct State {bool ready=false;uint64_t key=0;ScenerySprite image;};auto state=std::make_shared<State>();
  return [&simulation,state](const std::vector<FactorySidebarModel>& requests,const GameplaySidebar& art,ScenerySprite& output){
-  auto* context=simulation.sidebarNativeResources();if(!context||!art.miniatureStyle.known||requests.size()>10)return false;const auto& box=art.image(13);
+  auto* context=simulation.sidebarNativeResources();if(!context||!art.miniatureStyle.known||requests.size()>10)return false;const auto& box=art.image(13);auto& painter=simulation.sidebarModelPainter();
   const NativeSidebarModelPainter::Inputs in{*context->graphicView,*context->rendererView,*context->polygonModels,sharedNativeGraphicModels(),*context->polygonRuntime,*context->cachedSpritePixels,simulation.carrierInputTables.sine};
   uint64_t hash=1469598103934665603ull;const auto add=[&](uint64_t value){hash=(hash^value)*1099511628211ull;};add(uint32_t(in.renderer.cameraY));add(in.renderer.cameraYKnown);add(in.view.view[0x3b]);add(box.width);add(box.height);add(art.miniatureStyle.shadowColor);add(art.miniatureStyle.offsetX);add(art.miniatureStyle.offsetY);add(requests.size());
   for(const auto& request:requests){add(request.model);add(request.radar);if(request.model>=in.routes.entries.size())return false;const bool cached=request.model==686||in.routes.entries[request.model].cached!=65535;
    if(cached){const uint16_t small=NativeSidebarModelPainter::smallModel(request.model);if(small>=in.routes.entries.size())return false;const auto id=in.routes.entries[small].cached;if(id>=in.models.cached.size())return false;const auto& sprite=in.models.cached[id];add(sprite.tag);add(sprite.flags);add(sprite.texture);for(auto value:sprite.uv)add(value);}
    else{if(request.model>=in.models.models.size())return false;const auto& model=in.models.models[request.model];add(model.loaded);add(model.header);add(model.leading);add(model.faces.size());for(const auto& face:model.faces){add(face.color);add(face.flags);add(face.texturePage);add(face.count);add(face.normal);for(auto value:face.indices)add(value);for(const auto& uv:face.uv){add(uv[0]);add(uv[1]);}}}
   }
-  if(!state->ready||state->key!=hash){if(!state->painter.clearWidget(box))return false;int y=box.height-36;for(const auto& request:requests){if(y<0)return false;const NativeSidebarModelPainter::Window cell{0,uint16_t(y),uint16_t(box.width),uint16_t(box.width),0};if(!state->painter.preview(in,request.model,cell,request.radar))return false;y-=18;}ScenerySprite image;if(!art.composeNativeMiniature(state->painter.framebuffer.pixels,image))return false;state->image=std::move(image);state->key=hash;state->ready=true;}
+  if(!state->ready||state->key!=hash){if(!painter.clearWidget(box))return false;int y=box.height-36;for(const auto& request:requests){if(y<0)return false;const NativeSidebarModelPainter::Window cell{0,uint16_t(y),uint16_t(box.width),uint16_t(box.width),0};if(!painter.preview(in,request.model,cell,request.radar))return false;y-=18;}ScenerySprite image;if(!art.composeNativeMiniature(painter.framebuffer.pixels,image))return false;state->image=std::move(image);state->key=hash;state->ready=true;}
   output=state->image;return true;
  };
+}
+void levelNativeInspectionModelTests(){
+ auto level=std::make_unique<LoadedLevel>("L:0");auto sim=std::make_unique<LevelSimulation>(*level);const auto art=loadGameplaySidebar();const auto& box=art.image(13);auto* context=sim->sidebarNativeResources();
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};check(context!=nullptr,"HEALTH model drawing borrows the existing source renderer resources");
+ const NativeSidebarModelPainter::Inputs in{*context->graphicView,*context->rendererView,*context->polygonModels,sharedNativeGraphicModels(),*context->polygonRuntime,*context->cachedSpritePixels,sim->carrierInputTables.sine};auto& painter=sim->sidebarModelPainter();using Item=NativeSidebarModelPainter::InspectionModel;using Window=NativeSidebarModelPainter::Window;std::vector<Window> windows;ScenerySprite image;
+ check(NativeSidebarModelPainter::inspectionWindows(0,1,box,123,windows)&&windows.size()==1&&windows[0].x==0&&windows[0].y==160&&windows[0].width==48&&windows[0].height==48&&windows[0].yaw==123,"Original single HEALTH model viewport matches independent normal-profile dimensions and descriptor yaw");
+ check(NativeSidebarModelPainter::inspectionWindows(2,4,box,0,windows)&&windows.size()==4&&windows[0].y==164&&windows[1].y==146&&windows[2].y==128&&windows[3].y==110,"Original tank member windows begin164 and advance upward18 pixels");
+ check(NativeSidebarModelPainter::inspectionWindows(30,3,box,0,windows)&&windows.size()==3&&windows[0].y==120&&windows[1].y==100&&windows[2].y==100&&windows[0].width==50&&windows[0].height==100,"Original receiver models preserve50x100 windows and overlapping second/third model placement");
+ check(NativeSidebarModelPainter::inspectionWindows(34,1,box,0,windows)&&windows.size()==1&&windows[0].y==120&&windows[0].width==50&&windows[0].height==100,"Original class34 parent-model display keeps the receiver-sized single viewport");
+ const int count=sim->actors.count;const auto random=sim->physics.randomState;const auto stock=sim->factories.front().stock;const auto cursor=sim->factories.front().cursor;const auto worldMatrix=context->rendererView->combined;
+ int tanks=0;std::vector<Item> first;
+ for(const auto& assembly:sim->activation.assemblies){if(!assembly.ready||!sim->actors.valid(sim->actorOwners.wrapper(assembly.group)))continue;std::vector<Item> items;for(int body:level->components.stacks[assembly.group]){uint16_t model=0;check(sim->nativeComponentGraphicModel(sim->actorOwners.body(body),model),"Actual tank member resolves its current canonical graphic model for HEALTH");const auto& part=level->components.pieces[body];items.push_back({model,part.kind==3?part.instanceColor:-1});}if(first.empty())first=items;check(painter.inspection(in,2,items,art,0,image)&&image.width==48&&image.height==200&&std::count(image.coverage.begin(),image.coverage.end(),1)>20,"Actual normal-level tank parts reach full native HEALTH drawing and original offset-shadow composition");++tanks;}
+ check(tanks>0&&!first.empty(),"Original StoneAge1 supplies live assembled tanks for HEALTH pixel integration");
+ check(painter.inspection(in,0,{first.front()},art,0,image)&&std::count(image.coverage.begin(),image.coverage.end(),1)>0,"Actual loose-component model uses the original single-object native pixel path");
+ for(uint16_t model:{uint16_t(655),uint16_t(657)}){
+  const Window cell{0,160,48,48,0};check(painter.preview(in,model,cell),"Original production path seeds the genuinely retained scratch-node sprite center");check(in.routes.entries[model].cached!=65535&&painter.clearWidget(box)&&painter.inspected(in,{model,-1},cell)&&art.composeNativeMiniature(painter.framebuffer.pixels,image),"Original full-size cached object model draws without production's small-model alias");const auto full=image.pixels;
+  check(painter.clearWidget(box)&&painter.preview(in,model,cell)&&art.composeNativeMiniature(painter.framebuffer.pixels,image)&&image.pixels!=full,"HEALTH and production retain different genuine sprite models at an identical viewport origin");
+  check(painter.inspection(in,9,{{model,-1}},art,0,image)&&image.pixels==full,"Resource HEALTH dispatch preserves exact original full-size cached pixels");
+ }
+ NativeSidebarModelPainter unknown;const auto beforeUnknown=unknown.framebuffer.pixels;ScenerySprite untouched{1,1,{17},{1}};check(!unknown.inspection(in,9,{{655,-1}},art,0,untouched)&&unknown.framebuffer.pixels==beforeUnknown&&untouched.pixels==std::vector<uint8_t>{17},"Cold or imported unknown scratch center refuses rather than inventing a HEALTH cached position");
+ const Window productionCell{0,164,48,48,0};check(painter.preview(in,655,productionCell)&&painter.cachedCenter==std::array<int16_t,2>{24,188},"Production writes source node center24,188 for its first normal preview row");
+ check(painter.inspection(in,9,{{655,-1}},art,0,image)&&painter.cachedCenter==std::array<int16_t,2>{24,188},"HEALTH preserves production's retained center instead of resetting it to the new viewport");const auto retainedPixels=image.pixels;
+ const Window recenteredCell{0,160,48,48,0};check(painter.clearWidget(box)&&painter.cached(in,655,recenteredCell)&&art.composeNativeMiniature(painter.framebuffer.pixels,image)&&painter.cachedCenter==std::array<int16_t,2>{24,184}&&image.pixels!=retainedPixels,"Retained source center changes actual HEALTH pixels compared with invented per-viewport recentering");
+ const auto& receiver=sim->receivers.front();std::vector<Item> receiverModels;for(int source:{receiver.core,receiver.shell,receiver.base})receiverModels.push_back({uint16_t(level->data.entities[source].model),-1});
+ check(painter.inspection(in,30,receiverModels,art,0,image)&&std::count(image.coverage.begin(),image.coverage.end(),1)>20,"Real original receiver meshes draw through the shared source50x100 HEALTH viewports");
+ check(painter.inspection(in,34,{receiverModels.front()},art,0,image)&&std::count(image.coverage.begin(),image.coverage.end(),1)>0,"Class34 parent-model route draws a supplied canonical model through its source viewport");
+ check(painter.inspection(in,34,{},art,0,image)&&std::count(image.coverage.begin(),image.coverage.end(),1)==0,"Missing class34 parent produces the original cleared display without fabricating a model");
+ check(painter.inspection(in,2,{},art,0,image)&&std::count(image.coverage.begin(),image.coverage.end(),1)==0,"Empty original member list clears the tank HEALTH display");
+ const auto saved=image.pixels;check(!painter.inspection(in,13,{},art,0,image)&&image.pixels==saved,"Unsupported inspection class refuses before publishing replacement pixels");
+ check(!painter.inspection(in,0,{{65535,-1}},art,0,image)&&image.pixels==saved,"Unknown current graphic model refuses without publishing a substitute object");
+ check(!painter.inspection(in,30,{receiverModels.front()},art,0,image)&&image.pixels==saved,"Receiver model relationship count must be complete before drawing");
+ check(sim->actors.count==count&&sim->physics.randomState==random&&sim->factories.front().stock==stock&&sim->factories.front().cursor==cursor&&context->rendererView->combined==worldMatrix,"Native HEALTH drawing cannot allocate actors, consume RNG, advance production or alter the world camera");
+ std::cout<<checks<<" native HEALTH model layout and actual-level pixel checks passed\n";
 }
 void levelNativeSidebarInspectionTests(){
  auto level=std::make_unique<LoadedLevel>("L:0");auto sim=std::make_unique<LevelSimulation>(*level);auto& c=level->components;auto& drive=sim->drive;auto& state=sim->sidebarInspection;
