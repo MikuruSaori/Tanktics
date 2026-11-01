@@ -545,6 +545,69 @@ struct NativeCameraFollow {
  static Point predict(const Point& position,const std::array<int32_t,2>& velocityXZ,int32_t ground){return {NativeActorCachedPose::add(position[0],velocityXZ[0]),NativeActorCachedPose::add(ground,position[1])/2,NativeActorCachedPose::add(position[2],velocityXZ[1])};}
  static bool prepare(const NativeCameraFollowState& state,const NativeGraphicProjection& view,const CameraShake& shake,const Services& services,bool outerDirty,Plan& out){if((state.knownMode&255u)!=255u||!(view.knownProfile&2u)||(services.bound&&services.owner.expired()))return false;Plan plan;plan.state=state;plan.view=view;plan.shake=shake;plan.outerDirty=outerDirty;Point point{};Query query=Unknown;switch(uint8_t(state.mode)){case 0:if(!state.savedKnown)return false;point=state.saved;query=Present;break;case 1:{if(!state.savedKnown)return false;const uint16_t uid=uint16_t(state.saved[0]);if(uid>=512)query=Absent;else if(services.actor)query=services.actor(uid,point);break;}case 255:{Point position;std::array<int32_t,2> velocity;if(!services.flight)return false;query=services.flight(position,velocity);if(query==Present){int32_t ground;if(!services.height||!services.height(position[0],position[2],ground))return false;point=predict(position,velocity,ground);}break;}default:return false;}if(query==Unknown)return false;if(query==Present){const int amplitude=int(shake.strength(fixedInteger(point[0]),fixedInteger(point[2])))*1024;point[0]=NativeActorCachedPose::add(point[0],shake.positive?amplitude:-amplitude);point[2]=NativeActorCachedPose::add(point[2],shake.positive?-amplitude:amplitude);plan.shake.positive=!shake.positive;const auto projected=view.project(point);for(int axis=0;axis<2;axis++)plan.state.target[axis]=int(projected[axis])-view.word(8+axis*2)-view.word(0x14+axis*2)/2;plan.state.targetKnown=true;plan.point=point;plan.sampled=true;}if(!plan.state.targetKnown)return false;plan.view.stageFollow(plan.state.target,plan.outerDirty);out=std::move(plan);return true;}
 };
+//Original66d502/66d506 are inspection pointers, not the selected-tank list.
+//Keep their transitions independent of model drawing and actor ownership.
+struct NativeSidebarInspection {
+ using Handle=WorldActorLedger::Handle;
+ Handle current{},previous{};bool line=false,objectChanged=false;
+ //Presentation update bits from66d4f8; bit0 selection status is not owned
+ //here. Stock value is the419c60 readout argument, never simulation stock.
+ uint16_t pendingUpdates=0,stockReadout=0;bool stockReadoutKnown=false;
+ void inspectionRefresh(){pendingUpdates|=0x44a;}
+ void stockUpdate(uint16_t value){stockReadout=value;stockReadoutKnown=true;pendingUpdates|=0x14;}
+ void fullRedraw(){pendingUpdates|=0x7fe;}
+ bool healthModelsDrawn(){if(line||!(pendingUpdates&2))return false;pendingUpdates&=uint16_t(~2u);return true;}
+ bool healthBarsDrawn(){if(line||!(pendingUpdates&8))return false;pendingUpdates&=uint16_t(~8u);return true;}
+ bool lineModelsDrawn(){if(!line||!(pendingUpdates&4))return false;pendingUpdates&=uint16_t(~4u);return true;}
+ //416af0 clears the inspected pointer even if stock pixels are absent.
+ //No419020/41a100 refresh is issued, and previous remains untouched.
+ bool lineStockDrawn(){if(!line||!(pendingUpdates&0x10))return false;current={};pendingUpdates&=uint16_t(~0x10u);return true;}
+
+ static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
+ //41a3c0: selection writes both pointers; its caller owns UI refresh.
+ void selectedTank(Handle actor){current=previous=actor;}
+ //419020 deliberately leaves the previous inspection pointer alone.
+ template<class Refresh> void clear(Refresh refresh){current={};refresh();}
+ //41a560 clears only when the removed selection is the inspected actor.
+ template<class Refresh> void removedSelection(Handle actor,Refresh refresh){if(same(actor,current))clear(refresh);}
+ //41a460: a direct B->C hover remembers B. Do not turn this into a
+ //second permanent selected actor or normalize it to the selection list.
+ template<class Refresh> void temporaryTank(Handle actor,Refresh refresh){
+  if(actor.slot==WorldActorLedger::Missing){if(!same(current,previous)){current=previous;refresh();previous=current;}}
+  else if(!same(current,actor)){previous=current;current=actor;refresh();}
+ }
+ //41a4b0: non-tank inspection never overwrites the previous pointer.
+ template<class Refresh> void object(Handle actor,Refresh refresh){if(!same(current,actor)){current=actor;refresh();objectChanged=true;}}
+ //41aaf0: only the real current-player factory pointer gates Tab. The
+ //caller supplies the original LINE or HEALTH refresh sequence in order.
+ template<class LineRefresh,class HealthRefresh> bool tab(const WorldActorLedger& actors,Handle factory,LineRefresh refreshLine,HealthRefresh refreshHealth){
+  if(!actors.valid(factory))return false;line=!line;if(line){pendingUpdates|=0x414;refreshLine();}else{inspectionRefresh();refreshHealth();}return true;
+ }
+ //A retained inspection may outlive its actor. Refuse that old lifetime;
+ //do not silently reinterpret a recycled slot or rewrite source pointers.
+ Handle readableCurrent(const WorldActorLedger& actors)const{return actors.valid(current)?current:Handle{};}
+};
+void nativeSidebarInspectionTests(){
+ WorldActorLedger actors;ActorProvenance origin;const auto a=actors.allocate(origin,2),b=actors.allocate(origin,2),c=actors.allocate(origin,2),item=actors.allocate(origin,0),factory=actors.allocate(origin,13);
+ int checks=0,refreshes=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};NativeSidebarInspection state;auto refresh=[&](){++refreshes;};
+ state.selectedTank(a);check(NativeSidebarInspection::same(state.current,a)&&NativeSidebarInspection::same(state.previous,a)&&!refreshes,"Original selection sets both inspection pointers without drawing");
+ state.temporaryTank(b,refresh);state.temporaryTank(b,refresh);check(refreshes==1&&NativeSidebarInspection::same(state.previous,a),"Stable tank hover does not redraw or replace the previous inspection");
+ state.temporaryTank(c,refresh);check(refreshes==2&&NativeSidebarInspection::same(state.previous,b),"Direct tank hover transition preserves original previous-hover semantics");
+ state.temporaryTank({},[&](){refresh();check(NativeSidebarInspection::same(state.current,b)&&NativeSidebarInspection::same(state.previous,b),"Restoration refresh observes the source current and previous pointers");});
+ state.temporaryTank({},refresh);check(refreshes==3&&NativeSidebarInspection::same(state.current,b),"Repeated empty hover does not repeatedly restore or draw");
+ state.object(item,refresh);check(refreshes==4&&state.objectChanged&&NativeSidebarInspection::same(state.previous,b),"Loose-object inspection changes current without replacing previous tank");
+ state.objectChanged=false;state.object(item,refresh);check(refreshes==4&&!state.objectChanged,"Unchanged loose-object inspection preserves the source change flag");
+ state.removedSelection(a,refresh);check(refreshes==4&&NativeSidebarInspection::same(state.current,item),"Removing another tank selection does not clear object inspection");
+ state.selectedTank(c);state.removedSelection(c,refresh);check(refreshes==5&&state.current.slot==-1&&NativeSidebarInspection::same(state.previous,c),"Removing the inspected selection clears current but preserves previous");
+ state.temporaryTank({},refresh);check(refreshes==6&&NativeSidebarInspection::same(state.current,c),"Subsequent empty hover follows the original retained previous pointer");
+ std::vector<int> order;auto line=[&](){order.push_back(1);};auto health=[&](){order.push_back(2);};
+ check(!state.tab(actors,{},line,health)&&!state.line&&order.empty(),"Tab without a live current-player factory changes neither mode nor UI");
+ check(state.tab(actors,factory,line,health)&&state.line&&order==std::vector<int>{1},"Factory-gated Tab enters production and refreshes LINE only");
+ check(state.tab(actors,factory,line,health)&&!state.line&&order==std::vector<int>({1,2}),"Second Tab restores HEALTH through its own refresh sequence");
+ actors.release(c);const auto replacement=actors.allocate(origin,2);check(replacement.slot==c.slot&&!NativeSidebarInspection::same(replacement,c)&&state.readableCurrent(actors).slot==-1&&NativeSidebarInspection::same(state.current,c),"Retained inspection cannot display a recycled actor lifetime or silently mutate source pointers");
+ actors.release(factory);check(!state.tab(actors,factory,line,health)&&!state.line&&order.size()==2,"Retired factory cannot toggle the production view");
+ std::cout<<checks<<" native sidebar inspection identity and mode checks passed\n";
+}
 struct LevelSimulation : CarrierControls, HoverIdentity {
  struct NativeResourceStartupContext;
  struct NativeComponentRemovalServices;
@@ -598,7 +661,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  struct NativeCarrierPrivateLinks {bool known=false;WorldActorLedger::Handle actor;uint8_t owner=0;uint16_t magnetUID=65535,birdUID=65535;} nativeCarrierPrivateLinks;
  HealthData healthData=loadHealth();
  ProjectileCatalog projectileData=loadProjectiles();
- WorldActorLedger actors;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip : NativeActorTemplateFeedback {
+ WorldActorLedger actors;NativeSidebarInspection sidebarInspection;bool sidebarUnselectedActorHit=false;NativePlayerTankRosters nativePlayerTankRosters{actors};NativeTankControlBuckets nativeTankControlBuckets{actors};NativeActorSpatialCache nativeContactSpatial{actors};NativeActorContactBounds nativeContactBounds{actors};NativeLiquidDripRegistry nativeLiquidDrips{actors};struct LiquidDrip : NativeActorTemplateFeedback {
  //Borrowed canonical actor+1bc sprite clock. Its sequence byte IS1be;
  //nativeGraphicOwner guards this pointer, never another animation counter.
  const NativeSpriteGraphicClock* nativeSpriteClock=nullptr;NativeActorCachedPose pose;NativeActorTransformClock transform;SpriteEffectClock graphic;std::weak_ptr<void> nativeGraphicOwner;NativeLiquidShadowState liquidShadow;IgnitionStatus nativeBurn;std::array<int32_t,3> velocity{};int sprite=-1;uint32_t flags=NativeLiquidDripRegistry::constructorFlags;ContactMotionMode motion{1,3};NativeActorLiquidState liquidState;bool contactDeath=false;};//Fixed native64-entry storage stays off the already-large scene/test stack.
@@ -633,12 +696,20 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::vector<FactoryOutput> factoryOutputs;std::unique_ptr<TankTemplateCatalog> templateCatalog;bool templateMeshesInstalled=false;uint64_t templateSerial=0;
  explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false,BodyDynamics dynamics=BodyDynamics::Compatibility):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world)),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes()),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),ignition(ordered.size()),bodyDynamics(dynamics),actorOwners(l,actors),navigationReservations(actors,l.def.dimension){
   // The empty compatibility host never runs a Training VM or imports its scene.
-  resetNativeMagnetSelection();for(const auto& player:l.activationSetup.players){tankTargets.alliances[player.owner]=0;nativePlayerAllianceKnown|=uint8_t(1u<<player.owner);}actors.initialize(l.actorStartup);actorOwners.initialize();const auto retireTankSpatial=actors.nativeTankRetiring;actors.nativeTankRetiring=[this,retireTankSpatial](auto actor){nativeContactSpatial.erase(actor);if(retireTankSpatial)retireTankSpatial(actor);};
+  resetNativeMagnetSelection();for(const auto& player:l.activationSetup.players){tankTargets.alliances[player.owner]=0;nativePlayerAllianceKnown|=uint8_t(1u<<player.owner);}actors.initialize(l.actorStartup);actorOwners.initialize();const auto retireTankSpatial=actors.nativeTankRetiring;actors.nativeTankRetiring=[this,retireTankSpatial](auto actor){nativeContactSpatial.erase(actor);sidebarInspection.removedSelection(actor,[this](){sidebarInspection.inspectionRefresh();});if(retireTankSpatial)retireTankSpatial(actor);};
   l.components.externalFeedback=l.components.externalComponentState=true;l.components.enableNativeLighting(l.scene);
   liquidSurfaces.state=std::make_shared<NativeLiquidRegionState>(sharedNativeLiquidRegions().levels.at(size_t(l.def.index)));if(liquidSurfaces.size()!=size_t(physics.world.liquidRegionCount))throw std::runtime_error("Source liquid clock/contact group mismatch");for(const auto& water:l.waters){if(water.groupCount!=physics.world.liquidRegionCount)throw std::runtime_error("Water/contact pool count mismatch");for(const auto& polygon:water.polygons)if(liquidSurfaces.at(size_t(polygon.group)).disturbance.material!=water.type)throw std::runtime_error("Conflicting source liquid pool material");}
   factoryReturnTarget=[this](ContactVector& point){if(paused)return false;for(const auto& f:factories)if(f.owner==playerCarrier.owner&&f.phase==FactoryRuntime::Live&&!level.sourceRetired(f.source)){const auto& at=level.data.entities[f.source].source;point={at[0]/65536.0,at[1]/65536.0,at[2]/65536.0};return true;}return false;};
   l.components.meshClipPlane=[this](int id){return physics.modelClipPlane(id);};
   drive.deferredRoutes=deferredRoutes;
+  drive.selectionEvent=[this](int group,bool selected){
+   if(group<0||group>=int(actorOwners.wrappers.size()))return;const auto actor=actorOwners.wrappers[group];
+   if(selected){if(actors.valid(actor))sidebarInspection.selectedTank(actor);}
+   else sidebarInspection.removedSelection(actor,[this](){sidebarInspection.inspectionRefresh();});
+   sidebarInspection.inspectionRefresh();
+  };
+  //41a730 refreshes inspection after assignment without replacing its pointers.
+  drive.groupAssignmentEvent=[this](){sidebarInspection.inspectionRefresh();};
   drive.controlIdentity=[this](int group){const auto actor=actorOwners.wrapper(group);return actors.valid(actor)?((uint64_t(actor.generation)<<9)|uint64_t(actor.slot))+1:0;};
   drive.orderAccepted=[this](int group,bool){if(group>=0&&group<int(tanks.size())&&tanks[group].live)tanks[group].modes.requestMove();};
   physics.alignmentAtan=&l.meshes.terrainAtan;physics.componentAttraction=true;carrier.physics=&physics;
@@ -654,7 +725,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.landingSound=[this](int body,double speed){return sheepLandingSound(body,speed);};
   physics.bodyPoseChanged=[this](int body){if(sheepPreyLinksReady&&worker(body))sheepPreyPose(actorOwners.body(body));};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
-  initializeFactories();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return factoryContact(id,hit,movement);};
+  initializeFactories();for(const auto& f:factories)if(f.owner==playerCarrier.owner&&actors.valid(actorOwners.staticActor(f.source,1))){sidebarInspection.line=true;break;}sidebarInspection.fullRedraw();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return factoryContact(id,hit,movement);};
   carrier.beforeGrab=[this](int id){if(auto* s=worker(id)){detachWorker(*s);s->mode=0x400;}if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
@@ -3122,8 +3193,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //441e10/441bb0 call41e360 for descriptor flags2/4. This endpoint owns
  //that start only, not unported aim/fire timing or their projectile/audio writes.
+ //425bb0 advances native graphic clocks before the actor class. The borrowed
+ //portable view may still show the prior frame;41e360 restarts the canonical
+ //native clock and publishes that result, never requiring a reverse import.
  bool startNativeWeaponGraphic(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int selector,bool preflight=false){
-  if(!transferNativeWeaponGraphicOwner(context,actor,true,true)||!transferNativeWeaponGraphicOwner(context,actor,false,true))return false;const int body=actorOwners.bodyForActor(actor);if(body<0||body>=int(combat->modelClocks.size())||!nativeWeaponGraphicSelector(body,selector))return false;const auto& view=combat->modelClocks[body];if(view.nativeOwner.lock()!=context.clockLifetime)return false;auto& owner=context.clocks->owners[actor.slot];const int current=view.active?combat->weaponModels.programs[view.program].selector:255;if(owner.model.selector!=current||owner.model.frame!=view.frame||owner.model.control!=uint8_t((view.rate<<6)|view.remaining))return false;int index=-1;for(int i=0;i<int(combat->weaponModels.programs.size());i++)if(!combat->weaponModels.programs[i].frames.empty()&&combat->weaponModels.programs[i].selector==selector){if(index>=0)return false;index=i;}if(index<0)return false;const auto& p=combat->weaponModels.programs[index];const auto* descriptor=sharedNativeModelGraphicCatalog().find(uint16_t(selector),context.enabledModelBanks);if(!descriptor||descriptor->flags!=p.flags||descriptor->frames!=p.frames)return false;for(int frame=0;frame<int(p.frames.size());frame++){if(frame>=int(combat->weaponModels.frames[index].size()))return false;const int mesh=combat->weaponModels.frames[index][frame];if(mesh<0||mesh>=int(level.meshes.parts.size())||level.meshes.parts[mesh].model!=p.frames[frame][0])return false;}auto next=owner.model;int model;if(!next.start(uint16_t(selector),*descriptor,model))return false;if(preflight)return true;owner.model=next;context.weaponNominalOverride[actor.slot]=false;const auto graphic=context.graphicOwners[actor.slot];context.graphics.records[graphic.slot].model=uint16_t(model);++context.clocks->revision;if(!transferNativeWeaponGraphicOwner(context,actor,true))throw std::runtime_error("Native weapon start lost admitted model view");if(context.constructorModel)context.constructorModel(actor,model);return true;
+  if(!transferNativeWeaponGraphicOwner(context,actor,true,true))return false;const int body=actorOwners.bodyForActor(actor);if(body<0||body>=int(combat->modelClocks.size())||!nativeWeaponGraphicSelector(body,selector))return false;const auto& view=combat->modelClocks[body];if(view.nativeOwner.lock()!=context.clockLifetime)return false;auto& owner=context.clocks->owners[actor.slot];int index=-1;for(int i=0;i<int(combat->weaponModels.programs.size());i++)if(!combat->weaponModels.programs[i].frames.empty()&&combat->weaponModels.programs[i].selector==selector){if(index>=0)return false;index=i;}if(index<0)return false;const auto& p=combat->weaponModels.programs[index];const auto* descriptor=sharedNativeModelGraphicCatalog().find(uint16_t(selector),context.enabledModelBanks);if(!descriptor||descriptor->flags!=p.flags||descriptor->frames!=p.frames)return false;for(int frame=0;frame<int(p.frames.size());frame++){if(frame>=int(combat->weaponModels.frames[index].size()))return false;const int mesh=combat->weaponModels.frames[index][frame];if(mesh<0||mesh>=int(level.meshes.parts.size())||level.meshes.parts[mesh].model!=p.frames[frame][0])return false;}auto next=owner.model;int model;if(!next.start(uint16_t(selector),*descriptor,model))return false;if(preflight)return true;owner.model=next;context.weaponNominalOverride[actor.slot]=false;const auto graphic=context.graphicOwners[actor.slot];context.graphics.records[graphic.slot].model=uint16_t(model);++context.clocks->revision;if(!transferNativeWeaponGraphicOwner(context,actor,true))throw std::runtime_error("Native weapon start lost admitted model view");if(context.constructorModel)context.constructorModel(actor,model);return true;
  }
  //Native class1 state belongs to its constructor and live rendering context,
  //including graphic-free routes. Never adopt a portable flight state here.
@@ -4061,8 +4135,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   }
   if(!stepNativeComponentPrivateState(context,actor))return false;return stepNativeComponentPerformanceGraphic(context,actor);
  }
+ //419340: only the currently inspected actor queues a health-bar refresh.
+ void notifySidebarModel(WorldActorLedger::Handle actor){if(actors.valid(actor)&&NativeSidebarInspection::same(sidebarInspection.current,actor))sidebarInspection.pendingUpdates|=2;}
+ void notifySidebarHealth(WorldActorLedger::Handle actor){if(actors.valid(actor)&&NativeSidebarInspection::same(sidebarInspection.current,actor))sidebarInspection.pendingUpdates|=8;}
  struct NativeBodyDamageServices {NativeComponentDamageServices component;NativeComponentDeathServices death;NativeResourceDamageServices resource;std::function<bool(WorldActorLedger::Handle,DamagePacket&,bool,const PartHealth*,const uint32_t*)> projectile;};
  NativeBodyDamageServices nativeBodyDamageServices;
+ NativeBodyDamageServices sidebarDamageServices(NativeBodyDamageServices services){services.component.displayKnown=services.resource.displayKnown=true;services.component.displayed=services.resource.displayed=sidebarInspection.readableCurrent(actors);services.component.displayRefresh=services.resource.displayRefresh=[this](auto actor){notifySidebarHealth(actor);};return services;}
  NativeBodyDamageServices nativeSharedBodyDamageServices(NativeResourceStartupContext& context,NativeBodyDamageServices services){services.death=nativeSharedComponentDeathServices(context,std::move(services.death));services.resource=nativeSharedResourceDamageServices(context,std::move(services.resource));const std::weak_ptr<void> owner=context.clockLifetime;services.projectile=[this,&context,owner](WorldActorLedger::Handle actor,DamagePacket& packet,bool preview,const PartHealth* health,const uint32_t* flags){if(owner.expired())return false;auto* body=nativeProjectileBody(context,actor);const int index=combat?combat->shotForActor(actor):-1;if(!body||index<0)return false;auto input=*body;if(preview&&flags)input.flags=*flags;NativeProjectileDamagePlan plan;if(!prepareNativeProjectileDamage(context,actor,input,preview&&health?*health:combat->shots[index].health,packet,plan))return false;if(!preview)commitNativeProjectileDamage(context,actor,plan,packet);return true;};return services;}
 
  bool nativeBodyPacketTarget(WorldActorLedger::Handle actor,int& body,NativeActorGeometry& resource){
@@ -5145,9 +5223,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   body->pose=pose;body->flags=flags;body->velocity=velocity;body->physics=mode.bits;if(decision.stampsGrid()&&!nativeContactSpatial.poseRoot(actor,{pose.world[3],pose.world[7],pose.world[11]},*bounds))throw std::runtime_error("Native projectile lost admitted source pose stamp");
   if(!NativeRootPhysicalClock::contacts(body->flags,true)){nativeProjectilePhysicalStage=ProjectilePhysicalComplete;return true;}
   body->flags&=~0x4020u;using S=NativeActorContactSelection;const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;nativeProjectilePhysicalStage=ProjectilePhysicalPairs;
-  if(spatial&4u){if(nativeSpecialContactPair(actor).status!=S::Miss)return false;}
-  else if(spatial&1u){if(nativeCoarseContactPair(actor).status!=S::Miss||nativeFineContactPair(actor).status!=S::Miss)return false;}
-  nativeProjectilePhysicalStage=ProjectilePhysicalScenery;if(!(spatial&4u)&&(spatial&1u)){S::Node query;if(!nativeActorContactNode(actor,query)||nativeSceneryLookup(query).status!=S::Miss)return false;}
+  const auto pair=[&](const S::PairLookupResult& hit){return hit.status==S::Miss||(hit.status==S::Hit&&dispatchNativeProjectileComponentPair(context,actor,hit)==S::Hit);};
+  if(spatial&4u){if(!pair(nativeSpecialContactPair(actor)))return false;}
+  else if(spatial&1u){if(!pair(nativeCoarseContactPair(actor))||!nativePhysicalParent(actor,parent))return false;if(parent.slot>=0){nativeProjectilePhysicalStage=ProjectilePhysicalComplete;return true;}if(!pair(nativeFineContactPair(actor))||!nativePhysicalParent(actor,parent))return false;if(parent.slot>=0){nativeProjectilePhysicalStage=ProjectilePhysicalComplete;return true;}}
+  pose=body->pose; //49e1d0 may have translated the actual cached root.
+  nativeProjectilePhysicalStage=ProjectilePhysicalScenery;if(!(spatial&4u)&&(spatial&1u)){S::Node query;if(!nativeActorContactNode(actor,query))return false;const auto hit=nativeSceneryLookup(query);if(hit.status!=S::Miss&&(hit.status!=S::Hit||dispatchNativeProjectileScenery(context,actor,hit)!=S::Hit))return false;}pose=body->pose;
   nativeProjectilePhysicalStage=ProjectilePhysicalTerrain;if(body->flags&2u){int32_t ground;if(!nativeTerrainHeight(context,pose.world[3],pose.world[11],ground)||NativeActorCachedPose::add(pose.world[7],(*bounds)[2])<ground)return false;}
   nativeProjectilePhysicalStage=ProjectilePhysicalBoundary;if(!context.graphicView||NativeBoundaryContactResponse::query(body->flags,{pose.world[3],pose.world[7],pose.world[11]},*bounds,context.graphicView->word(0),context.graphicView->word(2)))return false;
   nativeProjectilePhysicalStage=ProjectilePhysicalLiquid;if(!stepNativeRootLiquidContact(context,actor,body->velocity[1]))return false;
@@ -5862,6 +5942,17 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   else{const int body=actorOwners.bodyForActor(actor);const auto* member=nativeTankMemberContactPose(body);if(geometry.nativeClass!=0||!member||body>=int(physics.world.parts.size()))return false;geometry.kind=NativeActorGeometry::Body;geometry.body=body;geometry.group=level.components.pieces[body].group;geometry.bounds=physics.world.parts[body].bounds;geometry.mass=physics.world.parts[body].mass;geometry.radius=NativeExplosion::radius(geometry.bounds);pose=&member->pose;}
   geometry.position={pose->world[3],pose->world[7],pose->world[11]};for(int row=0;row<3;row++)for(int column=0;column<3;column++)geometry.matrix[row][column]=pose->world[row*4+column];geometry.massKnown=geometry.matrixKnown=true;out=geometry;return true;
  }
+ //499660 resolves the CURRENT raw private08 UID, not a captured source
+ //generation. Only a weapon component under class2 supplies a tank owner;
+ //all known non-weapon/non-class37 emitters yield original sentinel4.
+ bool nativeProjectileCollisionTeam(WorldActorLedger::Handle actor,int& team)const{
+  const auto* shot=nativeProjectileContactBody(actor);if(!shot)return false;const uint16_t uid=uint16_t(shot->privateData[8])|(uint16_t(shot->privateData[9])<<8);team=4;
+  if(uid>=512)return true;const auto emitter=actors.handle(uid);if(!actors.valid(emitter))return true;const int cls=actors.slots[emitter.slot].nativeClass;
+  if(cls==37)return false; //class37 private17 owner remains unbound.
+  if(cls!=0)return true;const int id=actorOwners.bodyForActor(emitter);if(id<0||id>=int(level.components.pieces.size()))return false;if(level.components.pieces[id].kind!=2)return true;
+  WorldActorLedger::Handle parent;if(!nativePhysicalParent(emitter,parent))return false;if(parent.slot<0||actors.slots[parent.slot].nativeClass!=2)return true;
+  const int group=actorOwners.wrapperForActor(parent);if(group<0||group>=int(tanks.size())||!tanks[group].attachment.known)return false;team=tanks[group].attachment.owner;return true;
+ }
  //Readers for the migrated contact profiles: physical parent and child order
  //come from retained4833b0 links, never semantic owner IDs or a rebuilt list.
  bool nativeLiquidContactNode(WorldActorLedger::Handle actor,NativeLiquidContactSelection::Node& out)const{
@@ -5870,8 +5961,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   for(auto child:node.children){if(!Selection::same(next,child)||!Selection::same(physicalLinks.nodes[child.slot].parent,actor))return false;next=physicalLinks.nodes[child.slot].next;}if(next.slot>=0)return false;
   NativeActorGeometry geometry;bool known=false;const int index=nativeLiquidDrips.find(actor),group=actorOwners.wrapperForActor(actor),body=actorOwners.bodyForActor(actor);
   if(index>=0){node.flags=liquidDrips[index].flags;const auto& data=nativeLiquidDrips.entries[index].data;node.liquidSubtype=data[4];node.emitterParent=uint16_t(data[0]|(uint16_t(data[1])<<8));known=nativeLiquidDripGeometry(actor,geometry);}
-  else if(node.nativeClass==1){const auto* body=nativeProjectileContactBody(actor);if(!body)return false;node.flags=body->flags;if(node.flags&4u)known=nativeProjectileContactGeometry(actor,geometry);}
-  else if(group>=0){const auto* root=nativeTankContactPose(group);if(!root)return false;node.flags=root->flags;known=nativeTankCachedContactGeometry(actor,geometry);}
+  else if(node.nativeClass==1){const auto* body=nativeProjectileContactBody(actor);if(!body)return false;node.flags=body->flags;int team;if(nativeProjectileCollisionTeam(actor,team))node.projectileOwner=team;if(node.flags&4u)known=nativeProjectileContactGeometry(actor,geometry);}
+  else if(group>=0){const auto* root=nativeTankContactPose(group);if(!root)return false;node.flags=root->flags;if(group<int(tanks.size())&&tanks[group].attachment.known)node.compoundOwner=tanks[group].attachment.owner;known=nativeTankCachedContactGeometry(actor,geometry);}
   else if(node.nativeClass==10){const auto* state=nativeFlyingContactState(actor,false);if(!state||parent.slot>=0)return false;node.flags=nativeDeviceMotion[actor.slot].flags;if(node.flags&4u)known=nativeCarrierGeometry(actor,geometry);}
   else if(node.nativeClass>=30&&node.nativeClass<=33){NativeReceiverContactView state;if(!nativeReceiverContactView(actor,state)||!NativePhysicalLinks::same(state.parent,parent)||!state.flags)return false;node.flags=*state.flags;if(node.flags&4u)known=nativeReceiverCachedContactGeometry(actor,geometry);}
   else if(const int carrierIndex=nativeCarrierLiquidIndex(actor);carrierIndex>=0){node.flags=carrierIndex?nativeMagnetCommonFlags:nativeCarrierPoseFlags;if(node.flags&4u){known=nativeCarrierGeometry(actor,geometry);if(known&&carrierIndex==0){const auto* bounds=nativeContactBounds.local(actor);if(!bounds)known=false;else geometry.bounds=*bounds;}}}
@@ -5891,7 +5982,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   out=std::move(node);return true;
  }
  //4994f0 root and499a70 sorted leaf class admission retain unresolved owners.
- static NativeActorContactSelection::Status nativeCompoundRootAdmission(const NativeActorContactSelection::Node& compound,const NativeActorContactSelection::Node& leaf){using S=NativeActorContactSelection;if(compound.nativeClass<0||leaf.nativeClass<0)return S::Unresolved;if(compound.nativeClass==11)return leaf.nativeClass==10?S::Miss:S::Hit;if(leaf.nativeClass==1&&(compound.nativeClass==2||compound.nativeClass==13||compound.nativeClass==30||compound.nativeClass==34))return S::Unresolved;return S::Hit;}
+ static NativeActorContactSelection::Status nativeCompoundRootAdmission(const NativeActorContactSelection::Node& compound,const NativeActorContactSelection::Node& leaf){using S=NativeActorContactSelection;if(compound.nativeClass<0||leaf.nativeClass<0)return S::Unresolved;if(compound.nativeClass==11)return leaf.nativeClass==10?S::Miss:S::Hit;if(leaf.nativeClass==1&&compound.nativeClass==2){if(leaf.projectileOwner<0||compound.compoundOwner<0)return S::Unresolved;return leaf.projectileOwner==compound.compoundOwner?S::Miss:S::Hit;}if(leaf.nativeClass==1&&(compound.nativeClass==13||compound.nativeClass==30||compound.nativeClass==34))return S::Unresolved;return S::Hit;}
  static NativeActorContactSelection::Status nativeCompoundLeafAdmission(const NativeActorContactSelection::Node& first,const NativeActorContactSelection::Node& second){using S=NativeActorContactSelection;if(first.nativeClass<0||first.nativeClass>255||second.nativeClass<0||second.nativeClass>255)return S::Unresolved;const auto& low=first.nativeClass<second.nativeClass?first:second;const auto& high=first.nativeClass<second.nativeClass?second:first;if(low.nativeClass==1){if(high.nativeClass==1)return S::Miss;if(high.nativeClass==10||high.nativeClass==16||high.nativeClass==30)return S::Unresolved;return S::Hit;}if(low.nativeClass==10)return S::Miss;if(low.nativeClass==19){if(first.actor.slot<0||first.actor.slot>=WorldActorLedger::Capacity)return S::Unresolved;return NativeLiquidDripRegistry::pairAdmitted(first.actor.slot,19,0,0)?S::Hit:S::Miss;}if(high.nativeClass==10)return S::Miss;if(high.nativeClass==19){if(high.liquidSubtype<0||high.liquidSubtype>255)return S::Unresolved;if(high.liquidSubtype==7&&high.emitterParent==low.parent)return S::Miss;}return S::Hit;}
  NativeActorContactSelection::PairResult nativeSelectContactPair(WorldActorLedger::Handle first,WorldActorLedger::Handle second)const{using S=NativeActorContactSelection;if(paused)return {S::Miss,{},{}};S::Node a,b;if(!actors.valid(first)||!actors.valid(second)||!nativeActorContactNode(first,a)||!nativeActorContactNode(second,b))return {};return S::selectPair(a,b,[this](auto actor,auto& out){return nativeActorContactNode(actor,out);},nativeCompoundRootAdmission,nativeCompoundLeafAdmission,level.meshes,carrierInputTables.sine);}
  //Live compound candidate queries share canonical caches and class providers.
@@ -5957,6 +6048,44 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(secondVelocity)gb.velocity=*secondVelocity;
   const auto result=NativeRadialContact::response(NativeRadialContact::shape(ga.geometry.position,ga.geometry.matrix,ga.geometry.bounds),NativeRadialContact::shape(gb.geometry.position,gb.geometry.matrix,gb.geometry.bounds),ga.velocity,gb.velocity,ga.geometry.mass,gb.geometry.mass,*ga.flags,*gb.flags,level.meshes,carrierInputTables.sine);int sample=-1;bool sheep=false;if(result.impactSpeed>65536){const auto& leaf=actors.slots[second.slot];if(leaf.nativeClass<2)sample=26;else if(leaf.nativeClass==9){const int source=leaf.provenance.source;if(source<0||source>=int(level.data.entities.size())||level.data.entities[source].role!=9)return S::Unresolved;sheep=level.data.entities[source].subtype==4;sample=sheep?38:25;}}if(preflight)return S::Hit;
   if(transfer.slot>=0)commitNativeSharedBurnStart(context,transfer,uint8_t(status.remaining-1),status.period,status.intensity,fire);if(!publishNativeContactVelocity(ga,result.first)||!publishNativeContactVelocity(gb,result.second))throw std::runtime_error("Native pair response lost root velocity ownership");if(sample>=0){const auto point=SourceCombat::worldPoint(ga.geometry.position);if(sheep)sheepContactSound(physics.sound,sample,point.x,point.y,point.z,80);else worldSound(physics.sound,4,sample,point.x,point.y,point.z,80);}const auto free=[](const NativeContactRootAccess& root){if(root.directMotion){ContactMotionMode mode{*root.directMotion,3};mode.request(*root.flags,true);*root.directMotion=mode.bits;}else root.mode->request(*root.flags,true);};free(ga);free(gb);if(impact)*impact=result.impactSpeed;return S::Hit;
+ }
+ //49c860 ->49ca20(class0 versus class1) ->497160 ->4975a0.
+ //This joins the demonstrated loose component/default projectile profile.
+ //497890 finds no victim tank for an actual parentless class0, so even
+ //lethal damage has no tank kill-credit callback. Attached/special/burning
+ //profiles remain explicit unresolved dependencies, never protected no-ops.
+ NativeActorContactSelection::Status respondNativeProjectileComponentContact(NativeResourceStartupContext& context,WorldActorLedger::Handle projectile,WorldActorLedger::Handle target,bool preflight=false){
+  using S=NativeActorContactSelection;if(paused)return S::Miss;auto* shot=nativeProjectileBody(context,projectile);auto* body=nativeBodyContactPose(target);WorldActorLedger::Handle parent;
+  if(context.source!=&level||!shot||!body||!actors.valid(target)||actors.slots[target.slot].nativeClass!=0||!nativePhysicalParent(target,parent)||parent.slot>=0||!physicalLinks.children(target).empty()||((shot->flags|body->flags)&0x10000u))return S::Unresolved;
+  const uint32_t type=le32(shot->privateData.data());if(type>=61||nativeProjectileLiquidContactKind(type)!=0)return S::Unresolved;ProjectilePayload payload;payload.type=int(type);payload.factor=int32_t(le32(shot->privateData.data()+4));DamagePacket packet{};const bool direct=payload.packet(projectileData,packet);
+  const auto services=nativeSharedBodyDamageServices(context,sidebarDamageServices(nativeBodyDamageServices));
+  if(direct&&damageNativeComponentPresented(target,packet,services.component,services.death,true)!=PacketDamageHandled)return S::Unresolved;
+  if(direct){NativeGraphicPool::Handle graphic;if(!nativeActorCommonGraphic(context,target,graphic)||!publishNativeActorGraphicFeedback(context,target,true)||(graphic.slot>=0&&(!context.renderNodes||!context.renderNodes->canRelease(context.graphics,graphic))))return S::Unresolved;}
+
+  if(respondNativeSharedContactPair(context,projectile,target,projectile,target,true)!=S::Hit)return S::Unresolved;
+  if(preflight)return S::Hit;
+  if(direct&&(damageNativeComponentPresented(target,packet,services.component,services.death)!=PacketDamageHandled||!publishNativeActorGraphicFeedback(context,target)))throw std::runtime_error("Native default projectile lost admitted component damage/graphic feedback");
+  shot->flags|=0x10u;
+  if(respondNativeSharedContactPair(context,projectile,target,projectile,target)!=S::Hit)throw std::runtime_error("Native default projectile lost admitted shared momentum");return S::Hit;
+ }
+ NativeActorContactSelection::Status dispatchNativeProjectileComponentPair(NativeResourceStartupContext& context,WorldActorLedger::Handle projectile,const NativeActorContactSelection::PairLookupResult& hit){
+  using S=NativeActorContactSelection;if(hit.status!=S::Hit)return hit.status;
+  if(!S::same(hit.first,projectile)||!S::same(hit.root,hit.second)||!actors.valid(hit.root)||actors.slots[hit.root.slot].nativeClass!=0)return S::Unresolved;
+  if(respondNativeProjectileComponentContact(context,projectile,hit.root,true)!=S::Hit||backoutNativeContactPair(context,projectile,hit.root,true)!=S::Hit)return S::Unresolved;
+  if(backoutNativeContactPair(context,projectile,hit.root)!=S::Hit||respondNativeProjectileComponentContact(context,projectile,hit.root)!=S::Hit)throw std::runtime_error("Native projectile component pair lost admitted backout/response");return S::Hit;
+ }
+ //49ea80 ->49e540 ->49e8b0 default ->49ea20. Scenery receives
+ //the raw catalogue packet (not4975f0's captured rank multiplier).
+ NativeActorContactSelection::Status dispatchNativeProjectileScenery(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,const NativeActorContactSelection::SceneryResult& hit){
+  using S=NativeActorContactSelection;if(hit.status!=S::Hit)return hit.status;auto* body=nativeProjectileBody(context,actor);const auto* bounds=nativeContactBounds.local(actor);
+  if(!body||!bounds||hit.index<0||hit.index>=int(level.gridScenery.size())||!level.gridScenery[hit.index].active()||((body->flags&0x10000u)||(level.gridScenery[hit.index].flags&8u))||!physics.sound)return S::Unresolved;
+  const uint32_t type=le32(body->privateData.data());if(type>=61||nativeProjectileLiquidContactKind(type)!=0)return S::Unresolved;
+  const auto& definition=projectileData.definitions[type];const std::array<int32_t,3> previous{body->pose.previousWorld[3],body->pose.previousWorld[7],body->pose.previousWorld[11]};
+  if(!nativeContactSpatial.canPoseRoot(actor,previous,*bounds)||!translateNativePhysicalRoot(context,actor,previous,true)||(!definition.area&&!damageNativeSharedScenery(context,hit.index,definition.damage,true)))return S::Unresolved;
+  body->flags|=0x1020u;if(!translateNativePhysicalRoot(context,actor,previous)||!nativeContactSpatial.poseRoot(actor,previous,*bounds))throw std::runtime_error("Native projectile scenery lost admitted source backout");body->flags|=0x10u;
+  if(!definition.area&&!damageNativeSharedScenery(context,hit.index,definition.damage))throw std::runtime_error("Native projectile scenery lost admitted raw packet");
+  const auto result=NativeSceneryContactResponse::step({body->pose.world[3],body->pose.world[7],body->pose.world[11]},level.gridOrigin(hit.index),body->velocity,level.meshes,carrierInputTables.sine);body->velocity=result.velocity;
+  if(result.impactSpeed>0x8000)worldSound(physics.sound,4,26,body->pose.world[3]/65536.0,body->pose.world[7]/65536.0,body->pose.world[11]/65536.0,80);return S::Hit;
  }
  //497160 default ->4975a0; rocks1/2 add own vertical velocity to
  //the contacted leaf before the same response, then emit4:36. Type19
@@ -7095,9 +7224,45 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void updateFriendlyHover(){const int next=friendlyHoverContext(),mode=next>=0?(attackHeld&&canAttackContext()?2:5):-1;if(next!=friendlyHover||mode!=friendlyHoverMode){if(friendlyHover>=0&&friendlyHover<int(level.components.stacks.size()))for(int id:level.components.stacks[friendlyHover])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(0);friendlyHover=next;friendlyHoverMode=mode;}if(next>=0){for(int id:level.components.stacks[next])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(mode);contextMarkers->setHover(level.components.stacks[next].front());}else contextMarkers->setHover(-1);}
  //Existing host input/context phase, shared by legacy and native frame hosts.
  bool stepContextInterface(){if(paused||!physicalControls||!contextMarkers)return false;contextMarkers->step();updateContext();if(contextPending){contextPending=false;if(applyContext())contextMarkers->click();}contextMarkers->stepFeedback();return true;}
+ WorldActorLedger::Handle contextInspectionActor()const{
+  if(context.kind!=1||context.id<0)return {};
+  if(context.id<int(level.components.stacks.size())){
+   const auto& members=level.components.stacks[context.id];if(members.empty())return {};
+   const auto wrapper=actorOwners.wrapper(context.id);if(actors.valid(wrapper))return wrapper;
+   return actorOwners.body(members.front());
+  }
+  const int obstacle=context.id-int(level.components.pieces.size());
+  if(obstacle<0||obstacle>=int(physics.world.sourceObstacles.size())||!physics.obstacleAlive[obstacle])return {};
+  const auto& binding=physics.world.sourceObstacles[obstacle];if(binding[0]!=1&&binding[0]!=3)return {};
+  const int source=binding[1];if(source<0||source>=int(level.data.entities.size()))return {};
+  const auto& entry=level.data.entities[source];
+  if(entry.role==5||(entry.role==6&&entry.kind==1))return actorOwners.staticActor(source,1);
+  if(entry.role==6&&entry.kind==0)return actorOwners.staticActor(source,0);
+  if(entry.role==9)return actorOwners.resourceActor(source);
+  if(entry.role==10)return actorOwners.staticActor(source,0);
+  return {};
+ }
+ //43fa80 ->43fb20/440430 and440190/440560. A Ctrl preview with
+ //selected tanks does not change inspection. A pending click follows the
+ //press branch, not the ordinary hover branch that would otherwise run.
+ void updateSidebarInspection(){
+  const bool selected=!drive.selectedGroups().empty();const auto actor=contextInspectionActor();
+  auto refresh=[this](){sidebarInspection.inspectionRefresh();};
+  if(selected&&attackHeld)return;
+  if(context.kind!=1){
+   if(selected)sidebarInspection.temporaryTank({},refresh);
+   else {if(sidebarUnselectedActorHit)sidebarInspection.clear(refresh);sidebarUnselectedActorHit=false;}
+   return;
+  }
+  if(!selected)sidebarUnselectedActorHit=true;
+  if(!actors.valid(actor))return;const int kind=actors.slots[actor.slot].nativeClass;
+  if(contextPending){if(selected&&kind==30)sidebarInspection.object(actor,refresh);return;}
+  if(kind==2)sidebarInspection.temporaryTank(actor,refresh);
+  else if(kind==0||kind==9||kind==30||kind==34)sidebarInspection.object(actor,refresh);
+ }
  void updateContext(){
   if(!physicalControls)return;context=bodyTarget();
-  cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;updateEnemyHover();updateFriendlyHover();stepHoverIdentity();
+  cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;updateEnemyHover();updateFriendlyHover();stepHoverIdentity();updateSidebarInspection();
   contextMarkers->setCursor(contextCursorSelector(),cursorPoint);
  }
  int contextCursorSelector()const{
