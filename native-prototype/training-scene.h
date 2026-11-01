@@ -78,6 +78,7 @@ int trainingSceneTankResponseTest();
 int trainingScenePowerupTest();
 int trainingSceneMotorStartTest();
 int trainingSceneShieldTest();
+int trainingSceneCommonCleanupTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
 int trainingSceneWeapon18Test();
