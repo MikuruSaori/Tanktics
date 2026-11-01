@@ -53,6 +53,7 @@ struct TankAudio {
  static constexpr int PersistentSources=512+912;
  std::function<std::vector<DeviceAmbientSource>()> deviceSources;std::vector<TankEngineSound> devices=std::vector<TankEngineSound>(PersistentSources);std::vector<uint64_t> deviceGenerations=std::vector<uint64_t>(PersistentSources);
  uint8_t groupResponseCooldown=0;int32_t damageResponseCountdown=4;std::function<int(int,int)> rank;
+ std::shared_ptr<void> responseLifetime=std::make_shared<int>(0);
  bool nativeResponseMode=false;std::function<int(int)> responseIdentity,responseOwner;std::function<void(int)> immediateAttackResponse;
  NativeTankResponsePolicy nativeResponses{responses,groupResponseCooldown,damageResponseCountdown};
  //4065a0 initializes pitch step from response67 sample rate /24.

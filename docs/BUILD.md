@@ -273,3 +273,6 @@ The combined executable accepts --world-cannon-launch-test for original precisio
 
 
 `native-prototype/bin/tanktics-world.exe --world-deployment-target-test` runs the noninteractive original targeting registry and ordinary reinforcement begin/strict-contact/landing/automatic-acquisition lifecycle checks using StoneAge1 data. The broader command-queue regression includes these checks as well.
+
+
+`native-prototype/bin/tanktics-world.exe --world-tank-response-test` runs native response-policy/backend and ordinary radar departure/attachment, actor identity, PCM queue and audio-lifetime checks. Tests use the actual audio channel at zero FX volume.
