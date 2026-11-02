@@ -7,6 +7,8 @@ struct MissionRecord {int mode=1;std::vector<TrainingCommand> conditions,yes,no;
 using TrainingRecord=MissionRecord;
 struct MissionProgram {std::vector<TrainingRecord> records;std::vector<std::string> text;};
 using TrainingProgram=MissionProgram;
+//41ea10: unsigned bounds and null entries return no mission text; 4bb620 still clears the old message.
+const std::string& missionMessageText(const MissionProgram& program,int id){static const std::string empty;return uint32_t(id)<program.text.size()?program.text[size_t(uint32_t(id))]:empty;}
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 0:case 1:case 4:case 45:case 46:case 78:case 79:case 88:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 36:return 0;default:return -1;}}
  switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:return 2;case 84:return 5;

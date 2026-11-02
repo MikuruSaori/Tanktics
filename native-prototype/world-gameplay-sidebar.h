@@ -58,7 +58,10 @@ struct GameplaySidebar {
   drawFrame(palette,pixels,pitch);
   // The menu/zoom controls and empty inspection backgrounds are original
   // artwork only. They do not expose unimplemented gameplay commands.
-  for(int id:{12,16,6,49})blit(image(id),palette,pixels,pitch,id==12?readouts.inspectionBackground:0);swatches(palette,pixels,pitch,readouts.controlGroup);
+  //41a210 changes the background pointer only when that artwork state exists.
+  //The shipped TABG has no alternate state: retain its original parchment.
+  const auto& background=image(12);int state=readouts.inspectionBackground;if(state<0||state>=int(background.states.size())||background.states[state].empty())state=0;
+  blit(background,palette,pixels,pitch,state);for(int id:{16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
   if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
