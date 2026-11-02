@@ -139,6 +139,8 @@ struct NativePhysicalLinks {
  bool matches(Handle actor)const{return actor.slot>=0&&actor.slot<512&&same(nodes[actor.slot].actor,actor);}
  bool tracked(Handle actor)const{return ledger.valid(actor)&&matches(actor);}
  void unlink(Handle actor){if(!matches(actor))return;auto& node=nodes[actor.slot];if(matches(node.previous))nodes[node.previous.slot].next=node.next;else if(matches(node.parent)&&same(nodes[node.parent.slot].first,actor))nodes[node.parent.slot].first=node.next;if(matches(node.next))nodes[node.next.slot].previous=node.previous;node.parent=node.previous=node.next={};}
+ //483670 unlinks this actor only; pending children retain their raw parent UID.
+ bool eraseActor(Handle actor){if(!tracked(actor))return false;unlink(actor);nodes[actor.slot]={};return true;}
  bool erase(Handle actor){if(!matches(actor))return false;unlink(actor);auto child=nodes[actor.slot].first;for(int guard=0;guard<512&&matches(child);guard++){auto& node=nodes[child.slot];const auto next=node.next;node.parent=node.previous=node.next={};child=next;}nodes[actor.slot]={};return true;}
  bool touch(Handle actor){if(!ledger.valid(actor))return false;if(!matches(actor)){if(nodes[actor.slot].actor.slot>=0)erase(nodes[actor.slot].actor);nodes[actor.slot].actor=actor;}return true;}
  void prune(){for(int slot=0;slot<512;slot++)if(nodes[slot].actor.slot>=0&&!ledger.valid(nodes[slot].actor))erase(nodes[slot].actor);}
