@@ -45,6 +45,8 @@ struct Menu {
  void advanceCredits(Uint64 elapsed){if(screen!=21)return;creditElapsed+=elapsed;while(creditElapsed>=50){creditElapsed-=50;for(auto&r:creditRows)--r.y;if(creditRows[0].y<=creditTop){if(nextCredit<546){for(int i=0;i<14;i++)creditRows[i]=creditRows[i+1];creditRows[14]={nextCredit++,creditRows[13].y+creditPitch};}else if(creditRows[14].y<=creditTop){const auto remainder=creditElapsed;resetCredits();creditElapsed=remainder;}}}}
  // Original level IDs identify supported scenes; progression stays independent.
  static int implementedLevel(int campaign,int level){return campaign==4&&level>=0&&level<3?24+level:campaign==0&&level>=0&&level<3?level:-1;}
+ static bool sceneReplay(int result,int winner,bool requested,bool quitting,int level){return result==0&&winner>0&&requested&&!quitting&&level>=0;}
+ int sceneReturnScreen(int result,int winner)const{return result==0&&winner>0?(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3):0;}
  static int campaignForScreen(int n){return n==2?4:n==24?5:n>=3&&n<=6?n-3:-1;}
  bool campaignEnabled(int era)const{if(era==4||era==5||era==0)return true;for(int i=era-1;i<3;i++)if(progress[i]>5)return true;return false;}
  void setupProgression(){if(screen==1){for(auto&w:widgets)if(w.d.type==13){int era=w.d.id==10?5:w.d.id==15?4:w.d.id-11;w.enabled=campaignEnabled(era);w.normalFrame=w.frame=w.enabled?0:3;}}
@@ -116,7 +118,14 @@ struct MenuGamepadNavigation {
  void tick(Menu& menu,SDL_Window* window){if(pad&&!SDL_GamepadConnected(pad)){cancel(menu);scan();}if(!pad||!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)){heldDirection=0;return;}if(click==ClickState::ReleasePending&&pressedPresented){menu.controllerRelease();click=ClickState::Released;releasedPresented=false;}else if(click==ClickState::Released&&releasedPresented){menu.commitControllerAction();click=ClickState::Idle;}if(click!=ClickState::Idle){heldDirection=0;return;}bool anyHeld=false;for(int button=0;button<SDL_GAMEPAD_BUTTON_COUNT;button++)anyHeld|=SDL_GetGamepadButton(pad,SDL_GamepadButton(button));if(releaseGate(awaitingStartupRelease,anyHeld,SDL_GetTicks(),startupUnlockAt)){heldDirection=0;return;}const double lx=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX),ly=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY),rx=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX),ry=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY);const bool right=std::hypot(rx,ry)>std::hypot(lx,ly);const double x=right?rx:lx,y=right?ry:ly;int direction=0;if(std::max(std::abs(x),std::abs(y))>10000)direction=std::abs(x)>std::abs(y)?(x>0?4:3):(y>0?2:1);if(!direction){heldDirection=0;return;}const Uint64 now=SDL_GetTicks();if(direction!=heldDirection||now>=repeatAt){switch(direction){case 1:menu.navigate(0,-1);break;case 2:menu.navigate(0,1);break;case 3:menu.navigate(-1,0);break;case 4:menu.navigate(1,0);break;}tankticsControllerLastInput=true;repeatAt=now+(direction!=heldDirection?320:150);heldDirection=direction;}}
 };
 void require(bool ok,const char*message){if(!ok)throw std::runtime_error(message);}
-int selftest(Menu&m){tankticsInputModeTests();int checks=0;auto check=[&](bool b){require(b,"self-test failure");checks++;};
+void sceneRetryReturnTests(Menu& menu){
+ int checks=0;auto check=[&](bool ok,const char* why){require(ok,why);++checks;};const int savedCampaign=menu.selectedCampaign;
+ for(int campaign=0;campaign<6;campaign++){menu.selectedCampaign=campaign;const int expected=campaign==4?2:campaign==5?24:campaign+3;check(menu.sceneReturnScreen(0,1)==expected,"Declining a lost mission returns to its actual mission-selection screen");check(menu.sceneReturnScreen(0,0)==0&&menu.sceneReturnScreen(1,1)==0&&menu.sceneReturnScreen(0,-1)==0,"Victory, load errors and explicit pause exit retain their existing frontend route");}
+ check(Menu::sceneReplay(0,1,true,false,26),"Yes re-enters the same valid Training3 scene constructor");for(const auto& row:std::array<std::array<int,5>,5>{{{{1,1,1,0,26}},{{0,0,1,0,26}},{{0,1,0,0,26}},{{0,1,1,1,26}},{{0,1,1,0,-1}}}})check(!Menu::sceneReplay(row[0],row[1],bool(row[2]),bool(row[3]),row[4]),"Error, victory, No, application quit or unknown level cannot trigger retry");
+ menu.selectedCampaign=4;menu.selectedLevel=2;menu.loadScreen(menu.sceneReturnScreen(0,1));check(menu.screen==2&&menu.selectedCampaign==4,"Training3 loss No displays original training mission menu");menu.action(23);check(menu.requestedLevel==26&&menu.selectedLevel==2,"Training3 remains normally selectable after returning from loss");menu.loadScreen(0);menu.selectedCampaign=savedCampaign;
+ std::cout<<checks<<" mission retry admission and frontend return checks passed\n";
+}
+int selftest(Menu&m){sceneRetryReturnTests(m);tankticsInputModeTests();int checks=0;auto check=[&](bool b){require(b,"self-test failure");checks++;};
  for(size_t i=0;i<m.widgets.size();i++){auto d=m.widgets[i].d;check(m.hit(d.x,d.y)==int(i));check(m.hit(d.x+d.w,d.y+d.h)==int(i));}
  check(m.hit(-1,-1)==-1);check(m.hit(640,480)==-1);
  m.motion(400,150);m.button(true);check(m.widgets[m.hover].frame==3);m.button(false);check(m.tough&&m.widgets[m.hover].frame==2);m.button(true);check(m.widgets[m.hover].frame==4);m.motion(0,0);check(m.tough);m.motion(400,150);m.button(true);m.button(false);check(!m.tough);
@@ -177,6 +186,7 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
 #include "campaign-credits-tests.h"
 bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false,const std::string& preview="",int smoothMotion=-1,Soundtrack* soundtrack=nullptr){
+ for(;;){
  const bool training=preview.empty()&&menu.requestedLevel==24;const bool training2=preview.empty()&&menu.requestedLevel==25;const bool training3=preview.empty()&&menu.requestedLevel==26;
  const std::string source=preview.empty()?(menu.requestedLevel>=0&&menu.requestedLevel<3?"L:"+std::to_string(menu.requestedLevel):training2?"L:25":training3?"L:26":""):preview;
  if(!training&&source.empty()){menu.requestedLevel=-1;menu.notice="This mission is not reconstructed yet.";return false;}
@@ -193,11 +203,14 @@ bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* win
  SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
  if(result==0&&(training||training2||training3))menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo);else if(result==0&&preview.empty())menu.recordCampaignResult(menu.selectedCampaign,menu.selectedLevel,host.winner,flamethrowerDemo);
  if(result==0&&!host.quitRequested&&host.winner==0&&host.movie>=1){if(soundtrack)soundtrack->stop();const auto movieResult=playMediaMovie(window,renderer,home,host.movie,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);return host.displayEvent(event);});if(movieResult==StartupResult::Quit)host.quitRequested=true;}
+ if(Menu::sceneReplay(result,host.winner,host.retryRequested,host.quitRequested,mediaLevel)){menu.requestedLevel=mediaLevel;audio.setVolume(menu.fxVolume);continue;}
  if(soundtrack&&!host.quitRequested)soundtrack->frontend();
- menu.loadScreen(0);menu.motion(-1,-1);menu.quit=host.quitRequested;
+ const int returnScreen=preview.empty()?menu.sceneReturnScreen(result,host.winner):0;
+ menu.loadScreen(returnScreen);menu.motion(-1,-1);menu.quit=host.quitRequested;
  audio.setVolume(menu.fxVolume);
  if(result)menu.notice="World could not start: "+host.error;
  return result==0;
+ }
 }
 void mediaSceneIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer){
  const bool savedTen=menu.wide1610;menu.wide1610=false; //Existing scripted pause sequence explicitly selects16:9.

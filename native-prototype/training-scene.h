@@ -60,7 +60,7 @@ struct TrainingSceneHost {
  void toggleWidescreen(bool ten=false){const bool enabled=!(widescreen&&wide1610==ten);widescreen=enabled;wide1610=enabled&&ten;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
  std::function<void(int)> pauseSound{};
  std::function<void()> mediaTick{},outcomeStarted{};int movie=-1;
- bool fullscreen=true;
+ bool fullscreen=true;bool retryRequested=false;
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
  bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
