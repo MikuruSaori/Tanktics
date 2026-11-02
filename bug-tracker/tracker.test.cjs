@@ -17,12 +17,12 @@ test('reports persist, resolving archives without deleting, stale edits refuse, 
   try {
     await start();
     let result = await call('/api/items','POST',{title:'Test report',details:'Expected and actual',level:'Training 3',notes:'Keep this note',priority:'high',status:'open',attachments:[]});
-    assert.equal(result.status,201);const id=result.body.id;
+    assert.equal(result.status,201);const id=result.body.id;const ticketId=result.body.ticketId;assert.equal(ticketId,'TKT-001');
     result=await call('/api/items/'+id,'PATCH',{revision:1,status:'resolved'});assert.equal(result.status,200);
     let state=(await call('/api/state')).body;assert.equal(state.items.filter(i=>i.status!=='resolved').length,0);assert.equal(state.items.length,1);assert.equal(state.items[0].notes,'Keep this note');
     result=await call('/api/items/'+id,'PATCH',{revision:1,status:'open'});assert.equal(result.status,409);
     await new Promise(resolve=>app.server.close(resolve));await start();
-    state=(await call('/api/state')).body;assert.equal(state.items[0].status,'resolved');
+    state=(await call('/api/state')).body;assert.equal(state.items[0].status,'resolved');assert.equal(state.items[0].ticketId,ticketId);
     result=await call('/api/items/'+id,'PATCH',{revision:2,status:'open'});assert.equal(result.status,200);assert.equal(result.body.history.length,3);
     const forbidden=await call('/api/items/'+id,'PATCH',{revision:3,status:'resolved'},{Origin:'https://unrelated.example'});assert.equal(forbidden.status,403);
     const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK+8AAAAASUVORK5CYII=';
@@ -34,13 +34,25 @@ test('reports persist, resolving archives without deleting, stale edits refuse, 
     result=await call('/api/items/'+id,'PATCH',{revision:5,status:'deferred',deferralReason:'Native effect owner is missing.',revisit:'When shared transient rendering is connected.'});assert.equal(result.status,200);assert.equal(result.body.history.at(-1).action,'deferred');assert.equal(result.body.history.at(-1).revisit,'When shared transient rendering is connected.');assert.equal(result.body.details,'Preserved');assert.equal(result.body.attachments[0].id,shot.id);
     await new Promise(resolve=>app.server.close(resolve));await start();
     state=(await call('/api/state')).body;assert.equal(state.items.find(i=>i.id===id).deferral.reason,'Native effect owner is missing.');assert.equal(state.items.find(i=>i.id===id).status,'deferred');
-    result=await call('/api/items/'+id,'PATCH',{revision:6,status:'open'});assert.equal(result.status,200);assert.equal(result.body.history.at(-1).action,'resumed');assert.equal(result.body.history.at(-2).note,'Native effect owner is missing.');
+    result=await call('/api/items/'+id,'PATCH',{revision:6,status:'open'});assert.equal(result.status,200);assert.equal(result.body.ticketId,ticketId);assert.equal(result.body.history.at(-1).action,'resumed');assert.equal(result.body.history.at(-2).note,'Native effect owner is missing.');
     const image=await fetch(app.origin+shot.url);assert.equal(image.headers.get('content-type'),'image/png');assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png);
     result=await call('/api/attachments','POST',{name:'bad.svg',data:Buffer.from('<svg/>').toString('base64')});assert.equal(result.status,400);
     result=await call('/api/items','POST',{title:'',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(result.status,400);
     const before=(await call('/api/state')).body.items.length;
     await Promise.all(Array.from({length:5},(_,i)=>call('/api/items','POST',{title:'Concurrent '+i,details:'',level:'',notes:'',status:'open',priority:'normal'})));
-    state=(await call('/api/state')).body;assert.equal(state.items.length,before+5);assert.equal(new Set(state.items.map(i=>i.id)).size,state.items.length);
+    state=(await call('/api/state')).body;assert.equal(state.items.length,before+5);assert.equal(new Set(state.items.map(i=>i.id)).size,state.items.length);assert.equal(new Set(state.items.map(i=>i.ticketId)).size,state.items.length);assert.deepEqual(state.items.map(i=>i.ticketId),['TKT-001','TKT-002','TKT-003','TKT-004','TKT-005','TKT-006']);
     assert.ok(JSON.parse(await fs.readFile(path.join(dir,'issues.json.previous'),'utf8')).items.length>=before);
   } finally {if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('legacy reports get unique permanent sequential numbers without changing status or history',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{
+  const original={schema:1,version:1,nextId:8,items:[{id:'2a',status:'deferred',revision:4,history:[{action:'imported'}],notes:'Keep'},{id:'review-7',status:'open',revision:2,history:[]}]};
+  await fs.writeFile(path.join(dir,'issues.json'),JSON.stringify(original));app=await createTracker({dataDir:dir,port:0});
+  let saved=JSON.parse(await fs.readFile(path.join(dir,'issues.json'),'utf8'));assert.deepEqual(saved.items.map(i=>i.ticketId),['TKT-001','TKT-002']);assert.equal(saved.nextTicketNumber,3);
+  for(let i=0;i<original.items.length;i++){const {ticketId,...rest}=saved.items[i];assert.deepEqual(rest,original.items[i]);}
+  await new Promise(resolve=>app.server.close(resolve));await fs.writeFile(path.join(dir,'issues.json'),JSON.stringify({...saved,items:[...saved.items].reverse()}));app=await createTracker({dataDir:dir,port:0});
+  saved=(await(await fetch(app.origin+'/api/state')).json());assert.equal(saved.items.find(i=>i.id==='2a').ticketId,'TKT-001');assert.equal(saved.items.find(i=>i.id==='review-7').ticketId,'TKT-002');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });

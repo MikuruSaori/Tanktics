@@ -51,3 +51,7 @@ Preserve the distinct native continuation and unique unfinished work for their a
 
 ## Tracker deferral authority (user 2026-11-01)
 Core development may defer and resume bug/feature work using engineering judgment when a concrete missing dependency or feasibility blocker prevents faithful implementation. No individual approval is required for these scheduling calls. Use status deferred, record why and the dependency/milestone that triggers revisiting, preserve dated history, and reassess when the blocker changes. Deferred means unfinished, never resolved or delivered. User-only verification/resolution and existing acceptance/release rules remain in force. This authority does not resume explicitly paused work or authorize abandoning features, guessed behavior, or gameplay redesign.
+
+
+## Tracker ticket references (user 2026-11-01)
+Use the visible permanent ticketId (for example TKT-001 or TKT-002) in development updates, handoffs and user questions. The tracker API exposes ticketId on each item; find that item, then use its unchanged internal id and current revision for API updates. Never renumber tickets when their title/status changes. Preserve legacy IDs/history.

@@ -49,6 +49,18 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     queue = run.catch(() => {});
     return run;
   };
+  // Assign public numbers once; preserve old internal IDs and never reuse a number.
+  const initial=await read();
+  const numbered=initial.items.filter(item=>/^TKT-\d{3,}$/.test(item.ticketId||''));
+  const maxNumber=Math.max(0,...numbered.map(item=>Number(item.ticketId.slice(4))));
+  if(new Set(numbered.map(item=>item.ticketId)).size!==numbered.length)throw new Error('Duplicate ticket numbers; data left untouched.');
+  if(numbered.length!==initial.items.length||!Number.isSafeInteger(initial.nextTicketNumber)||initial.nextTicketNumber<=maxNumber){
+    await change(state=>{
+      let next=Math.max(maxNumber+1,Number.isSafeInteger(state.nextTicketNumber)?state.nextTicketNumber:1);
+      for(const item of state.items)if(!/^TKT-\d{3,}$/.test(item.ticketId||'')){item.ticketId='TKT-'+String(next++).padStart(3,'0');}
+      state.nextTicketNumber=next;
+    });
+  }
   let origin;
   function send(res, status, value, type = 'application/json; charset=utf-8') {
     res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
@@ -110,7 +122,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
         const item = await change(state => {
           const now = new Date().toISOString();
           let id; do { id = String(state.nextId++); } while (state.items.some(i => i.id === id));
-          const item = {id, kind: 'bug', ...values, ...(values.status==='deferred'?{deferral:deferral(input)}:{}), attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created', ...(values.status==='deferred'?{note:deferral(input).reason,revisit:deferral(input).revisit}:{})}]};
+          const item = {id, ticketId: 'TKT-'+String(state.nextTicketNumber++).padStart(3,'0'), kind: 'bug', ...values, ...(values.status==='deferred'?{deferral:deferral(input)}:{}), attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created', ...(values.status==='deferred'?{note:deferral(input).reason,revisit:deferral(input).revisit}:{})}]};
           state.items.push(item); return item;
         });
         return send(res, 201, item);

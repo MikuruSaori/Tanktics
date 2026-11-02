@@ -61,3 +61,9 @@ The top snapshot has three non-overlapping clickable categories: Needs work (ope
 Core development may defer and resume bug/feature work using engineering judgment when a concrete missing dependency or feasibility blocker prevents faithful implementation. No individual approval is required for these scheduling calls. Use status deferred, record why and the dependency/milestone that triggers revisiting, preserve dated history, and reassess when the blocker changes. Deferred means unfinished, never resolved or delivered. User-only verification/resolution and existing acceptance/release rules remain in force. This authority does not resume explicitly paused work or authorize abandoning features, guessed behavior, or gameplay redesign.
 
 Set deferred through Edit / notes with both Why deferred and Revisit when, or PATCH with revision, status:"deferred", deferralReason and revisit. Both text fields are required. Deferred cards show those fields and offer Resume work; resuming creates a dated history entry. Prior reasons stay in history.
+
+
+## Tracker ticket references (user 2026-11-01)
+Use the visible permanent ticketId (for example TKT-001 or TKT-002) in development updates, handoffs and user questions. The tracker API exposes ticketId on each item; find that item, then use its unchanged internal id and current revision for API updates. Never renumber tickets when their title/status changes. Preserve legacy IDs/history.
+
+Each card displays a prominent selectable ID with Copy ID. Search accepts the full ID. Editor/send-back headings show it too. ticketId uses one persistent sequential series (TKT-001, TKT-002, etc.) for all bugs and review checks. Existing reports receive a number once; new reports take nextTicketNumber. Status/title edits or sorting never renumber them. Old internal IDs and their search aliases remain valid. GET state and create/update responses expose the same identifier; clients cannot change it.
