@@ -128,6 +128,19 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
         return send(res, 201, item);
       }
       const match = url.pathname.match(/^\/api\/items\/([A-Za-z0-9-]+)$/);
+      if (req.method === 'DELETE' && match) {
+        const input=await body(req);
+        const deleted=await change(state=>{
+          const index=state.items.findIndex(item=>item.id===match[1]);
+          if(index<0)throw failure(404,'Ticket not found.');
+          const item=state.items[index];
+          if(input.revision!==item.revision)throw failure(409,'This ticket changed elsewhere. Reopen it before deleting.');
+          if(input.confirmTicketId!==item.ticketId)throw failure(400,'Confirm the exact ticket before deleting.');
+          state.items.splice(index,1);
+          return {deleted:true,ticketId:item.ticketId};
+        });
+        return send(res,200,deleted);
+      }
       if (req.method === 'PATCH' && match) {
         const input = await body(req);
         const updated = await change(async state => {

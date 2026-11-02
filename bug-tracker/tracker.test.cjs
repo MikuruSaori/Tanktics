@@ -56,3 +56,20 @@ test('legacy reports get unique permanent sequential numbers without changing st
   saved=(await(await fetch(app.origin+'/api/state')).json());assert.equal(saved.items.find(i=>i.id==='2a').ticketId,'TKT-001');assert.equal(saved.items.find(i=>i.id==='review-7').ticketId,'TKT-002');
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('delete requires current revision and exact ticket; persists and never reuses numbers',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{
+  app=await createTracker({dataDir:dir,port:0});
+  const call=async(method,route,data,headers={})=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('POST','/api/items',{title:'Disposable',details:'',level:'',notes:'',priority:'normal',status:'open'});const item=r.body;
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:item.ticketId},{Origin:'https://unrelated.example'});assert.equal(r.status,403);
+  r=await call('DELETE','/api/items/'+item.id,{revision:0,confirmTicketId:item.ticketId});assert.equal(r.status,409);
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:'wrong'});assert.equal(r.status,400);
+  assert.equal((await(await fetch(app.origin+'/api/state')).json()).items.length,1);
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:item.ticketId});assert.equal(r.status,200);assert.equal(r.body.ticketId,item.ticketId);
+  assert.equal(JSON.parse(await fs.readFile(path.join(dir,'issues.json.previous'),'utf8')).items[0].id,item.id);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});assert.equal((await(await fetch(app.origin+'/api/state')).json()).items.length,0);
+  r=await call('POST','/api/items',{title:'Next',details:'',level:'',notes:'',priority:'normal',status:'open'});assert.equal(r.body.ticketId,'TKT-002');assert.notEqual(r.body.id,item.id);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
