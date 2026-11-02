@@ -4,4 +4,4 @@ Set shell = CreateObject("WScript.Shell")
 Set files = CreateObject("Scripting.FileSystemObject")
 folder = files.GetParentFolderName(WScript.ScriptFullName)
 server = files.BuildPath(folder, "server.cjs")
-shell.Run "node """ & server & """ --open", 0, False
+shell.Run "node """ & server & """ --open --lan", 0, False

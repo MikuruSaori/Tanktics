@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const {createTracker} = require('./server.cjs');
+const {createTracker,accessPolicy} = require('./server.cjs');
 
 test('reports persist, resolving archives without deleting, stale edits refuse, and screenshots stay local', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tanktics-tracker-'));
@@ -99,4 +99,12 @@ test('MP4 attachments persist and support video MIME, HEAD, seeking and invalid-
   const fake=Buffer.from(bytes);fake.write('avif',8,'ascii');fake.write('avif',16,'ascii');fake.write('avif',20,'ascii');r=await call('/api/attachments',{name:'not-mp4.mp4',data:fake.toString('base64')});assert.equal(r.status,400);
   await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});const state=await(await fetch(app.origin+'/api/state')).json();assert.equal(state.items[0].attachments[0].type,'video/mp4');
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('LAN policy admits only local interface hosts, same-subnet peers and matching origins',()=>{
+ const interfaces={'Wi-Fi':[{family:'IPv4',internal:false,address:'192.168.1.113',netmask:'255.255.255.0'}],Public:[{family:'IPv4',internal:false,address:'203.0.113.4',netmask:'255.255.255.0'}]};
+ const local=accessPolicy(43179,false,interfaces),lan=accessPolicy(43179,true,interfaces);
+ assert.equal(local.allows('127.0.0.1:43179',undefined,'127.0.0.1'),true);assert.equal(local.allows('192.168.1.113:43179',undefined,'192.168.1.5'),false);
+ assert.deepEqual(lan.lanUrls,['http://192.168.1.113:43179']);assert.equal(lan.allows('192.168.1.113:43179','http://192.168.1.113:43179','192.168.1.5'),true);
+ for(const [host,origin,peer] of [['evil.example:43179',undefined,'192.168.1.5'],['192.168.1.113:43179','https://evil.example','192.168.1.5'],['192.168.1.113:43179',undefined,'192.168.2.5'],['192.168.1.113:43179',undefined,'203.0.113.5'],['203.0.113.4:43179',undefined,'127.0.0.1'],['192.168.1.113:43179','null','192.168.1.5']])assert.equal(lan.allows(host,origin,peer),false);
 });

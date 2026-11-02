@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
+const os = require('node:os');
 const {execFile} = require('node:child_process');
 const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'resolved']);
 const PRIORITIES = new Set(['normal', 'high', 'low']);
@@ -30,7 +31,14 @@ async function atomicWrite(file, value) {
   try { await fs.writeFile(temp, JSON.stringify(value, null, 2) + '\n', {flag: 'wx'}); await fs.rename(temp, file); }
   finally { await fs.unlink(temp).catch(() => {}); }
 }
-async function createTracker({projectRoot = path.resolve(__dirname, '..'), port = 43179, dataDir = path.join(projectRoot, 'bug-tracker-data')} = {}) {
+function accessPolicy(port,lan,interfaces=os.networkInterfaces()){
+  const ipv4=address=>{if(!/^\d+\.\d+\.\d+\.\d+$/.test(address))return null;const bytes=address.split('.').map(Number);return bytes.every(b=>b>=0&&b<=255)?bytes.reduce((v,b)=>(v*256+b)>>>0,0):null;};
+  const privateIp=address=>{const p=address.split('.').map(Number);return p[0]===10||p[0]===192&&p[1]===168||p[0]===172&&p[1]>=16&&p[1]<=31;};
+  const nets=lan?Object.values(interfaces).flat().filter(i=>i.family==='IPv4'&&!i.internal&&privateIp(i.address)&&ipv4(i.address)!==null&&ipv4(i.netmask)!==null):[];
+  const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port,...nets.map(i=>i.address+':'+port)]);
+  return {lanUrls:nets.map(i=>'http://'+i.address+':'+port),allows(host,origin,peer){peer=peer.replace(/^::ffff:/,'');const n=ipv4(peer);const local=peer==='127.0.0.1'||peer==='::1';const allowed=local||(n!==null&&privateIp(peer)&&nets.some(i=>(n&ipv4(i.netmask))===(ipv4(i.address)&ipv4(i.netmask))));return allowed&&hosts.has(host)&&(!origin||origin==='http://'+host);}};
+}
+async function createTracker({projectRoot = path.resolve(__dirname, '..'), port = 43179, dataDir = path.join(projectRoot, 'bug-tracker-data'), lan = false} = {}) {
   await fs.mkdir(path.join(dataDir, 'attachments'), {recursive: true});
   const file = path.join(dataDir, 'issues.json');
   try { await fs.writeFile(file, JSON.stringify({schema: 1, version: 1, nextId: 1, items: []}, null, 2) + '\n', {flag: 'wx'}); }
@@ -88,7 +96,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     }
     menuTitleSvg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" shape-rendering="crispEdges">'+runs.join('')+'</svg>';return menuTitleSvg;
   }
-  let origin;
+  let origin, access;
   function responseHeaders(type){return {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};}
   function send(res, status, value, type = 'application/json; charset=utf-8') {
     res.writeHead(status,responseHeaders(type));
@@ -119,9 +127,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
   }
   const server = http.createServer(async (req, res) => {
     try {
-      if (req.headers.host !== new URL(origin).host || (req.headers.origin && req.headers.origin !== origin)) throw failure(403, 'Only this local tracker can make requests.');
-      const url = new URL(req.url, origin);
-      if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, {app: MARKER});
+      if(!access.allows(req.headers.host,req.headers.origin,req.socket.remoteAddress))throw failure(403,'Only this tracker on the local computer or enabled home network can make requests.');
+      const requestOrigin='http://'+req.headers.host;
+      const url = new URL(req.url, requestOrigin);if(url.origin!==requestOrigin)throw failure(403,'Invalid tracker address.');
+      if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, {app: MARKER,lanUrls:access.lanUrls});
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, await fs.readFile(path.join(__dirname, 'index.html')), 'text/html; charset=utf-8');
       if(req.method==='GET'&&url.pathname==='/branding/icon.png')return send(res,200,(await originalTrackerIcon()).png,'image/png');
       if(req.method==='GET'&&(url.pathname==='/branding/icon.ico'||url.pathname==='/favicon.ico'))return send(res,200,(await originalTrackerIcon()).ico,'image/x-icon');
@@ -215,9 +224,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       throw failure(404, 'Not found.');
     } catch (error) { send(res, error.status || 500, {error: error.status ? error.message : 'Could not save or read tracker data. Your existing file has been preserved.'}); }
   });
-  await new Promise((resolve, reject) => {server.once('error', reject); server.listen(port, '127.0.0.1', resolve);});
+  await new Promise((resolve, reject) => {server.once('error', reject); server.listen(port, lan?'0.0.0.0':'127.0.0.1', resolve);});
   origin = 'http://127.0.0.1:' + server.address().port;
-  return {server, origin, file};
+  access=accessPolicy(server.address().port,lan);
+  return {server, origin, file, lanUrls:access.lanUrls};
 }
 function openBrowser(url) {
   if (process.platform === 'win32') execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url], {windowsHide: true}, () => {});
@@ -225,11 +235,11 @@ function openBrowser(url) {
 }
 if (require.main === module) {
   const args = process.argv.slice(2); const rootAt = args.indexOf('--project-root'); const projectRoot = rootAt >= 0 ? path.resolve(args[rootAt + 1]) : path.resolve(__dirname, '..');
-  createTracker({projectRoot}).then(app => {console.log('Tanktics Bug Tracker: ' + app.origin); if (args.includes('--open')) openBrowser(app.origin);}).catch(async error => {
+  createTracker({projectRoot,lan:args.includes('--lan')}).then(app => {console.log('Tanktics Bug Tracker: ' + app.origin);for(const url of app.lanUrls)console.log('Home Wi-Fi: '+url); if (args.includes('--open')) openBrowser(app.origin);}).catch(async error => {
     if (error.code === 'EADDRINUSE') {
       try { const response = await fetch('http://127.0.0.1:43179/api/health'); const health = await response.json(); if (health.app === MARKER) {if (args.includes('--open')) openBrowser('http://127.0.0.1:43179'); return;} } catch {}
     }
     console.error(error.message); process.exitCode = 1;
   });
 }
-module.exports = {createTracker};
+module.exports = {createTracker,accessPolicy};

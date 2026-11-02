@@ -1,19 +1,9 @@
 # Tanktics Bug Tracker
 
-Open `bug-tracker/start.vbs` to launch the local tracker in your browser. It needs
-the existing Node.js installation, but no internet connection, account or package
-download. The service listens only on `127.0.0.1:43179`. Opening the launcher again
-reuses the running tracker.
+Open `bug-tracker/start.vbs` to launch the tracker in your browser. It uses the existing Node.js installation and needs no internet account. The launcher enables home-Wi-Fi mode (`--lan`); direct `node bug-tracker/server.cjs` remains loopback-only by default. Opening the launcher again reuses the running tracker.
 
-Add a report with **Add bug**. A title is enough; level, details, notes and pasted
-or attached screenshots are optional. **Mark resolved** immediately removes a
-report from the active list. **Resolved** retains it with a **Reopen** action.
-Only the user verifying a fix should resolve it. Installed fixes awaiting the
-user's check remain **Ready to check**. The imported review checklist is separate
-from bug reports: verifying a review item does not silently resolve linked bugs.
-If a check fails, use **Send back to Open** and add what is still wrong through
-**Edit / notes**. Editing its status to **Open** and saving works too. Reopened
-checklist items appear in **Active** as review follow-ups, alongside bug reports.
+Add a report with **Add bug**. A title is enough; level, details and pasted/attached images or MP4s are optional. Open **Waiting on you** to **Verify fix** or **Send back** with what still fails. **Resolved archive** retains verified reports with **Reopen**. **Edit report** changes report details, never AI workflow state. AI manages progress/comparisons/deferrals through the API. Imported review checks remain separate from linked bugs.
+
 Sent-back reports have an orange edge and a **Sent back** badge. The send-back
 form accepts an optional description of what still fails. Expand **History**
 to see dated status transitions, return notes and the number of returns. Earlier
@@ -84,3 +74,7 @@ The whole tracker uses a restrained Tanktics menu-inspired dark palette: muted n
 The Bug Tracker heading uses the original local NEWHEAD large menu glyphs/palette, rendered at /branding/title.svg from native-prototype/assets. No original font data is committed or embedded in authored source. The heading retains accessible text and a plain-text fallback when local assets are unavailable.
 
 Tracker branding uses the original32x32 tank-over-checkmark icon recovered from the verified game executable, placed on a distinct red/gold surround. /branding/icon.png and /branding/icon.ico provide header/favicon and16/32/48/64/128 Windows icon sizes. The generated local bug-tracker-data/tracker-icon.ico can be used for shortcut icons; original art remains uncommitted. Subtitle: The sheep found a few bugs.
+
+## Home Wi-Fi access
+With --lan, the service listens on IPv4 and admits only loopback or peers in a discovered private LAN interface subnet. Host must exactly match localhost/loopback/an actual private interface IP with the service port, and a supplied Origin must match that address. Public-IP interfaces, other subnets, unrelated hostnames and foreign/null origins are refused. This is trusted home-LAN access, not internet hosting or authentication: permitted home devices can edit tickets. The laptop must be awake and tracker running. Current phone URL: http://192.168.1.113:43179 (may change after DHCP reassignment).
+Windows firewall exception is scoped to Node, TCP43179, Wi-Fi, local192.168.1.113 and remote192.168.1.0/24; network profile unchanged. Administrator approval is required to add the rule. If the address/subnet changes, reassess/update that narrow rule. No remote-access software or router port forwarding configured.
