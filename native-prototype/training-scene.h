@@ -77,6 +77,7 @@ int trainingSceneDeploymentTargetTest();
 int trainingSceneTankResponseTest();
 int trainingScenePowerupTest();
 int trainingSceneSceneryTest();
+int trainingSceneBoulderSlopeTest();
 int trainingSceneMotorStartTest();
 int trainingSceneShieldTest();
 int trainingSceneCommonCleanupTest();
