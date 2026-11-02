@@ -181,3 +181,8 @@ The user explicitly approved omitting Cruise Control from controller instruction
 ### Opening movie skip handoff (user requested 2026-11-01)
 
 Consume the opening skip gesture across mouse, keyboard and controller before allowing main-menu activation. Require the queue to drain, a350ms minimum settling interval and release of held buttons. This is an intentional input-safety modernization, not a claim about recovered original behavior.
+
+
+### 2026-11-01 - Loss retry input captions
+
+The original common-text5 retry caption is Play Again? Y/N in font4. Under the user-requested controller translation, last-used controller input displays Play Again? X/O and Cross/Circle answers Yes/No; keyboard/mouse restores the original caption. The earlier requested audio-finished Space/face/Options outcome dismissal may reveal the retry prompt, consumes that gesture, and requires a separate Yes/No answer. Original automatic100-visit loss retry timing and the audio-finished admission requirement remain separate. This is controller/input modernization, not claimed original controller behavior.
