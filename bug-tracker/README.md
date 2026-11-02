@@ -44,7 +44,7 @@ Prefer the local API over manually overwriting the JSON file while it is open:
   status makes it a dated `returned` history event without replacing report notes.
 - Full edits include `title`, `details`, `level`, `notes`, `priority`, `status`
   and `attachments` (an array of existing attachment IDs).
-- Status values: `open`, `in_progress`, `compare`, `ready`, `resolved`.
+- Status values: `open`, `in_progress`, `compare`, `ready`, `deferred`, `resolved`.
 - Priority values: `normal`, `high`, `low`.
 
 Requests from other browser origins are rejected. Stale edits return409 rather
@@ -54,4 +54,10 @@ keeps the editor open. The server uses no third-party packages or web assets.
 Run focused persistence/API checks with `node --test bug-tracker/tracker.test.cjs`.
 For an isolated test store, call exported `createTracker({dataDir, port: 0})`.
 
-The top snapshot counts each unresolved item once: Not started (open, no recorded work), Needs more work (open after work or return, including paused items), In progress (in_progress/compare), Waiting on you (ready). Counts reflect saved tracker state, not live agent activity; imported history may be incomplete. Needs attention excludes ready items.
+The top snapshot has three non-overlapping clickable categories: Needs work (open/in_progress/compare), Waiting on you (ready), Deferred (postponed and unfinished). Resolved stays in its separate archive. Detailed statuses and history remain inside reports.
+
+
+## Tracker deferral authority (user 2026-11-01)
+Core development may defer and resume bug/feature work using engineering judgment when a concrete missing dependency or feasibility blocker prevents faithful implementation. No individual approval is required for these scheduling calls. Use status deferred, record why and the dependency/milestone that triggers revisiting, preserve dated history, and reassess when the blocker changes. Deferred means unfinished, never resolved or delivered. User-only verification/resolution and existing acceptance/release rules remain in force. This authority does not resume explicitly paused work or authorize abandoning features, guessed behavior, or gameplay redesign.
+
+Set deferred through Edit / notes with both Why deferred and Revisit when, or PATCH with revision, status:"deferred", deferralReason and revisit. Both text fields are required. Deferred cards show those fields and offer Resume work; resuming creates a dated history entry. Prior reasons stay in history.

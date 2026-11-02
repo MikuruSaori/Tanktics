@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFile} = require('node:child_process');
-const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'resolved']);
+const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'resolved']);
 const PRIORITIES = new Set(['normal', 'high', 'low']);
 const MARKER = 'tanktics-local-bug-tracker-v1';
 
@@ -64,6 +64,9 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     if (!STATUSES.has(input.status) || !PRIORITIES.has(input.priority)) throw failure(400, 'Unknown status or priority.');
     return {title: string(input.title, 200, true), details: string(input.details, 20000), level: string(input.level, 120), notes: string(input.notes, 20000), status: input.status, priority: input.priority};
   }
+  function deferral(input) {
+    return {reason: string(input.deferralReason, 4000, true), revisit: string(input.revisit, 2000, true)};
+  }
   async function attachments(ids) {
     if (!Array.isArray(ids) || ids.length > 15) throw failure(400, 'Maximum 15 screenshots per report.');
     const out = [];
@@ -107,7 +110,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
         const item = await change(state => {
           const now = new Date().toISOString();
           let id; do { id = String(state.nextId++); } while (state.items.some(i => i.id === id));
-          const item = {id, kind: 'bug', ...values, attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created'}]};
+          const item = {id, kind: 'bug', ...values, ...(values.status==='deferred'?{deferral:deferral(input)}:{}), attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created', ...(values.status==='deferred'?{note:deferral(input).reason,revisit:deferral(input).revisit}:{})}]};
           state.items.push(item); return item;
         });
         return send(res, 201, item);
@@ -122,10 +125,12 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           const previous = item.status;
           if (input.title !== undefined) { Object.assign(item, fields(input)); item.attachments = await attachments(input.attachments || []); }
           else { if (!STATUSES.has(input.status)) throw failure(400, 'Unknown status.'); item.status = input.status; }
+          if(item.status==='deferred')item.deferral=deferral(input);
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
-          const entry = {at: item.updatedAt, action: returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          const entry = {at: item.updatedAt, action: item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
           if (input.reason !== undefined) entry.note = string(input.reason, 4000);
+          if(item.status==='deferred'){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}
           item.history ||= []; item.history.push(entry);
           return item;
         });
