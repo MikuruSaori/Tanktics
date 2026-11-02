@@ -51,3 +51,7 @@ Preserve the distinct native continuation and unique unfinished work for their a
 
 ## Tracker check before core development (user 2026-11-01)
 Before selecting or resuming core development, read the current tracker for new or reopened tickets. Investigate higher-priority reports first, or record a concrete missing dependency or feasibility blocker and revisit condition using status deferred. Old installed or awaiting-verification notes do not override a reopened status. Preserve permanent ticketId, dated history and user-only verification/resolution. Explicitly paused tickets remain paused. Weigh new minor reports against the active task rather than automatically interrupting substantial work, but do not silently bypass them; record the scheduling decision and its reason in the handoff.
+
+
+## Deleted-ticket cleanup (user 2026-11-02)
+When the user deletes a ticket, remove obsolete ticket-specific investigation code, temporary test executables, logs, patches and stale active handoff entries when they have no remaining development value. Keep shared implementations, relevant regression coverage, original evidence/backups and protected rollback checkpoints that serve other work. Do not recreate the deleted ticket or resume its investigation. Keep only a concise cleanup record when needed for continuity.
