@@ -10,7 +10,14 @@
 <style>.bug.sent-back{border-left:4px solid #b85d37}.pill.sent-back{background:#fff0df;color:#984323}.return-note{background:#fff7eb;border:1px solid #eed5b4;border-radius:7px;padding:10px 13px;margin-top:13px;font-size:14px;white-space:pre-wrap}.return-note strong{display:block;color:#8f4b27;margin-bottom:4px}.history-list{list-style:none;padding:0;margin:12px 0 0;border-left:2px solid #dde6dc}.history-list li{padding:0 0 14px 14px;font-size:13px;overflow-wrap:anywhere}.history-list time{display:block;color:#819084;font-size:12px}.history-note{white-space:pre-wrap;color:#566c5b;margin-top:4px}.history-status{color:#49614f}.return-help{color:#67796c;font-size:14px;margin:8px 0 17px}</style>
 <header><div><div class="eyebrow">Tanktics · Development</div><h1>Bug Tracker</h1><p class="header-note">A clear list of what needs fixing.</p></div><button class="primary" id="add">＋ Add bug</button></header>
 <main>
-<nav aria-label="Report views" role="tablist"><button role="tab" data-view="active" aria-selected="true">Active <span class="count" id="active-count">0</span></button><button role="tab" data-view="ready" aria-selected="false">Ready to check <span class="count" id="ready-count">0</span></button><button role="tab" data-view="resolved" aria-selected="false">Resolved <span class="count" id="resolved-count">0</span></button></nav>
+<section class="snapshot" aria-label="Current work snapshot" aria-live="polite">
+<div><strong id="snapshot-new">0</strong><span>Not started</span><small>Open; no work recorded yet</small></div>
+<div><strong id="snapshot-returned">0</strong><span>Needs more work</span><small>Returned or previously worked; may be paused</small></div>
+<div><strong id="snapshot-working">0</strong><span>In progress</span><small>Being worked on or compared with the original</small></div>
+<div><strong id="snapshot-waiting">0</strong><span>Waiting on you</span><small>Ready for you to check</small></div>
+</section>
+<style>.snapshot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}.snapshot>div{background:#fff;border:1px solid #d8e1d8;border-radius:12px;padding:16px}.snapshot strong{display:block;font-size:32px;color:#174f3d;line-height:1.2}.snapshot span{display:block;font-weight:650;margin-top:6px}.snapshot small{display:block;color:#627467;font-size:12px;margin-top:4px}.snapshot>div:last-child{background:#e8f0fc;border-color:#b9cfe8}@media(max-width:760px){.snapshot{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+<nav aria-label="Report views" role="tablist"><button role="tab" data-view="active" aria-selected="true">Needs attention <span class="count" id="active-count">0</span></button><button role="tab" data-view="ready" aria-selected="false">Ready to check <span class="count" id="ready-count">0</span></button><button role="tab" data-view="resolved" aria-selected="false">Resolved <span class="count" id="resolved-count">0</span></button></nav>
 <div class="toolbar"><input class="search" id="search" type="search" placeholder="Search bugs, levels or notes…" aria-label="Search reports"><select id="filter" aria-label="Filter status"><option value="all">All statuses</option><option value="sent_back">Sent back</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="compare">Compare original</option><option value="ready">Ready to check</option></select><span class="save-status" id="connection" role="status">Connecting…</span></div>
 <p class="section-note" id="view-note">Mark a bug resolved after you check the fix. It moves out of this list automatically.</p>
 <section class="items" id="items" aria-label="Reports"></section>
@@ -35,7 +42,14 @@ async function api(url, method='GET', data) {const result=await fetch(url,{metho
 function connection(text, error=false){$('connection').textContent=text;$('connection').classList.toggle('error',error);}
 async function refresh(force=false){try{const next=await api('/api/state');if(!state||next.version!==state.version||force){state=next;render();}connection('Saved on this computer');}catch(error){connection('Not connected · reopen the tracker to reconnect',true);}}
 function showToast(text, undo){clearTimeout(toastTimer);$('toast-text').textContent=text;$('toast').hidden=false;$('undo').hidden=!undo;undoAction=undo;toastTimer=setTimeout(()=>{$('toast').hidden=true;undoAction=null;},10000);}
-function active(item){return item.status!=='resolved'&&(item.kind!=='review'||item.status!=='ready');}
+function active(item){return ['open','in_progress','compare'].includes(item.status);}
+function snapshotBucket(item){
+ if(item.status==='ready')return 'waiting';
+ if(item.status==='in_progress'||item.status==='compare')return 'working';
+ if(item.status!=='open')return null;
+ const worked=(item.history||[]).some(h=>h.action==='returned'||['in_progress','compare','ready','resolved'].includes(h.previousStatus)||['in_progress','compare','ready','resolved'].includes(h.status));
+ return worked?'returned':'new';
+}
 function returns(item){return (item.history||[]).filter(h=>h.action==='returned'||h.previousStatus==='ready'&&h.status==='open');}
 function sentBack(item){return item.status!=='ready'&&item.status!=='resolved'&&returns(item).length>0;}
 function stamp(value){return new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
@@ -43,11 +57,14 @@ function historyLabel(h){if(h.action==='imported')return 'Imported from previous
 function matching(item){if(view==='resolved')return item.status==='resolved';if(view==='ready')return item.status==='ready';return active(item);}
 function render(){
  if(!state)return;
+ const totals={new:0,returned:0,working:0,waiting:0};
+ for(const item of state.items){const bucket=snapshotBucket(item);if(bucket)totals[bucket]++;}
+ for(const [bucket,count] of Object.entries(totals))$('snapshot-'+bucket).textContent=count;
  $('active-count').textContent=state.items.filter(active).length;
  $('ready-count').textContent=state.items.filter(i=>i.status==='ready').length;
  $('resolved-count').textContent=state.items.filter(i=>i.status==='resolved').length;
  $('filter').hidden=view==='resolved';
- $('view-note').textContent=view==='resolved'?'Your resolved reports are kept here. Reopen one if the problem returns.':view==='ready'?'These changes are installed and waiting for your check. Verifying a checklist item leaves linked bug reports separate.':'Mark a bug resolved after you check the fix. It moves out of this list automatically.';
+ $('view-note').textContent=view==='resolved'?'Your resolved reports are kept here. Reopen one if the problem returns.':view==='ready'?'These changes are installed and waiting for your check. Verifying a checklist item leaves linked bug reports separate.':'These items still need development attention. Fixes ready for your check are listed separately in Ready to check.';
  const query=$('search').value.toLocaleLowerCase(),filter=$('filter').value;
  const items=state.items.filter(matching).filter(i=>view==='resolved'||filter==='all'||(filter==='sent_back'?sentBack(i):i.status===filter)).filter(i=>[i.id,i.title,i.level,i.details,i.notes,...(i.history||[]).map(h=>h.note||'')].join(' ').toLocaleLowerCase().includes(query));
  const rank={high:0,normal:1,low:2};items.sort((a,b)=>view==='resolved'?b.updatedAt.localeCompare(a.updatedAt):(rank[a.priority]??1)-(rank[b.priority]??1)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id,undefined,{numeric:true}));

@@ -53,3 +53,5 @@ keeps the editor open. The server uses no third-party packages or web assets.
 
 Run focused persistence/API checks with `node --test bug-tracker/tracker.test.cjs`.
 For an isolated test store, call exported `createTracker({dataDir, port: 0})`.
+
+The top snapshot counts each unresolved item once: Not started (open, no recorded work), Needs more work (open after work or return, including paused items), In progress (in_progress/compare), Waiting on you (ready). Counts reflect saved tracker state, not live agent activity; imported history may be incomplete. Needs attention excludes ready items.
