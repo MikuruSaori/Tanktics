@@ -11,6 +11,16 @@ report from the active list. **Resolved** retains it with a **Reopen** action.
 Only the user verifying a fix should resolve it. Installed fixes awaiting the
 user's check remain **Ready to check**. The imported review checklist is separate
 from bug reports: verifying a review item does not silently resolve linked bugs.
+If a check fails, use **Send back to Open** and add what is still wrong through
+**Edit / notes**. Editing its status to **Open** and saving works too. Reopened
+checklist items appear in **Active** as review follow-ups, alongside bug reports.
+Sent-back reports have an orange edge and a **Sent back** badge. The send-back
+form accepts an optional description of what still fails. Expand **History**
+to see dated status transitions, return notes and the number of returns. Earlier
+Ready-to-check → Open edits are recognized too; no migration overwrites them.
+When offered for verification again they show **Ready again**, retaining history.
+Development must consider all open/in-progress/compare items, including review
+follow-ups; do not filter the work queue to only items whose kind is `bug`.
 
 All actual user data is in `bug-tracker-data/issues.json`, screenshots in
 `bug-tracker-data/attachments/`. Atomic saves retain the preceding state in
@@ -19,9 +29,10 @@ automatic synchronization with the old ChatGPT Page, which remains historical.
 
 ## Development handoff
 
-Read the local data before choosing a bug. Preserve user notes, IDs and statuses.
-The game-development pause remains in effect: adding or editing a report does
-not resume development. Changes to this tracker do not change the playable game.
+Read the local data before choosing a bug, including the latest return reason in
+its history. Preserve user notes, IDs and statuses. Adding/editing a report does
+not itself pause or resume game development; follow the user's current core-work
+instructions. Changes to this tracker do not change the playable game.
 
 Prefer the local API over manually overwriting the JSON file while it is open:
 
@@ -29,6 +40,8 @@ Prefer the local API over manually overwriting the JSON file while it is open:
 - `POST /api/items` adds a report.
 - `PATCH /api/items/:id` updates one report; pass its current `revision`.
 - A minimal status update is `{ "revision": 1, "status": "ready" }`.
+- Sending back uses `status: "open"` and optional `reason`; the previous ready
+  status makes it a dated `returned` history event without replacing report notes.
 - Full edits include `title`, `details`, `level`, `notes`, `priority`, `status`
   and `attachments` (an array of existing attachment IDs).
 - Status values: `open`, `in_progress`, `compare`, `ready`, `resolved`.

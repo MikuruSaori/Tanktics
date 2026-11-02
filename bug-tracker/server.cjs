@@ -123,7 +123,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if (input.title !== undefined) { Object.assign(item, fields(input)); item.attachments = await attachments(input.attachments || []); }
           else { if (!STATUSES.has(input.status)) throw failure(400, 'Unknown status.'); item.status = input.status; }
           item.updatedAt = new Date().toISOString(); item.revision++;
-          item.history ||= []; item.history.push({at: item.updatedAt, action: 'updated', previousStatus: previous, status: item.status});
+          const returned = previous === 'ready' && item.status === 'open';
+          const entry = {at: item.updatedAt, action: returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          if (input.reason !== undefined) entry.note = string(input.reason, 4000);
+          item.history ||= []; item.history.push(entry);
           return item;
         });
         return send(res, 200, updated);

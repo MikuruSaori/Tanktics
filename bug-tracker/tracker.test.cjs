@@ -28,6 +28,8 @@ test('reports persist, resolving archives without deleting, stale edits refuse, 
     const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK+8AAAAASUVORK5CYII=';
     result=await call('/api/attachments','POST',{name:'tiny.png',data:png});assert.equal(result.status,201);const shot=result.body;
     result=await call('/api/items/'+id,'PATCH',{revision:3,title:'Edited',details:'Preserved',level:'Stone Age 1',notes:'A note',priority:'normal',status:'ready',attachments:[shot.id]});assert.equal(result.status,200);assert.equal(result.body.attachments[0].id,shot.id);
+    result=await call('/api/items/'+id,'PATCH',{revision:4,status:'open',reason:'Still fails when returning from Training.'});assert.equal(result.status,200);assert.equal(result.body.history.at(-1).action,'returned');assert.equal(result.body.history.at(-1).note,'Still fails when returning from Training.');assert.equal(result.body.details,'Preserved');assert.equal(result.body.notes,'A note');assert.equal(result.body.attachments[0].id,shot.id);
+    const saved=JSON.parse(await fs.readFile(path.join(dir,'issues.json'),'utf8'));assert.equal(saved.items[0].history.at(-1).note,'Still fails when returning from Training.');
     const image=await fetch(app.origin+shot.url);assert.equal(image.headers.get('content-type'),'image/png');assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png);
     result=await call('/api/attachments','POST',{name:'bad.svg',data:Buffer.from('<svg/>').toString('base64')});assert.equal(result.status,400);
     result=await call('/api/items','POST',{title:'',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(result.status,400);
