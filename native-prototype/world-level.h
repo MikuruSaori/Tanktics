@@ -824,6 +824,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   l.components.temporaryState=[this](int body){stepPlayableTemporaryState(body);};
 
   l.components.groupChanged=[this](int group,int added){const auto previous=actorOwners.wrapper(group);tankChanged(group,added);syncNativePhysicalGroup(group);if(added<0)notifySidebarModel(previous);};l.components.contactAssembly=[this](int group,int){writeNativeTankContactBounds(group);};
+  //49cc60 suppresses assembly sample27 only for an overloaded newly added radar.
+  physics.assemblySoundAllowed=[this](int group,int body){const auto composition=tankComposition(level.components,drive.data,group);return level.components.pieces[body].kind!=3||uint8_t(composition.load)<=uint8_t(composition.power);};
   combat=std::make_unique<SourceCombat>(physics,drive,l.meshes,l.scene,projectileData,carrierInputTables.sine);
   combat->actors=&actors;
   combat->orderAccepted=[this](int group,int){if(group>=0&&group<int(tanks.size())&&tanks[group].live)tanks[group].modes.requestAttack();};
