@@ -1735,6 +1735,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(bodyDynamics==BodyDynamics::NativeConstructor){if(nativeProtectionTransforms.empty())nativeProtectionTransforms.resize(512);for(auto actor:{wrapper,shell}){auto& owner=nativeProtectionTransforms[actor.slot];if(!owner.known||!NativePhysicalLinks::same(owner.actor,actor)){owner.actor=actor;owner.clock=NativePhysicalLinks::same(actor,shell)?shellClock:NativeActorTransformClock{};owner.known=true;}}}
   nativeProtectionBindings[wrapper.slot]=binding;nativeProtectionParents[item.slot]=wrapper;nativeProtectionParents[shell.slot]=wrapper;
   if(physicalLinksReady){physicalLinks.observe(item,wrapper);physicalLinks.observe(shell,wrapper);}
+  for(auto actor:{wrapper,shell})if(actor.slot<int(nativeDeviceMotion.size())){auto& common=nativeDeviceMotion[actor.slot];if(NativePhysicalLinks::same(common.actor,actor)&&!common.constructorOwner.expired())common.parent=NativePhysicalLinks::same(actor,shell)?wrapper:WorldActorLedger::Handle{};}
   if(binding.motionKnown){if(nativeDeviceMotion.empty())nativeDeviceMotion.resize(512);NativeDeviceMotion motion;motion.actor=item;motion.parent=wrapper;motion.flags=(binding.flags|0x40000u)&~4u;motion.velocity=SourceCombat::fixedPoint(binding.state.velocity);motion.motion=binding.motion;for(auto it=nativeProtectionReleases.begin();it!=nativeProtectionReleases.end();){if(it->item.slot==item.slot&&it->item.generation==item.generation){motion.velocity=it->velocity;motion.motion=it->motion;motion.forced=it->forced;it=nativeProtectionReleases.erase(it);}else ++it;}nativeDeviceMotion[item.slot]=motion;}
   return true;
  }
@@ -2344,12 +2345,21 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const int cls=actors.slots[actor.slot].nativeClass;
   if(cls==2){auto* tank=nativeTankContactPose(actorOwners.wrapperForActor(actor));return tank?&tank->flags:nullptr;}
   if(auto* device=nativeDeviceCommon(context,actor))return &device->flags;
+  if(auto* field=nativeProtectionCommon(context,actor))return &field->flags;
   if(cls==11||cls==3)return nativeCarrierLiquidFlags(actor);
   if(cls==10){if(!context.flyingBody||!NativePhysicalLinks::same(context.flyingBody->actor,actor)||actor.slot>=int(nativeDeviceMotion.size()))return nullptr;auto& state=nativeDeviceMotion[actor.slot];return NativePhysicalLinks::same(state.actor,actor)?&state.flags:nullptr;}
   if(cls>=30&&cls<=33){auto& state=context.receiverPoses[actor.slot];return state.pose.known&&NativePhysicalLinks::same(state.actor,actor)?&state.flags:nullptr;}
   if(cls==1){auto* projectile=nativeProjectileBody(context,actor);return projectile?&projectile->flags:nullptr;}
   if(cls==19){const int index=nativeLiquidDrips.find(actor);return index>=0&&liquidDrips[index].nativeGraphicOwner.lock()==context.clockLifetime?&liquidDrips[index].flags:nullptr;}
   return nullptr;
+ }
+ //486db0/486cd0 common prefix only: no substituted pose/graphic/contact readiness.
+ NativeDeviceMotion* nativeProtectionCommon(NativeResourceStartupContext& context,WorldActorLedger::Handle actor){
+  if(context.source!=&level||!context.clockLifetime||!actors.valid(actor)||actor.slot>=int(nativeDeviceMotion.size()))return nullptr;const auto& slot=actors.slots[actor.slot];if(!((slot.nativeClass==26&&slot.provenance.kind==ActorProvenance::ProtectionWrapper)||(slot.nativeClass==27&&slot.provenance.kind==ActorProvenance::ProtectionShell)))return nullptr;auto& state=nativeDeviceMotion[actor.slot];return NativePhysicalLinks::same(state.actor,actor)&&state.constructorOwner.lock()==context.clockLifetime?&state:nullptr;
+ }
+ bool initializeNativeProtectionCommon(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
+  if(paused||context.source!=&level||!context.clockLifetime||!physicalLinksReady||!actors.valid(actor))return false;const auto& slot=actors.slots[actor.slot];if(!((slot.nativeClass==26&&slot.provenance.kind==ActorProvenance::ProtectionWrapper)||(slot.nativeClass==27&&slot.provenance.kind==ActorProvenance::ProtectionShell))||slot.provenance.source<0||slot.provenance.source>=int(level.data.entities.size()))return false;
+  if(actor.slot<int(nativeDeviceMotion.size())&&actors.valid(nativeDeviceMotion[actor.slot].actor))return nativeProtectionCommon(context,actor)!=nullptr;if(preflight)return true;if(nativeDeviceMotion.empty())nativeDeviceMotion.resize(512);NativeDeviceMotion state;state.actor=actor;state.constructorOwner=context.clockLifetime;state.flags=slot.nativeClass==26?(0x40069c0fu&0xbfff77f5u)|0x202304u:(0x40069c0fu&0xfffff7f5u)|0x40204u;state.motion.bits=slot.nativeClass==26?1:0;state.motion.known=3;nativeDeviceMotion[actor.slot]=state;return true;
  }
  enum NativeSceneryGraphicStartupResult {SceneryGraphicStartupUnresolved=-1,SceneryGraphicStartupAdvanced=0,SceneryGraphicStartupComplete=1};
  //430940 ->4b60b0/4b61a0 ->47ac20: actual cold-grid constructor order,
@@ -5088,7 +5098,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(paused)return;
   for(auto& state:nativeDeviceMotion){
    if(!state.flags)continue;NativeActorGeometry g;
-   if(!actors.valid(state.actor)||!nativeActorGeometry(state.actor,g)){state={};continue;}
+   if(!actors.valid(state.actor)){state={};continue;}const int cls=actors.slots[state.actor.slot].nativeClass;if((cls==26||cls==27)&&!state.constructorOwner.expired())continue; //Actual orphan constructor state is not a geometry cache.
+   if(!nativeActorGeometry(state.actor,g)){state={};continue;}
    if(nativeBirdRootFlags(g))continue;
    if(nativeAnchoredRootFlags(g)){if(state.parent.slot>=0){state={};continue;}/*49a360 clears only independent anchored roots.*/if(state.flags&0x200u){state.velocity={};state.flags&=~0x20u;}continue;}
    WorldActorLedger::Handle parent;const auto flags=nativeParentedDeviceFlags(g,parent);
