@@ -5,6 +5,7 @@ const {createReadStream} = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const {execFile} = require('node:child_process');
 const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'resolved']);
 const PRIORITIES = new Set(['normal', 'high', 'low']);
@@ -62,6 +63,18 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       state.nextTicketNumber=next;
     });
   }
+  let trackerIcon;
+  async function originalTrackerIcon(){
+    if(trackerIcon)return trackerIcon;
+    const exe=await fs.readFile(path.join(projectRoot,'game','tanktics.exe')),dib=exe.subarray(788512,789256);
+    if(crypto.createHash('sha256').update(dib).digest('hex')!=='10ae9cfc61994849272bad9cecb3b0b1b82765050fe5bf929dab5b07469560c5')throw new Error('Original Tanktics icon resource differs.');
+    const pixels=Buffer.alloc(40*40*4);
+    const inside=(x,y,inset,r)=>{const lo=inset+r,hi=39-inset-r,cx=Math.max(lo,Math.min(hi,x)),cy=Math.max(lo,Math.min(hi,y));return x>=inset&&y>=inset&&x<=39-inset&&y<=39-inset&&(x-cx)**2+(y-cy)**2<=r*r;};
+    for(let y=0;y<40;y++)for(let x=0;x<40;x++){let c=inside(x,y,1,6)?(inside(x,y,2,5)?[120,32,28,255]:[225,191,91,255]):[0,0,0,0];if(x>=4&&x<36&&y>=4&&y<36){const sx=x-4,sy=35-y,mask=(dib[616+sy*4+(sx>>3)]>>(7-sx%8))&1,index=(dib[104+sy*16+(sx>>1)]>>(sx%2?0:4))&15;if(!mask)c=[dib[42+index*4],dib[41+index*4],dib[40+index*4],255];}pixels.set(c,(y*40+x)*4);}
+    function png(size){const raw=Buffer.alloc((size*4+1)*size);for(let y=0;y<size;y++)for(let x=0;x<size;x++)pixels.copy(raw,y*(size*4+1)+1+x*4,(Math.floor(y*40/size)*40+Math.floor(x*40/size))*4,(Math.floor(y*40/size)*40+Math.floor(x*40/size))*4+4);const crc=data=>{let c=0xffffffff;for(const byte of data){c^=byte;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};const chunk=(name,data)=>{const type=Buffer.from(name),out=Buffer.alloc(data.length+12);out.writeUInt32BE(data.length);type.copy(out,4);data.copy(out,8);out.writeUInt32BE(crc(Buffer.concat([type,data])),data.length+8);return out;};const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);}
+    const sizes=[16,32,48,64,128],images=sizes.map(png),header=Buffer.alloc(6+16*sizes.length);header.writeUInt16LE(1,2);header.writeUInt16LE(sizes.length,4);let offset=header.length;for(let i=0;i<sizes.length;i++){const at=6+i*16;header[at]=header[at+1]=sizes[i];header.writeUInt16LE(1,at+4);header.writeUInt16LE(32,at+6);header.writeUInt32LE(images[i].length,at+8);header.writeUInt32LE(offset,at+12);offset+=images[i].length;}
+    trackerIcon={png:images[4],ico:Buffer.concat([header,...images])};await fs.writeFile(path.join(dataDir,'tracker-icon.ico'),trackerIcon.ico);return trackerIcon;
+  }
   let menuTitleSvg;
   async function originalMenuTitle(){
     if(menuTitleSvg)return menuTitleSvg;
@@ -110,6 +123,8 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       const url = new URL(req.url, origin);
       if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, {app: MARKER});
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, await fs.readFile(path.join(__dirname, 'index.html')), 'text/html; charset=utf-8');
+      if(req.method==='GET'&&url.pathname==='/branding/icon.png')return send(res,200,(await originalTrackerIcon()).png,'image/png');
+      if(req.method==='GET'&&(url.pathname==='/branding/icon.ico'||url.pathname==='/favicon.ico'))return send(res,200,(await originalTrackerIcon()).ico,'image/x-icon');
       if(req.method==='GET'&&url.pathname==='/branding/title.svg')return send(res,200,await originalMenuTitle(),'image/svg+xml; charset=utf-8');
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await read());
       if (['GET','HEAD'].includes(req.method) && url.pathname.startsWith('/attachments/')) {

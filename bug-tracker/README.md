@@ -82,3 +82,5 @@ Choose files accepts MP4 videos up to100 MB each alongside images up to12 MB (15
 The whole tracker uses a restrained Tanktics menu-inspired dark palette: muted navy/blue panels, thin red trim, gold headings/IDs, cyan edges and yellow focus accents, including dialogs and media attachments. No game artwork/font assets are bundled.
 
 The Bug Tracker heading uses the original local NEWHEAD large menu glyphs/palette, rendered at /branding/title.svg from native-prototype/assets. No original font data is committed or embedded in authored source. The heading retains accessible text and a plain-text fallback when local assets are unavailable.
+
+Tracker branding uses the original32x32 tank-over-checkmark icon recovered from the verified game executable, placed on a distinct red/gold surround. /branding/icon.png and /branding/icon.ico provide header/favicon and16/32/48/64/128 Windows icon sizes. The generated local bug-tracker-data/tracker-icon.ico can be used for shortcut icons; original art remains uncommitted. Subtitle: The sheep found a few bugs.
