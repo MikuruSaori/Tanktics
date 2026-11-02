@@ -148,14 +148,17 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if (!item) throw failure(404, 'Report not found.');
           if (input.revision !== item.revision) throw failure(409, 'This report changed elsewhere. Reload it before saving, so no notes are overwritten.');
           const previous = item.status;
-          if (input.title !== undefined) { Object.assign(item, fields(input)); item.attachments = await attachments(input.attachments || []); }
+          if(input.editDetails===true){
+            item.title=string(input.title,200,true);item.details=string(input.details,20000);item.level=string(input.level,120);item.attachments=await attachments(input.attachments||[]);
+          }
+          else if (input.title !== undefined) { Object.assign(item, fields(input)); item.attachments = await attachments(input.attachments || []); }
           else { if (!STATUSES.has(input.status)) throw failure(400, 'Unknown status.'); item.status = input.status; }
-          if(item.status==='deferred')item.deferral=deferral(input);
+          if(item.status==='deferred'&&input.editDetails!==true)item.deferral=deferral(input);
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
-          const entry = {at: item.updatedAt, action: item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          const entry = {at: item.updatedAt, action: input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
           if (input.reason !== undefined) entry.note = string(input.reason, 4000);
-          if(item.status==='deferred'){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}
+          if(item.status==='deferred'&&input.editDetails!==true){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}
           item.history ||= []; item.history.push(entry);
           return item;
         });

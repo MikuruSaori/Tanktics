@@ -73,3 +73,15 @@ test('delete requires current revision and exact ticket; persists and never reus
   r=await call('POST','/api/items',{title:'Next',details:'',level:'',notes:'',priority:'normal',status:'open'});assert.equal(r.body.ticketId,'TKT-002');assert.notEqual(r.body.id,item.id);
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('user report edits preserve AI workflow, priority, notes and deferral',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});
+  const call=async(method,route,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  for(const status of ['open','in_progress','compare','ready','deferred','resolved']){
+   let r=await call('POST','/api/items',{title:'Original',details:'Original report',level:'Training',notes:'Keep AI notes',priority:'high',status,...(status==='deferred'?{deferralReason:'Real blocker',revisit:'Dependency ready'}:{})});assert.equal(r.status,201);const before=r.body;
+   r=await call('PATCH','/api/items/'+before.id,{revision:before.revision,editDetails:true,title:'User correction',details:'Extra observation',level:'Stone Age 1',attachments:[],status:'open',notes:'Do not replace',priority:'low'});assert.equal(r.status,200);assert.equal(r.body.status,status);assert.equal(r.body.priority,'high');assert.equal(r.body.notes,'Keep AI notes');assert.deepEqual(r.body.deferral,before.deferral);assert.equal(r.body.title,'User correction');assert.equal(r.body.details,'Extra observation');assert.equal(r.body.ticketId,before.ticketId);assert.equal(r.body.history.at(-1).action,'updated');
+   r=await call('PATCH','/api/items/'+before.id,{revision:before.revision,editDetails:true,title:'Stale',details:'',level:'',attachments:[]});assert.equal(r.status,409);
+  }
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
