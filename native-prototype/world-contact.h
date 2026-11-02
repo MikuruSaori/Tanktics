@@ -148,7 +148,7 @@ struct ContactPhysics {
  bool resourceDynamics=false;std::vector<int> removals;std::function<int(int)> bodyRetirementUID;
  struct ExternalRetirement {int uid=-1,body=-1,source=-1;};
  std::function<std::vector<ExternalRetirement>()> pendingExternalRetirements;
- std::function<void(int)> retireExternal;std::function<void()> externalRetirementsComplete;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
+ std::function<void(const ExternalRetirement&)> retireExternal;std::function<void()> externalRetirementsComplete;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> rootVerticalPrepared;
@@ -223,7 +223,12 @@ struct ContactPhysics {
   for(const auto& e:external){if(e.uid<0||e.uid>=512||e.source<0||e.body< -1||(e.body>=0&&bodyRetirementUID(e.body)!=e.uid))throw std::runtime_error("Unknown external retirement UID");plan.push_back({e.uid,e.body,e.source,true,false});}
   if(bodyRetirementUID){std::stable_sort(plan.begin(),plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});std::vector<Entry> unique;for(const auto& e:plan){if(!unique.empty()&&unique.back().uid==e.uid){auto& previous=unique.back();if(previous.body<0||previous.body!=e.body||previous.external==e.external||previous.merged)throw std::runtime_error("Aliased deferred retirement UID");previous.merged=true;}else unique.push_back(e);}plan=std::move(unique);}
   std::vector<int> groups;
-  for(const auto& e:plan){if(e.body<0){retireExternal(e.source);continue;}const int id=e.body,group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);}
+  std::vector<int> consumed;
+  for(size_t visit=0;visit<plan.size();visit++){const auto e=plan[visit];if(e.body<0)retireExternal({e.uid,e.body,e.source});else{const int id=e.body,group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);consumed.push_back(id);}
+   //48c390 rereads later UIDs after a wrapper destructor marks children.
+   //Earlier UIDs retain their mark for the next pass; never discard them.
+   if(bodyRetirementUID)for(int body:removals){if(std::find(consumed.begin(),consumed.end(),body)!=consumed.end()||std::any_of(plan.begin(),plan.end(),[&](const auto& entry){return entry.body==body;}))continue;const int uid=bodyRetirementUID(body);if(uid<0||uid>=512)throw std::runtime_error("Unknown newly marked retirement UID");if(uid<=e.uid)continue;if(std::any_of(plan.begin(),plan.end(),[&](const auto& entry){return entry.uid==uid;}))throw std::runtime_error("Aliased newly marked retirement UID");plan.push_back({uid,body,-1,false,false});std::stable_sort(plan.begin()+visit+1,plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});}
+  }
   for(int group:groups){auto& members=c.stacks[group];states[group]={};driven[group]=0;driveVelocity[group]={};if(members.empty())continue;
    // 48a350 retains a wrapper while any adjacent tracks/engine or
    // engine/weapon pair remains;48a410 releases the others independently.
@@ -231,7 +236,7 @@ struct ContactPhysics {
    const double baseOffset=c.pieces[members.front()].stackOffsetY;
    if(valid){for(int id:members){c.pieces[id].stackOffsetY-=baseOffset;c.pieces[id].airborne=true;}states[group].moving=true;requestRootMotion(group,true);}
    else{const auto detached=members;members.clear();for(int id:detached){auto& part=c.pieces[id];part.group=c.homeGroup(id);part.clearGraphicFeedback();part.stackOffsetY=0;part.airborne=true;c.stacks[part.group]={id};states[part.group]={};states[part.group].moving=true;driven[part.group]=0;driveVelocity[part.group]={};requestRootMotion(part.group,true);}if(c.groupChanged)c.groupChanged(group,-1);}
-  }removals.clear();if(externalRetirementsComplete)externalRetirementsComplete();lifecycleRevision++;
+  }removals.erase(std::remove_if(removals.begin(),removals.end(),[&](int body){return std::find(consumed.begin(),consumed.end(),body)!=consumed.end();}),removals.end());if(externalRetirementsComplete)externalRetirementsComplete();lifecycleRevision++;
  }
  bool integrates(int group)const{return !integrateGroup||integrateGroup(group);}
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
@@ -652,7 +657,9 @@ struct ContactPhysics {
    }
   }while(false);
  }
- void finishPhysicalStep(){flushRemovals();}
+ bool deferredRetirement=false;
+ struct DeferredRetirementScope {ContactPhysics& physics;bool previous;explicit DeferredRetirementScope(ContactPhysics& owner):physics(owner),previous(owner.deferredRetirement){physics.deferredRetirement=true;}~DeferredRetirementScope(){physics.deferredRetirement=previous;}DeferredRetirementScope(const DeferredRetirementScope&)=delete;DeferredRetirementScope& operator=(const DeferredRetirementScope&)=delete;};
+ void finishPhysicalStep(){if(!deferredRetirement)flushRemovals();}
  void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={},ContactParentBody parent={}){
   PhysicalParentScope parentScope(*this,parent);settleMembers(held);preparePhysicalStep(held,seeking,seekVelocity);
   for(size_t group=0;group<states.size();group++)stepPhysicalGroup(group,held,seeking,seekVelocity,capture);
