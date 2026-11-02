@@ -1,6 +1,7 @@
 'use strict';
 // Local-only tracker. User data stays outside the source allowlist.
 const http = require('node:http');
+const {createReadStream} = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -62,14 +63,15 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     });
   }
   let origin;
+  function responseHeaders(type){return {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};}
   function send(res, status, value, type = 'application/json; charset=utf-8') {
-    res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
+    res.writeHead(status,responseHeaders(type));
     res.end(type.startsWith('application/json') ? JSON.stringify(value) : value);
   }
   async function body(req) {
     if (!(req.headers['content-type'] || '').startsWith('application/json')) throw failure(415, 'Use JSON for tracker changes.');
     let size = 0; const chunks = [];
-    for await (const chunk of req) { size += chunk.length; if (size > 17 * 1024 * 1024) throw failure(413, 'This image is too large. Maximum 12 MB.'); chunks.push(chunk); }
+    for await (const chunk of req) { size += chunk.length; if (size > 140 * 1024 * 1024) throw failure(413, 'Attachment too large. Maximum video size is 100 MB.'); chunks.push(chunk); }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw failure(400, 'Could not read this change.'); }
   }
   function fields(input) {
@@ -80,11 +82,11 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     return {reason: string(input.deferralReason, 4000, true), revisit: string(input.revisit, 2000, true)};
   }
   async function attachments(ids) {
-    if (!Array.isArray(ids) || ids.length > 15) throw failure(400, 'Maximum 15 screenshots per report.');
+    if (!Array.isArray(ids) || ids.length > 15) throw failure(400, 'Maximum 15 attachments per report.');
     const out = [];
     for (const id of ids) {
-      if (!/^[a-f0-9-]{36}\.(png|jpg|webp)$/.test(id)) throw failure(400, 'Invalid screenshot.');
-      const info = JSON.parse(await fs.readFile(path.join(dataDir, 'attachments', id + '.json'), 'utf8').catch(() => {throw failure(400, 'Screenshot is missing.');}));
+      if (!/^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/.test(id)) throw failure(400, 'Invalid attachment.');
+      const info = JSON.parse(await fs.readFile(path.join(dataDir, 'attachments', id + '.json'), 'utf8').catch(() => {throw failure(400, 'Attachment is missing.');}));
       out.push(info);
     }
     return out;
@@ -96,23 +98,40 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, {app: MARKER});
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, await fs.readFile(path.join(__dirname, 'index.html')), 'text/html; charset=utf-8');
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await read());
-      if (req.method === 'GET' && url.pathname.startsWith('/attachments/')) {
+      if (['GET','HEAD'].includes(req.method) && url.pathname.startsWith('/attachments/')) {
         const id = url.pathname.slice('/attachments/'.length);
-        if (!/^[a-f0-9-]{36}\.(png|jpg|webp)$/.test(id)) throw failure(404, 'Screenshot not found.');
-        const mime = {png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp'}[id.split('.').pop()];
+        if (!/^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/.test(id)) throw failure(404, 'Attachment not found.');
+        const mime = {png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4'}[id.split('.').pop()];
+        if(mime==='video/mp4'){
+          const file=path.join(dataDir,'attachments',id),size=(await fs.stat(file)).size;
+          let start=0,end=size-1,status=200;
+          const headers={...responseHeaders(mime),'Accept-Ranges':'bytes'};
+          if(req.headers.range){
+            const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+            if(!range||(!range[1]&&!range[2])){res.writeHead(416,{...headers,'Content-Range':'bytes */'+size});return res.end();}
+            if(!range[1])start=Math.max(0,size-Number(range[2]));else{start=Number(range[1]);if(range[2])end=Math.min(end,Number(range[2]));}
+            if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start){res.writeHead(416,{...headers,'Content-Range':'bytes */'+size});return res.end();}
+            status=206;headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+          }
+          headers['Content-Length']=end-start+1;res.writeHead(status,headers);
+          if(req.method==='HEAD')return res.end();
+          const stream=createReadStream(file,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());return stream.pipe(res);
+        }
         return send(res, 200, await fs.readFile(path.join(dataDir, 'attachments', id)), mime);
       }
       if (req.method === 'POST' && url.pathname === '/api/attachments') {
         const input = await body(req);
         const bytes = Buffer.from(string(input.data, 17 * 1024 * 1024), 'base64');
-        if (!bytes.length || bytes.length > 12 * 1024 * 1024) throw failure(413, 'Maximum screenshot size is 12 MB.');
+        if (!bytes.length || bytes.length > 100 * 1024 * 1024) throw failure(413, 'Maximum video size is 100 MB.');
         let ext;
         if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext = 'png';
         else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = 'jpg';
         else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') ext = 'webp';
-        else throw failure(400, 'Please use a PNG, JPEG or WebP screenshot.');
+        else if(bytes.length>=16&&bytes.toString('ascii',4,8)==='ftyp'&&['isom','iso2','iso4','iso5','iso6','mp41','mp42','avc1','M4V ','MSNV'].some(brand=>{for(let at=8;at<Math.min(bytes.readUInt32BE(0),bytes.length,128);at+=4)if(at!==12&&bytes.toString('ascii',at,at+4)===brand)return true;return false;}))ext='mp4';
+        else throw failure(400, 'Please use a PNG, JPEG, WebP image or MP4 video.');
+        if(ext!=='mp4'&&bytes.length>12*1024*1024)throw failure(413,'Maximum image size is 12 MB.');
         const id = crypto.randomUUID() + '.' + ext;
-        const info = {id, name: string(input.name, 200) || 'Screenshot', size: bytes.length, url: '/attachments/' + id};
+        const info = {id, name: string(input.name, 200) || 'Screenshot', size: bytes.length, type: ext==='mp4'?'video/mp4':{png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[ext], url: '/attachments/' + id};
         await fs.writeFile(path.join(dataDir, 'attachments', id), bytes, {flag: 'wx'});
         await atomicWrite(path.join(dataDir, 'attachments', id + '.json'), info);
         return send(res, 201, info);

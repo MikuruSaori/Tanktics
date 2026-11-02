@@ -85,3 +85,18 @@ test('user report edits preserve AI workflow, priority, notes and deferral',asyn
   }
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('MP4 attachments persist and support video MIME, HEAD, seeking and invalid-range protection',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,data)=>{const r=await fetch(app.origin+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  const bytes=Buffer.from('000000186674797069736f6d0000000069736f6d6d703432000000086d646174','hex');
+  let r=await call('/api/attachments',{name:'clip.mp4',data:bytes.toString('base64')});assert.equal(r.status,201);const clip=r.body;assert.equal(clip.type,'video/mp4');assert.ok(clip.id.endsWith('.mp4'));
+  r=await call('/api/items',{title:'Video report',details:'',level:'',notes:'',status:'open',priority:'normal',attachments:[clip.id]});assert.equal(r.status,201);assert.equal(r.body.attachments[0].id,clip.id);
+  let media=await fetch(app.origin+clip.url);assert.equal(media.headers.get('content-type'),'video/mp4');assert.equal(media.headers.get('accept-ranges'),'bytes');assert.deepEqual(Buffer.from(await media.arrayBuffer()),bytes);
+  media=await fetch(app.origin+clip.url,{method:'HEAD'});assert.equal(media.headers.get('content-length'),String(bytes.length));assert.equal((await media.arrayBuffer()).byteLength,0);
+  for(const [range,start,end] of [['bytes=4-7',4,7],['bytes=8-',8,bytes.length-1],['bytes=-4',bytes.length-4,bytes.length-1]]){media=await fetch(app.origin+clip.url,{headers:{Range:range}});assert.equal(media.status,206);assert.equal(media.headers.get('content-range'),'bytes '+start+'-'+end+'/'+bytes.length);assert.deepEqual(Buffer.from(await media.arrayBuffer()),bytes.subarray(start,end+1));}
+  for(const range of ['bytes=999-','bytes=9-2','bytes=-0','bytes=0-2,4-6','nonsense']){media=await fetch(app.origin+clip.url,{headers:{Range:range}});assert.equal(media.status,416);assert.equal(media.headers.get('content-range'),'bytes */'+bytes.length);await media.arrayBuffer();}
+  const fake=Buffer.from(bytes);fake.write('avif',8,'ascii');fake.write('avif',16,'ascii');fake.write('avif',20,'ascii');r=await call('/api/attachments',{name:'not-mp4.mp4',data:fake.toString('base64')});assert.equal(r.status,400);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});const state=await(await fetch(app.origin+'/api/state')).json();assert.equal(state.items[0].attachments[0].type,'video/mp4');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
