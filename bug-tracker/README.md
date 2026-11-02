@@ -73,3 +73,5 @@ The tracker uses a charcoal dark theme with muted green accents, including dialo
 
 ## Simple user interface
 The three summary boxes are the only category navigation, with a separate Resolved archive button; the duplicate tab row/status filter is removed. User report editing exposes title, level, details and screenshots only. It uses PATCH editDetails:true and preserves server-side status/priority/development notes/deferral; new UI reports start Open/normal. User actions are Edit report, Delete ticket (confirmed), Verify fix/Send back only for ready items, and Reopen only for resolved items. Development notes are read-only under a disclosure. AI manages in_progress/compare/ready/deferred/priority/notes through existing API and preserves user verification/explicit pauses.
+
+Pasted/uploaded images appear immediately as editor thumbnails, including existing attachments when editing. Click a thumbnail to enlarge it in a dismissible dark preview dialog; Remove detaches it from the pending report edit. Save report commits the attachment list. Cancel leaves the saved report unchanged.
