@@ -62,6 +62,19 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       state.nextTicketNumber=next;
     });
   }
+  let menuTitleSvg;
+  async function originalMenuTitle(){
+    if(menuTitleSvg)return menuTitleSvg;
+    const assetRoot=path.join(projectRoot,'native-prototype','assets');
+    const [glyphs,pixels,palette]=await Promise.all(['newhead-glyphs.bin','newhead-pixels.idx','palette.rgb'].map(name=>fs.readFile(path.join(assetRoot,name))));
+    if(glyphs.length!==2048||pixels.length!==97604||palette.length!==768)throw new Error('Original menu font unavailable.');
+    const text='BUG TRACKER';let width=0,height=0;const runs=[];
+    for(const char of text){const at=char.charCodeAt(0)*8,w=glyphs.readUInt16LE(at),h=glyphs.readUInt16LE(at+2),offset=glyphs.readUInt32LE(at+4);if(!w||!h||offset+w*h>pixels.length)throw new Error('Invalid original menu glyph.');
+      for(let y=0;y<h;y++)for(let x=0;x<w;){const index=pixels[offset+y*w+x];let end=x+1;while(end<w&&pixels[offset+y*w+end]===index)end++;if(index){const color='#'+palette.subarray(index*3,index*3+3).toString('hex');runs.push('<path fill="'+color+'" d="M'+(width+x)+' '+y+'h'+(end-x)+'v1h-'+(end-x)+'z"/>');}x=end;}
+      width+=w;height=Math.max(height,h);
+    }
+    menuTitleSvg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" shape-rendering="crispEdges">'+runs.join('')+'</svg>';return menuTitleSvg;
+  }
   let origin;
   function responseHeaders(type){return {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};}
   function send(res, status, value, type = 'application/json; charset=utf-8') {
@@ -97,6 +110,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       const url = new URL(req.url, origin);
       if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, {app: MARKER});
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, await fs.readFile(path.join(__dirname, 'index.html')), 'text/html; charset=utf-8');
+      if(req.method==='GET'&&url.pathname==='/branding/title.svg')return send(res,200,await originalMenuTitle(),'image/svg+xml; charset=utf-8');
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await read());
       if (['GET','HEAD'].includes(req.method) && url.pathname.startsWith('/attachments/')) {
         const id = url.pathname.slice('/attachments/'.length);

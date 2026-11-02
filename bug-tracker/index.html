@@ -9,7 +9,7 @@
 </style>
 <style>.ticket-identity{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:wrap}.ticket-id{display:inline-block;font:700 15px/1.4 Consolas,monospace;letter-spacing:.04em;color:#174f3d;background:#e7eee7;border:1px solid #becfbe;border-radius:6px;padding:5px 9px;user-select:all}.copy-id{font-size:12px;padding:4px 8px}.bug.sent-back{border-left:4px solid #b85d37}.pill.sent-back{background:#fff0df;color:#984323}.return-note{background:#fff7eb;border:1px solid #eed5b4;border-radius:7px;padding:10px 13px;margin-top:13px;font-size:14px;white-space:pre-wrap}.return-note strong{display:block;color:#8f4b27;margin-bottom:4px}.history-list{list-style:none;padding:0;margin:12px 0 0;border-left:2px solid #dde6dc}.history-list li{padding:0 0 14px 14px;font-size:13px;overflow-wrap:anywhere}.history-list time{display:block;color:#819084;font-size:12px}.history-note{white-space:pre-wrap;color:#566c5b;margin-top:4px}.history-status{color:#49614f}.return-help{color:#67796c;font-size:14px;margin:8px 0 17px}</style>
 
-<header><div><div class="eyebrow">Tanktics · Development</div><h1>Bug Tracker</h1><p class="header-note">A clear list of what needs fixing.</p></div><button class="primary" id="add">＋ Add bug</button></header>
+<header><div><div class="eyebrow">Tanktics · Development</div><h1><img id="menu-title" src="/branding/title.svg" alt="Bug Tracker" hidden><span id="menu-title-fallback">Bug Tracker</span></h1><p class="header-note">A clear list of what needs fixing.</p></div><button class="primary" id="add">＋ Add bug</button></header>
 <main>
 <section class="snapshot" aria-label="Current work snapshot" aria-live="polite">
 <button data-view="active"><strong id="snapshot-work">0</strong><span>Needs work</span><small>Not started, in progress or sent back</small></button>
@@ -56,6 +56,7 @@ dialog{background:#252525;color:#e8e8e8;border:1px solid #484848;box-shadow:0 20
 :root{background:#11191f;color:#e0e8ed;--menu-blue:#163442;--menu-edge:#316b82;--menu-red:#93352f;--menu-gold:#ecd487}
 body{background:linear-gradient(180deg,#14242d 0,#11191f 420px);min-height:100vh}
 header{background:linear-gradient(180deg,#1c3d4e,#132b39);border-top:4px solid #3687a2;border-bottom:3px solid #87322d;box-shadow:inset 0 1px #62a0b0,0 4px 18px #0003}
+#menu-title{display:block;width:350px;max-width:100%;height:auto;image-rendering:pixelated}#menu-title[hidden]{display:none}header>div{min-width:0}
 h1{color:#f0d87b;text-shadow:0 2px #101b22}.eyebrow{color:#a7c7d5}.header-note{color:#adc0ca}
 button{background:linear-gradient(#234251,#1b3441);border-color:#426678;color:#deebf1;box-shadow:inset 0 1px #ffffff08}button:hover{background:#2a4c5c;border-color:#9c945c;color:#fff0b8}button:focus-visible,a:focus-visible{outline-color:#e5ce73}
 .primary,.form-foot .primary{background:linear-gradient(#8c3430,#682824);border-color:#b6574d;color:#fff1b3;box-shadow:inset 0 1px #ce716055,0 2px #0b161c}.primary:hover,.form-foot .primary:hover{background:#983f37;border-color:#e3c96b;color:#fff4c9}
@@ -73,6 +74,8 @@ dialog{background:linear-gradient(145deg,#1a3342,#152733);border:1px solid #4470
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+function showMenuTitle(){if($('menu-title').naturalWidth){$('menu-title').hidden=false;$('menu-title-fallback').hidden=true;}}
+$('menu-title').addEventListener('load',showMenuTitle);showMenuTitle();
 const names = {open:'Open',in_progress:'In progress',compare:'Compare original',ready:'Ready to check',deferred:'Deferred',resolved:'Resolved'};
 let state = null, view = 'active', editing = null, returning = null, deleting = null, images = [], uploads = 0, busy = false, undoAction = null, toastTimer;
 function el(tag, text, cls) {const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
