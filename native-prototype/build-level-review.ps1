@@ -40,6 +40,17 @@ try {
   Copy-Item -LiteralPath 'world-assets/shared-hover-names.bin' -Destination 'bin/world-assets/shared-hover-names.bin' -Force
  }
  $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
+ # Keep legacy Training1 contact-v2 fixtures separate from the normal shared
+ # loader's source-bound contact cache. The terrain/scenery bytes are identical.
+ $training1Companions=$training2Companions | Where-Object { $_ -ne '-contact.bin' }
+ $training1Missing=$training1Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training1'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $training1Missing -or !(Test-Path -LiteralPath 'bin/world-assets/training1-shared-contact.bin')){
+  node .\prepare-level.cjs L:24 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Training1 shared foundation preparation failed'}
+  New-Item -ItemType Directory -Path 'bin/world-assets' -Force > $null
+  foreach($suffix in $training1Companions){Copy-Item -LiteralPath ('world-assets/training1'+$suffix) -Destination ('bin/world-assets/training1'+$suffix) -Force}
+  Copy-Item -LiteralPath 'world-assets/training1-contact.bin' -Destination 'bin/world-assets/training1-shared-contact.bin' -Force
+ }
  $training2Missing=$training2Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/training2'+$_)) }
  if($training2Missing){
   node .\prepare-level.cjs L:25 --foundation
