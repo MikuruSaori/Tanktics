@@ -406,6 +406,8 @@ void sourcePlayableMotorStartTests(){
  sim.paused=true;sim.stepPlayableMotorTransforms();check(owner->transform.frame==31,"Pause freezes the actual motor transform owner");sim.paused=false;
  sim.stepPlayableMotorTransforms();c.updateMeshImages(level.scene);const auto looped=c.dynamicPartPose[motor];check(owner->transform.frame==32&&same(first,firstImage,looped,level.scene.sprites[looped.sprite]),"Two original visits loop back to identical cached motor pixels and offset");
  check(sim.stopPlayableMovementMotors(group)&&!owner->transform.active()&&!(sim.tanks[group].attachment.eraFlags&0x20u),"Native movement stop ends actual motor shake and powered state");sim.stepPlayableMotorTransforms();c.updateMeshImages(level.scene);const auto stopped=c.dynamicPartPose[motor];check(same(base,baseImage,stopped,level.scene.sprites[stopped.sprite]),"Stopping the clock invalidates the transformed raster cache");
- check(c.detachTop(radar)&&!(sim.tanks[group].attachment.eraFlags&0x20u),"Radar departure clears native started state even with no audio device");
+ check(sim.startPlayableTankMotors(group)&&owner->transform.active(),"Radar-loss fixture restarts an actual powered motor clock");
+ check(c.detachTop(radar)&&!owner->transform.active()&&!owner->motorDraw.active()&&!(sim.tanks[group].attachment.eraFlags&0x20u),"Radar departure stops every actual motor clock and applied draw even with no audio device");
+ c.updateMeshImages(level.scene);check(same(base,baseImage,c.dynamicPartPose[motor],level.scene.sprites[c.dynamicPartPose[motor].sprite]),"Actual radar removal immediately restores the nominal motor raster");
  std::cout<<checks<<" actual playable motor-start ownership clock raster and removal checks passed\n";
 }

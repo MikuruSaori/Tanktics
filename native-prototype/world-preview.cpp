@@ -323,7 +323,7 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
   if(argc==2&&std::strcmp(argv[1],"--seeking-self-test")==0){components.installMeshes(partMeshes,componentScene);physics.alignmentAtan=&partMeshes.terrainAtan;seekingTests(physics,crane,bird);return 0;}
   if(argc==2&&std::strcmp(argv[1],"--training-text-audio-self-test")==0){require(audio.open(),"Training typing audio device unavailable");trainingTypingAudioPlaybackTests(typingAudio);audio.close();return 0;}
   if(argc==2&&std::strcmp(argv[1],"--bird-audio-self-test")==0){require(audio.open(),"Bird audio device unavailable");birdAudioPlaybackTests(birdAudio,audio);audio.close();return 0;}
-  if(argc==2&&std::strcmp(argv[1],"--tank-audio-self-test")==0){tankAudioPlaybackTests(tankAudio);gameplayOutcomeAudioTests();return 0;}
+  if(argc==2&&std::strcmp(argv[1],"--tank-audio-self-test")==0){components.meshes=&partMeshes;tankAudioPlaybackTests(tankAudio);gameplayOutcomeAudioTests();return 0;}
   if(argc==2&&std::strcmp(argv[1],"--audio-self-test")==0){worldAudioTests();return 0;}
   if(argc==4&&std::strcmp(argv[1],"--training-trace")==0){trainingTrace(trainingProgram,argv[2],argv[3]);return 0;}
   const bool trainingInputTest=argc==2&&std::strcmp(argv[1],"--training-ui-input-test")==0;
