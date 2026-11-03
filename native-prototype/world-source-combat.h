@@ -388,7 +388,9 @@ struct NativeActorPoseConversion {
  static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(float(a))*float(b)/65536.0L);}
  template<class Lookup> static bool angleLookup(int32_t cosine,int32_t sine,int32_t length,Lookup lookup,int16_t& out){return nativeDirectionAngleLookup(cosine,sine,length,lookup,out);}
 
- static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){return angleLookup(cosine,sine,length,[&](int index,int& value){if(index>=128)return false;value=meshes.atan.at(size_t(index));return true;},out);}
+ //4b82d0 indexes the contiguous captured table at61c100 without a128-entry clamp.
+ //Quantized inverse norms can legitimately select words in the following table.
+ static bool angle(int32_t cosine,int32_t sine,int32_t length,const PartMeshes& meshes,int16_t& out){return angleLookup(cosine,sine,length,[&](int index,int& value){if(index<0||size_t(index)>=meshes.atan.size())return false;value=meshes.atan[size_t(index)];return true;},out);}
  //483180 descriptor0 inverse, including its nonconventional source operand order.
  //4376d0 copies the saved descriptor/angles directly; no loader conversion applies.
  template<class Sine> static bool euler0(const Matrix& matrix,const PartMeshes& meshes,Sine sine,std::array<int16_t,3>& out){
