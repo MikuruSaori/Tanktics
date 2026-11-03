@@ -81,6 +81,7 @@ int trainingSceneBoulderSlopeTest();
 int trainingSceneMotorStartTest();
 int trainingSceneShieldTest();
 int trainingSceneCommonCleanupTest();
+int trainingSceneTraining4CourseTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
 int trainingSceneWeapon18Test();
