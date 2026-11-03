@@ -5855,7 +5855,7 @@ struct SourceMissionActors {
   const int ref=uint16_t(input);if(!mapped(ref))throw std::runtime_error("Unmapped named highlight actor");if(gone(ref)||!live(ref))return {};auto& level=simulation.level;
   //4bc040 redirects class22 to private+9, the first class23 leaf (486960).
   if(gateRefs[ref]>=0){const int gate=gateRefs[ref];for(size_t i=0;i<level.structures.parts.size();i++){const auto& part=level.structures.parts[i];if(part.gate==gate&&part.runtime==int(level.structures.gates[gate].runtime)+3){const auto actor=simulation.actors.handle(part.runtime);if(simulation.actors.valid(actor)&&simulation.actors.slots[actor.slot].nativeClass==23)return {actor,-1,-1,-1,int(i)};}}return {};}
-  if(structureRefs[ref]>=0){const int index=structureRefs[ref];const auto& part=level.structures.parts.at(index);const auto actor=simulation.actors.handle(part.runtime);if(simulation.actors.valid(actor)&&simulation.actors.slots[actor.slot].nativeClass==23)return {actor,-1,-1,-1,index};return {};}
+  if(structureRefs[ref]>=0){const int index=structureRefs[ref];const auto& part=level.structures.parts.at(index);const auto actor=simulation.actors.handle(part.runtime);if(simulation.actors.valid(actor)&&simulation.actors.slots[actor.slot].nativeClass==24)return {actor,-1,-1,-1,index};return {};}
   const int source=sources.at(ref);if(data.named.at(ref).type==6){const int group=tankGroup(ref);if(group<0||level.components.stacks[group].empty())return {};const int body=level.components.stacks[group].back();return {simulation.actorOwners.body(body),level.sourceIndices.at(body),body,-1};}
   if(simulation.receiver(source))return {simulation.actorOwners.staticActor(source,12),source,-1,source};
   //43cc30 stores the class14 intake UID at private+48 for class13 factories.
