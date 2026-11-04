@@ -196,6 +196,54 @@ struct SourceNativePathDescriptors {
   });
  }
 };
+//Original descriptor/node traversal in the shared host. Training4 is the first
+//normal mission integration; horizontal forces remain the existing actuator.
+struct SourceNativeNavigation {
+ SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
+ struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;};std::vector<Cursor> cursors;
+ SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){}
+ Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
+ void cancel(int group){paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
+ void finish(int group,SourceNativeCombat::State& state,bool reached){controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path completion lost motor owners");auto& flags=sim.tanks[group].modes.flags;flags=(flags&~0x1c00u)|0x10u|(reached?0x1000u:0x800u);state.path=false;state.propulsionRoute=0;auto& order=sim.drive.orders[group];order.route.clear();order.next=0;order.speed=0;order.commanded=order.waiting=false;order.result=reached?DrivePathResult::Reached:DrivePathResult::Failed;paths.cancel(state.actor);}
+ void step(int group,SourceNativeCombat::State& state){
+  auto& flags=sim.tanks[group].modes.flags;auto& current=cursor(group);auto* row=paths.forActor(state.actor);if(!row)throw std::runtime_error("Missing live native path descriptor");auto& order=sim.drive.orders[group];
+  if(flags&0x200u){
+   controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path initialization lost motor owners");row->path.cancel();flags=(flags&~0x1a00u)|0x410u;state.path=false;state.propulsionRoute=0;current.node=0xffff;const auto goal=state.goal;
+   if(!goal.valid||!goal.region.valid()){finish(group,state,false);return;}
+   //The source group-radius private7d/7f producer is not yet connected here.
+   //Refuse it explicitly rather than importing an assumed initial radius.
+   if(goal.radius!=0)throw std::runtime_error("Native group-radius path state is not connected");
+   const int32_t x=int32_t(std::trunc(goal.x*65536)),z=int32_t(std::trunc(goal.z*65536));if(!paths.request(group,x,z,goal.region.enabled?goal.region.minimumSquared:0,goal.region.enabled?goal.region.maximumSquared:0,current.fresh)){finish(group,state,false);return;}current.fresh=true;state.path=true;order={};order.actor=true;order.nativePath=true;order.x=goal.x;order.z=goal.z;order.region=goal.region;order.result=DrivePathResult::Pending;
+  }
+  if(!(flags&0x400u)||!state.path)return;
+  if(row->path.flags&8u)return;
+  if(!(row->path.flags&2u))return;
+  if(!(row->path.flags&4u)){finish(group,state,false);return;}
+  const auto composition=sim.drive.actorStats(group);if(!composition.active){finish(group,state,false);return;}
+  if(flags&0x40u){
+   //4b26a0/4b2320 reaches the active integer waypoint at half a unit.
+   if(order.route.empty())throw std::runtime_error("Native active waypoint lost its actuator target group="+std::to_string(group)+" mode="+std::to_string(flags)+" result="+std::to_string(int(order.result)));const auto at=sim.physics.position(sim.level.components.stacks[group].front());const auto point=order.route.at(order.next);const std::array<int32_t,3> own{{int32_t(std::trunc(at.x*65536)),0,int32_t(std::trunc(at.z*65536))}},target{{int32_t(point[0]*65536),0,int32_t(point[1]*65536)}};
+   if(NativeTankSteering::distance(own,target)<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}return;
+  }
+  controller.clearWaypoint(group);
+  if(current.node==0xffff){current.node=0;if(!sim.startPlayableTankMotors(group))throw std::runtime_error("Native path cursor lost motor start owners");flags&=~0x10u;}
+  if(size_t(current.node)+1>=row->path.nodes.size()){finish(group,state,true);return;}
+  auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeCurrent())throw std::runtime_error("Native local waypoint requires complete current actor occupancy");sim.navigationReservations.replaceMasks(snapshot.grid);const int track=sim.level.components.pieces[composition.tracks].variant,owner=sim.level.components.pieces[composition.radar].variant,index=sim.actors.nativeTankIndex(state.actor);const bool enemy=sim.level.activationSetup.players.at(owner).control==2;unsigned weight=0;for(int i=0;i<sim.cargo.at(group).count;i++)weight+=NativeNavigationPolicy::attachmentWeight(sim.cargo[group].members[i].type);
+  const auto a=row->path.nodes[current.node],b=row->path.nodes[current.node+1];const int direction=NativeLocalWaypoint::bearing(a[0],a[1],b[0],b[1],[&](){return sim.physics.random();});const auto witnesses=NativeLocalWaypoint::scan(a[0],a[1],direction,sim.level.def.dimension,sim.level.def.dimension,[&](int x,int z){return sim.navigationReservations.grid.admit(x,z,track,owner,index,uint8_t(weight),enemy,NativeNavigationPolicy::Request::Current)!=NativeNavigationGrid::Admission::Accepted;});
+  if(!witnesses.clear()){
+   if(size_t(current.node)==row->path.nodes.size()-2){finish(group,state,false);return;}
+   //4b2160 retains witnesses and the destination, brakes, then retries mode0.
+   row->path.avoidance.append(witnesses);row->path.cancel();controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native blocked retry lost motor owners");flags=(flags&~0x1c00u)|0x210u;current.fresh=false;state.path=false;order.route.clear();order.speed=0;order.commanded=false;order.result=DrivePathResult::Pending;return;
+  }
+  ++current.node;order.route.clear();for(const auto node:row->path.nodes)order.route.push_back({{double(node[0]),double(node[1])}});order.next=current.node;order.result=DrivePathResult::Moving;order.nativePath=true;order.actor=true;order.blocked=order.stalled=0;order.routeVersion=++sim.drive.nextRouteVersion;state.propulsionRoute=order.routeVersion;
+  //4b22c0 releases old cells, claims the real next integer node and publishes40.
+  flags|=0x20u;sim.navigationReservations.claim(state.actor,b[0],b[1],order.routeVersion,current.node);flags=(flags&~0x1e0u)|0x40u;
+ }
+ void afterPhysics(){bool pending=false;for(int index=0;index<96;index++)if(auto* row=paths.lookup(index))pending|=(row->path.flags&9u)!=0;if(!pending)return;const auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeAlternate())throw std::runtime_error("Native path solve requires complete alternate actor occupancy");paths.step(snapshot,[&](){return sim.physics.random();});}
+};
+void sourceBindNativeNavigation(SourceNativeCombat& controller,SourceMissionSystems& systems){
+ if(controller.nativeNavigationOwner||controller.nativePathStep||controller.nativePathCancel||controller.sim.nativePathPlanningTick)throw std::runtime_error("Native navigation phase already bound");auto owner=std::make_shared<SourceNativeNavigation>(controller,systems);controller.nativeNavigationOwner=owner;controller.nativePathStep=[owner](int group,SourceNativeCombat::State& state){owner->step(group,state);};controller.nativePathCancel=[owner](int group){owner->cancel(group);};controller.sim.nativePathPlanningTick=[owner](){owner->afterPhysics();};
+}
 inline void sourcePathDescriptorStateTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level);SourceNativePathDescriptors paths(sim);int checks=0,draws=0;
  auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto random=[&](){++draws;return 0u;};std::vector<int> groups;
