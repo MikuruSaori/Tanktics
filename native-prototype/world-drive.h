@@ -378,9 +378,9 @@ struct TankDrive {
    auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
    const int samples=std::max(1,(std::abs(turn)+63)/64);for(int sample=0;sample<=samples;sample++){const int at=(yaw+turn*sample/samples)&4095;for(int id:c.stacks[g])c.pieces[id].spinYaw=(at-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;if(!freeAt(int(g),pos.x,pos.z)){turnClear=false;break;}}
    if(!turnClear){for(size_t i=0;i<c.stacks[g].size();i++)c.pieces[c.stacks[g][i]].spinYaw=saved[i];recover(int(g));continue;}
-   // 4b3580 limits yaw to one thirty-degree turn per visit, while 4b38b0
-   // still applies immersed boat propulsion through that turn.
-   double speed=std::min(maxSpeed(int(g),pos.x,pos.z),distance);o.speed=std::min(speed,o.speed+.125);if(std::abs(error)>341&&!floating)o.speed=0;
+   //4b31a0/4b3520/4b3580 retain tracked propulsion during the native yaw step.
+   //The older portable path retains its earlier turn gate; boat motion also continues.
+   double speed=std::min(maxSpeed(int(g),pos.x,pos.z),distance);o.speed=std::min(speed,o.speed+.125);if(std::abs(error)>341&&!floating&&!o.nativePath)o.speed=0;
    double angle=nextYaw*3.14159265358979323846/2048;const double sign=escaping&&o.reverse?-1:1;ContactVector v{std::sin(angle)*o.speed*sign,0,std::cos(angle)*o.speed*sign};
    if(!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));continue;}
    o.blocked=0;physics.driveVelocity[g]=v;if(floating){state.velocity.x=v.x;state.velocity.z=v.z;}o.from=pos;o.velocity=v;o.commanded=v.length()>0;
