@@ -8563,3 +8563,11 @@ Pipeline53582 terminal exit1: retained21 opening/23 natural defeat checks passed
 
 ### 2026-11-04 - Training6 real cargo/weapon-assembly prefix verified
 Pipeline28415 terminal exit0, warning-free O0 and empty stderr. Retained21 opening/23 natural armed base-defeat checks pass; fresh21-check player prefix now passes actual starter selection/crate native route/contact/factory return/stock, earliest original produced cannon8, normal radar magnet removal/ground parking, gun falling onto original motor and radar restoration. No automatic factory assembly assumption remains. Test-only playthrough prefix is not full course/menu/install. Existing build-level-review.ps1 now prepares/copies actual Training5/6 defense companions when missing, without requiring nonexistent powerup files; PowerShell parser check passed, full script not executed. Next actual player combat/defense and switch/receiver victory route; installed Training5 unchanged.
+
+
+### 2026-11-04 - Training6 first real defensive-combat route in validation
+Extended normal player prefix with ordinary armed starter selection and nearest live enemy attack, requiring real enemy ownership destruction with mission still live. Diagnostic records exact clock/positions/health/order flags on failure, without changing weapon ranges, damage, AI or outcomes. Pipeline66474 builds O0 then runs training6-course-test and retained training5-course-test sequentially; pending, no C++ edits while live. Full Training6 switch/receiver/victory/frontend remains unfinished; installed cfcb8dd unchanged.
+
+
+### 2026-11-04 - Training6 first defensive combat and retained Training5 pass
+Pipeline66474 terminal exit0, warning-free O0. Training6 retains21 graph/opening,23 natural armed factory defeat and21 actual cargo/production/crane assembly checks;25 total player route checks now include normal attack destroying the closest actual armed reinforcement at original clock2919 with mission live. Same candidate retained Training5 complete success71/scoped failure26/reader27/flow46 gate passes. Both stderr files empty. No combat or balance rules changed. Next continue tactical defense then actual switch/receiver/enemy victory validation. Installed Training5 sourcecfcb8dd unchanged, Training6 menu disabled.
