@@ -55,3 +55,7 @@ Core development may defer and resume bug/feature work using engineering judgmen
 
 ## Tracker ticket references (user 2026-11-01)
 Use the visible permanent ticketId (for example TKT-001 or TKT-002) in development updates, handoffs and user questions. The tracker API exposes ticketId on each item; find that item, then use its unchanged internal id and current revision for API updates. Never renumber tickets when their title/status changes. Preserve legacy IDs/history.
+
+
+## Explicit validation handoff (user 2026-11-04)
+Ready coding work alone must not be treated as waiting on the user. When an installed fix or feature materially needs human validation, use POST /api/items/:id/validation with current revision plus concrete steps, expected result and actual playable build/shortcut to use. This creates a dated pending validation request under the same permanent ticketId and places it in Waiting on you. For a new feature with no bug record, POST /api/items with kind:validation, then request validation. Unfinished/optional original comparisons remain development work until an actionable manual check is deliberately requested. Do not manufacture validation requests for every milestone. Send-back outcomes return to development; a fresh structured request is needed after the next fix. Preserve user-only pass/resolution and explicit pauses.

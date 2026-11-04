@@ -108,3 +108,22 @@ test('LAN policy admits only local interface hosts, same-subnet peers and matchi
  assert.deepEqual(lan.lanUrls,['http://192.168.1.113:43179']);assert.equal(lan.allows('192.168.1.113:43179','http://192.168.1.113:43179','192.168.1.5'),true);
  for(const [host,origin,peer] of [['evil.example:43179',undefined,'192.168.1.5'],['192.168.1.113:43179','https://evil.example','192.168.1.5'],['192.168.1.113:43179',undefined,'192.168.2.5'],['192.168.1.113:43179',undefined,'203.0.113.5'],['203.0.113.4:43179',undefined,'127.0.0.1'],['192.168.1.113:43179','null','192.168.1.5']])assert.equal(lan.allows(host,origin,peer),false);
 });
+
+test('validation handoff requires instructions and records verify, send-back and retest history',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('/api/items','POST',{title:'Coding fix',details:'Problem',level:'Training 1',notes:'Keep evidence',status:'ready',priority:'high'});const id=r.body.id;assert.equal(r.body.validation,undefined);
+  r=await call('/api/items/'+id+'/validation','POST',{revision:1,steps:'',expected:'Stop',build:'Normal'});assert.equal(r.status,400);
+  const request={revision:1,steps:'Move a tank; remove its radar.',expected:'Motor stops shaking.',build:'Normal playable shortcut'};
+  r=await call('/api/items/'+id+'/validation','POST',request);assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.status,'ready');assert.equal(r.body.kind,'bug');assert.equal(r.body.notes,'Keep evidence');assert.equal(r.body.history.at(-1).action,'validation_requested');const number=r.body.ticketId;
+  r=await call('/api/items/'+id+'/validation','POST',request);assert.equal(r.status,409);
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'open',reason:'Still shaking'});assert.equal(r.body.validation.outcome,'failed');assert.equal(r.body.history.at(-1).note,'Still shaking');
+  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready'});assert.equal(r.body.validation.outcome,'failed');
+  r=await call('/api/items/'+id+'/validation','POST',{...request,revision:4,build:'Updated normal build'});assert.equal(r.body.validation.outcome,'pending');
+  r=await call('/api/items/'+id,'PATCH',{revision:5,status:'resolved'});assert.equal(r.body.validation.outcome,'passed');
+  r=await call('/api/items/'+id,'PATCH',{revision:6,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');
+  r=await call('/api/items/'+id,'PATCH',{revision:7,editDetails:true,title:'Edited',details:'More context',level:'Training 1',attachments:[]});assert.equal(r.body.validation.steps,request.steps);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.ticketId,number);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});const saved=(await(await fetch(app.origin+'/api/state')).json()).items[0];assert.equal(saved.validation.outcome,'pending');assert.equal(saved.history.filter(h=>h.action==='validation_requested').length,2);assert.equal(saved.history.find(h=>h.action==='validation_requested').validation.build,'Normal playable shortcut');
+  r=await call('/api/items','POST',{title:'New feature check',kind:'validation',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(r.status,201);assert.equal(r.body.kind,'validation');assert.equal(r.body.validation,undefined);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});

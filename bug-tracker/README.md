@@ -2,7 +2,7 @@
 
 Open `bug-tracker/start.vbs` to launch the tracker in your browser. It uses the existing Node.js installation and needs no internet account. The launcher enables home-Wi-Fi mode (`--lan`); direct `node bug-tracker/server.cjs` remains loopback-only by default. Opening the launcher again reuses the running tracker.
 
-Add a report with **Add bug**. A title is enough; level, details and pasted/attached images or MP4s are optional. Open **Waiting on you** to **Verify fix** or **Send back** with what still fails. **Resolved archive** retains verified reports with **Reopen**. **Edit report** changes report details, never AI workflow state. AI manages progress/comparisons/deferrals through the API. Imported review checks remain separate from linked bugs.
+Add a report with **Add bug**. A title is enough; level, details and pasted/attached images or MP4s are optional. Open **Waiting on you** to **Works as expected** or **Still an issue** with what still fails. **Resolved archive** retains verified reports with **Reopen**. **Edit report** changes report details, never AI workflow state. AI manages progress/comparisons/deferrals through the API. Imported review checks remain separate from linked bugs.
 
 Sent-back reports have an orange edge and a **Sent back** badge. The send-back
 form accepts an optional description of what still fails. Expand **History**
@@ -78,3 +78,14 @@ Tracker branding uses the original32x32 tank-over-checkmark icon recovered from 
 ## Home Wi-Fi access
 With --lan, the service listens on IPv4 and admits only loopback or peers in a discovered private LAN interface subnet. Host must exactly match localhost/loopback/an actual private interface IP with the service port, and a supplied Origin must match that address. Public-IP interfaces, other subnets, unrelated hostnames and foreign/null origins are refused. This is trusted home-LAN access, not internet hosting or authentication: permitted home devices can edit tickets. The laptop must be awake and tracker running. Current phone URL: http://192.168.1.113:43179 (may change after DHCP reassignment).
 Windows firewall exception is scoped to Node, TCP43179, Wi-Fi, local192.168.1.113 and remote192.168.1.0/24; network profile unchanged. Administrator approval is required to add the rule. If the address/subnet changes, reassess/update that narrow rule. No remote-access software or router port forwarding configured.
+
+## Explicit validation queue
+Waiting on you contains only status:ready tickets whose validation.outcome is pending. Bare ready coding tickets, optional comparisons and validation drafts stay in the development queue. Each request displays What to do / What should happen / Build to use with Works as expected and Still an issue actions. Ticket number/history remain the same. No automatic user acceptance is inferred from developer tests.
+
+Backend handoff: POST /api/items/:id/validation with {revision,steps,expected,build}; all three text fields are required. Records a validation_requested history snapshot and makes the ticket ready. The user passing sets resolved/passed; sending back sets open/failed and retains their reason. A subsequent plain ready status does not reactivate the old request; submit fresh instructions through the handoff endpoint. User detail edits preserve the request. Standalone feature validation tickets can be created with POST /api/items kind:validation, followed by the handoff endpoint.
+
+
+## Explicit validation handoff (user 2026-11-04)
+Ready coding work alone must not be treated as waiting on the user. When an installed fix or feature materially needs human validation, use POST /api/items/:id/validation with current revision plus concrete steps, expected result and actual playable build/shortcut to use. This creates a dated pending validation request under the same permanent ticketId and places it in Waiting on you. For a new feature with no bug record, POST /api/items with kind:validation, then request validation. Unfinished/optional original comparisons remain development work until an actionable manual check is deliberately requested. Do not manufacture validation requests for every milestone. Send-back outcomes return to development; a fresh structured request is needed after the next fix. Preserve user-only pass/resolution and explicit pauses.
+
+The tracker opens to Waiting on you by default; Development is a separate summary button. Sending a failed check back keeps the user in their validation inbox. New comparisons/coding work never imply an immediate user action.
