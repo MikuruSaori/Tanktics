@@ -81,7 +81,7 @@ try {
  }
  # Defense courses use the shared factory/receiver assets without invented powerups.
  $defenseCompanions=$training2Companions+@('-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-receiver-models.bin')
- foreach($defenseSpec in @(@{Selector='L:28';Name='training5'},@{Selector='L:29';Name='training6'})){
+ foreach($defenseSpec in @(@{Selector='L:28';Name='training5'},@{Selector='L:29';Name='training6'},@{Selector='L:30';Name='training7'})){
   $defenseMissing=$defenseCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/'+$defenseSpec.Name+$_)) }
   if($PrepareAssets -or $PrepareContacts -or $defenseMissing){
    node .\prepare-level.cjs $defenseSpec.Selector --foundation
