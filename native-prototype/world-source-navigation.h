@@ -378,3 +378,8 @@ void sourceTraining4NativeRouteDiagnostic(LevelSimulation& sim,const SourceMissi
   if(result.nodes.size()<2)break;const auto a=result.nodes[0],b=result.nodes[1];const int direction=NativeLocalWaypoint::bearing(a[0],a[1],b[0],b[1],random);const auto witnesses=NativeLocalWaypoint::scan(a[0],a[1],direction,sim.level.def.dimension,sim.level.def.dimension,[&](int xx,int zz){return snapshot.grid.admit(xx,zz,track,owner,index,0,enemy,NativeNavigationPolicy::Request::Current)!=NativeNavigationGrid::Admission::Accepted;});std::cerr<<"Training4 native next edge "<<a[0]<<','<<a[1]<<" -> "<<b[0]<<','<<b[1]<<" direction="<<direction<<" witnesses";for(int i=0;i<witnesses.count;i++)std::cerr<<' '<<witnesses.blocked[i][0]<<','<<witnesses.blocked[i][1];std::cerr<<'\n';if(witnesses.clear())break;avoidance.append(witnesses);
  }
 }
+
+void sourceTraining5AdmissionDiagnostic(LevelSimulation& sim,const SourceMissionSystems& systems,int group,double x,double z){
+ const auto snapshot=sourceNavigationSnapshot(sim,&systems);const auto wrapper=sim.actorOwners.wrapper(group);std::cerr<<"Training5 admission group="<<group<<" private="<<sim.actors.nativeTankIndex(wrapper)<<" current="<<snapshot.completeCurrent()<<" alternate="<<snapshot.completeAlternate()<<" target="<<x<<','<<z<<" mask="<<std::hex<<snapshot.grid.mask(int(x),int(z))<<std::dec<<" reservation="<<snapshot.grid.reservation(int(x),int(z))<<'\n';
+ for(const auto& row:snapshot.actors)if(!row.currentKnown)std::cerr<<"Training5 unresolved navigation actor="<<row.handle.slot<<" class="<<row.state.nativeClass<<" source="<<row.source<<'\n';
+}
