@@ -1060,7 +1060,10 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   auto& c=level.components;int body=-1,group=-1;for(const auto pair:{std::array<int,2>{first,second},std::array<int,2>{second,first}})if(c.pieces[pair[0]].entityType==28){body=pair[0];group=c.pieces[pair[1]].group;break;}
   if(body<0)return false;const int source=level.sourceIndices[body];if(!canCollect(group,source))return false;const int tracks=c.stacks[group].front();cargo.resize(c.stacks.size());
   if(!cargo[group].attach(source,28,level.data.entities[source].flags,cargoOwner(group),playerCarrier.owner,physics.world.parts[body].bounds,physics.world.parts[tracks].bounds))return false;
-  cargoParents.resize(c.pieces.size(),-1);cargoParents[body]=group;syncNativePhysicalBody(body);physics.world.parts[body].flags&=~4u;physics.forget(body);if(group<int(cargoGoals.size())&&cargoGoals[group]==source){cargoGoals[group]=-1;drive.orders[group]={};physics.driven[group]=0;physics.states[group].velocity={};physics.states[group].moving=false;}
+  cargoParents.resize(c.pieces.size(),-1);cargoParents[body]=group;syncNativePhysicalBody(body);physics.world.parts[body].flags&=~4u;physics.forget(body);//49cfcb/489130 attaches cargo without resetting the tank movement order.
+  //Native queued movement owns route completion/cancellation; the legacy
+  //direct-drive adapter retains its existing pickup stop.
+  if(group<int(cargoGoals.size())&&cargoGoals[group]==source){cargoGoals[group]=-1;if(!playerMovePacket){drive.orders[group]={};physics.driven[group]=0;physics.states[group].velocity={};physics.states[group].moving=false;}}
   cargoPose(group);const auto point=physics.position(body);worldSound(physics.sound,4,65,point.x,point.y,point.z);return true;
  }
  void cargoPose(int group){
