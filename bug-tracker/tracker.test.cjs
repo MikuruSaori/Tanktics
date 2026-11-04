@@ -127,3 +127,14 @@ test('validation handoff requires instructions and records verify, send-back and
   r=await call('/api/items','POST',{title:'New feature check',kind:'validation',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(r.status,201);assert.equal(r.body.kind,'validation');assert.equal(r.body.validation,undefined);
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('original-game comparisons are assigned to the user and completion records findings, not a fix pass',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('/api/items','POST',{title:'Original comparison',details:'Question',level:'Training 4',notes:'Evidence',status:'compare',priority:'normal'});const id=r.body.id;assert.equal(r.body.assignee,'development');
+  r=await call('/api/items/'+id+'/validation','POST',{revision:1,purpose:'comparison',steps:'Watch the original patrol.',expected:'Report the boulder placement.',build:'Original game'});assert.equal(r.status,200);assert.equal(r.body.assignee,'user');assert.equal(r.body.status,'ready');assert.equal(r.body.validation.purpose,'comparison');
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved'});assert.equal(r.status,400);
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved',reason:'The patrol enters acid after the southern drop.'});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'completed');assert.equal(r.body.validation.findings,'The patrol enters acid after the southern drop.');assert.equal(r.body.history.at(-1).note,r.body.validation.findings);assert.equal(r.body.assignee,'user');
+  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.assignee,'user');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});

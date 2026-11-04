@@ -180,7 +180,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           const now = new Date().toISOString();
           let id; do { id = String(state.nextId++); } while (state.items.some(i => i.id === id));
           if(input.kind!==undefined&&!['bug','validation'].includes(input.kind))throw failure(400,'Unknown ticket type.');
-          const item = {id, ticketId: 'TKT-'+String(state.nextTicketNumber++).padStart(3,'0'), kind: input.kind||'bug', ...values, ...(values.status==='deferred'?{deferral:deferral(input)}:{}), attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created', ...(values.status==='deferred'?{note:deferral(input).reason,revisit:deferral(input).revisit}:{})}]};
+          const item = {id, ticketId: 'TKT-'+String(state.nextTicketNumber++).padStart(3,'0'), kind: input.kind||'bug', assignee:'development', ...values, ...(values.status==='deferred'?{deferral:deferral(input)}:{}), attachments: images, createdAt: now, updatedAt: now, revision: 1, history: [{at: now, status: values.status, action: 'created', ...(values.status==='deferred'?{note:deferral(input).reason,revisit:deferral(input).revisit}:{})}]};
           state.items.push(item); return item;
         });
         return send(res, 201, item);
@@ -188,13 +188,14 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       const validationMatch=url.pathname.match(/^\/api\/items\/([A-Za-z0-9-]+)\/validation$/);
       if(req.method==='POST'&&validationMatch){
         const input=await body(req);
-        const request={steps:string(input.steps,6000,true),expected:string(input.expected,6000,true),build:string(input.build,1200,true)};
+        const purpose=input.purpose||'fix';if(!['fix','comparison'].includes(purpose))throw failure(400,'Unknown validation purpose.');
+        const request={purpose,steps:string(input.steps,6000,true),expected:string(input.expected,6000,true),build:string(input.build,1200,true)};
         const updated=await change(state=>{
           const item=state.items.find(i=>i.id===validationMatch[1]);if(!item)throw failure(404,'Ticket not found.');
           if(input.revision!==item.revision)throw failure(409,'This ticket changed elsewhere. Reload before requesting a check.');
           if(item.status==='resolved')throw failure(400,'Reopen the ticket before requesting a new check.');
           const now=new Date().toISOString(),previous=item.status;
-          item.validation={...request,requestedAt:now,outcome:'pending'};item.status='ready';item.updatedAt=now;item.revision++;
+          item.validation={...request,requestedAt:now,outcome:'pending'};item.assignee='user';item.status='ready';item.updatedAt=now;item.revision++;
           item.history||=[];item.history.push({at:now,action:'validation_requested',previousStatus:previous,status:'ready',validation:{...item.validation}});return item;
         });return send(res,200,updated);
       }
@@ -226,8 +227,8 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           else { if (!STATUSES.has(input.status)) throw failure(400, 'Unknown status.'); item.status = input.status; }
           if(item.status==='deferred'&&input.editDetails!==true)item.deferral=deferral(input);
           if(item.validation){
-            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||item.validation.outcome!=='passed')throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';delete item.validation.closedAt;}
-            else if(item.validation.outcome==='pending'&&item.status!=='ready'){item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.validation.closedAt=new Date().toISOString();}
+            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;}
+            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(item.status==='resolved'&&item.validation.purpose==='comparison'){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
           }
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
