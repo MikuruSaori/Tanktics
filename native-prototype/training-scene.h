@@ -84,6 +84,7 @@ int trainingSceneShieldTest();
 int trainingSceneCommonCleanupTest();
 int trainingSceneTraining4CourseTest();
 int trainingSceneTraining5CourseTest();
+int trainingSceneTraining6CourseTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
 int trainingSceneWeapon18Test();
