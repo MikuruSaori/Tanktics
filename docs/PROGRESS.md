@@ -8507,3 +8507,11 @@ Preserved reviewed success/failure checkpoint bf58446 with immutable tag checkpo
 
 ### 2026-11-04 - Training5 normal frontend O0 gates pass
 Pipeline56655 terminal exit0: warning-free O0 build; complete Training5 gate passes71 success,26 scoped failure,27 descriptor-reader and46 flow checks. Actual SDL training-integration-test passes81 menu/game lifecycle checks including two Training5 opening/sidebar/pause/confirm/exit visits. self-test passes retry/native/input/controller/menu-sound checks; menus-test passes1018 campaign/credits checks. All four stderr files empty. Normal Training5 menu/title/result/retry connections are implemented and tested, not yet installed. Next optimized same-source combined regressions then normal development installation; main and installed cargo3e907d2 unchanged.
+
+
+### 2026-11-04 - Training5 optimized combined candidate in progress
+Reviewed source cfcb8dd connects Training5 to normal menu and existing retry/completion. Pipeline49833 is running warning-free-required O2 compilation then sequential training5-course-test, training4-course-test, world-cargo-test, world-powerup-test, world-self-test, training-integration-test, self-test and menus-test on that same candidate. No source edits while live. Normal installed3e907d2/B941BB37 remains unchanged pending gates and verified installation. Goal active, full port incomplete; no acceptance/main merge claimed.
+
+
+### 2026-11-04 - Training5 optimized normal-build candidate verified
+Pipeline49833 terminal exit0. Warning-free O2 source cfcb8dd candidate SHA256 D1B9452D9711018831B55D1AC9CB5A63CFF61A73A5FE4E31A986287482AEF083 passes all eight sequential gates: training5-course-test (71 actual success,26 scoped loss,27 reader,46 flow), training4-course-test (158 actual complete course plus opening/failure coverage), world-cargo-test (344+26+9), world-powerup-test (retained Training3/ranks/powerups), world-self-test, training-integration-test (81 actual lifecycle), self-test (retry/input/controller/menu sound), menus-test (1018). Seven stderr files empty; Training4 contains only its two retained avoidance diagnostic lines, inspected. Current normal3e907d2/B941BB37 verified, no exact normal game process running. Preserve source-only checkpoint/tag before verified development installation; no main merge or user acceptance claimed.
