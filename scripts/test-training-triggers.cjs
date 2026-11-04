@@ -102,3 +102,17 @@ const timerCases=[[0,0],[1,0],[19,0],[20,1],[21,1],[-1,0],[-19,0],[-20,-1],[-21,
 
 // Training2 reuses the mission parser without Training1's pinned named-table offset.
 const training2=inspect(data,'L:25');assert.equal(training2.records.length,303);assert.equal(training2.named.length,31);const ownership=new TriggerReplay(training2.records),ownershipCommand={opcode:78,args:[{value:7}]};assert(!ownership.condition(ownershipCommand,{namedTankUnowned:()=>false}));assert(ownership.condition(ownershipCommand,{namedTankUnowned:ref=>ref===7}));assert(!ownership.condition({...ownershipCommand,inverted:true},{namedTankUnowned:()=>true}));assert.throws(()=>ownership.condition(ownershipCommand,{}));const moves=training2.records.flatMap(r=>[...r.yes,...r.no]).filter(c=>c.opcode===32);assert.equal(moves.length,12);assert(moves.every(c=>c.operation==='move-named-tank'&&c.handler==='0x4bbaa0'&&c.args.length===3));console.log('Training2 original303 records/31 names, twelve move actions and ownership predicate checks passed');
+
+//4bb140 uses an unsigned qword seconds input, double20 and __ftol low32.
+for(const [seconds,ticks] of [[0,0],[1,20],[90,1800],[1200,24000],[214748364,-16],[214748365,4],[2147483647,-20],[-1,-20],[-2147483648,0]]){
+ assert.equal(Number(BigInt.asIntN(32,BigInt.asUintN(32,BigInt(seconds))*20n)),ticks);
+ const exact=condition(8,[seconds]);predicates.levelClock=ticks;assert(predicates.condition(exact,{}));predicates.levelClock=(ticks-1)|0;assert(!predicates.condition(exact,{}));predicates.levelClock=(ticks+1)|0;assert(!predicates.condition(exact,{}));assert(predicates.condition({...exact,inverted:true},{}));
+}
+console.log('36 original level-clock equality, inversion and wrapped unsigned seconds checks passed');
+
+// Every original Training5 record is annotated by a verified registered handler;
+// this is archive/graph validation, not a simulation of its world effects.
+const defense=require('./training-triggers.cjs').program(data,'L:28');assert.equal(defense.records.length,83);assert.equal(defense.named.length,7);
+const waves=defense.records.filter(r=>r.yes.some(c=>c.opcode===58));assert.deepEqual(waves.map(r=>r.conditions.find(c=>c.opcode===8).args[0].value),[90,240,360,480,600,720,840,960,1080,1200]);
+assert.deepEqual(waves.map(r=>r.yes.find(c=>c.opcode===58).args.map(a=>a.value)),Array.from({length:10},()=>[1,1,10,44,0]));assert(defense.records[33].yes.some(c=>c.opcode===18&&c.args[0].value===31));
+console.log('Original Training5 complete83-record/7-name graph and ten authored reinforcement clocks/templates mapped');
