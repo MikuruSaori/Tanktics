@@ -86,6 +86,7 @@ int trainingSceneTraining4CourseTest();
 int trainingSceneTraining5CourseTest();
 int trainingSceneTraining6CourseTest();
 int trainingSceneTraining7CourseTest();
+int trainingSceneAmbientProfileTest();
 int trainingSceneStoneAge2CourseTest();
 int trainingSceneStoneAge3MissionTest();
 int trainingSceneWeapon18Test();
