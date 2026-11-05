@@ -27,6 +27,27 @@ struct NativeTemporaryArmor {
 //442b00: component-private08 reload,09 delay and0a signed health step.
 //Known bits are port admission metadata, not additional original state.
 struct NativeComponentRepairState {uint8_t period=0,delay=0;int16_t amount=0;uint8_t known=0;};
+//442ed0: one authoritative decision for native and ordinary component visits.
+//A stale non-null raw parent suppresses the whole visit; an owned wrapper
+//writes visible before pausing the timer. Reaching zero is not expiry yet.
+struct NativeComponentForeignExpiry {
+ struct Plan {int visibility=-1;int16_t ticks=0;bool writeTimer=false,expires=false;};
+ static Plan prepare(int ticks,bool hasParent,bool validParent,bool ownedTank){
+  Plan out;out.ticks=DamageFlash::healthShortValue(ticks);
+  if(hasParent&&!validParent)return out;
+  if(hasParent)out.visibility=1;
+  if(ownedTank)return out;
+  const uint16_t before=uint16_t(ticks),next=uint16_t(before-1);
+  if(!before){out.expires=true;return out;}
+  out.writeTimer=true;out.ticks=DamageFlash::healthShortValue(next);
+  if(next<200)out.visibility=(next&(next>99?2u:1u))?1:0;
+  return out;
+ }
+ //443010 copies the current model/world matrix, then postmultiplies this
+ //complete affine increment; the local upward translation is significant.
+ static constexpr std::array<int32_t,12> increment(){return {0xb333,0,0,0,0,0x18000,0,0x12666,0,0,0xb333,0};}
+ static constexpr uint16_t life=5;
+};
 //482ee0/491810: main actor800000, distinct from private tank move flags.
 //New requests replace the signed-short duration; expiry is after decrement.
 struct ActorRecovery {

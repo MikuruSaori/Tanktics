@@ -2576,15 +2576,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   auto& part=level.components.pieces[body];const uint16_t parentUID=uint16_t(state->parent.slot);WorldActorLedger::Handle parent;
   if(parentUID!=65535){parent=actors.handle(parentUID);if(!actors.valid(parent))return true;}
   bool countdown=true;if(actors.valid(parent)&&actors.slots[parent.slot].nativeClass==2){const int group=actorOwners.wrapperForActor(parent);if(group<0||group>=int(tanks.size()))return false;const auto& tank=tanks[group];if(!tank.live||!NativePhysicalLinks::same(tank.actor,parent)||!tank.attachment.known)return false;countdown=tank.attachment.owner==255;}
-  const uint16_t timer=uint16_t(part.nativeStateTicks),next=uint16_t(timer-1);int visibility=actors.valid(parent)?1:-1;
-  if(countdown&&timer&&next<200)visibility=(next&(next>99?2u:1u))?1:0;
-  const bool expires=countdown&&!timer;NativeGraphicPool::Handle graphic;NativeSharedTransientConstructionPlan plan;NativeSharedTransientResult result=SharedTransientFailed;
+  const auto decision=NativeComponentForeignExpiry::prepare(part.nativeStateTicks,parentUID!=65535,actors.valid(parent),!countdown);const int visibility=decision.visibility;
+  const bool expires=decision.expires;NativeGraphicPool::Handle graphic;NativeSharedTransientConstructionPlan plan;NativeSharedTransientResult result=SharedTransientFailed;
   if(visibility>=0||expires){if(!context.graphicKnown[actor.slot])return false;graphic=context.graphicOwners[actor.slot];if(!context.graphics.valid(graphic)||context.graphics.records[graphic.slot].kind||!NativePhysicalLinks::same(context.graphics.records[graphic.slot].owner,actor))return false;}
-  if(expires){if(!physics.sound)return false;result=prepareNativeGeneralTransientConstruction(context,context.graphics.records[graphic.slot].model,5,65535,nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientCreated){plan.state.matrix=state->pose.world;auto increment=NativeActorCachedPose::identity();increment[0]=increment[10]=0xb333;increment[5]=0x18000;increment[7]=0x12666;for(int i=0;i<12;i++)for(int byte=0;byte<4;byte++)plan.state.data[i*4+byte]=uint8_t(uint32_t(increment[i])>>(byte*8));plan.state.data[53]|=1u;}}
+  if(expires){if(!physics.sound)return false;result=prepareNativeGeneralTransientConstruction(context,context.graphics.records[graphic.slot].model,NativeComponentForeignExpiry::life,65535,nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientCreated){plan.state.matrix=state->pose.world;const auto increment=NativeComponentForeignExpiry::increment();for(int i=0;i<12;i++)for(int byte=0;byte<4;byte++)plan.state.data[i*4+byte]=uint8_t(uint32_t(increment[i])>>(byte*8));plan.state.data[53]|=1u;}}
   if(preflight)return true;
   if(visibility>=0){auto& metadata=context.transientGraphicMetadata[graphic.slot];metadata.flagMask|=2u;if(visibility)metadata.flagBits|=2u;else metadata.flagBits&=~2u;}
   if(expires){NativeTransientPool::Handle effect;if(result==SharedTransientCreated)commitNativeSharedTransientConstruction(context,plan,effect);if(created)*created=effect;state->flags|=16u;worldSound(physics.sound,4,92,state->pose.world[3]/65536.0,state->pose.world[7]/65536.0,state->pose.world[11]/65536.0);}
-  else if(countdown)part.nativeStateTicks=healthShort(next);
+  else if(decision.writeTimer)part.nativeStateTicks=decision.ticks;
   return true;
  }
  NativeLeafSquashEmitter nativeSharedLeafSquashEmitter(NativeResourceStartupContext& context){const std::weak_ptr<void> owner=context.clockLifetime;return [this,&context,owner](WorldActorLedger::Handle actor,bool preflight,int* created){return !owner.expired()&&emitNativeSharedLeafSquash(context,actor,preflight,created);};}
