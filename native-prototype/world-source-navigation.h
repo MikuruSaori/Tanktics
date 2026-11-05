@@ -217,7 +217,7 @@ struct SourceNativeNavigation {
    //The source group-radius private7d/7f producer is not yet connected here.
    //Refuse it explicitly rather than importing an assumed initial radius.
    if(goal.radius!=0)throw std::runtime_error("Native group-radius path state is not connected");
-   const int32_t x=int32_t(std::trunc(goal.x*65536)),z=int32_t(std::trunc(goal.z*65536));if(!paths.request(group,x,z,goal.region.enabled?goal.region.minimumSquared:0,goal.region.enabled?goal.region.maximumSquared:0,current.fresh)){finish(group,state,false);return;}current.fresh=true;state.path=true;order={};order.actor=true;order.nativePath=true;order.x=goal.x;order.z=goal.z;order.region=goal.region;order.result=DrivePathResult::Pending;
+   const int32_t x=int32_t(std::trunc(goal.x*65536)),z=int32_t(std::trunc(goal.z*65536));if(!paths.request(group,x,z,goal.region.enabled?goal.region.minimumSquared:0,goal.region.enabled?goal.region.maximumSquared:0,current.fresh)){finish(group,state,false);return;}current.fresh=true;state.path=true;sim.ordered[group]=1;order={};order.actor=true;order.nativePath=true;order.x=goal.x;order.z=goal.z;order.region=goal.region;order.result=DrivePathResult::Pending;
   }
   if(!(flags&0x400u)||!state.path)return;
   if(row->path.flags&8u)return;
