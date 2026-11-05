@@ -376,7 +376,10 @@ struct TankDrive {
     else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";continue;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
    auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
-   const int samples=std::max(1,(std::abs(turn)+63)/64);for(int sample=0;sample<=samples;sample++){const int at=(yaw+turn*sample/samples)&4095;for(int id:c.stacks[g])c.pieces[id].spinYaw=(at-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;if(!freeAt(int(g),pos.x,pos.z)){turnClear=false;break;}}
+   //4b3580 commits native yaw through485510 before the physical contact phase.
+   //Keep portable route preview separate; native turns resolve actual overlaps in physics.
+   if(o.nativePath){for(int id:c.stacks[g])c.pieces[id].spinYaw=(nextYaw-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;}
+   else{const int samples=std::max(1,(std::abs(turn)+63)/64);for(int sample=0;sample<=samples;sample++){const int at=(yaw+turn*sample/samples)&4095;for(int id:c.stacks[g])c.pieces[id].spinYaw=(at-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;if(!freeAt(int(g),pos.x,pos.z)){turnClear=false;break;}}}
    if(!turnClear){for(size_t i=0;i<c.stacks[g].size();i++)c.pieces[c.stacks[g][i]].spinYaw=saved[i];recover(int(g));continue;}
    //4b31a0/4b3520/4b3580 retain tracked propulsion during the native yaw step.
    //The older portable path retains its earlier turn gate; boat motion also continues.
