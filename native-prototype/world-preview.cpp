@@ -659,3 +659,5 @@ int main(int argc,char** argv){return worldMain(argc,argv);}
 int trainingSceneForeignExpiryTest(){try{require(SDL_Init(0),SDL_GetError());sourceEnemyScrapExpiryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 
 int trainingScenePowerupDeliveryTest(){try{require(SDL_Init(0),SDL_GetError());sourcePowerupDeliveryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+
+int trainingScenePowerupContactTest(){try{require(SDL_Init(0),SDL_GetError());sourcePowerupContactEnvelopeTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}

@@ -102,3 +102,5 @@ inline bool trainingInspectionKey(SDL_Keycode key,SDL_Keymod mod){
 int trainingSceneForeignExpiryTest();
 
 int trainingScenePowerupDeliveryTest();
+
+int trainingScenePowerupContactTest();
