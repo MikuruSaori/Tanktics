@@ -84,6 +84,7 @@ int trainingSceneShieldTest();
 int trainingSceneCommonCleanupTest();
 int trainingSceneTraining4CourseTest();
 int trainingSceneTraining5CourseTest();
+int trainingSceneTraining5CatapultTest();
 int trainingSceneTraining6CourseTest();
 int trainingSceneTraining7CourseTest();
 int trainingSceneAmbientProfileTest();
