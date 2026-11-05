@@ -1053,10 +1053,10 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const int group=drive.selected;if(!canCollect(group,source)||!drive.stats(group).active)return false;cargoGoals.resize(level.components.stacks.size(),-1);const int previous=cargoGoals[group];cargoGoals[group]=source;
   ContactVector target;const int body=level.entityToPiece[source];if(body>=0)target=physics.position(body);else{const auto& point=physics.world.obstacles[cargoGoalObstacle(group)].position;target={point[0]/65536.0,point[1]/65536.0,point[2]/65536.0};}
   //43f0b0/43f1ce/418c90: the ordinary selected-object destination is a
-  //point packet (kind0), consumed later by4920f0/MoveInitialize. A direct
+  //point packet (kind0), consumed later by4920f0/MoveInitialize.
   //Use the ordinary queue so later mode initialization owns path cancellation.
   if(playerDestinationAdmission&&!playerDestinationAdmission(group,target.x,target.z)){cargoGoals[group]=previous;return false;}
-  const bool accepted=playerMovePacket?playerMovePacket(group,target.x,target.z,0):drive.destination(target.x,target.z);if(!accepted){cargoGoals[group]=previous;return false;}ordered[group]=1;if(!playerMovePacket)combat->cancel(group);return true;
+  const bool accepted=playerMovePacket?playerMovePacket(group,target.x,target.z,0):drive.destination(target.x,target.z);if(!accepted){cargoGoals[group]=previous;return false;}ordered[group]=1;if(playerMovePacket)drive.acknowledgeOrder(group,{});else combat->cancel(group);return true;
  }
  bool cargoContact(int first,int second){
   auto& c=level.components;int body=-1,group=-1;for(const auto pair:{std::array<int,2>{first,second},std::array<int,2>{second,first}})if(c.pieces[pair[0]].entityType==28){body=pair[0];group=c.pieces[pair[1]].group;break;}
