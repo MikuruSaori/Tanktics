@@ -5246,6 +5246,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(view.sheep&&c.visualMeshes[view.body]<0&&view.privateSheep->animation.program>=0){const auto& sheep=*view.privateSheep;const int program=sheep.animation.program,frame=sheep.animation.frame;if(!sheepArt||sheepMeshBase<0||program>=int(sheepArt->frames.size())||frame<0||frame>=int(sheepArt->frames[program].size()))return false;const int local=sheepArt->frames[program][frame];draw.mesh=sheepMeshBase+local;if(sheep.visualColor!=102){const auto found=sheepColorMeshes.find(local*256+sheep.visualColor);if(found==sheepColorMeshes.end())return false;draw.mesh=found->second;}}
   }else draw.mesh=view.sheep?saved.nativeSheepMesh:level.data.entities[source].mesh;
   if(draw.mesh<0||draw.mesh>=int(level.meshes.parts.size())||draw.color>255||draw.prefix<0||draw.prefix>int(level.meshes.parts[draw.mesh].faces.size())||!(state->motion.known&2u))return false;draw.row=nativeActorFeedbackRow(actor,view.health->flash.row()?view.health->flash.row():view.recovery->row());draw.position={state->pose.world[3],state->pose.world[7],state->pose.world[11]};for(int r=0;r<3;r++)for(int c=0;c<3;c++)draw.matrix[r][c]=state->pose.world[r*4+c];
+  //The normal carrier already owns its captured physical body. Its cached
+  //independent pose stops at capture; use that actual owner for the draw request.
+  //A source-native carried load keeps its canonical parent-composed pose.
+  if(view.body>=0&&carrier.attached&&carrier.held==view.body&&!NativePhysicalLinks::same(nativeCarrierLoad,actor)){
+   if(!carrierInputTables.ready||(state->rotationMode!=0&&state->rotationMode!=2))return false;const auto& part=level.components.pieces[view.body];draw.position=SourceCombat::fixedPoint(physics.position(view.body));const auto pose=nativeTankPoseMatrix(draw.position,{int16_t(part.pitch),int16_t((part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095),int16_t(part.roll)},state->rotationMode);for(int row=0;row<3;row++)for(int column=0;column<3;column++)draw.matrix[row][column]=pose[row*4+column];
+  }
   if(state->motion.bits&2u){const double x=draw.position[0]/65536.0,z=draw.position[2]/65536.0;if(x<0||z<0||x>=physics.world.dimension||z>=physics.world.dimension)return false;const auto& cell=physics.world.cells[physics.world.cell(x,z)];if(cell.type>=0&&cell.type<7&&cell.type!=3&&cell.water)draw.clip=(int64_t(cell.water)-draw.position[1])/65536.0;}out=draw;return true;
  }
  NativeResourceVisualResult publishNativeResourceVisual(WorldActorLedger::Handle actor,bool preflight=false){
