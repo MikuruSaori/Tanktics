@@ -764,7 +764,7 @@ struct NativeBoundaryContactResponse {
 //then test each ordered child before descending after a miss.
 struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
@@ -838,6 +838,36 @@ struct NativeActorContactSelection {
  }
  static bool same(Handle a,Handle b){return a.slot==b.slot&&a.generation==b.generation;}
  static bool boundsOverlap(const std::array<int32_t,6>& a,const std::array<int32_t,6>& b){for(int axis=0;axis<3;axis++)if(a[axis*2]>b[axis*2+1]||b[axis*2]>a[axis*2+1])return false;return true;}
+ //4990a0/499160/499c30 preserve both contacted outputs and asymmetric
+ //child/sibling traversal. Class-specific ownership gates remain explicit.
+ struct PairResult {Status status=Unresolved;Handle first,second;};
+ using PairAdmission=std::function<Status(const Node&,const Node&)>;
+ static PairResult selectPair(const Node& first,const Node& second,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(first.actor.slot<0||first.actor.slot>=512||second.actor.slot<0||second.actor.slot>=512)return {};if(!(first.flags&4u)||!(second.flags&4u))return {Miss,{},{}};
+  const auto leaf=[&](const Node& a,const Node& b)->PairResult{if(!(a.flags&4u)||!(b.flags&4u))return {Miss,{},{}};if(!leafAdmission)return {};const auto admitted=leafAdmission(a,b);if(admitted!=Hit)return {admitted,{},{}};if(!a.geometryKnown||!b.geometryKnown)return {};return NativeRadialContact::overlaps(a.shape,b.shape,meshes,sine)?PairResult{Hit,a.actor,b.actor}:PairResult{Miss,{},{}};};
+  const auto get=[&](Handle actor,Node& node){return read&&actor.slot>=0&&actor.slot<512&&read(actor,node)&&same(actor,node.actor);};
+  //An explicit stack retains source lazy preorder without recursive C++ stack use.
+  const auto walk=[&](const std::vector<Handle>& siblings,const auto& visit)->PairResult{struct Frame {std::vector<Handle> siblings;size_t next=0;int owner=-1;};std::vector<Frame> frames;frames.push_back({siblings,0,-1});std::array<bool,512> active{};while(!frames.empty()){auto& frame=frames.back();if(frame.next==frame.siblings.size()){if(frame.owner>=0)active[frame.owner]=false;frames.pop_back();continue;}const auto actor=frame.siblings[frame.next++];Node candidate;if(!get(actor,candidate)||active[actor.slot])return {};const auto result=visit(candidate);if(result.status!=Miss)return result;if(!candidate.children.empty()){active[actor.slot]=true;frames.push_back({std::move(candidate.children),0,actor.slot});}}return {Miss,{},{}};};
+  const auto single=[&](const Node& fixed,const std::vector<Handle>& siblings){return walk(siblings,[&](const Node& candidate){return leaf(fixed,candidate);});};
+  if(first.children.empty()&&second.children.empty())return leaf(first,second);
+  if(first.children.empty()!=second.children.empty()){const Node& compound=first.children.empty()?second:first;const Node& fixed=first.children.empty()?first:second;if(!rootAdmission)return {};const auto admitted=rootAdmission(compound,fixed);if(admitted!=Hit)return {admitted,{},{}};}
+  if(!first.geometryKnown||!second.geometryKnown)return {};if(!boundsOverlap(first.worldBounds,second.worldBounds))return {Miss,{},{}};
+  if(first.children.empty())return single(first,second.children);if(second.children.empty()){auto result=single(second,first.children);std::swap(result.first,result.second);return result;}
+  return walk(first.children,[&](const Node& candidate){return single(candidate,second.children);});
+ }
+ //499d40/49eac0/49ecb0 candidate searches preserve both selected leaves.
+ struct PairLookupResult {Status status=Unresolved;Handle root,first,second;};
+ static PairLookupResult lookupPair(const Node& query,uint16_t spatialFlags,const std::array<int16_t,4>& cachedRectangle,const NativeCoarseActorLinks& links,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!read||!links.ledger.valid(query.actor))return {};if(!(query.flags&4u)||!(spatialFlags&1u))return {Miss,{},{},{}};std::array<int,4> rectangle;for(int i=0;i<4;i++)rectangle[i]=std::clamp(int(cachedRectangle[i]),0,63);PairLookupResult result{Miss,{},{},{}};
+  for(int x=rectangle[0];x<=rectangle[1];x++)for(int z=rectangle[2];z<=rectangle[3];z++){links.first(x,z,[&](Handle actor){if(same(actor,query.actor))return false;Node root;if(!read(actor,root)||!same(root.actor,actor)){result={};return true;}if(root.parent!=65535||!(root.flags&4u))return false;const auto selected=selectPair(query,root,read,rootAdmission,leafAdmission,meshes,sine);if(selected.status==Miss)return false;result={selected.status,actor,selected.first,selected.second};return true;});if(result.status!=Miss)return result;}return result;
+ }
+ static PairLookupResult lookupFinePair(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!read||!cellFlags||!ledger.valid(query.actor)||!query.geometryKnown||width<1||width>128||height<1||height>128)return {};const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&128u))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2u)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=65535)continue;const auto selected=selectPair(query,root,read,rootAdmission,leafAdmission,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.first,selected.second};}}return {Miss,{},{},{}};
+ }
+ static PairLookupResult lookupSpecialPair(const Node& query,const WorldActorLedger& ledger,const ParentReader& parentOf,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(!parentOf||!read||!ledger.valid(query.actor))return {};std::vector<Handle> order;if(!ledger.activeOrder(order))return {};for(const auto actor:order){if(same(actor,query.actor))continue;uint16_t parent=65535;if(!parentOf(actor,parent))return {};if(parent!=65535)continue;Node root;if(!read(actor,root)||!same(root.actor,actor)||root.parent!=parent)return {};const auto selected=selectPair(query,root,read,rootAdmission,leafAdmission,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.first,selected.second};}return {Miss,{},{},{}};
+ }
  static Result select(const Node& query,Handle other,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
   if(!read||!supportedQuery(query.nativeClass)||query.actor.slot<0||query.actor.slot>=512||!query.children.empty())return {};
   Node root;if(!read(other,root)||!same(root.actor,other))return {};if(!(query.flags&4)||!(root.flags&4))return {Miss,{}};
