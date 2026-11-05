@@ -472,7 +472,7 @@ int trainingSceneBoulderSlopeTest(){try{require(SDL_Init(0),SDL_GetError());leve
 int trainingSceneSceneryTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining1CourseTests();playableFlamethrowerSetupTests();levelBurningVisualTests();sourceGridSceneryTests();levelSceneryBurningTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneMotorStartTest(){try{require(SDL_Init(0),SDL_GetError());nativeActorTransformClockTests();sourceStackCapacityTests();sourcePlayableMotorStartTests();sourceWaypointReservationTests();sourceNativeMoveAudioTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneMudGraphicTest(){try{require(SDL_Init(0),SDL_GetError());levelNativeGraphicAnimationPhaseTests();sourceTrainingMudGraphicTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
-int trainingSceneRetirementTest(){try{require(SDL_Init(0),SDL_GetError());sourceTrainingRetirementTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+int trainingSceneRetirementTest(){try{require(SDL_Init(0),SDL_GetError());sourceTrainingRetirementTests();sourceFriendlyScriptedRemovalTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTraining4PickupTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining4PickupTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneAmbientProfileTest(){try{require(SDL_Init(0),SDL_GetError());sourcePlayableAmbientProfileTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTraining7CourseTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining7MissionTests();sourceTraining7VictoryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
@@ -660,4 +660,4 @@ int trainingSceneForeignExpiryTest(){try{require(SDL_Init(0),SDL_GetError());sou
 
 int trainingScenePowerupDeliveryTest(){try{require(SDL_Init(0),SDL_GetError());sourcePowerupDeliveryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 
-int trainingScenePowerupContactTest(){try{require(SDL_Init(0),SDL_GetError());sourcePowerupContactEnvelopeTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+int trainingScenePowerupContactTest(){try{require(SDL_Init(0),SDL_GetError());levelNativeLiquidContactSelectionTests();sourcePowerupContactEnvelopeTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
