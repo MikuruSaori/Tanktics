@@ -13,7 +13,7 @@ PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int
  auto product=[](const PartRotation& a,const PartRotation& b){PartRotation out{};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int k=0;k<3;k++)out[row][column]=int32_t(uint32_t(out[row][column])+uint32_t(nativeFloatCallInteger(static_cast<long double>(a[row][k])*b[k][column]/65536.0L)));return out;};return mode==0?product(product(z,y),x):product(product(z,x),y);
 }
 struct ModelEffect {
- bool active=false;int model=-1,nativeKind=-1;uint16_t flags=0x14,life=0xffff;
+ bool active=false,nativeLighting=false;int model=-1,nativeKind=-1;uint16_t flags=0x14,life=0xffff;
  int8_t shade=0,fade=0;
  std::array<int32_t,3> position{},velocity{};
  PartRotation rotation=partRotation(0,0,0),increment=partRotation(0,0,0);bool rotates=false;

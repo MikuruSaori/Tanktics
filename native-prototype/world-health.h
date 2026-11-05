@@ -7,6 +7,7 @@ struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int
 //476520 bank writes and482bc0 damage requests share one graphic mode byte.
 //A later timed/recovery write supersedes an earlier hit, including before draw.
 struct ActorGraphicFeedback {
+ bool visible=true;
  uint8_t mode=0,shade=0;uint64_t damageRevision=0,modeRevision=0,shadeRevision=0;std::weak_ptr<void> nativeOwner;
  int current(const DamageFlash& flash)const{return flash.revision!=damageRevision?(flash.remaining?6:0):mode;}
  //Port write stamps distinguish a source write from an imported node value.
@@ -47,6 +48,10 @@ struct NativeComponentForeignExpiry {
  //complete affine increment; the local upward translation is significant.
  static constexpr std::array<int32_t,12> increment(){return {0xb333,0,0,0,0,0x18000,0,0x12666,0,0,0xb333,0};}
  static constexpr uint16_t life=5;
+ //487b90/487d30/487e90/487ff0 constructors call487cf0. The normal
+ //playable host has a real active player, so its source+5 era is known.
+ static constexpr int initialTicks=600;
+ static bool enabledAtConstruction(int era,int playerEra,bool playerKnown=true){return !playerKnown||era!=playerEra;}
 };
 //482ee0/491810: main actor800000, distinct from private tank move flags.
 //New requests replace the signed-short duration; expiry is after decrement.

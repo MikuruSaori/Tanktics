@@ -126,7 +126,7 @@ struct Components {
  SceneryInstance pose(int id)const{SceneryInstance custom;if(renderPose&&renderPose(id,custom))return custom;return meshPose(id);}
  std::vector<SceneryInstance> instances(const std::vector<std::pair<double,SceneryInstance>>& extra={})const{
   std::vector<std::pair<double,SceneryInstance>> order;for(size_t i=0;i<artwork.instances.size();i++)if(staticVisible[i])order.push_back({staticDepths[i],artwork.instances[i]});
-  for(size_t i=0;i<pieces.size();i++){const auto& p=pieces[i];if(p.active)order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,pose(int(i))});}
+  for(size_t i=0;i<pieces.size();i++){const auto& p=pieces[i];if(p.active&&p.graphic.visible)order.push_back({(p.x+p.offsetX+p.z+p.offsetZ)*156+p.y*128,pose(int(i))});}
   order.insert(order.end(),extra.begin(),extra.end());
   std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.first<b.first;});std::vector<SceneryInstance> out;for(const auto& o:order)out.push_back(o.second);return out;
  }
