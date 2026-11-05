@@ -108,6 +108,8 @@ const NativeTerrainSlopeLookup& sharedNativeTerrainSlopeLookup(){static const au
 //4af400 shares the normal0..46 rules but has one sector0 shape47 leaf.
 struct NativeSurfaceTerrainHeight {
  struct Rule {int8_t add;uint8_t table;};
+ //4ae290 uses the sum diagonal;4af190 retains its own selector below.
+ static int heightOnlySector(int fx,int fz){if(fx==fz)return fx+fz>30?1:3;if(fx==31-fz)return fx<=fz?2:0;return fx>fz?(fx+fz<31?0:1):(fx+fz<31?3:2);}
  static int sector(int fx,int fz){if(fx==fz)return fx*2>30?1:3;if(fx-fz==31)return fx<=fz?2:0;if(fx>fz)return fx+fz>31?1:0;return fx+fz<=31?3:2;}
  static bool sample(int base,int shape,int32_t fx,int32_t fz,int sector,const NativeTerrainSlopeLookup& lookup,int32_t& out){if(sector<0||sector>3||shape<0||shape>47||(shape==47&&sector!=0)){out=0;return true;}if(base< -32||base>31)return false;
   static constexpr Rule common[4][9]={{{0,0},{0,4},{0,5},{0,3},{0,2},{0,7},{0,6},{0,8},{0,1}},{{0,0},{1,3},{1,2},{1,7},{0,6},{-1,8},{-1,1},{-1,4},{0,5}},{{0,0},{2,7},{1,6},{0,8},{-1,1},{-2,4},{-1,5},{0,3},{1,2}},{{0,0},{1,8},{0,1},{-1,4},{-1,5},{-1,3},{0,2},{1,7},{1,6}}};

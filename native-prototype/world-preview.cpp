@@ -461,7 +461,7 @@ int playTrainingScene(TrainingSceneHost& host){
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
 int trainingSceneSelfTest(bool seekingOnly){char name[]="tanktics",all[]="--self-test",seeking[]="--seeking-self-test";char* args[]={name,seekingOnly?seeking:all,nullptr};return worldMain(2,args);}
 int trainingSceneCombatTest(){char name[]="tanktics",mode[]="--tree-combat-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
-int trainingSceneWeapon18Test(){try{require(SDL_Init(0),SDL_GetError());levelWeapon18Tests();levelGuidedAreaReadinessTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+int trainingSceneWeapon18Test(){try{require(SDL_Init(0),SDL_GetError());levelWeapon18Tests();levelGuidedAreaReadinessTests();levelNativeTerrainHeightOnlyTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneStoneAge3MissionTest(){try{require(SDL_Init(0),SDL_GetError());sourceStoneAge3CourseTests();sourceStoneAge3MissionTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTraining4CourseTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining4MissionOpeningTests(true);SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneStoneAge2CourseTest(){try{require(SDL_Init(0),SDL_GetError());sourceStoneAge2CourseTests();sourceStoneAge2MissionTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
