@@ -84,9 +84,9 @@ struct SourceNativeCombat {
  //Training2 still bounds autonomous enemy combat separately. Its explicitly
  //scripted movement uses the same mode/path phases without enabling guessed AI.
  void stepScriptMove(int group,State& state){
-  auto& modes=sim.tanks[group].modes;if(modes.flags&0x0f000000u)return;
-  TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
-  advancePath(group,state);
+  auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
+  TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
+  advancePath(group,state);sim.stepCargoClock(group);
  }
  void advancePath(int group,State& state){if(nativePathStep){nativePathStep(group,state);return;}auto& modes=sim.tanks[group].modes;
   //4b1d20 admits the path after mode/weapon work. Deferred A* is still path400.
@@ -114,11 +114,11 @@ struct SourceNativeCombat {
   rejectOverload(group);if(!valid(group))return;
   if(!sim.actorReady(group)||sim.tanks[group].deployment.active()){clearWaypoint(group);sim.syncTankCommandFlags(group);return;}
   const auto* assembly=sim.activation.assembly(group);if(localOnly&&(!assembly||assembly->owner!=sim.playerCarrier.owner)){auto& state=get(group);if(state.scriptedMove)stepScriptMove(group,state);return;}
-  auto& modes=sim.tanks[group].modes;if(modes.flags&0x0f000000u)return;
+  auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
   if(!sim.bindAcquisition(group))return;auto& state=get(group);auto& controller=sim.acquisition[group];
   const int slot=sim.tankTargets.find(group);if(slot<0)return;const auto& entry=sim.tankTargets.slots[slot];
   const TankAttackRange range(entry.minimum/256,entry.maximum/256);
-  TankOrderPhases::visit(modes.flags,[&](auto phase){
+  TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}
    if(phase==TankOrderPhases::AttackInitialize){const auto event=state.attack.initialize(modes.flags);if(event.snapshot)state.active=state.pending;if(event.cancelMovement)cancelMovement(group,state);if(event.resetTarget)resetTarget(group,state);return;}
    if(phase==TankOrderPhases::AttackActive){TankExplicitAttack::Target facts;ContactVector at;targets.observe(state.active,facts,at);const auto origin=sim.physics.position(sim.level.components.stacks[group].front());const int distance=TankAttackRange::distanceSquared(int32_t(std::trunc((at.x-origin.x)*65536)),int32_t(std::trunc((at.z-origin.z)*65536)));const auto event=state.attack.advance(modes.flags,range,distance,facts);
     if(event.cancelMovement)cancelMovement(group,state);if(event.resetTarget)resetTarget(group,state);
@@ -136,7 +136,7 @@ struct SourceNativeCombat {
   modes.flags=(modes.flags&~0x30008000u)|(controller.clock.flags&0x30008000u);
   if(modes.flags&0x4000u){modes.flags=(modes.flags&~0x4000u)|0x8000u;sim.combat->cancel(group);state.current=state.active;state.identity={};controller.target={};state.automatic=false;}else if(modes.flags&0x20000000u)state.automatic=true;
   if(modes.flags&0x8000u)assign(group,state);
-  advancePath(group,state);
+  advancePath(group,state);sim.stepCargoClock(group);
   // Callbacks must not retain references into a vector that later grows.
   controller.reset={};controller.alive={};controller.assign={};
  }

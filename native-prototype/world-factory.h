@@ -123,6 +123,8 @@ struct FactoryProduction {
 struct TankCargoMember {int identity=-1,type=-1;std::array<int,6> bounds{};ContactVector local{};};
 struct TankCargo {
  std::array<TankCargoMember,3> members{};int count=0;
+ //4b1961..19a7: private10B high six bits count visits; low two are UI state.
+ static bool stepClock(uint8_t& clock,uint32_t& flags){clock=uint8_t(clock-4u);if(clock&0xfcu)return false;flags|=0x4000000u;clock=uint8_t((clock&3u)|0x50u);return true;}
  bool contains(int id)const{for(int i=0;i<count;i++)if(members[i].identity==id)return true;return false;}
  bool carries(int type)const{for(int i=0;i<count;i++)if(members[i].type==type)return true;return false;}
  static int cost(int type){return type==17?3:type==28?1:0;}
@@ -140,6 +142,7 @@ struct TankCargo {
 };
 void tankCargoTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};TankCargo cargo;const std::array<int,6> tracks{-65536,65536,-32768,32768,-65536,65536},box{-16384,16384,-32768,32768,-16384,16384};
+ for(unsigned low=0;low<4;low++){uint8_t clock=uint8_t(0x50u|low);uint32_t flags=0x100010u;for(int visit=1;visit<=20;visit++)check(TankCargo::stepClock(clock,flags)==(visit==20)&&(clock&3u)==low,"Original cargo clock expires after twenty visits while preserving UI bits");check(clock==(0x50u|low)&&flags==0x4100010u,"Cargo expiry requests next-visit initialization and reloads the same source clock");}
  check(cargo.release()<0&&!cargo.contains(0)&&!cargo.carries(28),"Empty cargo has no phantom identity");check(!cargo.attach(7,28,0x80000000,1,0,box,tracks)&&!cargo.count,"Enemy tank cannot attach local cargo");check(!cargo.attach(7,28,0,0,0,box,tracks)&&!cargo.count,"Cargo requires original collectible flag");check(!cargo.attach(-1,28,0x80000000,0,0,box,tracks)&&!cargo.attach(7,9,0x80000000,0,0,box,tracks),"Invalid identity or unsupported resource class cannot enter cargo");
  for(int id=7;id<10;id++){check(cargo.attach(id,28,0x80000000,0,0,box,tracks),"Original cargo capacity admits each of three crates");check(cargo.count==id-6&&cargo.members[0].identity==id&&cargo.members[0].local.x==0&&cargo.members[0].local.y==0&&cargo.members[0].local.z==-95027/65536.0,"New cargo enters at the original rear tracks offset with fixed0x3333 clearance");for(int i=0;i<cargo.count;i++)check(cargo.members[i].identity==id-i&&cargo.members[i].local.y==i,"Older crates rise by actual adjoining bound heights");}
  const auto full=cargo.members;check(!cargo.attach(10,28,0x80000000,0,0,box,tracks)&&cargo.count==3&&cargo.members[0].identity==full[0].identity,"Fourth crate is refused without shifting attached cargo");check(!cargo.attach(8,28,0x80000000,0,0,box,tracks),"Repeated contact cannot duplicate a cargo identity");
