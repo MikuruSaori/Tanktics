@@ -98,6 +98,7 @@ LevelDefinition levelDefinition(const std::string& selector){
  if(selector=="L:28")return {28,63,"training5"};
  if(selector=="L:29")return {29,95,"training6"};
  if(selector=="L:30")return {30,95,"training7"};
+ if(selector=="L:31")return {31,95,"training8"};
  throw std::runtime_error("Unsupported original level selector");
 }
 std::vector<uint8_t> levelBytes(const std::string& name,const std::string& suffix){

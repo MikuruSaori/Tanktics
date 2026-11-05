@@ -79,14 +79,16 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original Training4 source foundation preparation failed'}
   foreach($training4Suffix in $training4Companions){Copy-Item -LiteralPath ('world-assets/training4'+$training4Suffix) -Destination ('bin/world-assets/training4'+$training4Suffix) -Force}
  }
- # Defense courses use the shared factory/receiver assets without invented powerups.
+ # Defense courses reuse shared constructors; Training8 also contains an original powerup.
  $defenseCompanions=$training2Companions+@('-factory.bin','-factory-outputs.bin','-factory-meshes.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-receiver-models.bin')
- foreach($defenseSpec in @(@{Selector='L:28';Name='training5'},@{Selector='L:29';Name='training6'},@{Selector='L:30';Name='training7'})){
-  $defenseMissing=$defenseCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/'+$defenseSpec.Name+$_)) }
+ foreach($defenseSpec in @(@{Selector='L:28';Name='training5'},@{Selector='L:29';Name='training6'},@{Selector='L:30';Name='training7'},@{Selector='L:31';Name='training8'})){
+  $courseCompanions=$defenseCompanions
+  if($defenseSpec.Selector -eq 'L:31'){$courseCompanions+=@('-powerups.bin','-powerup-meshes.bin')}
+  $defenseMissing=$courseCompanions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/'+$defenseSpec.Name+$_)) }
   if($PrepareAssets -or $PrepareContacts -or $defenseMissing){
    node .\prepare-level.cjs $defenseSpec.Selector --foundation
    if($LASTEXITCODE -ne 0){throw ('Original '+$defenseSpec.Name+' source foundation preparation failed')}
-   foreach($defenseSuffix in $defenseCompanions){Copy-Item -LiteralPath ('world-assets/'+$defenseSpec.Name+$defenseSuffix) -Destination ('bin/world-assets/'+$defenseSpec.Name+$defenseSuffix) -Force}
+   foreach($defenseSuffix in $courseCompanions){Copy-Item -LiteralPath ('world-assets/'+$defenseSpec.Name+$defenseSuffix) -Destination ('bin/world-assets/'+$defenseSpec.Name+$defenseSuffix) -Force}
   }
  }
  $stoneage2Companions=$finaleCompanions+@('-receiver-models.bin')
