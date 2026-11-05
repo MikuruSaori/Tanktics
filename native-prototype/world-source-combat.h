@@ -882,6 +882,26 @@ struct NativeProjectileConstruction {
   NativeProjectileBody value;value.known=true;value.pickupRestore={0,0,true,true};value.flags=type.nativeActorFlags();value.nativeBurn.lit=(value.flags&0x10000u)!=0;value.physics=type.physics;value.category=type.variant;value.model=route==Graphic?type.model:-1;value.mass=type.mass;value.bounds=value.nominal=bounds(route,graphic);value.radius=NativeExplosion::radius(value.bounds);value.pose.commitBase({});return value;
  }
 };
+//421be0 launch state, after4a12c0 construction and before484fd0 pose publication.
+//48c410 measures full velocity length but uses the horizontal heading cosine.
+struct NativeGuidedProjectileLaunch {
+ using Vec=std::array<int32_t,3>;using Matrix=NativeActorCachedPose::Matrix;
+ static int32_t forwardSpeed(const Matrix& applied,const Vec& velocity,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  const Vec forward{applied[2],0,applied[10]},horizontal{velocity[0],0,velocity[2]};
+  const int angle=NativeWeaponAim::elevationAngle(meshes,forward,horizontal);
+  if(angle==4096)return 0;const int32_t speed=NativeContactVectorArithmetic::length(velocity);
+  return angle?NativePreciseProjectileLaunch::product(speed,sine[size_t(angle&4095)+1024]):speed;
+ }
+ static bool prepare(const NativeProjectileBody& input,const Matrix& applied,const Vec& emitterVelocity,int32_t emitterRadius,const NativeWeaponTargetReference& target,const PartMeshes& meshes,const std::array<int,5120>& sine,NativeProjectileBody& out){
+  if(!input.known||input.privateData[0]!=7||input.privateData[1]||input.privateData[2]||input.privateData[3])return false;
+  auto next=input;std::copy(target.bytes.begin(),target.bytes.end(),next.privateData.begin()+13);
+  const int32_t speed=forwardSpeed(applied,emitterVelocity,meshes,sine);
+  const int32_t offset=NativeActorCachedPose::add(NativeActorCachedPose::add(emitterRadius,input.radius),speed);
+  next.pose.logicalPosition=NativePreciseProjectileLaunch::localPosition(applied,{0,0,offset});
+  for(int axis=0;axis<3;axis++)next.velocity[axis]=NativePreciseProjectileLaunch::product(applied[axis*4+2],NativeActorCachedPose::add(speed,32768));
+  next.privateData[12]|=1;next.privateData[10]=80;next.privateData[11]=0;out=std::move(next);return true;
+ }
+};
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
  struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};

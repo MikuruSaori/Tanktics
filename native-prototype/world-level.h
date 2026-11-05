@@ -6994,6 +6994,29 @@ void levelNativeProjectileAreaHealthTests(){
  const auto before=sim.actors.count;result=sim.nativeProjectileAreaPass(shot,point,65536,true);check(result.supported&&result.liquidDisturbed&&result.liquidSprites==17&&result.actors.occupied==before&&result.actors.unresolvedGeometry==0,"Actual source area pass creates original liquid burst then visits original512-slot actor table");check(fx.pool.slots[fx.pool.order.back()].model==639+water.type&&fx.pool.slots[fx.pool.order[fx.pool.order.size()-17]].model==646+water.type,"Immersed presentation precedes actor damage effects in the shared effect pool");
  std::cout<<checks<<" original immersed explosion allocation RNG and ordered area-pass checks passed\n";
 }
+void levelNativeGuidedLaunchTests(){
+ using Launch=NativeGuidedProjectileLaunch;using Vec=Launch::Vec;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:3");auto state=std::make_unique<LevelSimulation>(*level,true);auto& sim=*state;
+ int weapon=-1;for(size_t i=0;i<level->components.pieces.size();i++)if(level->components.pieces[i].kind==2&&level->components.pieces[i].variant==7){weapon=int(i);break;}check(weapon>=0,"Guided launch fixture uses an actual original StoneAge4 guided weapon");
+ const auto emitter=sim.combat->emitterApplied(weapon);NativeActorGeometry geometry;check(sim.nativeActorGeometry(sim.actorOwners.body(weapon),geometry),"Actual guided emitter supplies source nominal radius");
+ auto context=std::make_unique<LevelSimulation::NativeResourceStartupContext>(sim);WorldActorLedger::Handle actor;check(sim.constructNativeSharedProjectile(*context,7,NativeProjectileConstruction::HalfCube,-1,sim.actorOwners.body(weapon),{},actor)==LevelSimulation::SharedTransientCreated,"Guided launch uses actual shared class1 private/global constructor ownership");
+ auto* body=sim.nativeProjectileBody(*context,actor);check(body!=nullptr,"Guided constructor exposes its actual native body");const auto before=*body;NativeWeaponTargetReference target;for(size_t i=0;i<target.bytes.size();i++)target.bytes[i]=uint8_t(17*i+3);NativeProjectileBody output;
+ auto applied=NativeActorCachedPose::identity();applied[3]=10*65536;applied[7]=20*65536;applied[11]=30*65536;
+ check(Launch::prepare(*body,applied,{},65536,target,level->meshes,sim.carrierInputTables.sine,output),"Stationary original guided launch admits actual constructor body");
+ check(output.pose.logicalPosition==Vec{10*65536,20*65536,NativeActorCachedPose::add(31*65536,before.radius)}&&output.velocity==Vec{0,0,32768},"Stationary launch starts beyond both radii and travels forward at half a unit");
+ check(std::equal(target.bytes.begin(),target.bytes.end(),output.privateData.begin()+13)&&output.privateData[10]==80&&output.privateData[11]==0&&output.privateData[12]==1,"Launch copies all16 opaque target bytes and sets exact source lifetime and firing marker");
+ check(output.pose.world==before.pose.world&&output.pose.previousWorld==before.pose.previousWorld&&output.flags==before.flags&&output.physics==before.physics&&body->privateData==before.privateData,"Launch planning preserves applied/history/common constructor state and never publishes early");
+ check(level->meshes.atan.at(128)==1023&&sim.carrierInputTables.sine[2047]==100,"Original acos zero-dot entry and cosine retain a100-unit perpendicular contribution instead of idealized zero");
+ for(const Vec velocity:{Vec{0,0,65536},Vec{0,0,-65536},Vec{65536,0,0},Vec{0,65536,0},Vec{0,3*65536,4*65536}}){
+  const int32_t speed=velocity==Vec{0,0,65536}?65536:velocity==Vec{0,0,-65536}?-65536:velocity==Vec{0,3*65536,4*65536}?5*65536:velocity==Vec{65536,0,0}?100:0;
+  const int32_t actual=Launch::forwardSpeed(applied,velocity,level->meshes,sim.carrierInputTables.sine);if(actual!=speed)std::cerr<<"Guided forward velocity "<<velocity[0]<<","<<velocity[1]<<","<<velocity[2]<<" actual="<<actual<<" expected="<<speed<<"\n";check(actual==speed,"48c410 source goldens cover aligned reverse perpendicular vertical and full3D speed");
+ }
+ check(Launch::prepare(*body,emitter,{},geometry.radius,target,level->meshes,sim.carrierInputTables.sine,output),"Actual StoneAge4 applied emitter matrix prepares source guided launch without a portable shot");
+ *body=output;check(body->graphicOwner.lock()==context->clockLifetime&&SourceCombat::fixedPoint(sim.combat->shots[sim.combat->shotForActor(actor)].velocity)==Vec{},"Published native launch retains sole native velocity and constructor lifetime owner");
+ check(sim.releaseNativeSharedProjectile(*context,actor,{})&&!sim.actors.valid(actor),"Administrative cleanup releases actual launched shot without replaying impact effects");
+ check(!SourceWeaponRecipe::lookup(7).ready,"Launch state alone does not enable missing physical registration muzzle and impact lifecycle");
+ std::cout<<checks<<" original guided7 launch state and actual constructor ownership checks passed\n";
+}
 void levelGuidedAreaReadinessTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:3");auto state=std::make_unique<LevelSimulation>(*level,true);auto& sim=*state;
  std::vector<WorldActorLedger::Handle> initial;for(int slot=0;slot<512;slot++){const auto actor=sim.actors.handle(slot);if(sim.actors.valid(actor))initial.push_back(actor);}check(initial.size()==123,"Guided area readiness uses all123 actual original StoneAge4 starting actors");const auto shot=sim.projectilePayload(-1,7);check(sim.projectileData.definitions[7].area==131072,"Readiness uses original guided projectile7 two-unit area");auto census=[&](const std::vector<WorldActorLedger::Handle>& targets){int missingGeometry=0,missingImpulse=0,missingHealth=0;
