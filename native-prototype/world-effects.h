@@ -17,9 +17,13 @@ struct ModelEffect {
  int8_t shade=0,fade=0;
  std::array<int32_t,3> position{},velocity{};
  PartRotation rotation=partRotation(0,0,0),increment=partRotation(0,0,0);bool rotates=false;
+ std::array<int32_t,3> incrementTranslation{};
  std::function<bool(ModelEffect&)> parent;
  std::function<void(ModelEffect&)> update,ground,removed;
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ //47e2e0 applies the full local affine increment. Translation uses the
+ //old rotation, before its three-by-three product replaces that matrix.
+ void stepIncrement(){const auto shift=[](int32_t n){return n>=0?n/256:-int32_t((-int64_t(n)+255)/256);};for(int row=0;row<3;row++)for(int k=0;k<3;k++)position[row]=add(position[row],int32_t(uint32_t(int64_t(shift(rotation[row][k]))*shift(incrementTranslation[k]))));rotation=multiplyPartRotation(rotation,increment);}
 };
 struct ModelEffects {
  // 47acc0 initializes the original shared transient pool to0x390 slots.
@@ -33,7 +37,7 @@ struct ModelEffects {
   const auto active=order;for(int id:active){auto& e=slots[id];if(!e.active)continue;
    //47b110 queues invalid parents but completes this effect pass.
    if(e.parent&&!e.parent(e))retire(id);
-   if(e.rotates)e.rotation=multiplyPartRotation(e.rotation,e.increment);
+   if(e.rotates)e.stepIncrement();
    if(e.life!=0xffff){if(e.life)--e.life;else if(e.fade){const auto next=int8_t(uint8_t(uint8_t(e.shade)+uint8_t(e.fade)));const int row=int(next)+baselineShade;if(row>=0&&row<=31)e.shade=next;else e.fade=0;}else retire(id);}
    if(e.update)e.update(e);
    // Queued (0x100) is distinct from motion suppression (0x80): even a
