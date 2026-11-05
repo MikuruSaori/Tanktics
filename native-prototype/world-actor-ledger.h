@@ -307,6 +307,11 @@ struct NativeActorSpatialCache {
  bool canPoseRoot(Handle actor,const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds)const{
   if(!ledger.valid(actor))return false;const auto writable=[](const auto& r){return r[0]<0||r[2]<0||r[0]>r[1]||r[2]>r[3]||(r[1]<128&&r[3]<128);};const auto& old=entries[actor.slot];const bool current=tracked(actor);if(!current&&old.actor.slot>=0&&!(old.mode&1u)&&(old.mode&2u)&&old.root&&!writable(old.rectangle))return false;const int mode=ledger.slots[actor.slot].nativeSpatialFlags;if(!(mode&1u)&&(mode&2u)){if(current&&old.root&&!writable(old.rectangle))return false;if(!writable(rectangle(position,bounds,false)))return false;}return true;
  }
+ //Read-only admission for a genuine allocator's next, currently free UID.
+ //The constructor may reuse a stale cache generation; ensure clears its fine writes.
+ bool canConstructRoot(int slot,uint16_t mode,const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds)const{
+  if(slot<0||slot>=512||ledger.slots[slot].live)return false;const auto writable=[](const auto& r){return r[0]<0||r[2]<0||r[0]>r[1]||r[2]>r[3]||(r[1]<128&&r[3]<128);};const auto& old=entries[slot];if(old.actor.slot>=0&&!(old.mode&1u)&&(old.mode&2u)&&old.root&&!writable(old.rectangle))return false;return (mode&1u)||!(mode&2u)||writable(rectangle(position,bounds,false));
+ }
  bool poseRoot(Handle actor,const std::array<int32_t,3>& position,const std::array<int32_t,6>& bounds){if(!ensure(actor))return false;remove(actor);return stampRoot(actor,position,bounds);}
  //4833b0 removes root occupancy before linking the child at the parent head.
  bool attach(Handle actor){if(!ensure(actor))return false;remove(actor);entries[actor.slot].root=false;return true;}
