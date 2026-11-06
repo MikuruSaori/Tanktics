@@ -1533,15 +1533,18 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(hit.obstacle==&f.base){auto* s=worker(id);if(!s||s->factory>=0)return false;const auto point=physics.position(id)+movement*hit.fraction;const int dx=int(std::lround(point.x*65536))-f.base.position[0],dz=int(std::lround(point.z*65536))-f.base.position[2];const int radius=factoryRadius(f.base.bounds)-factoryRadius(physics.world.parts[id].bounds);const auto squared=[](int n){return int(float(n)*float(n)/65536.0f);};auto projected=physics.box(id,movement*hit.fraction);projected.center.y+=f.intake.position[1]/65536.0-point.y;
     physics.translate(group,movement*hit.fraction);if(int64_t(squared(dx))+squared(dz)<squared(radius)&&s->mode!=0x10&&s->work!=0&&!contactOverlap(projected,physics.box(f.intake))){s->radius=int(std::sqrt(double(squared(dx)+squared(dz))))*256/65536.0;s->angle=(int(std::lround(std::atan2(double(dx),double(dz))*4096/(2*std::acos(-1.0))))-f.base.yaw-f.baseYaw)&4095;s->factory=int(&f-factories.data());s->mode=0x20;s->frame=0;f.addSheep();workerPose(*s);}else{if(f.boosted)boostBounceWorker(*s,f);else{s->radius=f.base.bounds[1]/65536.0;bounceWorker(*s,f);}}return true;
    }
+   const bool factoryPowerup=part.entityType==20&&powerup(id);const bool discard=factoryPowerup&&part.variant!=3&&part.variant!=5&&part.variant!=9;auto* powerupPose=factoryPowerup?nativeBodyContactPose(actorOwners.body(id)):nullptr;if(factoryPowerup&&!powerupPose)return false;
    const bool repair=part.entityType==20&&part.variant==9&&powerup(id)&&f.health.known();
    const bool delay=part.entityType==20&&part.variant==5&&powerup(id);
    const bool boost=part.entityType==20&&part.variant==3&&powerup(id);
-   const int value=recyclingValue(part,f.era);if(value<0&&!repair&&!delay&&!boost)return false;const auto leaf=contactSweep(physics.box(id),movement,physics.box(f.intake),true);
+   const int value=recyclingValue(part,f.era);if(value<0&&!repair&&!delay&&!boost&&!discard)return false;const auto leaf=contactSweep(physics.box(id),movement,physics.box(f.intake),true);
    // The existing conservative wrapper remains the safety boundary. Do not
    // consume on base contact or through an earlier intervening collider.
    if(!leaf.hit||leaf.fraction>hit.fraction+1e-9||!physics.retireSingleton(id))return false;
+   //40d470/40d750 consume every other class20 subtype without credit, sound or copies.
+   if(powerupPose)powerupPose->flags|=16u;
    // 43c500/40d470 dispatch factory repair without the tank's arming gate.
-   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else{sidebarInspection.clear([this](){sidebarInspection.inspectionRefresh();});f.credit(value);f.accepted++;emitFactoryIntake(f,id);notifySidebarStock(f);}return true;
+   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else if(!discard){sidebarInspection.clear([this](){sidebarInspection.inspectionRefresh();});f.credit(value);f.accepted++;emitFactoryIntake(f,id);notifySidebarStock(f);}return true;
   }
   return false;
  }
