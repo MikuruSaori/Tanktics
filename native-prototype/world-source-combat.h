@@ -283,12 +283,14 @@ struct NativeTankAttachmentRegistration {
  bool known=false,pickupKnown=false;uint16_t graphicHealthSum=0;uint8_t capacity=0,demand=0,eraFlags=5,pickupCategory=4,owner=255;
  //Some ordinary topology transitions have replayed the original owner byte
  //without replaying capacity,health and pickup. Admit only that proven read.
- bool ownerKnown=false,motorPowerKnown=false;
+ bool ownerKnown=false,motorPowerKnown=false,graphicHealthKnown=false;
  bool motorPowerReady()const{return known||motorPowerKnown;}
  void observeMotorPower(bool powered){eraFlags=uint8_t(powered?eraFlags|0x20u:eraFlags&~0x20u);motorPowerKnown=true;}
  bool ownerReady()const{return known||ownerKnown;}
  void observeOwner(uint8_t value){owner=value;ownerKnown=true;}
- void constructor(){*this={};known=pickupKnown=ownerKnown=true;}
+ bool graphicHealthReady()const{return known||graphicHealthKnown;}
+ void observeGraphicHealth(uint16_t value){graphicHealthSum=value;graphicHealthKnown=true;}
+ void constructor(){*this={};known=pickupKnown=ownerKnown=graphicHealthKnown=true;}
  void observeEra(uint8_t era){if((eraFlags&7u)==5u||era!=5u)eraFlags=uint8_t((eraFlags&~7u)|(era&7u));}
  static int rangeWord(int32_t value){const uint16_t bits=uint16_t(value/256);return (bits<32768?int(bits):int(bits)-65536)*256;}
  static void addWeaponRange(std::array<int,2>& range,int32_t minimum,int32_t maximum,bool first){const std::array<int,2> incoming{rangeWord(minimum),rangeWord(maximum)};if(first)range=incoming;else{range[0]=std::min(range[0],incoming[0]);range[1]=std::max(range[1],incoming[1]);}}
