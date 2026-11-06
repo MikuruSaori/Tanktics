@@ -246,3 +246,12 @@ Consume the opening skip gesture across mouse, keyboard and controller before al
 ### 2026-11-01 - Loss retry input captions
 
 The original common-text5 retry caption is Play Again? Y/N in font4. Under the user-requested controller translation, last-used controller input displays Play Again? X/O and Cross/Circle answers Yes/No; keyboard/mouse restores the original caption. The earlier requested audio-finished Space/face/Options outcome dismissal may reveal the retry prompt, consumes that gesture, and requires a separate Yes/No answer. Original automatic100-visit loss retry timing and the audio-finished admission requirement remain separate. This is controller/input modernization, not claimed original controller behavior.
+
+
+## Approved renderer memory-safety correction — 2026-10-30
+
+The original46a600 polygon renderer reads actor-layout liquid fields from transient/effect owners. For the final two live effect slots910/911, those reads fall beyond the original912-record allocation; their values are undefined and cannot be recovered as stable original behavior. A real native catapult-fragment rendering regression encountered this boundary.
+
+The user-approved correction treats only those two out-of-allocation liquid reads as zero/dry, preventing a native frame failure without inventing liquid state. All in-range reads continue to use actual native memory/history, with the existing unknown-state refusals; invalid/stale owners still refuse. This is a narrowly bounded stability modernization, not recovered original behavior or a general dry fallback. Catapult destruction and17 exact visible redraw comparisons pass with it. The user explicitly accepted this safety fix on2026-10-30. It remains on the feature/integration branch; the normal playable executable and main are unchanged, and this acceptance does not promote unfinished native integration work.
+
+2026-11-05 integration continuation: the reviewed transient-layout reader and this already accepted two-slot bound are now imported into codex/playable-integration.931 focused cold/known/imported/used/stale/terminal-owner and actual L2 polygon clipping checks pass. This is prerequisite source integration; no new safety policy or general dry fallback was introduced. It does not make native polygon effects fully connected to normal drawing.
