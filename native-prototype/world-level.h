@@ -4241,8 +4241,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  const NativeBodyContactPose* nativeUnparentedBodyContactPose(WorldActorLedger::Handle actor)const{const auto* state=nativeBodyContactPose(actor);if(!state||state->parent.slot>=0||!physicalLinksReady||!physicalLinks.tracked(actor)||physicalLinks.parent(actor).slot>=0)return nullptr;const int cls=actors.slots[actor.slot].nativeClass;return cls==0||cls==9||cls==20?state:nullptr;}
  const NativeBodyContactPose* nativeIndependentContactPose(WorldActorLedger::Handle actor)const{const auto* state=nativeUnparentedBodyContactPose(actor);if(!state)return nullptr;const int cls=actors.slots[actor.slot].nativeClass;return cls==0||cls==9?state:nullptr;}
  bool setNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& logical,int mode,const std::array<int16_t,3>& angles){
-  if(paused||(mode!=0&&mode!=2)||!nativeUnparentedBodyContactPose(actor))return false;auto& state=nativeBodyContactPoses[actor.slot];auto base=nativeTankPoseMatrix(logical,angles,mode);for(int axis=0;axis<3;axis++)base[axis*4+3]=logical[axis];
-  nativeContactSpatial.erase(actor);state.rotationMode=mode;state.pose.angles=angles;state.pose.commitBase(base);nativeContactSpatial.poseRoot(actor,{state.pose.world[3],state.pose.world[7],state.pose.world[11]},state.bounds);state.flags|=0x1000u;return true;
+  if(paused||(mode!=0&&mode!=2)||!nativeUnparentedBodyContactPose(actor))return false;auto& state=nativeBodyContactPoses[actor.slot];if(!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,logical,state.bounds))return false;auto base=nativeTankPoseMatrix(logical,angles,mode);for(int axis=0;axis<3;axis++)base[axis*4+3]=logical[axis];
+  if(nativeContactSpatial.tracked(actor)&&!nativeContactSpatial.erase(actor))throw std::runtime_error("Native pose lost admitted spatial erase");state.rotationMode=mode;state.pose.angles=angles;state.pose.commitBase(base);if(!nativeContactSpatial.poseRoot(actor,{state.pose.world[3],state.pose.world[7],state.pose.world[11]},state.bounds))throw std::runtime_error("Native pose lost admitted spatial publication");state.flags|=0x1000u;return true;
  }
  //Ordinary independent physics publishes through the recovered pose/grid setter.
  //It is a view of the actual physical owner, not another motion update.
@@ -4498,18 +4498,24 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    pose.logicalPosition[1]=NativeActorCachedPose::add(physics.world.height(pose.logicalPosition[0]/65536.0,pose.logicalPosition[2]/65536.0),int32_t(0u-uint32_t(bounds[2])));}
   return NativeRootPoseUpdate::finish(before,pose.angles,pose.previousAngles,false);
  }
- bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentContactPose(actor);return state&&state->motion.freeKnown()&&stepNativeIndependentContactPose(actor,velocity,state->motion.isFree());}
- //49ae00 ->49af60/49b530 for admitted class0/9 roots. Native clock,
- //forces, mode refresh and contacts stay separate caller phases.
+ //Pose-only admission does not widen independent-root scheduling or contacts.
+ const NativeBodyContactPose* nativeIndependentPoseWriterState(WorldActorLedger::Handle actor)const{
+  const auto* state=nativeUnparentedBodyContactPose(actor);if(!state)return nullptr;const int cls=actors.slots[actor.slot].nativeClass;return cls==0||cls==9||(cls==20&&nativePowerupPrivate(actor))?state:nullptr;
+ }
+ bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentPoseWriterState(actor);return state&&state->motion.freeKnown()&&stepNativeIndependentContactPose(actor,velocity,state->motion.isFree());}
+ //49ae00 ->49af60/49b530. Plan only pose/flags, never copy the live grid.
+ //Native clocks, forces, mode refresh and contacts remain caller phases.
  bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity,bool free){
-  const auto* known=nativeIndependentContactPose(actor);if(paused||!known||!known->snapshotTaken||!(known->flags&1u)||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty())return false;auto& state=nativeBodyContactPoses[actor.slot];
-  NativeRootPoseDispatch::step(actors.slots[actor.slot].nativeClass,state.pose.logicalPosition,velocity,[&](auto stage){
-   if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native independent subclass phase");const auto decision=prepareNativeRootPoseDecision(state.flags,free,state.pose,state.bounds);NativeRootPoseUpdate::apply(decision,state.flags,[&](auto action){
-    if(action==NativeRootPoseUpdate::Translate){state.pose.setRootTranslation(state.pose.logicalPosition);nativeContactSpatial.poseRoot(actor,{state.pose.world[3],state.pose.world[7],state.pose.world[11]},state.bounds);}
-    else if(action==NativeRootPoseUpdate::FullPose){if(!setNativeIndependentContactPose(actor,state.pose.logicalPosition,state.rotationMode,state.pose.angles))throw std::runtime_error("Invalid native independent full pose");}
-    else{auto matrix=nativeTankPoseMatrix(state.pose.logicalPosition,state.pose.angles,state.rotationMode);for(int axis=0;axis<3;axis++)matrix[axis*4+3]=state.pose.logicalPosition[axis];state.pose.commitBase(matrix);}
+  const auto* known=nativeIndependentPoseWriterState(actor);if(paused||!known||!known->snapshotTaken||!(known->flags&1u)||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty())return false;
+  auto pose=known->pose;auto flags=known->flags;bool stamp=false;
+  NativeRootPoseDispatch::step(actors.slots[actor.slot].nativeClass,pose.logicalPosition,velocity,[&](auto stage){
+   if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native independent subclass phase");const auto decision=prepareNativeRootPoseDecision(flags,free,pose,known->bounds);NativeRootPoseUpdate::apply(decision,flags,[&](auto action){
+    if(action==NativeRootPoseUpdate::Translate){pose.setRootTranslation(pose.logicalPosition);stamp=true;}
+    else{auto matrix=nativeTankPoseMatrix(pose.logicalPosition,pose.angles,known->rotationMode);for(int axis=0;axis<3;axis++)matrix[axis*4+3]=pose.logicalPosition[axis];pose.commitBase(matrix);stamp=action==NativeRootPoseUpdate::FullPose;}
    },[](){});
-  });return true;
+  });
+  const std::array<int32_t,3> applied{pose.world[3],pose.world[7],pose.world[11]};if(stamp&&(!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,applied,known->bounds)))return false;
+  auto& state=nativeBodyContactPoses[actor.slot];state.pose=pose;state.flags=flags;if(stamp&&!nativeContactSpatial.poseRoot(actor,applied,state.bounds))throw std::runtime_error("Native root pose lost admitted spatial publication");return true;
  }
  //499f80 wake admission and49a360 through49ae00 for class0/9 roots.
  //Contacts, their reparent guards, sleep and applied animation follow this
