@@ -20,6 +20,12 @@ struct SourceAttackTargets {
  bool weaponReference(int id,NativeWeaponTargetReference& out)const{
   const auto* combat=simulation.combat.get();if(!combat||!combat->targetable(id))return false;SourceAttackTarget target;if(id>=SourceCombat::PointTargetBase){const int index=id-SourceCombat::PointTargetBase;if(index<0||index>=int(combat->pointTargets.size())||!combat->pointTargets[index].active)return false;target.fixed=true;target.point=combat->pointTargets[index].point;}else target=capture(id);const auto descriptor=packet(target);NativeWeaponTargetReference next;std::copy(descriptor.bytes.begin()+1,descriptor.bytes.end(),next.bytes.begin());out=next;return true;
  }
+ //The normal attack controller and original homing descriptor address the same
+ //root. Read its existing live physics owner without publishing a second pose.
+ int weaponPosition(uint16_t uid,NativeWeaponTargetReference::Point& out)const{
+  using Ref=NativeWeaponTargetReference;const auto actor=simulation.actors.handle(uid);if(!simulation.actors.valid(actor))return Ref::Invalid;SourceAttackTarget target;target.actor=actor;target.group=simulation.actorOwners.wrapperForActor(actor);if(target.group<0){target.body=simulation.actorOwners.bodyForActor(actor);if(target.body<0){const int source=simulation.actors.slots[actor.slot].provenance.source;bool supported=simulation.receiver(source)!=nullptr;for(const auto& factory:simulation.factories)supported|=factory.source==source;if(!supported||!NativePhysicalLinks::same(simulation.actorOwners.staticActor(source,1),actor))return Ref::Unknown;target.source=source;}}
+  TankExplicitAttack::Target facts;ContactVector position;if(!observe(target,facts,position))return Ref::Invalid;out=SourceCombat::fixedPoint(position);return Ref::Resolved;
+ }
  bool observe(const SourceAttackTarget& target,TankExplicitAttack::Target& facts,ContactVector& position)const{
   facts={};if(target.fixed){position=target.point;return true;}facts.live=facts.allowed=false;if(!simulation.actors.valid(target.actor))return false;auto& c=simulation.level.components;
   if(target.source>=0){const auto& level=simulation.level;const int source=target.source;if(source>=int(level.data.entities.size())||level.sourceRetired(source)||simulation.actorOwners.staticActor(source,1).slot!=target.actor.slot)return false;const auto& root=level.data.entities[source].source;position={root[0]/65536.0,root[1]/65536.0,root[2]/65536.0};}

@@ -940,7 +940,7 @@ struct SourceCombat {
  struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
- std::function<bool(int,int)> nativeGuidedFire;std::function<bool(int,NativeWeaponTargetReference&)> nativeTargetReference;
+ std::function<bool(WorldActorLedger::Handle)> nativeProjectileRetire;std::function<bool(int,int)> nativeGuidedFire;std::function<bool(int,NativeWeaponTargetReference&)> nativeTargetReference;std::function<int(uint16_t,NativeWeaponTargetReference::Point&)> nativeTargetPosition;
  bool weaponReady(int variant)const{return SourceWeaponRecipe::lookup(variant).ready||(variant==7&&bool(nativeGuidedFire));}
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
  WorldActorLedger* actors=nullptr;std::array<int,512> shotSlots;int shotCursor=0;
@@ -1006,7 +1006,7 @@ struct SourceCombat {
  void destroyShot(Shot& s,bool healthCleanup=false){if(!s.active||s.destroying||(s.healthDeathPending&&!healthCleanup))return;s.destroying=true;if(shotDeath)shotDeath(s);retireShot(s);}
  //48c390 scans dead global UIDs after root integration;48bd50 runs48e000
  //type-specific retirement effects before releasing the projectile pool slot.
- void flushHealthDeaths(){if(actors){for(int slot=0;slot<512;++slot){const int id=shotForActor(actors->handle(slot));if(id>=0&&shots[id].healthDeathPending)destroyShot(shots[id],true);}}else for(auto& s:shots)if(s.active&&s.healthDeathPending)destroyShot(s,true);}
+ void flushHealthDeaths(){if(actors){for(int slot=0;slot<512;++slot){const auto actor=actors->handle(slot);const int id=shotForActor(actor);if(id<0)continue;auto& shot=shots[id];if(shot.nativeBody.known&&!shot.nativeBody.graphicOwner.expired()){actors->nativeCleanupResults[slot]=0;if(shot.nativeBody.flags&16u){if(!nativeProjectileRetire||!nativeProjectileRetire(actor))throw std::runtime_error("Unresolved native projectile death uid="+std::to_string(slot));actors->nativeCleanupResults[slot]=1;}}else if(shot.healthDeathPending)destroyShot(shot,true);}}else for(auto& s:shots)if(s.active&&s.healthDeathPending)destroyShot(s,true);}
  void retireShot(Shot& s){if(s.nativeBody.known&&!s.nativeBody.graphicOwner.expired())throw std::runtime_error("Native projectile retirement requires shared owner cleanup");s.active=false;s.destroying=false;s.healthDeathPending=false;if(actors&&actors->valid(s.actor)){shotSlots[s.actor.slot]=-1;actors->release(s.actor);}s.actor={};s.emitter={};}
  int shotForActor(WorldActorLedger::Handle h)const{if(!actors||!actors->valid(h))return -1;const int id=shotSlots[h.slot];return id>=0&&shots[id].active&&shots[id].actor.generation==h.generation?id:-1;}
  //488360 ->485730 inherits stopped common1DC.4a1020/4a11f0/4a1300
