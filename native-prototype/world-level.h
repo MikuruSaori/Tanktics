@@ -4446,9 +4446,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   return true;
  }
  bool observeNativeBodyProjections(int cameraX,int cameraY,const std::array<int,4>& viewport){return observeNativeBodyProjections(cameraX,cameraY,viewport,[](int){return std::array<int,2>{};});}
- NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentContactPose(actor);return state&&state->projectionKnown?applyNativeIndependentAngularMotion(actor,velocity,state->projectionFlags):NativeActorAngularMotion::Unresolved;}
+ NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);return state&&(state->projectionKnown||!partAngularEligible(state->flags,state->motion.isFree(),true))?applyNativeIndependentAngularMotion(actor,velocity,state->projectionKnown?state->projectionFlags:0):NativeActorAngularMotion::Unresolved;}
  NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity,uint8_t nativeGraphicFlags){
-  using Angular=NativeActorAngularMotion;const auto* known=nativeIndependentContactPose(actor);if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||!(known->flags&1u))return Angular::Unresolved;auto& state=nativeBodyContactPoses[actor.slot];std::array<int16_t,3> angles;const auto result=Angular::euler(state.pose.world,velocity,state.radius,state.rotationMode,state.flags,state.motion.bits,nativeGraphicFlags,level.meshes,carrierInputTables.sine,angles);if(result==Angular::Applied)state.pose.angles=angles;return result;
+  using Angular=NativeActorAngularMotion;const auto* known=nativeIndependentWriterState(actor);if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||!(known->flags&1u))return Angular::Unresolved;auto& state=nativeBodyContactPoses[actor.slot];std::array<int16_t,3> angles;const auto result=Angular::euler(state.pose.world,velocity,state.radius,state.rotationMode,state.flags,state.motion.bits,nativeGraphicFlags,level.meshes,carrierInputTables.sine,angles);if(result==Angular::Applied)state.pose.angles=angles;return result;
  }
  //Linear portion of49a3c0, before its separate graphic/rolling Euler tail.
  //The caller supplies the actual remembered liquid byte; mode bit2 alone
@@ -4465,7 +4465,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   velocity=result;return true;
  }
  bool applyNativeIndependentLinearForces(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity,int liquid){
-  const auto* known=nativeIndependentContactPose(actor);if(!known||!known->snapshotTaken)return false;auto& state=nativeBodyContactPoses[actor.slot];return prepareNativeRootLinearForces(state.flags,state.motion,state.pose,state.bounds,state.radius,velocity,liquid);
+  const auto* known=nativeIndependentWriterState(actor);if(!known||!known->snapshotTaken)return false;auto& state=nativeBodyContactPoses[actor.slot];return prepareNativeRootLinearForces(state.flags,state.motion,state.pose,state.bounds,state.radius,velocity,liquid);
  }
  //Complete49a3c0 force phase: angular admission observes the mode AFTER
  //linear buoyancy, and rolls CURRENT APPLIED pose with the damped velocity.
@@ -4475,7 +4475,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const bool rolling=partAngularEligible(state->flags,state->motion.isFree(),true);if(rolling&&!state->projectionKnown){state->motion=previousMode;return false;}
   const auto angular=applyNativeIndependentAngularMotion(actor,next,state->projectionKnown?state->projectionFlags:0);if(angular==NativeActorAngularMotion::Unresolved){state->motion=previousMode;return false;}velocity=next;return true;
  }
- bool applyNativeIndependentForces(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity){const auto* state=nativeIndependentContactPose(actor);return state&&applyNativeIndependentForces(actor,velocity,state->liquidState.material);}
+ bool applyNativeIndependentForces(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);return state&&applyNativeIndependentForces(actor,velocity,state->liquidState.material);}
  //49dad0 state portion, preserving logical terrain versus APPLIED liquid
  //samples. Caller must dispatch returned shadow/status/ring/root callbacks
  //in source order before sleep; this does not publish presentation early.
@@ -4498,15 +4498,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    pose.logicalPosition[1]=NativeActorCachedPose::add(physics.world.height(pose.logicalPosition[0]/65536.0,pose.logicalPosition[2]/65536.0),int32_t(0u-uint32_t(bounds[2])));}
   return NativeRootPoseUpdate::finish(before,pose.angles,pose.previousAngles,false);
  }
- //Pose-only admission does not widen independent-root scheduling or contacts.
- const NativeBodyContactPose* nativeIndependentPoseWriterState(WorldActorLedger::Handle actor)const{
+ //Explicit writer admission does not widen independent-root scheduling or contacts.
+ const NativeBodyContactPose* nativeIndependentWriterState(WorldActorLedger::Handle actor)const{
   const auto* state=nativeUnparentedBodyContactPose(actor);if(!state)return nullptr;const int cls=actors.slots[actor.slot].nativeClass;return cls==0||cls==9||(cls==20&&nativePowerupPrivate(actor))?state:nullptr;
  }
- bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentPoseWriterState(actor);return state&&state->motion.freeKnown()&&stepNativeIndependentContactPose(actor,velocity,state->motion.isFree());}
+ bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);return state&&state->motion.freeKnown()&&stepNativeIndependentContactPose(actor,velocity,state->motion.isFree());}
  //49ae00 ->49af60/49b530. Plan only pose/flags, never copy the live grid.
  //Native clocks, forces, mode refresh and contacts remain caller phases.
  bool stepNativeIndependentContactPose(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity,bool free){
-  const auto* known=nativeIndependentPoseWriterState(actor);if(paused||!known||!known->snapshotTaken||!(known->flags&1u)||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty())return false;
+  const auto* known=nativeIndependentWriterState(actor);if(paused||!known||!known->snapshotTaken||!(known->flags&1u)||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty())return false;
   auto pose=known->pose;auto flags=known->flags;bool stamp=false;
   NativeRootPoseDispatch::step(actors.slots[actor.slot].nativeClass,pose.logicalPosition,velocity,[&](auto stage){
    if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native independent subclass phase");const auto decision=prepareNativeRootPoseDecision(flags,free,pose,known->bounds);NativeRootPoseUpdate::apply(decision,flags,[&](auto action){
