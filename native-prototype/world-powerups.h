@@ -1,6 +1,9 @@
 #pragma once
+#include "world-actor-ledger.h"
 // Original type20 private+4 is armed by magnet selection/carrying, not spawn.
-struct PowerupRuntime {int piece=-1;uint8_t armed=0;};
+//40c990/430350 private bytes:flags0,remaining1..2,subtype3,armed4.
+//The body is an optional view of the same original actor,not a new private owner.
+struct PowerupRuntime {int piece=-1;uint8_t armed=0;WorldActorLedger::Handle actor;bool nativeKnown=false;uint8_t flags=0,subtype=0;uint16_t remaining=0;PowerupRuntime(int body=-1,uint8_t ready=0):piece(body),armed(ready){} };
 //40cf30: five allocation attempts; heading advances only after success.
 struct NativePowerupDelivery {
  static constexpr int count=5,headingStep=0x333;static constexpr uint16_t life=12;
