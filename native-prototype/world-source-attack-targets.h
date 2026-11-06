@@ -15,6 +15,11 @@ struct SourceAttackTargets {
   }
   auto& c=simulation.level.components;if(body<0||body>=int(c.pieces.size())||!c.pieces[body].active)throw std::runtime_error("Explicit attack observation requires a live physical actor");const int group=c.pieces[body].group;const auto wrapper=simulation.actorOwners.wrapper(group);if(simulation.actors.valid(wrapper))return {wrapper,-1,group};const auto actor=simulation.actorOwners.body(body);if(!simulation.actors.valid(actor))throw std::runtime_error("Missing explicit attack actor identity");return {actor,body,-1};}
  static TankAttackPacket packet(const SourceAttackTarget& target,bool forced=false,TankAttackPacket previous={}){if(target.fixed)previous.setPoint({int32_t(std::llround(target.point.x*65536)),int32_t(std::llround(target.point.y*65536)),int32_t(std::llround(target.point.z*65536))});else previous.setActor(target.actor.slot,forced);return previous;}
+ //Export the same addressed root/point used by normal attack assignment.
+ //The weapon reference is the native17-byte target descriptor without force.
+ bool weaponReference(int id,NativeWeaponTargetReference& out)const{
+  const auto* combat=simulation.combat.get();if(!combat||!combat->targetable(id))return false;SourceAttackTarget target;if(id>=SourceCombat::PointTargetBase){const int index=id-SourceCombat::PointTargetBase;if(index<0||index>=int(combat->pointTargets.size())||!combat->pointTargets[index].active)return false;target.fixed=true;target.point=combat->pointTargets[index].point;}else target=capture(id);const auto descriptor=packet(target);NativeWeaponTargetReference next;std::copy(descriptor.bytes.begin()+1,descriptor.bytes.end(),next.bytes.begin());out=next;return true;
+ }
  bool observe(const SourceAttackTarget& target,TankExplicitAttack::Target& facts,ContactVector& position)const{
   facts={};if(target.fixed){position=target.point;return true;}facts.live=facts.allowed=false;if(!simulation.actors.valid(target.actor))return false;auto& c=simulation.level.components;
   if(target.source>=0){const auto& level=simulation.level;const int source=target.source;if(source>=int(level.data.entities.size())||level.sourceRetired(source)||simulation.actorOwners.staticActor(source,1).slot!=target.actor.slot)return false;const auto& root=level.data.entities[source].source;position={root[0]/65536.0,root[1]/65536.0,root[2]/65536.0};}

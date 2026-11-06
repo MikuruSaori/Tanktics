@@ -940,7 +940,7 @@ struct SourceCombat {
  struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
- std::function<bool(int,int)> nativeGuidedFire;
+ std::function<bool(int,int)> nativeGuidedFire;std::function<bool(int,NativeWeaponTargetReference&)> nativeTargetReference;
  bool weaponReady(int variant)const{return SourceWeaponRecipe::lookup(variant).ready||(variant==7&&bool(nativeGuidedFire));}
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
  WorldActorLedger* actors=nullptr;std::array<int,512> shotSlots;int shotCursor=0;
