@@ -4517,15 +4517,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const std::array<int32_t,3> applied{pose.world[3],pose.world[7],pose.world[11]};if(stamp&&(!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,applied,known->bounds)))return false;
   auto& state=nativeBodyContactPoses[actor.slot];state.pose=pose;state.flags=flags;if(stamp&&!nativeContactSpatial.poseRoot(actor,applied,state.bounds))throw std::runtime_error("Native root pose lost admitted spatial publication");return true;
  }
- //499f80 wake admission and49a360 through49ae00 for class0/9 roots.
+ //499f80 wake admission and49a360 through49ae00 for admitted0/9/20 writers.
  //Contacts, their reparent guards, sleep and applied animation follow this
  //event in the root visitor; never sleep here before contact mode refresh.
  enum NativeIndependentRootPhase {IndependentUnresolved=-1,IndependentSleeping=0,IndependentPoseReady=1};
  NativeIndependentRootPhase prepareNativeIndependentPhysicalRoot(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity,int liquid){
-  const auto* known=nativeIndependentContactPose(actor);if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty()||liquid<0||liquid>7)return IndependentUnresolved;
-  auto& state=nativeBodyContactPoses[actor.slot];const uint32_t flags=state.flags;if(!NativeRootPhysicalClock::begin(state.flags,state.motion.bits,state.pose.logicalPosition,state.pose.previousPosition,state.pose.angles,state.pose.previousAngles))return IndependentSleeping;
-  auto next=velocity;if(!applyNativeIndependentForces(actor,next,liquid)){state.flags=flags;return IndependentUnresolved;}NativeRootPhysicalClock::constrain(state.flags,next);
-  if(!stepNativeIndependentContactPose(actor,next))throw std::runtime_error("Invalid admitted native independent root pose");velocity=next;return IndependentPoseReady;
+  const auto* known=nativeIndependentWriterState(actor);if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||(known->rotationMode!=0&&known->rotationMode!=2)||!physicalLinks.children(actor).empty()||liquid<0||liquid>7)return IndependentUnresolved;
+  auto& state=nativeBodyContactPoses[actor.slot];const uint32_t flags=state.flags;const auto mode=state.motion;const auto pose=state.pose;const auto restore=[&](){state.flags=flags;state.motion=mode;state.pose=pose;};if(!NativeRootPhysicalClock::begin(state.flags,state.motion.bits,state.pose.logicalPosition,state.pose.previousPosition,state.pose.angles,state.pose.previousAngles))return IndependentSleeping;
+  auto next=velocity;if(!applyNativeIndependentForces(actor,next,liquid)){restore();return IndependentUnresolved;}NativeRootPhysicalClock::constrain(state.flags,next);
+  if(!stepNativeIndependentContactPose(actor,next)){restore();return IndependentUnresolved;}velocity=next;return IndependentPoseReady;
  }
  //49a360 ->49a3c0 ->49ae00 ->49af40 for a genuine native class1 root.
  //49c430, its subclass event, is an observed no-op. Contact/sleep are later phases.
@@ -8779,8 +8779,7 @@ void levelNativeProtectionConstructorTests(){
  part.hasShadowBounds=oldHas;part.shadowBounds=oldBounds;auto definition=std::find_if(sim.factoryOutputs.begin(),sim.factoryOutputs.end(),[](const auto& d){return d.type==0&&d.kind==2;});check(definition!=sim.factoryOutputs.end(),"Nominal-owner fixture uses a real factory weapon definition");const LoadedLevel::GeneratedOrigin generated{-1,-1,11,FactoryOrder{0,0,2,uint8_t(definition->variant)}};const int body=sim.appendConstructedBody(*definition,{20,12,20},generated,false);const auto runtime=sim.actorOwners.body(body);std::array<int32_t,6> nominal{};check(sim.nativeActorGeometry(runtime,geometry)&&sim.nativeProtectionNominalBounds(runtime,geometry,nominal)&&nominal==(level.components.pieces[body].hasShadowBounds?level.components.pieces[body].shadowBounds:nominalShadowBounds(level.meshes.parts[level.components.meshBindings[body]])),"Generated component nominal lookup uses its retained constructor mesh rather than original-level source index or animated visual mesh");
  std::cout<<checks<<" native protection constructor sizing transform lifetime and reuse checks passed\n";
 }
-void levelNativeIndependentRootMotionTests(){
- levelNativeActorTransformPhaseTests();levelNativeBodyConstructorDynamicsTests();levelNativeProtectionConstructorTests();
+void levelNativeIndependentRootMotionChecks(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);using Vec=std::array<int32_t,3>;using Handle=WorldActorLedger::Handle;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};Handle part,rock,sheep;
  for(int slot=0;slot<512;slot++){const auto h=sim.actors.handle(slot);if(!sim.nativeIndependentContactPose(h))continue;const auto& source=level.data.entities[sim.actors.slots[slot].provenance.source];if(source.role==1)part=h;else if(source.role==9&&source.subtype==0)rock=h;else if(source.role==9&&source.subtype==4)sheep=h;}check(sim.actors.valid(part)&&sim.actors.valid(rock)&&sim.actors.valid(sheep),"Root-motion ordering uses genuine independent source part/boulder/sheep actors");const auto count=sim.actors.count;const auto random=sim.physics.randomState;const auto effects=sim.effects->pool.order.size();
  for(auto actor:{part,rock,sheep}){auto* state=sim.nativeBodyContactPose(actor);auto at=state->pose.logicalPosition;at[1]+=4*65536;check(sim.setNativeIndependentContactPose(actor,at,2,{}),"Actual source setter supplies a known airborne root pose");sim.visitNativeBodyContactPose(actor);state->flags=1;state->motion.bits=1;const auto previous=state->pose.previousWorld;Vec v{4096,0,8192};check(sim.prepareNativeIndependentPhysicalRoot(actor,v,7)==LevelSimulation::IndependentPoseReady&&v==Vec{4096,-8192,8192}&&state->pose.logicalPosition==Vec{at[0]+4096,at[1]-8192,at[2]+8192},"Native root wake/force/pose event applies gravity before exactly one XYZ integration");check(state->pose.world==sim.nativeTankPoseMatrix(state->pose.logicalPosition,{})&&state->pose.previousWorld==previous&&(state->flags&0x1000u),"Actual applied pose/grid changes follow integration while previous applied history is preserved");
@@ -8818,6 +8817,7 @@ void levelBoulderSlopeTests(){
  check(slopes>0,"Original StoneAge1 supplies an unobstructed sloped boulder landing");std::cout<<checks<<" actual boulder slope landing and downhill-motion checks passed\n";
 }
 
+void levelNativeIndependentRootMotionTests(){levelNativeActorTransformPhaseTests();levelNativeBodyConstructorDynamicsTests();levelNativeProtectionConstructorTests();levelNativeIndependentRootMotionChecks();}
 void levelNativeIndependentForcePhaseTests(){
  LoadedLevel level("L:0");LevelSimulation sim(level,true);using Vec=std::array<int32_t,3>;using Handle=WorldActorLedger::Handle;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};Handle part,rock,sheep;
  for(int slot=0;slot<512;slot++){const auto h=sim.actors.handle(slot);if(!sim.nativeIndependentContactPose(h))continue;const auto& source=level.data.entities[sim.actors.slots[slot].provenance.source];if(source.role==1)part=h;else if(source.role==9&&source.subtype==0)rock=h;else if(source.role==9&&source.subtype==4)sheep=h;}check(sim.actors.valid(part)&&sim.actors.valid(rock)&&sim.actors.valid(sheep),"Combined native force phase uses actual source component/boulder/sheep roots");
