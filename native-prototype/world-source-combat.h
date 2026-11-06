@@ -282,7 +282,9 @@ struct NativeTankAttachmentRegistration {
  bool known=false,pickupKnown=false;uint16_t graphicHealthSum=0;uint8_t capacity=0,demand=0,eraFlags=5,pickupCategory=4,owner=255;
  //Some ordinary topology transitions have replayed the original owner byte
  //without replaying capacity,health and pickup. Admit only that proven read.
- bool ownerKnown=false;
+ bool ownerKnown=false,motorPowerKnown=false;
+ bool motorPowerReady()const{return known||motorPowerKnown;}
+ void observeMotorPower(bool powered){eraFlags=uint8_t(powered?eraFlags|0x20u:eraFlags&~0x20u);motorPowerKnown=true;}
  bool ownerReady()const{return known||ownerKnown;}
  void observeOwner(uint8_t value){owner=value;ownerKnown=true;}
  void constructor(){*this={};known=pickupKnown=ownerKnown=true;}
