@@ -12,8 +12,9 @@ struct ComponentEffects {
  EffectEmission& emission;
  std::function<NativeTransientPool::Handle(const ComponentEffectPose&)> nativeInitialCloud;
  std::function<NativeTransientPool::Handle(const std::array<int32_t,3>&)> nativeFinalCloud;
+ std::function<NativeTransientPool::Handle(const std::array<int32_t,3>&)> nativeFragmentTrail;
  explicit ComponentEffects(EffectEmission& shared):emission(shared){}
- void trail(ModelEffect& e){const int id=emission.sprite(2,e.position,true);if(id>=0)emission.scene.shadeSpriteTrail(id);}
+ void trail(ModelEffect& e){if(nativeFragmentTrail){nativeFragmentTrail(e.position);return;}const int id=emission.sprite(2,e.position,true);if(id>=0)emission.scene.shadeSpriteTrail(id);}
  void removed(ModelEffect& e,int binding){if((nativeFinalCloud?nativeFinalCloud(e.position).slot>=0:emission.sprite(1,e.position,false)>=0)&&emission.sound)emission.sound(e.position,0x1f);emission.patch(e.position,emission.bindingRadius(binding),60);}
  ComponentEffectBirths emit(const ComponentEffectPose& p){
   ComponentEffectBirths result;auto& scene=emission.scene;
