@@ -2,6 +2,18 @@
 // Original 0:0 STON interface artwork. Widgets use the zero-key path observed
 // in 41ae80 -> 4bd310(mode1) -> 42aa10; panel/border artwork is opaque.
 struct SidebarImage {std::string tag;int id=0,x=0,y=0,width=0,height=0;std::vector<std::vector<uint8_t>> states;};
+//419a80 owns presentation geometry, not a second actor-health value.
+struct NativeCarriedHealthReadout {
+ bool known=false;uint8_t redraw=0;int icon=6,fill=19,skip=0,retainedOffset=0,markerY=0;
+ std::array<int,4> dirty{};
+ static int sourceOffset(int16_t health,int height){
+  if(health<1)return height;
+  const int ratio=nativeFloatCallInteger((static_cast<long double>(int32_t(uint32_t(uint16_t(health))<<16))/int32_t(1024u<<16))*65536.0L);
+  const int rows=nativeFloatCallInteger(static_cast<long double>(int32_t(uint32_t(height)<<16))*float(ratio)*static_cast<long double>(float(1.0/65536)));
+  const int whole=rows>=0?rows/65536:-int(uint32_t(0u-uint32_t(rows))/65536u);
+  return height-whole;
+ }
+};
 //416ec0/4170e0: transient draw commands, never a second actor-health owner.
 //Part presence and foreignStyle are results of the original UID and
 //!437920 && 482fc0(part)!=player+5 queries, supplied by the caller.
@@ -30,6 +42,7 @@ struct SidebarReadouts {
  // Partomatic max6144 is recovered at419d8f. Bird health is not bound here.
  int carriedHealth=-1,partomaticHealth=-1;
  int stock=-1,production=-1,controlGroup=-1,inspectionBackground=0;
+ const NativeCarriedHealthReadout* nativeCarried=nullptr;
 };
 struct GameplaySidebar {
  std::vector<SidebarImage> images;NativeSidebarMiniatureStyle miniatureStyle;NativeSidebarHealthLookup healthLookup;
@@ -61,11 +74,23 @@ struct GameplaySidebar {
   //41a210 changes the background pointer only when that artwork state exists.
   //The shipped TABG has no alternate state: retain its original parchment.
   const auto& background=image(12);int state=readouts.inspectionBackground;if(state<0||state>=int(background.states.size())||background.states[state].empty())state=0;
-  blit(background,palette,pixels,pitch,state);for(int id:{16,6,49})blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
+  blit(background,palette,pixels,pitch,state);for(int id:{16,6,49})if(id!=6||!readouts.nativeCarried)blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
-  if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
+  if(readouts.nativeCarried){if(!drawNativeCarriedHealth(*readouts.nativeCarried,palette,pixels,pitch))throw std::runtime_error("Unknown native carried-health draw state");}
+  else if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
   if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
+ }
+ //419a80 reads widget17/19 geometry;18 is centered at the new boundary.
+ bool prepareNativeCarriedHealth(bool present,int16_t health,NativeCarriedHealthReadout& state)const{
+  auto find=[&](int id)->const SidebarImage*{for(const auto& item:images)if(item.id==id)return &item;return nullptr;};const auto* filled=find(17);const auto* empty=find(19);const auto* marker=find(18);const auto* icon=find(present?15:6);
+  if(!filled||!empty||!marker||!icon||filled->height<1||filled->height>32767||filled->states.empty()||empty->states.empty()||marker->states.empty()||icon->states.empty())return false;
+  const auto& fill=present?*filled:*empty;auto next=state;const int offset=present?NativeCarriedHealthReadout::sourceOffset(health,filled->height):state.retainedOffset;
+  next.known=true;next.redraw|=0x20;next.icon=present?15:6;next.fill=present?17:19;next.skip=offset;next.retainedOffset=present?offset:0;next.markerY=fill.y+offset-(marker->height>>1);next.dirty={fill.x,fill.y+offset,fill.width,fill.height-offset};state=next;return true;
+ }
+ bool drawNativeCarriedHealth(const NativeCarriedHealthReadout& state,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
+  if(!state.known)return false;const auto& fill=image(state.fill);const auto& marker=image(18);if(state.skip<0||state.skip>fill.height||state.markerY<0||state.markerY+marker.height>480)return false;
+  blit(image(state.icon),palette,pixels,pitch);blit(fill,palette,pixels,pitch,0,state.skip);blit(marker,palette,pixels,pitch,0,0,marker.height,state.markerY);return true;
  }
  // Native map rendering is followed by sidebar controls. Restore the
  // original panel outside the diamond, then its two corner-widget layers.
