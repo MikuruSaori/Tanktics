@@ -35,5 +35,29 @@ function prepareGameplayHudFont({write=true,quiet=false}={}){
  const metadata=resource('14:4').subarray(0,2048),pixels=resource('15:4'),font=decodeTrainingFont(metadata,pixels,61911),header=Buffer.alloc(20);assert.equal(font.lineHeight,24);header.write('TNGH');header.writeUInt32LE(1,4);header.writeUInt32LE(256,8);header.writeUInt32LE(font.lineHeight,12);header.writeUInt32LE(pixels.length,16);const bytes=Buffer.concat([header,metadata,pixels]);
  const report={font:4,metadata:'14:4',pixels:'15:4',glyphs:256,lineHeight:24,bytes:bytes.length,sha256:sha(bytes)};if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'gameplay-hud-font.bin'),bytes);}if(!quiet)console.log(JSON.stringify(report));return {...font,metadata,bytes,report};
 }
-if(require.main===module){prepareTrainingFont();prepareGameplayHudFont();}
-module.exports={decodeTrainingFont,prepareTrainingFont,prepareGameplayHudFont};
+// 431d20 loads group35;427350/427270 crop nine row-major indexed frames.
+// TNSP is our generated cache, not an original game file format.
+function prepareScoreSprites({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin'));
+ assert.equal(sha(data),ARCHIVE_SHA,'Unsupported score sprite archive');
+ const entries=parse(data).entries,header=Buffer.alloc(40),frames=[];let at=40;
+ header.write('TNSP');header.writeUInt32LE(1,4);header.writeUInt32LE(3,8);header.writeUInt32LE(9,12);
+ for(let style=0;style<3;style++){
+  const e=entries.find(e=>e.selector===`35:${style+3}`);assert(e&&e.size===640*480,'Missing original score sprite sheet');
+  const sheet=data.subarray(e.offset,e.offset+e.size),side=(style+1)*32;
+  header.writeUInt16LE(side,16+style*8);header.writeUInt16LE(side,18+style*8);header.writeUInt32LE(at,20+style*8);
+  for(let frame=0;frame<9;frame++){
+   const left=(style===2?frame%5:frame)*side,top=style===2?Math.floor(frame/5)*side:0,bytes=Buffer.alloc(side*side);
+   for(let y=0;y<side;y++)sheet.copy(bytes,y*side,(top+y)*640+left,(top+y)*640+left+side);
+   // Check every cropped row against its archive location, including row two of the large style.
+   for(let y=0;y<side;y++)assert(bytes.subarray(y*side,(y+1)*side).equals(sheet.subarray((top+y)*640+left,(top+y)*640+left+side)));
+   frames.push(bytes);at+=bytes.length;
+  }
+ }
+ const bytes=Buffer.concat([header,...frames]);assert.equal(bytes.length,129064);
+ const report={resources:['35:3','35:4','35:5'],styles:3,framesPerStyle:9,bytes:bytes.length,sha256:sha(bytes)};
+ if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'gameplay-score-sprites.bin'),bytes);}
+ if(!quiet)console.log(JSON.stringify(report));return {bytes,report};
+}
+if(require.main===module){prepareTrainingFont();prepareGameplayHudFont();prepareScoreSprites();}
+module.exports={decodeTrainingFont,prepareTrainingFont,prepareGameplayHudFont,prepareScoreSprites};
