@@ -19,7 +19,7 @@ struct SourceNativeCombat {
  explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),previousBodyPlanner(s.drive.plannerBlocksBody),localOnly(local){
   if(sim.tankControllerStep||sim.combat->pendingOrder||sim.combat->nativeTargetReference||sim.combat->nativeTargetPosition||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket||sim.playerPointAttackPacket)throw std::runtime_error("Native combat phase already bound");
   sim.combat->nativeTargetReference=[this](int id,NativeWeaponTargetReference& out){return targets.weaponReference(id,out);};sim.combat->nativeTargetPosition=[this](uint16_t uid,NativeWeaponTargetReference::Point& out){return targets.weaponPosition(uid,out);};
-  sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};
+  sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};sim.actorUnloadPacket=[this](int group){return requestUnload(group);};
   sim.playerPointAttackPacket=[this](int group,ContactVector point){return requestPoint(group,point);};
   sim.playerMovePacket=[this](int group,double x,double z,double radius){return requestMovePacket(group,x,z,radius);};
   sim.actorMovePacket=[this](int group,double x,double z,double radius){return requestActorMovePacket(group,x,z,radius);};
@@ -45,12 +45,15 @@ struct SourceNativeCombat {
   sim.drive.plannerBlocksBody=[this](int group,int body){if(previousBodyPlanner&&!previousBodyPlanner(group,body))return false;return actorBlocksPlanner(sim.actorOwners.body(body));};
   sim.tankControllerStep=[this](int group){step(group);};
  }
- ~SourceNativeCombat(){sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
+ ~SourceNativeCombat(){sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.actorUnloadPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);const auto target=targets.capture(body);return commands.push({NativeCommandPacket::attack(actor.slot,sim.playerCarrier.owner,target.actor.slot,forced),actor,target,false});}
  bool requestPoint(int group,ContactVector point){if(sim.paused||!valid(group)||!sim.drive.controls()||!sim.selectedArmed(group))return false;const double values[]={point.x,point.y,point.z};std::array<int32_t,3> fixed{};for(int i=0;i<3;i++){if(!std::isfinite(values[i])||values[i]<-128||values[i]>=128)return false;fixed[i]=int32_t(std::trunc(values[i]*65536));}const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::pointAttack(actor.slot,sim.playerCarrier.owner,fixed),actor,{},true});}
  bool requestStop(int group){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::base(7,actor.slot,sim.playerCarrier.owner),actor,{},true});}
+ //418de0/49227e: schedule cargo work through the ordinary next-frame queue.
+ //Receipt sets only04000000; existing Special4/Special8 own unloading later.
+ bool requestUnload(int group){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);if(sim.actors.nativeTankIndex(actor)<0)return false;return commands.push({NativeCommandPacket::unload(actor.slot,sim.playerCarrier.owner),actor,{},false});}
  //4920f0 receipt precedes global actor callbacks. Keep the port's existing
  // generation guard so queued commands cannot commandeer a reused wrapper.
  void consumePackets(){if(sim.paused)return;Command command;while(commands.pop(command)){
@@ -59,6 +62,7 @@ struct SourceNativeCombat {
   else if(packet.operation()==8){state.pending=command.target;state.attack.pending=targets.packet(command.target,packet.bytes[5]!=0,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body(command.target));}
   else if(packet.operation()==9){state.pending={};state.pending.fixed=true;state.pending.point={packet.signedWord(3)/256.0,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0};state.attack.pending=targets.packet(state.pending,false,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,-1);}
   else if(packet.operation()==7)sim.tanks[group].modes.requestIdle();
+  else if(packet.operation()==12)sim.tanks[group].modes.flags|=0x4000000u;
  }}
  //43f0b0/418c90 queues a player movement packet before any route work.
  //The wrapper's later MoveInitialize/4b1d20 visit owns planning and cancellation.
