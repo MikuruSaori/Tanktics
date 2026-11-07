@@ -36,11 +36,15 @@ Current snapshot (2026-11-06):
 - **Pause overlay accepted (2026-10-31):** contour-refined source336b0de accepted and installed as default in normal3ABBE337. Original menu proportions/logo/fonts, checkbox-only yellow hover and contour-following shadow retained. codex/playable-menu-media-fixes contains accepted source; core working-tree pause headers synchronized for future builds. Prior pending-review entries are historical.
 <!-- current-snapshot:end -->
 
-## Bounded gameplay reassessment (2026-11-06)
+## Initial bounded gameplay reassessment (2026-11-06; superseded below)
+
+The subsequent resource-owner result and cannon-terrain-mark delivery selection below supersede this initial candidate assessment.
 
 User requested that current work link into gameplay soon or be reassessed. Primary candidate remains normal Stone Age1 cannon combat from the installed8b1df10 baseline, preserving its media/controller/pause/sidebar and other histories. Normal action: let the authored enemy patrol fire at a friendly tank. Expected result: original cannon flight/contact/damage/presentation/cleanup through the actual host callbacks. Actual hook: SourceCombat nativeCannonFire plus genuine actor/root/death callbacks, currently scoped to the ordinary-host automated fixture, not production-enabled. The latest run identifies one concrete missing resource-contact dispatch before a tank hit; it does not establish that this is the final dependency. Next validation is the same unmodified authored route after the narrowly source-backed contact connection. Promotion requires supported ordinary contacts and focused regressions on the candidate; clear-flight success alone is insufficient. If this expands into broad reconstruction, compare an already recovered integration-ready slice before widening. No supported delivery-time estimate or new installation claimed.
 
 ## Cannon resource connection and delivery reassessment (2026-11-06)
+
+Reviewed source preserved and privately pushed as21eb048 oncodex/stoneage4-integration. Prior verified annotated flight/constructor checkpoints remain immutable. No new full-battle verified tag, installation or acceptance claim.
 
 Actual authored battle found resource UID38/body76 with real geometry/free mode/current velocity but missing native velocity publication and ordinary graphic admission. Recovered default projectile dispatch confirms the same direct-packet/death/momentum sequence. Connected adopted class9 graphics to its actual Part.graphic and singleton physical velocity to the existing contact view. Damage/graphic admission now passes and the unchanged authored route reaches frame376 instead of129. Native ground response remains explicitly refused, not skipped. Warning-free O0 focused cannon gate passes with empty stderr; battle remains a failing integration probe. No new user validation requested because nothing new was installed.
 
