@@ -16,6 +16,8 @@ struct NativeCommandPacket {
  static NativeCommandPacket move(int actor,int owner,int32_t x,int32_t z,int32_t radius){
   auto out=base(6,actor,owner);out.word(5,uint16_t(x/256));out.word(7,uint16_t(z/256));out.word(9,uint16_t(radius/256));return out;
  }
+ //418c90 mode1 retains the raw target UID, with its radius in word7.
+ static NativeCommandPacket moveActor(int actor,int owner,uint16_t target,int32_t radius){auto out=base(6,actor,owner);out.word(3,1);out.word(5,target);out.word(7,uint16_t(radius/256));return out;}
  //418de0 emits only operation12 and the checked tank/player identity.
  static NativeCommandPacket unload(int actor,int owner){return base(12,actor,owner);}
  static NativeCommandPacket pointAttack(int actor,int owner,const std::array<int32_t,3>& point){auto out=base(9,actor,owner);for(int i=0;i<3;i++)out.word(3+i*2,uint16_t(point[i]/256));return out;}
@@ -43,6 +45,7 @@ void nativeCommandQueueTests(){
   const auto packet=NativeCommandPacket::move(actor,owner,-65537,3*65536+255,362*1024);
   check(packet.operation()==6&&packet.actor()==actor&&packet.owner()==owner,"Native move command retains opcode, owner and full actor UID");
   check(packet.bytes[3]==0&&packet.bytes[4]==0&&packet.signedWord(5)==-256&&packet.signedWord(7)==768&&packet.signedWord(9)==1448,"Native point packet truncates signed fixed coordinates toward zero and preserves group radius");
+  const auto follow=NativeCommandPacket::moveActor(actor,owner,511,-65537);check(follow.operation()==6&&follow.actor()==actor&&follow.owner()==owner&&follow.word(3)==1&&follow.word(5)==511&&follow.signedWord(7)==-256&&!follow.word(9),"Original actor-move6 retains raw target and uses its distinct signed radius field");
   const auto unload=NativeCommandPacket::unload(actor,owner);auto expectedUnload=std::array<uint8_t,11>{};expectedUnload[0]=uint8_t(12|(owner<<4));expectedUnload[1]=uint8_t(actor);expectedUnload[2]=uint8_t(actor>>8);check(unload.bytes==expectedUnload,"Original unload12 packet has only owner/opcode and tank identity, with all payload bytes zero");
   const auto pointAttack=NativeCommandPacket::pointAttack(actor,owner,{-65537,3*65536+255,127*65536+255});check(pointAttack.operation()==9&&pointAttack.actor()==actor&&pointAttack.owner()==owner&&pointAttack.signedWord(3)==-256&&pointAttack.signedWord(5)==768&&pointAttack.signedWord(7)==32512&&!pointAttack.word(9),"Original point-attack9 retains XYZ in separate signed24.8 fields and zero trailing bytes");
   for(bool forced:{false,true}){const auto attack=NativeCommandPacket::attack(actor,owner,511,forced);check(attack.operation()==8&&attack.actor()==actor&&attack.word(3)==511&&attack.bytes[5]==uint8_t(forced)&&attack.word(7)==0&&attack.word(9)==0,"Native actor attack uses its separate target and forced byte without point-field contamination");}

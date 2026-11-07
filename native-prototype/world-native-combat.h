@@ -2,7 +2,7 @@
 //4b1760: modes, one acquisition update, assignment, then path stages.
 // The portable route planner supplies geometry; native flags own arbitration.
 struct SourceNativeCombat {
- struct Goal {bool valid=false;double x=0,z=0,radius=0;DriveGoalRegion region;};
+ struct Goal {bool valid=false;double x=0,z=0,radius=0;DriveGoalRegion region;int target=-1;};
  struct Command {NativeCommandPacket packet;WorldActorLedger::Handle actor;SourceAttackTarget target;bool player=false;};
  NativeCommandQueue<Command> commands;
  struct State {
@@ -17,12 +17,13 @@ struct SourceNativeCombat {
  //4a2d50: these actor classes never block D occupancy, independently of owner/flags.
  bool actorBlocksPlanner(WorldActorLedger::Handle actor)const{if(!sim.actors.valid(actor))return true;const auto& slot=sim.actors.slots[actor.slot];NativeNavigationActor native;native.nativeClass=slot.nativeClass;switch(slot.nativeClass){case 0:case 2:case 10:case 11:case 13:case 16:case 20:case 22:return native.blocksD(0);case 9:if(slot.nativeResourceCategory<0)return true;native.privateWord=uint8_t(slot.nativeResourceCategory);return native.blocksD(0);default:return true;}}
  explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),previousBodyPlanner(s.drive.plannerBlocksBody),localOnly(local){
-  if(sim.tankControllerStep||sim.combat->pendingOrder||sim.combat->nativeTargetReference||sim.combat->nativeTargetPosition||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket||sim.playerPointAttackPacket)throw std::runtime_error("Native combat phase already bound");
+  if(sim.tankControllerStep||sim.combat->pendingOrder||sim.combat->nativeTargetReference||sim.combat->nativeTargetPosition||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket||sim.actorUnloadPacket||sim.actorFollowPacket||sim.playerPointAttackPacket)throw std::runtime_error("Native combat phase already bound");
   sim.combat->nativeTargetReference=[this](int id,NativeWeaponTargetReference& out){return targets.weaponReference(id,out);};sim.combat->nativeTargetPosition=[this](uint16_t uid,NativeWeaponTargetReference::Point& out){return targets.weaponPosition(uid,out);};
   sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};sim.actorUnloadPacket=[this](int group){return requestUnload(group);};
   sim.playerPointAttackPacket=[this](int group,ContactVector point){return requestPoint(group,point);};
   sim.playerMovePacket=[this](int group,double x,double z,double radius){return requestMovePacket(group,x,z,radius);};
   sim.actorMovePacket=[this](int group,double x,double z,double radius){return requestActorMovePacket(group,x,z,radius);};
+  sim.actorFollowPacket=[this](int group,uint16_t target){return requestFollow(group,target);};
   //4bb8c0/418e50/49211a queues named actor attacks before functional,
   //weapon and damage admission. The wrapper visit owns those later checks.
   sim.actorAttackPacket=[this](int group,int body){return request(group,body,false);};
@@ -45,12 +46,14 @@ struct SourceNativeCombat {
   sim.drive.plannerBlocksBody=[this](int group,int body){if(previousBodyPlanner&&!previousBodyPlanner(group,body))return false;return actorBlocksPlanner(sim.actorOwners.body(body));};
   sim.tankControllerStep=[this](int group){step(group);};
  }
- ~SourceNativeCombat(){sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.actorUnloadPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
+ ~SourceNativeCombat(){sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorFollowPacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.actorUnloadPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);const auto target=targets.capture(body);return commands.push({NativeCommandPacket::attack(actor.slot,sim.playerCarrier.owner,target.actor.slot,forced),actor,target,false});}
  bool requestPoint(int group,ContactVector point){if(sim.paused||!valid(group)||!sim.drive.controls()||!sim.selectedArmed(group))return false;const double values[]={point.x,point.y,point.z};std::array<int32_t,3> fixed{};for(int i=0;i<3;i++){if(!std::isfinite(values[i])||values[i]<-128||values[i]>=128)return false;fixed[i]=int32_t(std::trunc(values[i]*65536));}const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::pointAttack(actor.slot,sim.playerCarrier.owner,fixed),actor,{},true});}
  bool requestStop(int group){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::base(7,actor.slot,sim.playerCarrier.owner),actor,{},true});}
+ //4bc450 uses mode1 with radius0. Target validity is deferred to4b4920.
+ bool requestFollow(int group,uint16_t target){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::moveActor(actor.slot,sim.playerCarrier.owner,target,0),actor,{},false});}
  //418de0/49227e: schedule cargo work through the ordinary next-frame queue.
  //Receipt sets only04000000; existing Special4/Special8 own unloading later.
  bool requestUnload(int group){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);if(sim.actors.nativeTankIndex(actor)<0)return false;return commands.push({NativeCommandPacket::unload(actor.slot,sim.playerCarrier.owner),actor,{},false});}
@@ -58,7 +61,7 @@ struct SourceNativeCombat {
  // generation guard so queued commands cannot commandeer a reused wrapper.
  void consumePackets(){if(sim.paused)return;Command command;while(commands.pop(command)){
   if(!sim.actors.valid(command.actor))continue;const int group=sim.actorOwners.wrapperForActor(command.actor);if(!valid(group))continue;auto& state=get(group);const auto& packet=command.packet;
-  if(packet.operation()==6){const double radius=packet.word(9)/256.0;DriveGoalRegion region;state.pendingMove={true,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0,radius,region};state.scriptedMove=!command.player;sim.tanks[group].modes.requestMove();}
+  if(packet.operation()==6){if(packet.signedWord(3)==0){const double radius=packet.word(9)/256.0;DriveGoalRegion region;state.pendingMove={true,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0,radius,region};}else if(packet.signedWord(3)==1)state.pendingMove={true,0,0,0,{true,0x40000,0x40000},packet.word(5)};else throw std::runtime_error("Unbound native movement descriptor mode");state.scriptedMove=!command.player;sim.tanks[group].modes.requestMove();}
   else if(packet.operation()==8){state.pending=command.target;state.attack.pending=targets.packet(command.target,packet.bytes[5]!=0,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body(command.target));}
   else if(packet.operation()==9){state.pending={};state.pending.fixed=true;state.pending.point={packet.signedWord(3)/256.0,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0};state.attack.pending=targets.packet(state.pending,false,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,-1);}
   else if(packet.operation()==7)sim.tanks[group].modes.requestIdle();
@@ -72,8 +75,8 @@ struct SourceNativeCombat {
  //requests retain the documented portable VM coalescing accommodation.
  bool requestActorMovePacket(int group,double x,double z,double radius){
   if(sim.paused||!valid(group)||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(radius)||radius<0||radius>=180)return false;
-  const auto actor=sim.actorOwners.wrapper(group);if(const auto* latest=commands.last([&](const Command& command){return command.actor.slot==actor.slot&&command.actor.generation==actor.generation;})){if(latest->packet.operation()==6&&!latest->player&&latest->packet.signedWord(5)/256.0==x&&latest->packet.signedWord(7)/256.0==z&&latest->packet.word(9)/256.0==radius)return true;return requestMovePacket(group,x,z,radius,false);}
-  auto& state=get(group);const auto& modes=sim.tanks[group].modes;const auto same=[&](const Goal& goal){return goal.valid&&goal.x==x&&goal.z==z&&goal.radius==radius;};
+  const auto actor=sim.actorOwners.wrapper(group);if(const auto* latest=commands.last([&](const Command& command){return command.actor.slot==actor.slot&&command.actor.generation==actor.generation;})){if(latest->packet.operation()==6&&latest->packet.signedWord(3)==0&&!latest->player&&latest->packet.signedWord(5)/256.0==x&&latest->packet.signedWord(7)/256.0==z&&latest->packet.word(9)/256.0==radius)return true;return requestMovePacket(group,x,z,radius,false);}
+  auto& state=get(group);const auto& modes=sim.tanks[group].modes;const auto same=[&](const Goal& goal){return goal.valid&&goal.target<0&&goal.x==x&&goal.z==z&&goal.radius==radius;};
   const auto result=sim.drive.orders[group].result;
   if(state.scriptedMove&&(((modes.flags&0x400000u)&&same(state.pendingMove))||(state.path&&(modes.flags&0x800000u)&&(modes.flags&0x400u)&&(result==DrivePathResult::Pending||result==DrivePathResult::Moving)&&same(state.move))))return true;
   return requestMovePacket(group,x,z,radius,false);
@@ -86,11 +89,20 @@ struct SourceNativeCombat {
  void cancelMovement(int group,State& state){clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Missing actual motor-stop owners during movement cancellation");sim.tanks[group].modes.flags|=0x10u;clearMovementPathState(group,state);}
  void resetTarget(int group,State& state){sim.combat->cancel(group);if(group<int(sim.acquisition.size()))sim.acquisition[group].target={};state.identity={};state.current={};}
  void assign(int group,State& state){TankExplicitAttack::Target facts;ContactVector at;if(!targets.observe(state.current,facts,at)){sim.combat->cancel(group);sim.tanks[group].modes.flags&=~0x8000u;state.identity={};sim.acquisition[group].target={};return;}if(state.current.fixed)sim.combat->assignPoint(group,state.current.point,true,state.automatic);else sim.combat->assignTarget(group,body(state.current),true,state.automatic,false);}
+ //4b48f0/4b4a10/4b4920: mode1 keeps following the raw UID, including
+ //after arrival. Only retired/missing targets cancel; pending/active paths
+ //retain their destination until another original route request is needed.
+ bool stepFollow(int group,State& state,TankOrderPhases::Phase phase){
+  if(phase!=TankOrderPhases::MoveActive||state.move.target<0)return false;auto& modes=sim.tanks[group].modes;const int uid=state.move.target;const auto actor=uid<512?sim.actors.handle(uid):WorldActorLedger::Handle{};uint8_t retired=0;
+  if(uid>=512||!sim.actors.valid(actor)||(sim.actors.nativeCleanupResult(uid,retired)&&retired)){modes.flags=(modes.flags&~0x801c00u)|0x100010u;modes.idleAccumulator=0;modes.routeInitialized=false;cancelMovement(group,state);return true;}
+  if(!sim.actors.nativeCleanupResult(uid,retired))throw std::runtime_error("Missing native follow target retirement observation");
+  if(!(modes.flags&0x600u)){if(!sim.nativeResources)throw std::runtime_error("Missing native follow target pose owner");NativeActorCachedPose::Matrix matrix;if(!sim.resolveNativeActorAppliedMatrix(*sim.nativeResources,actor,matrix))throw std::runtime_error("Missing native follow target applied pose");state.goal=state.move;state.goal.x=NativePathDescriptor::coordinate(matrix[3]);state.goal.z=NativePathDescriptor::coordinate(matrix[11]);modes.flags|=0x200u;modes.routeInitialized=true;}else if((modes.flags&0x40000000u)&&!(modes.flags&0x20000000u))modes.flags|=0x10000000u;return true;
+ }
  //Training2 still bounds autonomous enemy combat separately. Its explicitly
  //scripted movement uses the same mode/path phases without enabling guessed AI.
  void stepScriptMove(int group,State& state){
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
-  TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
+  TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;if(stepFollow(group,state,phase))return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
   advancePath(group,state);sim.stepCargoClock(group);
  }
  void advancePath(int group,State& state){if(nativePathStep){nativePathStep(group,state);return;}auto& modes=sim.tanks[group].modes;
@@ -128,7 +140,7 @@ struct SourceNativeCombat {
    if(phase==TankOrderPhases::AttackActive){TankExplicitAttack::Target facts;ContactVector at;targets.observe(state.active,facts,at);const auto origin=sim.physics.position(sim.level.components.stacks[group].front());const int distance=TankAttackRange::distanceSquared(int32_t(std::trunc((at.x-origin.x)*65536)),int32_t(std::trunc((at.z-origin.z)*65536)));const auto event=state.attack.advance(modes.flags,range,distance,facts);
     if(event.cancelMovement)cancelMovement(group,state);if(event.resetTarget)resetTarget(group,state);
     if(event.requestRoute){if(event.movingTarget&&nativeAttackDestination&&!nativeAttackDestination(group,at))throw std::runtime_error("Moving-target approach lost its original source descriptor");const TankAttackRouteBounds bounds(range);state.goal={true,std::trunc(at.x),std::trunc(at.z),0,{true,bounds.minimumSquared,bounds.maximumSquared}};}return;}
-   const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);
+   if(stepFollow(group,state,phase))return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);
    if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);
    if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;
    if(event.startMovement)state.goal=state.move;

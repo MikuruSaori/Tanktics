@@ -769,7 +769,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
- std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
+ std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,uint16_t)> actorFollowPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
  ReceiverModelCatalog receiverModels;int receiverMeshBase=0;std::vector<ReceiverRuntime> receivers;
  const TransmitterCatalog* transmitterModels=nullptr;int transmitterMeshBase=0;std::vector<TransmitterRuntime> transmitters;
@@ -6765,6 +6765,9 @@ struct SourceMissionActors {
  bool move(int ref,int x,int z){const int group=tankGroup(ref);return group>=0&&simulation.actorDestination(group,x,z,0);}
  bool attack(int ref,int targetRef){const int group=tankGroup(ref);if(!mapped(targetRef))throw std::runtime_error("Unmapped named mission attack target");if(group<0||gone(targetRef)||!live(targetRef))return false;const int source=sources.at(targetRef);int target=-1;if(data.named[targetRef].type==6)target=simulation.combat->targetMember(simulation.level.entityToGroup.at(source));else if(source>=0&&(simulation.level.data.entities[source].role==5||simulation.receiver(source)))target=SourceCombat::SceneTargetBase+source;else throw std::runtime_error("Unsupported named mission attack target class");return simulation.actorAttack(group,target);}
  bool observeTankCount(int owner,int& count)const{const int player=uint8_t(owner);const auto& setup=simulation.level.activationSetup.players;if(std::none_of(setup.begin(),setup.end(),[&](const auto& p){return p.owner==player;}))return false;int total=0;const auto& c=simulation.level.components;for(size_t group=0;group<c.stacks.size();group++){if(!simulation.actors.valid(simulation.actorOwners.wrapper(int(group))))continue;const auto tank=tankComposition(c,simulation.drive.data,int(group));if(tank.radar>=0&&c.pieces[tank.radar].variant==player)++total;}count=total;return true;}
+ //4bc450 sends the raw named target UID; the gone byte is observed later
+ //by active movement, rather than turning this into a fixed XYZ order.
+ bool follow(int ref,int target){if(!mapped(target))throw std::runtime_error("Missing named follow target");const int group=tankGroup(ref);const uint16_t uid=uint16_t(nativeLifecycleContext?nativeNamedUIDs.at(target):data.named.at(target).runtime);return group>=0&&simulation.actorFollowPacket&&simulation.actorFollowPacket(group,uid);}
  //4bc6b0 uses the named actor itself, not the highlight leaf or top-level
  //ancestor. Only an immediate class2 parent produces418de0 operation12.
  bool requestCargoUnload(int ref){
