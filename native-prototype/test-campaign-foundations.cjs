@@ -23,6 +23,33 @@ function stoneAge5FoundationChecks(){
  for(const n of source.mission.named){const mapped=source.mission.bindings.named[n.reference].binding;assert(mapped);check(mapped.runtime,n.entity);}
  check(fifth.mission.bytes.toString('ascii',0,4),'TNMI');check(fifth.mission.bytes.readUInt32LE(8),4);check(fifth.mission.bytes.readUInt32LE(12),25);check(fifth.mission.bytes.readUInt32LE(16),116);
 }
+function stoneAge6FoundationChecks(){
+ const sixth=prepareLevelFoundation({level:'L:5',write:false,quiet:true}),source=sixth.pack.source;
+ check(sixth.summary,{level:'L:5',entities:92,parts:45,contacts:715,gates:6,actors:327,missionRecords:120,messages:8,playable:false});
+ check([source.mission.named.length,source.mission.bindings.complete],[28,true]);
+ check(sixth.contact.report.unresolved,[]);check(sixth.contact.report.missingObstacleRecords,0);
+ check(new Set(sixth.contact.report.obstacleBindings.map(x=>x.join(':'))).size,715);
+ check(sixth.pack.report.water.omitted,[]);check(sixth.pack.layers.map(x=>x.type),[0,1,3,4]);
+ check(source.mission.catalog.templates.length,14);
+ check([...new Set(source.mission.catalog.templates.flatMap(x=>x.parts.filter(p=>p.kind===2).map(p=>p.subtype)))].sort((a,b)=>a-b),[3,7,8,16,18,20,21,22]);
+ check([...new Set(source.entities.filter(e=>(e.role===1||e.role===3)&&e.kind===2).map(e=>e.subtype))].sort((a,b)=>a-b),[3,8,27,64,68]);
+ const records=source.mission.triggers.records;
+ check([...new Set(records.flatMap(r=>r.conditions.map(c=>c.opcode)))].sort((a,b)=>a-b),[0,1,2,6,33,34,35,36,65,71,78]);
+ check([...new Set(records.flatMap(r=>[...r.yes,...r.no].map(c=>c.opcode)))].sort((a,b)=>a-b),[13,14,17,18,20,21,23,24,25,26,27,32,37,38,39,40,41,43,48,50,51,52,53,54,55,58,59,62,63,64,67,73,80,81,84]);
+ const entry=archive.entries.find(e=>e.selector==='L:5'),original=data.subarray(entry.offset,entry.offset+entry.size);
+ check(require('crypto').createHash('sha256').update(original).digest('hex'),'e25acebc36dd8508b077ec40fece20e6cc83c2824e9e989ceb9927e89ca54cbe');
+ for(const e of source.entities){assert(source.scene.objectGroups.groups.some(g=>g.records.some(r=>r.offset===e.offset)));const p=e.role===4||e.role===6?0:e.role===1||e.role===3||e.role===2||e.role===5?8:4;for(let axis=0;axis<3;axis++)check(e.position[axis],original.readInt32LE(e.offset+p+axis*4));}
+ for(const n of source.mission.named){const mapped=source.mission.bindings.named[n.reference].binding;assert(mapped);check(mapped.runtime,n.entity);}
+ check([source.mission.named[25].name,source.mission.named[27].name],['transocket','transmittor']);
+ check(records.flatMap(r=>r.conditions.filter(c=>c.opcode===65).map(c=>[r.index,c.args.map(a=>a.value)])),[[86,[27,104,120,106,122]],[87,[27,104,120,106,122]],[88,[27,104,120,106,122]]]);
+ check(records.flatMap(r=>r.yes.filter(c=>c.opcode===67).map(c=>[r.index,c.args.map(a=>a.value)])),[[74,[4,27]],[75,[2,27]],[76,[5,27]],[77,[3,27]]]);
+ check(records.flatMap(r=>r.yes.filter(c=>c.opcode===80).map(c=>[r.index,c.args.map(a=>a.value)])),[[87,[27]]]);
+ check(records[88].yes.filter(c=>c.opcode===81).map(c=>c.args.map(a=>a.value)),[[2]]);
+ const handlers=require('../scripts/training-triggers.cjs').verifyHandlers(fs.readFileSync(path.join(root,'game/tanktics.exe')));
+ check([65,67,78,80,81].map(op=>handlers[op]),[0x4bc120,0x4bc450,0x4bc540,0x4bc6b0,0x4bc7e0]);
+ check(sixth.mission.bytes.toString('ascii',0,4),'TNMI');check(sixth.mission.bytes.readUInt32LE(8),5);check(sixth.mission.bytes.readUInt32LE(12),28);check(sixth.mission.bytes.readUInt32LE(16),120);
+}
+if(process.argv.includes('--stoneage6')){stoneAge6FoundationChecks();console.log(checks+' original StoneAge6 foundation identity/contact/script checks passed; normal admission remains gated');process.exit(0);}
 if(process.argv.includes('--stoneage5')){stoneAge5FoundationChecks();console.log(checks+' original StoneAge5 foundation identity/contact/script checks passed; not playable');process.exit(0);}
 const r=prepareLevelFoundation({level:'L:1',write:false,quiet:true}),s=r.pack.source;
 check(r.summary,{level:'L:1',entities:106,parts:44,contacts:496,gates:0,actors:113,missionRecords:111,messages:8,playable:false});
