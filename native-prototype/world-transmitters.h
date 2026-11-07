@@ -1,9 +1,9 @@
 #pragma once
 // Class17 is the single transmitter beside the factory, separate from the
 // compound hostile receiver and the factory's output satellite.
-//Owns common1DC transform, recovered80000000/200 bits and private byte1. Other
+//Owns common1DC transform, saved/applied placement, recovered80000000/200 bits and private byte1. Other
 //common flags remain with existing owners until full common-state migration.
-struct NativeTransmitterCommonState {WorldActorLedger::Handle actor;NativeActorTransformClock transform;bool known=false,boundsDisabled=false;uint8_t privateFlags=0;uint32_t mainBits=0x200u;std::array<int32_t,6> bounds{},savedBounds{};};
+struct NativeTransmitterCommonState {WorldActorLedger::Handle actor;NativeActorTransformClock transform;NativeActorCachedPose pose;bool known=false,boundsDisabled=false;uint8_t privateFlags=0;uint32_t mainBits=0x200u;std::array<int32_t,6> bounds{},savedBounds{};};
 struct NativeTransmitterTransitionProfile {
  struct Plan {NativeModelGraphicClock clock;int model=0,offModel=0,bank=0,sample=100;};
  template<class Read> static bool prepare(int era,bool active,const NativeModelGraphicClock& before,Read&& read,Plan& output){constexpr int selectors[]={1,0x1002,0x2002,0x3001},models[]={100,240,379,513},sounds[]={10,8,6,10};if(era<0||era>3)return false;const int selector=selectors[era]+(active?1:2);const auto* p=read(uint16_t(selector));if(!p)return false;Plan next;next.clock=before;next.offModel=models[era]+14;next.bank=era;next.sample=sounds[era];if(!next.clock.start(uint16_t(selector),*p,next.model))return false;output=next;return true;}
