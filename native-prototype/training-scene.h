@@ -107,3 +107,5 @@ int trainingSceneForeignExpiryTest();
 int trainingScenePowerupDeliveryTest();
 
 int trainingScenePowerupContactTest();
+
+int trainingSceneStoneAge4CombatTest();
