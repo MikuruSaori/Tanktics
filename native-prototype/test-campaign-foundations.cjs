@@ -5,6 +5,25 @@ const {prepareLevelFoundation}=require('./prepare-level.cjs');
 const root=path.dirname(__dirname),data=fs.readFileSync(path.join(root,'game/data/tankdata.bin'));
 const archive=require('../extract_tankdata_fallback.cjs').parse(data);
 let checks=0;const check=(actual,expected)=>{assert.deepStrictEqual(actual,expected);++checks;};
+// Source-only coverage; the normal menu stays gated on real weapon/profile support.
+function stoneAge5FoundationChecks(){
+ const fifth=prepareLevelFoundation({level:'L:4',write:false,quiet:true}),source=fifth.pack.source;
+ check(fifth.summary,{level:'L:4',entities:126,parts:65,contacts:605,gates:2,actors:184,missionRecords:116,messages:7,playable:false});
+ check([source.mission.named.length,source.mission.bindings.complete],[25,true]);
+ check(fifth.contact.report.unresolved,[]);check(fifth.contact.report.missingObstacleRecords,0);
+ check(new Set(fifth.contact.report.obstacleBindings.map(x=>x.join(':'))).size,605);
+ check(fifth.pack.report.water.omitted,[]);check(fifth.pack.layers.map(x=>x.type),[0,1,4]);
+ check(source.mission.catalog.templates.length,13);
+ check([...new Set(source.mission.catalog.templates.flatMap(x=>x.parts.filter(p=>p.kind===2).map(p=>p.subtype)))].sort((a,b)=>a-b),[1,7,8,16,18,20,21,22]);
+ check([...new Set(source.mission.triggers.records.flatMap(r=>r.conditions.map(c=>c.opcode)))].sort((a,b)=>a-b),[0,1,6,33,34,35,36,71]);
+ check([...new Set(source.mission.triggers.records.flatMap(r=>[...r.yes,...r.no].map(c=>c.opcode)))].sort((a,b)=>a-b),[13,14,16,17,18,20,21,23,24,25,26,27,31,32,37,38,39,40,41,43,48,50,51,52,53,54,55,58,59,62,63,64,73,84]);
+ const entry=archive.entries.find(e=>e.selector==='L:4'),original=data.subarray(entry.offset,entry.offset+entry.size);
+ check(require('crypto').createHash('sha256').update(original).digest('hex'),'0257d1ac334f58546ad73d6dab2eaf481be62c42068502bbbce9ead3445f0619');
+ for(const e of source.entities){assert(source.scene.objectGroups.groups.some(g=>g.records.some(r=>r.offset===e.offset)));const p=e.role===4||e.role===6?0:e.role===1||e.role===3||e.role===2||e.role===5?8:4;for(let axis=0;axis<3;axis++)check(e.position[axis],original.readInt32LE(e.offset+p+axis*4));}
+ for(const n of source.mission.named){const mapped=source.mission.bindings.named[n.reference].binding;assert(mapped);check(mapped.runtime,n.entity);}
+ check(fifth.mission.bytes.toString('ascii',0,4),'TNMI');check(fifth.mission.bytes.readUInt32LE(8),4);check(fifth.mission.bytes.readUInt32LE(12),25);check(fifth.mission.bytes.readUInt32LE(16),116);
+}
+if(process.argv.includes('--stoneage5')){stoneAge5FoundationChecks();console.log(checks+' original StoneAge5 foundation identity/contact/script checks passed; not playable');process.exit(0);}
 const r=prepareLevelFoundation({level:'L:1',write:false,quiet:true}),s=r.pack.source;
 check(r.summary,{level:'L:1',entities:106,parts:44,contacts:496,gates:0,actors:113,missionRecords:111,messages:8,playable:false});
 check([s.terrain.outer,s.terrain.inner,s.scene.scenery.length],[127,127,447]);
@@ -113,4 +132,5 @@ if(process.argv.includes('--prepared')){
  const trainingSuffixes=suffixes.filter(s=>s!=='-receiver-models.bin');for(const suffix of trainingSuffixes)check(fs.readFileSync(path.join(__dirname,'world-assets','training3'+suffix)),fs.readFileSync(path.join(__dirname,'bin/world-assets','training3'+suffix)));
  for(const [suffix,bytes] of [['-level.bin',training.pack.bytes],['-meshes.bin',training.pack.meshCache.bytes],['-water-layers.bin',training.pack.layerBytes],['-sprites.bin',training.pack.spriteBytes],['-contact.bin',training.contact.bytes],['-activation.bin',training.setup.bytes],['-mission.bin',training.mission.bytes],['-actor-ledger.bin',training.ledger.bytes],['-mission-text.bin',training.text.bytes]])check(fs.readFileSync(path.join(__dirname,'bin/world-assets','training3'+suffix)),bytes);
 }
-console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3/4 and Training3; asset coverage does not certify gameplay)');
+stoneAge5FoundationChecks();
+console.log(checks+' original campaign foundation, identity, contact and mission-data checks passed (Stone Age2/3/4/5 and Training3; asset coverage does not certify gameplay)');
