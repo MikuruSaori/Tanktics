@@ -110,6 +110,7 @@ int trainingScenePowerupDeliveryTest();
 int trainingScenePowerupContactTest();
 
 int trainingSceneStoneAge5MissionTest();
+int trainingSceneStoneAge5OutcomeTest();
 int trainingSceneStoneAge5PairedCombatTest();
 
 int trainingSceneStoneAge4CombatTest();
