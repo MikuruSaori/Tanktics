@@ -5110,6 +5110,17 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  using NativeComponentActorVisit=std::function<bool(WorldActorLedger::Handle,uint32_t)>;
  NativeComponentActorVisit nativeComponentActorVisit;
  NativeComponentActorVisit playableMotorActorVisit;
+ //The fourth campaign's original template8 needs genuine variant7 guided
+ //shots. Bind their existing actor/physical/death owners as one host path;
+ //legacy projectile families retain their ordinary owners.
+ bool initializePlayableGuidedCombat(){
+  if(paused||!combat||!nativeResources||!nativeSharedTransientTick||!nativeGraphicAnimationTick||!nativeSharedEffectPresentation||combat->nativeGuidedFire||nativeProjectileActorVisit||nativeProjectileRootVisit||combat->nativeProjectileRetire)return false;
+  auto& context=*nativeResources;if(context.source!=&level)return false;
+  combat->nativeGuidedFire=nativeSharedGuidedFire(context);
+  nativeProjectileActorVisit=nativeSharedProjectileActorVisit(context,nativePlayableWeaponTargetServices(),nativeGeneralTransientServices(context));
+  nativeProjectileRootVisit=nativeSharedGuidedRootVisit(context);
+  combat->nativeProjectileRetire=nativeSharedProjectileDeathVisit(context);return true;
+ }
  bool initializePlayableMotorEffects(){
   if(playableMotorActorVisit||(!nativeSharedTransientTick&&!initializePlayableTransientFrame())||!nativeResources)return false;auto* context=nativeResources.get();const std::weak_ptr<void> owner=context->clockLifetime;playableMotorActorVisit=[this,context,owner](auto actor,uint32_t phase){if(owner.expired()||!actors.valid(actor))return false;const int body=actorOwners.bodyForActor(actor);if(body<0||level.components.pieces[body].entityType||level.components.pieces[body].kind!=1)return true;const auto* state=nativeBodyContactPose(actor);if(!state)return false;/*Before first projection there is no observed visibility input yet.*/if(!state->projectionKnown)return true;NativeMotorRenderCapture capture;if(!capturePlayableComponentRenderPose(body,capture))return false;int stage=0;if(!stepNativeMotorClass(*context,actor,phase,false,nullptr,&capture,&stage))throw std::runtime_error("Unresolved motor exhaust owner stage="+std::to_string(stage)+" uid="+std::to_string(actor.slot));return true;};return true;
  }
@@ -6044,7 +6055,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void clearDeviceInput(){clear(carrier);contextPending=attackPending=attackHeld=shiftPending=shiftHeld=false;}
  bool contextClick(int owner,bool attack=false,bool shift=false){if(!physicalControls||owner!=playerCarrier.owner||playerCarrier.control!=0)return false;contextPending=true;attackPending=attack;shiftPending=shift;return true;}
  //43fc60/43fea0 dispatch each selected armed tank, then one response.
- bool selectedArmed(int group)const{if(!combat->eligible(group))return false;for(int id:level.components.stacks[group]){const auto& part=level.components.pieces[id];if(part.active&&part.kind==2&&SourceWeaponRecipe::lookup(part.variant).ready&&combat->data.weapons[part.variant].maximum>0)return true;}return false;}
+ bool selectedArmed(int group)const{if(!combat->eligible(group))return false;for(int id:level.components.stacks[group]){const auto& part=level.components.pieces[id];if(part.active&&part.kind==2&&combat->weaponReady(part.variant)&&combat->data.weapons[part.variant].maximum>0)return true;}return false;}
  int movementResponseRank=-1;
  int tankResponseRank(int group,int event)const{if(event==3&&movementResponseRank>=0)return movementResponseRank;int rank=rankStyle(group);if(event==1){rank=0;for(int member:drive.selectedGroups())if(selectedArmed(member))rank=std::max(rank,rankStyle(member));}return rank;}
  //43f0b0 queues selected movement packets before one event3 response.
