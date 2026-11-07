@@ -584,6 +584,33 @@ struct NativePreciseProjectileLaunch {
   muzzleFields(applied,emitterMaxZ,plan.muzzlePosition,plan.muzzleVelocity);return plan;
  }
 };
+//4a6980 ->4a6ad0: the shared ballistic launch used by4218f0/420470.
+//Preserve the three target-only spread draws, horizontal normalization and
+//the separate integer/float call spills visible in the shipped x87 sequence.
+struct NativeBallisticProjectileLaunch {
+ using Vec=NativePreciseProjectileLaunch::Vec;using Matrix=NativeActorCachedPose::Matrix;
+ struct Plan {Vec position{},velocity{},aim{};int16_t life=1;};
+ static bool prepare(const Matrix& applied,const Vec* local,const Vec* target,bool precise,int32_t range,int32_t emitterMaxZ,int32_t speedLimit,uint32_t& random,Plan& out){
+  if(speedLimit<=0)return false;Plan plan;plan.position=NativePreciseProjectileLaunch::localPosition(applied,local?*local:Vec{0,0,emitterMaxZ});
+  if(target){plan.aim=*target;if(!precise)for(auto& axis:plan.aim)axis=NativeActorCachedPose::add(axis,-65536+int32_t(NativeWeaponTailRandom::draw(random)&0x7fffu)*4);}
+  else for(int axis=0;axis<3;axis++)plan.aim[axis]=NativeActorCachedPose::add(applied[axis*4+3],NativePreciseProjectileLaunch::product(applied[axis*4+2],range));
+  const Vec horizontal{NativeActorCachedPose::add(plan.aim[0],int32_t(0u-uint32_t(plan.position[0]))),0,NativeActorCachedPose::add(plan.aim[2],int32_t(0u-uint32_t(plan.position[2])))};Vec unit{};
+  const int32_t distance=ContactPhysics::normalizeFixed(horizontal,unit),speed=std::min(distance,speedLimit);
+  if(speed)plan.life=int16_t(NativeActorCachedPose::add(NativePreciseProjectileLaunch::ratio(distance,speed),0x38000)/65536);
+  if(distance){
+   for(int axis=0;axis<3;axis++)plan.velocity[axis]=NativePreciseProjectileLaunch::product(unit[axis],speed);
+   const float distanceFloat=float(distance),speedFloat=float(speed);const float duration=float(static_cast<long double>(distanceFloat)/speedFloat*65536.0L);
+   const int32_t timeA=nativeFloatCallInteger(duration),timeB=nativeFloatCallInteger(duration);
+   const int32_t squared=nativeFloatCallInteger(static_cast<long double>(timeB)*float(timeA)/65536.0L);
+   const int32_t curve=nativeFloatCallInteger(4096.0L*float(squared)/65536.0L);
+   const int32_t rise=NativeActorCachedPose::add(plan.aim[1],int32_t(0u-uint32_t(plan.position[1])));
+   const int32_t height=NativeActorCachedPose::add(curve,rise);
+   const int32_t numerator=nativeFloatCallInteger(static_cast<long double>(height)*speedFloat/65536.0L);
+   plan.velocity[1]=nativeFloatCallInteger(static_cast<long double>(numerator)/distanceFloat*65536.0L);
+  }
+  out=plan;return true;
+ }
+};
 //4871e0 sizes protection from retained nominal bounds, independently of
 //the collision lowerY used for its origin. Preserve wrapped abs/add and the
 //41fc20 float-spill/unsigned-root length; scales outside1..10 do not animate.

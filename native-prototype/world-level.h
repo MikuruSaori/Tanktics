@@ -7749,6 +7749,19 @@ void levelNativeProjectileAreaHealthTests(){
  const auto before=sim.actors.count;result=sim.nativeProjectileAreaPass(shot,point,65536,true);check(result.supported&&result.liquidDisturbed&&result.liquidSprites==17&&result.actors.occupied==before&&result.actors.unresolvedGeometry==0,"Actual source area pass creates original liquid burst then visits original512-slot actor table");check(fx.pool.slots[fx.pool.order.back()].model==639+water.type&&fx.pool.slots[fx.pool.order[fx.pool.order.size()-17]].model==646+water.type,"Immersed presentation precedes actor damage effects in the shared effect pool");
  std::cout<<checks<<" original immersed explosion allocation RNG and ordered area-pass checks passed\n";
 }
+void nativeBallisticProjectileLaunchTests(){
+ using Launch=NativeBallisticProjectileLaunch;using Vec=Launch::Vec;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto matrix=NativeActorCachedPose::identity();matrix[3]=10*65536;matrix[7]=4*65536;matrix[11]=20*65536;const auto original=matrix;const Vec local{0,0x1999,0},target{10*65536,4*65536,32*65536};Launch::Plan shot;uint32_t random=0;
+ check(Launch::prepare(matrix,&local,&target,true,12*65536,0,65536,random,shot),"Original weapon1 ballistic source inputs are admitted");
+ check(shot.position==Vec{655360,268697,1310720}&&shot.velocity==Vec{0,48606,65536}&&shot.life==15,"Weapon1 preserves source local height, twelve-unit arc and lifetime boundary");check(random==0&&matrix==original&&shot.aim==target,"Precise weapon1 target consumes no spread RNG and never mutates the emitter pose");
+ matrix=NativeActorCachedPose::identity();const Vec origin{},diagonal{3*65536,0,4*65536};check(Launch::prepare(matrix,&origin,&diagonal,true,12*65536,0,65536,random,shot)&&shot.position==origin&&shot.velocity==Vec{39322,20480,52429}&&shot.life==8,"Original ballistic launch retains quantized five-unit normalization and half-gravity arc");
+ const Vec straight{0,0,12*65536};check(Launch::prepare(matrix,&origin,&straight,true,12*65536,0,32768,random,shot)&&shot.velocity==Vec{0,98304,32768}&&shot.life==27,"Actual projectile17 half-unit speed keeps its longer source arc and lifetime");
+ const Vec vertical{0,10*65536,0};check(Launch::prepare(matrix,&origin,&vertical,true,12*65536,0,65536,random,shot)&&shot.velocity==origin&&shot.life==1,"Original zero horizontal-distance branch does not invent a vertical shot");
+ check(Launch::prepare(matrix,nullptr,nullptr,false,12*65536,3*65536,65536,random,shot)&&shot.position==Vec{0,0,3*65536}&&shot.aim==straight&&shot.velocity==Vec{0,36864,65536}&&shot.life==12&&random==0,"Lost target uses original nominal muzzle and forward range with no spread draws");
+ check(Launch::prepare(matrix,&origin,&straight,false,12*65536,0,32768,random,shot)&&random==0x5794ef3du&&shot.aim==Vec{-65536,20332,810576},"Imprecise resolved target consumes exactly three original spread draws in XYZ order");
+ matrix={0,0,65536,10*65536,0,65536,0,4*65536,-65536,0,0,20*65536};const Vec side{2*65536,0x1999,0};const auto seed=random;check(Launch::prepare(matrix,&side,nullptr,false,12*65536,0,32768,random,shot)&&shot.position==Vec{10*65536,268697,18*65536}&&shot.aim==Vec{22*65536,4*65536,20*65536}&&random==seed,"Actual applied quarter-turn transforms paired side offsets without target-loss jitter");
+ std::cout<<checks<<" original shared ballistic launch rounding arc lifetime and RNG checks passed\n";
+}
 void levelNativeGuidedLaunchTests(){
  using Launch=NativeGuidedProjectileLaunch;using Vec=Launch::Vec;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  auto level=std::make_unique<LoadedLevel>("L:3");auto state=std::make_unique<LevelSimulation>(*level,true);auto& sim=*state;
