@@ -13,7 +13,7 @@ struct ReceiverEffects : EffectEmission {
  ReceiverEffects(SceneEffects& scene,CameraShake& camera,const std::array<int,5120>& table):EffectEmission(scene,table),shake(camera){}
  void trail(ModelEffect& e,bool shell){if(shell)e.velocity[1]=ModelEffect::add(e.velocity[1],6554);const int id=sprite(2,e.position,true);if(id>=0)scene.shadeSpriteTrail(id);}
  void removed(ModelEffect& e,int sample){if(sprite(1,e.position,false)>=0&&sound)sound(e.position,sample);patch(e.position,meshRadius(e.model),60);}
- bool emit(ReceiverEffectPose p){
+ bool emit(ReceiverEffectPose p,ReceiverEffectPose* finalPose=nullptr){
   if(p.era!=1||!random||!ground)return false;shake.add(32,p.wrapper[0]/65536,p.wrapper[2]/65536);for(int n=0;n<16;n++){const int subtype=random()%11;sprite(subtype,p.wrapper,true);}
   const int core=scene.spawnAnimated(0x1008,12);if(core>=0){auto& e=scene.pool.slots[core];e.flags|=0x200;e.position=p.core;e.rotation=p.coreMatrix;e.update=[this](ModelEffect& q){sprite(6,q.position,true);};}
   p.baseYaw=(p.baseYaw+angle(20,21))&4095;const int rises[]={0x8000,0x9999,0xe666,0x10000,0x11999,0x18000};
@@ -21,6 +21,6 @@ struct ReceiverEffects : EffectEmission {
   for(int n=0;n<6;n++){
    const int shell=scene.spawnAnimated(0x1007);if(shell>=0){auto& e=scene.pool.slots[shell];e.flags=uint16_t((e.flags&~0x14)|0x22b);e.position=p.shell;e.rotation=p.shellMatrix;e.velocity=rotateVelocity({0,rises[n]+jitter(1.9073487e-7f),0x2666},p.shellYaw);p.shellYaw=(p.shellYaw+0x2aa)&4095;p.shellMatrix=modelEffectRotation(0,p.shellYaw,0,sine);e.update=[this](ModelEffect& q){trail(q,true);};e.removed=[this](ModelEffect& q){removed(q,0x1e);};e.increment=modelEffectRotation(0,angle(30,11),0,sine);e.rotates=true;}
    const int base=scene.spawn(275);if(base>=0){auto& e=scene.pool.slots[base];e.flags=uint16_t((e.flags&~0x14)|0x22b);e.position=p.base;e.rotation=p.baseMatrix;const int vy=0x10000+jitter(7.6293946e-7f),vz=0x3333+jitter(7.6293946e-7f);e.velocity=rotateVelocity({0,vy,vz},p.baseYaw);p.baseYaw=(p.baseYaw+0x2aa)&4095;p.baseMatrix=modelEffectRotation(0,p.baseYaw,0,sine);e.update=[this](ModelEffect& q){trail(q,false);};e.removed=[this](ModelEffect& q){removed(q,0x1f);};random();const int turn=int((-40-random()%21)*4096/360)&4095;e.increment=modelEffectRotation(0,turn,0,sine);e.rotates=true;}
-  }if(sound)sound(p.wrapper,0x20);return true;
+  }if(finalPose)*finalPose=p;if(sound)sound(p.wrapper,0x20);return true;
  }
 };
