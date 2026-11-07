@@ -112,6 +112,13 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original Stone Age4 source foundation preparation failed'}
   foreach($stoneage4Suffix in $stoneage4Companions){Copy-Item -LiteralPath ('world-assets/stoneage4'+$stoneage4Suffix) -Destination ('bin/world-assets/stoneage4'+$stoneage4Suffix) -Force}
  }
+ $stoneage5Companions=$stoneage2Companions
+ $stoneage5Missing=$stoneage5Companions | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/stoneage5'+$_)) }
+ if($PrepareAssets -or $PrepareContacts -or $stoneage5Missing){
+  node .\prepare-level.cjs L:4 --foundation
+  if($LASTEXITCODE -ne 0){throw 'Original Stone Age5 source foundation preparation failed'}
+  foreach($suffix in $stoneage5Companions){Copy-Item -LiteralPath ('world-assets/stoneage5'+$suffix) -Destination ('bin/world-assets/stoneage5'+$suffix) -Force}
+ }
  foreach($scenerySpec in @(@('L:0','stoneage1','stoneage1-content'),@('L:24','training1','training1'),@('L:25','training2','training2'))){
   if(!(Test-Path -LiteralPath ('bin/world-assets/'+$scenerySpec[2]+'-scenery-state.bin'))){
    node -e "require('./prepare-scenery.cjs').prepareScenery({level:'$($scenerySpec[0])',quiet:true})"
@@ -377,6 +384,10 @@ try {
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-sheep-death.bin')){
   node .\prepare-source-combat.cjs --sheep-death
   if($LASTEXITCODE -ne 0){throw 'Original sheep projectile retirement preparation failed'}
+ }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-ballistic-models.bin')){
+  node .\prepare-source-combat.cjs --ballistic-models
+  if($LASTEXITCODE -ne 0){throw 'Original ballistic weapon model preparation failed'}
  }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon64.bin')){
   node .\prepare-source-combat.cjs --weapon64

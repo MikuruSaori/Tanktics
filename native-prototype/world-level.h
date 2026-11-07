@@ -90,6 +90,7 @@ LevelDefinition levelDefinition(const std::string& selector){
  if(selector=="L:1")return {1,127,"stoneage2"};
  if(selector=="L:2")return {2,127,"stoneage3"};
  if(selector=="L:3")return {3,127,"stoneage4"};
+ if(selector=="L:4")return {4,127,"stoneage5"};
  if(selector=="L:5")return {5,127,"stoneage6"};
  if(selector=="L:24")return {24,63,"training1"};
  if(selector=="L:25")return {25,95,"training2"};
@@ -2928,6 +2929,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!context.clocks->constructActor(actor.slot,plan.clocks))throw std::runtime_error("Native projectile constructor lost canonical graphic clocks");context.graphicKnown[actor.slot]=true;context.graphicOwners[actor.slot]=graphic;if(!nativeContactBounds.initialize(actor,plan.body.bounds))throw std::runtime_error("Native projectile constructor lost contact bounds");physicalLinks.observe(actor,{});return actor;
  }
  NativeSharedTransientResult constructNativeSharedProjectile(NativeResourceStartupContext& context,int type,NativeProjectileConstruction::Route route,int sprite,WorldActorLedger::Handle emitter,const NativeSharedTransientServices& services,WorldActorLedger::Handle& out,bool preflight=false){NativeProjectileConstructionPlan plan;const auto result=prepareNativeProjectileConstruction(context,type,route,sprite,emitter,services,plan);if(result==SharedTransientCreated){if(!preflight)out=commitNativeProjectileConstruction(context,plan);}else if(result==SharedTransientFailed&&!preflight)out={};return result;}
+ //4218f0/420470 use the existing4a1020 constructor;4a1000 additionally writes mode0.
+ NativeSharedTransientResult prepareNativeBallisticProjectileConstruction(const NativeResourceStartupContext& context,WorldActorLedger::Handle weapon,const NativeSharedTransientServices& services,NativeProjectileConstructionPlan& out)const{
+  if(!actors.valid(weapon)||actors.slots[weapon.slot].nativeClass!=0)return SharedTransientUnresolved;const int body=actorOwners.bodyForActor(weapon);if(body<0)return SharedTransientUnresolved;const auto& part=level.components.pieces[body];if(!part.active||part.entityType||part.kind!=2||(part.variant!=1&&part.variant!=22))return SharedTransientUnresolved;
+  const auto result=prepareNativeProjectileConstruction(context,part.variant==1?1:17,NativeProjectileConstruction::Graphic,-1,weapon,services,out);if(result==SharedTransientCreated&&part.variant==1)out.body.rotationMode=0;return result;
+ }
  //484fd0 unparented projectile translation. Preserve cached rotation/history;
  //original spatial removal precedes pose publication and re-insertion.
  bool setNativeSharedProjectilePosition(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,const std::array<int32_t,3>& point,bool preflight=false){
