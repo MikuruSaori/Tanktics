@@ -61,7 +61,7 @@ struct TrainingSceneHost {
  std::function<void(int)> pauseSound{};
  std::function<void()> mediaTick{},outcomeStarted{};int movie=-1;
  bool fullscreen=true;bool retryRequested=false;
- bool toolboxCheck=false;
+ bool toolboxCheck=false,iceBlasterCheck=false;
  bool tough=false; // Original campaign profile664040, captured at scene entry.
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
