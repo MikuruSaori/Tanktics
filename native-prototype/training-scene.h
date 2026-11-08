@@ -75,6 +75,7 @@ int trainingSceneTankAudioTest();
 int trainingSceneBoatNavigationTest();
 int trainingSceneCommandQueueTest();
 int trainingSceneCannonLaunchTest();
+int trainingSceneFactoryFeedbackTest();
 int trainingSceneWeapon9Test();
 int trainingSceneDifficultyTest();
 int trainingSceneDeploymentTargetTest();
