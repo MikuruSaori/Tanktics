@@ -87,6 +87,8 @@ struct TankDrive {
  std::shared_ptr<OrderAcknowledgement> selectionAcknowledgement;
  void acknowledgeOrder(int group,const std::shared_ptr<OrderAcknowledgement>& gesture){if(!response||(gesture&&(gesture->emitted||gesture->collecting)))return;if(gesture)gesture->emitted=true;response(group,3);}
  std::function<void(int,bool)> orderAccepted;
+ //4b3580 observes the original pre-turn heading and applied wrapper pose.
+ std::function<void(int,int,int)> steeringEffect;
  TankControlGroups controlGroups;std::function<uint64_t(int)> controlIdentity;
  //Selection notifications borrow the canonical ordered selection; UI and audio remain independent.
  std::function<void(int,bool)> selectionEvent;std::function<void()> groupAssignmentEvent;std::function<void(int,int)> response;std::function<bool(int)> eligible,actorEligible;ContactPhysics& physics;Crane& crane;Components& c;DriveData data;std::vector<DriveOrder> orders;int selected=-1;std::vector<std::array<int,2>> selectionSet;bool enabled=false;std::string status="Assemble tracks, engine and radar to activate a tank";
@@ -376,7 +378,7 @@ struct TankDrive {
     if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));continue;}}
     else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";continue;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
-   auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
+   auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;if(steering.original&&steeringEffect)steeringEffect(int(g),yaw,steering.target);std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
    //4b3580 commits native yaw through485510 before the physical contact phase.
    //Keep portable route preview separate; native turns resolve actual overlaps in physics.
    if(o.nativePath){for(int id:c.stacks[g])c.pieces[id].spinYaw=(nextYaw-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;}
