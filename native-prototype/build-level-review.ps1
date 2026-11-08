@@ -385,6 +385,10 @@ try {
   node .\prepare-source-combat.cjs --sheep-death
   if($LASTEXITCODE -ne 0){throw 'Original sheep projectile retirement preparation failed'}
  }
+ if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-weapon9-models.bin')){
+  node .\prepare-source-combat.cjs --weapon9-models
+  if($LASTEXITCODE -ne 0){throw 'Weapon9 original model preparation failed'}
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-source-combat-ballistic-models.bin')){
   node .\prepare-source-combat.cjs --ballistic-models
   if($LASTEXITCODE -ne 0){throw 'Original ballistic weapon model preparation failed'}
