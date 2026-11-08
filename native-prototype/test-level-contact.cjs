@@ -6,7 +6,24 @@ const {trainingComponents}=require('../scripts/tank-components.cjs');
 const {prepareLevelActivation}=require('./prepare-level-activation.cjs');
 const {prepareFactory}=require('./prepare-factory.cjs');
 const {rollEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
-const root=path.dirname(__dirname),read=p=>fs.readFileSync(path.join(root,p));
+const root=process.env.TANKTICS_TEST_ROOT?path.resolve(process.env.TANKTICS_TEST_ROOT):path.dirname(__dirname),read=p=>fs.readFileSync(path.join(root,p));
+if(process.argv.includes('--medieval1')){
+ let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);++checks;};
+ const {prepareLevelFoundation,prepareSwitchArtwork}=require('./prepare-level.cjs'),r=prepareLevelFoundation({level:'L:6',write:false,quiet:true}),source=r.pack.source;
+ eq([source.def.index,source.def.campaign,source.def.mission,source.def.text],[6,1,0,'33:6']);
+ eq(r.summary,{level:'L:6',entities:132,parts:69,contacts:615,gates:1,actors:194,missionRecords:118,messages:7,playable:false});
+ eq([source.mission.named.length,source.mission.catalog.templates.length,source.mission.bindings.complete],[24,13,true]);
+ const factory=source.entities.findIndex(e=>e.role===5),definition=source.entities[factory];eq([definition.owner,definition.subtype,definition.productionFlags,definition.productionCount],[0,1,1,54]);
+ eq(r.pack.entities.filter(e=>e.role===7&&e.parent===factory).map(e=>e.modelId),[215,214]);eq(r.pack.entities.filter(e=>e.role===8).map(e=>e.modelId),[216]);
+ const contacts=r.contact.report.obstacleBindings.flatMap((binding,index)=>binding[1]===factory&&[1,3].includes(binding[0])?[{binding,obstacle:r.contact.report.obstacles[index]}]:[]);eq(contacts.map(c=>c.binding[3]),[215,216]);
+ const archive=require('../extract_tankdata_fallback.cjs'),data=read('game/data/tankdata.bin'),entries=archive.parse(data).entries,massEntry=entries.find(e=>e.selector==='4:0'),mass=data.subarray(massEntry.offset,massEntry.offset+massEntry.size);eq(contacts[1].obstacle.mass,mass.readInt32LE(216*4));eq(contacts[0].obstacle.mass,mass.readInt32LE(981*4));
+ const switches=r.pack.entities.filter(e=>e.role===11);eq(switches.length,9);for(const item of switches)eq([item.era,item.modelId,item.sprite],[1,223,2]);
+ const art=prepareSwitchArtwork({style:1,write:false,quiet:true}),sprites=require('../scripts/scene-sprites.cjs');eq([art.timing.sequence,art.timing.first,art.timing.frames,art.timing.frameTicks,art.timing.loop],[85,609,2,3,true]);eq(art.sprites.map(s=>[s.width,s.height]),[[62,32],[62,32],[62,32]]);
+ const exe=read('game/tanktics.exe'),aliases=sprites.spriteAliases(exe),tableEntry=entries.find(e=>e.selector==='21:0'),table=sprites.parseSpriteTable(data.subarray(tableEntry.offset,tableEntry.offset+tableEntry.size));eq(aliases[223],190);eq([table[190].page,table[190].x,table[190].y,table[190].width,table[190].height],[4,62,0,62,32]);
+ const production=prepareFactory({level:'L:6',write:false,quiet:true,source});eq(production.factories.length,1);const raw=Buffer.from(source.scene.objectGroups.groups.find(g=>g.reader===definition.reader).records.find(r=>r.offset===definition.offset).bytes,'hex');for(let i=0;i<54;++i)eq(production.factories[0].orders[i],Array.from(raw.subarray(32+i*4,36+i*4)));eq(production.definitions.filter(d=>d.type===0&&d.kind===2).map(d=>d.variant),[16,21]);eq(r.contact.report.missingObstacleRecords,0);
+ const carrier=require('./prepare-crane.cjs').prepareMedievalCrane({write:false,quiet:true});eq(carrier.parts.map(p=>p.modelId),Array.from({length:14},(_,i)=>200+i));eq([carrier.program.selector,carrier.program.flags,carrier.program.frames.length],[4096,27,13]);eq(carrier.bytes.readInt32LE(28),200);eq(carrier.rigBytes.readInt32LE(8),mass.readInt32LE(200*4));eq(carrier.bounds,[-27136,26880,-50176,0,-6656,5888]);eq(carrier.birdBytes.readUInt32LE(8),14);eq(source.players[0],{owner:0,era:1,control:0,color:0,team:0});
+ console.log(checks+' actual Medieval1 original assets, contact, actor identity, production, switch and carrier-asset checks passed; test-only foundation');process.exit(0);
+}
 const result=prepareLevelContact({write:false,quiet:true}),{bytes,world,source,report}=result;
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 const factory=prepareFactory({write:false,quiet:true,source});eq(factory.bytes,read('native-prototype/bin/world-assets/stoneage1-content-factory.bin'));eq(factory.factories.length,1);eq(factory.factories[0].orders.length,59);eq(factory.factories[0].flags,1);eq(factory.factories[0].orders[0],[176,0,0,0]);eq(factory.factories[0].orders[13],[176,20,9,0]);eq(factory.factories[0].orders[58],[176,20,4,0]);

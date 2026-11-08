@@ -1840,6 +1840,45 @@ void sourceNativeFactoryRecoveryTests(){
  std::cout<<checks<<" actual factory recovery ownership timing shade pause and lifetime checks passed\n";
 }
 //Actual normal-profile coverage gate for the next factory-weapon integration.
+void sourceMedieval1StartupTests(){
+ using Sim=LevelSimulation;int checks=0;
+ const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:6");
+ check(level->def.index==6&&level->def.dimension==113&&level->data.entities.size()==138&&level->scenePowerups.size()==6,"Original Medieval1 retains its113-square map,132 constructor entities and six appended original powerups");
+ auto owner=std::make_unique<Sim>(*level,true);auto& sim=*owner;
+ check(sim.initializePlayableSharedEffects()&&sim.initializePlayableMotorEffects(),"Medieval1 uses the same genuine shared resource startup as the normal host");
+ check(sim.factories.size()==1&&sim.factories.front().era==1&&sim.factories.front().orders.size()==54,"Original Medieval factory binds its real era and production records");
+ auto& factory=sim.factories.front();const auto models=nativeFactoryChildModels(1);
+ check(models==std::array<int,3>{214,216,215},"Original factory model resolvers retain intake satellite base order");
+ const int roles[]{8,10,9};
+ for(int child=0;child<3;++child){
+  const int source=factory.healthSources[child];
+  check(source>=0&&level->data.entities[source].model==models[child]&&factory.health.children[child].known&&factory.health.children[child].maximum>0,"Each real Medieval child owns its correct model health");
+  Sim::NativeActorFeedbackAccess view;
+  check(sim.nativeActorFeedbackAccess(sim.actorOwners.staticActor(factory.source,roles[child]),view)&&view.health==&factory.health.children[child],"Native Medieval factory feedback borrows each original child health owner");
+ }
+ WorldAudio audio;check(audio.open(),"Medieval switch check opens the real sound backend");audio.setVolume(0);
+ Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);
+ check(scene.bindConstructorAudio(*sim.nativeResources),"Original switch transitions bind real constructor sound ownership");
+ check(sim.switches.size()==9,"All nine original Medieval switches reach the normal world constructor");
+ for(auto& item:sim.switches){
+  const auto actor=sim.actorOwners.staticActor(item.source,1);
+  check(level->data.entities[item.source].model==223&&nativeSwitchStyle(223)==1,"Source switch model223 selects its original Medieval style");
+  check(sim.publishNativeSwitchSprite(*sim.nativeResources,actor)&&item.nativeImage.family==1&&item.nativeImage.image==609,"Original off program85 publishes first image609 to the actual switch");
+  const auto& image=level->scene.sprites.at(item.spriteBase);
+  check(image.width==62&&image.height==32,"Normal switch artwork retains original62x32 dimensions");
+  check(sim.setNativeSwitchGraphicState(*sim.nativeResources,actor,true)&&item.nativeImage.image==611,"Actual original ON transition selects program86 image611");
+  sim.updateSwitchVisuals();check(level->sceneOverrides.at(item.source).sprite==item.spriteBase,"Native ON image reaches the existing scene override");
+  check(sim.setNativeSwitchGraphicState(*sim.nativeResources,actor,false)&&item.nativeImage.image==609,"Actual original OFF transition restarts program85 without a substitute animation");
+ }
+ sim.physicalInput();for(int frame=0;frame<6;++frame){sim.step();sim.render();}
+ for(const auto& item:sim.switches)check(item.nativeImage.image==609||item.nativeImage.image==610,"Normal actor and render visits retain the two recovered Medieval OFF frames");
+ const auto mission=loadMissionData(level->def.name,6);
+ check(mission.named.size()==24&&mission.program.records.size()==118,"Actual original mission graph is preserved independently of unbound combat profiles");
+ check(!sim.combat->weaponReady(32)&&!sim.combat->weaponReady(34)&&!sim.combat->weaponReady(36),"Missing original enemy firing callbacks remain explicit rather than guessed ready");
+ std::cout<<checks<<" actual Medieval1 normal-constructor factory switch clock and render checks passed; mission/combat not yet activated\n";
+}
+
 void sourceNativeWeapon9CoverageTests(){
  using Sim=LevelSimulation;auto level=std::make_unique<LoadedLevel>("L:5");auto owner=std::make_unique<Sim>(*level,true);auto& sim=*owner;
  if(!sim.initializePlayableSharedEffects()||!sim.initializePlayableMotorEffects())throw std::runtime_error("Weapon9 normal shared resource startup unavailable");SourceMissionSystems systems(sim,sourcePlayableMissionProfile(5));

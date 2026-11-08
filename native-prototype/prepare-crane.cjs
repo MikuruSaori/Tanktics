@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert'),archive=require('../extract_tankdata_fallback.cjs');
-const {inspect}=require('../scripts/inspect-scene-models.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs'),{sha}=require('../decode_graphics.cjs');
+const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs'),{EXE_SHA}=require('../scripts/scene-sprites.cjs'),{sha}=require('../decode_graphics.cjs');
 const {offset}=require('./prepare-world.cjs'),{meshImage,project}=require('./world-idle.cjs'),{encodeScenery}=require('./world-scenery.cjs');
 const {instanceColors}=require('../scripts/tank-components.cjs');
 function prepareCrane({write=true,quiet=false}={}){
@@ -52,4 +52,22 @@ function prepareCarrierSpawn({write=true,quiet=false}={}){
 function prepareCarrierShadow({write=true,quiet=false}={}){
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));assert.equal(sha(data),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');assert.equal(sha(exe),EXE_SHA);const entries=archive.parse(data).entries,resource=id=>{const e=entries.find(e=>e.selector===id);assert(e&&e.size===65536,'Invalid original shadow resource');return data.subarray(e.offset,e.offset+e.size);};const header=Buffer.alloc(24);header.write('TNSH');[1,73,2,65536,65536].forEach((v,i)=>header.writeUInt32LE(v,4+i*4));const bytes=Buffer.concat([header,resource('11:14'),resource('17:3')]);if(write)for(const folder of ['world-assets','bin/world-assets']){const dir=path.join(__dirname,folder);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'shared-carrier-shadow.bin'),bytes);}if(!quiet)console.log(JSON.stringify({carrierShadowBytes:bytes.length,texture:'11:14',blend:'17:3',style:2,sha256:sha(bytes)}));return bytes;
 }
-if(require.main===module){if(process.argv.includes('--shadow'))prepareCarrierShadow();else{prepareCrane();prepareCarrierInput();prepareCarrierSpawn();prepareCarrierShadow();}}module.exports={prepareCrane,prepareCarrierInput,prepareCarrierSpawn,prepareCarrierShadow};
+//488250/4804c0 ->magnet200;488b40/480650 ->flying201,program1000.
+//Keep all accepted Stoneage companion bytes and defaults unchanged.
+function prepareMedievalCrane({write=true,quiet=false}={}){
+ const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
+ assert.equal(sha(data),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');assert.equal(sha(exe),EXE_SHA);
+ const inventory=inspect(data),entries=archive.parse(data).entries,resource=selector=>{const entry=entries.find(e=>e.selector===selector);assert(entry,'Missing Medieval carrier resource');return data.subarray(entry.offset,entry.offset+entry.size);};
+ const program=require('./prepare-destruction-effects.cjs').prepareNativeModelClocks({write:false,quiet:true}).programs.find(p=>p.selector===0x1000);
+ assert(program);assert.equal(program.flags,27);assert.deepEqual(program.frames,Array.from({length:13},(_,i)=>[201+i,1]));
+ const part=modelId=>{const loc=modelLocation(modelId),model=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index];assert(model&&model.vertices.length&&model.faces.length);return {modelId,model,textureBase:[0,21,27,34,41][Number(loc.selector.slice(3))]};};
+ const magnet=part(200),textures={};magnet.model=instanceColors(magnet.model,102);for(const face of magnet.model.faces)if(face.flags&2)textures[face.texturePage]=resource('11:'+(magnet.textureBase+face.texturePage));
+ const image=meshImage(magnet.model,textures,[0,0,0],1024,63),origin=project([0,0,0],63),scene=encodeScenery([image],[]),header=Buffer.alloc(32);header.write('TNCR');
+ const bounds=[0,1,2].flatMap(axis=>[Math.min(...magnet.model.vertices.map(v=>v[axis]))*256,Math.max(...magnet.model.vertices.map(v=>v[axis]))*256]);
+ [1,scene.length,image.x-origin.x,image.y-origin.y,bounds[2],bounds[3],200].forEach((value,i)=>header.writeInt32LE(value,4+i*4));
+ const mass=resource('4:0').readInt32LE(200*4),rigBytes=Buffer.alloc(40);rigBytes.write('TNCC');rigBytes.writeInt32LE(1,4);rigBytes.writeInt32LE(mass,8);bounds.forEach((value,i)=>rigBytes.writeInt32LE(value,12+i*4));
+ const parts=[magnet,...program.frames.map(([modelId])=>{const entry=part(modelId);return {...entry,model:instanceColors(entry.model,66)};})],birdBytes=require('./prepare-part-meshes.cjs').encodePartMeshes(data,parts).bytes,bytes=Buffer.concat([header,scene]);
+ if(write)for(const [suffix,value] of [['-crane.bin',bytes],['-carrier-contact.bin',rigBytes],['-bird-meshes.bin',birdBytes]])fs.writeFileSync(path.join(__dirname,'world-assets/shared-medieval'+suffix),value);
+ if(!quiet)console.log(JSON.stringify({era:1,magnet:200,body:201,selector:program.selector,frames:program.frames.length,mass,bounds,bytes:bytes.length,birdBytes:birdBytes.length}));return {bytes,rigBytes,birdBytes,program,parts,mass,bounds,image};
+}
+if(require.main===module){if(process.argv.includes('--medieval'))prepareMedievalCrane();else if(process.argv.includes('--shadow'))prepareCarrierShadow();else{prepareCrane();prepareCarrierInput();prepareCarrierSpawn();prepareCarrierShadow();}}module.exports={prepareMedievalCrane,prepareCrane,prepareCarrierInput,prepareCarrierSpawn,prepareCarrierShadow};

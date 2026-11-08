@@ -120,3 +120,4 @@ int trainingSceneStoneAge5OutcomeTest();
 int trainingSceneStoneAge5PairedCombatTest();
 
 int trainingSceneStoneAge4CombatTest();
+int trainingSceneMedieval1StartupTest();

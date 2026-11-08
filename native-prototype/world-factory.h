@@ -2,6 +2,12 @@
 #include "world-sheep-navigation.h"
 // Recovered factory queue/clock; output creation and sheep parenting are adapters.
 using FactoryOrder=std::array<uint8_t,4>;
+//480560/4805b0/480600, in FactoryHealth intake/satellite/base order.
+std::array<int,3> nativeFactoryChildModels(int era){
+ if(era<0||era>3)throw std::runtime_error("Unsupported original factory model era");
+ static constexpr int models[4][3]={{61,63,62},{214,216,215},{338,340,339},{476,478,477}};
+ return {models[era][0],models[era][1],models[era][2]};
+}
 // 43cc30 keeps three independent child health words. The wrapper initially
 // copies the intake;40d5d0 recomputes its minimum after repairing all children.
 struct FactoryHealth : CompoundHealth {
