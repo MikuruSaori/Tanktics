@@ -86,7 +86,7 @@ struct TankDrive {
  struct OrderAcknowledgement {bool emitted=false,collecting=false;};
  std::shared_ptr<OrderAcknowledgement> selectionAcknowledgement;
  void acknowledgeOrder(int group,const std::shared_ptr<OrderAcknowledgement>& gesture){if(!response||(gesture&&(gesture->emitted||gesture->collecting)))return;if(gesture)gesture->emitted=true;response(group,3);}
- std::function<void(int,bool)> orderAccepted;
+ std::function<void(int,bool)> orderAccepted;std::function<bool(int)> orderSuspension;
  //4b3580 observes the original pre-turn heading and applied wrapper pose.
  std::function<void(int,int,int)> steeringEffect;
  TankControlGroups controlGroups;std::function<uint64_t(int)> controlIdentity;
@@ -102,8 +102,10 @@ struct TankDrive {
  DriveStats stats(int group)const{auto s=physicalStats(group);s.ready=s.ready&&(eligible?eligible(group):c.pieces[s.radar].variant==0);s.active=s.active&&s.ready;return s;}
  DriveStats actorStats(int group)const{auto s=physicalStats(group);s.ready=s.ready&&(actorEligible?actorEligible(group):eligible?eligible(group):c.pieces[s.radar].variant==0);s.active=s.active&&s.ready;return s;}
  DriveStats orderStats(int group)const{return group>=0&&group<int(orders.size())&&orders[group].actor?actorStats(group):stats(group);}
+ //4b1760/4b3100: temporary command-bit2 recovery suspends work, not its path.
+ bool orderSuspended(int group)const{return orderSuspension&&orderSuspension(group)&&physicalStats(group).active;}
  void reset(){if(selectionEvent)for(int group:selectedGroups())selectionEvent(group,false);controlGroups.reset();searches.clear();orders.assign(c.stacks.size(),{});selected=-1;selectionSet.clear();physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});status="Assemble tracks, engine and radar to activate a tank";}
- void revalidate(){pruneSelection();for(size_t group=0;group<orders.size();group++){const bool ready=orderStats(int(group)).active;if(!ready){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!selectionMember(int(group))&&selected==int(group)){selected=-1;if(selectionEvent)selectionEvent(int(group),false);}}else orders[group].members=c.stacks[group];}}
+ void revalidate(){pruneSelection();for(size_t group=0;group<orders.size();group++){if(orderSuspended(int(group))){orders[group].members=c.stacks[group];continue;}const bool ready=orderStats(int(group)).active;if(!ready){orders[group]={};physics.driven[group]=0;physics.driveVelocity[group]={};if(!selectionMember(int(group))&&selected==int(group)){selected=-1;if(selectionEvent)selectionEvent(int(group),false);}}else orders[group].members=c.stacks[group];}}
  bool controls()const{return !crane.tutorial||crane.training.control;}
  bool select(int id){if(!enabled||!controls()||id<0||id>=int(c.pieces.size())||!c.pieces[id].active)return false;int g=c.pieces[id].group;if(!stats(g).ready){status="This assembly needs engine power and radar";return false;}const bool changed=selected!=g;if(selectionEvent)for(int old:selectedGroups())selectionEvent(old,false);selected=g;selectionSet={{{g,stats(g).radar}}};if(selectionEvent)selectionEvent(g,true);if(changed&&response)response(g,0);status=stats(selected).active?"Tank selected - left-click terrain to move":"Turret selected - choose an attack target";return true;}
  //41a3c0/41a560 keep ordered membership; radar identity prevents stale group reuse.
@@ -269,7 +271,7 @@ struct TankDrive {
  }
  size_t advancePlanning(size_t units=256,double milliseconds=3){
   if(!enabled)return 0;const auto begin=SDL_GetPerformanceCounter();const auto ticks=milliseconds>0?Uint64(milliseconds*SDL_GetPerformanceFrequency()/1000):0;size_t used=0;
-  while(used<units&&!searches.empty()){if(used&&ticks&&SDL_GetPerformanceCounter()-begin>=ticks)break;auto it=searches.end(),first=searches.end();for(auto candidate=searches.begin();candidate!=searches.end();++candidate){if(!controls()&&!orders[candidate->first].actor)continue;if(first==searches.end()||candidate->first<first->first)first=candidate;if(candidate->first>lastSearch&&(it==searches.end()||candidate->first<it->first))it=candidate;}if(it==searches.end())it=first;if(it==searches.end())break;used++;const int group=lastSearch=it->first;auto& job=it->second;auto& o=orders[group];
+  while(used<units&&!searches.empty()){if(used&&ticks&&SDL_GetPerformanceCounter()-begin>=ticks)break;auto it=searches.end(),first=searches.end();for(auto candidate=searches.begin();candidate!=searches.end();++candidate){if(orderSuspended(candidate->first)||(!controls()&&!orders[candidate->first].actor))continue;if(first==searches.end()||candidate->first<first->first)first=candidate;if(candidate->first>lastSearch&&(it==searches.end()||candidate->first<it->first))it=candidate;}if(it==searches.end())it=first;if(it==searches.end())break;used++;const int group=lastSearch=it->first;auto& job=it->second;auto& o=orders[group];
    if(o.searchSerial!=job.serial||!orderStats(group).active||c.stacks[group]!=job.search->scene.ids){if(o.searchSerial==job.serial)o.searchSerial=0;searches.erase(it);continue;}
    job.search->advance(*this,1);if(job.search->pending())continue;
    const auto key=sceneKey(group),structuralKey=sceneKey(group,false);
@@ -358,7 +360,7 @@ struct TankDrive {
  void step(){
   c.stepTrackAnimations();pruneSelection();
   const auto previously=physics.driven;physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});if(!enabled)return;
-  for(size_t g=0;g<c.stacks.size();g++){auto s=orderStats(int(g));auto& o=orders[g];if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;if(selectionEvent)selectionEvent(int(g),false);status="Tank inactive - reassemble before selecting";}continue;}
+  for(size_t g=0;g<c.stacks.size();g++){auto s=orderStats(int(g));auto& o=orders[g];if(orderSuspended(int(g))){o.speed=0;o.commanded=false;continue;}if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;if(selectionEvent)selectionEvent(int(g),false);status="Tank inactive - reassemble before selecting";}continue;}
    // Original wrapper readiness owns propulsion for local and actor orders alike.
    if(!physics.integrates(int(g))||(actorEligible&&!actorEligible(int(g))))continue;
    if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);const ContactVector previousMotion=o.commanded?pos-o.from:ContactVector{};auto& state=physics.states[g];
