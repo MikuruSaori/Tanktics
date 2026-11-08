@@ -12,7 +12,7 @@ struct SourceNativeCombat {
  };
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
  //Optional recovered navigation owns the same actor path registry and phase.
- std::shared_ptr<void> nativeNavigationOwner;std::function<void(int,State&)> nativePathStep;std::function<void(int)> nativePathCancel;std::function<bool(int,ContactVector&)> nativeAttackDestination;
+ std::shared_ptr<void> nativeNavigationOwner;std::function<bool(int,State&)> nativePathStep;std::function<void(int)> nativePathCancel;std::function<bool(int,ContactVector&)> nativeAttackDestination;
  std::function<void(int,bool)> previousMove;std::function<bool(int,const ContactObstacle&)> previousPlanner;std::function<bool(int,int)> previousBodyPlanner;bool localOnly=false;
  //4a2d50: these actor classes never block D occupancy, independently of owner/flags.
  bool actorBlocksPlanner(WorldActorLedger::Handle actor)const{if(!sim.actors.valid(actor))return true;const auto& slot=sim.actors.slots[actor.slot];NativeNavigationActor native;native.nativeClass=slot.nativeClass;switch(slot.nativeClass){case 0:case 2:case 10:case 11:case 13:case 16:case 20:case 22:return native.blocksD(0);case 9:if(slot.nativeResourceCategory<0)return true;native.privateWord=uint8_t(slot.nativeResourceCategory);return native.blocksD(0);default:return true;}}
@@ -105,7 +105,7 @@ struct SourceNativeCombat {
   TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;if(stepFollow(group,state,phase))return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
   advancePath(group,state);sim.stepCargoClock(group);
  }
- void advancePath(int group,State& state){if(nativePathStep){nativePathStep(group,state);return;}auto& modes=sim.tanks[group].modes;
+ void advancePath(int group,State& state){if(nativePathStep&&nativePathStep(group,state))return;auto& modes=sim.tanks[group].modes;
   //4b1d20 admits the path after mode/weapon work. Deferred A* is still path400.
   //4b13c0 brakes on cancellation/end;4b1e00 clears that brake once at
   //first cursor initialization via4b14a0(0), not at each waypoint visit.
