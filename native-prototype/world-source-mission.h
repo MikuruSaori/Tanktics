@@ -776,6 +776,35 @@ void sourceNativeRouteDiagnostic(LevelSimulation&,const SourceMissionSystems&,in
 void sourceTraining4AcidDiagnostic(LevelSimulation&,const SourceMissionSystems&,int,int);
 int sourceTraining4AcidWitnesses(LevelSimulation&,const SourceMissionSystems&,int,bool);
 void sourceNavigationAdmissionDiagnostic(LevelSimulation&,const SourceMissionSystems&,int,double,double);
+void sourceTransmitterRetirementTests(){
+ using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:5");auto simulation=std::make_unique<Sim>(*level,true);auto& sim=*simulation;
+ check(sim.initializePlayableSharedEffects(),"Actual finale supplies original transmitter graphic and common cleanup services");
+ SourceMissionActors named(sim,loadMissionData(level->def.name,level->def.index));const int source=named.sources.at(27);const auto actor=sim.actorOwners.staticActor(source,0);auto& context=*sim.nativeResources;auto* common=sim.nativeTransmitterContactCommon(context,actor);const auto graphic=context.graphicOwners[actor.slot];const int collider=sim.transmitterCollider(source);const auto cleanup=sim.nativeSharedTransientCleanupServices(context);
+ check(common&&collider>=0&&context.graphics.valid(graphic)&&context.graphics.records[graphic.slot].model==240,"Cleanup target is the real named class17 actor and model240");
+ const auto seed=sim.physics.randomState;const auto flags=common->flags;const int actors=sim.actors.count,graphics=context.graphics.count,effects=context.transients.count;
+ check(!sim.retireNativeUnheldTransmitter(context,actor,cleanup,true)&&sim.retireNativeUnheldTransmitter(context,actor,cleanup,true,false)&&sim.actors.count==actors&&context.graphics.count==graphics&&common->flags==flags&&sim.physics.randomState==seed,"Healthy transmitter refuses marked cleanup while pure optional preflight preserves its owners");
+ auto stale=actor;++stale.generation;check(!sim.retireNativeUnheldTransmitter(context,stale,cleanup,true,false),"Stale transmitter generation cannot retire a live owner");
+ sim.paused=true;check(!sim.emitNativeSharedLeafSquash(context,actor)&&!sim.retireNativeUnheldTransmitter(context,actor,cleanup,true,false)&&common->flags==flags,"Pause freezes source squash and common retirement");sim.paused=false;
+ check(sim.emitNativeSharedLeafSquash(context,actor,true)&&common->flags==flags&&context.transients.count==effects&&sim.physics.randomState==seed,"Actual current-model squash preflight neither marks nor allocates");
+ const auto applied=context.transmitterState[actor.slot].pose.world;int effect=-1;
+ check(sim.emitNativeSharedLeafSquash(context,actor,false,&effect)&&effect>=0&&(common->flags&16u)&&context.transients.count==effects+1&&sim.actors.valid(actor)&&context.graphics.valid(graphic)&&sim.physics.randomState==seed,"Source squash copies the real model and marks the actor before deferred cleanup without RNG");
+ const auto& squash=context.transientState[effect];
+ check(squash.matrix==applied&&(squash.data[53]&1u),"Squash effect retains the original applied pose and compression mode");
+ auto word=[&](int offset){uint32_t value=0;for(int byte=0;byte<4;byte++)value|=uint32_t(squash.data[offset+byte])<<(8*byte);return value;};
+ check(word(0)==0xe666&&word(20)==0xcccc&&word(40)==0xe666,"Original squash increment compresses Y more rapidly than X and Z");
+ check(sim.retireNativeUnheldTransmitter(context,actor,cleanup,true)&&sim.actors.valid(actor)&&context.graphics.valid(graphic)&&sim.physics.randomState==seed,"Marked cleanup preflight keeps the real actor graphic and RNG untouched");
+ sim.step();
+ check(!sim.actors.valid(actor)&&!context.graphics.valid(graphic)&&!sim.physicalLinks.tracked(actor)&&!sim.nativeContactSpatial.tracked(actor),"Ordinary end-frame cleanup releases the marked transmitter actor graphic physical and spatial owners together");
+ check(level->retiredSources[source]&&level->poses[source].sprite==-1&&!sim.physics.obstacleAlive[collider]&&!context.transmitterState[actor.slot].known&&!context.transmitterState[actor.slot].pose.known,"Ordinary retirement invalidates the original scene collider and canonical transmitter views");
+ check(std::find(level->focusable.begin(),level->focusable.end(),source)==level->focusable.end()&&!level->sceneOverrides.count(source)&&!level->sourceDepthOverrides.count(source)&&std::none_of(level->staticScene.begin(),level->staticScene.end(),[&](const auto& entry){return entry.second.second==source;}),"Retired transmitter cannot survive in ordinary focus depth override or static rendering lists");
+ check(context.transientKnown[effect]&&sim.nativeSharedTransientTick(),"Copied compression effect survives source retirement and continues through the real effect visitor");
+ const int after=sim.actors.count;check(!sim.retireNativeUnheldTransmitter(context,actor,cleanup)&&sim.actors.count==after,"Repeated cleanup cannot release the dead UID twice");
+ WorldActorLedger::Handle replacement;const auto models=sim.nativeSharedTransientVisitServices(context).shared;
+ check(sim.constructNativeSharedLiquidDrip(context,1,models,replacement)==Sim::SharedTransientCreated&&replacement.slot==actor.slot&&replacement.generation!=actor.generation,"Real shared actor constructor safely reuses the retired UID with a new generation");
+ const auto replacementGraphic=context.graphicOwners[replacement.slot];check(!sim.retireNativeUnheldTransmitter(context,actor,cleanup)&&sim.actors.valid(replacement)&&context.graphics.valid(replacementGraphic),"Stale transmitter cleanup cannot destroy a replacement liquid actor or its graphic");
+ std::cout<<checks<<" actual StoneAge6 transmitter retirement and model squash checks passed\n";
+}
 void sourceTransmitterCommonOwnerTests(){
  using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  auto level=std::make_unique<LoadedLevel>("L:5");auto simulation=std::make_unique<Sim>(*level,true);auto& sim=*simulation;SourceMissionActors named(sim,loadMissionData(level->def.name,level->def.index));const int source=named.sources.at(27);const auto actor=sim.actorOwners.staticActor(source,0);
