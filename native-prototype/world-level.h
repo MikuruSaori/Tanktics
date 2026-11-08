@@ -818,12 +818,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
   physics.sceneContactLeaves=[this](int group,std::vector<const ContactObstacle*>& obstacles){
-   if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return;const int id=level.components.stacks[group].front();if(!worker(id))return;
-   for(auto& f:factories){const auto wrapper=&physics.world.obstacles[f.obstacle];auto it=std::find(obstacles.begin(),obstacles.end(),wrapper);if(it==obstacles.end())continue;
+   if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return;const int id=level.components.stacks[group].front();const auto* sheep=worker(id);const int type=level.components.pieces[id].entityType;
+   if(!sheep&&((type!=0&&type!=9&&type!=20&&type!=28)||physics.parented(group)||(carrier.attached&&carrier.held==id)))return;
+   for(auto& f:factories){if(f.obstacle<0||f.obstacle>=int(physics.world.obstacles.size()))continue;const auto wrapper=&physics.world.obstacles[f.obstacle];auto it=std::find(obstacles.begin(),obstacles.end(),wrapper);if(it==obstacles.end())continue;
     // A sheep detached from this treadmill may still overlap its base. The
     // seeking magnet must lift it clear before normal factory contacts resume.
-    if(carrier.held==id&&!carrier.attached&&worker(id)->mode==0x400){obstacles.erase(it);continue;}
-    *it=&f.base;obstacles.push_back(&f.intake);}
+    if(sheep&&carrier.held==id&&!carrier.attached&&sheep->mode==0x400){obstacles.erase(it);continue;}
+    //43c4b0 selects actual intake14/base15 leaves for loose bodies too.
+    //Keep the existing sheep orbit envelope separate from collision clamps.
+    if(sheep){*it=&f.base;obstacles.push_back(&f.intake);}else{*it=&f.projectileContacts[1];obstacles.push_back(&f.projectileContacts[0]);}}
   };
   l.components.allowStack=[this](int id,int group){return supportedPart(id)&&supportedGroup(group)&&pickupOwner(group)&&actorOwners.canWrap(group);};
   // Damage-released enemy components share physics without gaining player orders.
@@ -1607,11 +1610,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //Requested modernization: give useful sheep a wider safe treadmill landing
  //zone. Only clearly centered drops within half the intake width recycle.
  bool preferSheepTreadmill(int id,FactoryRuntime& f,const ContactSweep& hit,ContactVector movement){auto* s=worker(id);if(!s||s->factory>=0||s->mode==0x10||!s->work)return false;const auto point=physics.position(id)+movement*hit.fraction;const double dx=point.x-f.base.position[0]/65536.0,dz=point.z-f.base.position[2]/65536.0,halfX=std::max(std::abs(f.intake.bounds[0]),std::abs(f.intake.bounds[1]))/65536.0,halfZ=std::max(std::abs(f.intake.bounds[4]),std::abs(f.intake.bounds[5]))/65536.0;const double center=.5*std::min(halfX,halfZ);if(std::abs(dx)<=center&&std::abs(dz)<=center)return false;const auto& bounds=physics.world.parts[id].bounds;const double body=std::max({std::abs(bounds[0]),std::abs(bounds[1]),std::abs(bounds[4]),std::abs(bounds[5])})/65536.0;if(std::abs(dx)>halfX+body||std::abs(dz)>halfZ+body)return false;const double radius=std::hypot(dx,dz),outer=(factoryRadius(f.base.bounds)-factoryRadius(bounds))/65536.0,inner=std::max(halfX,halfZ)+body+.15;if(radius>=outer||inner>=outer)return false;s->radius=std::max(radius,inner);s->angle=(int(std::lround(std::atan2(dx,dz)*4096/(2*std::acos(-1.0))))-f.base.yaw-f.baseYaw)&4095;s->factory=int(&f-factories.data());s->mode=0x20;s->frame=0;f.addSheep();workerPose(*s);return true;}
+ //43c7c0 is shared by non-sheep factory-base contacts, including source17.
+ static std::array<int32_t,3> nativeFactoryBaseVelocity(const std::array<int32_t,3>& point,const std::array<int32_t,3>& base){std::array<int32_t,3> delta,unit{},velocity;for(int axis=0;axis<3;axis++)delta[axis]=NativeActorCachedPose::add(point[axis],int32_t(0u-uint32_t(base[axis])));NativeRadialContact::normalize(delta,unit);for(int axis=0;axis<3;axis++)velocity[axis]=NativeActorPoseConversion::product(unit[axis],0x8000);velocity[1]=NativeActorCachedPose::add(velocity[1],0x4000);return velocity;}
  bool factoryContact(int id,const ContactSweep& hit,ContactVector movement){
   if(paused)return false;
   auto& part=level.components.pieces.at(id);const int group=part.group;if(!hit.hit||!hit.obstacle||!part.active||physics.protectedParts[id]||physics.parented(group)||level.components.stacks[group].size()!=1||(id==carrier.held&&carrier.attached))return false;
-  for(auto& f:factories)if(f.phase==FactoryRuntime::Live&&(hit.obstacle==&physics.world.obstacles[f.obstacle]||hit.obstacle==&f.intake||hit.obstacle==&f.base)){
+  for(auto& f:factories)if(f.phase==FactoryRuntime::Live&&(hit.obstacle==&physics.world.obstacles[f.obstacle]||hit.obstacle==&f.intake||hit.obstacle==&f.base||hit.obstacle==&f.projectileContacts[0]||hit.obstacle==&f.projectileContacts[1])){
    if(preferSheepTreadmill(id,f,hit,movement))return true;
+   if(hit.obstacle==&f.projectileContacts[1]&&!worker(id)){const auto base=actorOwners.staticActor(f.source,9);WorldActorLedger::Handle parent;if(!actors.valid(base)||!nativePhysicalParent(base,parent))return false;if(actors.valid(parent)){const auto velocity=nativeFactoryBaseVelocity(SourceCombat::fixedPoint(physics.position(id)),f.base.position);if(!writeNativeBodyVelocity(id,velocity))throw std::runtime_error("Factory base lost actual loose-body velocity owner");physics.states[group].moving=true;}return true;}
    if(hit.obstacle==&f.base){auto* s=worker(id);if(!s||s->factory>=0)return false;const auto point=physics.position(id)+movement*hit.fraction;const int dx=int(std::lround(point.x*65536))-f.base.position[0],dz=int(std::lround(point.z*65536))-f.base.position[2];const int radius=factoryRadius(f.base.bounds)-factoryRadius(physics.world.parts[id].bounds);const auto squared=[](int n){return int(float(n)*float(n)/65536.0f);};auto projected=physics.box(id,movement*hit.fraction);projected.center.y+=f.intake.position[1]/65536.0-point.y;
     physics.translate(group,movement*hit.fraction);if(int64_t(squared(dx))+squared(dz)<squared(radius)&&s->mode!=0x10&&s->work!=0&&!contactOverlap(projected,physics.box(f.intake))){s->radius=int(std::sqrt(double(squared(dx)+squared(dz))))*256/65536.0;s->angle=(int(std::lround(std::atan2(double(dx),double(dz))*4096/(2*std::acos(-1.0))))-f.base.yaw-f.baseYaw)&4095;s->factory=int(&f-factories.data());s->mode=0x20;s->frame=0;f.addSheep();workerPose(*s);}else{if(f.boosted)boostBounceWorker(*s,f);else{s->radius=f.base.bounds[1]/65536.0;bounceWorker(*s,f);}}return true;
    }
@@ -1619,7 +1625,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    const bool repair=part.entityType==20&&part.variant==9&&powerup(id)&&f.health.known();
    const bool delay=part.entityType==20&&part.variant==5&&powerup(id);
    const bool boost=part.entityType==20&&part.variant==3&&powerup(id);
-   const int value=recyclingValue(part,f.era);if(value<0&&!repair&&!delay&&!boost&&!discard)return false;const auto leaf=contactSweep(physics.box(id),movement,physics.box(f.intake),true);
+   const int value=recyclingValue(part,f.era);if(value<0&&!repair&&!delay&&!boost&&!discard)return false;const auto leaf=hit.obstacle==&f.projectileContacts[0]?hit:contactSweep(physics.box(id),movement,physics.box(f.intake),true);
    // The existing conservative wrapper remains the safety boundary. Do not
    // consume on base contact or through an earlier intervening collider.
    if(!leaf.hit||leaf.fraction>hit.fraction+1e-9||!physics.retireSingleton(id))return false;
@@ -6168,7 +6174,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //43c4b0: intake14 falls through to496130 for class17. Base15
  //uses43c750/43c7c0: original full3D unit push0x8000 plus Y0x4000.
  NativeActorContactSelection::Status respondNativeTransmitterFactoryContact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,WorldActorLedger::Handle factory,WorldActorLedger::Handle leaf,bool preflight=false){
-  using S=NativeActorContactSelection;if(paused)return S::Miss;auto* common=nativeTransmitterContactCommon(context,actor);if(!common||common->parent.slot>=0||!actors.valid(factory)||!actors.valid(leaf)||actors.slots[factory.slot].nativeClass!=13)return S::Unresolved;const int cls=actors.slots[leaf.slot].nativeClass;if(cls!=15)return respondNativeSharedContactPair(context,factory,actor,leaf,actor,preflight);WorldActorLedger::Handle parent;if(!nativePhysicalParent(leaf,parent))return S::Unresolved;if(parent.slot<0||!actors.valid(parent))return S::Hit;NativeActorGeometry base;if(!nativeFactoryGeometry(leaf,base))return S::Unresolved;const auto& pose=context.transmitterState[actor.slot].pose.world;std::array<int32_t,3> delta,unit{},velocity;for(int axis=0;axis<3;axis++)delta[axis]=NativeActorCachedPose::add(pose[axis*4+3],int32_t(0u-uint32_t(base.position[axis])));NativeRadialContact::normalize(delta,unit);for(int axis=0;axis<3;axis++)velocity[axis]=NativeActorPoseConversion::product(unit[axis],0x8000);velocity[1]=NativeActorCachedPose::add(velocity[1],0x4000);if(!preflight)common->velocity=velocity;return S::Hit;
+  using S=NativeActorContactSelection;if(paused)return S::Miss;auto* common=nativeTransmitterContactCommon(context,actor);if(!common||common->parent.slot>=0||!actors.valid(factory)||!actors.valid(leaf)||actors.slots[factory.slot].nativeClass!=13)return S::Unresolved;const int cls=actors.slots[leaf.slot].nativeClass;if(cls!=15)return respondNativeSharedContactPair(context,factory,actor,leaf,actor,preflight);WorldActorLedger::Handle parent;if(!nativePhysicalParent(leaf,parent))return S::Unresolved;if(parent.slot<0||!actors.valid(parent))return S::Hit;NativeActorGeometry base;if(!nativeFactoryGeometry(leaf,base))return S::Unresolved;const auto& pose=context.transmitterState[actor.slot].pose.world;const auto velocity=nativeFactoryBaseVelocity({pose[3],pose[7],pose[11]},base.position);if(!preflight)common->velocity=velocity;return S::Hit;
  }
  //49c860 sorts roots, retaining actual contact leaves. Class9 ->17
  //uses496130 then496920 on the RESOURCE; class10 ->17 does nothing.
