@@ -156,6 +156,11 @@ struct NativeMissionSpatialBounds {
   return r[1]-r[0]<2&&r[3]-r[2]<2&&bx>=r[0]&&bx<=r[1]&&bz>=r[2]&&bz<=r[3];
  }
 };
+//4bc120/4bc1f0: inclusive rectangle overlap uses the named actor itself,
+//applied XZ and original190/194/1a0/1a4 words. Preserve subtraction verbatim.
+struct NativeMissionRectangle {
+ static bool contains(int32_t x,int32_t z,const std::array<int32_t,6>& nominal,int x0,int z0,int x1,int z1){const auto fixed=[](int v){return int32_t(uint32_t(v)<<16);};const auto add=[](int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));};const auto sub=[](int32_t a,int32_t b){return int32_t(uint32_t(a)-uint32_t(b));};return fixed(x0)<=add(x,nominal[1])&&fixed(x1)>=sub(x,nominal[0])&&fixed(z0)<=add(z,nominal[5])&&fixed(z1)>=sub(z,nominal[4]);}
+};
 //4a3970/4a3110: local movement examines the new edge of a two-by-two
 //waypoint footprint. The result contains BLOCKED cells, not free candidates.
 struct NativeLocalWaypoint {
