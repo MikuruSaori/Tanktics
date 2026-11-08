@@ -4769,8 +4769,16 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void publishPlayableTankContactPoses(){
   if(paused||bodyDynamics==BodyDynamics::NativeConstructor||!nativeSharedTransientTick)return;for(int group=0;group<int(tanks.size());group++)if(tanks[group].live&&!level.components.stacks[group].empty())if(!publishPlayableTankContactPose(group))throw std::runtime_error("Ordinary tank lost original pose/member/grid publication");
  }
+ //491d10 reads the actor's current applied center. Ordinary crane motion
+ //already owns its load's world pose; publish that view just as independent
+ //compatibility bodies do. This does not adopt native carry/contact ownership,
+ //reparent an emitted particle, or integrate the load a second time.
+ bool publishPlayableCarriedBodyPose(){
+  if(paused||bodyDynamics==BodyDynamics::NativeConstructor||!carrier.attached||carrier.held<0)return false;const int body=carrier.held;const auto actor=actorOwners.body(body);if(!actors.valid(actor)||NativePhysicalLinks::same(actor,nativeCarrierLoad))return false;const int cls=actors.slots[actor.slot].nativeClass;if(cls!=0&&cls!=9&&cls!=20&&cls!=28)return false;const auto& part=level.components.pieces.at(body);auto* state=nativeBodyContactPose(actor);const auto magnet=nativeCarrierTransformActors[2];if(!part.active||!state||!physicalLinksReady||!physicalLinks.tracked(actor)||!actors.valid(magnet)||!NativePhysicalLinks::same(physicalLinks.parent(actor),magnet))return false;
+  const auto point=SourceCombat::fixedPoint(physics.position(body));const std::array<int16_t,3> angles{int16_t(part.pitch),int16_t((part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095),int16_t(part.roll)};visitNativeBodyContactPose(actor);state->rotationMode=2;state->pose.angles=angles;state->pose.commitBase(nativeTankPoseMatrix(point,angles,2));state->flags|=0x1000u;return true;
+ }
  void publishPlayableIndependentBodyPoses(){
-  if(paused||bodyDynamics==BodyDynamics::NativeConstructor)return;actors.visit([this](auto actor,const ActorProvenance&){publishPlayableIndependentBodyPose(actor);});
+  if(paused||bodyDynamics==BodyDynamics::NativeConstructor)return;actors.visit([this](auto actor,const ActorProvenance&){publishPlayableIndependentBodyPose(actor);});publishPlayableCarriedBodyPose();
  }
  //Runtime487b90/487d30/487e90/488090 and40c990 have a generated
  //provenance row, not an immutable map entity. Bind the fresh constructor
@@ -6560,7 +6568,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!ready)throw std::runtime_error("Normal liquid common lost original exposure/emitter ownership uid="+std::to_string(actor.slot));
  }
  void stepLiquidDamage(bool defer=false){
-  if(paused)return;stepLiquidPerformance();const size_t count=level.components.pieces.size();liquidExposure.resize(count);pendingLiquidDamage.assign(count,{});
+  if(paused)return;publishPlayableCarriedBodyPose();stepLiquidPerformance();const size_t count=level.components.pieces.size();liquidExposure.resize(count);pendingLiquidDamage.assign(count,{});
   for(size_t id=0;id<count;id++){const auto& part=level.components.pieces[id];auto& legacy=liquidExposure[id];const auto actor=actorOwners.body(int(id));if(!part.active||physics.protectedParts[id]||(actors.valid(actor)&&((nativeResourceActorVisit&&actors.slots[actor.slot].nativeClass==9)||(nativeComponentActorVisit&&actors.slots[actor.slot].nativeClass==0)))){legacy={};continue;}
    if(auto* state=part.entityType!=28?nativeBodyContactPose(actor):nullptr){
     legacy={};publishPlayableIndependentBodyPose(actor);const auto& applied=state->pose.world;const int x=applied[3]/65536,z=applied[11]/65536;int material=7;int32_t surface=0;
