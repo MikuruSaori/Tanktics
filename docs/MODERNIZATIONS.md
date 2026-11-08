@@ -259,3 +259,10 @@ The user-approved correction treats only those two out-of-allocation liquid read
 ## User-requested TKT-044 verification setup (2026-11-07)
 
 The user explicitly requested an easy toolbox check without earning rank or unlocking its receiver. Opt-in --toolbox-check on the existing normal executable prepares original StoneAge1: real friendly tank at preset rank2/kill3/experience17, damaged members, and existing authored toolbox unlocked and placed nearby. Original slowdown/speed/weapon items seed their actual delivery handlers; remaining timers are extended to18000 only in this requested setup, giving time to inspect. Normal magnet pickup/drop and original repair/cancellation/copy cleanup remain the behavior under test. Opening is skipped, ordinary controls/controller wording retained, and this setup awards no campaign/training progress. This is a user-authorized verification aid, not recovered native starting conditions or a change to standard missions. No separate executable or shortcut.
+
+
+## Original campaign saves: controller and platform integration (2026-11-08)
+
+The72byte campaign/profile format,ten named slots,original layouts/fonts,overwrite prompt,name limits and empty-name fallback are recovered original behavior. This is not a battlefield snapshot feature. Existing user-requested controller menu translation extends to these menus:Cross selects/confirms,Circle cancels/returns,Dpad navigates,with X/O or Y/N based on last input. A fresh gesture is required after opening the name editor,consistent with the accepted input-safety policy. These are controller/input modernizations,not original controller behavior.
+
+The working port owns its saves in native-prototype/saves and preserves original game/Downloads material. SDL text input translates to the original UTF16 name field. Bounded invalid-file/slot checks prevent partial live-state replacement;file errors retain the edit and display a short message. These are port safety/error-handling boundaries,not recovered original malformed-input semantics or a gameplay redesign. Source tests pass;normal installation and user validation are recorded separately in PROGRESS.md.

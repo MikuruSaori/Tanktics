@@ -1,0 +1,27 @@
+#pragma once
+// Original English frontend font mapping40fb30; unknown glyphs are skipped.
+inline int nativeSaveGlyph(char16_t c){
+ if(c<128)return int(c);switch(c){
+ case 0x80:case 0x81:case 0x8d:case 0x8e:case 0x90:case 0x9a:case 0xa0:case 0xa1:case 0xa2:case 0xa3:case 0xb5:case 0xb6:case 0xb7:case 0xd2:case 0xd3:case 0xd4:case 0xd6:case 0xd7:case 0xd8:case 0xe0:case 0xe1:case 0xe2:case 0xe3:case 0xea:case 0xeb:case 0xf5:return int(c);
+ case 0xe9:case 0x201a:return 0x82;case 0x160:return 0x8a;case 0x152:return 0x8c;case 0x17d:return 0x8e;case 0x161:return 0x9a;case 0x2c6:return 0x88;case 0x192:return 0x83;case 0x2026:return 0x85;case 0x2013:return 0x96;case 0x2014:return 0x97;case 0x2018:return 0x91;case 0x2019:return 0x92;case 0x201c:return 0x93;case 0x201d:return 0x94;case 0x201e:return 0x84;case 0x2021:return 0x87;case 0x2022:return 0x95;case 0x2030:return 0x89;case 0x2039:return 0x8b;case 0x2122:return 0x99;default:return -1;}
+}
+inline void Menu::refreshSaveSlots(){NativeCampaignSaveStore store(saveDirectory);for(size_t i=0;i<saveSlots.size();i++){saveSlots[i]=NativeCampaignSave{};slotPresent[i]=store.read(int(i),saveSlots[i]);}}
+inline void Menu::openSaveSlots(int next){slotReturnScreen=screen;loadScreen(next);}
+inline void Menu::leaveSaveSlots(){loadScreen(slotReturnScreen);}
+inline int Menu::saveTextWidth(const std::u16string& text,int font)const{int width=0;for(char16_t c:text){const int glyph=nativeSaveGlyph(c);if(glyph>=0)width+=creditGlyphs.at(font).at(glyph).width;}return width;}
+inline void Menu::beginSaveName(int slot){editingSaveSlot=slot;saveEdit=slotPresent.at(slot)?saveSlots.at(slot).label():std::u16string{};if(saveEdit.size()>19)saveEdit.resize(19);editControllerHeld=false;notice.clear();}
+inline void Menu::finishSaveName(bool commit){
+ if(editingSaveSlot<0)return;if(commit){const auto record=campaignSave(saveEdit.empty()?u"?????":saveEdit);if(!NativeCampaignSaveStore(saveDirectory).write(editingSaveSlot,record)){notice="Could not save this slot.";return;}refreshSaveSlots();}
+ editingSaveSlot=-1;saveEdit.clear();editControllerHeld=false;notice.clear();updateHelp();
+}
+inline bool Menu::saveEditKey(SDL_Keycode key){if(editingSaveSlot<0)return false;if(key==SDLK_RETURN||key==SDLK_KP_ENTER)finishSaveName(true);else if(key==SDLK_ESCAPE)finishSaveName(false);else if(key==SDLK_BACKSPACE&&!saveEdit.empty())saveEdit.pop_back();return true;}
+inline void Menu::saveEditText(const char* text){
+ if(editingSaveSlot<0||!text)return;char* wide=SDL_iconv_string("UTF-16LE","UTF-8",text,SDL_strlen(text)+1);if(!wide)return;
+ const auto* bytes=reinterpret_cast<const unsigned char*>(wide);for(size_t i=0;;i+=2){const char16_t c=char16_t(uint16_t(bytes[i])|(uint16_t(bytes[i+1])<<8));if(!c)break;if(c<32||c==127)continue;if(saveEdit.size()>=19)break;const auto next=saveEdit+std::u16string(1,c);if(saveTextWidth(next+u"*",1)<256)saveEdit=next;}SDL_free(wide);
+}
+inline void Menu::loadCampaignSlot(int slot){NativeCampaignSave record;if(!NativeCampaignSaveStore(saveDirectory).read(slot,record))return;if(!restoreCampaignSave(record)){notice="This save could not be loaded.";return;}loadScreen(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3);}
+inline void Menu::drawSaveSlots(std::vector<unsigned char>& target)const{
+ for(size_t index=0;index<widgets.size();index++){const auto& w=widgets[index];if(w.d.type!=14&&w.d.type!=15)continue;const int slot=w.d.id-(w.d.type==14?111:131);if(slot<0||slot>=10)continue;const bool editing=slot==editingSaveSlot;auto text=editing?saveEdit:(slotPresent[slot]?saveSlots[slot].label():std::u16string{});if(editing)text+=u"*";const int font=editing||hover==int(index)?1:0;int left=w.d.x+w.d.w/2-saveTextWidth(text,font)/2;const int top=w.d.y+w.d.h/2-(creditPitch-1)/2;
+  for(char16_t c:text){const int code=nativeSaveGlyph(c);if(code<0)continue;const auto& glyph=creditGlyphs[font][code];for(int y=0;y<glyph.height;y++)for(int x=0;x<glyph.width;x++){const int dx=left+x,dy=top+y;const auto color=creditPixels[font][glyph.offset+size_t(y)*glyph.width+x];if(color&&dx>=w.d.x&&dx<w.d.x+w.d.w&&dy>=w.d.y&&dy<w.d.y+w.d.h)target[size_t(dy)*640+dx]=color;}left+=glyph.width;}
+ }
+}
