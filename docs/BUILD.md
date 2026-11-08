@@ -276,3 +276,12 @@ The combined executable accepts --world-cannon-launch-test for original precisio
 
 
 `native-prototype/bin/tanktics-world.exe --world-tank-response-test` runs native response-policy/backend and ordinary radar departure/attachment, actor identity, PCM queue and audio-lifetime checks. Tests use the actual audio channel at zero FX volume.
+
+
+## Native campaign saves (2026-11-08)
+
+The normal Tanktics application now supports the original SaveGame and LoadGame buttons in Campaign and mission-selection menus. Pick one of ten slots,type a name and pressEnter;Escape cancels. Existing named slots ask for confirmation. With controller,Dpad navigates,Cross selects/confirms,andCircle cancels/returns;opening an editor requires a separate gesture tosave. An empty name uses the native????? fallback.
+
+These are original campaign/profile saves:earned progression,difficulty,selected campaign and slot name. The native format stores72bytes in saves/SAVE.000 through saves/SAVE.009 under the native-prototype application folder. Development level access remains independent. Existing game/Downloads material is not modified. SeePROGRESS.md for exact installed identity and TKT-056 manual validation.
+
+The existing artwork validator now targets the combined executable. Optional TANKTICS_RUNTIME_HOME,TANKTICS_TEST_EXE andTANKTICS_VALIDATION_OUTPUT environment variables select an existing runtime,staging executable and test-output directory. Its original-indexed image comparison includes both slot layouts and uses a read-only empty-slot fixture;menu/file tests write only owned temporary files. All these are development checks,not a separate user application.
