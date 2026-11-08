@@ -285,3 +285,7 @@ The normal Tanktics application now supports the original SaveGame and LoadGame 
 These are original campaign/profile saves:earned progression,difficulty,selected campaign and slot name. The native format stores72bytes in saves/SAVE.000 through saves/SAVE.009 under the native-prototype application folder. Development level access remains independent. Existing game/Downloads material is not modified. SeePROGRESS.md for exact installed identity and TKT-056 manual validation.
 
 The existing artwork validator now targets the combined executable. Optional TANKTICS_RUNTIME_HOME,TANKTICS_TEST_EXE andTANKTICS_VALIDATION_OUTPUT environment variables select an existing runtime,staging executable and test-output directory. Its original-indexed image comparison includes both slot layouts and uses a read-only empty-slot fixture;menu/file tests write only owned temporary files. All these are development checks,not a separate user application.
+
+### Native Standard/Tough profile
+
+Choose Standard or Tough in the original main menu before launching a mission. The selected (or loaded) native profile now reaches component construction and the HEALTH sidebar. Original Standard halves current health for components whose era differs from the local player; Tough keeps full current health. Maximum health, armor and damage formulas are unchanged. Factory output and reinforcements use the same captured scene profile. `--world-difficulty-test` validates the authored Stone Age1 dual-mode route plus shared constructor, damage, sidebar and Training7 reinforcement regressions.
