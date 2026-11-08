@@ -256,6 +256,13 @@
     "native-prototype/prepare-native-shading.cjs",
     "native-prototype/world-native-shading.h",
     "native-prototype/world-gameplay-hud.h",
-    "native-prototype/media-backend.h"
+    "native-prototype/media-backend.h",
+    "native-prototype/crash-report.h",
+    "bug-tracker/server.cjs",
+    "bug-tracker/index.html",
+    "bug-tracker/start.vbs",
+    "bug-tracker/README.md",
+    "bug-tracker/tracker.test.cjs",
+    "bug-tracker/crash-import.cjs"
   ]
 }

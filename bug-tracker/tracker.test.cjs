@@ -1,0 +1,161 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const {createTracker,accessPolicy} = require('./server.cjs');
+
+test('reports persist, resolving archives without deleting, stale edits refuse, and screenshots stay local', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tanktics-tracker-'));
+  let app;
+  const start = async () => {app = await createTracker({dataDir: dir, port: 0});};
+  const call = async (route, method='GET', data, headers={}) => {
+    const result = await fetch(app.origin + route, {method, headers:{...(data?{'Content-Type':'application/json'}:{}),...headers}, body:data?JSON.stringify(data):undefined});
+    return {status:result.status, body:await result.json()};
+  };
+  try {
+    await start();
+    let result = await call('/api/items','POST',{title:'Test report',details:'Expected and actual',level:'Training 3',notes:'Keep this note',priority:'high',status:'open',attachments:[]});
+    assert.equal(result.status,201);const id=result.body.id;const ticketId=result.body.ticketId;assert.equal(ticketId,'TKT-001');
+    result=await call('/api/items/'+id,'PATCH',{revision:1,status:'resolved'});assert.equal(result.status,200);
+    let state=(await call('/api/state')).body;assert.equal(state.items.filter(i=>i.status!=='resolved').length,0);assert.equal(state.items.length,1);assert.equal(state.items[0].notes,'Keep this note');
+    result=await call('/api/items/'+id,'PATCH',{revision:1,status:'open'});assert.equal(result.status,409);
+    await new Promise(resolve=>app.server.close(resolve));await start();
+    state=(await call('/api/state')).body;assert.equal(state.items[0].status,'resolved');assert.equal(state.items[0].ticketId,ticketId);
+    result=await call('/api/items/'+id,'PATCH',{revision:2,status:'open'});assert.equal(result.status,200);assert.equal(result.body.history.length,3);
+    const forbidden=await call('/api/items/'+id,'PATCH',{revision:3,status:'resolved'},{Origin:'https://unrelated.example'});assert.equal(forbidden.status,403);
+    const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK+8AAAAASUVORK5CYII=';
+    result=await call('/api/attachments','POST',{name:'tiny.png',data:png});assert.equal(result.status,201);const shot=result.body;
+    result=await call('/api/items/'+id,'PATCH',{revision:3,title:'Edited',details:'Preserved',level:'Stone Age 1',notes:'A note',priority:'normal',status:'ready',attachments:[shot.id]});assert.equal(result.status,200);assert.equal(result.body.attachments[0].id,shot.id);
+    result=await call('/api/items/'+id,'PATCH',{revision:4,status:'open',reason:'Still fails when returning from Training.'});assert.equal(result.status,200);assert.equal(result.body.history.at(-1).action,'returned');assert.equal(result.body.history.at(-1).note,'Still fails when returning from Training.');assert.equal(result.body.details,'Preserved');assert.equal(result.body.notes,'A note');assert.equal(result.body.attachments[0].id,shot.id);
+    const saved=JSON.parse(await fs.readFile(path.join(dir,'issues.json'),'utf8'));assert.equal(saved.items[0].history.at(-1).note,'Still fails when returning from Training.');
+    result=await call('/api/items/'+id,'PATCH',{revision:5,status:'deferred'});assert.equal(result.status,400);
+    result=await call('/api/items/'+id,'PATCH',{revision:5,status:'deferred',deferralReason:'Native effect owner is missing.',revisit:'When shared transient rendering is connected.'});assert.equal(result.status,200);assert.equal(result.body.history.at(-1).action,'deferred');assert.equal(result.body.history.at(-1).revisit,'When shared transient rendering is connected.');assert.equal(result.body.details,'Preserved');assert.equal(result.body.attachments[0].id,shot.id);
+    await new Promise(resolve=>app.server.close(resolve));await start();
+    state=(await call('/api/state')).body;assert.equal(state.items.find(i=>i.id===id).deferral.reason,'Native effect owner is missing.');assert.equal(state.items.find(i=>i.id===id).status,'deferred');
+    result=await call('/api/items/'+id,'PATCH',{revision:6,status:'open'});assert.equal(result.status,200);assert.equal(result.body.ticketId,ticketId);assert.equal(result.body.history.at(-1).action,'resumed');assert.equal(result.body.history.at(-2).note,'Native effect owner is missing.');
+    const image=await fetch(app.origin+shot.url);assert.equal(image.headers.get('content-type'),'image/png');assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png);
+    result=await call('/api/attachments','POST',{name:'bad.svg',data:Buffer.from('<svg/>').toString('base64')});assert.equal(result.status,400);
+    result=await call('/api/items','POST',{title:'',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(result.status,400);
+    const before=(await call('/api/state')).body.items.length;
+    await Promise.all(Array.from({length:5},(_,i)=>call('/api/items','POST',{title:'Concurrent '+i,details:'',level:'',notes:'',status:'open',priority:'normal'})));
+    state=(await call('/api/state')).body;assert.equal(state.items.length,before+5);assert.equal(new Set(state.items.map(i=>i.id)).size,state.items.length);assert.equal(new Set(state.items.map(i=>i.ticketId)).size,state.items.length);assert.deepEqual(state.items.map(i=>i.ticketId),['TKT-001','TKT-002','TKT-003','TKT-004','TKT-005','TKT-006']);
+    assert.ok(JSON.parse(await fs.readFile(path.join(dir,'issues.json.previous'),'utf8')).items.length>=before);
+  } finally {if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('legacy reports get unique permanent sequential numbers without changing status or history',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{
+  const original={schema:1,version:1,nextId:8,items:[{id:'2a',status:'deferred',revision:4,history:[{action:'imported'}],notes:'Keep'},{id:'review-7',status:'open',revision:2,history:[]}]};
+  await fs.writeFile(path.join(dir,'issues.json'),JSON.stringify(original));app=await createTracker({dataDir:dir,port:0});
+  let saved=JSON.parse(await fs.readFile(path.join(dir,'issues.json'),'utf8'));assert.deepEqual(saved.items.map(i=>i.ticketId),['TKT-001','TKT-002']);assert.equal(saved.nextTicketNumber,3);
+  for(let i=0;i<original.items.length;i++){const {ticketId,...rest}=saved.items[i];assert.deepEqual(rest,original.items[i]);}
+  await new Promise(resolve=>app.server.close(resolve));await fs.writeFile(path.join(dir,'issues.json'),JSON.stringify({...saved,items:[...saved.items].reverse()}));app=await createTracker({dataDir:dir,port:0});
+  saved=(await(await fetch(app.origin+'/api/state')).json());assert.equal(saved.items.find(i=>i.id==='2a').ticketId,'TKT-001');assert.equal(saved.items.find(i=>i.id==='review-7').ticketId,'TKT-002');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('delete requires current revision and exact ticket; persists and never reuses numbers',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{
+  app=await createTracker({dataDir:dir,port:0});
+  const call=async(method,route,data,headers={})=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('POST','/api/items',{title:'Disposable',details:'',level:'',notes:'',priority:'normal',status:'open'});const item=r.body;
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:item.ticketId},{Origin:'https://unrelated.example'});assert.equal(r.status,403);
+  r=await call('DELETE','/api/items/'+item.id,{revision:0,confirmTicketId:item.ticketId});assert.equal(r.status,409);
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:'wrong'});assert.equal(r.status,400);
+  assert.equal((await(await fetch(app.origin+'/api/state')).json()).items.length,1);
+  r=await call('DELETE','/api/items/'+item.id,{revision:item.revision,confirmTicketId:item.ticketId});assert.equal(r.status,200);assert.equal(r.body.ticketId,item.ticketId);
+  assert.equal(JSON.parse(await fs.readFile(path.join(dir,'issues.json.previous'),'utf8')).items[0].id,item.id);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});assert.equal((await(await fetch(app.origin+'/api/state')).json()).items.length,0);
+  r=await call('POST','/api/items',{title:'Next',details:'',level:'',notes:'',priority:'normal',status:'open'});assert.equal(r.body.ticketId,'TKT-002');assert.notEqual(r.body.id,item.id);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('user report edits preserve AI workflow, priority, notes and deferral',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});
+  const call=async(method,route,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  for(const status of ['open','in_progress','compare','ready','deferred','resolved']){
+   let r=await call('POST','/api/items',{title:'Original',details:'Original report',level:'Training',notes:'Keep AI notes',priority:'high',status,...(status==='deferred'?{deferralReason:'Real blocker',revisit:'Dependency ready'}:{})});assert.equal(r.status,201);const before=r.body;
+   r=await call('PATCH','/api/items/'+before.id,{revision:before.revision,editDetails:true,title:'User correction',details:'Extra observation',level:'Stone Age 1',attachments:[],status:'open',notes:'Do not replace',priority:'low'});assert.equal(r.status,200);assert.equal(r.body.status,status);assert.equal(r.body.priority,'high');assert.equal(r.body.notes,'Keep AI notes');assert.deepEqual(r.body.deferral,before.deferral);assert.equal(r.body.title,'User correction');assert.equal(r.body.details,'Extra observation');assert.equal(r.body.ticketId,before.ticketId);assert.equal(r.body.history.at(-1).action,'updated');
+   r=await call('PATCH','/api/items/'+before.id,{revision:before.revision,editDetails:true,title:'Stale',details:'',level:'',attachments:[]});assert.equal(r.status,409);
+  }
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('MP4 attachments persist and support video MIME, HEAD, seeking and invalid-range protection',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,data)=>{const r=await fetch(app.origin+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  const bytes=Buffer.from('000000186674797069736f6d0000000069736f6d6d703432000000086d646174','hex');
+  let r=await call('/api/attachments',{name:'clip.mp4',data:bytes.toString('base64')});assert.equal(r.status,201);const clip=r.body;assert.equal(clip.type,'video/mp4');assert.ok(clip.id.endsWith('.mp4'));
+  r=await call('/api/items',{title:'Video report',details:'',level:'',notes:'',status:'open',priority:'normal',attachments:[clip.id]});assert.equal(r.status,201);assert.equal(r.body.attachments[0].id,clip.id);
+  let media=await fetch(app.origin+clip.url);assert.equal(media.headers.get('content-type'),'video/mp4');assert.equal(media.headers.get('accept-ranges'),'bytes');assert.deepEqual(Buffer.from(await media.arrayBuffer()),bytes);
+  media=await fetch(app.origin+clip.url,{method:'HEAD'});assert.equal(media.headers.get('content-length'),String(bytes.length));assert.equal((await media.arrayBuffer()).byteLength,0);
+  for(const [range,start,end] of [['bytes=4-7',4,7],['bytes=8-',8,bytes.length-1],['bytes=-4',bytes.length-4,bytes.length-1]]){media=await fetch(app.origin+clip.url,{headers:{Range:range}});assert.equal(media.status,206);assert.equal(media.headers.get('content-range'),'bytes '+start+'-'+end+'/'+bytes.length);assert.deepEqual(Buffer.from(await media.arrayBuffer()),bytes.subarray(start,end+1));}
+  for(const range of ['bytes=999-','bytes=9-2','bytes=-0','bytes=0-2,4-6','nonsense']){media=await fetch(app.origin+clip.url,{headers:{Range:range}});assert.equal(media.status,416);assert.equal(media.headers.get('content-range'),'bytes */'+bytes.length);await media.arrayBuffer();}
+  const fake=Buffer.from(bytes);fake.write('avif',8,'ascii');fake.write('avif',16,'ascii');fake.write('avif',20,'ascii');r=await call('/api/attachments',{name:'not-mp4.mp4',data:fake.toString('base64')});assert.equal(r.status,400);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});const state=await(await fetch(app.origin+'/api/state')).json();assert.equal(state.items[0].attachments[0].type,'video/mp4');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('LAN policy admits only local interface hosts, same-subnet peers and matching origins',()=>{
+ const interfaces={'Wi-Fi':[{family:'IPv4',internal:false,address:'192.168.1.113',netmask:'255.255.255.0'}],Public:[{family:'IPv4',internal:false,address:'203.0.113.4',netmask:'255.255.255.0'}]};
+ const local=accessPolicy(43179,false,interfaces),lan=accessPolicy(43179,true,interfaces);
+ assert.equal(local.allows('127.0.0.1:43179',undefined,'127.0.0.1'),true);assert.equal(local.allows('192.168.1.113:43179',undefined,'192.168.1.5'),false);
+ assert.deepEqual(lan.lanUrls,['http://192.168.1.113:43179']);assert.equal(lan.allows('192.168.1.113:43179','http://192.168.1.113:43179','192.168.1.5'),true);
+ for(const [host,origin,peer] of [['evil.example:43179',undefined,'192.168.1.5'],['192.168.1.113:43179','https://evil.example','192.168.1.5'],['192.168.1.113:43179',undefined,'192.168.2.5'],['192.168.1.113:43179',undefined,'203.0.113.5'],['203.0.113.4:43179',undefined,'127.0.0.1'],['192.168.1.113:43179','null','192.168.1.5']])assert.equal(lan.allows(host,origin,peer),false);
+});
+
+test('validation handoff requires instructions and records verify, send-back and retest history',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('/api/items','POST',{title:'Coding fix',details:'Problem',level:'Training 1',notes:'Keep evidence',status:'ready',priority:'high'});const id=r.body.id;assert.equal(r.body.validation,undefined);
+  r=await call('/api/items/'+id+'/validation','POST',{revision:1,steps:'',expected:'Stop',build:'Normal'});assert.equal(r.status,400);
+  const request={revision:1,steps:'Move a tank; remove its radar.',expected:'Motor stops shaking.',build:'Normal playable shortcut'};
+  r=await call('/api/items/'+id+'/validation','POST',request);assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.status,'ready');assert.equal(r.body.kind,'bug');assert.equal(r.body.notes,'Keep evidence');assert.equal(r.body.history.at(-1).action,'validation_requested');const number=r.body.ticketId;
+  r=await call('/api/items/'+id+'/validation','POST',request);assert.equal(r.status,409);
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'open',reason:'Still shaking'});assert.equal(r.body.validation.outcome,'failed');assert.equal(r.body.history.at(-1).note,'Still shaking');
+  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready'});assert.equal(r.body.validation.outcome,'failed');
+  r=await call('/api/items/'+id+'/validation','POST',{...request,revision:4,build:'Updated normal build'});assert.equal(r.body.validation.outcome,'pending');
+  r=await call('/api/items/'+id,'PATCH',{revision:5,status:'resolved'});assert.equal(r.body.validation.outcome,'passed');
+  r=await call('/api/items/'+id,'PATCH',{revision:6,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');
+  r=await call('/api/items/'+id,'PATCH',{revision:7,editDetails:true,title:'Edited',details:'More context',level:'Training 1',attachments:[]});assert.equal(r.body.validation.steps,request.steps);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.ticketId,number);
+  await new Promise(resolve=>app.server.close(resolve));app=await createTracker({dataDir:dir,port:0});const saved=(await(await fetch(app.origin+'/api/state')).json()).items[0];assert.equal(saved.validation.outcome,'pending');assert.equal(saved.history.filter(h=>h.action==='validation_requested').length,2);assert.equal(saved.history.find(h=>h.action==='validation_requested').validation.build,'Normal playable shortcut');
+  r=await call('/api/items','POST',{title:'New feature check',kind:'validation',details:'',level:'',notes:'',status:'open',priority:'normal'});assert.equal(r.status,201);assert.equal(r.body.kind,'validation');assert.equal(r.body.validation,undefined);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('original-game comparisons are assigned to the user and completion records findings, not a fix pass',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-tracker-'));let app;
+ try{app=await createTracker({dataDir:dir,port:0});const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  let r=await call('/api/items','POST',{title:'Original comparison',details:'Question',level:'Training 4',notes:'Evidence',status:'compare',priority:'normal'});const id=r.body.id;assert.equal(r.body.assignee,'development');
+  r=await call('/api/items/'+id+'/validation','POST',{revision:1,purpose:'comparison',steps:'Watch the original patrol.',expected:'Report the boulder placement.',build:'Original game'});assert.equal(r.status,200);assert.equal(r.body.assignee,'user');assert.equal(r.body.status,'ready');assert.equal(r.body.validation.purpose,'comparison');
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved'});assert.equal(r.status,400);
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved',reason:'The patrol enters acid after the southern drop.'});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'completed');assert.equal(r.body.validation.findings,'The patrol enters acid after the southern drop.');assert.equal(r.body.history.at(-1).note,r.body.validation.findings);assert.equal(r.body.assignee,'user');
+  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.assignee,'user');
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
+});
+
+
+test('crash outbox imports offline reports, attaches full evidence, deduplicates, and respects deletion', async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-crashes-'));const inbox=path.join(root,'crash-reports');await fs.mkdir(inbox);let app;
+ const report=(id,extra={})=>({schema:1,id,timestampMs:1794175200000,level:'L:0',error:'Unknown ordinary independent-body free-mode owner',build:'test-build',diagnostics:'body=73 uid=275:1 mode=0:0\nprojectile emitter=4',...extra});
+ const write=async r=>fs.writeFile(path.join(inbox,r.id+'.json'),JSON.stringify(r));
+ try{
+  await write(report('1794175200000-1'));await fs.writeFile(path.join(inbox,'1794175200000-2.tmp'),'{incomplete');await fs.writeFile(path.join(inbox,'1794175200000-3.json'),'invalid json');
+  app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});const state=async()=>await(await fetch(app.origin+'/api/state')).json();
+  let data=await state();assert.equal(data.items.length,1);const item=data.items[0];assert.equal(item.status,'open');assert.equal(item.priority,'high');assert.match(item.details,/test-build/);assert.equal(item.attachments[0].type,'application/json');
+  const attached=await fetch(app.origin+item.attachments[0].url);assert.equal(attached.headers.get('content-type'),'application/json');assert.equal((await attached.json()).diagnostics,report('').diagnostics);
+  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].attachments.length,2);assert.equal(data.items[0].history.at(-1).action,'crash_repeated');
+  // Replaying the same report cannot add an occurrence, including after deletion.
+  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items[0].attachments.length,2);
+  const deleted=await fetch(app.origin+'/api/items/'+item.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.items[0].revision,confirmTicketId:item.ticketId})});assert.equal(deleted.status,200);
+  await write(report('1794175200000-1'));await app.importCrashes();assert.equal((await state()).items.length,0);
+  await write(report('1794175200000-5',{error:'Different failure'}));await app.importCrashes();assert.equal((await state()).items.length,1);
+  await new Promise(resolve=>app.server.close(resolve));app=null;
+  app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});assert.equal((await state()).items.length,1);
+ }finally{if(app)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});

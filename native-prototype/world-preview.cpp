@@ -18,6 +18,7 @@
 #include "world-audio.h"
 #include "world-sound-events.h"
 #include "training-scene.h"
+#include "crash-report.h"
 
 namespace {
 #include "world-viewport.h"
@@ -477,7 +478,7 @@ int trainingSceneBoulderSlopeTest(){try{require(SDL_Init(0),SDL_GetError());leve
 int trainingSceneSceneryTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining1CourseTests();playableFlamethrowerSetupTests();levelBurningVisualTests();sourceGridSceneryTests();levelSceneryBurningTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneMotorStartTest(){try{require(SDL_Init(0),SDL_GetError());sourceEnemyTankSkidRouteTests();sourceNativeTankSkidTests();sourceFriendlyReinforcementLandingTests();nativeActorTransformClockTests();sourceStackCapacityTests();sourcePlayableMotorStartTests();sourceWaypointReservationTests();sourceNativeMoveAudioTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneMudGraphicTest(){try{require(SDL_Init(0),SDL_GetError());sourcePlayableReinforcementMotorTests();sourcePlayableMotorLevelContextsTests();sourcePlayableMotorEffectsTests();sourceNativePolygonWorldPlacementTests();sourceNativePolygonGeometryTests();sourceNativePolygonSceneryTests();sourceNativeFactorySurfaceTests();sourceNativePowerupDeliveryTests();sourceNativeTransientLiquidReadTests();sourcePlayableNativeComponentDeathTests();sourceNativeFinalComponentCloudTests();sourceNativeComponentCloudTests();sourceNativeHeatPresentationTests();levelNativeGraphicAnimationPhaseTests();sourcePlayableLavaSmokeTests();sourcePlayableLiquidEntryTests();sourceTrainingMudGraphicTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
-int trainingSceneRetirementTest(){try{require(SDL_Init(0),SDL_GetError());sourceTrainingRetirementTests();sourceFriendlyScriptedRemovalTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+int trainingSceneRetirementTest(){try{require(SDL_Init(0),SDL_GetError());gameplayCrashCaptureTests();sourceStoneAge1ReinforcementRetirementTests();sourceTrainingRetirementTests();sourceFriendlyScriptedRemovalTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTraining4PickupTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining4PickupTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneAmbientProfileTest(){try{require(SDL_Init(0),SDL_GetError());sourcePlayableAmbientProfileTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTraining8CourseTest(){try{require(SDL_Init(0),SDL_GetError());sourceTraining8VictoryTests();sourceTraining8MissionTests();sourceTrainingDefenseBirdLossTests(31,11);SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}

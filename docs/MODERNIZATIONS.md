@@ -269,3 +269,7 @@ The working port owns its saves in native-prototype/saves and preserves original
 
 
 2026-11-08 delivery:original campaign Save/Load plus the existing requested controller translation are installed as source1a50869/SHA1F1D7000. Structured user validationTKT-056 is pending;no acceptance/main merge inferred. Source/installed immutable checkpoints and the previous normal executable are preserved.
+
+## Local automatic crash reporting (user requested 2026-11-08)
+
+Development observability modernization: caught gameplay/frontend exceptions save local reports;the local tracker imports them into development-owned tickets with downloadable diagnostics and duplicate suppression. Offline reports wait on disk. This adds no gameplay behavior and sends nothing to external services. Initial capture does not claim every Windows-level fault is handled.

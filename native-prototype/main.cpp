@@ -20,6 +20,7 @@
 #include "menu-audio.h"
 #include "audio-tests.h"
 #include "training-scene.h"
+#include "crash-report.h"
 #include "startup-movie.h"
 #include "startup-movie-tests.h"
 namespace fs=std::filesystem;
@@ -348,4 +349,4 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  SDL_RenderPresent(renderer);menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?11:verifySound?8:5))menu.quit=true;SDL_Delay(10);
  }}
  soundtrack.close();SDL_ShowCursor();SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();if(interactive)menu.saveSettings(home/"native-settings.ini");return 0;
- }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;if(interactive)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics startup error",e.what(),nullptr);return 1;}}
+ }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;if(interactive){GameplayCrashReport crash((fs::path(SDL_GetBasePath())/"../..").lexically_normal(),"frontend/startup");const auto report=crash.save(e.what());if(!report.empty())std::cerr<<"Crash report saved: "<<report<<std::endl;}if(interactive)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics startup error",e.what(),nullptr);return 1;}}
