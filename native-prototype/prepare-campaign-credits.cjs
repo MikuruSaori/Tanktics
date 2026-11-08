@@ -2,7 +2,7 @@
 // Derive menu artwork and localized text only from the owner's verified archive.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const root=path.dirname(__dirname),a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
-const screens=[1,2,3,4,5,6,21,24];
+const screens=[1,2,3,4,5,6,8,9,21,24];
 function prepare({sourceRoot=root,outputRoot=__dirname}={}){
  const data=fs.readFileSync(path.join(sourceRoot,'game/data/tankdata.bin')),archive=a.parse(data);
  assert.equal(archive.archive_sha256,'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');

@@ -64,6 +64,8 @@
 !/native-prototype/build.ps1
 !/native-prototype/campaign-credits-findings.md
 !/native-prototype/campaign-credits-tests.h
+!/native-prototype/campaign-save-tests.h
+!/native-prototype/campaign-save.h
 !/native-prototype/contact-terrain.cjs
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/level-contact-constructors.cjs

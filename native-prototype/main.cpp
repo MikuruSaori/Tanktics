@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "campaign-save.h"
+#include "campaign-save-tests.h"
 #include "generated-menu.h"
 #include "generated-sound-options.h"
 #include "generated-campaign-credits.h"
@@ -29,7 +31,7 @@ struct Menu {
  std::string help,notice; int destination=-1;std::function<void(int)> sound;std::function<void(int)> volumeChanged,musicVolumeChanged,screenChanged;
  fs::path assetRoot;int screen=0,musicVolume=75,fxVolume=75,dragKnob=-1;
  // Fresh-game progression: no completed era levels; training/time-trial use bit masks.
- std::array<unsigned,6> progress{{0,0,0,0,8,0}};int selectedCampaign=4,selectedLevel=-1;int requestedLevel=-1;
+ std::array<unsigned,6> progress{{0,0,0,0,8,0}};std::array<uint8_t,6> nativeCampaignBytes{{99,99,99,99,99,99}};int selectedCampaign=4,selectedLevel=-1;int requestedLevel=-1;
  // Explicit temporary testing access; never fabricates completed stages.
  bool unlockCampaign=false;
  // Temporary user-requested development access is applied by the application entry.
@@ -38,6 +40,8 @@ struct Menu {
  bool recordTrainingResult(int level,int winner,bool demo){if(demo||level<0||level>7||winner!=0)return false;progress[4]|=1u<<(level*4);return true;}
  //437a20 advances only the current sequential stage; replays do not advance.
  bool recordCampaignResult(int campaign,int level,int winner,bool demo){if(demo||winner!=0||campaign<0||campaign>3||level<0||level>=6||progress[campaign]>=6||progress[campaign]!=unsigned(level))return false;++progress[campaign];return true;}
+ NativeCampaignSave campaignSave(const std::u16string& name)const{NativeCampaignSave out;out.difficulty=uint8_t(tough);out.campaign=uint8_t(selectedCampaign);out.campaignBytes=nativeCampaignBytes;for(size_t i=0;i<progress.size();i++)out.progress[i]=progress[i];out.label(name);return out;}
+ bool restoreCampaignSave(const NativeCampaignSave& record){if(record.difficulty>1||record.campaign>=6)return false;tough=record.difficulty!=0;selectedCampaign=record.campaign;nativeCampaignBytes=record.campaignBytes;for(size_t i=0;i<progress.size();i++)progress[i]=record.progress[i];return true;}
  struct CreditRow{int id=-1,y=0;};std::array<CreditRow,15>creditRows{};int nextCredit=360;Uint64 creditElapsed=0;
  // Original font0 maximum height18 plus one pixel; preserve uniform row insertion.
  static constexpr int creditPitch=19,creditTop=163;
