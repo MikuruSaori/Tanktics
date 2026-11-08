@@ -1,4 +1,5 @@
 #pragma once
+#include "world-native-number.h"
 //4a29a0/4a2b40: descriptor storage survives its allocator slot's reuse.
 //Resetting a request does not memset flags or squared arrival bounds.
 struct NativePathDescriptor {
@@ -14,6 +15,17 @@ struct NativePathDescriptor {
  //4b13c0 clears solving/completed/path-ready flags without discarding
  //the saved destination or avoidance witnesses needed by4b2160 retries.
  void cancel(){flags&=0xf1;}
+};
+//4b4880 copies packet6b to private7f and clears7d.4b1e00 only
+//grows7d on a blocked waypoint within7f;42a730(0x20000) is sqrt, not RNG.
+struct NativeWaypointArrival {
+ int16_t current=0,maximum=0;
+ void reset(uint16_t packetRadius){current=0;maximum=int16_t(packetRadius);}
+ static bool within(const std::array<int32_t,2>& position,const std::array<int32_t,2>& target,int16_t radius){
+  auto square=[](int32_t n){const float value=float(n);return nativeFloatCallInteger(static_cast<long double>(value)*value/65536.0L);};
+  const int32_t dx=int32_t(uint32_t(position[0])-uint32_t(target[0])),dz=int32_t(uint32_t(position[1])-uint32_t(target[1]));const int32_t distance=int32_t(uint32_t(square(dx))+uint32_t(square(dz)));return distance<=square(int32_t(radius)*256);
+ }
+ bool blocked(const std::array<int32_t,2>& position,const std::array<int32_t,2>& target){if(within(position,target,maximum))current=int16_t(std::min(int(maximum),int(current)+int(nativeIntegerSquareRoot(0x20000))));return within(position,target,current);}
 };
 //4a3a70..4a4a90: original integer grid flood and cost-gradient trace.
 //This owns path nodes only; wrapper scheduling and physical steering are adapters.
