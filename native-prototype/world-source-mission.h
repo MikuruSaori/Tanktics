@@ -1847,6 +1847,14 @@ void sourceMedieval1StartupTests(){
  check(level->def.index==6&&level->def.dimension==113&&level->data.entities.size()==138&&level->scenePowerups.size()==6,"Original Medieval1 retains its113-square map,132 constructor entities and six appended original powerups");
  auto owner=std::make_unique<Sim>(*level,true);auto& sim=*owner;
  check(sim.initializePlayableSharedEffects()&&sim.initializePlayableMotorEffects(),"Medieval1 uses the same genuine shared resource startup as the normal host");
+ check(sim.playerCarrier.era==1&&sim.bird.era==1&&sim.bird.meshes.parts.front().model==200&&sim.bird.meshes.parts[sim.bird.nominalMesh()].model==201,"Actual local player selects original Medieval magnet and nominal flying-body models");
+ check(std::abs(sim.bird.bodyY()-504480/65536.0)<1e-9&&sim.carrier.art.mass==65536&&sim.carrier.rigMass==65536,"Original477000 placement and200 magnet mass bind without StoneAge bounds");
+ const auto* wingProgram=sharedNativeModelGraphicCatalog().find(4096,sim.nativeResources->enabledModelBanks);
+ check(sim.bird.modelSelector()==4096&&sim.bird.firstModel()==201&&wingProgram&&wingProgram->flags==27&&wingProgram->frames.size()==13,"Normal Medieval renderer uses recovered program1000 data through the existing wing-clock adapter");
+ for(int frame=0;frame<13;++frame)check(sim.bird.meshes.parts[frame+1].model==wingProgram->frames[frame][0]&&wingProgram->frames[frame][1]==1,"Each normal Medieval wing image matches the original model-clock catalogue");
+ for(const auto& entry:std::array<std::array<int,2>,6>{{{{0x4ccb,1}},{{0x4ccc,2}},{{0x7fff,2}},{{0x8000,3}},{{0,1}},{{65536,3}}}})check(sim.bird.nativeAnimationRate(entry[0])==entry[1],"Original49bae0 strict speed boundaries select the recovered wing rate");
+ const auto shadow=carrierShadowPose(sim.physics.world,sim.bird.meshes.parts[sim.bird.nominalMesh()],sim.carrier.x,sim.carrier.z,0);
+ check(objectShadowStyle(201)==3&&shadow.mesh.faces.front().uv[0][0]==96&&shadow.mesh.faces.front().uv[1][0]==128,"Medieval flyer uses the retained original style3 silhouette from the shared shadow atlas");
  check(sim.factories.size()==1&&sim.factories.front().era==1&&sim.factories.front().orders.size()==54,"Original Medieval factory binds its real era and production records");
  auto& factory=sim.factories.front();const auto models=nativeFactoryChildModels(1);
  check(models==std::array<int,3>{214,216,215},"Original factory model resolvers retain intake satellite base order");
@@ -1861,18 +1869,22 @@ void sourceMedieval1StartupTests(){
  Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);
  check(scene.bindConstructorAudio(*sim.nativeResources),"Original switch transitions bind real constructor sound ownership");
  check(sim.switches.size()==9,"All nine original Medieval switches reach the normal world constructor");
+ int switchCues=0;sim.physics.sound=[&](const WorldSoundEvent& event){if(event.bank==4&&event.sample==64)++switchCues;scene.play(event);};
  for(auto& item:sim.switches){
-  const auto actor=sim.actorOwners.staticActor(item.source,1);
   check(level->data.entities[item.source].model==223&&nativeSwitchStyle(223)==1,"Source switch model223 selects its original Medieval style");
-  check(sim.publishNativeSwitchSprite(*sim.nativeResources,actor)&&item.nativeImage.family==1&&item.nativeImage.image==609,"Original off program85 publishes first image609 to the actual switch");
+  check(item.state.variant==0&&!item.state.on&&item.nativeImage.owner.expired(),"Authored one-way switches start OFF through the existing normal update path");
   const auto& image=level->scene.sprites.at(item.spriteBase);
   check(image.width==62&&image.height==32,"Normal switch artwork retains original62x32 dimensions");
-  check(sim.setNativeSwitchGraphicState(*sim.nativeResources,actor,true)&&item.nativeImage.image==611,"Actual original ON transition selects program86 image611");
-  sim.updateSwitchVisuals();check(level->sceneOverrides.at(item.source).sprite==item.spriteBase,"Native ON image reaches the existing scene override");
-  check(sim.setNativeSwitchGraphicState(*sim.nativeResources,actor,false)&&item.nativeImage.image==609,"Actual original OFF transition restarts program85 without a substitute animation");
+  check(level->sceneOverrides.at(item.source).sprite==item.spriteBase+1,"Initial normal OFF image maps to original609");
  }
- sim.physicalInput();for(int frame=0;frame<6;++frame){sim.step();sim.render();}
- for(const auto& item:sim.switches)check(item.nativeImage.image==609||item.nativeImage.image==610,"Normal actor and render visits retain the two recovered Medieval OFF frames");
+ auto& activated=sim.switches.front();check(sim.pulseSwitch(activated.source),"Normal mission pulse accepts the actual Medieval switch");
+ sim.stepSwitches();sim.updateSwitchVisuals();
+ check(activated.state.on&&level->sceneOverrides.at(activated.source).sprite==activated.spriteBase&&switchCues==1,"One-way activation publishes original611 and one original4:64 cue");
+ check(audio.loaded(1,5),"Original Medieval wing PCM is available on the real backend");
+ int wingCues=0;BirdAudio flightAudio(sim.bird);flightAudio.sound=[&](const WorldSoundEvent& event){check(event.bank==1&&event.sample==5,"Actual Medieval wing transition dispatches original477500 bank1/sample5");++wingCues;scene.play(event);};
+ bool offFirst=false,offSecond=false;sim.physicalInput();for(int frame=0;frame<20;++frame){sim.step();sim.render();flightAudio.step();const auto& off=sim.switches.back();const int image=level->sceneOverrides.at(off.source).sprite-off.spriteBase;offFirst|=image==1;offSecond|=image==2;}
+ check(wingCues>0&&sim.bird.images[1].sprite.width>1&&sim.bird.images[1].sprite.height>1,"Ordinary frame/render visits draw the Medieval flyer and dispatch its original sound event through the muted real backend");
+ check(offFirst&&offSecond&&activated.state.on&&switchCues==1,"Normal frame visits animate both original OFF frames while the one-way ON switch stays latched without repeated audio");
  const auto mission=loadMissionData(level->def.name,6);
  check(mission.named.size()==24&&mission.program.records.size()==118,"Actual original mission graph is preserved independently of unbound combat profiles");
  check(!sim.combat->weaponReady(32)&&!sim.combat->weaponReady(34)&&!sim.combat->weaponReady(36),"Missing original enemy firing callbacks remain explicit rather than guessed ready");

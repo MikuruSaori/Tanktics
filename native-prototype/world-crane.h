@@ -41,8 +41,8 @@ struct CarrierInputFilter {
 };
 // Recovered carrier/top-part rules with temporary mouse targeting and simple falling.
 struct CraneArt {Scenery scene;int x=0,y=0,minY=0,maxY=0,sprite=0,mass=0;std::array<int,6> bounds{};};
-CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world){
- if(b.size()<32||std::memcmp(b.data(),"TNCR",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=b.size()-32||le32(b.data()+28)!=71)throw std::runtime_error("Invalid crane cache");
+CraneArt decodeCrane(const std::vector<uint8_t>& b,const World& world,int era=0){
+ if((era!=0&&era!=1)||b.size()<32||std::memcmp(b.data(),"TNCR",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=b.size()-32||le32(b.data()+28)!=uint32_t(era?200:71))throw std::runtime_error("Invalid crane cache");
  CraneArt out;out.x=int32_t(le32(b.data()+12));out.y=int32_t(le32(b.data()+16));out.minY=int32_t(le32(b.data()+20));out.maxY=int32_t(le32(b.data()+24));
  if(std::abs(int64_t(out.x))>256||std::abs(int64_t(out.y))>256||out.minY>out.maxY||out.minY< -8*65536||out.maxY>8*65536)throw std::runtime_error("Invalid crane bounds");
  out.scene=decodeScenery(std::vector<uint8_t>(b.begin()+32,b.end()),world.w,world.h);if(out.scene.sprites.size()!=1||!out.scene.instances.empty())throw std::runtime_error("Invalid crane artwork");return out;
@@ -53,7 +53,7 @@ void decodeCarrierContact(const std::vector<uint8_t>& b,CraneArt& out){
  if(mass<=0||mass>100*65536)throw std::runtime_error("Invalid carrier mass");for(int i=0;i<6;i+=2)if(bounds[i]>bounds[i+1]||bounds[i]<-8*65536||bounds[i+1]>8*65536)throw std::runtime_error("Invalid carrier bounds");
  if(bounds[2]!=out.minY||bounds[3]!=out.maxY)throw std::runtime_error("Inconsistent carrier bounds");out.mass=mass;out.bounds=bounds;
 }
-CraneArt loadCrane(const World& world){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run build-world.ps1");auto art=decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world);std::ifstream rig(std::string(SDL_GetBasePath())+"world-assets/training1-carrier-contact.bin",std::ios::binary);if(rig)decodeCarrierContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(rig)),{}),art);return art;}
+CraneArt loadCrane(const World& world,int era=0){if(era!=0&&era!=1)throw std::runtime_error("Unreviewed carrier artwork era");const std::string prefix=era?"shared-medieval":"training1",base=std::string(SDL_GetBasePath())+"world-assets/"+prefix;std::ifstream f(base+"-crane.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing crane cache; run prepare-crane.cjs");auto art=decodeCrane(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),world,era);std::ifstream rig(base+"-carrier-contact.bin",std::ios::binary);if(rig)decodeCarrierContact(std::vector<uint8_t>((std::istreambuf_iterator<char>(rig)),{}),art);else if(era)throw std::runtime_error("Missing original Medieval carrier contact metadata");return art;}
 struct CraneTarget {int x=0,z=0,part=-1;double worldX=0,worldZ=0,top=0;bool valid=false;};
 // Original flying-body command backend (0x4775a0 / 0x477540). Commands are
 // signed 16.16 vectors, not cursor destinations. The pointer adapter below

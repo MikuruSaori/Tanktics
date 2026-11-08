@@ -1,13 +1,20 @@
 #pragma once
-// Original Stoneage mesh sequence and parent offsets, under the existing pointer carrier.
-PartMeshes loadBirdMeshes(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/training1-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run build-world.ps1");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),14);for(int i=0;i<14;i++)if(out.parts[i].model!=71+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
+// Original reviewed Stoneage/Medieval mesh sequences and parent offsets.
+PartMeshes loadBirdMeshes(int era=0){if(era!=0&&era!=1)throw std::runtime_error("Unreviewed flying-body artwork era");std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+(era?"shared-medieval":"training1")+"-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run prepare-crane.cjs");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),14);for(int i=0;i<14;i++)if(out.parts[i].model!=(era?200:71)+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
 struct BirdMagnet {
- Crane& crane;PartMeshes meshes;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
+ Crane& crane;PartMeshes meshes;int era=0;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
  ModelAnimationClock nativeWingClock;
  bool nativeBankPending=false,nativeWingRatePending=false;int nativeWingRate=1;std::array<int32_t,3> nativeBankVelocity{};
  std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
  int streakSlot=-1;uint64_t streakRevision=UINT64_MAX;PartMeshImage streakImage;MagnetStreaks::Point streakOrigin{};
- BirdMagnet(Crane& c,PartMeshes source):crane(c),meshes(std::move(source)){}
+ BirdMagnet(Crane& c,PartMeshes source,int style=0):crane(c),meshes(std::move(source)),era(style){if(era!=0&&era!=1)throw std::runtime_error("Unreviewed flying-body style");}
+ int nominalMesh()const{return era?1:2;}
+ int nominalModel()const{return era?201:73;}
+ int firstModel()const{return era?201:72;}
+ int modelSelector()const{return era?0x1000:0;}
+ //49b740/49bae0 share49b780; only the source wing-rate thresholds differ.
+ int nativeAnimationRate(int speed)const{return era?(speed<0x4ccc?1:speed<=0x7fff?2:3):(speed<0x6666?1:speed<=0xb332?2:3);}
+ int renderRate(double speed)const{return era?(speed<0x4ccc/65536.0?1:speed<=0x7fff/65536.0?2:3):rate(speed);}
  void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}streakSlot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});enabled=true;reset();}
  void reset(){nativeWingClock={};nativeWingRatePending=false;nativeWingRate=1;nativeBankPending=false;nativeBankVelocity={};known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};streakRevision=UINT64_MAX;}
  static PartVector magnetScale(int frame){constexpr int coefficients[7][3]={{65536,65536,65536},{72089,65536,52428},{65536,65536,65536},{58982,65536,78643},{65536,65536,65536},{63897,67174,63897},{62259,68812,62259}};return {coefficients[frame%7][0]/65536.0,coefficients[frame%7][1]/65536.0,coefficients[frame%7][2]/65536.0};}
@@ -34,7 +41,7 @@ struct BirdMagnet {
   if(!enabled){nativeBankPending=false;return;}if(!crane.visible&&crane.held<0){known=false;nativeBankPending=false;return;}
   const double dx=known?crane.x-previousX:0,dz=known?crane.z-previousZ:0,speed=std::hypot(dx,dz);previousX=crane.x;previousZ=crane.z;known=true;
   // 41e450: thirteen looping poses, dwell1, with one/two/three advances per tick.
-  const bool native=nativeBankPending;const int previousRate=nativeWingRate;const bool originalCadence=native||nativeWingRatePending;const int nativeSpeed=native?nativeBank(nativeBankVelocity):0;nativeBankPending=false;nativeWingRatePending=native;nativeWingRate=native?(nativeSpeed<0x6666?1:nativeSpeed<0xb333?2:3):rate(speed);/*425bf0 advances graphics before the root writes next wing rate.*/frame=(frame+(originalCadence?previousRate:rate(speed)))%13;stepMagnet();
+  const bool native=nativeBankPending;const int previousRate=nativeWingRate;const bool originalCadence=native||nativeWingRatePending;const int nativeSpeed=native?nativeBank(nativeBankVelocity):0;nativeBankPending=false;nativeWingRatePending=native;nativeWingRate=native?nativeAnimationRate(nativeSpeed):renderRate(speed);/*425bf0 advances graphics before the root writes next wing rate.*/frame=(frame+(originalCadence?previousRate:renderRate(speed)))%13;stepMagnet();
   if(native)return;
   if(speed>1.0/65536){const int target=int(std::lround(std::atan2(dx,dz)*2048/3.14159265358979323846))&4095;const int error=partAngularSigned(target-yaw);roll=partAngularSigned(approach(roll,-error/2));yaw=approach(yaw,target);}
   else roll=partAngularSigned(approach(roll,0));
@@ -42,8 +49,8 @@ struct BirdMagnet {
   // only a visual velocity estimate until the original crane drive is ported.
   pitch=partAngularSigned(approach(pitch,int(std::min(speed,1.0)*64*4096/360)));
  }
- double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[2].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
- void shadow(const std::vector<uint32_t>& palette,double x,double z,int cameraX,int cameraY,void* pixels,int pitch)const{if(enabled&&(crane.visible||crane.held>=0)&&crane.physics)carrierShadowFrame(crane.physics->world,meshes.parts.at(2),palette,x,z,yaw,cameraX,cameraY,pixels,pitch);}
+ double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[nominalMesh()].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
+ void shadow(const std::vector<uint32_t>& palette,double x,double z,int cameraX,int cameraY,void* pixels,int pitch)const{if(enabled&&(crane.visible||crane.held>=0)&&crane.physics)carrierShadowFrame(crane.physics->world,meshes.parts.at(nominalMesh()),palette,x,z,yaw,cameraX,cameraY,pixels,pitch);}
  void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;if(streakRevision!=crane.magnetStreaks.revision){streakRevision=crane.magnetStreaks.revision;if(!crane.magnetStreaks.strips.empty()){const auto geometry=crane.magnetStreaks.mesh(streakOrigin);const std::array<int,4> localViewport{-512,-512,512,512};streakImage=rasterPartMeshGeometry(meshes,geometry,0,0,0,{1,1,1},false,1024,nullptr,0,-std::numeric_limits<double>::infinity(),nullptr,&localViewport);streakImage.sprite.paletteBlend=&magnetStreakBlend();scene.sprites.at(streakSlot)=streakImage.sprite;}}const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
