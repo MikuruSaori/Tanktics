@@ -530,21 +530,22 @@ struct ContactPhysics {
   if(c.stacks[group].size()!=1)return;const int id=c.stacks[group].front();if(landingSound&&landingSound(id,speed))return;
   const auto p=position(id);const int material=world.material(p.x,p.z);const std::array<int,5> samples{{24,23,22,26,25}};if(material>=0&&material<5)worldSound(sound,4,samples[material],p.x,p.y,p.z,std::min(128,int(speed*128)));
  }
- void ground(int group,bool observeLanding=true){
+ //True means the original terrain callback completed this root contact visit.
+ bool ground(int group,bool observeLanding=true){
   int id=c.stacks[group].front();auto p=position(id);auto& state=states[group];double bottom=p.y+world.parts[id].bounds[2]/65536.0,h=world.height(p.x,p.z)/65536.0;updateRootMotion(group);
-  if(bottom>h+0.25){state.grounded=false;return;}
-  if(bottom>h&&!state.grounded)return;
+  if(bottom>h+0.25){state.grounded=false;return false;}
+  if(bottom>h&&!state.grounded)return false;
   // Observe strict penetration before the portable ground response clamps it.
   if(bottom<h&&terrainContact)terrainContact(group,int32_t(std::trunc(p.y*65536)),world.parts[id].bounds[2],world.height(p.x,p.z));
   if(observeLanding&&!state.grounded&&state.velocity.y<0&&bottom<h)landingAudio(group,std::abs(state.velocity.y));
-  if(bottom<h&&terrainResponse&&terrainResponse(id,state.velocity)){finishPointGround(group);status="Original terrain contact";return;}
+  if(bottom<h&&terrainResponse&&terrainResponse(id,state.velocity)){finishPointGround(group);status="Original terrain contact";return true;}
   translate(group,{0,h-bottom,0});auto normal=groundNormal(p.x,p.z);double component=state.velocity.dot(normal),restitution=world.surfaces.at(world.material(p.x,p.z)*2+1)/65536.0;
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
   const double rebound=state.velocity.dot(normal);state.grounded=rebound<0.125;
   if(state.grounded)state.velocity=state.velocity-normal*rebound;
   if(state.grounded){auto crease=creaseAxis(p.x,p.z);if(crease.length()){crease=(crease-normal*crease.dot(normal)).unit();const double speed=state.velocity.dot(crease);if(std::abs(speed)<.25)state.velocity=state.velocity-crease*((1-restitution)*speed);}}
   if(rootSleeps(group)&&state.velocity.length()<6553/65536.0&&!freeDownhill(group)){state.velocity={};state.moving=false;state.grounded=true;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
-  updateRootMotion(group);status="Terrain contact";
+  updateRootMotion(group);status="Terrain contact";return false;
  }
  void align(int group){
   //49a3c0 wakes immersed boats before49c130/49c150 keep their pose level.
@@ -692,7 +693,9 @@ struct ContactPhysics {
    }else state.treeSliding=false;
    auto now=position(id);const auto b=box(id);double minX=b.center.x-b.half.x,maxX=b.center.x+b.half.x,minZ=b.center.z-b.half.z,maxZ=b.center.z+b.half.z;double dx=minX<0?-minX:maxX>=world.dimension-1?world.dimension-1-maxX:0,dz=minZ<0?-minZ:maxZ>=world.dimension-1?world.dimension-1-maxZ:0;if(dx||dz){/*49d690 clamps only breached axes; a map correction is not an obstructed seeking segment.*/translate(int(group),{dx,0,dz});if(dx)state.velocity.x=0;if(dz)state.velocity.z=0;}(void)now;
    if(isSeeking){const auto pos=position(id);const double bottom=pos.y+world.parts[id].bounds[2]/65536.0;const double oldDepth=world.height(old.x,old.z)/65536.0-(old.y+world.parts[id].bounds[2]/65536.0);if(world.height(pos.x,pos.z)/65536.0-bottom>std::max(0.0,oldDepth)+1.0/65536){translate(int(group),old-pos);contacts++;collided=true;status="Seeking terrain contact";}}
-   else{if(following&&!collided)finishPointGround(int(group));else ground(int(group));if(state.grounded)align(int(group));}water(int(group),false);
+   //An original strict-penetration response finishes this root contact visit,
+   //just like the swept response above; do not integrate its rebound again.
+   else{if(following&&!collided)finishPointGround(int(group));else if(ground(int(group))){if(state.grounded)align(int(group));water(int(group),false);break;}if(state.grounded)align(int(group));}water(int(group),false);
    // Contact response may separate a part across a neighboring thin collider.
    // Keep the last swept pose for seeking instead of accepting that jump.
    if(isSeeking&&collided){if(!seekEscape)translate(int(group),old-position(id));break;}

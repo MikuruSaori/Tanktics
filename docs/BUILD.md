@@ -1,5 +1,7 @@
 # Reproduce the native Windows build
 
+Combined menu/Training lifecycle regression: use `--training-integration-test` on the combined development executable and require the expected lifecycle-check output as well as exit0. The current suite reports123 checks. Read supported options in `native-prototype/main.cpp`; an unrecognized option can open the ordinary menu, whose exit code alone does not prove a test ran.
+
 ## Persistent fire artwork
 
 Run `node native-prototype/prepare-destruction-effects.cjs --burning` from the repository root to prepare the original model636 looping fire companion. The existing level builder prepares it if missing. Verify original frame metadata and every texel with `node native-prototype/test-source-combat.cjs`. The generated `shared-burning-effects.bin` stays local. Artwork recovery alone does not enable runtime ignition visuals; see PROGRESS.md for integration status.
