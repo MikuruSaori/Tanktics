@@ -41,6 +41,22 @@ Current snapshot (2026-11-08):
 
 <!-- current-snapshot:end -->
 
+## Early boulder fragments connected; O0 normal routes pass (2026-11-08)
+
+Baseline probe measured untouched native readinessfalse andportable4fragments/17visits;promoted also readinessfalse. Its promoted cleanup assertion incorrectly demanded retiredSources,which belongs to unpromoted scene removal;ordinary promoted removal is represented by inactive component plus invalid actor. Corrected test to inspect the actual respective lifetime owner. No gameplay cleanup fix inferred from that assertion.
+
+Connected existing initializePlayableBoulderPrivate at normal cold level startup beforeMotorEffects/snapshots,then lifetime-bound independent boulder death presentation. This initializer adopts actual source health/recovery/pose and original zero-velocity owner;no broad factory/receiver/structure motion enabled. Ordinary damagePart and nativeResourcePacketDamage now use the existing emitNativeSharedBoulderDeath when the normal presenter is bound. Promoted death publishes actual current physical pose through existing helper first;untouched uses actual original geometry. Same existing health anddeferred removal callers remain sole owners;untouched saved.pending is marked after native visual sampling because preparation correctly refuses already-pending sources. Legacy isolated startup remains explicitly unbound. No new actor,substitute physics,guessed fragments or fallback when a bound native owner refuses.
+
+Warning-free O0 wholeworld compile and fullworld-cannon-launch-test exit0:30new exactnormalL0checks,untouched andpromoted both ready/pure,5actual original cannon-packet hits ->4nativekind10fragments/zeroportableduplicates/4sample36sounds,actual drawing,pause freeze,17visitnatural cleanup,andoriginal boulder UID/body lifetime. Existing early component death65checks andretained cannon/catapult/guided bundle pass;expected target43/UID124diagnostics remain. This fixture exercises normal source damage endpoints,not a claimed full user-controlled projectile trajectory playthrough. Source-only implementation currently uninstalled;normalAD8158A5 unchanged. Next review/checkpoint,O2samecandidate,focussed cargo/powerup/boulder/combat/frontend gates before normalinstallation.
+
+
+## Early boulder fragment candidate: first demonstrated dependency (2026-11-08)
+
+Previous goal turn installed normal native rings and backed up source;classified progress. Fresh tracker036ready31,064deferred7,067deferred3,no new report. Added focused real normalL0startup regression for untouched andpromoted original boulders through existing area packet/projectileHit damage paths,fragment birth/audio/render/pause/natural lifetime andactual deferred removal. No runtime edits yet. First warning-free O0 compile succeeded;test stopped deliberately at native readiness:untouched UID20/radius61184returnsfalse,preserving installed build. The assertion wrongly demanded readiness while measuring the preintegration baseline;changed it to require readiness only for native-required version while always requiring pure state. Baseline rerun next;no claim of gameplay regression from this test.
+
+Source inspection identifies concrete current admission:emitNativeSharedBoulderDeath's normal visual fallback calls prepareNativeResourceVisual,which requires saved.nativePrivateKnown. Normal early initializePlayableLevelEffects does not call initializePlayableBoulderPrivate;later fullShared does. Recovered initializer2083..2086 only adopts real same-generation original health/recovery/pose and cold constructor zero-velocity ownership,without allocating an actor or enabling unrelated structure motion. It must run before snapshots;do not initialize arbitrary late state or invent flags. This is a bounded existing dependency worth testing before broader reconstruction. Need baseline results for both damage routes,then cold initializer readiness proof and source emission routing without duplicate health/retirement owners. Current normalAD8158A5 unchanged.
+
+
 ## Next primary candidate: ordinary early-level boulder destruction ownership (2026-11-08)
 
 Fresh tracker remains036ready31,064deferred7,067deferred3. Verified native-ring checkpoint privately backed up as0e832c1 plus immutable checkpoint/early-liquid-rings-verified-installed-20261108;closed O0probe/object and previous installed world object archived early-liquid-rings-development-20261108,byte-identical candidate removed. Current reusable objects:liquid-ring-world-o2 andcrash-report-main-o2.
