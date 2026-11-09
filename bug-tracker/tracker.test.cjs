@@ -169,3 +169,16 @@ test('phone alerts persist deduplication, exclude crashes, batch new requests, a
  phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,1);items[1].validation.requestedAt='again';fail=true;await phone.scan();assert.match(phone.status().lastError,/offline/);fail=false;phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,2);await phone.configure(false);items.push(ready('4','new'));await phone.scan();assert.equal(sent.length,2);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('check results retain exact installed build snapshots and original comparisons keep reference identity',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-build-record-'));let app;try{
+ const executable=path.join(root,'native-prototype','bin','tanktics-world.exe');await fs.mkdir(path.dirname(executable),{recursive:true});await fs.writeFile(executable,'build-one');app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),port:0});
+ const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});assert.ok(r.ok);return r.json();};
+ let item=await call('/api/items','POST',{title:'Check build',details:'',level:'',notes:'',status:'open',priority:'normal'});const route='/api/items/'+item.id;
+ const request=async purpose=>item=await call(route+'/validation','POST',{revision:item.revision,purpose,steps:'Check',expected:'Observe',build:'Original reference or requested port build'});
+ await request('fix');item=await call(route,'PATCH',{revision:item.revision,status:'open',reason:'Still wrong'});const first=item.validation.buildRecord;assert.equal(first.status,'identified');assert.equal(first.sha256,require('node:crypto').createHash('sha256').update('build-one').digest('hex'));assert.deepEqual(item.history.at(-1).buildRecord,first);
+ await fs.writeFile(executable,'build-two');await request('fix');assert.equal(item.validation.buildRecord,undefined);item=await call(route,'PATCH',{revision:item.revision,status:'resolved'});assert.notEqual(item.validation.buildRecord.sha256,first.sha256);assert.deepEqual(item.history.find(h=>h.buildRecord?.sha256===first.sha256).buildRecord,first);
+ item=await call(route,'PATCH',{revision:item.revision,status:'ready',restoreValidation:true});assert.equal(item.validation.buildRecord,undefined);await fs.unlink(executable);item=await call(route,'PATCH',{revision:item.revision,status:'open'});assert.equal(item.validation.buildRecord.status,'unavailable');
+ await request('comparison');item=await call(route,'PATCH',{revision:item.revision,status:'resolved',reason:'Original observation'});assert.equal(item.validation.buildRecord.scope,'original-reference');assert.equal(item.validation.buildRecord.label,'Original reference or requested port build');assert.equal(item.validation.buildRecord.sha256,undefined);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});

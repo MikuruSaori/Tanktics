@@ -40,6 +40,10 @@ function accessPolicy(port,lan,interfaces=os.networkInterfaces()){
   return {lanUrls:nets.map(i=>'http://'+i.address+':'+port),allows(host,origin,peer){peer=peer.replace(/^::ffff:/,'');const n=ipv4(peer);const local=peer==='127.0.0.1'||peer==='::1';const allowed=local||(n!==null&&privateIp(peer)&&nets.some(i=>(n&ipv4(i.netmask))===(ipv4(i.address)&ipv4(i.netmask))));return allowed&&hosts.has(host)&&(!origin||origin==='http://'+host);}};
 }
 
+async function captureInstalledBuild(executable){
+ const capturedAt=new Date().toISOString();
+ try{const before=await fs.stat(executable),bytes=await fs.readFile(executable),after=await fs.stat(executable);if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||bytes.length!==after.size)return {scope:'installed-at-result',status:'changed',capturedAt};return {scope:'installed-at-result',status:'identified',sha256:crypto.createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,modifiedAt:after.mtime.toISOString(),capturedAt};}catch{return {scope:'installed-at-result',status:'unavailable',capturedAt};}
+}
 async function createPhoneAlerts({dataDir,read,publish=async payload=>{const response=await fetch('https://ntfy.sh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Phone service returned '+response.status);}}){
  const file=path.join(dataDir,'phone-alerts.json');let config;
  try{config=JSON.parse(await fs.readFile(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;config={enabled:false,topic:'tanktics-'+crypto.randomBytes(24).toString('hex'),sent:[]};await atomicWrite(file,config);}
@@ -252,12 +256,13 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if(item.crashFingerprint&&item.status==='ready'){item.status='monitoring';item.assignee='development';item.monitoring={at:new Date().toISOString(),note:'Fix addressed; watch for automatic recurrence.'};}
           if(item.status==='deferred'&&input.editDetails!==true)item.deferral=deferral(input);
           if(item.validation){
-            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;}
-            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(item.status==='resolved'&&item.validation.purpose==='comparison'){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
+            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;delete item.validation.buildRecord;}
+            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(['resolved','open'].includes(item.status)){item.validation.buildRecord=item.validation.purpose==='comparison'?{scope:'original-reference',label:item.validation.build,capturedAt:new Date().toISOString()}:{...await captureInstalledBuild(path.join(projectRoot,'native-prototype','bin','tanktics-world.exe')),launchReference:'Tanktics.lnk',launchBasis:'user-confirmed-normal-shortcut'};}if(item.status==='resolved'&&item.validation.purpose==='comparison'){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
           }
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
           const entry = {at: item.updatedAt, action: input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          if(previous==='ready'&&['open','resolved'].includes(item.status)&&item.validation?.buildRecord)entry.buildRecord={...item.validation.buildRecord};
           if (input.reason !== undefined) entry.note = string(input.reason, 4000);
           if(item.status==='deferred'&&input.editDetails!==true){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}
           item.history ||= []; item.history.push(entry);
@@ -290,4 +295,4 @@ if (require.main === module) {
     console.error(error.message); process.exitCode = 1;
   });
 }
-module.exports = {createTracker,accessPolicy,createPhoneAlerts};
+module.exports = {createTracker,accessPolicy,createPhoneAlerts,captureInstalledBuild};
