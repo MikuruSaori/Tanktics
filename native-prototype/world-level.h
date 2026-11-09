@@ -2648,6 +2648,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableCombatPresentation()||!initializePlayableComponentDeathPresentation())return false;return initializePlayablePowerupCopies();
  }
  //The actual frontend and gameplay regressions share this level-dependent boot.
+ bool playableStructureBurstBound=false;std::weak_ptr<void> playableStructureBurstOwner;
+ bool initializePlayableStructureBurstPresentation(){
+  if(playableStructureBurstBound)return nativeResources&&playableStructureBurstOwner.lock()==nativeResources->clockLifetime;
+  if(paused||level.powerupTicks||!factoryEffects||!receiverEffects||!nativeResources||!nativeSharedTransientTick||!nativeSharedEffectPresentation)return false;auto* context=nativeResources.get();const std::weak_ptr<void> owner=context->clockLifetime;
+  const auto emit=[this,context,owner](const std::array<int32_t,3>& point){if(owner.expired()||!emitNativeStructureDestructionBurst(*context,point))throw std::runtime_error("Unresolved normal structure destruction burst");};factoryEffects->nativeDestructionBurst=emit;receiverEffects->nativeDestructionBurst=emit;playableStructureBurstOwner=owner;playableStructureBurstBound=true;return true;
+ }
  //All implemented levels share the same recovered structure/common startup;
  //weapon-family activation remains independently bound by the normal mission.
  void initializePlayableLevelEffects(){
@@ -2657,6 +2663,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableCombatPresentation())throw std::runtime_error("Unresolved playable combat presentation");
   if(!initializePlayableComponentDeathPresentation())throw std::runtime_error("Unresolved playable component destruction presentation");
   if(!initializePlayableFactoryIntakePresentation())throw std::runtime_error("Unresolved playable factory intake presentation");
+  if(!initializePlayableStructureBurstPresentation())throw std::runtime_error("Unresolved playable structure destruction burst");
   if(!initializePlayableLiquidTransitionPresentation())throw std::runtime_error("Unresolved playable liquid transition presentation");
   if(!initializePlayableResourceDeathPresentation())throw std::runtime_error("Unresolved playable resource death presentation");
   if(!initializePlayableSceneryDeathPresentation())throw std::runtime_error("Unresolved playable scenery death presentation");
@@ -3667,6 +3674,16 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  struct NativeProjectileEffectBirth {NativeSharedTransientConstructionPlan effect;uint32_t before=0,after=0;};
  struct NativeProjectileEffectBatchPlan {std::vector<NativeProjectileEffectBirth> births;uint32_t after=0;};
+ //4812b0/481b60: selector draw on all sixteen attempts; xyz jitter only
+ //after47a630 succeeds. Constructor-owned velocity/history stay untouched.
+ bool prepareNativeStructureDestructionBurst(const NativeResourceStartupContext& context,const std::array<int32_t,3>& point,NativeProjectileEffectBatchPlan& out)const{
+  if(paused||context.source!=&level)return false;NativeProjectileEffectBatchPlan plan;uint32_t random=physics.randomState;std::unique_ptr<NativeGraphicPool> graphics;std::unique_ptr<NativeTransientPool> effects;
+  for(int attempt=0;attempt<16;attempt++){const auto before=random;const auto subtype=uint8_t(NativeWeaponTailRandom::draw(random)%11u);NativeSharedTransientConstructionPlan effect;const auto result=prepareNativeSharedTransientConstruction(context,3,subtype,0,nativeGeneralTransientServices(context),graphics?*graphics:context.graphics,effects?*effects:context.transients,effect);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientCreated){auto position=point;for(auto& word:position)word=NativeActorCachedPose::add(word,int32_t(NativeWeaponTailRandom::draw(random)&65535u)-32768);effect.state.position(position);if(!graphics){graphics=std::make_unique<NativeGraphicPool>(context.graphics);effects=std::make_unique<NativeTransientPool>(context.transients);}const auto born=effects->allocate({},effect.model,effect.kind);const auto graphic=graphics->allocate({born.slot,born.generation},effect.model,1);if(born.slot!=effect.slot||graphic.slot!=effect.graphicSlot)return false;plan.births.push_back({std::move(effect),before,random});}}
+  plan.after=random;out=std::move(plan);return true;
+ }
+ bool emitNativeStructureDestructionBurst(NativeResourceStartupContext& context,const std::array<int32_t,3>& point,bool preflight=false,std::vector<NativeTransientPool::Handle>* created=nullptr){
+  NativeProjectileEffectBatchPlan plan;if(!prepareNativeStructureDestructionBurst(context,point,plan))return false;if(preflight)return true;std::vector<NativeTransientPool::Handle> born;for(const auto& birth:plan.births){NativeTransientPool::Handle effect;commitNativeSharedTransientConstruction(context,birth.effect,effect);born.push_back(effect);}physics.randomState=plan.after;if(created)*created=std::move(born);return true;
+ }
  using NativeProjectileSpiralPlan=NativeProjectileEffectBatchPlan;
  //48e340 shared retirement burst: rotate BEFORE each allocation attempt;
  //only real births read APPLIED position and write flags/velocity. Plan all

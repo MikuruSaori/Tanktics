@@ -15,7 +15,7 @@ struct FactoryEffects : EffectEmission {
   // before changing state rather than inventing an effect catalog for it.
   if(p.era<0||p.era>=4||!random||!ground)return false;const auto& d=scene.data.factories[p.era];
   shake.add(32,p.wrapper[0]/65536,p.wrapper[2]/65536);
-  for(int n=0;n<16;n++){const int subtype=random()%11;sprite(subtype,p.wrapper,true);}
+  destructionBurst(p.wrapper);
   const int satellite=scene.spawnAnimated(d.variant,10);if(satellite>=0){auto& e=scene.pool.slots[satellite];e.flags|=0x200;e.position=p.satellite;e.rotation=p.satelliteMatrix;e.update=[this](ModelEffect& q){trail(q,false);};}
   patch(p.satellite,p.satelliteRadius,60);
   const int cap=scene.spawn(d.cap);if(cap>=0){auto& e=scene.pool.slots[cap];e.flags=uint16_t((e.flags&~0x14)|0x22b);e.position=p.intake;e.rotation=p.intakeMatrix;e.update=[this](ModelEffect& q){trail(q,false);};e.removed=[this](ModelEffect& q){removed(q,false);};e.velocity=rotateVelocity({0,0x20000+(random()%5)*0x4000,0},p.intakeYaw);const int pitch=angle(40,21),yaw=angle(40,21),roll=angle(40,21);e.increment=modelEffectRotation(pitch,yaw,roll,sine);e.rotates=true;}

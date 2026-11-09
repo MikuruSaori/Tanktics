@@ -14,7 +14,7 @@ struct ReceiverEffects : EffectEmission {
  void trail(ModelEffect& e,bool shell){if(shell)e.velocity[1]=ModelEffect::add(e.velocity[1],6554);const int id=sprite(2,e.position,true);if(id>=0)scene.shadeSpriteTrail(id);}
  void removed(ModelEffect& e,int sample){if(sprite(1,e.position,false)>=0&&sound)sound(e.position,sample);patch(e.position,meshRadius(e.model),60);}
  bool emit(ReceiverEffectPose p,ReceiverEffectPose* finalPose=nullptr){
-  if(p.era!=1||!random||!ground)return false;shake.add(32,p.wrapper[0]/65536,p.wrapper[2]/65536);for(int n=0;n<16;n++){const int subtype=random()%11;sprite(subtype,p.wrapper,true);}
+  if(p.era!=1||!random||!ground)return false;shake.add(32,p.wrapper[0]/65536,p.wrapper[2]/65536);destructionBurst(p.wrapper);
   const int core=scene.spawnAnimated(0x1008,12);if(core>=0){auto& e=scene.pool.slots[core];e.flags|=0x200;e.position=p.core;e.rotation=p.coreMatrix;e.update=[this](ModelEffect& q){sprite(6,q.position,true);};}
   p.baseYaw=(p.baseYaw+angle(20,21))&4095;const int rises[]={0x8000,0x9999,0xe666,0x10000,0x11999,0x18000};
   auto jitter=[&](float scale){return int(std::nearbyint(float(float((random()%5)<<16)*scale)*65536.0f));};
