@@ -3181,6 +3181,16 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //Ordinary class0 output owners consume the same442ed0 decision as the
  //native class path. No new timer, replacement effect or immediate unlink.
+ //443010 copies the source's current graphic model and APPLIED matrix into
+ //479d60 before installing its full local affine increment. No actor survives
+ //as the image owner, and allocation failure does not prevent scrap retirement.
+ NativeSharedTransientResult preparePlayableComponentExpiry(const NativeResourceStartupContext& context,int body,NativeSharedTransientConstructionPlan& out)const{
+  if(paused||context.source!=&level||body<0||body>=int(level.components.pieces.size())||!level.components.pieces[body].active||level.components.pieces[body].entityType!=0)return SharedTransientUnresolved;
+  const auto actor=actorOwners.body(body);const auto* state=nativeBodyContactPose(actor);const auto* mesh=level.components.currentMesh(body);if(!actors.valid(actor)||!state||!state->pose.known||!mesh||mesh->model<0||mesh->model>65535)return SharedTransientUnresolved;int model=mesh->model;
+  if(context.graphicKnown[actor.slot]){const auto graphic=context.graphicOwners[actor.slot];if(!context.graphics.valid(graphic)||!NativePhysicalLinks::same(context.graphics.records[graphic.slot].owner,actor))return SharedTransientUnresolved;model=context.graphics.records[graphic.slot].model;}
+  NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeGeneralTransientConstruction(context,uint16_t(model),NativeComponentForeignExpiry::life,65535,nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result!=SharedTransientCreated)return result;
+  plan.state.matrix=state->pose.world;plan.state.data[53]|=1u;const auto increment=NativeComponentForeignExpiry::increment();for(int word=0;word<12;word++)for(int byte=0;byte<4;byte++)plan.state.data[word*4+byte]=uint8_t(uint32_t(increment[word])>>(byte*8));out=std::move(plan);return SharedTransientCreated;
+ }
  bool stepPlayableComponentForeignExpiry(int body){
   if(paused||body<0||body>=int(level.components.pieces.size()))return false;auto& part=level.components.pieces[body];if(!part.active||part.entityType!=0||!(part.state&16))return true;
   const auto actor=actorOwners.body(body);auto* state=nativeBodyContactPose(actor);if(!actors.valid(actor)||!state||!state->pose.known)return false;
@@ -3189,7 +3199,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const auto decision=NativeComponentForeignExpiry::prepare(part.nativeStateTicks,uid!=65535,actors.valid(parent),owned);
   if(decision.visibility>=0)part.graphic.visible=decision.visibility!=0;
   if(decision.writeTimer)part.nativeStateTicks=decision.ticks;
-  if(decision.expires){effects->spawnComponentExpiry(body,state->pose.world);state->flags|=16u;physics.retireScriptedMember(body);worldSound(physics.sound,4,92,state->pose.world[3]/65536.0,state->pose.world[7]/65536.0,state->pose.world[11]/65536.0);}
+  if(decision.expires){if(nativeSharedTransientTick){if(!nativeResources||!nativeSharedEffectPresentation)return false;NativeSharedTransientConstructionPlan plan;const auto result=preparePlayableComponentExpiry(*nativeResources,body,plan);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientCreated){NativeTransientPool::Handle effect;if(!commitNativeSharedTransientConstruction(*nativeResources,plan,effect))throw std::runtime_error("Normal foreign expiry lost admitted native copy owner");}}else effects->spawnComponentExpiry(body,state->pose.world);state->flags|=16u;physics.retireScriptedMember(body);worldSound(physics.sound,4,92,state->pose.world[3]/65536.0,state->pose.world[7]/65536.0,state->pose.world[11]/65536.0);}
   return true;
  }
  NativeLeafSquashEmitter nativeSharedLeafSquashEmitter(NativeResourceStartupContext& context){const std::weak_ptr<void> owner=context.clockLifetime;return [this,&context,owner](WorldActorLedger::Handle actor,bool preflight,int* created){return !owner.expired()&&emitNativeSharedLeafSquash(context,actor,preflight,created);};}
