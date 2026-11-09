@@ -784,7 +784,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::function<bool()> warningBusy;std::function<bool(int,int)> warningSound;
  std::vector<FactorySheep> factorySheep;std::array<int,9> workerMeshes{};bool sceneryLive=false;std::unique_ptr<GridSceneryAnimations> sceneryArt;std::vector<SpriteEffectClock> sceneryClocks;std::vector<int> sceneryOrder;int scenerySpriteBase=-1;bool sheepLive=false;std::unique_ptr<SheepAnimations> sheepArt;int sheepMeshBase=-1,crushTrackMeshBase=-1;std::vector<std::array<int,4>> crushColorMeshes;std::unordered_map<int,int> sheepColorMeshes;
  std::vector<PowerupRuntime> powerups;
- struct TankRuntime {NativeTankAttachmentRegistration attachment;uint8_t nativeContactFlags=0;bool nativeContactFlagsKnown=false;uint8_t nativeUIFlags=0x50;int32_t assemblyDerived=0;bool assemblyDerivedKnown=false;std::array<int,2> weaponRange{};std::array<int,3> statusEffects{{-1,-1,-1}};std::array<uint64_t,3> statusEffectGenerations{};std::array<bool,3> nativeStatusEffects{};bool live=false,fresh=false,delayBound=false,radarPresent=false;int delayEffect=-1,minimapPhase=-1;uint64_t minimapTick=0;WorldActorLedger::Handle actor;TankOrderModes modes;TankStatus status;TankDeployment deployment;TankAttackPacket deploymentTarget;int deploymentFactory=-1;WorldActorLedger::Handle deploymentTargetActor;};std::vector<TankRuntime> tanks;bool playableTankHealthEvents=false;
+ struct TankRuntime {NativeTankAttachmentRegistration attachment;uint8_t nativeContactFlags=0;bool nativeContactFlagsKnown=false;uint8_t nativeUIFlags=0x50;int32_t assemblyDerived=0;bool assemblyDerivedKnown=false;std::array<int,2> weaponRange{};std::array<int,3> statusEffects{{-1,-1,-1}};std::array<uint64_t,3> statusEffectGenerations{};std::array<bool,3> nativeStatusEffects{};bool live=false,fresh=false,delayBound=false,radarPresent=false;bool nativeDelayEffect=false;uint64_t delayEffectGeneration=0;int delayEffect=-1,minimapPhase=-1;uint64_t minimapTick=0;WorldActorLedger::Handle actor;TankOrderModes modes;TankStatus status;TankDeployment deployment;TankAttackPacket deploymentTarget;int deploymentFactory=-1;WorldActorLedger::Handle deploymentTargetActor;};std::vector<TankRuntime> tanks;bool playableTankHealthEvents=false;
  NativeConstructionRecognition nativeConstructionRecognition;bool nativeLoadedTankOwnershipInitialized=false,nativeLoadedRadarPresentationInitialized=false,nativeLoadedTankPhysicalInitialized=false;
  std::vector<FactoryOutput> factoryOutputs;std::unique_ptr<TankTemplateCatalog> templateCatalog;bool templateMeshesInstalled=false;uint64_t templateSerial=0;
  explicit LevelSimulation(LoadedLevel& l,bool deferredRoutes=false,BodyDynamics dynamics=BodyDynamics::Compatibility,bool toughMode=false):level(l),controls(emptyProgram,l.components,interactions),physics(levelDriveContacts(l),l.components,controls,interactions),carrier(l.components,controls,loadCrane(l.world,localCarrierEra(l))),drive(physics,carrier,loadDrive()),bird(carrier,loadBirdMeshes(localCarrierEra(l)),localCarrierEra(l)),activation(l.activation),ordered(l.components.pieces.size(),0),supported(ordered.size(),0),bodyDynamics(dynamics),tough(toughMode),actorOwners(l,actors),navigationReservations(actors,l.def.dimension){
@@ -1000,12 +1000,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void tankChanged(int group,int added){
   if(added>=0){nativeMemberVelocityXZ.resize(level.components.pieces.size());nativeMemberVelocityXZ.at(added)={};}
   if(group<0||group>=int(level.components.stacks.size()))return;actorOwners.sync();drive.pruneSelection();tanks.resize(level.components.stacks.size());auto& state=tanks[group];
-  const auto& members=level.components.stacks[group];const auto actor=actorOwners.wrapper(group);auto retireDelay=[&](){if(state.delayEffect>=0&&effects)effects->pool.retire(state.delayEffect);for(int slot=0;slot<3;slot++)retireTankStatusEffect(group,slot);};if(members.size()<2||!actors.valid(actor)){retireDelay();if(group<int(acquisition.size()))acquisition[group]={};state={};return;}
+  const auto& members=level.components.stacks[group];const auto actor=actorOwners.wrapper(group);auto retireDelay=[&](){retireTankDelayEffect(group);for(int slot=0;slot<3;slot++)retireTankStatusEffect(group,slot);};if(members.size()<2||!actors.valid(actor)){retireDelay();if(group<int(acquisition.size()))acquisition[group]={};state={};return;}
   const bool created=!state.live||state.actor.slot!=actor.slot||state.actor.generation!=actor.generation;if(created){retireDelay();state={};state.live=true;state.fresh=true;state.actor=actor;state.attachment.observeMotorPower(false);state.nativeContactFlags=0;state.nativeContactFlagsKnown=true;const auto* saved=activation.assembly(group);if(saved&&saved->source>=0&&actors.slots[actor.slot].provenance.source==saved->source){state.modes.flags=saved->commandFlags;state.fresh=false;}if(group<int(acquisition.size()))acquisition[group]={};if(nativeBoat(group)){physics.requestRootMotion(group,true);physics.states[group].grounded=false;physics.states[group].moving=true;}}
   const bool hasRadar=std::any_of(members.begin(),members.end(),[&](int id){return level.components.pieces[id].entityType==0&&level.components.pieces[id].kind==3;});
   //485ab0 creates owner255;41a690 commits the accepted radar owner.
   //Publish only that byte here; other native registration fields stay unknown.
-  if((created&&!hasRadar)||(state.radarPresent&&!hasRadar))state.attachment.observeOwner(255);if(hasRadar&&(created||(added>=0&&level.components.pieces[added].kind==3)))for(int member:members)if(level.components.pieces[member].entityType==0&&level.components.pieces[member].kind==3)state.attachment.observeOwner(uint8_t(level.components.pieces[member].variant));if(state.radarPresent&&!hasRadar)state.status.radarRemoved();state.radarPresent=hasRadar;
+  if((created&&!hasRadar)||(state.radarPresent&&!hasRadar))state.attachment.observeOwner(255);if(hasRadar&&(created||(added>=0&&level.components.pieces[added].kind==3)))for(int member:members)if(level.components.pieces[member].entityType==0&&level.components.pieces[member].kind==3)state.attachment.observeOwner(uint8_t(level.components.pieces[member].variant));if(state.radarPresent&&!hasRadar){state.status.radarRemoved();retireTankDelayEffect(group);}state.radarPresent=hasRadar;
   if(added>=0)state.status.attached(level.components.pieces[added].kind);
   if(added>=0&&tankTopologyResponse&&level.components.pieces[added].kind==3&&level.components.pieces[added].variant==playerCarrier.owner)tankTopologyResponse(group,10);
   updateTankWeaponRange(group);initializeNativeTankContactBounds(group,added>=0,added);observePlayableTankHealthAttachment(group,added,created);
@@ -1032,8 +1032,26 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //496b80 applies main-actor recovery separately to every current member,
  //then adds the same duration to the wrapper's existing private delay.
  bool requestTankRecovery(int group,int ticks){if(paused||group<0||group>=int(tanks.size())||!tanks[group].live||!actors.valid(tanks[group].actor))return false;for(int id:level.components.stacks[group])level.components.pieces[id].requestRecovery(physics.world.parts[id].flags,ticks);return requestTankDelay(group,ticks);}
+ bool playableTankDelayPresentationBound=false;std::weak_ptr<void> playableTankDelayPresentationOwner;
+ bool tankDelayEffectOwnerReady(const TankRuntime& state)const{
+  if(state.delayEffect< -1)return false;if(state.delayEffect<0)return true;
+  if(state.nativeDelayEffect)return nativeResources&&playableTankDelayPresentationOwner.lock()==nativeResources->clockLifetime&&state.delayEffect<912;
+  return effects&&state.delayEffect<int(ModelEffects::Capacity);
+ }
+ void retireTankDelayEffect(int group){auto& state=tanks.at(group);if(!tankDelayEffectOwnerReady(state))throw std::runtime_error("Unknown tank delay visual owner");if(state.delayEffect>=0){
+  if(state.nativeDelayEffect){auto& context=*nativeResources;const auto effect=context.transients.handle(state.delayEffect);if(context.transients.valid(effect)&&effect.generation==state.delayEffectGeneration&&!requestNativeSharedTransientRemoval(context,effect))throw std::runtime_error("Native delay lost deferred removal admission");}
+  else if(effects->pool.slots[state.delayEffect].active)effects->pool.retire(state.delayEffect);
+ }state.delayEffect=-1;state.delayEffectGeneration=0;state.nativeDelayEffect=false;}
  //4b1aa0 allocates/retries the radar-parented visual before zero/decrement.
- void stepTankDelay(int group){if(paused||group<0||group>=int(tanks.size()))return;auto& state=tanks[group];if(!state.live||!state.delayBound||!actors.valid(state.actor)||!(state.modes.flags&2u))return;if(state.delayEffect<0){const auto composition=tankComposition(level.components,drive.data,group);const auto radar=actorOwners.body(composition.radar);if(actors.valid(radar)){const int id=effects->spawnTankDelay(carrierInputTables.sine);if(id>=0){if(!parentEffectToBody(id,radar))effects->pool.retire(id);else{state.delayEffect=id;const auto actor=state.actor;effects->pool.slots[id].removed=[this,group,actor,id](ModelEffect&){if(group<int(tanks.size())){auto& current=tanks[group];if(current.actor.slot==actor.slot&&current.actor.generation==actor.generation&&current.delayEffect==id)current.delayEffect=-1;}};}}}}if(state.deployment.stepDelay(state.modes.flags)){if(state.delayEffect>=0)effects->pool.retire(state.delayEffect);state.delayEffect=-1;}syncTankCommandFlags(group);}
+ void stepTankDelay(int group){
+  if(paused||group<0||group>=int(tanks.size()))return;auto& state=tanks[group];if(!state.live||!state.delayBound||!actors.valid(state.actor)||!(state.modes.flags&2u))return;
+  if(state.delayEffect<0){const auto composition=tankComposition(level.components,drive.data,group);const auto radar=actorOwners.body(composition.radar);if(actors.valid(radar)){
+   if(playableTankDelayPresentationBound){if(!nativeResources||playableTankDelayPresentationOwner.lock()!=nativeResources->clockLifetime)throw std::runtime_error("Expired native tank delay constructor owner");NativeSharedTransientConstructionPlan plan;const auto result=preparePlayableTankDelay(*nativeResources,group,radar,plan);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved native tank delay visual");if(result==SharedTransientCreated){NativeTransientPool::Handle effect;if(!commitNativeSharedTransientConstruction(*nativeResources,plan,effect))throw std::runtime_error("Native tank delay lost planned constructor");state.delayEffect=effect.slot;state.delayEffectGeneration=effect.generation;state.nativeDelayEffect=true;}}
+   else{const int id=effects->spawnTankDelay(carrierInputTables.sine);if(id>=0){if(!parentEffectToBody(id,radar))effects->pool.retire(id);else{state.delayEffect=id;const auto actor=state.actor;effects->pool.slots[id].removed=[this,group,actor,id](ModelEffect&){if(group<int(tanks.size())){auto& current=tanks[group];if(current.actor.slot==actor.slot&&current.actor.generation==actor.generation&&current.delayEffect==id)current.delayEffect=-1;}};}}}
+  }}
+  if(state.deployment.stepDelay(state.modes.flags))retireTankDelayEffect(group);syncTankCommandFlags(group);
+ }
+
  TankStatus* tankStatus(int group){return group>=0&&group<int(tanks.size())&&tanks[group].live?&tanks[group].status:nullptr;}
  //43aed0/43b0c0 use original icons22..31 while hostile deployment80 is set.
  //Advance only on a presented map in a new source tick, retaining paused/hidden frames.
@@ -2693,6 +2711,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   bird.nativeStreakViewport=[this,owner](){if(owner.expired()||!effects)throw std::runtime_error("Expired native magnet viewport");return effects->viewport;};
   bird.nativeStreakImage=[this,&context,owner](auto& image,auto& origin){return !owner.expired()&&drawNativeMagnetImage(context,image,origin);};bird.streakRevision=UINT64_MAX;return true;
  }
+ bool initializePlayableTankDelayPresentation(){
+  if(playableTankDelayPresentationBound)return nativeResources&&playableTankDelayPresentationOwner.lock()==nativeResources->clockLifetime;
+  if(paused||!nativeResources||!nativeSharedTransientTick||!nativeGraphicAnimationTick||!nativeSharedEffectPresentation)return false;for(const auto& tank:tanks)if(tank.delayEffect>=0&&!tank.nativeDelayEffect)return false;
+  playableTankDelayPresentationOwner=nativeResources->clockLifetime;playableTankDelayPresentationBound=true;return true;
+ }
  bool initializePlayableTimedPowerupPresentation(){
   if(playableTimedPowerupPresentationBound)return nativeResources&&playableTimedPowerupPresentationOwner.lock()==nativeResources->clockLifetime;
   if(paused||!nativeResources||!nativeSharedTransientTick||!nativeGraphicAnimationTick||!nativeSharedEffectPresentation)return false;for(const auto& tank:tanks)for(int slot=0;slot<3;slot++)if(tank.statusEffects[slot]>=0&&!tank.nativeStatusEffects[slot])return false;
@@ -2700,6 +2723,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  void initializePlayableLevelEffects(){
   if(((level.def.index>=0&&level.def.index<=5)||(level.def.index>=24&&level.def.index<=31))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
+  if(!initializePlayableTankDelayPresentation())throw std::runtime_error("Unresolved native tank delay presentation");
   if(!initializePlayableTimedPowerupPresentation())throw std::runtime_error("Unresolved native timed powerup presentation");
   if(!initializePlayableMagnetPresentation())throw std::runtime_error("Unresolved playable magnet presentation");
   if(!initializePlayableBoulderPrivate())throw std::runtime_error("Unresolved playable boulder private constructor");
@@ -3193,6 +3217,13 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //Ordinary class0 output owners consume the same442ed0 decision as the
  //native class path. No new timer, replacement effect or immediate unlink.
+ //4b1aa0: generic892 follows the actual radar each visit, then applies
+ //mode0 rotation38/133/0. Counter owns removal; no invented removed callback.
+ NativeSharedTransientResult preparePlayableTankDelay(const NativeResourceStartupContext& context,int group,WorldActorLedger::Handle radar,NativeSharedTransientConstructionPlan& out)const{
+  if(paused||context.source!=&level||group<0||group>=int(tanks.size())||!tanks[group].live||!actors.valid(radar))return SharedTransientUnresolved;const int body=actorOwners.bodyForActor(radar);NativeActorCachedPose::Matrix parent;if(body<0||level.components.pieces[body].group!=group||level.components.pieces[body].kind!=3||!resolveNativeActorAppliedMatrix(context,radar,parent))return SharedTransientUnresolved;
+  NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeGeneralTransientConstruction(context,892,65535,uint16_t(radar.slot),nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result!=SharedTransientCreated)return result;
+  plan.flags|=0x200u;plan.metadata.palette=0x6009;plan.metadata.paletteKnown=true;plan.state.data[52]=255;plan.state.matrix=NativeActorCachedPose::identity();plan.state.data[53]|=1u;const auto increment=nativeTankPoseMatrix({},std::array<int16_t,3>{0x38,0x133,0},0);for(int word=0;word<12;word++)for(int byte=0;byte<4;byte++)plan.state.data[word*4+byte]=uint8_t(uint32_t(increment[word])>>(byte*8));out=std::move(plan);return SharedTransientCreated;
+ }
  //40d3e0 plus40d2b0/40d7f0/40d970/40daa0. Parent/clock/history
  //belong to the original shared type10 owner; only five increment words
  //are written by the callers, preserving the constructor's other bytes.
@@ -5633,7 +5664,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const bool local=owner==playerCarrier.owner;if(local&&services.voiceEnabled&&!services.voice)return false;if(local&&(!services.displayedNow||!services.uiReady||!services.uiEvent||!services.uiReady(0x41a100)))return false;
   const bool selected=std::any_of(drive.selectionSet.begin(),drive.selectionSet.end(),[&](const auto& entry){return entry[0]==group;});if(local&&selected&&NativePhysicalLinks::same(services.displayedNow(),wrapper)&&!services.uiReady(0x419020))return false;
   uint16_t model;if(!nativeComponentGraphicModel(radar,model)||model>=tankGroupArtwork().prefixes.size())return false;
-  if(runtime.delayEffect>=int(ModelEffects::Capacity)||runtime.delayEffect< -1||(!effects&&runtime.delayEffect>=0))return false;
+  if(!tankDelayEffectOwnerReady(runtime))return false;
   for(int member:members){if(member<0||member>=int(level.components.pieces.size()))return false;const auto& p=level.components.pieces[member];if(p.kind==1){if(p.variant<0||p.variant>=int(drive.data.engines.size())||!nativeTankMemberContactPose(member)||member>=int(level.components.meshBindings.size())||member>=int(level.components.visualMeshes.size())||level.components.meshBindings[member]<0||level.components.meshBindings[member]>=int(level.meshes.parts.size())||level.meshes.parts[level.components.meshBindings[member]].model!=p.model)return false;}if(p.kind==2&&(!combat||p.variant<0||p.variant>=int(drive.data.weapons.size())||member>=int(level.components.visualMeshes.size())))return false;}
   const auto& bottom=level.components.pieces[members.front()];return bottom.kind!=0||(bottom.variant>=0&&bottom.variant<int(drive.data.tracks.size())&&NativeNavigationPolicy::movementClass(bottom.variant)>=0);
  }
@@ -5641,7 +5672,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //observation happens after this event;440d40 is only a marker reset.
  NativeAttachmentPreparation unregisterNativeRadar(WorldActorLedger::Handle wrapper,WorldActorLedger::Handle radar,const NativeRadarRemovalServices& services){
   if(!prepareNativeRadarRemoval(wrapper,radar,services))return AttachmentUnknown;const int group=actorOwners.wrapperForActor(wrapper),body=actorOwners.bodyForActor(radar);auto& runtime=tanks[group];auto& meta=runtime.attachment;auto& part=level.components.pieces[body];auto* state=nativeTankMemberContactPose(body);auto* root=nativeTankContactPose(group);const auto members=level.components.stacks[group];const auto& bottom=level.components.pieces[members.front()];const bool local=meta.owner==playerCarrier.owner,tracks=bottom.kind==0;const int owner=meta.owner;const bool stopForTracks=tracks&&NativeNavigationPolicy::movementClass(bottom.variant)!=5;
-  if(runtime.delayEffect>=0&&effects->pool.slots[runtime.delayEffect].active){effects->pool.retire(runtime.delayEffect);runtime.delayEffect=-1;}
+  retireTankDelayEffect(group);
   if(tracks&&(drive.data.tracks[bottom.variant].flags&2u))root->flags&=~0x4000000u;navigationReservations.release(wrapper);
   if(local&&services.voiceEnabled)services.voice(wrapper,8,runtime.status.rank);
   auto motors=[&](){for(int member:members){auto& p=level.components.pieces[member];if(p.kind==1){p.trackClock.active=false;p.trackClock.rate=0;level.components.visualMeshes[member]=-1;nativeTankMemberContactPose(member)->transform.stop();}}meta.eraFlags&=uint8_t(~0x20u);};motors();part.radarWorkTicks=0;part.radarWorkKnown=true;
