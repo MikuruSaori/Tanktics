@@ -1985,7 +1985,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    //Actor-pair traversal remains unbound until all actor cache phases migrate.
    const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;
    if(!(spatial&4u)&&(spatial&1u))stepNativeLiquidDripSceneryContact(actor);
-   const int ground=physics.world.height(drip.position[0]/65536.0,drip.position[2]/65536.0);if(int64_t(drip.position[1])+bounds[2]<ground){const int splash=effects->spawnLiquidSprite(material,true);if(splash>=0)effects->pool.slots[splash].position={drip.position[0],ground,drip.position[2]};drip.flags|=0x20u;markNativeLiquidDripDead(drip);}
+   const int ground=physics.world.height(drip.position[0]/65536.0,drip.position[2]/65536.0);if(int64_t(drip.position[1])+bounds[2]<ground){if(playableLiquidGroundPresentationBound){if(!nativeResources||playableLiquidGroundPresentationOwner.lock()!=nativeResources->clockLifetime||!applyNativeLiquidGroundImpact(*nativeResources,actor))throw std::runtime_error("Unresolved normal physical droplet ground splash");}else{const int splash=effects->spawnLiquidSprite(material,true);if(splash>=0)effects->pool.slots[splash].position={drip.position[0],ground,drip.position[2]};markNativeLiquidDripDead(drip);}drip.flags|=0x20u;}
    stepNativeLiquidDripBoundaryContact(actor);
    //49dad0/49dcf0 refresh exposure while wet;49df60 clears only wet mode.
    //The retained exposure flag still makes495040 mark an exiting droplet.
@@ -2605,6 +2605,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  int presentPlayableNativeFire(uint16_t actorUID,uint16_t gridUID,const std::array<int32_t,3>& point){
   if(!playableFirePresentationBound||!nativeResources||playableFirePresentationOwner.lock()!=nativeResources->clockLifetime)throw std::runtime_error("Expired playable fire owner");NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeSharedBurningConstruction(*nativeResources,actorUID,gridUID,nativeGeneralTransientServices(*nativeResources),nativeResources->graphics,nativeResources->transients,plan);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved normal fire constructor");if(result==SharedTransientFailed)return -1;plan.state.position(point);NativeTransientPool::Handle effect;if(!commitNativeSharedTransientConstruction(*nativeResources,plan,effect))throw std::runtime_error("Normal fire lost admitted effect owner");return effect.slot;
  }
+ bool playableLiquidGroundPresentationBound=false;std::weak_ptr<void> playableLiquidGroundPresentationOwner;
+ bool initializePlayableLiquidGroundPresentation(){
+  if(playableLiquidGroundPresentationBound)return nativeResources&&playableLiquidGroundPresentationOwner.lock()==nativeResources->clockLifetime;
+  if(paused||level.powerupTicks||!nativeResources||!nativeSharedTransientTick||!nativeSharedEffectPresentation)return false;
+  playableLiquidGroundPresentationOwner=nativeResources->clockLifetime;playableLiquidGroundPresentationBound=true;return true;
+ }
  bool playableLiquidTransitionBound=false;std::weak_ptr<void> playableLiquidTransitionOwner;
  bool initializePlayableLiquidTransitionPresentation(){
   if(playableLiquidTransitionBound)return nativeResources&&nativeLiquidTransitionEmitter&&playableLiquidTransitionOwner.lock()==nativeResources->clockLifetime;
@@ -2628,6 +2634,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableResourceDeathPresentation())throw std::runtime_error("Unresolved playable resource death presentation");
   if(!initializePlayableSceneryDeathPresentation())throw std::runtime_error("Unresolved playable scenery death presentation");
   if(!initializePlayableFirePresentation())throw std::runtime_error("Unresolved playable scenery fire presentation");
+  if(!initializePlayableLiquidGroundPresentation())throw std::runtime_error("Unresolved playable liquid ground presentation");
   if(!nativePowerupDelivery&&!initializePlayablePowerupCopies())throw std::runtime_error("Unresolved playable powerup copy effects");
  }
 
@@ -2873,6 +2880,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //Retained40 history survives except the actual constructor writes.
  NativeSharedTransientResult prepareNativeGeneralTransientConstruction(const NativeResourceStartupContext& context,uint16_t model,uint16_t life,uint16_t parent,const NativeSharedTransientServices& services,const NativeGraphicPool& graphics,const NativeTransientPool& transients,NativeSharedTransientConstructionPlan& out)const{
   if(paused||context.source!=&level)return SharedTransientUnresolved;if(!graphics.available()||transients.freeHead<0)return SharedTransientFailed;if(!context.graphicNodesReady(graphics)||!services.modelReady||!services.modelReady(model))return SharedTransientUnresolved;const int slot=transients.freeHead;if(slot>=912||!context.transientFlagsKnown[slot]||(context.transientKnown[slot]&&graphics.valid(context.transientGraphics[slot])))return SharedTransientUnresolved;const bool retained=context.transientFlags[slot]&64u;auto state=retained?context.transientState[slot]:NativeTransientPhysicalState::initial();auto clocks=retained?context.clocks->owners[512+slot]:NativeGraphicClockStorage::initial();if(!state.known||!clocks.known)return SharedTransientUnresolved;state.matrix=NativeActorCachedPose::identity();state.data[48]=uint8_t(life);state.data[49]=uint8_t(life>>8);if(parent!=65535){state.data[50]=uint8_t(parent);state.data[51]=uint8_t(parent>>8);state.data[53]|=2u;}auto metadata=context.transientGraphicMetadata[graphics.freeHead];metadata.paletteKnown=metadata.modeKnown=metadata.shadeKnown=true;metadata.palette=0;metadata.rawMode=model==576?0x93:0;metadata.shade=0;metadata.flagMask|=0x1e;metadata.flagBits=uint8_t((metadata.flagBits&~0x1eu)|(NativeGraphicNodeStorage::spriteProxy(model)?2u:0x1au));out={slot,graphics.freeHead,10,model,0x14,state,clocks,metadata};return SharedTransientCreated;
+ }
+ //49d590: allocation failure still kills the drop;6009 is written only for a successful splash.
+ struct NativeLiquidGroundImpactPlan {bool birth=false;NativeGraphicPool::Handle oldGraphic;NativeSharedTransientConstructionPlan splash;};
+ bool prepareNativeLiquidGroundImpact(const NativeResourceStartupContext& context,WorldActorLedger::Handle actor,NativeLiquidGroundImpactPlan& out)const{
+  if(paused||context.source!=&level)return false;const int index=nativeLiquidDrips.find(actor);if(index<0)return false;const int material=nativeLiquidDrips.entries[index].data[2];NativeLiquidGroundImpactPlan plan;const auto result=prepareNativeSharedTransientConstruction(context,6,uint8_t(material),0,nativeGeneralTransientServices(context),context.graphics,context.transients,plan.splash);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientCreated){const auto& drip=liquidDrips[index];if(drip.nativeGraphicOwner.lock()!=context.clockLifetime||!context.graphicKnown[actor.slot])return false;plan.oldGraphic=context.graphicOwners[actor.slot];if(!context.graphics.valid(plan.oldGraphic)||!NativePhysicalLinks::same(context.graphics.records[plan.oldGraphic.slot].owner,actor))return false;int32_t terrain;if(!nativeTerrainHeightOnly(context,drip.position[0],drip.position[2],terrain))return false;plan.splash.state.position({drip.position[0],terrain,drip.position[2]});plan.birth=true;}out=std::move(plan);return true;
+ }
+ bool applyNativeLiquidGroundImpact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
+  NativeLiquidGroundImpactPlan plan;if(!prepareNativeLiquidGroundImpact(context,actor,plan))return false;if(preflight)return true;if(plan.birth){NativeTransientPool::Handle splash;if(!commitNativeSharedTransientConstruction(context,plan.splash,splash))throw std::runtime_error("Native ground splash lost admitted effect owner");auto& metadata=context.transientGraphicMetadata[plan.oldGraphic.slot];metadata.palette=0x6009;metadata.paletteKnown=true;}const int index=nativeLiquidDrips.find(actor);if(index<0)throw std::runtime_error("Native ground splash lost dying droplet");markNativeLiquidDripDead(liquidDrips[index]);return true;
  }
  //47aa50(model,initial scale,growth,life,fade) wraps479d60. Zero-angle
  //483bd0/mode2 is exactly identity. Keep raw node scale separate from the

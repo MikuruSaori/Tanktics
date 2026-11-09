@@ -1,13 +1,13 @@
 # Tanktics project record
 
-Last updated: 2026-11-08. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
+Last updated: 2026-11-09. This is the central progress and handoff record. Maintain it with substantive project work; see [project instructions](../AGENTS.md).
 
 The user has verified this file locally. When asked about progress, direct them here; File Explorer and Notepad are their confirmed access method.
 
-## Current working checkpoint and continuation priorities (2026-11-08)
+## Current working checkpoint and continuation priorities (2026-11-09)
 
 <!-- current-snapshot:start -->
-Current snapshot (2026-11-08):
+Current snapshot (2026-11-09):
 
 - **Delivery rule (user2026-11-01):** AGENTS.md now makes frequent genuine normal-build integrations the immediate delivery priority while preserving the complete faithful-port objective. Distinguish researched, implemented/tested, normal-host connected, installed and user-accepted states. Original-level automated runs remain test-only; no invented behavior, throwaway demos, whole-engine gate by default, or automatic dependency expansion. Preserve installed feature histories and existing main/release acceptance requirements.
 
@@ -40,6 +40,20 @@ Current snapshot (2026-11-08):
 - **Tracker scheduling (2026-11-07 late):** Fresh tracker read includes new TKT-054 StoneAge5 receiver-water patrol apparently static. It remains queued with052 tread marks and053 treadmill boulder floor;051 crash remains first priority. No Stage6 core expansion while these reports are untriaged.044 remains user-verified/resolved.
 
 <!-- current-snapshot:end -->
+
+## Physical ground splash normal-host O0 checkpoint (2026-11-09; not installed)
+
+Original49d590 now has a reusable pure plan/commit for actual class19 subtype7 registry participants:construct correct material kind6/model639+material,copy logicalXZ and original4ae290 terrainY,write dying actor graphic6009 only after successful allocation,mark16 even when full. Ordinary stepNativeLiquidDripContacts invokes it under normal presentation binding;upstream contact20 and remaining physical phases/cleanup stay unchanged. All native retained velocity/clock history remains constructor-owned. No global actor-pair activation,new physics,artificial owner or duplicate splash.
+
+NEW1079 checks pass through actual normal L0 resources:all7 matching material constructors,preflight/pause/noRNG,56 exact cached-frame/pixel/coverage render visits,natural8visit cleanup each,full paired-pool pressure and failure semantics. Existing normal wet-object fixture now lifts real boulder/sheep from authored water and carries over an unmodified clear dry patch. Normal complete frames produce11/23 water splashes,including4/12 actual physical-drop deaths with6009 on their released graphic records. Their new splash pixels enter ordinary native presentation. This distinguishes physical contact from particle-only splashes without installing observer callbacks,faking contacts or replacing movement. Enhanced wetcarry349 checks pass,along with132fire/243fade/1092burnframes/196rings and retained cargo/combat.
+
+Full final O0 cargo and cannon ACTUALexit0 (liquid-ground-final-{cargo,cannon}-o0);controlled/descriptive stderr retained. First compile exposed declaration order for nested plan type and a mixed-auto test declaration;corrected before runtime testing. Intermediate cargo also passed before stronger physical-landing witness was added;not additional gameplay fixes. Feature diff review/whitespace and policy263/no unexpected/missing pass. Optimized compile running;normal installed2f6cca9/2793BBB8 still unchanged. Next:five optimized gates before installation;then inspect actual normal lava-root owner readiness before choosing its existing recovered presenter. No unaccepted main merge.
+
+## Physical droplet ground-splash delivery candidate (2026-11-08; selected)
+
+Previous goal turn made progress:shared native fire/audio installed2793BBB8. Fresh tracker TKT-064 deferred7/TKT-067 deferred3 unchanged;no new crash evidence. Primary candidate:normal StoneAge1 wet boulder/sheep/part lifted over dry ground automatically emits actual physical residue;when it lands,stepNativeLiquidDripContacts should call original49d590 ->47a8c0 liquid-matched kind6 splash, set old droplet graphic palette6009 only on successful splash allocation, and mark actor dead regardless of allocation. Baseline2f6cca9/2793BBB8;normal root movement remains unchanged,as do deferred global actor pairs. Existing actual native drop actor/graphic,kind6 constructors,terrain-height-only sample and shared effect render/frame/cleanup are already present. Minimum connection:landing presentation with the actual original material,logical X/Z and source terrain Y;no full contact-engine gate. First measure existing normal wet-object births/landing owners and source constructor readiness;then test normal frame landing,splash pixels,source palette,allocation failure,pause and cleanup before promotion.
+
+Audit also found normal lava-root pulse still uses portable heat622 whereas original49f0e0 calls47a7a0(0),native kind5/model634. Full native root callback additionally checks class20snapshot/graphic before material dispatch;do not globally bind it without actual normal readiness or fabricate alternate callbacks. Preserve this finding for a later coherent root slice;ground-splash has a shorter independently complete route and directly reuses wet-object work.
 
 ## Native fire shared with normal gameplay and installed (2026-11-08)
 
