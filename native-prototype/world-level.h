@@ -8251,6 +8251,32 @@ void levelBoulderGroundRollingTests(){
  physics.translate(group,ContactVector{40,-physics.world.parts[body].bounds[2]/65536.0,40}-physics.position(body));physics.states[group]={};physics.states[group].grounded=true;physics.requestRootMotion(group,false);const auto idle=angles();const int previousCalls=calls;physics.step();check(angles()==idle&&calls==previousCalls,"Stationary boulder on flat terrain gains no idle rotation");
  std::cout<<checks<<" playable original grounded boulder rolling source slope visibility and once-per-frame checks passed\n";
 }
+void levelBoulderEdgeCaptureTests(){
+ int checks=0;for(const auto outward:{std::array<int,2>{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}}){
+  auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level);auto& sim=*storage;auto& p=sim.physics;auto& c=level->components;auto& crane=sim.carrier;int rock=-1;
+  for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level->data.entities[p.world.sourceObstacles[i][1]].subtype==0){rock=sim.registerResource(int(i));break;}
+  if(rock<0)throw std::runtime_error("Edge capture requires original boulder geometry");
+  p.world.obstacles.clear();p.sceneContactLeaves={};p.anchoredParent={};p.activateObstacle={};p.sceneContactOutcome={};p.contactOutcome={};p.integrateGroup={};
+  for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);
+  for(size_t id=0;id<c.pieces.size();id++)if(int(id)!=rock)c.remove(int(id));
+  crane.x=crane.z=0;crane.y=504480/65536.0;crane.yaw=0;crane.motion={};crane.motion.commanded=true;crane.magnetControl=crane.magnetArmed=true;sim.bird.yaw=3072;
+  const auto rig=crane.rigBox();const double high=p.world.dimension-1;
+  crane.x=outward[0]<0?rig.half.x-rig.center.x:outward[0]>0?high-rig.half.x-rig.center.x:high/2;crane.z=outward[1]<0?rig.half.z-rig.center.z:outward[1]>0?high-rig.half.z-rig.center.z:high/2;
+  const auto b=p.box(rock);p.translate(rock,{std::clamp(crane.x,b.half.x,high-b.half.x)-b.center.x,-p.world.parts[rock].bounds[2]/65536.0-p.position(rock).y,std::clamp(crane.z,b.half.z,high-b.half.z)-b.center.z});p.states[rock]={};p.states[rock].grounded=true;
+  const auto before=ContactVector{crane.x,crane.y,crane.z};if(!crane.grab(rock,true))throw std::runtime_error("Edge fixture starts regular magnet seeking");
+  auto tick=[&](){sim.commitNativeCarrierBasePoses();crane.prepareMagnet();crane.stepPhysical(3072);crane.step(true);};
+  if(outward==std::array<int,2>{-1,0}){
+   ContactObstacle ceiling{};ceiling.kind=3;ceiling.gate=-1;ceiling.flags=4;ceiling.mass=65536;ceiling.position={int(std::lround(crane.x*65536)),3*65536,int(std::lround(crane.z*65536))};ceiling.bounds={-3*65536,3*65536,-8192,8192,-3*65536,3*65536};p.world.obstacles.push_back(ceiling);p.obstacleAlive.assign(1,true);p.protectedObstacles.assign(1,false);
+   for(int frame=0;frame<32;frame++)tick();++checks;if(crane.attached||p.position(rock).y>=3)throw std::runtime_error("Map-edge capture still refuses an intervening solid ceiling");p.world.obstacles.clear();
+  }
+  for(int frame=0;frame<80&&!crane.attached;frame++)tick();
+  ++checks;if(!crane.attached)throw std::runtime_error("Stationary map-edge magnet captures risen boulder without a finishing wiggle");
+  ++checks;if((ContactVector{crane.x,crane.y,crane.z}-before).length()>1.0/65536)throw std::runtime_error("Edge capture cannot manufacture inward crane motion");
+  ++checks;if(!crane.release(false))throw std::runtime_error("Edge-captured boulder releases through normal interaction");crane.magnetArmed=false;
+  for(int frame=0;frame<80;frame++)tick();++checks;if(p.position(rock).y+p.world.parts[rock].bounds[2]/65536.0>.1)throw std::runtime_error("Edge-captured boulder remains free to fall after release");
+ }
+ std::cout<<checks<<" actual boulder stationary edge/corner attraction capture and release checks passed\n";
+}
 void levelBoulderBoundarySeekingTests(){
  int checks=0;for(const auto outward:{std::array<int,2>{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}}){
   LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& c=level.components;int rock=-1;

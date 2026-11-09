@@ -225,7 +225,9 @@ struct Crane {
  bool captureMagnet(int id){
   if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
-  if(physics->worldSweep(physics->box(id),delta,part.group).hit)return false;
+  //48ad10 parents an overlapping load before the expanded rig owns map bounds.
+  //Keep scene/terrain clearance; an independent-load map veto is spurious.
+  if(physics->worldSweep(physics->box(id),delta,part.group,false,false,false,{},false).hit)return false;
   captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};if(attachmentChanged)attachmentChanged(id,true);status="Magnet contact captured component";return true;
  }
  int pick(double px,double py,int exclude=-1)const{
