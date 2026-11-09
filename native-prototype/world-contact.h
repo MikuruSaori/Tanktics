@@ -418,10 +418,11 @@ struct ContactPhysics {
  void impulse(int a,int b,ContactVector normal,int targetMass){if(parented(b)&&c.stacks[a].size()>1){carrierTankImpulse(a,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}if(parented(a)&&b>=0&&c.stacks[b].size()>1){carrierTankImpulse(b,parentBody.mass,*parentBody.velocity,parentBody.position);if(parentBody.contacted)*parentBody.contacted=true;return;}auto& velocity=parented(a)?*parentBody.velocity:states[a].velocity;impulseBody(responseMass(a),velocity,b,bodyResponseNormal(a,b,normal),targetMass);if(!parented(a))requestRootMotion(a,true);if(parented(a)&&parentBody.contacted)*parentBody.contacted=true;}
  void repelVelocity(ContactVector& v,ContactVector toward){v.y+=0x1999/65536.0;toward.y=0;double length=toward.length();if(length){v.x+=quant(toward.x/length*(0x1999/65536.0));v.z+=quant(toward.z/length*(0x1999/65536.0));}else{v.x+=(random()%0x3333-0x1999)/65536.0;v.z+=(random()%0x3333-0x1999)/65536.0;}}
  void repel(int group,ContactVector toward){repelVelocity(states[group].velocity,toward);}
- //496bf0 class9 versus transmitter17 or wrapper26: impulse then496920.
+ //496bf0 class9 versus14/17/21/24/26/30-33: impulse then496920.
  //The portable scheduling flag must retain the new velocity; do not sleep it
  //as a resting prop support. Carried bodies follow their root actor dispatch.
- bool resourceSceneResponse(int group,const ContactObstacle& obstacle){if((obstacle.nativeClass!=17&&obstacle.nativeClass!=26)||parented(group)||c.stacks[group].empty()||c.pieces[c.stacks[group].front()].entityType!=9)return false;const auto point=ContactVector{obstacle.position[0]/65536.0,obstacle.position[1]/65536.0,obstacle.position[2]/65536.0};repel(group,position(c.stacks[group].front())-point);states[group].moving=true;return true;}
+ static bool resourceRepelledByClass(int cls){switch(cls){case 14:case 17:case 21:case 24:case 26:case 30:case 31:case 32:case 33:return true;default:return false;}}
+ bool resourceSceneResponse(int group,const ContactObstacle& obstacle){if(!resourceRepelledByClass(obstacle.nativeClass)||parented(group)||c.stacks[group].empty()||c.pieces[c.stacks[group].front()].entityType!=9)return false;const auto point=ContactVector{obstacle.position[0]/65536.0,obstacle.position[1]/65536.0,obstacle.position[2]/65536.0};repel(group,position(c.stacks[group].front())-point);states[group].moving=true;return true;}
 
  // 49d100 aligns the tank/carrier normal horizontally, then restores every
  // tank velocity word. Only the carrier retains impulse and496920 repulsion.
