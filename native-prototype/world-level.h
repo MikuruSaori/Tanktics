@@ -1703,7 +1703,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    //40d470/40d750 consume every other class20 subtype without credit, sound or copies.
    if(powerupPose)powerupPose->flags|=16u;
    // 43c500/40d470 dispatch factory repair without the tank's arming gate.
-   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else if(!discard){sidebarInspection.clear([this](){sidebarInspection.inspectionRefresh();});f.credit(value);f.accepted++;emitFactoryIntake(f,id);notifySidebarStock(f);}return true;
+   if(boost){boostFactory(f);const auto& origin=level.data.entities[f.source].source;worldSound(physics.sound,4,0x50,origin[0]/65536.0,origin[1]/65536.0,origin[2]/65536.0);}else if(delay)factoryDelayPowerup(f);else if(repair){f.health.repair();const auto point=physics.position(id);worldSound(physics.sound,4,0x51,point.x,point.y,point.z);}else if(!discard){sidebarInspection.clear([this](){sidebarInspection.inspectionRefresh();});if(part.entityType==9&&part.variant==4)worldSound(physics.sound,4,0x26,f.intake.position[0]/65536.0,f.intake.position[1]/65536.0,f.intake.position[2]/65536.0);f.credit(value);f.accepted++;emitFactoryIntake(f,id);notifySidebarStock(f);}return true;
   }
   return false;
  }
