@@ -308,6 +308,7 @@ struct ContactPhysics {
  // worldSweep adds terrain and boundaries. Complete loose-root profiles
  // use49e2c0 below; other scenery retains its existing conservative adapter.
  using SweepAdmission=std::function<bool(int,const ContactObstacle*)>;
+ using ObstacleAdmission=std::function<bool(const ContactObstacle*)>;
  bool sourceSceneryContact(int group,ContactVector offset,ContactSweep& result,const SweepAdmission& admit={})const{
   ContactSceneryProfile profile;if(!sceneryProfile||group<0||group>=int(c.stacks.size())||c.stacks[group].size()!=1||!sceneryProfile(group,profile))return false;
   const int id=c.stacks[group].front();const auto point=position(id)+offset;const NativeSceneryPointQuery::Point center{int32_t(std::llround(point.x*65536)),int32_t(std::llround(point.y*65536)),int32_t(std::llround(point.z*65536))};NativeSceneryPointQuery::Bounds worldBounds;
@@ -320,10 +321,10 @@ struct ContactPhysics {
   }
   return true;
  }
- ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,const SweepAdmission& admit={})const{
+ ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,const SweepAdmission& admit={},const ObstacleAdmission& obstacleAdmit={})const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   auto obstacles=collisionObstacles(excludedGroup);if(projectile&&projectileLeaves)projectileLeaves(obstacles);
-  for(const auto* obstacle:obstacles){if(admit&&!admit(-1,obstacle))continue;auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
+  for(const auto* obstacle:obstacles){if((admit&&!admit(-1,obstacle))||(obstacleAdmit&&!obstacleAdmit(obstacle)))continue;auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
   for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;if(!admit&&pointGroupContact&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&!c.stacks[excludedGroup].empty()){ContactSweep point;const auto offset=body.center-box(c.stacks[excludedGroup].front()).center+delta;if(pointGroupContact(excludedGroup,int(group),offset,point)){consider(point);continue;}}for(int id:c.stacks[group])if(collidable(id)&&(!admit||admit(id,nullptr))){auto hit=contactSweep(body,delta,box(id),recoverInitial);if(hit.hit&&bodyContactAdmission){ContactVector offset=delta*hit.fraction;if(excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&!c.stacks[excludedGroup].empty())offset=offset+body.center-box(c.stacks[excludedGroup].front()).center;if(!bodyContactAdmission(excludedGroup,id,offset))continue;}hit.group=int(group);hit.piece=id;hit.targetMass=responseMass(int(group));consider(hit);}}
   //49e2c0 is a destination-point query. Keep unrelated swept solids above,
   //but do not replace its original loose-body envelope with a box diagonal.
@@ -351,8 +352,8 @@ struct ContactPhysics {
  // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
  // those columns exactly, pruning entire tiles below the swept body's bottom.
  // This is the portable height field, not a recovered original triangle solver.
- ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false,const SweepAdmission& admit={},bool includeMapBounds=true)const{
-  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial,projectile,admit);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false,const SweepAdmission& admit={},bool includeMapBounds=true,const ObstacleAdmission& obstacleAdmit={})const{
+  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial,projectile,admit,obstacleAdmit);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   // Existing boundary overlap permits tangent/falling motion during recovery.
   // Blocking zero normal speed traps a rotated load outside a corner forever.

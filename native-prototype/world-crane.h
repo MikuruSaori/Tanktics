@@ -106,6 +106,7 @@ struct Crane {
  std::function<void(int)> beforeGrab;
  std::function<void(int,bool)> attachmentChanged;
  std::function<void()> recalled;
+ std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
  void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
@@ -127,8 +128,9 @@ struct Crane {
    const ContactBox turn{{x,y+(rigBounds[2]+rigBounds[3])/131072.0,z},{radius,(rigBounds[3]-rigBounds[2])/131072.0,radius},{1,0,0},{0,0,1}};
    auto hit=physics->worldSweep(turn,{},excluded);if(hit.hit){hit.turnOnly=true;return hit;}
   }
-  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial);
-  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
+  const ContactPhysics::ObstacleAdmission admit=sceneObstacleAdmission&&attached&&c.pieces[held].entityType==9&&heading==yaw?ContactPhysics::ObstacleAdmission([&](const ContactObstacle* obstacle){return sceneObstacleAdmission(destination,heading,obstacle);}):ContactPhysics::ObstacleAdmission{};
+  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial,false,false,{},true,admit);
+  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial,false,false,{},true,admit);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
   return hit;
  }
  // Backend only: the accepted pointer adapter never enters this path.
