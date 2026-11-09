@@ -8170,7 +8170,7 @@ void levelAdjacentRockTests(){
   const auto first=p.box(rocks[0]),second=p.box(rocks[1]);p.translate(rocks[1],{first.half.x+second.half.x+gap+first.center.x-second.center.x,0,0});crane.x=center?(p.position(rocks[0]).x+p.position(rocks[1]).x)/2:p.position(rocks[0]).x;
   if(gap<0&&!center){const auto separation=contactSeparation(p.box(rocks[1]),p.box(rocks[0]));const auto correction=separation.normal*(separation.distance+3.0/65536);const auto b=p.box(rocks[1]);ContactObstacle wall{};wall.kind=3;wall.gate=-1;wall.flags=4;wall.mass=65536;wall.position={int(std::lround((b.center.x+b.half.x+.005+1024/65536.0)*65536)),0,20*65536};wall.bounds={-1024,1024,-65536,10*65536,-3*65536,3*65536};p.world.obstacles.push_back(wall);check(p.worldSweep(p.box(rocks[1]),correction,rocks[1],true).hit,"Adjacent-rock recovery refuses correction through an intervening thin solid");const auto before=p.position(rocks[1]);p.launch(rocks[1]);p.step(rocks[0]);check(std::abs(p.position(rocks[1]).x-before.x)<1.0/65536&&!contactOverlap(p.box(rocks[1]),p.box(wall)),"Blocked overlap recovery leaves the neighboring rock clear of the thin solid");p.world.obstacles.clear();}
   double maxOtherRise=0;const double floor=p.position(rocks[1]).y;int attachedTick=-1;
-  for(int tick=0;tick<220;tick++){if(center&&tick>=80&&tick<84)crane.motion.queue(-16,0);crane.prepareMagnet();crane.stepPhysical(3072);crane.step(true);if(crane.attached&&attachedTick<0)attachedTick=tick;const int other=crane.held==rocks[0]?rocks[1]:rocks[0];maxOtherRise=std::max(maxOtherRise,p.position(other).y-floor);check(crane.held<0||crane.rigMass==crane.art.mass+(crane.attached?p.world.parts[crane.held].mass:0),"Adjacent rock contact never adds a second magnet attachment or its mass");}
+  for(int tick=0;tick<220;tick++){if(center&&tick>=80&&tick<84)crane.motion.queue(-16,0);sim.commitNativeCarrierBasePoses();crane.prepareMagnet();crane.stepPhysical(3072);crane.step(true);if(crane.attached&&attachedTick<0)attachedTick=tick;const int other=crane.held==rocks[0]?rocks[1]:rocks[0];maxOtherRise=std::max(maxOtherRise,p.position(other).y-floor);check(crane.held<0||crane.rigMass==crane.art.mass+(crane.attached?p.world.parts[crane.held].mass:0),"Adjacent rock contact never adds a second magnet attachment or its mass");}
   check(attachedTick>=0&&crane.held==rocks[0],"Touching or initially overlapping original rocks permit one capture after a clear approach");check(maxOtherRise<.125,"Neighboring original rock is not carried upward by the selected resource");check(!contactOverlap(p.box(rocks[0]),p.box(rocks[1])),"Completed adjacent-rock pickup leaves separate collision volumes");
  }
  std::cout<<checks<<" adjacent original-rock pickup and guarded overlap-recovery checks passed\n";
@@ -8236,6 +8236,24 @@ void levelBoulderGroundRollingTests(){
  physics.translate(group,ContactVector{40,-physics.world.parts[body].bounds[2]/65536.0,40}-physics.position(body));physics.states[group]={};physics.states[group].grounded=true;physics.requestRootMotion(group,false);const auto idle=angles();const int previousCalls=calls;physics.step();check(angles()==idle&&calls==previousCalls,"Stationary boulder on flat terrain gains no idle rotation");
  std::cout<<checks<<" playable original grounded boulder rolling source slope visibility and once-per-frame checks passed\n";
 }
+void levelBoulderBoundarySeekingTests(){
+ int checks=0;for(const auto outward:{std::array<int,2>{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}}){
+  LoadedLevel level("L:0");LevelSimulation sim(level);auto& p=sim.physics;auto& c=level.components;int rock=-1;
+  for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level.data.entities[p.world.sourceObstacles[i][1]].subtype==0){rock=sim.registerResource(int(i));break;}
+  if(rock<0)throw std::runtime_error("Seeking boundary fixture needs original boulder");
+  p.world.obstacles.clear();p.sceneContactLeaves={};p.anchoredParent={};p.activateObstacle={};p.sceneContactOutcome={};p.contactOutcome={};p.integrateGroup={};
+  for(auto& cell:p.world.cells){cell.base=cell.shape=cell.water=0;cell.material={0,0,0,0};}std::fill(p.world.samples.begin(),p.world.samples.end(),0);std::fill(p.world.slopes.begin(),p.world.slopes.end(),0);
+  for(size_t id=0;id<c.pieces.size();id++)if(int(id)!=rock)c.remove(int(id));
+  const auto b=p.box(rock);const double high=p.world.dimension-1;const ContactVector edge{outward[0]<0?b.half.x:outward[0]>0?high-b.half.x:high/2,3,outward[1]<0?b.half.z:outward[1]>0?high-b.half.z:high/2};
+  p.translate(rock,{edge.x-b.center.x,edge.y-b.center.y,edge.z-b.center.z});p.states[rock]={};const auto before=p.position(rock);
+  // Regular seeking integration before parenting. No capture callback or
+  // forced attachment: horizontal correction must preserve upward travel.
+  p.step(rock,rock,{outward[0]*.125,.125,outward[1]*.125});
+  ++checks;if(p.position(rock).y<=before.y+.1)throw std::runtime_error("Map-edge magnet pull retains upward travel after horizontal boundary clamping");
+  const auto after=p.box(rock);++checks;if(after.center.x-after.half.x< -1.0/65536||after.center.x+after.half.x>high+1.0/65536||after.center.z-after.half.z< -1.0/65536||after.center.z+after.half.z>high+1.0/65536)throw std::runtime_error("Seeking boulder still respects horizontal map limits");
+ }
+ std::cout<<checks<<" original boulder pre-capture edge/corner seeking checks passed\n";
+}
 void levelBoulderEdgeTests(){
  int checks=0,failedFalls=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(const auto outward:{std::array<int,2>{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}})for(int heading:{0,512,1024,1536}){
@@ -8247,7 +8265,7 @@ void levelBoulderEdgeTests(){
   if(heading==0){const double high=p.world.dimension-1;const ContactVector root{outward[0]<0?.25:outward[0]>0?high-.25:high/2,6,outward[1]<0?.25:outward[1]>0?high-.25:high/2};const auto overlap=contactBounds(root,{{-32768,32768,-32768,32768,-32768,32768}},0);check(!p.worldSweep(overlap,{0,-.25,0},rock,true).hit,"Existing map-edge/corner overlap permits falling without worsening intrusion");check(p.worldSweep(overlap,{outward[0]*.25,-.25,outward[1]*.25},rock,true).hit,"Map-edge recovery still rejects outward travel");check(!p.worldSweep(overlap,{-outward[0]*.25,-.25,-outward[1]*.25},rock,true).hit,"Map-edge recovery admits checked inward travel");check(p.worldSweep(overlap,{0,-.25,0},rock,false).hit,"Ordinary sweep never silently ignores initial map overlap");if(outward[0]&&outward[1])check(!p.worldSweep(overlap,{-outward[0]*.25,0,0},rock,true).hit,"Corner recovery can separate one boundary while remaining tangent to the other");}
   crane.x=outward[0]<0?8:outward[0]>0?p.world.dimension-9:p.world.dimension/2;crane.z=outward[1]<0?8:outward[1]>0?p.world.dimension-9:p.world.dimension/2;crane.y=504480/65536.0;crane.yaw=heading;crane.motion={};crane.motion.commanded=true;crane.magnetControl=crane.magnetArmed=true;
   const auto position=p.position(rock);p.translate(rock,ContactVector{crane.x,-p.world.parts[rock].bounds[2]/65536.0,crane.z}-position);p.states[rock]={};p.states[rock].grounded=true;check(crane.grab(rock,true),"Boundary fixture uses regular magnet seeking");
-  auto tick=[&](int dx,int dz,int yaw){crane.motion.queue(int16_t(dx),int16_t(dz));crane.prepareMagnet();crane.stepPhysical((yaw-1024)&4095);crane.step(true);};
+  auto tick=[&](int dx,int dz,int yaw){crane.motion.queue(int16_t(dx),int16_t(dz));sim.commitNativeCarrierBasePoses();crane.prepareMagnet();crane.stepPhysical((yaw-1024)&4095);crane.step(true);};
   for(int i=0;i<160&&!crane.attached;i++)tick(0,0,heading);check(crane.attached,"Boulder captures normally before approaching map boundary");
   for(int i=0;i<100;i++)tick(outward[0]*16,outward[1]*16,heading);
   if(heading==0&&bool(outward[0])!=bool(outward[1])){const double before=outward[0]?crane.z:crane.x;for(int i=0;i<80;i++)tick(outward[0]*40+(outward[1]?4:0),outward[1]*40+(outward[0]?4:0),heading);const double along=(outward[0]?crane.z:crane.x)-before;check(along>6,"Loaded crane preserves shallow tangent motion along each map edge at V flight speed");}
