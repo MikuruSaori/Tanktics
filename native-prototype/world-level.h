@@ -5136,6 +5136,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void publishPlayableTankContactPoses(){
   if(paused||bodyDynamics==BodyDynamics::NativeConstructor||!nativeSharedTransientTick)return;for(int group=0;group<int(tanks.size());group++)if(tanks[group].live&&!level.components.stacks[group].empty())if(!publishPlayableTankContactPose(group))throw std::runtime_error("Ordinary tank lost original pose/member/grid publication");
  }
+ //Publish an already completed native class20 root to the normal query/render
+ //view. This copies source state only: no translation callback, new snapshot,
+ //force, animation tick or second physics pass.
+ bool publishNativePowerupBodyView(WorldActorLedger::Handle actor){
+  if(paused||!actors.valid(actor)||actors.slots[actor.slot].nativeClass!=20)return false;const int body=actorOwners.bodyForActor(actor);const auto* state=nativeUnparentedBodyContactPose(actor);if(!state||!state->pose.known||!state->motion.freeKnown()||!(state->motion.known&2u)||!state->nativeVelocityOwned||body<0||body>=int(level.components.pieces.size())||body>=int(physics.leafMotion.size()))return false;auto& part=level.components.pieces[body];const int group=part.group;if(!part.active||part.entityType!=20||group<0||group>=int(physics.states.size())||level.components.stacks[group].size()!=1||level.components.stacks[group].front()!=body)return false;std::array<int32_t,3> velocity;if(!nativePhysicalRootVelocity(actor,velocity))return false;const auto& matrix=state->pose.world;const auto at=SourceCombat::worldPoint({matrix[3],matrix[7],matrix[11]});part.x=int(std::floor(at.x));part.z=int(std::floor(at.z));part.offsetX=at.x-part.x;part.offsetZ=at.z-part.z;part.y=at.y;part.pitch=state->pose.angles[0];part.yaw=state->pose.angles[1];part.roll=state->pose.angles[2];part.turn=part.spinYaw=part.localYaw=0;part.airborne=state->motion.isFree();physics.world.parts[body].flags=state->flags;physics.leafMotion[body]=state->motion;auto& view=physics.states[group];view.velocity=SourceCombat::worldPoint(velocity);view.moving=(state->flags&1u)!=0;view.grounded=!state->motion.isFree();view.submerged=(state->motion.bits&2u)!=0;view.liquidMaterial=state->liquidState.material;return true;
+ }
  //491d10 reads the actor's current applied center. Ordinary crane motion
  //already owns its load's world pose; publish that view just as independent
  //compatibility bodies do. This does not adopt native carry/contact ownership,
