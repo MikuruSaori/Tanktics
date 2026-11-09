@@ -2567,18 +2567,25 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   componentEffects->nativeInitialCloud=[this,context,owner](const ComponentEffectPose& pose){if(owner.expired())throw std::runtime_error("Expired native component cloud owner");NativeTransientPool::Handle cloud;const auto result=constructNativeSharedTransient(*context,3,0,0,nativeGeneralTransientServices(*context),cloud);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved native component cloud birth");if(result==SharedTransientCreated){context->transientState[cloud.slot].position(pose.position);context->transientState[cloud.slot].velocity=pose.velocity;}return cloud;};componentEffects->nativeFinalCloud=[this,context,owner](const std::array<int32_t,3>& position){if(owner.expired())throw std::runtime_error("Expired native final component cloud owner");NativeTransientPool::Handle cloud;const auto result=constructNativeSharedTransient(*context,3,1,0,nativeGeneralTransientServices(*context),cloud);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved native final component cloud birth");if(result==SharedTransientCreated)context->transientState[cloud.slot].position(position);return cloud;};componentEffects->nativeFragmentTrail=[this,context,owner](const std::array<int32_t,3>& position){if(owner.expired())throw std::runtime_error("Expired native component trail owner");NativeTransientPool::Handle cloud;const auto result=constructNativeSharedTransient(*context,3,2,0,nativeGeneralTransientServices(*context),cloud);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved native component trail birth");if(result==SharedTransientCreated){auto point=position;for(auto& value:point)value=ModelEffect::add(value,(physics.random()&0xffff)-0x8000);context->transientState[cloud.slot].position(point);context->transientGraphicMetadata[context->transientGraphics[cloud.slot].slot].palette=0x8009;}return cloud;};
   playableComponentDeathPresentationOwner=context->clockLifetime;playableComponentDeathPresentationBound=true;return true;
  }
+ bool playableLiquidTransitionBound=false;std::weak_ptr<void> playableLiquidTransitionOwner;
+ bool initializePlayableLiquidTransitionPresentation(){
+  if(playableLiquidTransitionBound)return nativeResources&&nativeLiquidTransitionEmitter&&playableLiquidTransitionOwner.lock()==nativeResources->clockLifetime;
+  if(paused||level.powerupTicks||nativeLiquidTransitionEmitter||!nativeResources||!nativeSharedTransientTick||!nativeSharedEffectPresentation)return false;
+  nativeLiquidTransitionEmitter=nativeSharedLiquidTransitionEmitter(*nativeResources);playableLiquidTransitionOwner=nativeResources->clockLifetime;playableLiquidTransitionBound=true;return true;
+ }
  bool initializePlayableSharedEffects(){
-  if(nativeLiquidTransitionEmitter||!initializePlayableTransientFrame()||!initializePlayableTransmitterPlacement()||!initializePlayableTransmitterMotion()||!initializePlayableTransmitterGraphics()||!initializePlayableBoulderPrivate()||!initializePlayableFactoryContact()||!initializePlayableReceiverContact()||!initializePlayableStructureMotion())return false;auto* context=nativeResources.get();nativeLiquidTransitionEmitter=nativeSharedLiquidTransitionEmitter(*context);
+  if(nativeLiquidTransitionEmitter||!initializePlayableTransientFrame()||!initializePlayableTransmitterPlacement()||!initializePlayableTransmitterMotion()||!initializePlayableTransmitterGraphics()||!initializePlayableBoulderPrivate()||!initializePlayableFactoryContact()||!initializePlayableReceiverContact()||!initializePlayableStructureMotion())return false;if(!initializePlayableLiquidTransitionPresentation())return false;
   if(!initializePlayableCombatPresentation()||!initializePlayableComponentDeathPresentation())return false;return initializePlayablePowerupCopies();
  }
  //The actual frontend and gameplay regressions share this level-dependent boot.
- //Early StoneAge levels still need combat presentation after MotorEffects
- //creates their normal transient owner; broad structure/liquid setup stays separate.
+ //Early levels bind shared presenters after MotorEffects creates the normal
+ //transient owner; broad structure motion remains a separate cold startup.
  void initializePlayableLevelEffects(){
   if((level.def.index==2||level.def.index==3||level.def.index==4||level.def.index==5)&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
   if(!initializePlayableMotorEffects())throw std::runtime_error("Unresolved playable motor effects");
   if(!initializePlayableCombatPresentation())throw std::runtime_error("Unresolved playable combat presentation");
   if(!initializePlayableComponentDeathPresentation())throw std::runtime_error("Unresolved playable component destruction presentation");
+  if(!initializePlayableLiquidTransitionPresentation())throw std::runtime_error("Unresolved playable liquid transition presentation");
   if(!nativePowerupDelivery&&!initializePlayablePowerupCopies())throw std::runtime_error("Unresolved playable powerup copy effects");
  }
 
