@@ -41,6 +41,15 @@ Current snapshot (2026-11-08):
 
 <!-- current-snapshot:end -->
 
+## Next primary candidate: ordinary early-level boulder destruction ownership (2026-11-08)
+
+Fresh tracker remains036ready31,064deferred7,067deferred3. Verified native-ring checkpoint privately backed up as0e832c1 plus immutable checkpoint/early-liquid-rings-verified-installed-20261108;closed O0probe/object and previous installed world object archived early-liquid-rings-development-20261108,byte-identical candidate removed. Current reusable objects:liquid-ring-world-o2 andcrash-report-main-o2.
+
+Read-only shared-effect audit found a specific next candidate,not an implemented update:baselineb42881b/AD8158A5 -> normalStoneAge1 loose/promoted boulder destroyed by a real shot -> original480b90 scaled mesh fragments,scatter/audio/shake and natural shared-pool cleanup. Original emitter emitNativeSharedBoulderDeath already exists with source-backed allocation-history/RNG/retained-velocity handling and nativeSharedResourceDamageServices uses it in canonical resource packets. However ordinary damagePart and nativeResourcePacketDamage still directly call portable boulderEffects->emit;exact early initializePlayableLevelEffects startup does not initialize the broader boulder private/factory/receiver owners. Existing sourceNativeBoulderContactHandoffTests usesL3 fullShared and explicit native packets;it does NOT establish early normal gunfire delivery. Do not redo the already-covered fullShared constructor tests or claim all boulder deaths are missing.
+
+Minimum next evidence:actual normal early startup plus a genuine original boulder,unpromoted then promoted as appropriate;check native death constructor's pure readiness from real current pose/model/radius and single ordinary damage/deferred-retirement owner. Establish which actual gunfire/area path reaches portable presentation before selecting hook;avoid duplicate health application or allocating a new gameplay actor. Reuse the recovered native emitter if this exact lifetime is ready;do not enable broad factory/receiver/structure movement merely for fragments. If missing private/resource packet ownership proves substantial,compare another independently complete effect route before widening. No new C++ change,readiness result or runtime installation is claimed for this candidate yet.
+
+
 ## Early-level native liquid rings optimized and installed (2026-11-08)
 
 Previous response verified automatic crash intake already installed;no new source change in that response. Fresh tracker036ready31,064deferred7,067deferred3;no new/reopened ticket. Earlier optimized compiler handle74241 is terminal/missing,object exists and no owned clang process;linked completed object without restarting compilation. Sourceb42881b reviewed and private remote branch/O0tag independently confirmed. Repository policy263 passes with no unexpected/missing files.
