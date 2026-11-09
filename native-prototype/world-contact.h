@@ -157,6 +157,7 @@ struct ContactPhysics {
  mutable int nativeSlopeKey=INT32_MIN;mutable std::array<std::array<int32_t,3>,9> nativeSlopeVectors{},nativeSlopeForces{};
  std::function<bool(int)> preserveRootRotation;
  std::function<void(int,int32_t,int32_t,int32_t)> terrainContact;
+ std::function<bool(int,ContactVector&)> terrainResponse;
  std::function<void(int,int,int32_t)> liquidTransition;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -328,6 +329,9 @@ struct ContactPhysics {
   // Movement that worsens any boundary penetration still refuses at fraction0.
   for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0){ContactSweep hit{true,true,0,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}else if(speed<0&&distance+speed<0){ContactSweep hit{true,false,distance/-speed,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}
   if(groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
+  //49d9b0 samples class20 at its applied destination, using nominal lowerY.
+  //Terrain sample-column sides must not become walls or consume restitution.
+  if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1&&!parented(excludedGroup)){const int id=c.stacks[excludedGroup].front();if(c.pieces[id].entityType==20){const auto point=position(id)+(body.center-box(id).center)+delta;if(point.y+world.parts[id].bounds[2]/65536.0<world.height(point.x,point.z)/65536.0)consider(ContactSweep{true,false,1,{0,1,0}});return result;}}
   //49d9b0/49d1a0 observes independent components and ordinary class9
   //boulder/sheep terrain at actor X/Z plus nominal lower Y.
   //A footprint sweep can perch a tumbling body above its ground-mode sample
@@ -592,7 +596,8 @@ struct ContactPhysics {
      const bool terrainLanding=hit.group<0&&!hit.obstacle&&hit.normal.y>0.5&&!state.grounded&&state.velocity.y<0;
      if(terrainLanding)landingAudio(int(group),std::abs(state.velocity.y));
      if(hit.obstacle&&hit.obstacle->kind==4&&hit.obstacle->nativeClass!=26&&gridContact)gridContact(id,*hit.obstacle);
-     if((state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0){if(bodyImpact)bodyImpact(id,hit.piece);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(hit.group)).dot(hit.normal)),1.0,hit.piece);}const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
+     const bool sourceTerrain=!hit.mapBoundary&&!hit.obstacle&&hit.group<0&&hit.normal.y>0&&terrainResponse&&terrainResponse(id,state.velocity);
+     if(!sourceTerrain&&(state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0){if(bodyImpact)bodyImpact(id,hit.piece);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(hit.group)).dot(hit.normal)),1.0,hit.piece);}const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
      if(hit.obstacle)resourceSceneResponse(int(group),*hit.obstacle);
      if(c.pieces[id].entityType==9&&!hit.initial){
       // The old first-hit adapter discarded tangential response each tick,
@@ -601,7 +606,7 @@ struct ContactPhysics {
       const auto slideVelocity=state.velocity-hit.normal*std::min(0.0,state.velocity.dot(hit.normal));const auto slide=slideVelocity*((steps-substep-hit.fraction)/steps);
       const auto next=worldSweep(box(id),slide,int(group),true);const double f=next.hit?std::max(0.0,next.fraction-3.0/65536/std::max(slide.length(),1.0/65536)):1;translate(int(group),slide*f);
      }
-     ground(int(group),!terrainLanding);water(int(group),false);status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
+     if(sourceTerrain)finishPointGround(int(group));else ground(int(group),!terrainLanding);water(int(group),false);status=c.pieces[id].entityType==9?"Resource contact":"Component attraction contact";break;
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
