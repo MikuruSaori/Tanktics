@@ -189,7 +189,9 @@ struct Crane {
  bool magnetEnabled()const{return magnetControl?magnetArmed:held>=0;}
  bool queueMagnet(){if(!physics||!art.mass||(tutorial&&!training.control))return false;magnetControl=true;pendingMagnet=true;pendingClick=false;motion.commanded=true;return true;}
  ContactBox magnetBox()const{return contactBounds({x,y,z},art.bounds,(yaw+1024)&4095);}
+ std::function<ContactVector()> appliedMagnetAttractionPoint;
  ContactVector magnetSeekPoint()const{
+  if(magnetControl&&appliedMagnetAttractionPoint)return appliedMagnetAttractionPoint();
   int radius=0;for(int bound:art.bounds)radius=std::max(radius,std::abs(bound));
   // Composed matrix begins at13a. Offsets13e/14e/15e in477e00
   // select columnY, so the nominal upright magnet attracts downward.

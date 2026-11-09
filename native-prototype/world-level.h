@@ -824,6 +824,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
   initializeFactories();for(const auto& f:factories)if(f.owner==playerCarrier.owner&&actors.valid(actorOwners.staticActor(f.source,1))){sidebarInspection.line=true;break;}sidebarInspection.fullRedraw();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return transmitterContact(id,hit,movement)||factoryContact(id,hit,movement);};
   carrier.beforeGrab=[this](int id){if(auto* s=worker(id)){detachWorker(*s);s->mode=0x400;}if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
+  //477e00 reads the current applied magnet Y column, including its native transform.
+  carrier.appliedMagnetAttractionPoint=[this](){std::array<int32_t,3> point;if(!nativeMagnetAttractionPoint(nativeCarrierTransformActors[2],point))throw std::runtime_error("Ordinary magnet lost actual applied attraction point");return SourceCombat::worldPoint(point);};
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
   physics.sceneContactLeaves=[this](int group,std::vector<const ContactObstacle*>& obstacles){
