@@ -537,6 +537,7 @@ struct ContactPhysics {
   // Observe strict penetration before the portable ground response clamps it.
   if(bottom<h&&terrainContact)terrainContact(group,int32_t(std::trunc(p.y*65536)),world.parts[id].bounds[2],world.height(p.x,p.z));
   if(observeLanding&&!state.grounded&&state.velocity.y<0&&bottom<h)landingAudio(group,std::abs(state.velocity.y));
+  if(bottom<h&&terrainResponse&&terrainResponse(id,state.velocity)){finishPointGround(group);status="Original terrain contact";return;}
   translate(group,{0,h-bottom,0});auto normal=groundNormal(p.x,p.z);double component=state.velocity.dot(normal),restitution=world.surfaces.at(world.material(p.x,p.z)*2+1)/65536.0;
   if(component<0)state.velocity=state.velocity-normal*((1+restitution)*component);
   const double rebound=state.velocity.dot(normal);state.grounded=rebound<0.125;
