@@ -3201,7 +3201,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   const int top=level.components.stacks[group].back();const auto parent=actorOwners.body(top);NativeActorCachedPose::Matrix matrix;if(!actors.valid(parent)||!resolveNativeActorAppliedMatrix(context,parent,matrix))return SharedTransientUnresolved;
   const int index=slot==0?1:slot==1?0:2;const auto& art=sharedTimedPowerupArtwork();NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeGeneralTransientConstruction(context,uint16_t(art.models[index]),life,uint16_t(parent.slot),nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result!=SharedTransientCreated)return result;
   const uint8_t sequence=uint8_t(art.sprites.programs[index].sequence);const auto* program=sharedNativeSpriteGraphicCatalog().find(sequence);if(!program||!plan.clocks.sprite.start(sequence,*program))return SharedTransientUnresolved;
-  plan.flags|=2u;plan.state.data[53]|=1u;plan.metadata.flagMask|=1u;plan.metadata.flagBits|=1u;if(plan.metadata.flagBits&8u){plan.metadata.flagMask|=0x10u;plan.metadata.flagBits&=uint8_t(~0x10u);}
+  plan.flags|=0x200u;plan.state.data[53]|=1u;plan.metadata.flagMask|=1u;plan.metadata.flagBits|=1u;if(plan.metadata.flagBits&8u){plan.metadata.flagMask|=0x10u;plan.metadata.flagBits&=uint8_t(~0x10u);}
   const auto write=[&](int word,int32_t value){for(int byte=0;byte<4;byte++)plan.state.data[word*4+byte]=uint8_t(uint32_t(value)>>(byte*8));};for(int word:{0,5,10})write(word,65536);write(7,art.offsets[index][1]*65536);write(11,art.offsets[index][2]*65536);out=std::move(plan);return SharedTransientCreated;
  }
  //443010 copies the source's current graphic model and APPLIED matrix into
