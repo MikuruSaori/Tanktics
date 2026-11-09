@@ -41,6 +41,16 @@ Current snapshot (2026-11-08):
 
 <!-- current-snapshot:end -->
 
+## Shared actor/scenery fire and sound O0 checkpoint (2026-11-08; not installed)
+
+Completed minimum audio dependency: normal startup binds existing407070 native ambient provider, and both scenery4b6a50 and actor482dc0 use one original47a5a0 transient pool via presentPlayableNativeFire. Status/immunity/allocation-failure order unchanged; actual actorUID/ffff and applied birth translation retained. Binding refuses a preexisting portable fire instead of hiding its sound; cold/unbound fixtures keep their prior explicit portable path. Native shared frame/renderer/cleanup owns all normal fires; no alternate IDs or second effect update.
+
+NEW132 total L0/L2 normal fire checks pass, extending104 with actual loose-component ignition, raw actorUID/ffff birth, live-frame survival, native effect/graphic extinction, exact one4:55 ambient identity for both source kinds, no portable duplicate and sound identity removal. Full O0 cargo and cannon ACTUALexit0 (shared-fire-cargo-o0 and shared-fire-cannon-o0). Retained243 fade/1092burnframes,196rings,277wetcarry and normal combat checks pass. Optimized shared-fire compile running; prior scenery-only candidate remains uninstalled. Current installed9ec4f03/3DF3A145 unchanged. Source review/diffcheck pass; no further code changes while compiler/tests live.
+
+## Shared native fire/audio dependency reassessment (2026-11-08; before installation)
+
+All five optimized scenery-only gates ACTUALexit0, candidateF4B46E21 (not installed). Integration review found deviceAmbientSources only uses native transient fire when nativeTransientAmbient is bound; normal startup did not bind it. Installing scenery-only conversion would therefore silence scenery fire. Simply binding it would silence remaining portable actor fire; combining pools would collide source512+slot identities. Minimum faithful dependency is the SAME already-recovered47a5a0 container for ordinary actor burns, then the existing native407070 ambient lookup. No broader actor damage/motion engine is required: nativeActorBurnAccess already owns actual flags/status/appliedpose/nominalbounds. REA482dc0 confirms status write before allocation and only three applied birth translation words, actorUID/ffff. Preserve scenery-only verified source tag; complete shared fire pool rather than install an audio regression or invent alternate namespaces. Next normal tests must verify actor fire and source4:55 ambient for both owner types before repeating optimized gates.
+
 ## Native scenery fire normal-host checkpoint (2026-11-08; O0 verified, installation pending)
 
 Actual native connection now uses original kind1/model636, raw actorUID0/gridUID, unoffset birth position and existing class/graphic/frame owners. Normal grid lookup reads actual static source transform with one1999 X/Z update offset; canonical separate-native contexts keep strict graphic ownership. Original actor-first fallback and heat-before-retirement remain unchanged. No global collision activation or new motion system.
