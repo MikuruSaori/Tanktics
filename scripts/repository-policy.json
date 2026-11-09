@@ -258,6 +258,7 @@
     "bug-tracker/index.html",
     "bug-tracker/start.vbs",
     "bug-tracker/README.md",
-    "bug-tracker/tracker.test.cjs"
+    "bug-tracker/tracker.test.cjs",
+    "bug-tracker/crash-import.cjs"
   ]
 }

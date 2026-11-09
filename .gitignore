@@ -19,6 +19,7 @@
 !/archive-findings.md
 !/archive-index.csv
 !/bug-tracker/README.md
+!/bug-tracker/crash-import.cjs
 !/bug-tracker/index.html
 !/bug-tracker/server.cjs
 !/bug-tracker/start.vbs

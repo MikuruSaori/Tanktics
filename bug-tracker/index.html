@@ -18,12 +18,13 @@
 <button data-view="deferred"><strong id="snapshot-deferred">0</strong><span>Deferred</span><small>Postponed; still unfinished</small></button>
 </section>
 <style>.snapshot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:24px}.snapshot>button{text-align:left;background:#fff;border:1px solid #d8e1d8;border-radius:12px;padding:16px;white-space:normal}.snapshot strong{display:block;font-size:32px;color:#174f3d;line-height:1.2}.snapshot span{display:block;font-weight:650;margin-top:6px}.snapshot small{display:block;color:#627467;font-size:12px;margin-top:4px}.snapshot>button:nth-child(2){background:#e8f0fc;border-color:#b9cfe8}.pill.deferred{background:#eee9f4;color:#66547c}.deferral-note{background:#f4f0f8;border-left:3px solid #a694bb;padding:12px;margin-top:12px;white-space:pre-wrap}.deferral-note strong{display:block}@media(max-width:620px){.snapshot{grid-template-columns:1fr}}</style>
-<div class="archive-row"><button class="archive-button" data-view="resolved">Resolved archive <span class="count" id="resolved-count">0</span></button></div>
+<div class="archive-row"><button class="archive-button" data-view="monitoring">Monitoring <span class="count" id="monitoring-count">0</span></button><button id="phone-alerts" class="archive-button">Phone alerts</button><button class="archive-button" data-view="resolved">Resolved archive <span class="count" id="resolved-count">0</span></button></div>
 <div class="toolbar"><input class="search" id="search" type="search" placeholder="Search ticket ID, bugs, levels or notes…" aria-label="Search reports"><span class="save-status" id="connection" role="status" hidden></span></div>
 <p class="section-note" id="view-note">Mark a bug resolved after you check the fix. It moves out of this list automatically.</p>
 <section class="items" id="items" aria-label="Reports"></section>
 <p class="footer">Local only · Saved in your Tanktics folder · Resolved reports and screenshots are kept.</p>
 </main>
+<dialog id="phone-editor"><div style="padding:26px"><div class="dialog-head"><h2>Phone alerts</h2><button class="close" id="phone-close" aria-label="Close phone alerts">×</button></div><p>Install ntfy on Android, allow notifications, then tap + and subscribe to this topic on ntfy.sh:</p><p id="phone-topic" style="font-family:monospace;overflow-wrap:anywhere;margin:16px 0;user-select:all"></p><button id="phone-copy">Copy topic</button><p class="hint" style="margin-top:16px">Only ticket numbers leave this computer. This random channel is not account-protected. Your PC must be awake and tracker service running; the tracker window can be closed. Open the tracker once after a PC restart to start the service. Existing requests will not send a backlog of alerts.</p><p id="phone-status" role="status" style="margin-top:16px"></p><div class="form-foot"><button id="phone-test">Send test ping</button><button id="phone-toggle" class="primary">Enable alerts</button></div></div></dialog>
 <dialog id="editor"><form id="bug-form"><div class="dialog-head"><h2 id="editor-heading">Add a bug</h2><button type="button" class="close" id="close" aria-label="Close editor">×</button></div>
 <label for="title">What went wrong? <span class="hint">Required</span></label><input id="title" maxlength="200" required placeholder="e.g. A tree turns into a white rectangle">
 <label for="level">Level <span class="hint">Optional</span></label><input id="level" maxlength="120" placeholder="e.g. Stone Age 1">
@@ -80,7 +81,7 @@ dialog{background:linear-gradient(145deg,#1a3342,#152733);border:1px solid #4470
 const $ = id => document.getElementById(id);
 function showMenuTitle(){if($('menu-title').naturalWidth){$('menu-title').hidden=false;$('menu-title-fallback').hidden=true;}}
 $('menu-title').addEventListener('load',showMenuTitle);showMenuTitle();
-const names = {open:'Open',in_progress:'In progress',compare:'Compare original',ready:'Ready to check',deferred:'Deferred',resolved:'Resolved'};
+const names = {open:'Open',in_progress:'In progress',compare:'Compare original',ready:'Ready to check',deferred:'Deferred',resolved:'Resolved',monitoring:'Monitoring'};
 let state = null, view = 'ready', editing = null, returning = null, deleting = null, finding = null, images = [], uploads = 0, busy = false, undoAction = null, toastTimer;
 function el(tag, text, cls) {const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 async function api(url, method='GET', data) {const result=await fetch(url,{method,headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined,cache:'no-store'});const value=await result.json();if(!result.ok)throw Error(value.error||'Could not save. Please try again.');return value;}
@@ -95,7 +96,7 @@ function returns(item){return (item.history||[]).filter(h=>h.action==='returned'
 function sentBack(item){return active(item)&&returns(item).length>0;}
 function stamp(value){return new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
 function historyLabel(h){if(h.action==='validation_requested')return 'Validation requested';if(h.action==='deferred')return 'Deferred — unfinished';if(h.action==='resumed')return 'Resumed from deferred';if(h.action==='imported')return 'Imported from previous tracker';if(h.action==='created')return 'Reported';if(h.action==='returned'||h.previousStatus==='ready'&&h.status==='open')return 'Sent back for another fix';if(h.previousStatus==='resolved'&&h.status==='open')return 'Reopened';if(h.previousStatus===h.status)return 'Details updated';return (names[h.previousStatus]||'Report')+' → '+(names[h.status]||h.status);}
-function matching(item){if(view==='resolved')return item.status==='resolved';if(view==='ready')return waiting(item);if(view==='deferred')return item.status==='deferred';return active(item);}
+function matching(item){if(view==='monitoring')return item.status==='monitoring';if(view==='resolved')return item.status==='resolved';if(view==='ready')return waiting(item);if(view==='deferred')return item.status==='deferred';return active(item);}
 function render(){
  if(!state)return;
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===view)));
@@ -106,9 +107,10 @@ function render(){
 
 
 
+ $('monitoring-count').textContent=state.items.filter(i=>i.status==='monitoring').length;
  $('resolved-count').textContent=state.items.filter(i=>i.status==='resolved').length;
 
- $('view-note').textContent=view==='resolved'?'Your resolved reports are kept here. Reopen one if the problem returns.':view==='deferred'?'Postponed, not completed. Each item records its blocker and when to revisit it. Core development may manage these decisions.':view==='ready'?'These tasks are assigned to you and ready now. Each one says what to check and what to report.':'Development work. You do not need to validate these tickets yet.';
+ $('view-note').textContent=view==='monitoring'?'Addressed crashes are watched automatically. No reproduction or manual check is needed. A recurrence returns to development.':view==='resolved'?'Your resolved reports are kept here. Reopen one if the problem returns.':view==='deferred'?'Postponed, not completed. Each item records its blocker and when to revisit it. Core development may manage these decisions.':view==='ready'?'These tasks are assigned to you and ready now. Each one says what to check and what to report.':'Development work. You do not need to validate these tickets yet.';
  const query=$('search').value.toLocaleLowerCase();
  const items=state.items.filter(matching).filter(i=>[i.id,'TKT-'+i.id.toUpperCase(),ticketId(i),i.title,i.level,i.details,i.notes,...(i.history||[]).map(h=>h.note||'')].join(' ').toLocaleLowerCase().includes(query));
  const rank={high:0,normal:1,low:2};items.sort((a,b)=>view==='resolved'?b.updatedAt.localeCompare(a.updatedAt):(rank[a.priority]??1)-(rank[b.priority]??1)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id,undefined,{numeric:true}));
@@ -162,6 +164,13 @@ $('add').addEventListener('click',()=>openEditor());$('search').addEventListener
 document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{view=button.dataset.view;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===view)));render();}));
 $('undo').addEventListener('click',async()=>{const action=undoAction;undoAction=null;try{if(action)await action();}catch(error){showToast(error.message);}});
 document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&$('editor').open)$('bug-form').requestSubmit();});
+let phoneConfig;
+function renderPhone(){$('phone-topic').textContent=phoneConfig.topic;$('phone-toggle').textContent=phoneConfig.enabled?'Turn alerts off':'Enable alerts';$('phone-status').textContent=(phoneConfig.enabled?'Alerts are on. New check requests will ping your phone.':'Alerts are off.')+(phoneConfig.lastError?' Last delivery failed: '+phoneConfig.lastError:'');}
+$('phone-alerts').addEventListener('click',async()=>{try{phoneConfig=await api('/api/phone');renderPhone();$('phone-editor').showModal();}catch(error){showToast(error.message);}});
+$('phone-close').addEventListener('click',()=>$('phone-editor').close());
+$('phone-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(phoneConfig.topic);$('phone-status').textContent='Topic copied.';}catch{$('phone-status').textContent='Select and copy the topic above.';}});
+$('phone-toggle').addEventListener('click',async()=>{const b=$('phone-toggle');b.disabled=true;try{phoneConfig=await api('/api/phone','POST',{enabled:!phoneConfig.enabled});renderPhone();}catch(error){$('phone-status').textContent=error.message;}finally{b.disabled=false;}});
+$('phone-test').addEventListener('click',async()=>{const b=$('phone-test');b.disabled=true;try{await api('/api/phone/test','POST',{});$('phone-status').textContent='Test sent. Check your phone.';}catch(error){$('phone-status').textContent=error.message;}finally{b.disabled=false;}});
 refresh();setInterval(()=>{if(!document.hidden&&!busy)refresh();},4000);
 </script>
 </html>

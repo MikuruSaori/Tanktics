@@ -1,0 +1,37 @@
+ 'use strict';
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const crypto=require('node:crypto');
+function createCrashImporter({directory,dataDir,change,executable}){
+ let scanning=false;
+ async function scan(){
+  if(scanning)return;scanning=true;
+  try{
+   const files=await fs.readdir(directory).catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+   for(const name of files.filter(n=>/^\d{10,}-\d+\.json$/.test(n)).sort().slice(0,100)){
+    const file=path.join(directory,name);const stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>2*1024*1024)continue;
+    let report;const raw=await fs.readFile(file);try{report=JSON.parse(raw);}catch{continue;}
+    if(report.schema!==1||report.id!==name.slice(0,-5)||(!Number.isSafeInteger(report.timestampMs)||Math.abs(report.timestampMs)>8640000000000000)||!['level','error','build','diagnostics'].every(k=>typeof report[k]==='string')||report.error.length>8000||!report.error.trim()||report.level.length>120||report.build.length>200)continue;
+    const fingerprint=crypto.createHash('sha256').update(JSON.stringify([report.level,report.error])).digest('hex');
+    const id=crypto.randomUUID()+'.json',attachment={id,name:'Crash report '+report.id+'.json',size:raw.length,type:'application/json',url:'/attachments/'+id};
+    // Persist the complete report before publishing a ticket that references it.
+    await fs.writeFile(path.join(dataDir,'attachments',id),raw,{flag:'wx'});
+    await fs.writeFile(path.join(dataDir,'attachments',id+'.json'),JSON.stringify(attachment));
+    let buildIdentity='Compiled '+report.build;
+    try{const bytes=await fs.readFile(executable);if(bytes.length===report.executableBytes)buildIdentity+='; executable SHA256 '+crypto.createHash('sha256').update(bytes).digest('hex')+' (installed executable at import)';}catch{}
+    const ticket=await change(state=>{
+     state.crashImports||={};if(state.crashImports[report.id])return {duplicate:true,ticketId:state.crashImports[report.id]};
+     const now=new Date().toISOString();let item=state.items.find(i=>(i.crashFingerprint===fingerprint||i.crashSignature===report.level+'\n'+report.error||i.level===report.level&&i.details?.includes('\nError: '+report.error+'\nBuild: '))&&i.status!=='resolved');
+     if(item){const previous=item.status;item.crashSignature=report.level+'\n'+report.error;if(item.status==='monitoring'){item.status='open';item.assignee='development';}item.attachments=[...(item.attachments||[]),attachment].slice(-15);item.updatedAt=now;item.revision++;item.history||=[];item.history.push({at:now,action:'crash_repeated',previousStatus:previous,status:item.status,note:'Automatically captured recurrence at '+new Date(report.timestampMs).toISOString()+'. Full report attached.'});}
+     else{let internal;do{internal=String(state.nextId++);}while(state.items.some(i=>i.id===internal));item={id:internal,ticketId:'TKT-'+String(state.nextTicketNumber++).padStart(3,'0'),kind:'bug',assignee:'development',title:('Automatic crash: '+report.error).slice(0,200),details:'Automatically captured gameplay failure.\nLevel: '+report.level+'\nTime: '+new Date(report.timestampMs).toISOString()+'\nError: '+report.error+'\nBuild: '+buildIdentity+'\n\nThe attached report contains the live actor, tank, projectile and movement state. No manual reproduction description was supplied.',level:report.level,notes:'Local automatic report; investigate before requesting user reproduction.',priority:'high',status:'open',attachments:[attachment],createdAt:now,updatedAt:now,revision:1,crashFingerprint:fingerprint,crashSignature:report.level+'\n'+report.error,history:[{at:now,status:'open',action:'crash_detected'}]};state.items.push(item);}
+     state.crashImports[report.id]=item.ticketId;return {ticketId:item.ticketId};
+    });
+    if(ticket.duplicate){await fs.unlink(path.join(dataDir,'attachments',id));await fs.unlink(path.join(dataDir,'attachments',id+'.json'));}
+    // Keep original evidence locally, but remove it from the incoming scan.
+    await fs.rename(file,file+'.imported');
+   }
+  }finally{scanning=false;}
+ }
+ return {scan};
+}
+module.exports={createCrashImporter};

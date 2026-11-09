@@ -138,3 +138,34 @@ test('original-game comparisons are assigned to the user and completion records 
   r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.assignee,'user');
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('crash outbox imports offline reports, attaches full evidence, deduplicates, and respects deletion', async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-crashes-'));const inbox=path.join(root,'crash-reports');await fs.mkdir(inbox);let app;
+ const report=(id,extra={})=>({schema:1,id,timestampMs:1794175200000,level:'L:0',error:'Unknown ordinary independent-body free-mode owner',build:'test-build',diagnostics:'body=73 uid=275:1 mode=0:0\nprojectile emitter=4',...extra});
+ const write=async r=>fs.writeFile(path.join(inbox,r.id+'.json'),JSON.stringify(r));
+ try{
+  await write(report('1794175200000-1'));await fs.writeFile(path.join(inbox,'1794175200000-2.tmp'),'{incomplete');await fs.writeFile(path.join(inbox,'1794175200000-3.json'),'invalid json');
+  app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});const state=async()=>await(await fetch(app.origin+'/api/state')).json();
+  let data=await state();assert.equal(data.items.length,1);const item=data.items[0];assert.equal(item.status,'open');assert.equal(item.priority,'high');assert.match(item.details,/test-build/);assert.equal(item.attachments[0].type,'application/json');
+  const attached=await fetch(app.origin+item.attachments[0].url);assert.equal(attached.headers.get('content-type'),'application/json');assert.equal((await attached.json()).diagnostics,report('').diagnostics);
+  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].attachments.length,2);assert.equal(data.items[0].history.at(-1).action,'crash_repeated');
+  const check=await fetch(app.origin+'/api/items/'+item.id+'/validation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.items[0].revision,steps:'No manual reproduction',expected:'No recurrence',build:'fixed-build'})});assert.equal(check.status,200);assert.equal((await check.json()).status,'monitoring');
+  await write(report('1794175200000-6',{build:'new-build'}));await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].status,'open');assert.equal(data.items[0].assignee,'development');assert.equal(data.items[0].attachments.length,3);
+  // Replaying the same report cannot add an occurrence, including after deletion.
+  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items[0].attachments.length,3);
+  const deleted=await fetch(app.origin+'/api/items/'+item.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.items[0].revision,confirmTicketId:item.ticketId})});assert.equal(deleted.status,200);
+  await write(report('1794175200000-1'));await app.importCrashes();assert.equal((await state()).items.length,0);
+  await write(report('1794175200000-5',{error:'Different failure'}));await app.importCrashes();assert.equal((await state()).items.length,1);
+  await new Promise(resolve=>app.server.close(resolve));app=null;
+  app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});assert.equal((await state()).items.length,1);
+ }finally{if(app)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});
+
+test('phone alerts persist deduplication, exclude crashes, batch new requests, and retry failed delivery',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-phone-'));const {createPhoneAlerts}=require('./server.cjs');let items=[],sent=[],fail=false;const read=async()=>({items});const publish=async p=>{if(fail)throw Error('offline');sent.push(p);};
+ const ready=(id,at,extra={})=>({id,ticketId:'TKT-'+id,title:'PRIVATE TITLE',status:'ready',validation:{outcome:'pending',requestedAt:at},...extra});
+ try{let phone=await createPhoneAlerts({dataDir:dir,read,publish});items=[ready('1','old')];await phone.configure(true);await phone.scan();assert.equal(sent.length,0);items.push(ready('2','new'),ready('3','new',{crashFingerprint:'crash'}));await phone.scan();assert.equal(sent.length,1);assert.match(sent[0].message,/TKT-2/);assert.doesNotMatch(sent[0].message,/TKT-3|PRIVATE/);await phone.scan();assert.equal(sent.length,1);
+ phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,1);items[1].validation.requestedAt='again';fail=true;await phone.scan();assert.match(phone.status().lastError,/offline/);fail=false;phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,2);await phone.configure(false);items.push(ready('4','new'));await phone.scan();assert.equal(sent.length,2);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
