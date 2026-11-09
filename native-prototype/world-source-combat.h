@@ -1,4 +1,5 @@
 #pragma once
+#include "world-magnet-effects.h"
 struct SourceWeapon {
  std::array<uint8_t,24> raw{};std::array<uint8_t,48> program{};
  int minimum=0,maximum=0,tolerance=0,turn=0,elevation=0;
@@ -689,7 +690,7 @@ struct NativeProjectileOrientation {
 //separate FISTP products. Test the raw low word BEFORE the angle12 mask.
 struct NativeProjectileSpiralGeometry {
  using Vec=std::array<int32_t,3>;
- static Vec spacing(const Vec& velocity,int count){Vec out;const float divisor=float(count*65536);for(int i=0;i<3;i++)out[i]=nativeFloatCallInteger(static_cast<long double>(velocity[i])/divisor*65536.0L);return out;}
+ static Vec spacing(const Vec& velocity,int count){return nativeFixedVectorSpacing(velocity,count);}
  static uint16_t step(int type){const int32_t degrees=nativeFloatCallInteger(type==36?1966080.0L:1474560.0L),factor=nativeFloatCallInteger(745654.0625L);return uint16_t((uint32_t(NativeActorPoseConversion::product(degrees,factor))>>16)&4095u);}
  static void rotate(Vec& value,uint16_t raw,int a,int b,const std::array<int,5120>& sine){if(!raw)return;const int index=raw&4095u;const int32_t x=value[a],y=value[b],cs=sine[size_t(index)+1024],sn=sine[size_t(index)];value[a]=NativeActorCachedPose::add(NativeActorPoseConversion::product(cs,x),int32_t(0u-uint32_t(NativeActorPoseConversion::product(y,sn))));value[b]=NativeActorCachedPose::add(NativeActorPoseConversion::product(y,cs),NativeActorPoseConversion::product(sn,x));}
  static Vec radial(Vec value,uint16_t roll,const std::array<int16_t,3>& angles,const std::array<int,5120>& sine){rotate(value,roll,0,1,sine);rotate(value,uint16_t(angles[0]),1,2,sine);rotate(value,uint16_t(angles[1]),2,0,sine);return value;}
@@ -712,7 +713,7 @@ struct NativeElectricalBeamGeometry {
  static Point offset(Point value,int amount){for(int axis:{0,2})value[axis]=NativeActorCachedPose::add(value[axis],amount);return value;}
  static std::array<Triangle,8> triangles(const Strip& strip){const auto ap=offset(strip.previous,6553),am=offset(strip.previous,-6553),bp=offset(strip.from,6553),bm=offset(strip.from,-6553),cp=offset(strip.to,6553),cm=offset(strip.to,-6553);return {{{{ap,am,strip.from},108},{{strip.from,am,ap},108},{{strip.previous,bm,bp},27},{{bp,bm,strip.previous},27},{{cp,cm,strip.from},108},{{strip.from,cm,cp},108},{{bp,bm,strip.to},27},{{strip.to,bp,bm},27}}};}
  template<class Emit> static bool submit(const Strip& strip,Emit emit){for(const auto& triangle:triangles(strip))if(!emit(triangle))return false;return true;}
- static void branch(Point previous,Point from,Point& target,int count,uint32_t& random,std::vector<Strip>& strips){if(!count)return;Point delta,next;for(int axis=0;axis<3;axis++)delta[axis]=NativeActorCachedPose::add(target[axis],int32_t(0u-uint32_t(from[axis])));const auto step=NativeProjectileSpiralGeometry::spacing(delta,count);for(int axis=0;axis<3;axis++)next[axis]=NativeActorCachedPose::add(NativeActorCachedPose::add(from[axis],step[axis]),-32768+int(NativeWeaponTailRandom::draw(random)&32767u)*2);strips.push_back({previous,from,next,random});if((NativeWeaponTailRandom::draw(random)&3u)>2u){branch(from,next,target,count-1,random,strips);for(int axis=0;axis<3;axis++)target[axis]=NativeActorCachedPose::add(next[axis],-131072+int(NativeWeaponTailRandom::draw(random)&32767u)*8);branch(from,next,target,count>>1,random,strips);}else branch(from,next,target,count-1,random,strips);}
+ static void branch(Point previous,Point from,Point& target,int count,uint32_t& random,std::vector<Strip>& strips){auto draw=[&](){return NativeWeaponTailRandom::draw(random);};auto emit=[&](const Point& p,const Point& f,const Point& t){strips.push_back({p,f,t,random});};NativeElectricalStripGeometry::branch(previous,from,target,count,draw,emit);}
  static bool prepare(Point previous,Point from,Point target,int count,uint32_t random,Plan& out){/*Recovered magnet4/projectile6 entry depths and their recursive suffixes.*/if(count<0||count>6)return false;Plan plan;branch(previous,from,target,count,random,plan.strips);plan.targetAfter=target;plan.after=random;out=std::move(plan);return true;}
 };
 struct NativeRadialContact {
