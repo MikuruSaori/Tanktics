@@ -41,6 +41,18 @@ Current snapshot (2026-11-08):
 
 <!-- current-snapshot:end -->
 
+## Native scenery fire normal-host checkpoint (2026-11-08; O0 verified, installation pending)
+
+Actual native connection now uses original kind1/model636, raw actorUID0/gridUID, unoffset birth position and existing class/graphic/frame owners. Normal grid lookup reads actual static source transform with one1999 X/Z update offset; canonical separate-native contexts keep strict graphic ownership. Original actor-first fallback and heat-before-retirement remain unchanged. No global collision activation or new motion system.
+
+NEW104 focused normal L0/L2 checks pass: real initial actor0 resolves nonburning, constructor/visit preflight purity, source0/1 heat RNG decisions,12 exact animated-pixel/coverage render visits perlevel,pause,actual heat children and normal grid-death/effect/graphic retirement in2visits. Existing normal full-burn test still1092frames with22 native fade render visits. Complete O0 cargo and cannon tests both ACTUALexit0; logs scenery-fire-final-cargo-o0 and scenery-fire-cannon-o0. Controlled/descriptive stderr retained. Initial new test incorrectly compared post-constructor clock revision with pre-constructor value; corrected to snapshot birth revision, not a runtime fix. Policy263/no unexpected/missing and feature diff check pass. Optimized compile running; not installed/user-accepted yet. No authored newfiles/rawcommercial evidence committed.
+
+## Normal scenery fire delivery candidate (2026-11-08; in progress)
+
+Previous turn verified the already-installed crash importer and live tracker; no gameplay change. Fresh tracker retains only TKT-064 deferred7 and TKT-067 deferred3 awaiting genuine crash evidence. Primary candidate: original grid-linked burning visual in normal Stone Age1/3, baseline9ec4f03/3DF3A145. Player flamethrower ignition calls igniteScenery -> burningSceneryVisual; connect the recovered kind1/model636 constructor to the existing native transient update/render/cleanup. Minimum missing connection is actual normal grid position lookup; reuse the installed static-source capture, without activating unfinished global droplet collisions. Original4b6a50 ->47a5a0 stores actorUID0 (not65535), grid original UID and unoffset birth translation.47aec0 checks actor0 first, otherwise active burning grid with graphic, adds1999 X/Z on updates, always rolls heat before retiring invalid owners. Preserve that raw alias behavior. Retained ignored REA dossier scenery-fire-original-20261108.json. Next: actual normal constructor/owner preflight, frame/render/pause/retirement checks, then optimized gates before installation. No new install or acceptance yet; main unchanged.
+
+
+
 ## Original scenery fade installed in normal Tanktics (2026-11-08)
 
 Reviewedsource9ec4f032807314a34498478af604c1c915ed0f9aandimmutableO0checkpointprivatelybackedup. Warning-freeO2compile/link;allfiveoptimizedgatesactualexit0:cargo,cannon,powerup,training-integration,self. New243normalfadechecksverifyownedgraphicexactpixels/coverageacross22naturalvisits,directL0damageandL2sourceflameburnentry/1092normalframes,originalconstructor/data/matrix/palette,pauseandcleanup. Readiness10andretainedallfocusedhistoriespass. Existingtree-combatfixture'swaypoint-headingfailurewasbyte-identicalonpreviousinstalledbaseline;notfixedorclaimedpassed.
