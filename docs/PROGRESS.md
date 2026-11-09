@@ -7977,3 +7977,5 @@ Validation: 10 isolated Node tests passed, including persisted phone dedup/new-r
 Phone setup enabled; ntfy accepted a generic test publish (HTTP200, 2026-11-09). This confirms service delivery, not Android receipt. User asked app instructions and was directed to ntfy/Google Play, subscribe using Phone alerts topic, then test. Manual crash fixes can also be explicitly moved to Monitoring by core; captured reports have automatic routing/recurrence.
 
 Tracker navigation spacing refined after user screenshot: Monitoring and Resolved archive use separated outlined buttons with aligned count badges; Phone alerts sits separately at right and wraps cleanly on narrow screens. Frontend syntax verified; no ticket or game changes.
+
+User placement refinement: Phone alerts now lives in the top header beside Add bug. Monitoring and Resolved archive remain together below the snapshot.
