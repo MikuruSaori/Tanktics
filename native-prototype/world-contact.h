@@ -161,6 +161,7 @@ struct ContactPhysics {
  std::function<bool(int,int,ContactVector)> bodyContactAdmission;
  std::function<bool(int,int,ContactVector,ContactSweep&)> pointGroupContact;
  std::function<void(int,int,int32_t)> liquidTransition;
+ std::function<void(int)> afterRootContact;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -569,7 +570,8 @@ struct ContactPhysics {
  void stepPhysicalGroup(size_t group,int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={}){
   if(group>=states.size()||group>=c.stacks.size())return;
   //An outer-loop continue becomes completion of this one requested root.
-  do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
+  bool visited=false;
+  do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;visited=true;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
    if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));angular(int(group),state.velocity,!state.grounded);}
    const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
@@ -666,6 +668,7 @@ struct ContactPhysics {
    if(isSeeking&&capture&&capture(id))break;
    }
   }while(false);
+  if(visited&&afterRootContact)afterRootContact(int(group));
  }
  bool deferredRetirement=false;
  struct DeferredRetirementScope {ContactPhysics& physics;bool previous;explicit DeferredRetirementScope(ContactPhysics& owner):physics(owner),previous(owner.deferredRetirement){physics.deferredRetirement=true;}~DeferredRetirementScope(){physics.deferredRetirement=previous;}DeferredRetirementScope(const DeferredRetirementScope&)=delete;DeferredRetirementScope& operator=(const DeferredRetirementScope&)=delete;};

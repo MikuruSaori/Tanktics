@@ -2605,6 +2605,18 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  int presentPlayableNativeFire(uint16_t actorUID,uint16_t gridUID,const std::array<int32_t,3>& point){
   if(!playableFirePresentationBound||!nativeResources||playableFirePresentationOwner.lock()!=nativeResources->clockLifetime)throw std::runtime_error("Expired playable fire owner");NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeSharedBurningConstruction(*nativeResources,actorUID,gridUID,nativeGeneralTransientServices(*nativeResources),nativeResources->graphics,nativeResources->transients,plan);if(result==SharedTransientUnresolved)throw std::runtime_error("Unresolved normal fire constructor");if(result==SharedTransientFailed)return -1;plan.state.position(point);NativeTransientPool::Handle effect;if(!commitNativeSharedTransientConstruction(*nativeResources,plan,effect))throw std::runtime_error("Normal fire lost admitted effect owner");return effect.slot;
  }
+ //Compatibility motion has finished this root, including every contact substep.
+ //Only the recovered material root slot is joined here; existing entry/ring and
+ //common exposure adapters keep their own phases until that full migration.
+ bool stepPlayableLiquidRootContact(int group){
+  if(paused||!nativeResources||!playableLiquidRootEffectsBound||playableLiquidRootEffectsOwner.lock()!=nativeResources->clockLifetime)return false;if(group<0||group>=int(level.components.stacks.size()))return false;const auto& members=level.components.stacks[group];if(members.size()!=1)return true;const int body=members.front();const auto actor=actorOwners.body(body);if(!actors.valid(actor)||nativeIndependentPhysicalOwned(actor))return true;const int cls=actors.slots[actor.slot].nativeClass;if(cls!=0&&cls!=9&&cls!=20)return true;if((carrier.attached&&carrier.held==body)||cargoParent(body)>=0)return true;const auto* sheep=worker(body);if(sheep&&sheep->factory>=0)return true;if(!publishPlayableIndependentBodyPose(actor))return false;const auto* state=nativeUnparentedBodyContactPose(actor);if(!state)return false;uint32_t projected=state->flags;if(!NativeRootPhysicalClock::begin(projected,state->motion.bits,state->pose.logicalPosition,state->pose.previousPosition,state->pose.angles,state->pose.previousAngles)||(state->flags&0x10000000u)||!NativeRootPhysicalClock::contacts(projected,true))return true;const auto& point=state->pose.world;const int x=point[3]/65536,z=point[11]/65536;if(x<0||z<0||x>=physics.world.dimension||z>=physics.world.dimension)return true;const auto& cell=physics.world.cells[x*physics.world.dimension+z];if(!cell.water||cell.type==7||NativeActorCachedPose::add(point[7],state->bounds[2])>=cell.water)return true;NativeLiquidMaterialCallbacks::Policy policy;if(!NativeLiquidMaterialCallbacks::lookup(cell.type,policy))return false;if(policy.root==NativeLiquidMaterialCallbacks::NoRoot)return true;return nativeLiquidRootEmitter&&nativeLiquidRootEmitter(actor,cell.type,false);
+ }
+ bool playableLiquidRootEffectsBound=false;std::weak_ptr<void> playableLiquidRootEffectsOwner;
+ bool initializePlayableLiquidRootEffects(){
+  if(playableLiquidRootEffectsBound)return nativeResources&&nativeLiquidRootEmitter&&playableLiquidRootEffectsOwner.lock()==nativeResources->clockLifetime;
+  if(paused||level.powerupTicks||nativeLiquidRootEmitter||physics.afterRootContact||!nativeResources||!nativeSharedTransientTick||!nativeSharedEffectPresentation)return false;
+  nativeLiquidRootEmitter=nativeSharedLiquidRootEmitter(*nativeResources);playableLiquidRootEffectsOwner=nativeResources->clockLifetime;const auto owner=playableLiquidRootEffectsOwner;physics.afterRootContact=[this,owner](int group){if(owner.expired()||!stepPlayableLiquidRootContact(group))throw std::runtime_error("Unresolved ordinary liquid-root contact group="+std::to_string(group));};playableLiquidRootEffectsBound=true;return true;
+ }
  bool playableLiquidGroundPresentationBound=false;std::weak_ptr<void> playableLiquidGroundPresentationOwner;
  bool initializePlayableLiquidGroundPresentation(){
   if(playableLiquidGroundPresentationBound)return nativeResources&&playableLiquidGroundPresentationOwner.lock()==nativeResources->clockLifetime;
@@ -2634,6 +2646,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableResourceDeathPresentation())throw std::runtime_error("Unresolved playable resource death presentation");
   if(!initializePlayableSceneryDeathPresentation())throw std::runtime_error("Unresolved playable scenery death presentation");
   if(!initializePlayableFirePresentation())throw std::runtime_error("Unresolved playable scenery fire presentation");
+  if(!initializePlayableLiquidRootEffects())throw std::runtime_error("Unresolved playable liquid root effects");
   if(!initializePlayableLiquidGroundPresentation())throw std::runtime_error("Unresolved playable liquid ground presentation");
   if(!nativePowerupDelivery&&!initializePlayablePowerupCopies())throw std::runtime_error("Unresolved playable powerup copy effects");
  }
