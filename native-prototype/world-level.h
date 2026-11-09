@@ -821,6 +821,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   //terrain restitution. Keep the existing ordinary root as its sole owner.
   physics.terrainResponse=[this](int body,ContactVector& velocity){if(body<0||body>=int(level.components.pieces.size())||level.components.pieces[body].entityType!=20)return false;const auto& part=level.components.pieces[body];if(!part.active||part.group<0||part.group>=int(level.components.stacks.size())||level.components.stacks[part.group].size()!=1)return false;const auto actor=actorOwners.body(body);if(!actors.valid(actor)||actors.slots[actor.slot].nativeClass!=20||!nativePowerupPrivate(actor))throw std::runtime_error("Power-up terrain response lost actual actor ownership");const auto point=physics.position(body);const int material=physics.world.material(point.x,point.z),slope=physics.world.slope(point.x,point.z);if(material<0||material>6||slope<0||slope>=9||!carrierInputTables.ready)throw std::runtime_error("Power-up terrain response lost original surface data");physics.initializeNativeSlopeForces();const auto normal=NativeTerrainContactResponse::normal(physics.nativeSlopeVectors[slope],slope!=0);const int restitution=material==6?29491:physics.world.surfaces.at(material*2+1);physics.translate(part.group,{0,(physics.world.height(point.x,point.z)-physics.world.parts[body].bounds[2])/65536.0-point.y,0});velocity=SourceCombat::worldPoint(NativeTerrainContactResponse::landing(SourceCombat::fixedPoint(velocity),normal,slope!=0,restitution,level.meshes,carrierInputTables.sine));return true;};
   physics.bodyPoseChanged=[this](int body){if(sheepPreyLinksReady&&worker(body))sheepPreyPose(actorOwners.body(body));};
+  physics.sceneryProfile=[this](int group,ContactSceneryProfile& out){
+   const auto& members=level.components.stacks[group];if(members.size()!=1)return false;const int body=members.front();const auto actor=actorOwners.body(body);
+   if(carrier.attached&&carrier.held==body)return false;
+   if(!actors.valid(actor))return false;const int cls=actors.slots[actor.slot].nativeClass;if(cls!=0&&cls!=9&&cls!=20&&cls!=28)return false;
+   WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))throw std::runtime_error("Loose scenery query lost original parent identity");if(parent.slot>=0)return false;
+   const auto* state=nativeBodyContactPose(actor);if(!state||!state->pose.known)throw std::runtime_error("Loose scenery query lacks original constructor bounds");
+   out.nativeClass=cls;out.radius=state->radius;out.bounds=state->bounds;return true;
+  };
   physics.bodyContactAdmission=[this](int group,int other,ContactVector offset){return admitPlayablePowerupTankContact(group,other,offset);};
   physics.pointGroupContact=[this](int group,int target,ContactVector offset,ContactSweep& hit){return pointPlayableArmedPowerupTankContact(group,target,offset,hit);};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
@@ -8155,6 +8163,57 @@ void levelResourceTests(){
   check(id==count&&current.center.x==original.center.x&&current.center.y==original.center.y&&current.center.z==original.center.z&&current.half.x==original.half.x&&current.half.y==original.half.y&&current.half.z==original.half.z,"Every registered resource preserves prepared initial collision geometry");check(sim.registerResource(int(obstacle))==id&&c.pieces.size()==size_t(count+1),"Repeated registration is idempotent");}
  check(c.pieces.size()==size_t(initial+rocks+sheep)&&physics.states.size()==c.pieces.size()&&sim.drive.orders.size()==c.pieces.size(),"Shared body/contact/order storage covers all original grabbable resources");
  std::cout<<checks<<" original resource registration and crane lifecycle checks passed\n";
+}
+void levelTreeEnvelopeComparisonTests(){
+ using Selection=NativeActorContactSelection;auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level);auto& sim=*storage;auto& p=sim.physics;auto& c=level->components;int rock=-1,tree=-1,grid=-1,part=-1,crate=-1,powerup=-1;
+ sim.initializePlayableLevelEffects();sim.physicalInput();
+ for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level->data.entities[p.world.sourceObstacles[i][1]].subtype==0){rock=sim.registerResource(int(i));break;}
+ for(size_t i=0;i<p.world.obstacles.size();i++){if(crate<0&&sim.crateObstacle(int(i)))crate=sim.registerResource(int(i));if(powerup<0&&sim.powerupObstacle(int(i)))powerup=sim.registerResource(int(i));}
+ sim.step();
+ for(size_t i=0;i<p.world.obstacles.size()&&tree<0;i++){const auto& o=p.world.obstacles[i];if(o.kind!=4)continue;for(size_t j=0;j<level->gridScenery.size();j++){const auto& s=level->gridScenery[j];if(s.active()&&o.position[0]==s.x*65536+32768&&o.position[2]==s.z*65536+32768){tree=int(i);grid=int(j);break;}}}
+ for(int id:level->entityToPiece)if(id>=0&&c.pieces[id].active&&!c.pieces[id].entityType&&c.stacks[c.pieces[id].group].size()==1){part=id;break;}
+ if(rock<0||tree<0||grid<0||part<0||crate<0||powerup<0)throw std::runtime_error("Tree envelope audit needs actual source loose objects and scenery");
+ const auto origin=level->gridOrigin(grid);const auto& scenery=level->gridScenery[grid];const int top=NativeExplosion::sceneryVertical(origin[1],level->scene.sprites.at(scenery.sprite).height)[1];
+ for(size_t i=0;i<p.obstacleAlive.size();i++)p.obstacleAlive[i]=int(i)==tree;
+ const auto random=p.randomState;const int actors=sim.actors.count;int checks=0;
+ for(int id:{part,rock,crate,powerup}){
+  const int group=c.pieces[id].group;const auto actor=c.stacks[group].size()>1?sim.actorOwners.wrapper(group):sim.actorOwners.body(id);Selection::Node base;
+  if(!sim.nativeActorContactNode(actor,base)||!base.geometryKnown)throw std::runtime_error("Actual original tree query geometry is unavailable for body="+std::to_string(id));
+  const auto before=p.position(id);int extra=0,missed=0,matched=0;std::array<int,2> witness{};
+  for(int x=-48;x<=48;x++)for(int z=-48;z<=48;z++){
+   const std::array<int32_t,3> target{origin[0]+x*4096,origin[1],origin[2]+z*4096};auto query=base;
+   for(int axis=0;axis<3;axis++){const int32_t delta=target[axis]-base.shape.center[axis];query.shape.center[axis]+=delta;for(int end=0;end<2;end++)query.worldBounds[axis*2+end]+=delta;}
+   const auto source=Selection::lookupScenery(query,p.world.dimension,p.world.dimension,[&](int gx,int gz,Selection::SceneryCell& out){if(gx!=scenery.x||gz!=scenery.z)return false;out={grid,top};return true;});
+   const bool native=source.status==Selection::Hit,portable=p.treeContact(group,SourceCombat::worldPoint(target)-before);
+   if(portable&&!native){if(!extra)witness={x,z};++extra;}else if(!portable&&native)++missed;else ++matched;
+  }
+  ++checks;if((p.position(id)-before).length()!=0||p.randomState!=random||sim.actors.count!=actors)throw std::runtime_error("Read-only tree envelope comparison mutated source actor or RNG state");
+  ++checks;if(extra||missed)throw std::runtime_error("Ordinary loose-object tree query differs from original grid/circle/height admission");
+  std::cout<<"Tree envelope original class="<<base.nativeClass<<" body="<<id<<" radius="<<base.shape.radius<<" matched="<<matched<<" portableExtra="<<extra<<" portableMissed="<<missed<<" firstExtraOffset="<<witness[0]<<"/16,"<<witness[1]<<"/16\n";
+ }
+ std::cout<<checks<<" actual source tree-envelope comparison purity checks passed\n";
+}
+void levelLooseTreePickupTests(){
+ int checks=0;for(bool boulder:{false,true}){
+  auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;auto& p=sim.physics;auto& c=level->components;auto& crane=sim.carrier;sim.initializePlayableLevelEffects();sim.physicalInput();int body=-1;
+  if(boulder){for(size_t i=0;i<p.world.obstacles.size();i++)if(sim.resourceObstacle(int(i))&&level->data.entities[p.world.sourceObstacles[i][1]].subtype==0){body=sim.registerResource(int(i));break;}}
+  else for(int id:level->entityToPiece)if(id>=0&&c.pieces[id].active&&!c.pieces[id].entityType&&c.stacks[c.pieces[id].group].size()==1){body=id;break;}
+  if(body<0)throw std::runtime_error("Tree pickup fixture needs an original loose component or boulder");
+  int tree=-1;ContactVector start;
+  for(size_t i=0;i<p.world.obstacles.size();i++){const auto& o=p.world.obstacles[i];if(o.kind!=4||o.position[0]<4*65536||o.position[2]<4*65536)continue;const double x=o.position[0]/65536.0-(boulder?29:28)/16.0,z=o.position[2]/65536.0-(boulder?15:0)/16.0;if(x>=p.world.dimension-4||z>=p.world.dimension-4||p.world.cells[p.world.cell(x,z)].type!=7||p.world.slope(x,z))continue;
+   const ContactVector at{x,(p.world.height(x,z)-p.world.parts[body].bounds[2])/65536.0,z};const auto hit=p.worldSweep(p.box(body,at-p.position(body)),{0,12,0},c.pieces[body].group,true,false,false,[](int,const ContactObstacle* obstacle){return !obstacle||obstacle->kind!=4;});if(!hit.hit){tree=int(i);start=at;break;}}
+  if(tree<0)throw std::runtime_error("Original level needs a dry clear vertical approach beside a tree");
+  p.translate(c.pieces[body].group,start-p.position(body));p.states[c.pieces[body].group]={};p.states[c.pieces[body].group].grounded=true;sim.step();
+  ++checks;if(p.treeContact(c.pieces[body].group))throw std::runtime_error("Source-clear loose-object position beside tree cannot be blocked by its box diagonal");
+  crane.x=start.x;crane.z=start.z;crane.y=p.world.height(start.x,start.z)/65536.0+504480/65536.0;crane.magnetControl=crane.magnetArmed=true;sim.syncNativeMagnetTransform();
+  ++checks;if(!crane.grab(body,true))throw std::runtime_error("Original loose object beside tree starts normal magnet pickup");
+  int capture=-1;for(int frame=0;frame<100&&!crane.attached;frame++){sim.step();if(crane.attached)capture=frame;}
+  ++checks;if(!crane.attached||crane.held!=body)throw std::runtime_error("Normal loose-object pickup beside source-clear tree completes capture");
+  ++checks;if(!crane.release(false))throw std::runtime_error("Normal tree-side pickup releases its original object");crane.magnetArmed=false;sim.syncNativeMagnetTransform();for(int frame=0;frame<100;frame++)sim.step();
+  const auto at=p.position(body);++checks;if(at.y+p.world.parts[body].bounds[2]/65536.0>p.world.height(at.x,at.z)/65536.0+.1)throw std::runtime_error("Released original object beside tree settles without false canopy support");
+  std::cout<<"Normal tree-side pickup boulder="<<boulder<<" tree="<<tree<<" captureFrame="<<capture<<" final="<<at.x<<","<<at.y<<","<<at.z<<'\n';
+ }
+ std::cout<<checks<<" normal StoneAge1 tree-side component and boulder pickup release checks passed\n";
 }
 void levelReceiverBoulderContactTests(){
  auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;auto& p=sim.physics;int rock=-1;

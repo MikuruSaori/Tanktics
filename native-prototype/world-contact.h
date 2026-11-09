@@ -12,6 +12,16 @@ struct LiquidRegionKnowledge {
  bool observe(int group,int owner){if(group<0||group>=int(masks.size())||owner<0||owner>=4||known(group,owner))return false;masks[group]|=uint8_t(1u<<owner);++revision;if(routesChanged)routesChanged();return true;}
 };
 struct ContactPart {uint32_t flags;int mass;std::array<int,6> bounds;};
+//49e2c0/49e410. Shared by ordinary loose-body queries and the native contact
+//reader: cell clipping is part of the query, not an inflated tree radius.
+struct NativeSceneryPointQuery {
+ using Point=std::array<int32_t,3>;using Bounds=std::array<int32_t,6>;
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ static int32_t squared(int32_t coordinate,bool spillInput=false){const long double value=spillInput?static_cast<long double>(float(coordinate)):static_cast<long double>(coordinate);const float scaled=float(value*value/65536.0L);const long double rounded=std::nearbyint(static_cast<long double>(scaled));return !std::isfinite(scaled)||rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);}
+ static std::array<int,4> window(const Bounds& world,int width,int depth){return {std::max(int(world[0]/65536),0),std::min(int(world[1]/65536),width-1),std::max(int(world[4]/65536),0),std::min(int(world[5]/65536),depth-1)};}
+ static bool overlap(int cls,const Point& center,int32_t radius,int32_t bottom,int x,int z,int32_t top){const int32_t dx=add(add(center[0],-x*65536),-32768),dz=add(add(center[2],-z*65536),-32768);const int32_t distance=add(squared(dx),squared(dz,true)),threshold=cls==2?65536:squared(add(radius,32768));return distance<threshold&&bottom<top;}
+};
+struct ContactSceneryProfile {int nativeClass=-1;int32_t radius=0;std::array<int32_t,6> bounds{};};
 // protectedPiece is runtime child identity; gate remains a gate/mission reference.
 struct ContactObstacle {int kind,gate;std::array<int,3> position;int yaw;std::array<int,6> bounds;uint32_t flags;int mass;int protectedPiece=-1,nativeClass=-1;};
 struct ContactWorld {
@@ -160,6 +170,8 @@ struct ContactPhysics {
  std::function<bool(int,ContactVector&)> terrainResponse;
  std::function<bool(int,int,ContactVector)> bodyContactAdmission;
  std::function<bool(int,int,ContactVector,ContactSweep&)> pointGroupContact;
+ //Only a complete original independent-root profile opts into49e2c0.
+ std::function<bool(int,ContactSceneryProfile&)> sceneryProfile;
  std::function<void(int,int,int32_t)> liquidTransition;
  std::function<void(int)> afterRootContact;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
@@ -293,14 +305,29 @@ struct ContactPhysics {
   if(sceneContactLeaves)sceneContactLeaves(group,out);return out;
  }
  // Portable scene sweep for a compound body not stored as tank pieces.
- // worldSweep adds terrain and boundaries. Match
- // existing scenery's conservative radius/canopy adapter, not invented boxes.
+ // worldSweep adds terrain and boundaries. Complete loose-root profiles
+ // use49e2c0 below; other scenery retains its existing conservative adapter.
  using SweepAdmission=std::function<bool(int,const ContactObstacle*)>;
+ bool sourceSceneryContact(int group,ContactVector offset,ContactSweep& result,const SweepAdmission& admit={})const{
+  ContactSceneryProfile profile;if(!sceneryProfile||group<0||group>=int(c.stacks.size())||c.stacks[group].size()!=1||!sceneryProfile(group,profile))return false;
+  const int id=c.stacks[group].front();const auto point=position(id)+offset;const NativeSceneryPointQuery::Point center{int32_t(std::llround(point.x*65536)),int32_t(std::llround(point.y*65536)),int32_t(std::llround(point.z*65536))};NativeSceneryPointQuery::Bounds worldBounds;
+  for(int axis=0;axis<3;axis++)for(int end=0;end<2;end++)worldBounds[axis*2+end]=NativeSceneryPointQuery::add(center[axis],profile.bounds[axis*2+end]);
+  const auto cells=NativeSceneryPointQuery::window(worldBounds,world.dimension,world.dimension);int first=INT_MAX;result={};
+  for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||i>=obstacleAlive.size()||!obstacleAlive[i]||(admit&&!admit(-1,&o)))continue;
+   const int x=o.position[0]/65536,z=o.position[2]/65536;if(x<cells[0]||x>cells[1]||z<cells[2]||z>cells[3])continue;
+   const int key=x*world.dimension+z;if(key>=first||!NativeSceneryPointQuery::overlap(profile.nativeClass,center,profile.radius,worldBounds[2],x,z,NativeSceneryPointQuery::add(o.position[1],o.bounds[3])))continue;
+   first=key;result.hit=true;result.fraction=1;result.normal=ContactVector{point.x-o.position[0]/65536.0,0,point.z-o.position[2]/65536.0}.unit();result.obstacle=&o;result.targetMass=o.mass;
+  }
+  return true;
+ }
  ContactSweep sceneSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,const SweepAdmission& admit={})const{
   ContactSweep result;auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   auto obstacles=collisionObstacles(excludedGroup);if(projectile&&projectileLeaves)projectileLeaves(obstacles);
   for(const auto* obstacle:obstacles){if(admit&&!admit(-1,obstacle))continue;auto hit=contactSweep(body,delta,box(*obstacle),recoverInitial);hit.targetMass=obstacle->mass;hit.obstacle=obstacle;consider(hit);}
   for(size_t group=0;group<c.stacks.size();group++){if(int(group)==excludedGroup)continue;if(!admit&&pointGroupContact&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&!c.stacks[excludedGroup].empty()){ContactSweep point;const auto offset=body.center-box(c.stacks[excludedGroup].front()).center+delta;if(pointGroupContact(excludedGroup,int(group),offset,point)){consider(point);continue;}}for(int id:c.stacks[group])if(collidable(id)&&(!admit||admit(id,nullptr))){auto hit=contactSweep(body,delta,box(id),recoverInitial);if(hit.hit&&bodyContactAdmission){ContactVector offset=delta*hit.fraction;if(excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&!c.stacks[excludedGroup].empty())offset=offset+body.center-box(c.stacks[excludedGroup].front()).center;if(!bodyContactAdmission(excludedGroup,id,offset))continue;}hit.group=int(group);hit.piece=id;hit.targetMass=responseMass(int(group));consider(hit);}}
+  //49e2c0 is a destination-point query. Keep unrelated swept solids above,
+  //but do not replace its original loose-body envelope with a box diagonal.
+  if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1){ContactSweep grid;const auto offset=body.center-box(c.stacks[excludedGroup].front()).center+delta;if(sourceSceneryContact(excludedGroup,offset,grid,admit)){consider(grid);return result;}}
   const double radius=std::sqrt(body.half.dot(body.half))+.5,extentX=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,extentZ=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   for(size_t i=0;i<world.obstacles.size();i++){
    const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i]||(admit&&!admit(-1,&o)))continue;
@@ -444,7 +471,7 @@ struct ContactPhysics {
   //4897e0 transfers rounded mass-weighted world momentum into the compound.
   int oldGroup=p.group;const int upperMass=mass(oldGroup),lowerMass=mass(lowerGroup);const auto upperVelocity=states[oldGroup].velocity,lowerVelocity=states[lowerGroup].velocity;auto momentum=[&](double upper,double lower){const auto rounded=[](double value){return int32_t(std::nearbyint(float(value)));};const int a=rounded(double(float(upperMass))*double(float(std::trunc(upper*65536)))/65536.0),b=rounded(double(float(lowerMass))*double(float(std::trunc(lower*65536)))/65536.0);return upperMass+lowerMass>0?rounded(double(float(a+b))/double(float(upperMass+lowerMass))*65536.0)/65536.0:0.0;};const ContactVector joinedVelocity{momentum(upperVelocity.x,lowerVelocity.x),momentum(upperVelocity.y,lowerVelocity.y),momentum(upperVelocity.z,lowerVelocity.z)};bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity=joinedVelocity;states[lowerGroup].moving=true;for(int id:c.stacks[lowerGroup]){c.pieces[id].airborne=false;if(motionRootFlags)leafMotion[id].request(world.parts[id].flags,false);}if(c.stacks[lowerGroup].size()==2){wrapperMotion[lowerGroup]={};requestRootMotion(lowerGroup,true);}updateRootMotion(lowerGroup);auto point=position(upper);if(!assemblySoundAllowed||assemblySoundAllowed(lowerGroup,upper))worldSound(sound,4,27,point.x,point.y,point.z);status="Compatible contact assembled tank";}return ok;
  }
- bool treeContact(int group,ContactVector delta={},ContactVector* normal=nullptr,const ContactObstacle** hit=nullptr,int* leaf=nullptr)const{for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;for(int id:c.stacks[group]){auto b=box(id,delta);double radius=owned(group)?1.0:std::sqrt(b.half.dot(b.half))+0.5;double dx=b.center.x-o.position[0]/65536.0,dz=b.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&b.center.y-b.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1){if(normal)*normal=ContactVector{dx,0,dz}.unit();if(hit)*hit=&o;if(leaf)*leaf=id;return true;}}}return false;}
+ bool treeContact(int group,ContactVector delta={},ContactVector* normal=nullptr,const ContactObstacle** hit=nullptr,int* leaf=nullptr)const{ContactSweep source;if(sourceSceneryContact(group,delta,source)){if(source.hit){if(normal)*normal=source.normal;if(hit)*hit=source.obstacle;if(leaf)*leaf=c.stacks[group].front();}return source.hit;}for(size_t i=0;i<world.obstacles.size();i++){const auto& o=world.obstacles[i];if(o.kind!=4||!obstacleAlive[i])continue;for(int id:c.stacks[group]){auto b=box(id,delta);double radius=owned(group)?1.0:std::sqrt(b.half.dot(b.half))+0.5;double dx=b.center.x-o.position[0]/65536.0,dz=b.center.z-o.position[2]/65536.0;if(dx*dx+dz*dz<radius*radius&&b.center.y-b.half.y<(o.position[1]+o.bounds[3])/65536.0&&std::abs(dx)<b.half.x+1&&std::abs(dz)<b.half.z+1){if(normal)*normal=ContactVector{dx,0,dz}.unit();if(hit)*hit=&o;if(leaf)*leaf=id;return true;}}}return false;}
  bool solidFree(int group,ContactVector delta={})const{
   for(const auto* item:collisionObstacles(group)){const auto& obstacle=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,delta),box(obstacle)))return false;}
   for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group||c.stacks[other].empty()||c.pieces[c.stacks[other].front()].airborne)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a,delta),box(b)))return false;}

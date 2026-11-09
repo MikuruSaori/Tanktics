@@ -849,7 +849,7 @@ struct NativeActorContactSelection {
  //triggers a descending global-slot scan, not a per-tile ownership lookup.
  static LookupResult lookupFine(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
   if(!read||!cellFlags||!supportedQuery(query.nativeClass)||!query.geometryKnown||!query.children.empty()||width<1||width>128||height<1||height>128)return {};
-  const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  const auto window=NativeSceneryPointQuery::window(query.worldBounds,width,height);const int minX=window[0],maxX=window[1],minZ=window[2],maxZ=window[3];
   for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&0x80))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=0xffff)continue;
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
   }}}
@@ -868,16 +868,13 @@ struct NativeActorContactSelection {
  }
  //49e410 keeps X/radius as integer-loaded x87 operands, but spills Z to
  //float32 before squaring. Each squared value is a float32 argument to4227b0.
- static int32_t scenerySquared(int32_t coordinate,bool spillInput=false){const long double value=spillInput?static_cast<long double>(float(coordinate)):static_cast<long double>(coordinate);const float scaled=float(value*value/65536.0L);const long double rounded=std::nearbyint(static_cast<long double>(scaled));return !std::isfinite(scaled)||rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);}
- static bool sceneryOverlap(const Node& query,int x,int z,int32_t top){
-  const int32_t dx=NativeActorCachedPose::add(NativeActorCachedPose::add(query.shape.center[0],-x*65536),-32768),dz=NativeActorCachedPose::add(NativeActorCachedPose::add(query.shape.center[2],-z*65536),-32768);
-  const int32_t distance=NativeActorCachedPose::add(scenerySquared(dx),scenerySquared(dz,true)),threshold=query.nativeClass==2?65536:scenerySquared(NativeActorCachedPose::add(query.shape.radius,32768));return distance<threshold&&query.worldBounds[2]<top;
- }
+ static int32_t scenerySquared(int32_t coordinate,bool spillInput=false){return NativeSceneryPointQuery::squared(coordinate,spillInput);}
+ static bool sceneryOverlap(const Node& query,int x,int z,int32_t top){return NativeSceneryPointQuery::overlap(query.nativeClass,query.shape.center,query.shape.radius,query.worldBounds[2],x,z,top);}
  struct SceneryCell {int index=-1;int32_t top=0;};
  struct SceneryResult {Status status=Unresolved;int index=-1;};
  //49e2c0 scans current fine extents in X/Z order and stops at first hit.
  static SceneryResult lookupScenery(const Node& query,int width,int height,const std::function<bool(int,int,SceneryCell&)>& read){
-  if(!read||width<1||width>128||height<1||height>128)return {};const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  if(!read||width<1||width>128||height<1||height>128)return {};const auto window=NativeSceneryPointQuery::window(query.worldBounds,width,height);const int minX=window[0],maxX=window[1],minZ=window[2],maxZ=window[3];
   for(int x=minX;x<=maxX;x++){for(int z=minZ;z<=maxZ;z++){SceneryCell cell;if(read(x,z,cell)&&sceneryOverlap(query,x,z,cell.top))return {Hit,cell.index};}}return {Miss,-1};
  }
  //49e1d0 copies the current42-word pose once.484fd0 reads, but does not
@@ -912,7 +909,7 @@ struct NativeActorContactSelection {
   for(int x=rectangle[0];x<=rectangle[1];x++)for(int z=rectangle[2];z<=rectangle[3];z++){links.first(x,z,[&](Handle actor){if(same(actor,query.actor))return false;Node root;if(!read(actor,root)||!same(root.actor,actor)){result={};return true;}if(root.parent!=65535||!(root.flags&4u))return false;const auto selected=selectPair(query,root,read,rootAdmission,leafAdmission,meshes,sine);if(selected.status==Miss)return false;result={selected.status,actor,selected.first,selected.second};return true;});if(result.status!=Miss)return result;}return result;
  }
  static PairLookupResult lookupFinePair(const Node& query,int width,int height,const std::function<uint8_t(int,int)>& cellFlags,const WorldActorLedger& ledger,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!read||!cellFlags||!ledger.valid(query.actor)||!query.geometryKnown||width<1||width>128||height<1||height>128)return {};const int minX=std::max(int(query.worldBounds[0]/65536),0),maxX=std::min(int(query.worldBounds[1]/65536),width-1),minZ=std::max(int(query.worldBounds[4]/65536),0),maxZ=std::min(int(query.worldBounds[5]/65536),height-1);
+  if(!read||!cellFlags||!ledger.valid(query.actor)||!query.geometryKnown||width<1||width>128||height<1||height>128)return {};const auto window=NativeSceneryPointQuery::window(query.worldBounds,width,height);const int minX=window[0],maxX=window[1],minZ=window[2],maxZ=window[3];
   for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){if(!(cellFlags(x,z)&128u))continue;for(int slot=511;slot>=0;slot--){const auto actor=ledger.handle(slot);if(!ledger.valid(actor)||!(ledger.slots[slot].nativeSpatialFlags&2u)||same(actor,query.actor))continue;Node root;if(!read(actor,root)||!same(root.actor,actor))return {};if(root.parent!=65535)continue;const auto selected=selectPair(query,root,read,rootAdmission,leafAdmission,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.first,selected.second};}}return {Miss,{},{},{}};
  }
  static PairLookupResult lookupSpecialPair(const Node& query,const WorldActorLedger& ledger,const ParentReader& parentOf,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
