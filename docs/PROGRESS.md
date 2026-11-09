@@ -47,6 +47,8 @@ Reviewed sourceadcb5a0fea81650e8377f948bc47c76f1940576e andimmutable checkpoint/
 
 Normalinstallation verified SHA256C842AB2034A855D1D233E554C1B25A91C05CCA0ED9CFC0934935FAE906BD0880,17397760bytes;actualinstalledself exits0(41retry/5DualSense/28native/94controller/6menuaudio). PreviousDCD80C13 protected bin/build-archive/before-boulder-material-hit-20261108. Delivery states:recovered;implemented/tested;connectedtoordinarystepPlayableLiquidCommon->damagePart onregisteredboulders;installed. No mainmerge/release oruseracceptance. Normalcheck:StoneAge1,dropavailableboulderintoacid;positiveacidpulsesnowshoworiginalhitclouds. Alreadycanonical nativeprojectile explosions were not missing theseclouds andwerenotrewritten.
 
+ClosedO0probe/object andpreviouscollapseO2object archived bin/build-archive/boulder-material-hit-development-20261108;byte-identicalclosedcandidate removed. Current reusableobjects:boulder-hit-world-o2andcrash-report-main-o2. No ownedcompiler/testlive.
+
 Nextboundedaction:freshtracker,thenauditactualnormalcalls ofuntouchedresource damage beforeaddinganotherhook. nativeResourcePacketDamage stillhas a real liquid-droplet collision caller andoldhealth/death logic;canonical native droplet/resource handlers alreadyexist. Determinewhichnormalplayable route actually reaches theolderendpoint andwhether genuine savedhealth/pose admission isready;do notduplicatecanonicaleffects orintroducefakecallbacks toforce a benchmark. Ifnoeligibleordinaryroute,selectanothercompleteeffects slice fromremainingearlyStoneAgehostbindings. Fullnativeengine remains unfinished;Medievalonhold. No newmanualvalidation manufactured forsource-backed timing.
 
 
