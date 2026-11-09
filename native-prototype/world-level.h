@@ -715,11 +715,11 @@ struct NativePolygonSceneryImage {
  ScenerySprite image{0,0,{},{}};int x=0,y=0;
  static const NativeIndexedFramebuffer& pixelTarget(){static const NativeIndexedFramebuffer target(std::vector<uint8_t>(size_t(NativeIndexedFramebuffer::pitch)*NativeIndexedFramebuffer::height));return target;}
  static NativePolygonSceneryImage fromPlans(const std::vector<NativePolygonBlendPixels::Plan>& plans){
-  constexpr size_t size=size_t(NativeIndexedFramebuffer::pitch)*NativeIndexedFramebuffer::height;
-  int left=NativeIndexedFramebuffer::pitch,top=NativeIndexedFramebuffer::height,right=-1,bottom=-1;
-  for(const auto& plan:plans){if(plan.targetSize!=size)throw std::runtime_error("Unknown native polygon framebuffer extent");for(const auto& job:plan.jobs){if(job.destination>=size||(!job.direct&&job.palette>=plan.palettes.size()))throw std::runtime_error("Invalid native polygon pixel job");const int px=int(job.destination%NativeIndexedFramebuffer::pitch),py=int(job.destination/NativeIndexedFramebuffer::pitch);left=std::min(left,px);right=std::max(right,px);top=std::min(top,py);bottom=std::max(bottom,py);}}
+  const auto surface=plans.empty()?NativePolygonBlendPixels::Surface{}:plans.front().surface;const size_t size=surface.size();if(!size)throw std::runtime_error("Invalid native polygon image extent");
+  int left=surface.pitch,top=surface.height,right=-1,bottom=-1;
+  for(const auto& plan:plans){if(!(plan.surface==surface)||plan.targetSize!=size)throw std::runtime_error("Unknown native polygon framebuffer extent");for(const auto& job:plan.jobs){if(job.destination>=size||(!job.direct&&job.palette>=plan.palettes.size()))throw std::runtime_error("Invalid native polygon pixel job");const int px=int(job.destination%surface.pitch),py=int(job.destination/surface.pitch);left=std::min(left,px);right=std::max(right,px);top=std::min(top,py);bottom=std::max(bottom,py);}}
   NativePolygonSceneryImage out;if(right<left)return out;out.x=left;out.y=top;auto& image=out.image;image.width=right-left+1;image.height=bottom-top+1;const size_t area=size_t(image.width)*image.height;image.pixels.resize(area);image.coverage.resize(area);image.pixelPaletteMaps.assign(area,-1);std::unordered_map<std::string,int32_t> maps;
-  for(const auto& plan:plans)for(const auto& job:plan.jobs){const size_t pixel=size_t(int(job.destination/NativeIndexedFramebuffer::pitch)-top)*image.width+int(job.destination%NativeIndexedFramebuffer::pitch)-left;if(job.direct){image.pixels[pixel]=job.color;image.pixelPaletteMaps[pixel]=-1;}else{const auto& next=plan.palettes[job.palette];if(image.coverage[pixel]&&image.pixelPaletteMaps[pixel]<0)image.pixels[pixel]=next[image.pixels[pixel]];else{auto composed=next;if(image.coverage[pixel]){const auto& before=image.paletteMaps.at(size_t(image.pixelPaletteMaps[pixel]));for(size_t color=0;color<256;color++)composed[color]=next[before[color]];}const std::string key(reinterpret_cast<const char*>(composed.data()),composed.size());auto found=maps.find(key);if(found==maps.end()){const int32_t index=int32_t(image.paletteMaps.size());image.paletteMaps.push_back(composed);found=maps.emplace(key,index).first;}image.pixelPaletteMaps[pixel]=found->second;}}image.coverage[pixel]=1;}
+  for(const auto& plan:plans)for(const auto& job:plan.jobs){const size_t pixel=size_t(int(job.destination/surface.pitch)-top)*image.width+int(job.destination%surface.pitch)-left;if(job.direct){image.pixels[pixel]=job.color;image.pixelPaletteMaps[pixel]=-1;}else{const auto& next=plan.palettes[job.palette];if(image.coverage[pixel]&&image.pixelPaletteMaps[pixel]<0)image.pixels[pixel]=next[image.pixels[pixel]];else{auto composed=next;if(image.coverage[pixel]){const auto& before=image.paletteMaps.at(size_t(image.pixelPaletteMaps[pixel]));for(size_t color=0;color<256;color++)composed[color]=next[before[color]];}const std::string key(reinterpret_cast<const char*>(composed.data()),composed.size());auto found=maps.find(key);if(found==maps.end()){const int32_t index=int32_t(image.paletteMaps.size());image.paletteMaps.push_back(composed);found=maps.emplace(key,index).first;}image.pixelPaletteMaps[pixel]=found->second;}}image.coverage[pixel]=1;}
   return out;
  }
 };
@@ -2658,8 +2658,38 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //All implemented levels share the same recovered structure/common startup;
  //weapon-family activation remains independently bound by the normal mission.
+ // Original immediate triangles keep their queue ordering and palette operations.
+ // The normal host owns a cropped world image; it does not drain the canonical
+ // whole-frame queues or claim their unrelated cross-object capacity ownership.
+ bool drawNativeMagnetImage(NativeResourceStartupContext& context,PartMeshImage& out,MagnetStreaks::Point& origin){
+  if(context.source!=&level||!effects||!context.graphicView||!context.rendererView||!context.rendererView->cameraYKnown||!context.cachedSpritePixels||carrier.magnetStreaks.strips.empty())return false;
+  const auto source=carrier.magnetStreaks.strips.front().from;const double x=source[0]/65536.0,y=source[1]/65536.0,z=source[2]/65536.0;
+  const int originX=int(std::floor((x-z)*24+(level.def.dimension-1)*24+48)),originY=int(std::floor((x+z)*12+234-y*(6*7.9289566e-05*65536)));
+  auto viewport=effects->viewport;if(viewport[0]>=viewport[2]||viewport[1]>=viewport[3])viewport={originX-512,originY-512,originX+512,originY+512};
+  const int width=viewport[2]-viewport[0],height=viewport[3]-viewport[1];if(width<=0||width>INT16_MAX-112||height<=0||height>INT16_MAX-88)return false;
+  const NativePolygonBlendPixels::Surface surface{width+112,height+88};auto view=*context.graphicView;
+  view.putWord(0x1c,surface.pitch);view.putWord(0x1e,surface.height);view.putWord(0x14,width);view.putWord(0x16,height);view.putWord(0x2a,56);view.putWord(0x2c,44);
+  const auto zero=view.project({0,0,0});const int offsetX=viewport[0]-56,offsetY=viewport[1]-43;
+  view.putWord(4,int(zero[0])+48+offsetX-((level.def.dimension-1)*24+48));view.putWord(6,int(zero[1])+35+offsetY-234);
+  auto renderer=*context.rendererView;const auto anchor=view.rendererAnchor();if(!renderer.refresh(view,{anchor[0],renderer.cameraY,anchor[1]}))return false;
+  const auto clip=NativeRendererClipState::fromView(view,false);NativeDrawQueues queues;NativeImmediateTriangleStorage dirty;
+  for(const auto& strip:carrier.magnetStreaks.strips){const NativeElectricalBeamGeometry::Strip input{strip.previous,strip.from,strip.to,0};for(const auto& triangle:NativeElectricalBeamGeometry::triangles(input)){
+   const auto* retained=queues.next(3);if(!retained)return false;NativeWorldTrianglePacket::Plan plan;const auto result=NativeWorldTrianglePacket::prepare(triangle.points,triangle.color,true,view,clip,&renderer.combined,dirty.count,*retained,plan);if(result==NativeWorldTrianglePacket::Unresolved)return false;NativeWorldTrianglePacket::publish(plan,result,queues.queues[3],dirty);
+  }}
+  const auto resources=nativeCachedSpritePixelResources(context);std::vector<NativePolygonBlendPixels::Plan> pixels;NativeDrawQueues::Services services;
+  services.ready=[&](int,uint16_t,const auto& packet,bool sprite){if(sprite)return false;NativePolygonBlendPixels::Plan plan;return NativePolygonBlendPixels::prepareSurface(packet,clip.pixelClip(),resources,surface,plan);};
+  services.draw=[&](int,uint16_t,auto& packet,bool){NativePolygonBlendPixels::Plan plan;if(!NativePolygonBlendPixels::prepareSurface(packet,clip.pixelClip(),resources,surface,plan))throw std::runtime_error("Lost admitted native magnet pixels");pixels.push_back(std::move(plan));};
+  NativeDrawQueues::Plan order;if(!queues.prepare(services,order))return false;queues.apply(order,services);auto image=NativePolygonSceneryImage::fromPlans(pixels);
+  out={std::move(image.image),image.x+offsetX-originX,image.y+offsetY-originY};origin=source;return true;
+ }
+ bool initializePlayableMagnetPresentation(){
+  if(!nativeResources||nativeResources->source!=&level||!effects)return false;auto& context=*nativeResources;const auto owner=std::weak_ptr<void>(context.clockLifetime);
+  bird.nativeStreakViewport=[this,owner](){if(owner.expired()||!effects)throw std::runtime_error("Expired native magnet viewport");return effects->viewport;};
+  bird.nativeStreakImage=[this,&context,owner](auto& image,auto& origin){return !owner.expired()&&drawNativeMagnetImage(context,image,origin);};bird.streakRevision=UINT64_MAX;return true;
+ }
  void initializePlayableLevelEffects(){
   if(((level.def.index>=0&&level.def.index<=5)||(level.def.index>=24&&level.def.index<=31))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
+  if(!initializePlayableMagnetPresentation())throw std::runtime_error("Unresolved playable magnet presentation");
   if(!initializePlayableBoulderPrivate())throw std::runtime_error("Unresolved playable boulder private constructor");
   if(!initializePlayableMotorEffects())throw std::runtime_error("Unresolved playable motor effects");
   if(!initializePlayableCombatPresentation())throw std::runtime_error("Unresolved playable combat presentation");
