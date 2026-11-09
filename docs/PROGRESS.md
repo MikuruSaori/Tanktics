@@ -5,6 +5,14 @@ Last updated: 2026-11-09. This is the central progress and handoff record. Maint
 The user has verified this file locally. When asked about progress, direct them here; File Explorer and Notepad are their confirmed access method.
 
 
+## Sheep intake color installed (2026-11-09; TKT-077)
+
+Normal Tanktics.lnk still targets native-prototype/bin/tanktics-world.exe with --unlock-campaign. Installed source55955d709af6dbd8684aa58e97889c33d0bcf093, SHA2565BE302136E82CC2DEA7BD11B3D3AE791DD2064C7F983D953111D00974FB0ED0D,18,039,808bytes; installed --world-self-test ACTUALexit0 with expected output. Previous normal sourcee0f240e0 /9B91D543 preserved byte-for-byte in bin/build-archive/before-sheep-intake-color-20261109/tanktics-world.exe. Source-only commit and immutable verified tag privately pushed; main unchanged.
+
+Delivery states: original allocation/removal ordering recovered; genuine common sheep graphic lifetime implemented/tested; normal StoneAge1 source startup, actual worker model/color publication and intake source-slot reuse connected; normal executable installed; user acceptance pending. TKT077 has a fresh structured fix-validation request using the normal shortcut: pick up a white sheep and drop into the actual funnel, watch its white body/dark details remain through shrink rather than a solid black silhouette. No separate demo/review executable or temporary controls. This does not claim that ordinary sheep AI/clocks/drawing have all migrated to the native frame; their existing sole owner is preserved.
+
+Next: check fresh tracker before core work.081 remains deferred on the pending lesson-stage detail,084 awaits original-game comparison,083 awaits existing boulder validation,080/082 remain monitoring. If no higher-priority report arrives, choose the next source-backed normal-level shared-system slice after reviewing the remaining graphic/lifecycle dependencies; do not turn this bounded intake fix into a blanket whole-engine prerequisite. Preserve genuine native continuation work separately. No owned test/compile remains live at installation completion.
+
 ## Sheep intake optimized verification (2026-11-09; TKT-077)
 
 Final optimized candidate SHA2565BE302136E82CC2DEA7BD11B3D3AE791DD2064C7F983D953111D00974FB0ED0D,18,039,808bytes. Recognized --world-cargo-test, --world-cannon-launch-test, --training-integration-test (123 menu/Training lifecycle checks) and --world-self-test all ACTUALexit0 with expected gate output on this same candidate. Cargo includes145 actual normal intake checks and original sheep graphic slot7/color102/new-generation reuse; full normal sheep damage/death/liquid regressions remain green. O0cargo passed before the naming-only common release cleanup; optimized covers final source. Policy263/diff review pass; source checkpoint and normal installation next. No main/release merge or user acceptance.
