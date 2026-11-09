@@ -108,7 +108,7 @@ struct ContactMotionMode {
 };
 // Continuous translational SAT against the portable oriented boxes. Open
 // intervals preserve existing non-penetrating edge contact and tangential travel.
-struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;bool mapBoundary=false,pointQuery=false;};
+struct ContactSweep {bool hit=false,initial=false;double fraction=1;ContactVector normal;int group=-1,targetMass=0;const ContactObstacle* obstacle=nullptr;bool turnOnly=false;int piece=-1;bool mapBoundary=false,pointQuery=false,nativePair=false;};
 struct ContactSweepWindow {
  double enter=-std::numeric_limits<double>::infinity(),exit=std::numeric_limits<double>::infinity();ContactVector normal;
  bool slab(double distance,double speed,double extent,ContactVector axis){
@@ -170,10 +170,13 @@ struct ContactPhysics {
  std::function<bool(int,ContactVector&)> terrainResponse;
  std::function<bool(int,int,ContactVector)> bodyContactAdmission;
  std::function<bool(int,int,ContactVector,ContactSweep&)> pointGroupContact;
+ //A complete source pair owns its backout and response, without consuming it.
+ std::function<bool(int,int)> pointPairResponse;
  //Only a complete original independent-root profile opts into49e2c0.
  std::function<bool(int,ContactSceneryProfile&)> sceneryProfile;
  std::function<void(int,int,int32_t)> liquidTransition;
  std::function<void(int)> afterRootContact;
+ std::function<void(int,bool)> rootContactVisit;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -600,7 +603,7 @@ struct ContactPhysics {
   if(group>=states.size()||group>=c.stacks.size())return;
   //An outer-loop continue becomes completion of this one requested root.
   bool visited=false;
-  do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;visited=true;water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
+  do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;visited=true;if(rootContactVisit)rootContactVisit(int(group),true);water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
    if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));angular(int(group),state.velocity,!state.grounded);}
    const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
@@ -613,7 +616,7 @@ struct ContactPhysics {
      if(hit.obstacle&&!parented(int(group))&&sceneContactOutcome&&sceneContactOutcome(id,hit,movement)){contacts++;break;}
      //A native destination-point query is resolved at that actual pose,
      //before its admitted consuming response observes or copies the actor.
-     if(hit.pointQuery){translate(int(group),movement*hit.fraction);if(hit.piece<0||!contactOutcome||!contactOutcome(id,hit.piece))throw std::runtime_error("Admitted source point contact lost consuming response");contacts++;break;}
+     if(hit.pointQuery){translate(int(group),movement*hit.fraction);if(hit.piece<0||(hit.nativePair?(!pointPairResponse||!pointPairResponse(id,hit.piece)):(!contactOutcome||!contactOutcome(id,hit.piece))))throw std::runtime_error("Admitted source point contact lost response");contacts++;if(hit.nativePair){ground(int(group));water(int(group),false);}break;}
      if(hit.piece>=0&&!parented(int(group))&&!parented(hit.group)&&contactOutcome&&contactOutcome(id,hit.piece)){contacts++;break;}
      const bool heldContact=held>=0&&hit.group==c.pieces[held].group;
      if(!hit.initial&&hit.group>=0&&!heldContact){const int top=c.stacks[hit.group].back();const auto entry=contactSweep(box(id),movement,box(top));
@@ -646,7 +649,7 @@ struct ContactPhysics {
     }
    }
    translate(int(group),movement);bool collided=false,joined=false,seekEscape=false;
-   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)&&!parented(int(other))))continue;for(int a:c.stacks[group]){for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a),box(b))&&(!bodyContactAdmission||bodyContactAdmission(int(group),b,{}))){contacts++;if(!parented(int(group))&&!parented(int(other))&&contactOutcome&&contactOutcome(a,b)){joined=collided=true;break;}if(!isSeeking&&!parented(int(other))&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));if(bodyImpact)bodyImpact(a,b);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(int(other))).dot(separation.normal)),1.0,b);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,responseMass(int(other)));const bool resourcePair=!parented(int(group))&&!parented(int(other))&&c.pieces[id].entityType==9&&c.pieces[c.stacks[other].front()].entityType==9;/*496bf0 class9 pairs use generic impulse only, without496920.*/if(!resourcePair&&!(parented(int(other))&&c.stacks[group].size()>1))repel(int(group),position(id)-responsePosition(int(other)));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
+   for(size_t other=0;other<c.stacks.size()&&!collided;other++){if(other==group||c.stacks[other].empty()||(held>=0&&c.pieces[held].group==int(other)&&!parented(int(other))))continue;ContactSweep sourcePair;if(pointGroupContact&&pointGroupContact(int(group),int(other),{},sourcePair)&&sourcePair.nativePair){if(sourcePair.hit){if(sourcePair.piece<0||!pointPairResponse||!pointPairResponse(id,sourcePair.piece))throw std::runtime_error("Admitted source body pair lost response");contacts++;collided=seekEscape=true;}continue;}for(int a:c.stacks[group]){for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a),box(b))&&(!bodyContactAdmission||bodyContactAdmission(int(group),b,{}))){contacts++;if(!parented(int(group))&&!parented(int(other))&&contactOutcome&&contactOutcome(a,b)){joined=collided=true;break;}if(!isSeeking&&!parented(int(other))&&attach(a,int(other),position(id)-old)){joined=true;collided=true;break;}const auto separation=contactSeparation(box(a),box(b));if(bodyImpact)bodyImpact(a,b);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(int(other))).dot(separation.normal)),1.0,b);translate(int(group),separation.normal*separation.distance);impulse(int(group),int(other),separation.normal,responseMass(int(other)));const bool resourcePair=!parented(int(group))&&!parented(int(other))&&c.pieces[id].entityType==9&&c.pieces[c.stacks[other].front()].entityType==9;/*496bf0 class9 pairs use generic impulse only, without496920.*/if(!resourcePair&&!(parented(int(other))&&c.stacks[group].size()>1))repel(int(group),position(id)-responsePosition(int(other)));collided=true;status="Incompatible contact - impulse and separation";break;}if(collided)break;}}
    if(joined)break;
    if(!collided)for(int iteration=0;iteration<8;iteration++){
     bool overlap=false;for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int a:c.stacks[group]){if(!contactOverlap(box(a),box(o)))continue;
@@ -697,7 +700,7 @@ struct ContactPhysics {
    if(isSeeking&&capture&&capture(id))break;
    }
   }while(false);
-  if(visited&&afterRootContact)afterRootContact(int(group));
+  if(visited&&afterRootContact)afterRootContact(int(group));if(visited&&rootContactVisit)rootContactVisit(int(group),false);
  }
  bool deferredRetirement=false;
  struct DeferredRetirementScope {ContactPhysics& physics;bool previous;explicit DeferredRetirementScope(ContactPhysics& owner):physics(owner),previous(owner.deferredRetirement){physics.deferredRetirement=true;}~DeferredRetirementScope(){physics.deferredRetirement=previous;}DeferredRetirementScope(const DeferredRetirementScope&)=delete;DeferredRetirementScope& operator=(const DeferredRetirementScope&)=delete;};
