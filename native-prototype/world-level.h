@@ -1111,6 +1111,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  // Static class17 retains its source/actor identity; mesh animation is presentation.
  std::vector<DeviceAmbientSource> deviceAmbientSources()const{
   std::vector<DeviceAmbientSource> out;auto add=[&](int source,int subobject,int cls,int era,int state,int speed){const auto actor=actorOwners.staticActor(source,subobject);if(!actors.valid(actor)||level.sourceRetired(source)||actors.slots[actor.slot].nativeClass!=cls)return;const auto& p=level.data.entities.at(source).source;out.push_back({actor.slot,actor.generation,cls,era,state,speed,{p[0]/65536.0,p[1]/65536.0,p[2]/65536.0}});};
+  //407070 class11/control0 uses the real rig, not the class10 wing clock.
+  if(playerCarrier.initialized&&playerCarrier.control==0&&(playerCarrier.era==2||playerCarrier.era==3)){const auto actor=nativeCarrierTransformActors[0];const auto& pose=nativeCarrierPoses[0];if(actors.valid(actor)&&actors.slots[actor.slot].nativeClass==11&&pose.known){DeviceAmbientSource source{actor.slot,actor.generation,11,playerCarrier.era,playerCarrier.control,0,{pose.world[3]/65536.0,pose.world[7]/65536.0,pose.world[11]/65536.0}};source.referencePosition={pose.previousWorld[3]/65536.0,pose.previousWorld[7]/65536.0,pose.previousWorld[11]/65536.0};source.referenceKnown=true;out.push_back(source);}}
   for(const auto& f:factories)if(f.phase==FactoryRuntime::Live)add(f.source,1,13,f.era,0,f.speed);
   for(const auto& t:transmitters)add(t.source,0,17,t.binding,int(t.state.disabled),0);
   for(const auto& r:receivers)if(!r.retiring)add(r.source,1,30,level.data.entities[r.source].subtype,int(r.state.closed),0);
