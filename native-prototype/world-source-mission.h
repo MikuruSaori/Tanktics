@@ -822,6 +822,49 @@ void sourcePlayableFlameContactFrameTests(){
  std::cout<<checks<<" actual normal native flame projectile object scenery and structure impact render and cleanup checks passed\n";
 }
 
+void sourcePlayablePowerupImmersionTests(){
+ int checks=0,tested=0;bool lava=false;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int index:{0,5}){
+ auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(index));auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;
+ sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(index));systems.audio.point=[](){return ContactVector{};};sim.physicalInput();
+ check(systems.skipCutscene()>0&&systems.control,"Powerup immersion uses actual normal StoneAge1 campaign startup");sim.step();
+ auto& p=sim.physics;auto& c=level->components;auto& crane=sim.carrier;
+ auto placed=std::find_if(level->scenePowerups.begin(),level->scenePowerups.end(),[](const auto& item){return item.subtype==0;});
+  if(placed==level->scenePowerups.end())placed=level->scenePowerups.begin();check(placed!=level->scenePowerups.end(),"Actual campaign supplies an authored powerup");int body=sim.registerResource(placed->obstacle);if(body<0)for(const auto& candidate:level->scenePowerups){if(!p.obstacleAlive[candidate.obstacle]||level->sourceRetired(candidate.source))continue;body=sim.registerResource(candidate.obstacle);if(body>=0)break;}
+ if(body<0){check(!sim.factories.empty(),"Campaign supplies an actual normal factory output path");auto& factory=sim.factories.front();const auto order=std::find_if(factory.orders.begin(),factory.orders.end(),[](const auto& value){return value[1]==20;});check(order!=factory.orders.end(),"Actual factory catalogue supplies an original powerup");body=sim.appendOutput(factory,*order,int(order-factory.orders.begin()));}
+ check(body>=0&&c.pieces[body].entityType==20,"Original powerup uses ordinary source or factory construction");const auto actor=sim.actorOwners.body(body);auto& context=*sim.nativeResources;NativeGraphicPool::Handle graphic;
+ check(sim.nativePowerupGraphicOwner(context,actor,graphic),"Normal powerup owns its actual original graphic and clock");
+ auto capture=[&](){if(crane.attached&&crane.held==body)return;const auto at=p.position(body);crane.x=at.x;crane.z=at.z;crane.y=p.world.height(at.x,at.z)/65536.0+504480/65536.0;crane.magnetControl=crane.magnetArmed=true;sim.syncNativeMagnetTransform();check(crane.grab(body,true),"Normal magnet seeks the actual authored powerup");for(int tick=0;tick<180&&!crane.attached;tick++){crane.motion.queue(0,0);sim.step();}check(crane.attached&&crane.held==body,"Actual normal powerup capture completes");};
+ capture();
+ for(int material:{0,1,2,3,4,5}){
+  ContactVector drop{};bool found=false;
+  for(int x=3;x<p.world.dimension-3&&!found;x++)for(int z=3;z<p.world.dimension-3&&!found;z++){
+   const double px=x+.5,pz=z+.5;const auto& cell=p.world.cells[p.world.cell(px,pz)];if(cell.type!=material||!cell.water||p.world.height(px,pz)>=cell.water)continue;
+   const ContactVector point{px,(cell.water-p.world.parts[body].bounds[2])/65536.0,pz};
+   if(p.worldSweep(p.box(body,point-p.position(body)),{0,12,0},c.pieces[body].group,true).hit)continue;
+   drop=point;found=true;
+  }
+  if(!found){std::cout<<"No clear actual campaign powerup pool L="<<index<<" material="<<material<<'\n';continue;}
+  check(crane.returnToFactory(drop.x,drop.z),"Existing recall writer carries the real powerup over an authored pool");crane.motion.queue(0,0);sim.step();
+  check(crane.queueMagnet(),"Normal input releases the powerup above the actual pool");for(int tick=0;tick<120;tick++){crane.motion.queue(0,0);sim.step();}
+  check(c.pieces[body].active&&sim.actors.valid(actor)&&sim.nativePowerupPrivate(actor)->piece==body,"Immersed sprite hiding preserves the actual actor and original private identity");
+  const auto at=p.position(body);const auto& cell=p.world.cells[p.world.cell(at.x,at.z)];
+  check(cell.type==material&&LiquidExposure::belowSurface(int32_t(std::llround(at.y*65536)),p.world.parts[body].bounds[2],cell.water),"Ordinary released powerup really enters the authored liquid");
+  NativeLiquidSurfacePolicy::Entry policy;check(sim.nativeLiquidSurfacePolicy.read(material,policy),"Actual pool uses its recovered original visibility mode");
+  sim.render();const auto image=level->nativePowerupImages.find(level->sourceIndices[body]);
+  check(image!=level->nativePowerupImages.end()&&!image->second.owner.expired()&&image->second.visible==bool(policy.mode),"Normal sprite view inherits original opaque versus blended liquid visibility");
+  check(bool(context.transientGraphicMetadata[graphic.slot].flagBits&2u)==bool(policy.mode)&&(c.pose(body).sprite>=0)==bool(policy.mode),"Original graphic bit2 reaches the normal powerup draw pose");
+  const auto clock=context.clocks->owners[actor.slot].sprite;const auto random=p.randomState;const auto count=context.graphics.count;const auto point=p.position(body);sim.publishPlayablePowerupSprites();
+  check(NativeGraphicAnimationPhase::same(clock,context.clocks->owners[actor.slot].sprite)&&p.randomState==random&&context.graphics.count==count&&(p.position(body)-point).length()==0,"Visibility publication cannot tick animation, consume RNG, allocate graphics or move the powerup");
+  sim.paused=true;sim.step();sim.publishPlayablePowerupSprites();sim.render();check(level->nativePowerupImages.at(level->sourceIndices[body]).visible==bool(policy.mode)&&NativeGraphicAnimationPhase::same(clock,context.clocks->owners[actor.slot].sprite),"Pause preserves actual hidden or visible sprite and animation clock");sim.paused=false;
+  capture();for(int tick=0;tick<2;tick++){crane.motion.queue(0,0);sim.step();}sim.render();
+  check(c.pieces[body].active&&crane.attached&&crane.held==body&&c.pose(body).sprite>=0&&level->nativePowerupImages.at(level->sourceIndices[body]).visible,"Normal pickup lifts and reveals the same powerup after liquid immersion");
+  std::cout<<"Normal powerup liquid L="<<index<<" material="<<material<<" visibleWhileWet="<<bool(policy.mode)<<" restoredOnPickup=1\n";++tested;lava|=material==0;
+ }
+ }
+ check(lava&&tested>=2,"Actual normal immersion checks include authored lava and another original pool");
+ std::cout<<checks<<" actual StoneAge1/6 powerup liquid hide restore pause and ownership checks passed\n";
+}
 void sourceNormalBoulderStackDropTests(){
  int checks=0;
  auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
