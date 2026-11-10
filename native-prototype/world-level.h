@@ -387,6 +387,7 @@ struct NativeAreaActorPassResult {int occupied=0,admitted=0,unresolvedGeometry=0
 struct NativeAreaPassResult {bool supported=false,liquidDisturbed=false;int liquidSprites=0,sceneryHits=0;NativeAreaActorPassResult actors;};
 struct LevelSimulation;struct SourceMissionSystems;
 inline bool sourcePlayerDestinationAdmitted(LevelSimulation&,const SourceMissionSystems*,int,double,double);
+inline bool sourceSelectedDestinationAdmitted(const LevelSimulation&,const SourceMissionSystems*,double,double);
 //425bf0 advances sprite then model clocks through the graphic active chain.
 //Bindings supply canonical source storage; an unknown binding is not static.
 struct NativeGraphicAnimationPhase {
@@ -774,6 +775,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::function<void(int)> tankControllerStep;std::function<void()> consumeCommands,commitCommands,nativePathPlanningTick;std::function<bool(int)> actorStopPacket,actorUnloadPacket;
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
+ std::function<bool(double,double)> playerCursorDestinationAdmission;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
  std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,uint16_t)> actorFollowPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
@@ -7268,10 +7270,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   contextMarkers->setCursor(contextCursorSelector(),cursorPoint);
  }
  int contextCursorSelector()const{
-  int selector=(context.kind==0||context.kind==2)?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;
+  const bool selected=!drive.selectedGroups().empty();ContactVector at{carrier.x,carrier.y,carrier.z};if(nativeCarrierTransformOwnersLive()&&nativeCarrierPoses[0].known)at=SourceCombat::worldPoint({nativeCarrierPoses[0].world[3],nativeCarrierPoses[0].world[7],nativeCarrierPoses[0].world[11]});const bool terrain=context.kind==0||context.kind==2;int selector=terrain?(selected&&(!playerCursorDestinationAdmission||playerCursorDestinationAdmission(at.x,at.z))?0x4011:-1):0x400e;
   if(hostileTankContext())selector=-1;else if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).ready)selector=0x400f;
   if(contextFactory()>=0)selector=-1;
-  const int cargoSource=contextCrate();if(cargoSource>=0&&transmitterCollider(cargoSource)>=0&&drive.selected>=0&&drive.stats(drive.selected).active)selector=0x4012;
+  //440190 sets4012 but disables graphic+2a mask2 for unavailable cargo.
+  const int cargoSource=contextCrate();if(cargoSource>=0&&selected)selector=-1;
   if(canCollect(drive.selected,cargoSource))selector=0x4015;
   if((contextReceiver()>=0||hostileTankContext())&&canAttackContext())selector=0x4013;else if(attackHeld&&canAttackContext())selector=context.kind==1?0x4012:0x4013;
   return selector;
