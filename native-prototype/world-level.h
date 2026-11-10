@@ -1443,7 +1443,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //families retain their distinct handlers; a carried body belongs to its rig.
  int playableBoulderContactGroup=-1;
  void beginPlayableBoulderContact(int group){
-  playableBoulderContactGroup=-1;const auto& c=level.components;if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||group<0||group>=int(c.stacks.size())||c.stacks[group].size()!=1||physics.parented(group))return;const int body=c.stacks[group].front();const auto& part=c.pieces[body];if(!part.active||part.entityType!=9||part.variant!=0||(carrier.attached&&carrier.held==body)||cargoParent(body)>=0||nativeIndependentPhysicalOwned(actorOwners.body(body)))return;const auto actor=actorOwners.body(body);if(!publishPlayableIndependentBodyPose(actor,false))throw std::runtime_error("Original boulder visit lost actual starting pose");visitNativeBodyContactPose(actor);
+  playableBoulderContactGroup=-1;const auto& c=level.components;if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||group<0||group>=int(c.stacks.size())||c.stacks[group].size()!=1||physics.parented(group))return;const int body=c.stacks[group].front();const auto& part=c.pieces[body];if(!part.active||part.entityType!=9||part.variant!=0||(carrier.attached&&carrier.held==body)||cargoParent(body)>=0||nativeIndependentPhysicalOwned(actorOwners.body(body)))return;
+  //49a3c0 consumes the existing free-mode bit; grounded/airborne are views.
+  const auto actor=actorOwners.body(body);const auto mode=physics.rootMotion(group);if(mode.freeKnown()){physics.states[group].grounded=!mode.isFree();level.components.pieces[body].airborne=mode.isFree();}if(!publishPlayableIndependentBodyPose(actor,false))throw std::runtime_error("Original boulder visit lost actual starting pose");visitNativeBodyContactPose(actor);
   //49a3c0 reads the prior contact20 before49c670 clears4020 for new
   //contacts. Normal angular motion reads its existing physical view; the
   //native common actor remains the sole producer of this contact history.
