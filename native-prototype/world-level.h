@@ -288,7 +288,9 @@ struct LoadedLevel {
   for(const auto& e:extra)order.push_back({e.first,{e.second,extraEntity}});
   for(const auto& e:transient)order.push_back({e.first,{e.second,-1}});
   sortScene(order);scene.instances.clear();entityAt.clear();
-  for(const auto& o:order){scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
+  // Original graphic visibility may publish sprite=-1; retain its pose/actor,
+  // but never enqueue that hidden sentinel for drawing or pixel picking.
+  for(const auto& o:order){const int sprite=o.second.first.sprite;if(sprite<0)continue;if(sprite>=int(scene.sprites.size()))throw std::runtime_error("Scene draw reference exceeds sprite storage");scene.instances.push_back(o.second.first);entityAt.push_back(o.second.second);}
  }
  bool sourceRetired(int source)const{return source>=0&&source<int(retiredSources.size())&&retiredSources[source];}
  // Static compound actors keep their serialized identity after retirement.

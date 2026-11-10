@@ -1,5 +1,26 @@
 # Tanktics project record
 
+## TKT-108 per-frame draw boundary verified O0 (2026-11-10)
+
+Initialfixmistakenlymatchedconstructorcopyofdraw-listloop,notper-frameLoadedLevel::syncComponents. Freshfixturecorrectlyfailedagainwithsame source166/sprite-1;retainedtkt108-fixed-o0 logsareFAIL,notverified. StoppedonlyobsoleteownedO2compiler34346 beforeediting;itreturned-1/cancelled,nooptimizedpassclaimed. Revertedconstructorchangeandappliedonlyexactper-framerefreshboundary. Diff reviewed:4productionlines,negativehiddensentinelomitted,positiveout-of-rangeexplicitfailure,sourcepose/actorretained.
+
+Freshwarnings-as-errorsO0compileandfocusedactualL11gate ACTUALexit0/EMPTYstderr:33newnormalstartupscene/fullrasterchecks(32frames),43retainedstartup/weapon41lifecycle,69actualoriginalcollection/returnvictory/twodefeatroutechecks. tkt108-refresh-o0-20261110. Thisprovesinvaliddrawlistregressionfixedandnormalrasterruns;doesnotclaimcapturedexactexceptioninstructionorunboundedcrashfreedom. Existingdisplacementvalidationunchanged. Optimizedsame-sourcecompileinprogress;nextfullcampaign,newcold/oldpowerup,world/frontendgatesbeforeinstallation. NormalCB6A677Dwitheraassetpatch2a29d6eb remainsinstalled;noassetrollback/loss. Policy263/534,whitespacepass. TKT108stilldevelopment/in_progress99rev2.
+
+
+## TKT-108 actual hidden sprite draw-list failure isolated (2026-11-10)
+
+Actual L11 normal opening +sim.step/sim.render +complete scenery raster fixture first O0failed atstd::vector::at (baseline-o0). Added read-only reference diagnostic;fresh O0 ACTUALexit1 reproduces frame0 sprite=-1 source166 spriteCount2094 (tkt108-reference-baseline-o0-20261110). Source166 is precisely the opaque-water powerup whose legitimate hiddenpose was exposed by TKT099. LoadedLevel::syncComponents updates its static order entry to{-1,-1,-1},thenunconditionally appendsit;sceneryFrame/pick indexscene.sprites[-1] unchecked. This is an actual invaliddrawreference andundefinedmemoryread explaining intermittentdisplacementvalidationfailure;notacapturedoriginalstacktraceorclaimofsameexceptioneveryrun.
+
+Correct draw-listboundary filters legitimate negativesentinel whilepreservingcanonical sourcepose/actor,thenexplicitlyrefuses realpositiveout-of-rangereferences. Original40cbc0->4764e0 hidesgraphicbit2;existingnormalpowerupPose alreadyrepresentsit withsprite=-1. No displacementdata validationrelaxed,no neweffect/physics/invisibilityrule. Applies drawingandpixelpicking consistently;sourcecanreappear via sameorderonpickup. New32frameL11fullrasterregression covers firstnormalframes beyondcapturedframe9. FixedO0compile30052liveatentry;normalCB6A677Danderaassetpatchunchangeduntilverifiedinstallation. NextactualfocusedO0,optimizedpowerup/fullcampaign/frontend beforeinstall. EarlierTKT099fixturecheckedhiddenpose butnotcomplete raster;thisnewregression closes thatcoveragegap.
+
+
+## TKT-108 high-priority automatic Medieval6 displacement crash (2026-11-10)
+
+Previousgoalturninstalledgenuine TKT101data correction. FreshtrackernewTKT108 internal99/rev2 in_progress;automaticL11/frame9 failure Invalid displacement sprite onexeCB6A677D/source3abca4cf. Attachment copiedunchangedtolocal world-research/tkt108-crash-capture-20261110.json. No userreproductionneeded yet. Industrial5resumption deferredbythisnewcrash;TKT093keep/removeclarification remainsoptionalpendinganduntouched.
+
+Primarydeliverycandidate normalMedieval6 entry/opening andfirstordinaryframes:existing scene/sharedcached displacement heat rendering mustretainvalid width*height signedoffsetpayload anddraw original distortion safely. Actualhook normal sim.render ->scene.sprites/instances ->sceneryFrame/sceneryDistortion. Minimumgapnotyetproven;retained real heatdecoder/nativecached constructor bothallocate width*height,soinspectactual normalfullrasterratherthanrelaxvalidationorskipcorruptsprite. NextaddgenuineL11startupframe/rasterregressionincludingcapturedframe9,characterizeactualspriteandproducer,then source-backedownership/presentationcorrection andfocusedchecks/install. NormalexeCB6A677Dwitheraassetpatch2a29d6eb remainsuntouched;mainunmerged.
+
+
 ## Installed TKT-101 era-liquid image data (2026-11-10)
 
 Follow-up current tracker read: TKT-093 internal84/rev4 stillin_progress;history has no deletion or pause. Because retained handoff explicitly records an unresolved removal request identity, asked one fresh optional keep-investigating versus remove question (2026-11-10). Do not infer removal or resume its investigation before the answer;continue unrelated preserved Industrial5 work if stillpending. No tracker093mutation.
