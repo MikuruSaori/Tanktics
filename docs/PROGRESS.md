@@ -1,5 +1,25 @@
 # Tanktics project record
 
+## TKT-116 optimized candidate verified before installation (2026-11-10)
+
+Final warnings-as-errors optimized candidate SHA25613B70C92A3370FF0CE345A984A955E0BE01171D066709574A52F3EE4B4B1A52A,19,032,576 bytes. SAME source actual childExitCode0 for all7 checks: protected names33, machine-gun spread/flight drawing84 (16 distinct physical velocities), frontend171, retained world-self, cannon, cargo/navigation, complete current Medieval/Industrial campaign retaining113 drawing38. Logs tkt116-final-*-o2-20261110. Test wrapper itself ended1 after its final optional environment cleanup; every explicitly observed child returned0, including last campaign. This wrapper result is not a child failure. Cannon213-byte stderr matches old113 hashCB89C209; cargo expected stderr is separately compared before install. No Future outcome pass is inferred; L18 probe remains excluded from current admitted-campaign gate.
+
+Production review: only the read-only hover-name path changes. Actual normal click context remains unmodified. Powerup identity lookup recognizes live serialized powerups independently of pickup permission; protected eligibility is broadened only when the naming query explicitly requests it. No machine-gun gameplay change. Original-game visual comparison remains117 user task. User-requested116 is eligible for verified development installation after source checkpoint/rollback; main stays unmerged.
+
+
+## TKT-116 protected HUD names and TKT-117 spread investigation (2026-11-10)
+
+Previous goal turn was progress: preserved d8b8edb2 and immutable checkpoint/future1-combat-outcome-probe-20261110 privately, with35 Future firing checks and factory-loss success plus the honest failing effect-frame outcome probe. Main remains unmerged. Normal installed copy remains8e1d5d8e/SHA1BE96609 until installation is explicitly recorded.
+
+Primary delivery candidate for this turn is user-requested TKT-116 on the existing normal8e1d5d8e baseline: StoneAge1, hover a forcefield-protected part/powerup, normal HUD should show its existing source name after the ordinary two-second delay. Hook is ordinary LevelSimulation.updateContext -> read-only bodyTarget(true) -> existing HoverIdentity. Minimum dependencies already exist: actual protected masks, source item identities/name tables, normal carrier hit query and delayed HUD. Original command context remains bodyTarget(false); pickup/attack/cursor rules are not broadened. This is an approved requested information modernization, documented in MODERNIZATIONS.md.
+
+Focused warnings-as-errors O0 actual-level check passes33 checks (tkt116-powerup-name-o0-20261110, ACTUALexit0/empty stderr), covering2 protected components and3 static powerups, forty-visit delay, visible label on visit41, unchanged original command/cursor context and protection, and clear on leaving. First failure identified powerupObstacle as an INTERACTION filter, so protected serialized powerups were absent from the name candidate list and descriptor. Only read-only powerup lookup/candidates now bypass that eligibility filter. Optimized candidate is compiling; final shared gates and installation remain pending at this entry.
+
+TKT-117 internal108/rev4 now has a structured purpose:comparison request assigned to user, NOT a fix/resolution claim. User clarified the visible bullet paths are wrong; physical effects uncertain. New actual Industrial5 normal emit test passed52 O0 checks (tkt117-spread-o0-20261110, ACTUALexit0/empty stderr):16/16 distinct physical velocities and exactly3 committed original target RNG draws per shot. Retained industrial1-precision-launch and industrial5-weapon52-launch assembly show source4a63c0 offsets [-65536,65532] on all3 axes for this launch. Existing source implementation already has that rule; no arbitrary spread amount changed. New optimized test also checks actual subsequent native tracer drawing/covered pixels, not yet run. Original420980 REA decompilation was unavailable at that address, as already retained in earlier evidence; reuse its valid bounded assembly and4a63c0 decompilation rather than repeatedly requesting that missing procedure. Visual comparison will determine whether width/orientation/streak appearance differs; do not treat physical variance alone as resolving117.
+
+TKT-116 remains development/internal107 revision2. TKT-093 remains untouched pending clarification. Future1 receiver/victory probe remains preserved and blocked at a demonstrated shared transient frame connection; do not silently admit/install Future1 or claim that probe passes. Next after116 installation and117 evidence is the bounded actual failing Future effect-frame diagnosis, unless tracker changes priority.
+
+
 ## Future1 combat and factory-loss checkpoint; new tracker reports (2026-11-10)
 
 Normal installed Tanktics remains source8e1d5d8e/SHA1BE96609, including the user-approved TKT-114 green-ground command modernization. The latest approval repeats that accepted decision; no second implementation or release is needed. Future1 remains gated/uninstalled and main unmerged.

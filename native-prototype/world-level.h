@@ -7336,7 +7336,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  void updateEnemyHover(){const int next=hostileTankContext()?context.id:-1;if(next!=hoveredEnemy||(next>=0&&(hoverActor.slot!=tanks[next].actor.slot||hoverActor.generation!=tanks[next].actor.generation))){clearEnemyHover();if(next>=0){hoveredEnemy=next;hoverActor=tanks[next].actor;}}if(next>=0&&!hoverTicks)hoverTicks=20;}
  //491a30/491747: one shared phase advance per actor pass, not per tank.
  void stepEnemyHover(){hoverVisitActive=false;for(auto& part:level.components.pieces)part.hoverShade=0;if(hoveredEnemyRadar()<0){clearEnemyHover();}else if(hoverTicks){hoverVisitActive=true;const int shade=std::abs(int(int64_t(sharedNativeMeshShading().sine[hoverPhase])*6/65536));--hoverTicks;for(int id:level.components.stacks[hoveredEnemy])if(level.components.pieces[id].active){auto& part=level.components.pieces[id];part.hoverShade=hoverTicks?shade:0;part.graphic.setShade(uint8_t(part.hoverShade));}}hoverPhase=(hoverPhase+163)&4095;}
- std::string describeHoverIdentity()const{
+ std::string describeHoverIdentity(const BodyTarget& context)const{
   if(context.kind!=1||context.id<0)return {};
   const auto& names=contextMarkers->data.names;const int count=int(level.components.pieces.size());
   if(context.id<int(level.components.stacks.size())){const int group=context.id;const auto& members=level.components.stacks[group];if(members.empty())return {};const int root=members.front();const auto& part=level.components.pieces[root];if(!part.active)return {};
@@ -7346,13 +7346,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    return names.object(part.entityType,part.variant,part.state);
   }
   const int obstacle=context.id-count;if(obstacle<0||obstacle>=int(physics.world.sourceObstacles.size())||!physics.obstacleAlive[obstacle])return {};
-  if(powerupObstacle(obstacle)){const auto item=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[obstacle](const auto& p){return p.obstacle==obstacle;});if(item!=level.scenePowerups.end())return names.object(20,item->subtype);}
+  const auto item=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[obstacle](const auto& p){return p.obstacle==obstacle;});if(item!=level.scenePowerups.end())return names.object(20,item->subtype);
   const auto binding=physics.world.sourceObstacles[obstacle];if((binding[0]==1||binding[0]==3)&&binding[1]>=0&&binding[1]<int(level.data.entities.size())){const auto& source=level.data.entities[binding[1]];
    // Serialized roles are loader records, not native actor class numbers.
    const int actorClass=source.role==5?13:source.role==6?(source.kind==0?17:30):source.role==10?28:source.role==12?20:source.role==9?9:-1;return names.object(actorClass,source.subtype,source.state);}
   return {};
  }
- void stepHoverIdentity(){updateHoverIdentity(context.kind,context.id,describeHoverIdentity());}
+ std::string describeHoverIdentity()const{return describeHoverIdentity(context);}
+ void stepHoverIdentity(const BodyTarget& hover){updateHoverIdentity(hover.kind,hover.id,describeHoverIdentity(hover));}
+ void stepHoverIdentity(){stepHoverIdentity(context);}
  int friendlyHoverContext()const{if(context.kind!=1||context.id<0||context.id>=int(tanks.size())||!tanks[context.id].live||!actors.valid(actorOwners.wrapper(context.id)))return -1;const int radar=tankComposition(level.components,drive.data,context.id).radar;return radar>=0&&level.components.pieces[radar].variant==playerCarrier.owner?context.id:-1;}
  void updateFriendlyHover(){const int next=friendlyHoverContext(),mode=next>=0?(attackHeld&&canAttackContext()?2:5):-1;if(next!=friendlyHover||mode!=friendlyHoverMode){if(friendlyHover>=0&&friendlyHover<int(level.components.stacks.size()))for(int id:level.components.stacks[friendlyHover])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(0);friendlyHover=next;friendlyHoverMode=mode;}if(next>=0){for(int id:level.components.stacks[next])if(level.components.pieces[id].active)level.components.pieces[id].writeGraphicMode(mode);contextMarkers->setHover(level.components.stacks[next].front());}else contextMarkers->setHover(-1);}
  //Resolve the same semantic hit to its existing native actor lifetime. Static
@@ -7429,7 +7431,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  void updateContext(){
   if(!physicalControls)return;context=bodyTarget();
-  cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;updateEnemyHover();updateFriendlyHover();stepHoverIdentity();updateSidebarInspection();
+  cursorPoint=smoothPoint(cursorPoint,context.point,contextKnown);contextKnown=true;updateEnemyHover();updateFriendlyHover();stepHoverIdentity(bodyTarget(true));updateSidebarInspection();
   contextMarkers->setCursor(contextCursorSelector(),cursorPoint);
  }
  int contextCursorSelector()const{
@@ -7443,7 +7445,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   return selector;
  }
  void follow(Camera& camera){if(!paused)CarrierControls::follow(level.world,camera,carrier,bird,physics,&cameraShake);}
- std::vector<BodyTargetCandidate> bodyCandidates()const{
+ std::vector<BodyTargetCandidate> bodyCandidates(bool inspectProtected=false)const{
   auto out=CarrierControls::componentTargets(carrier,physics);const auto& c=level.components;
   for(size_t id=0;id<physics.world.obstacles.size();id++){
    const auto& o=physics.world.obstacles[id];if(!physics.obstacleAlive[id])continue;const auto& binding=physics.world.sourceObstacles[id];
@@ -7452,12 +7454,18 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    // The supported source scene wrappers are targetable separately from their
    // solidity. Raw readers still lack entity-type/context adapters; do not
    // infer those from a visible model or collision box.
-   if(binding[0]!=1&&binding[0]!=3){if(binding[0]==2&&powerupObstacle(int(id)))out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});continue;}
+   if(binding[0]!=1&&binding[0]!=3){if(binding[0]==2&&(powerupObstacle(int(id))||(inspectProtected&&id<physics.protectedObstacles.size()&&physics.protectedObstacles[id]&&std::any_of(level.scenePowerups.begin(),level.scenePowerups.end(),[id](const auto& item){return item.obstacle==int(id);}))))out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});continue;}
    out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});
+  }
+  // Requested modernization: protection only broadens the read-only HUD-name
+  // query. Ordinary cursor, click, targeting and pickup eligibility are unchanged.
+  if(inspectProtected)for(auto& candidate:out)if(candidate.kind==1&&!candidate.eligible){
+   if(candidate.id<int(c.stacks.size())){for(int body:c.stacks[candidate.id])if(body<int(physics.protectedParts.size())&&(physics.protectedParts[body]&2u)){candidate.eligible=true;break;}}
+   else{const int obstacle=candidate.id-int(c.pieces.size());if(obstacle>=0&&obstacle<int(physics.protectedObstacles.size())&&physics.protectedObstacles[obstacle])candidate.eligible=true;}
   }
   return out;
  }
- BodyTarget bodyTarget()const{return CarrierControls::target(carrier,bird,bodyCandidates(),physics.world);}
+ BodyTarget bodyTarget(bool inspectProtected=false)const{return CarrierControls::target(carrier,bird,bodyCandidates(inspectProtected),physics.world);}
  bool pointer(float x,float y,const Camera& camera){
   if(x<0||x>=W||y<52||y>=H)return false;const double px=x+camera.x,py=y+camera.y;
   const int piece=carrier.pick(px,py);if(piece>=0)return drive.select(piece);
