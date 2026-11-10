@@ -56,22 +56,24 @@ function prepareCarrierShadow({write=true,quiet=false}={}){
 //Original model programs1000/2000 retain13/8 poses and flags27/17.
 //Keep all accepted Stoneage companion bytes and defaults unchanged.
 function prepareEraCrane({era=1,write=true,quiet=false}={}){
- assert(era===1||era===2,'Unreviewed crane era');const magnetId=era===1?200:348,bodyId=era===1?201:349,selector=era===1?0x1000:0x2000,frames=era===1?13:8,prefix=era===1?'shared-medieval':'shared-industrial';
+ assert(era===1||era===2||era===3,'Unreviewed crane era');const magnetId=era===3?486:era===1?200:348,bodyId=era===3?487:era===1?201:349,selector=era===3?null:era===1?0x1000:0x2000,frames=era===3?1:era===1?13:8,prefix=era===3?'shared-future':era===1?'shared-medieval':'shared-industrial';
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
  assert.equal(sha(data),'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');assert.equal(sha(exe),EXE_SHA);
  const inventory=inspect(data),entries=archive.parse(data).entries,resource=selector=>{const entry=entries.find(e=>e.selector===selector);assert(entry,'Missing original carrier resource');return data.subarray(entry.offset,entry.offset+entry.size);};
- const program=require('./prepare-destruction-effects.cjs').prepareNativeModelClocks({write:false,quiet:true}).programs.find(p=>p.selector===selector);
- assert(program);assert.equal(program.flags,era===1?27:17);assert.deepEqual(program.frames,Array.from({length:frames},(_,i)=>[bodyId+i,1]));
+ const programs=require('./prepare-destruction-effects.cjs').prepareNativeModelClocks({write:false,quiet:true}).programs,program=selector===null?null:programs.find(p=>p.selector===selector);
+ //488b40 era3 uses static487 and existing chrome programme5, not model3000.
+ if(era===3)assert(!programs.some(p=>p.frames.some(([model])=>model===487)));else{assert(program);assert.equal(program.flags,era===1?27:17);assert.deepEqual(program.frames,Array.from({length:frames},(_,i)=>[bodyId+i,1]));}
  const part=modelId=>{const loc=modelLocation(modelId),model=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index];assert(model&&model.vertices.length&&model.faces.length);return {modelId,model,textureBase:[0,21,27,34,41][Number(loc.selector.slice(3))]};};
  const magnet=part(magnetId),textures={};magnet.model=instanceColors(magnet.model,102);for(const face of magnet.model.faces)if(face.flags&2)textures[face.texturePage]=resource('11:'+(magnet.textureBase+face.texturePage));
  const image=meshImage(magnet.model,textures,[0,0,0],1024,63),origin=project([0,0,0],63),scene=encodeScenery([image],[]),header=Buffer.alloc(32);header.write('TNCR');
  const bounds=[0,1,2].flatMap(axis=>[Math.min(...magnet.model.vertices.map(v=>v[axis]))*256,Math.max(...magnet.model.vertices.map(v=>v[axis]))*256]);
  [1,scene.length,image.x-origin.x,image.y-origin.y,bounds[2],bounds[3],magnetId].forEach((value,i)=>header.writeInt32LE(value,4+i*4));
  const mass=resource('4:0').readInt32LE(magnetId*4),rigBytes=Buffer.alloc(40);rigBytes.write('TNCC');rigBytes.writeInt32LE(1,4);rigBytes.writeInt32LE(mass,8);bounds.forEach((value,i)=>rigBytes.writeInt32LE(value,12+i*4));
- const parts=[magnet,...program.frames.map(([modelId])=>{const entry=part(modelId);return {...entry,model:instanceColors(entry.model,66)};})],birdBytes=require('./prepare-part-meshes.cjs').encodePartMeshes(data,parts).bytes,bytes=Buffer.concat([header,scene]);
+ const bodyFrames=program?program.frames:[[bodyId,1]],parts=[magnet,...bodyFrames.map(([modelId])=>{const entry=part(modelId);return {...entry,model:instanceColors(entry.model,66)};})],birdBytes=require('./prepare-part-meshes.cjs').encodePartMeshes(data,parts).bytes,bytes=Buffer.concat([header,scene]);
  if(write)for(const [suffix,value] of [['-crane.bin',bytes],['-carrier-contact.bin',rigBytes],['-bird-meshes.bin',birdBytes]])fs.writeFileSync(path.join(__dirname,'world-assets/'+prefix+suffix),value);
- if(!quiet)console.log(JSON.stringify({era,magnet:magnetId,body:bodyId,selector:program.selector,frames:program.frames.length,mass,bounds,bytes:bytes.length,birdBytes:birdBytes.length}));return {bytes,rigBytes,birdBytes,program,parts,mass,bounds,image};
+ if(!quiet)console.log(JSON.stringify({era,magnet:magnetId,body:bodyId,selector,frames:bodyFrames.length,mass,bounds,bytes:bytes.length,birdBytes:birdBytes.length}));return {bytes,rigBytes,birdBytes,program,parts,mass,bounds,image};
 }
 function prepareMedievalCrane(options={}){return prepareEraCrane({...options,era:1});}
 function prepareIndustrialCrane(options={}){return prepareEraCrane({...options,era:2});}
-if(require.main===module){if(process.argv.includes('--industrial'))prepareIndustrialCrane();else if(process.argv.includes('--medieval'))prepareMedievalCrane();else if(process.argv.includes('--shadow'))prepareCarrierShadow();else{prepareCrane();prepareCarrierInput();prepareCarrierSpawn();prepareCarrierShadow();}}module.exports={prepareIndustrialCrane,prepareMedievalCrane,prepareCrane,prepareCarrierInput,prepareCarrierSpawn,prepareCarrierShadow};
+function prepareFutureCrane(options={}){return prepareEraCrane({...options,era:3});}
+if(require.main===module){if(process.argv.includes('--future'))prepareFutureCrane();else if(process.argv.includes('--industrial'))prepareIndustrialCrane();else if(process.argv.includes('--medieval'))prepareMedievalCrane();else if(process.argv.includes('--shadow'))prepareCarrierShadow();else{prepareCrane();prepareCarrierInput();prepareCarrierSpawn();prepareCarrierShadow();}}module.exports={prepareFutureCrane,prepareIndustrialCrane,prepareMedievalCrane,prepareCrane,prepareCarrierInput,prepareCarrierSpawn,prepareCarrierShadow};
