@@ -48,6 +48,8 @@ struct NativeFactoryRegionStamp {
 struct FactorySheep {int piece=-1,factory=-1,work=0x7fff,mode=2,angle=0,frame=0,visualSprite=-1;double radius=0;int colorProgress=0,actorEra=5,visualColor=102;bool initialized=false,painHit=false;int panicSpin=0;int timer=0,direction=0,desiredYaw=0,turn=0,speed=0,preySlot=-1;uint64_t preyGeneration=0;std::array<int32_t,2> destination{};ModelAnimationClock animation;
  int pickupEra()const{return actorEra;}
  bool requiresCraneRelease()const{return int16_t(uint16_t(colorProgress))==32767||uint8_t(actorEra)==4;}
+ //477980 case9 preserves an ongoing423b20 conversion when selected.
+ void selectedByMagnet(){if(mode!=0x10)mode=int((uint32_t(mode)&0xffff8400u)|0x400u);}
  static FactorySheep fromSource(int piece,int state){if(state!=0&&state!=1&&state!=2&&state!=4)throw std::runtime_error("Unsupported original sheep constructor state");FactorySheep s;s.piece=piece;s.work=state==1?0:0x7fff;s.actorEra=state==4?4:5;s.colorProgress=state==4?0x7fff:state==2?54:0;s.visualColor=state==4?113:state==2?103:102;s.mode=state==2?0x10:2;return s;}
 };
 struct SheepAnimations {

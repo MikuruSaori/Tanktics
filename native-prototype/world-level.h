@@ -813,7 +813,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   for(size_t id=0;id<supported.size();id++){const auto& e=l.data.entities[l.sourceIndices[id]];supported[id]=(e.role==1&&(e.owner<0||e.owner==playerCarrier.owner))||(e.parent>=0&&l.data.entities[e.parent].owner==playerCarrier.owner);l.components.pieces[id].collisionMinY=physics.world.parts[id].bounds[2];}
   for(auto& part:l.components.pieces)part.health=initializeComponentHealth(healthData,part.model,part.era,playerCarrier.era,tough);
   carrier.eligible=[this](int id){const auto* sheep=worker(id);return supportedPart(id)&&pickupOwner(level.components.pieces[id].group)&&(!sheep||sheep->pickupEra()==5||sheep->pickupEra()==playerCarrier.owner);};
-  sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return magnetCandidate();};
+  sceneBodies.assign(physics.world.obstacles.size(),-1);carrier.findMagnetCandidate=[this](){return playableMagnetCandidate();};
   physics.resourceDynamics=true;
   physics.angularUpdate=[this](int body,ContactVector velocity,bool free,int radius){return applyPlayableBoulderAngular(body,velocity,free,radius);};
   physics.activateObstacle=[this](const ContactObstacle& obstacle){for(size_t i=0;i<physics.world.obstacles.size();i++)if(&physics.world.obstacles[i]==&obstacle)return registerResource(int(i))>=0;return false;};
@@ -838,7 +838,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.rootPointStep=[this](int group){return playableBoulderContactGroup==group;};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
   initializeFactories();for(const auto& f:factories)if(f.owner==playerCarrier.owner&&actors.valid(actorOwners.staticActor(f.source,1))){sidebarInspection.line=true;break;}sidebarInspection.fullRedraw();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return transmitterContact(id,hit,movement)||factoryContact(id,hit,movement);};
-  carrier.beforeGrab=[this](int id){if(auto* s=worker(id)){detachWorker(*s);s->mode=0x400;}if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
+  carrier.beforeGrab=[this](int id){const auto actor=actorOwners.body(id);auto& selected=nativeMagnetSelection.targets.at(playerCarrier.owner);const bool cached=actors.valid(actor)&&selected==actor.slot;if(auto* s=worker(id)){detachWorker(*s);if(!cached)s->selectedByMagnet();selected=uint16_t(actor.slot);}else if(selected<WorldActorLedger::Capacity&&actors.slots[selected].nativeClass==9)selected=65535;if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
   //477e00 reads the current applied magnet Y column, including its native transform.
   carrier.appliedMagnetAttractionPoint=[this](){std::array<int32_t,3> point;if(!nativeMagnetAttractionPoint(nativeCarrierTransformActors[2],point))throw std::runtime_error("Ordinary magnet lost actual applied attraction point");return SourceCombat::worldPoint(point);};
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);if(attached)publishPlayableCarriedBodyPose();};
@@ -1696,7 +1696,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(actors.slots[load.slot].nativeResourceCategory==0&&sheep){base=physicalLinks.parent(load);if(base.slot>=0&&actors.valid(base)&&actors.slots[base.slot].nativeClass==15&&releaseNativeTreadmillSheep(load,base,true)!=AttachmentPrepared)return AttachmentUnknown;}
   if(prepareOnly)return AttachmentPrepared;
   selected=load;if(attractNativeMagnetLoad(magnet,load)!=AttachmentPrepared)throw std::runtime_error("Native admitted resource selection changed");
-  if(actors.slots[load.slot].nativeResourceCategory==0&&sheep){if(base.slot>=0&&actors.valid(base)&&actors.slots[base.slot].nativeClass==15&&releaseNativeTreadmillSheep(load,base)!=AttachmentPrepared)throw std::runtime_error("Native selected treadmill release changed");if(sheep->mode!=0x10)sheep->mode=int((uint32_t(sheep->mode)&0xffff8400u)|0x400u);}
+  if(actors.slots[load.slot].nativeResourceCategory==0&&sheep){if(base.slot>=0&&actors.valid(base)&&actors.slots[base.slot].nativeClass==15&&releaseNativeTreadmillSheep(load,base)!=AttachmentPrepared)throw std::runtime_error("Native selected treadmill release changed");sheep->selectedByMagnet();}
   return AttachmentPrepared;
  }
  void detachWorker(FactorySheep& s){if(s.factory<0)return;factories[s.factory].removeSheep();level.sceneOverrides.erase(level.sourceIndices.at(s.piece));level.sourceDepthOverrides.erase(level.sourceIndices.at(s.piece));s.factory=-1;syncNativePhysicalBody(s.piece);level.components.visualMeshes.at(s.piece)=-1;physics.forget(s.piece);}
@@ -7083,6 +7083,12 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
     if(part.entityType==0&&shooter>=0&&owner>=0){if(shooter==owner)status->creditFriendlyKill();else if(status->creditKill())promotionSound(group);}
     else if(part.entityType==9&&part.variant==4&&shooter>=0){if(shooter==playerCarrier.owner)status->demote();else status->promote();}
    }}return true;
+ }
+ //477980 retains its selected sheep UID through capture/release. Reusing
+ //that cached target attracts it without repeating the new-selection suffix.
+ //The ordinary host still owns motion; no second native attraction is run.
+ int playableMagnetCandidate(){
+  auto& selected=nativeMagnetSelection.targets.at(playerCarrier.owner);const auto actor=selected<WorldActorLedger::Capacity?actors.handle(selected):WorldActorLedger::Handle{};if(actors.valid(actor)&&actors.slots[actor.slot].nativeClass==9){const int body=actorOwners.bodyForActor(actor);WorldActorLedger::Handle parent;if(body>=0&&carrier.allowed(body)&&nativePhysicalParent(actor,parent)&&parent.slot<0)return body;selected=65535;}return magnetCandidate();
  }
  int magnetCandidate(){
   int chosen=carrier.nearestMagnetPart(),distance=262144,source=INT32_MAX,obstacle=-1;
