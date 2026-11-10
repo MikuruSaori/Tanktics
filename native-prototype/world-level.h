@@ -2775,7 +2775,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   playableTimedPowerupPresentationOwner=nativeResources->clockLifetime;playableTimedPowerupPresentationBound=true;return true;
  }
  void initializePlayableLevelEffects(){
-  if(((level.def.index>=0&&level.def.index<=5)||(level.def.index>=24&&level.def.index<=31))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
+  if(((level.def.index>=0&&level.def.index<=6)||(level.def.index>=24&&level.def.index<=31))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
   if(!initializePlayableTankDelayPresentation())throw std::runtime_error("Unresolved native tank delay presentation");
   if(!initializePlayableTimedPowerupPresentation())throw std::runtime_error("Unresolved native timed powerup presentation");
   if(!initializePlayableMagnetPresentation())throw std::runtime_error("Unresolved playable magnet presentation");
