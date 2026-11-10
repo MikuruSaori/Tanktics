@@ -1,5 +1,11 @@
 # Tanktics project record
 
+## Medieval2 menu connected; optimized candidate compiling (2026-11-10)
+
+Verified mission/data/runtime checkpoint3fa904648b0cc0e16e2aec8e3a65fe1c9f00a90b and immutable checkpoint/medieval2-mission-verified-o0-20261110 pushed privately before menu changes. Main installed31759655 unchanged. Menu now maps campaign1 stages0/1 to genuineL6/L7, retains original earned progression and development unlock, refuses unimplemented Medieval3. New ordinary menu routing and sameL7 retry/Medieval mission-select return tests pass: existing --menus-test ACTUALexit0,1036checks. Frontend O2 warnings compile passes with existing pinned generated headers included read-only; no asset/header regeneration. Source original level/media mapping uses mediaLevel/6, so L7 correctly reuses era1 music and existing soundtrack slider callbacks; no music change needed.
+
+World O2 compile live session12814; no C++ edits while live. Next same optimized candidate must pass actual Medieval1+2 mission/outcome gate and existing menu/self/Training/combat/cargo/powerup regressions before installation. Source policy263included/256excluded (new local generated caches excluded), no unexpected/missing files and diff whitespace pass. No normal executable update yet. No manually opened game.
+
 ## Medieval2 source-backed normal mission/outcome checkpoint (2026-11-10)
 
 Existing foundation export dry-run passes actual L7 128constructorentities59parts510contacts0gates134actorallocations117missionrecords7messages. Only definition/contact/foundation admitted lists extended for observed L7. Exported28 NEW ignored medieval2 caches and copied only that new prefix to normal bin/world-assets; no existing installed level cache replaced. JS --medieval2 source comparison gate155checks ACTUALexit0 verifies pinned actual named/runtime bindings, constructor/contact coverage, raw production words, template weapon bank and era data; data alone not installation.
