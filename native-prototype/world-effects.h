@@ -7,10 +7,10 @@
 // 4227b0 conversion for each full16-bit product in the initial increment;
 // 47e2e0 then composes each live matrix with arithmetic8-bit shifted products.
 PartRotation modelEffectRotation(int pitch,int yaw,int roll,const std::array<int,5120>& sine,int mode=2){
- if(mode!=0&&mode!=2)throw std::runtime_error("Unsupported original model-effect rotation mode");
+ if(mode!=0&&mode!=2&&mode!=4)throw std::runtime_error("Unsupported original model-effect rotation mode");
  const int sx=sine[pitch&4095],cx=sine[(pitch&4095)+1024],sy=sine[yaw&4095],cy=sine[(yaw&4095)+1024],sz=sine[roll&4095],cz=sine[(roll&4095)+1024];
  const PartRotation x{{{{65536,0,0}},{{0,cx,-sx}},{{0,sx,cx}}}},y{{{{cy,0,sy}},{{0,65536,0}},{{-sy,0,cy}}}},z{{{{cz,-sz,0}},{{sz,cz,0}},{{0,0,65536}}}};
- auto product=[](const PartRotation& a,const PartRotation& b){PartRotation out{};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int k=0;k<3;k++)out[row][column]=int32_t(uint32_t(out[row][column])+uint32_t(nativeFloatCallInteger(static_cast<long double>(a[row][k])*b[k][column]/65536.0L)));return out;};return mode==0?product(product(z,y),x):product(product(z,x),y);
+ auto product=[](const PartRotation& a,const PartRotation& b){PartRotation out{};for(int row=0;row<3;row++)for(int column=0;column<3;column++)for(int k=0;k<3;k++)out[row][column]=int32_t(uint32_t(out[row][column])+uint32_t(nativeFloatCallInteger(static_cast<long double>(a[row][k])*b[k][column]/65536.0L)));return out;};if(mode==4)return product(product(y,x),z);return mode==0?product(product(z,y),x):product(product(z,x),y);
 }
 struct ModelEffect {
  bool active=false,nativeLighting=false,nativeCached=false;int model=-1,nativeKind=-1;uint16_t flags=0x14,life=0xffff;
