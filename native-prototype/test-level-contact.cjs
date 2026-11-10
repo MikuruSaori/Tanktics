@@ -7,6 +7,12 @@ const {prepareLevelActivation}=require('./prepare-level-activation.cjs');
 const {prepareFactory}=require('./prepare-factory.cjs');
 const {rollEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
 const root=process.env.TANKTICS_TEST_ROOT?path.resolve(process.env.TANKTICS_TEST_ROOT):path.dirname(__dirname),read=p=>fs.readFileSync(path.join(root,p));
+if(process.argv.includes("--medieval6-models")){
+ let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);++checks;};const {prepareMedievalWeaponModels}=require('./prepare-source-combat.cjs');
+ for(const [suffix,options] of [['',{}],['-v2',{extended:true}],['-v3',{extended:true,heavy:true}]]){const generated=prepareMedievalWeaponModels({...options,write:false,quiet:true});eq(generated.bytes.equals(read('native-prototype/bin/world-assets/shared-source-combat-medieval-models'+suffix+'.bin')),true);}
+ const r=prepareMedievalWeaponModels({extended:true,heavy:true,weapon41:true,write:false,quiet:true});eq(r.programs.map(p=>[p.selector,p.flags,p.frames.length]),[[0x200e,62,31],[0x2012,10,5],[0x200f,14,7],[0x2011,14,7],[0x2013,154,77]]);eq(r.programs[4].frames,Array.from({length:77},(_,i)=>[i===0?321:322+(i-1)%4,1]));eq(r.parts.map(p=>p.modelId),Array.from({length:28},(_,i)=>298+i));eq([r.bytes.toString('ascii',0,4),r.bytes.readUInt32LE(4),r.bytes.readUInt32LE(16),r.bytes.length-r.meshes.length,r.bytes.length],['TNMW',4,127,1608,233856]);
+ console.log(checks+' original Medieval weapon41 model catalogue and byte-identical V1-V3 checks passed');process.exit(0);
+}
 if(process.argv.includes("--medieval4")){
  let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);++checks;};const r=require("./prepare-level.cjs").prepareLevelFoundation({level:"L:9",write:false,quiet:true}),source=r.pack.source;
  eq([source.def.index,source.def.campaign,source.def.mission,source.def.text],[9,1,3,"33:9"]);eq(r.summary,{level:"L:9",entities:111,parts:49,contacts:591,gates:0,actors:150,missionRecords:118,messages:7,playable:false});eq([source.mission.named.length,source.mission.catalog.templates.length,source.mission.bindings.complete],[26,12,true]);
