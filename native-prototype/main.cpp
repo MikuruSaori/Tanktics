@@ -51,11 +51,11 @@ struct Menu {
  void resetCredits(){for(int i=0;i<15;i++)creditRows[i]={i<7?-1:352+i-7,creditTop+i*creditPitch};nextCredit=360;creditElapsed=0;}
  void advanceCredits(Uint64 elapsed){if(screen!=21)return;creditElapsed+=elapsed;while(creditElapsed>=50){creditElapsed-=50;for(auto&r:creditRows)--r.y;if(creditRows[0].y<=creditTop){if(nextCredit<546){for(int i=0;i<14;i++)creditRows[i]=creditRows[i+1];creditRows[14]={nextCredit++,creditRows[13].y+creditPitch};}else if(creditRows[14].y<=creditTop){const auto remainder=creditElapsed;resetCredits();creditElapsed=remainder;}}}}
  // Original level IDs identify supported scenes; progression stays independent.
- static int implementedLevel(int campaign,int level){return campaign==4&&level>=0&&level<8?24+level:campaign==0&&level>=0&&level<6?level:-1;}
+ static int implementedLevel(int campaign,int level){return campaign==4&&level>=0&&level<8?24+level:campaign==0&&level>=0&&level<6?level:campaign==1&&level==0?6:-1;}
  static bool sceneReplay(int result,int winner,bool requested,bool quitting,int level){return result==0&&winner>0&&requested&&!quitting&&level>=0;}
  int sceneReturnScreen(int result,int winner)const{return result==0&&winner>0?(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3):0;}
  static int campaignForScreen(int n){return n==2?4:n==24?5:n>=3&&n<=6?n-3:-1;}
- bool campaignEnabled(int era)const{if(era==4||era==5||era==0)return true;for(int i=era-1;i<3;i++)if(progress[i]>5)return true;return false;}
+ bool campaignEnabled(int era)const{if(unlockCampaign&&implementedLevel(era,0)>=0)return true;if(era==4||era==5||era==0)return true;for(int i=era-1;i<3;i++)if(progress[i]>5)return true;return false;}
  void setupProgression(){if(screen==1){for(auto&w:widgets)if(w.d.type==13){int era=w.d.id==10?5:w.d.id==15?4:w.d.id-11;w.enabled=campaignEnabled(era);w.normalFrame=w.frame=w.enabled?0:3;}}
   int era=campaignForScreen(screen);if(era>=0){selectedCampaign=era;int first=screen==2?21:screen==24?315:41+(screen-3)*10;for(auto&w:widgets)if(w.d.type==12){int level=w.d.id-first;w.enabled=era>=4||unsigned(level)<=progress[era]||(unlockCampaign&&implementedLevel(era,level)>=0);bool complete=era>=4?(progress[era]&(1u<<(level*4)))!=0:unsigned(level)<progress[era];w.normalFrame=w.frame=!w.enabled?3:complete?0:4;}}}
 
