@@ -1582,6 +1582,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   sheep.visualColor=sheep.colorProgress==32767?113:102;if(sheep.mode==0x10)sheep.visualColor=103+sheep.colorProgress/3640;
   if(sheep.mode==0x10){const int next=sheep.colorProgress+54;if(next>=32767){sheep.colorProgress=32767;sheep.mode=0x100;sheep.timer=16;sheepAnimation(sheep,0x401a,true);worldSound(physics.sound,4,40,point.x,point.y,point.z);}else{sheep.colorProgress=next;sheepAnimation(sheep,0x401e);}}
   else if(sheep.mode==0x100){if(sheep.timer)--sheep.timer;else{sheep.actorEra=4;sheep.work=32767;physics.world.parts[body].flags|=0x60000u;sheepChoose(sheep);}}
+  //4236a0 parent11 checks the completed color prefix before held motion.
+  //Use the normal release owner for its existing UI/common-parent cleanup.
+  if(carrier.attached&&carrier.held==body&&sheep.requiresCraneRelease()){if(!carrier.release(false))throw std::runtime_error("Black sheep lost ordinary crane release");sheepVisual(sheep);return;}
   if(sheep.mode==0x10||sheep.mode==0x100){}
   else if(carrier.held!=body&&(sheep.mode==0x1000||sheep.mode==0x2000)&&(!state.grounded||sheep.work>0)){const bool grounded=state.grounded;if(!grounded)sheepPanicHop(sheep);else if(sheep.mode==0x1000){sheepPanicHop(sheep);if(!painHit){sheep.mode=0x2000;sheep.timer=3;}}else if(sheep.timer){--sheep.timer;sheepPanicHop(sheep);}else{sheepAnimation(sheep,0x401e,true);sheep.mode=0x4000;sheep.timer=50;}}
   else if(carrier.held==body||!state.grounded){sheepAnimation(sheep,state.submerged&&(physics.world.cells[physics.world.cell(point.x,point.z)].type==1||physics.world.cells[physics.world.cell(point.x,point.z)].type==4)?0x401c:0x401e);}
@@ -5975,7 +5978,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //cause the original magnet-child48b060 -> rig48b0a0 release.
  bool stepNativeCarriedSheepClass(WorldActorLedger::Handle actor,const NativeSheepInitializationServices& navigation,const NativeSheepCarrySurfaceServices& surface,const NativeCarrierAttachmentServices& attachment,bool preflight=false){
   auto* state=nativeCarriedContactPose();auto* sheep=nativeOwnedSheepPrivate(actor);if(paused||!state||!sheep||!NativePhysicalLinks::same(actor,state->actor))return false;if(nativeSheepMode(*sheep)&0x80000000u)return stepNativeSheepDeath(actor,preflight)==PacketDamageHandled;
-  NativeSheepColorPlan prefix;if(!prepareNativeSheepColorState(actor,navigation,prefix))return false;const bool release=healthShort(prefix.sheep.colorProgress)==32767||uint8_t(prefix.sheep.actorEra)==4;NativeSheepCarryPlan motion;auto next=prefix.sheep;std::array<int32_t,3> rigVelocity{},loadVelocity{};
+  NativeSheepColorPlan prefix;if(!prepareNativeSheepColorState(actor,navigation,prefix))return false;const bool release=prefix.sheep.requiresCraneRelease();NativeSheepCarryPlan motion;auto next=prefix.sheep;std::array<int32_t,3> rigVelocity{},loadVelocity{};
   if(release){rigVelocity=SourceCombat::fixedPoint(carrier.motion.velocity);if(releaseNativeCarrierLoad(rigVelocity,loadVelocity,attachment,true)!=AttachmentPrepared)return false;}
   else{if(!prepareNativeSheepCarriedMotion(actor,surface,motion,&prefix))return false;next=motion.sheep;}
   int tail=-1;if(!healthShort(next.work)&&next.animation.selected(7)){if(!(state->motion.known&2u))return false;if(!(state->motion.bits&2u)){if(uint8_t(next.animation.frame)==1)tail=0x2b;else if(uint8_t(next.animation.frame)==5)tail=0x2a;}}if(tail>=0&&!physics.sound)return false;
