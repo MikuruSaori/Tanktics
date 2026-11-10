@@ -90,7 +90,7 @@ function decodeLevel(data,level,inventory=inspect(data)){
  // Version14 0x4344b0 passes bytes36..39 to 0x4a0040, which stores era at+5.
  const players=Array.from({length:b[13]},(_,i)=>{const p=15+i*44;return {owner:i,era:b[p+36],control:b[p+37],color:b[p+38],team:b[p+39]};});
  const mission=parseMission(b,scene.objectGroups.end);
- const source={def,terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
+ const source={def,resourceProfile:b[0],terrain,water,scene,entities,unresolved,players,mission,playerRecords:Array.from({length:b[13]},(_,i)=>b.subarray(15+i*44,59+i*44).toString('hex'))};
  mission.bindings=missionBindings(source);return source;
 }
 module.exports={definition,decodeLevel,parseMission,parseTankTemplates,missionBindings};

@@ -1,5 +1,19 @@
 # Tanktics project record
 
+## TKT-101 all40 texture selection verified; data-only update staged (2026-11-10)
+
+New independent ordinary-builder baseline ACTUALexit1 at L6/material1/profile1,era-liquid-baseline-20261110. Corrected original source decoder retains resourceProfile=rawheader0;sharedbuilder requires valid0..3 andreads archive10:(profile*7+material),includingasset-onlycampaignpreparation andmanifestselectors. Final package-only gate ACTUALexit0/empty stderr:1334checks,132actual liquid layers acrossall40originalmaps and65142polygonidentities. Checks compare every selectedimage toindependent archivebytes,keep allnontexturegeometry/profiles/focus/blend/IDs byte-identical,refuse missing/invalidprofiles,andconfirmactual L0/L6/L13sourceprofilepropagation. JSsyntax/policy263/533/diff pass. No C++runtime or physics change is needed for this originaldata-selection correction.
+
+Prepared11changednormalpackages (Medieval1-6,Industrial1-4,andoriginal-l6reference) fromactualsourceheaders. All27currentnormalpackages plusreferencealiases verified unchanged outside texturepayloads;StoneAge/Trainingbytes remainidentical,Industrial5WIP nottouched. Stagedonly FEATUREworld-assets;normalassets/exeunchanged. Compactbefore/afterSHAaudit era-liquid-deployment-plan-20261110.json. Next preserve reviewedsourcecheckpoint,backupexactnormalexeandchangedassetbytes,deployverifieddata intonormalworld-assets,runexistingactualasset/raster/menu/currentcampaign gates. Executable remains source3abca4cf/CB6A677D foradata-only update;recordseparateassetpatchsource ratherthanclaimrecompiledbinary. Noalternate renderer/temporaryadapter/demo required.
+
+
+## TKT-101 source-profile liquid texture candidate selected (2026-11-10)
+
+Freshtracker101 internal92/rev5 in_progress;081deferred,093ambiguityunchanged. Previous goalturn installedTKT099 source3abca4cf/CB6A677D,immutableinstalledcheckpoint b970c32d. Primarycandidate normal Industrial2 (L13) quicksand,also allshared era-liquid selections:normal enter/fly over untouched and disturbed pool,expect original profile-matched texture rather than StoneAgepage. Actual hook existing prepared TNWL/TNWW texture bytes ->LoadedLevel.waters ->ordinary waterFrame;no newrenderer/UV/physics. Minimumdemonstratedgap buildWaterLayers uses10:type for everyera;source4333c0 uses10:(profile*7+type). Existing nativecatalog andOct28evidence alreadyrecover exact40source headerprofiles/28images;nativecode neednotberebuilt around a newatlasowner tofix ordinaryassetselection.
+
+Pinnedoriginal efb9650f fresh4333c0/430da0 confirmsbank10 formula andheaderprofile copiedto66ae22;40a360 passes thatprofile. Retained era-liquid-texture-selection-20261110.json;earlier native material sourceevidence in native-prototype/world-research. Archiveaudit40levels:0..5profile0,6..11profile1,12..17profile2,18..23profile3,24..39profile0. All4imagesdiffer formaterials0/1/2/3/4/6;material5identical. Donotfixonly6 or guess era from campaignnumber/playerera;read actualheader byte0. Next independentall40assetbuilder regressionbaseline,correctprofile propagation andpreparation,geometry/UV preservation andactualhosttexture/raster checkbeforedeployment. Existing normalCB6A677Dunchanged.
+
+
 ## Installed TKT-099 untouched water-powerup visibility (2026-11-10)
 
 Normal Tanktics shortcut now runs source3abca4cfccdd2f4a03e9310ebb32908812755b10, SHA256CB6A677D1F29188B634CB2E1E1E10E4207F38C617FC7937DCDF4EC6A9313D18C,18839040bytes. Previous carrier-audio build8842b298/24891DF3 is preserved at native-prototype/bin/build-archive/before-cold-powerup-visibility-20261110/tanktics-world.exe. Existing carrier audio,controller/menu/media/sidebar/boulder andcampaign features retained;Industrial5 WIP uninstalled;main unmerged. Source branch codex/tkt086-incline-settling. Reviewedsource andimmutable O0/O2tags privately backed up;installedtag follows.
