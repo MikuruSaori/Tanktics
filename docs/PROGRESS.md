@@ -1,5 +1,27 @@
 # Tanktics project record
 
+## TKT-111 reproduced and corrected through original parented cancellation (2026-11-10)
+
+Actual normal Industrial5 baseline reproduces the user's report before production edits: first sheep body64/UID19 attaches and drops; beside distant sheep66 the fresh geometric selector correctly identifies66, but reactivation holds64 with cachedUID19. Focused test ACTUALexit1 at that exact second pickup (tkt111-baseline-o0-20261110). This is a behavioral reproduction, not only a stale-field inspection.
+
+Original477980 explicitly invokes477800 when the cached target is parented. Ordinary attachmentChanged now calls the existing cancelNativeMagnetSelection for the matching selected UID after actual native parent/pose publication. No distance clamp, guessed selection rules or second attraction implementation. Corrected the old comment claiming capture/release UID retention. Retained original evidence: tkt111-original-cached-selection-20261110.json.
+
+Fresh warnings-as-errors O0 build and SAME focused scenario ACTUALexit0, empty stderr (tkt111-fixed-o0-20261110):19 normal Industrial5 queued-magnet, geometric-choice, physical-attachment, parent/release and successive distant-sheep checks. First holds64, second holds66/UID21; both remain live. TKT-111 remains development/in_progress102rev2 until installed validation is requested.
+
+Fresh actual normal frontend O0 ACTUALexit0/empty stderr (tkt111-frontend-o0-20261110):171 lifecycle checks, including original L17 opening/capture, Enter handoff, pause and normal-menu return. Earlier failure was the frontend test's stale6..16 range, now6..17; NO original opening runtime change. Industrial6 source-backed gameplay and objective evidence above remains valid, but final combined optimized shared regressions and installation are still pending. Normal0A28FCA3 unchanged; main unmerged. Next build final combined optimized world and run seven final gates before delivery/structured review. No compiler/test is currently live at this entry.
+
+
+## New TKT-111 pickup report takes priority during final delivery (2026-11-10)
+
+Fresh tracker found TKT-111 internal102/rev1 open/normal: Industrial5, after one sheep connects and is dropped, reactivating the magnet anywhere only reattaches that same sheep. Marked in_progress revision2 with explicit investigation note. No new-level work before this normal gameplay report is investigated. TKT-093 pending clarification remains untouched.
+
+Industrial6 optimized source4c09bfb4 compiled and linked successfully (candidate SHA A6676961A261A15C04BEBD7C1E65D329AE79C1CD55D00C0829FF18EC304B813C), but first FINAL frontend gate ACTUALexit1 before the remaining six gates ran. Existing frontend test only classified later-campaign openings for indices6..16, so L17 fell into the unrelated old first-briefing/message7 assertion. Extended only that test boundary to17; no opening runtime change. Normal shortcut still points to the accepted development executable with unlock-campaign; actual normal hash remains0A28FCA3. No normal game process was found and no game was closed. No Industrial6 installation or optimized full-pass claim.
+
+TKT-111 source evidence: fresh original477980 explicitly calls477800 cancellation whenever the cached target has a parent. Existing shared updateNativeMagnetCachedSelection implements this correctly, but ordinary playableMagnetCandidate only runs selection while seeking; beforeGrab writes a sheep UID and attachmentChanged does not run the parented cancellation. Existing comment claiming UID retention through capture/release is suspect. Do not add a guessed distance clamp or run a second attraction engine. Current new TEST-ONLY normal Industrial5 fixture exercises actual queued magnet, lift, release, relocation to a second distant authored sheep, and reactivation before changing production selection. Baseline O0 compile57712 pending at entry; no reproduction/fix claim yet. Candidate source uses current shared host and preserves all prior fixes. Fresh original cached-branch evidence is retained in this session and should be saved to world-research/tkt111-original-cached-selection-20261110.json.
+
+Next: finish that exact baseline compile and focused TANKTICS_STARTUP_LEVEL=TKT-111 startup-test invocation. If it reproduces stale UID reacquisition, connect the already recovered cancellation at actual physical attachment (matching selected UID after native parent publication), then repeat the same scenario and relevant pickup/cargo checks. Rebuild once fixes are ready, run final normal-menu/campaign/shared gates and deliver together. Preserve Industrial6 verified focused/source checkpoints and ROOT unique continuation. Main unmerged; full goal active.
+
+
 ## Industrial 6 ready for final optimized checks (2026-11-10)
 
 Full retained Medieval/Industrial campaign O0 gate ACTUAL exit0, empty stderr, including new L17 startup40/objectives98 (industrial6-retained-campaign-o0-20261110). First cannon regression correctly reported the old census still expected type45 retirement to be unavailable. Updated its source-backed census43->44 and added explicit45 applied-point, palette/fade, one RNG draw, two independent effects and allocation-pressure checks. Fresh cannon O0 ACTUAL exit0 (industrial6-census-cannon-o0-20261110); its213-byte stderr matches the retained intentional negative admission witnesses. This is a test expectation update for genuinely implemented behavior, not suppression of a runtime failure.
