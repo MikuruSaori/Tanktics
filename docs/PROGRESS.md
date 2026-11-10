@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Future1 combat and factory-loss checkpoint; new tracker reports (2026-11-10)
+
+Normal installed Tanktics remains source8e1d5d8e/SHA1BE96609, including the user-approved TKT-114 green-ground command modernization. The latest approval repeats that accepted decision; no second implementation or release is needed. Future1 remains gated/uninstalled and main unmerged.
+
+New focused Future1 fixtures use actual original template construction, ordinary combat emission, normal simulation/render and original mission VM. Warnings-as-errors O0 compilation passed (future1-flight-pose-compile2-o0-20261110). Focused run future1-flight-pose-outcomes-o0-20261110 ACTUALexit1: all35 weapon checks passed for64/type53,68/type46/model573,54/type40/model472 and50/type36/model469, including real covered pixels and subsequent ordinary updates. Original factory-loss route passed after11 damage hits and81 delay updates, winner1. The next controlled field/rank/receiver/victory scenario stops at Native shared effect frame unavailable; it has NOT passed. Preserve this exact failing fixture and inspect the actual missing transient connection before expanding Future scope. No full optimized regression or installation is claimed for this source.
+
+Earlier immediate-render weapon68 failure was a fixture timing problem: the original sticky constructor stores logical position/velocity, and the first actual root update publishes its applied pose. After moving the test to legal authored ground and allowing that genuine update, ordinary drawing passes without a production change. Initial compile failed because the new fixture preceded navigation definitions; moving only the test function after existing includes fixed that compile dependency. These are test corrections, not delivered gameplay fixes.
+
+Fresh tracker check found NEW TKT-116 internal107/rev1 (requested modernization: delayed names for items inside forcefields) and TKT-117 internal108/rev1 (machine-gun spread). Preserve the Future checkpoint and investigate these reports before widening Future work; TKT-117 first because it concerns an installed weapon fidelity issue, then116. Existing launch code already contains randomized aim for weapon52, so do not add arbitrary spread: verify its real normal-host activation and compare retained original launch evidence. TKT-093 pending clarification stays untouched;081 remains deferred;113/114 remain with user validation. Neither new report is resolved or awaiting user validation. No owned compiler/test is live at this entry.
+
+
 ## Future1 crane, chrome and live gate-clock milestone verified in host (2026-11-10)
 
 Source16f7899bd95a08a9bf5506576fd77fc4de0c577e, active codex/playable-integration, preserved under immutable checkpoint/future1-crane-clock-focused-o0-20261110. Primary candidate remains ordinary Future1/L18 on normal installed baseline8e1d5d8e/SHA1BE96609. Delivery states: recovered; implemented and tested O0; connected to the existing LoadedLevel/LevelSimulation/BirdMagnet/SourceMissionSystems host in the focused actual-level run; NOT admitted through normal menu; NOT installed; no Future user acceptance claimed. Normal executable still1BE96609/18,963,456 bytes, containing approved114 and113 fixes. Main unmerged.
