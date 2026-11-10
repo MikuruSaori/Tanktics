@@ -1,5 +1,22 @@
 # Tanktics project record
 
+## TKT-099 actual cold and promoted powerup suites verified O0 (2026-11-10)
+
+Final recognized full powerup gate ACTUALexit0:52 new actual Medieval6 untouched visibility/ownership checks across10 authored powerups (one opaque-water source166 nowvisible0,nine dry remainvisible1). Canonical graphic/powerup draw pose agrees;observation preserves cold unpromoted UID,pose,animation,RNG and allocation. Retained normal StoneAge1/6 drop/pickup/material visibility,private lifetime/native contact/retirement/velocity, timed powerup andfull Training3 course also pass. Log cold-powerup-fixed-o0-20261110;stderr305bytes matches the prior intentional downhill/contact/retirement witnesses,not a new failure. Baseline exact same new fixture failed on source166. Optimized warnings-as-errors compile also ACTUALexit0. Next link optimized candidate and run fullpowerup/world/frontend/campaign before installation;normal24891DF3 unchanged. No runtime physics or wet-state activation widened.
+
+
+## TKT-099 reproduced untouched Medieval6 opaque-water powerup (2026-11-10)
+
+New actual normal L11 opening/control fixture leaves every tested source actor unpromoted. Baseline O0 actualexit1 at authored source166/material1:immersed1,visible1,expected0 after five dry source161..165 cases. Exact regression message:Untouched water-spawned powerup must already follow original liquid visibility before magnet promotion. Log cold-powerup-baseline-o0-20261110. This is a reproduced port mismatch,not an assumption from user wording.
+
+Narrow production correction reuses already recovered40cbc0 material mode andstrict LiquidExposure bottom/surface observer for both unpromoted actual native common poses and promoted/carried ordinary bodies. It does not manufacture a liquid visit, promote a body, advance motion/animation, allocate a graphic, draw RNG or add contact/sound effects. NativeConstructor host remains on its original canonical class routine. Fresh fixed O0 compile warnings-as-errors pass;full recognized powerup gate76653 live at entry. Optimized same-source compile65711 live at entry. No new pass/installation inferred from partial buffered output. Source review/diff/policy263/533 pass. Normal source8842b298/SHA24891DF3 remains installed. Next inspect terminal results, optimized powerup/world/frontend/campaign checks and preserve checkpoint before normal installation.
+
+
+## TKT-099 cold authored powerup visibility candidate (2026-11-10)
+
+Previous goal turn made installed progress:carrier audio source8842b298/SHA24891DF3. Fresh tracker099 internal90/rev5 now in_progress;101eraquicksand remains open,093 deletion ambiguity preserved,081 deferred. Primary candidate normal Medieval6 (L11), ordinary entry/look at water-spawned powerups before magnet use, then pickup/drop. Expected same original opaque/blended visibility both before and after body promotion. Actual hook publishPlayablePowerupSprites -> playablePowerupLiquidVisibility -> canonical graphic bit2/powerupPose. Demonstrated missing connection:cold actor branch reads constructor-only immersion;promoted body branch already reads actual completed pose/bottom against terrain liquid surface. Existing original40cbc0/40bb30 evidence and common strict LiquidExposure predicate retained;no new decompilation required yet. Minimum next dependency actual untouched L11 fixture to prove mismatched visibility and preserve identity/clock/RNG;then source-backed shared pose observer, focused/fullpowerup and frontend validation before installation. No new physical simulation, liquid events, wet-state owner or guessed initial sinking.
+
+
 ## Installed original carrier audio; TKT-100/TKT-107 ready for listening (2026-11-10)
 
 Normal Tanktics shortcut now runs source8842b298a704b32ab1c8e93c474879c8ddb2f71f, SHA25624891DF307A1FE6257F60EF21D0D397A45B1F244F93230F257D31AFAA5C7B2FA,18833920bytes. Prior source72a104ee/5DEFAF62 retained at native-prototype/bin/build-archive/before-carrier-era-audio-20261110/tanktics-world.exe. Existing campaign development unlock, media/controller/pause/sidebar/boulder fixes retained. Industrial5 WIP remains separate and uninstalled; main unmerged. Active branch codex/tkt086-incline-settling. Source and immutable O0/O2 checkpoints privately backed up; installed checkpoint follows this handoff.

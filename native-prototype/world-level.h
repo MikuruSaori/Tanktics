@@ -2971,12 +2971,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //not the sprite image, actor lifetime, animation clock or physical ownership.
  bool nativePowerupLiquidVisibility(bool immersed,int material,bool& visible)const{visible=true;if(!immersed||material==7)return true;NativeLiquidSurfacePolicy::Entry policy;if(!nativeLiquidSurfacePolicy.read(material,policy))return false;visible=policy.mode!=0;return true;}
  bool playablePowerupLiquidVisibility(WorldActorLedger::Handle actor,bool& visible)const{
-  const auto* state=nativeBodyContactPose(actor);if(!state||!nativePowerupPrivate(actor))return false;const int body=actorOwners.bodyForActor(actor);if(body<0)return (state->motion.known&2u)&&nativePowerupLiquidVisibility((state->motion.bits&2u)!=0,state->liquidState.material,visible);
-  const auto& part=level.components.pieces.at(body);if(!part.active||part.entityType!=20||body>=int(physics.world.parts.size()))return false;const auto point=physics.position(body);if(point.x<0||point.z<0||point.x>=physics.world.dimension||point.z>=physics.world.dimension)return false;const auto& cell=physics.world.cells.at(physics.world.cell(point.x,point.z));
-  //Read the actual ordinary body's completed pose, including a carried load.
-  //This is the same strict surface predicate used by normal liquid entry;
-  //it creates no second wet state or contact/sound/RNG event.
-  const bool immersed=!(physics.world.parts[body].flags&0x10000000u)&&cell.type<7&&LiquidExposure::belowSurface(int32_t(std::llround(point.y*65536)),physics.world.parts[body].bounds[2],cell.water);return nativePowerupLiquidVisibility(immersed,cell.type,visible);
+  const auto* state=nativeBodyContactPose(actor);if(!state||!state->pose.known||!nativePowerupPrivate(actor))return false;const int body=actorOwners.bodyForActor(actor);
+  ContactVector point{state->pose.world[3]/65536.0,state->pose.world[7]/65536.0,state->pose.world[11]/65536.0};uint32_t flags=state->flags;int32_t minY=state->bounds[2];
+  if(body>=0){const auto& part=level.components.pieces.at(body);if(!part.active||part.entityType!=20||body>=int(physics.world.parts.size()))return false;point=physics.position(body);flags=physics.world.parts[body].flags;minY=physics.world.parts[body].bounds[2];}
+  if(point.x<0||point.z<0||point.x>=physics.world.dimension||point.z>=physics.world.dimension)return false;const auto& cell=physics.world.cells.at(physics.world.cell(point.x,point.z));
+  //40cbc0 consumes the common liquid result. The ordinary host observes the
+  //same strict surface predicate for cold source actors and promoted/carried
+  //bodies; constructor-only18E must not masquerade as a completed wet visit.
+  //No second wet state, body promotion, contact/sound event or RNG draw.
+  const bool immersed=!(flags&0x10000000u)&&cell.type<7&&LiquidExposure::belowSurface(int32_t(std::llround(point.y*65536)),minY,cell.water);return nativePowerupLiquidVisibility(immersed,cell.type,visible);
  }
  void publishPlayablePowerupSprites(){
   if(paused||!nativeResources)return;auto& context=*nativeResources;for(const auto& item:powerups){const auto actor=item.actor;if(!item.nativeKnown||!actors.valid(actor)||!context.graphicKnown[actor.slot])continue;NativeGraphicPool::Handle graphic;if(!nativePowerupGraphicOwner(context,actor,graphic))throw std::runtime_error("Playable powerup lost native sprite owner");
