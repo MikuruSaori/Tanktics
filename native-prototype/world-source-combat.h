@@ -986,7 +986,7 @@ struct SourceCombat {
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(WorldActorLedger::Handle)> nativeProjectileRetire;std::function<bool(int,int)> nativeGuidedFire,nativeCannonFire,nativeBallisticFire,nativeStickyFire,nativeFlameFire;std::function<bool(int,NativeWeaponTargetReference&)> nativeTargetReference;std::function<int(uint16_t,NativeWeaponTargetReference::Point&)> nativeTargetPosition;
- bool weaponReady(int variant)const{return SourceWeaponRecipe::lookup(variant).ready||((variant==32||variant==34||variant==39)&&bool(nativeCannonFire))||(variant==68&&bool(nativeStickyFire))||(variant==7&&bool(nativeGuidedFire))||((variant==1||variant==9||variant==22||variant==36||variant==38)&&bool(nativeBallisticFire));}
+ bool weaponReady(int variant)const{return SourceWeaponRecipe::lookup(variant).ready||((variant==32||variant==34||variant==37||variant==39)&&bool(nativeCannonFire))||(variant==68&&bool(nativeStickyFire))||(variant==7&&bool(nativeGuidedFire))||((variant==1||variant==9||variant==22||variant==36||variant==38)&&bool(nativeBallisticFire));}
  std::function<bool(const Shot&,const ContactObstacle&)> gridImpact;std::function<WorldActorLedger::Handle(int)> emitterIdentity;std::function<int(const Shot&)> collisionOwner;std::function<bool(int,int,const ContactObstacle*)> collisionCandidate;
  WorldActorLedger* actors=nullptr;std::array<int,512> shotSlots;int shotCursor=0;
  WeaponModelAnimations weaponModels;std::vector<ModelAnimationClock> modelClocks;

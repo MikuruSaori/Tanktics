@@ -17,6 +17,15 @@ if(process.argv.includes("--medieval4")){
  const tilted=source.entities.find(e=>e.role===6&&e.angles[2]!==0);eq([tilted.kind,tilted.subtype,...tilted.angles],[1,2,0,0,15]);const binding=r.contact.report.obstacleBindings.findIndex(b=>b[0]===1&&b[1]===source.entities.indexOf(tilted));eq(binding>=0,true);eq(r.contact.report.obstacles[binding].yaw,0);
  console.log(checks+" actual Medieval4 original assets,contacts,named identity,production and template checks passed; data foundation only");process.exit(0);
 }
+if(process.argv.includes("--medieval5")){
+ let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);++checks;};const r=require("./prepare-level.cjs").prepareLevelFoundation({level:"L:10",write:false,quiet:true}),source=r.pack.source;
+ eq([source.def.index,source.def.campaign,source.def.mission,source.def.text],[10,1,4,"33:10"]);eq(r.summary,{level:"L:10",entities:120,parts:54,contacts:527,gates:4,actors:147,missionRecords:126,messages:7,playable:false});eq([source.mission.named.length,source.mission.catalog.templates.length,source.mission.bindings.complete],[26,13,true]);
+ for(const item of source.mission.named){const binding=source.mission.bindings.named[item.reference].binding;eq(binding.runtime,item.entity);eq(binding.source>=-1,true);}
+ const switches=r.pack.entities.filter(e=>e.role===11);eq(switches.length,8);for(const item of switches)eq([item.era,item.modelId,item.sprite],[1,223,2]);eq(r.contact.report.missingObstacleRecords,0);
+ const production=prepareFactory({level:"L:10",write:false,quiet:true,source});eq(production.factories.length,1);const definition=source.entities.find(e=>e.role===5),raw=Buffer.from(source.scene.objectGroups.groups.find(g=>g.reader===definition.reader).records.find(r=>r.offset===definition.offset).bytes,"hex");eq([definition.owner,definition.subtype],[0,1]);for(let index=0;index<definition.productionCount;++index)eq(production.factories[0].orders[index],Array.from(raw.subarray(32+index*4,36+index*4)));eq(production.factories[0].orders.length,definition.productionCount);
+ eq([...new Set(source.mission.catalog.templates.flatMap(t=>t.parts.filter(p=>p.kind===2).map(p=>p.subtype)))].sort((a,b)=>a-b),[18,21,22,34,36,37,38,39]);eq(source.players[0],{owner:0,era:1,control:0,color:0,team:0});
+ console.log(checks+" actual Medieval5 original assets,contacts,named identity,production and template checks passed; data foundation only");process.exit(0);
+}
 if(process.argv.includes("--medieval3")){
  let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);++checks;};const r=require("./prepare-level.cjs").prepareLevelFoundation({level:"L:8",write:false,quiet:true}),source=r.pack.source;
  eq([source.def.index,source.def.campaign,source.def.mission,source.def.text],[8,1,2,"33:8"]);eq(r.summary,{level:"L:8",entities:141,parts:60,contacts:578,gates:0,actors:148,missionRecords:117,messages:7,playable:false});eq([source.mission.named.length,source.mission.catalog.templates.length,source.mission.bindings.complete],[27,23,true]);
