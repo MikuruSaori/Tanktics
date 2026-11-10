@@ -6481,7 +6481,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   else if(cls==19)return false; //Canonical class19 motion owner is preserved on native continuation, not yet migrated here.
   else if(cls==2){value.group=actorOwners.wrapperForActor(actor);if(value.group<0||value.group>=int(physics.wrapperMotion.size())||value.group>=int(physics.states.size())||!nativeTankCachedContactGeometry(actor,value.geometry))return false;value.mode=&physics.wrapperMotion[value.group];}
   else if(cls==11){if(nativeCarrierLiquidIndex(actor)!=0||!nativeCarrierGeometry(actor,value.geometry))return false;value.carrier=true;value.mode=&nativeCarrierLiquids[0].mode;}
-  else if(cls==0||cls==9||cls==20){auto* body=nativeBodyContactPose(actor);if(!body||!nativeUnparentedBodyContactPose(actor)||!body->nativeVelocityOwned||!nativeBodyPairCachedGeometry(actor,value.geometry))return false;value.mode=&body->motion;}else return false;
+  else if(cls==0||cls==9||cls==20||cls==28){auto* body=nativeBodyContactPose(actor);if(!body||!nativeUnparentedBodyContactPose(actor)||!body->nativeVelocityOwned||!nativeBodyPairCachedGeometry(actor,value.geometry))return false;value.mode=&body->motion;}else return false;
   if(!value.geometry.matrixKnown||!value.geometry.massKnown||value.geometry.mass<0||(!value.directMotion&&!value.mode))return false;if(!nativePhysicalRootVelocity(actor,value.velocity))return false;out=value;return true;
  }
  bool publishNativeContactVelocity(const NativeContactRootAccess& root,const std::array<int32_t,3>& velocity){if(!actors.valid(root.actor))return false;if(root.directVelocity){*root.directVelocity=velocity;return true;}if(root.carrier){if(nativeCarrierLiquidIndex(root.actor)!=0)return false;carrier.motion.velocity=SourceCombat::worldPoint(velocity);return true;}if(root.group>=0){if(root.group>=int(physics.states.size())||!nativeTankContactPose(root.group)||!NativePhysicalLinks::same(nativeTankContactPose(root.group)->actor,root.actor))return false;physics.states[root.group].velocity=SourceCombat::worldPoint(velocity);return true;}return writeNativeIndependentVelocity(root.actor,velocity);}
@@ -6489,7 +6489,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //Both reach497160/4975a0: default unburnt direct packet precedes
  //death marking and shared momentum. Real packet admission retains unbound kill credit.
  //Class17 uses its genuine transmitter root/feedback owners in the same source dispatch.
- static bool nativeCannonDirectTargetClass(int cls){return cls==0||cls==1||cls==9||(cls>=14&&cls<=17)||(cls>=21&&cls<=25)||(cls>=31&&cls<=33);}
+ static bool nativeCannonDirectTargetClass(int cls){return cls==0||cls==1||cls==9||cls==28||(cls>=14&&cls<=17)||(cls>=21&&cls<=25)||(cls>=31&&cls<=33);}
  static bool nativeFlameDirectTargetClass(int cls){return nativeCannonDirectTargetClass(cls)||cls==20||(cls>=21&&cls<=25)||cls==28;}
  //498230/496b80: touched leaf chooses main-root or component/tank recovery.
  bool requestNativeProjectile9Recovery(WorldActorLedger::Handle root,WorldActorLedger::Handle leaf,bool preflight=false){
