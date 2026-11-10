@@ -46,12 +46,13 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
   }
   const rock=e.role===9&&e.subtype===0,sheep=e.role===9&&e.subtype===4,crate=e.role===10,sensor=e.role===11,receiver=e.role===6;if(!rock&&!sensor&&!sheep&&!crate&&!receiver)return;
   if(receiver){
-   assert(e.angles[1]===0&&e.angles[2]===0,'Unsupported receiver combined tilt');let model,box,flags;
+   assert(e.angles[1]===0&&(!e.angles[0]||!e.angles[2]),'Unsupported receiver combined tilt');let model,box,flags;
    if(e.kind===0){model=[100,240,379,513][e.subtype];box=bounds(model);flags=entityTemplateFlags|0x4042300;assert.equal(e.state,0,'Unsupported single receiver shield state');}
    else{assert.equal(e.kind,1);const ids=[[115,116,126],[255,256,266],[394,395,405],[528,529,539]][e.subtype],boxes=ids.map(bounds),dy=boxes[0][3]-boxes[1][2];model=ids[0];box=[Math.min(...boxes.map(b=>b[0])),Math.max(...boxes.map(b=>b[1])),boxes[0][2],boxes[1][3]+dy,Math.min(...boxes.map(b=>b[4])),Math.max(...boxes.map(b=>b[5]))];flags=((entityTemplateFlags&0xbfff7fff)|0x242300|0x2000);assert.equal(e.state,1,'Unsupported compound receiver shield state');}
    // 488650 uses its children to build the wrapper box. Static vertical
-   // enclosure of the saved slight pitch is a conservative portable adapter.
-   obstacles.push({kind:7,gate:-1,position:e.position.slice(),yaw:0,bounds:pitchEnvelope(box,e.angles[0]),flags:(flags|0x4000000)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([1,entity,e.offset,model]);covered.push(entity);classified.push({entity,offset:e.offset,category:'receiver',policy:'anchored-constructor-box'});return;
+   // enclosure of the saved single-axis tilt remains a conservative portable adapter.
+   // Native receiver child contacts retain the full original applied matrix.
+   obstacles.push({kind:7,gate:-1,position:e.position.slice(),yaw:0,bounds:e.angles[2]?rollEnvelope(box,e.angles[2]):pitchEnvelope(box,e.angles[0]),flags:(flags|0x4000000)>>>0,mass:mass.readInt32LE(model*4)});bindings.push([1,entity,e.offset,model]);covered.push(entity);classified.push({entity,offset:e.offset,category:'receiver',policy:'anchored-constructor-box'});return;
   }
   const model=rock?575:sheep?593:crate?691+e.subtype:[70,223,347,485,895][e.era],original=bounds(model);if(sensor)original[2]=0;
   // The shared narrow phase currently uses vertical boxes. Enclose the exact
