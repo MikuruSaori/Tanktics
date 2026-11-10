@@ -177,6 +177,9 @@ struct ContactPhysics {
  std::function<void(int,int,int32_t)> liquidTransition;
  std::function<void(int)> afterRootContact;
  std::function<void(int,bool)> rootContactVisit;
+ //49a360 advances a source root once before49c670's destination contacts.
+ //Hosts opt in for roots using the recovered destination pair response.
+ std::function<bool(int)> rootPointStep;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -608,7 +611,8 @@ struct ContactPhysics {
   do{if(c.stacks[group].empty()){states[group]={};continue;}auto& state=states[group];int id=c.stacks[group].front();const bool isSeeking=id==seeking;if(!integrates(int(group))||protectedParts[id]||(held>=0&&c.pieces[held].group==int(group)&&!isSeeking))continue;visited=true;if(rootContactVisit)rootContactVisit(int(group),true);water(int(group));if(isSeeking){state.velocity=seekVelocity;state.moving=true;state.grounded=false;state.treeSliding=false;angular(int(group),seekVelocity);}if(driven[group]&&state.grounded){state.velocity=driveVelocity[group];state.moving=true;}if(!state.moving){if(c.pieces[id].entityType==0)align(int(group));continue;}// Controlled approaches and free resources share bounded contact substeps.
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
    if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));angular(int(group),state.velocity,!state.grounded);}
-   const int steps=isSeeking||sweptBody?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
+   const bool sourcePointStep=!isSeeking&&rootPointStep&&rootPointStep(int(group));
+   const int steps=!sourcePointStep&&(isSeeking||sweptBody)?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
    for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!sweptBody&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),old);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));angular(int(group),state.velocity,!state.grounded);}auto movement=isSeeking?motionStart+seekVelocity*((substep+1)/double(steps))-position(id):state.velocity*(sweptBody?1.0/steps:1.0);if(following)movement=groundMovement(int(group),movement);
    if(sweptBody){
     // Controlled approach and resource motion cannot cross a collider. Reuse
@@ -640,7 +644,7 @@ struct ContactPhysics {
      const bool sourceTerrain=!hit.mapBoundary&&!hit.obstacle&&hit.group<0&&hit.normal.y>0&&terrainResponse&&terrainResponse(id,state.velocity);
      if(!sourceTerrain&&(state.velocity-(parented(hit.group)?responseVelocity(hit.group):ContactVector{})).dot(hit.normal)<0){if(hit.piece>=0){if(bodyImpact)bodyImpact(id,hit.piece);impactSound(int(group),std::max(0.0,-(state.velocity-responseVelocity(hit.group)).dot(hit.normal)),1.0,hit.piece);}const int target=heldContact&&!parented(hit.group)?-1:hit.group;if(hit.targetMass>0)impulse(int(group),target,hit.normal,target>=0?responseMass(target):int(std::min<int64_t>(int64_t(hit.targetMass)*256,std::numeric_limits<int>::max()-mass(int(group)))));else state.velocity=state.velocity-hit.normal*state.velocity.dot(hit.normal);}
      if(hit.obstacle)resourceSceneResponse(int(group),*hit.obstacle);
-     if(c.pieces[id].entityType==9&&!hit.initial){
+     if(c.pieces[id].entityType==9&&!hit.initial&&!sourceTerrain){
       // The old first-hit adapter discarded tangential response each tick,
       // turning offset boulder contacts into permanent box-top supports.
       // Spend remaining time only on a checked, non-inward response segment.
