@@ -23,7 +23,7 @@ int objectShadowStyle(int model){
  switch(model){case 73:return 2;case 201:return 3;case 349:return 4;case 487:return 5;case 470:case 472:case 570:case 572:return 7;default:return 1;}
 }
 GroundShadowPose carrierShadowPose(const ContactWorld& world,const PartMesh& nominal,double x,double z,int yaw){
- if((nominal.model!=73&&nominal.model!=201)||nominal.vertices.empty())throw std::runtime_error("Invalid nominal carrier shadow bounds");std::array<int,6> bounds{{INT32_MAX,INT32_MIN,0,0,INT32_MAX,INT32_MIN}};
+ if((nominal.model!=73&&nominal.model!=201&&nominal.model!=349)||nominal.vertices.empty())throw std::runtime_error("Invalid nominal carrier shadow bounds");std::array<int,6> bounds{{INT32_MAX,INT32_MIN,0,0,INT32_MAX,INT32_MIN}};
  for(const auto& v:nominal.vertices){const int px=int(std::lround(v.x*65536)),pz=int(std::lround(v.z*65536));bounds[0]=std::min(bounds[0],px);bounds[1]=std::max(bounds[1],px);bounds[4]=std::min(bounds[4],pz);bounds[5]=std::max(bounds[5],pz);}return objectShadowPose(world,bounds,x,z,yaw,objectShadowStyle(nominal.model));
 }
 //48a180 explicitly enables only the first member's shadow, including treadless
