@@ -15,6 +15,7 @@ definitions['L:11']={index:11,campaign:1,mission:5,name:'medieval6',text:'33:11'
 definitions['L:12']={index:12,campaign:2,mission:0,name:'industrial1',text:'33:12'};
 definitions['L:13']={index:13,campaign:2,mission:1,name:'industrial2',text:'33:13'};
 definitions['L:14']={index:14,campaign:2,mission:2,name:'industrial3',text:'33:14'};
+definitions['L:15']={index:15,campaign:2,mission:3,name:'industrial4',text:'33:15'};
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
 //431780 ->4b7c00/4b7c40: count byte, then member-count byte and
