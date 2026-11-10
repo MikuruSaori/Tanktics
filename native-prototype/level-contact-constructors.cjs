@@ -53,7 +53,7 @@ function levelSceneContacts(source,inventory,mass,scenery,ground,sine){
   if(receiver){
    assert(e.angles[1]===0&&(!e.angles[0]||!e.angles[2]),'Unsupported receiver combined tilt');let model,box,flags;
    if(e.kind===0){model=[100,240,379,513][e.subtype];box=bounds(model);flags=entityTemplateFlags|0x4042300;assert.equal(e.state,0,'Unsupported single receiver shield state');}
-   else{assert.equal(e.kind,1);const ids=[[115,116,126],[255,256,266],[394,395,405],[528,529,539]][e.subtype],boxes=ids.map(bounds),dy=boxes[0][3]-boxes[1][2];model=ids[0];box=[Math.min(...boxes.map(b=>b[0])),Math.max(...boxes.map(b=>b[1])),boxes[0][2],boxes[1][3]+dy,Math.min(...boxes.map(b=>b[4])),Math.max(...boxes.map(b=>b[5]))];flags=((entityTemplateFlags&0xbfff7fff)|0x242300|0x2000);assert.equal(e.state,1,'Unsupported compound receiver shield state');}
+   else{assert.equal(e.kind,1);const ids=[[115,116,126],[255,256,266],[394,395,405],[528,529,539],[898,899,909]][e.subtype],boxes=ids.map(bounds),dy=boxes[0][3]-boxes[1][2];model=ids[0];box=[Math.min(...boxes.map(b=>b[0])),Math.max(...boxes.map(b=>b[1])),boxes[0][2],boxes[1][3]+dy,Math.min(...boxes.map(b=>b[4])),Math.max(...boxes.map(b=>b[5]))];flags=((entityTemplateFlags&0xbfff7fff)|0x242300|0x2000);assert.equal(e.state,1,'Unsupported compound receiver shield state');}
    // 488650 uses its children to build the wrapper box. Static vertical
    // enclosure of the saved single-axis tilt remains a conservative portable adapter.
    // Native receiver child contacts retain the full original applied matrix.

@@ -1,5 +1,7 @@
 # Intentional modernizations
 
+2026-11-10 boulder stacking decision: preserve the recovered original behavior in which a perfectly centered stack can balance. The user declined an anti-stacking modernization. The verified incline-jam fix remains; this decision adds no new gameplay rule.
+
 Keep recovered original behavior separate from requested changes and temporary approximations. The user will identify which category they intend for future requests; record that explicitly instead of silently treating a change as original behavior.
 
 2026-11-10 TKT-103 (user-requested controller refinement, acceptance pending): on campaign selection, left/right traverses enabled campaign emblems in visible row order. It finishes the top row before continuing to the next row; left reverses that sequence. This replaces the nearest-direction choice that could jump from Time Trial to Industrial before Stone Age. It retains original artwork, hover/click/audio paths, campaign availability and numbered mission selection. The user specifically identified campaign selection rather than the first Standard/Tough Game screen. This is a controller modernization, not recovered original keyboard/mouse behavior.
