@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-116 protected item names installed (2026-11-10)
+
+Normal Tanktics updated to source4eb60b87bec9cf32cd31cb12cae271d881497925; SHA25613B70C92A3370FF0CE345A984A955E0BE01171D066709574A52F3EE4B4B1A52A;19,032,576 bytes. Same Tanktics shortcut/unlock option. Delivery states: requested modernization implemented/tested; connected to ordinary HUD/normal gameplay; installed; user acceptance pending. Main unmerged. TKT-116 internal107/rev3 has structured installed validation assigned to user. Normal check: StoneAge1, hover protected part or powerup for about2 seconds; existing source name appears above timer, then clears on leaving; field remains protective.
+
+Final SAME-source optimized7 actual child checks pass as recorded below; cannon stderr matches113 and cargo912-byte stderr matches114 byte-for-byte. Strict installation asserted old1BE96609/new13B70C92, stopped only the exact normalized normal executable path if running, preserved bin/build-archive/before-tkt116-protected-names-20261110/tanktics-world.exe (old8e1d5d8e/1BE96609), installed and reasserted hash. Actual INSTALLED names33 and frontend171 pass with empty stderr (tkt116-installed-*-20261110). Immutable source checkpoint checkpoint/tkt116-protected-names-verified-o2-20261110 ->4eb60b87 is privately backed up. Closed byte-identical test executable can be regenerated; current verified objects retained.
+
+No machine-gun gameplay spread amount was changed. TKT-117 internal108/rev4 is a purpose:comparison user request because physical spread and native tracer drawing pass84 checks but that does not resolve the reported visual difference. It is unfinished. Future1 remains gated/uninstalled with its35 firing/factory-loss checks preserved and actual receiver/victory probe still stopping at Native shared effect frame unavailable. Next priority: inspect that concrete failing transient frame without expanding into unrelated engine dependencies; incorporate117 comparison when available and check tracker before proceeding.
+
+
 ## TKT-116 optimized candidate verified before installation (2026-11-10)
 
 Final warnings-as-errors optimized candidate SHA25613B70C92A3370FF0CE345A984A955E0BE01171D066709574A52F3EE4B4B1A52A,19,032,576 bytes. SAME source actual childExitCode0 for all7 checks: protected names33, machine-gun spread/flight drawing84 (16 distinct physical velocities), frontend171, retained world-self, cannon, cargo/navigation, complete current Medieval/Industrial campaign retaining113 drawing38. Logs tkt116-final-*-o2-20261110. Test wrapper itself ended1 after its final optional environment cleanup; every explicitly observed child returned0, including last campaign. This wrapper result is not a child failure. Cannon213-byte stderr matches old113 hashCB89C209; cargo expected stderr is separately compared before install. No Future outcome pass is inferred; L18 probe remains excluded from current admitted-campaign gate.
