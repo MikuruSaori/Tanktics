@@ -1,19 +1,20 @@
 #pragma once
 // Original reviewed Stoneage/Medieval/Industrial mesh sequences and parent offsets.
-PartMeshes loadBirdMeshes(int era=0){if(era<0||era>2)throw std::runtime_error("Unreviewed flying-body artwork era");std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+(era==2?"shared-industrial":era?"shared-medieval":"training1")+"-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run prepare-crane.cjs");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),era==2?9:14);for(int i=0;i<(era==2?9:14);i++)if(out.parts[i].model!=(era==2?348:era?200:71)+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
+PartMeshes loadBirdMeshes(int era=0){if(era<0||era>3)throw std::runtime_error("Unreviewed flying-body artwork era");std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/"+(era==3?"shared-future":era==2?"shared-industrial":era?"shared-medieval":"training1")+"-bird-meshes.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing bird mesh cache; run prepare-crane.cjs");auto out=decodePartMeshes(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}),era==3?2:era==2?9:14);for(int i=0;i<(era==3?2:era==2?9:14);i++)if(out.parts[i].model!=(era==3?486:era==2?348:era?200:71)+i)throw std::runtime_error("Invalid bird mesh sequence");return out;}
 struct BirdMagnet {
  Crane& crane;PartMeshes meshes;int era=0;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
  ModelAnimationClock nativeWingClock;
+ NativeChromeMaterial chrome;std::function<bool(PartMeshImage&)> nativeBodyImage;std::function<bool(PartRotation&)> nativeMagnetMatrix;
  bool nativeBankPending=false,nativeWingRatePending=false;int nativeWingRate=1;std::array<int32_t,3> nativeBankVelocity{};
  std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
  std::function<bool(PartMeshImage&,MagnetStreaks::Point&)> nativeStreakImage;std::function<std::array<int,4>()> nativeStreakViewport;std::array<int,4> streakViewport{};
  int streakSlot=-1;uint64_t streakRevision=UINT64_MAX;PartMeshImage streakImage;MagnetStreaks::Point streakOrigin{};
- BirdMagnet(Crane& c,PartMeshes source,int style=0):crane(c),meshes(std::move(source)),era(style){if(era<0||era>2)throw std::runtime_error("Unreviewed flying-body style");}
+ BirdMagnet(Crane& c,PartMeshes source,int style=0):crane(c),meshes(std::move(source)),era(style){if(era<0||era>3)throw std::runtime_error("Unreviewed flying-body style");}
  int nominalMesh()const{return era?1:2;}
- int nominalModel()const{return era==2?349:era?201:73;}
- int firstModel()const{return era==2?349:era?201:72;}
- int modelSelector()const{return era==2?0x2000:era?0x1000:0;}
- int frameCount()const{return era==2?8:13;}
+ int nominalModel()const{return era==3?487:era==2?349:era?201:73;}
+ int firstModel()const{return era==3?487:era==2?349:era?201:72;}
+ int modelSelector()const{return era==3?255:era==2?0x2000:era?0x1000:0;}
+ int frameCount()const{return era==3?1:era==2?8:13;}
  //49b740/49bae0 share49b780 with different rate thresholds.49bb20
  //only calls49b780; Industrial preserves its existing graphic rate.
  int nativeAnimationRate(int speed)const{return era==2?nativeWingRate:era?(speed<0x4ccc?1:speed<=0x7fff?2:3):(speed<0x6666?1:speed<=0xb332?2:3);}
@@ -39,7 +40,11 @@ struct BirdMagnet {
  }
  int nativeBank(std::array<int32_t,3> velocity){const auto pose=planNativeBank(velocity);yaw=pose.yaw;pitch=pose.pitch;roll=pose.roll;return pose.speed;}
  void stepMagnet(){const bool on=crane.magnetEnabled();if(on)magnetFrame=magnetOn?(magnetFrame+1)%7:0;else magnetFrame=0;magnetOn=on;}
- void step(){
+ //49bb30: static Future body spins independently; signed source velocity
+ //and shared root-phase sine determine the first/X angle.49be40 still links rig yaw+400.
+ void futureBank(const std::array<int32_t,3>& velocity,const std::array<int,5120>& sine,uint32_t phase){const auto magnitude=[](int32_t value){return value<0?0u-uint32_t(value):uint32_t(value);};const int32_t speed=int32_t((magnitude(velocity[0])+magnitude(velocity[2]))<<3);const float wave=float(static_cast<long double>(sine[phase&4095u])*float(speed)/65536.0L);const int amount=int(std::nearbyint(wave));yaw=int16_t(uint16_t(yaw)+0xaau);pitch=int16_t(nativePitchAngle(amount));frame=0;}
+ void step(const std::array<int,5120>* sine=nullptr,uint32_t phase=0){
+  if(era==3){if(!enabled)return;if(!sine)throw std::runtime_error("Missing original Future flying phase");const auto& v=crane.motion.velocity;const std::array<int32_t,3> velocity=nativeBankPending?nativeBankVelocity:std::array<int32_t,3>{int32_t(v.x*65536),0,int32_t(v.z*65536)};futureBank(velocity,*sine,phase);nativeBankPending=false;if(crane.visible||crane.held>=0)stepMagnet();return;}
   if(!nativeWingClock.nativeOwner.expired()){if(enabled&&(crane.visible||crane.held>=0))stepMagnet();return;}
   if(!enabled){nativeBankPending=false;return;}if(!crane.visible&&crane.held<0){known=false;nativeBankPending=false;return;}
   const double dx=known?crane.x-previousX:0,dz=known?crane.z-previousZ:0,speed=std::hypot(dx,dz);previousX=crane.x;previousZ=crane.z;known=true;
@@ -54,7 +59,7 @@ struct BirdMagnet {
  }
  double bodyY()const{double minY=1e20;for(const auto& v:meshes.parts[nominalMesh()].vertices)minY=std::min(minY,v.y);return crane.y+crane.art.maxY/65536.0-minY;}
  void shadow(const std::vector<uint32_t>& palette,double x,double z,int cameraX,int cameraY,void* pixels,int pitch)const{if(enabled&&(crane.visible||crane.held>=0)&&crane.physics)carrierShadowFrame(crane.physics->world,meshes.parts.at(nominalMesh()),palette,x,z,yaw,cameraX,cameraY,pixels,pitch);}
- void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const auto viewport=nativeStreakViewport?nativeStreakViewport():std::array<int,4>{};if(streakRevision!=crane.magnetStreaks.revision||viewport!=streakViewport){streakRevision=crane.magnetStreaks.revision;streakViewport=viewport;if(!crane.magnetStreaks.strips.empty()){if(nativeStreakImage){if(!nativeStreakImage(streakImage,streakOrigin))throw std::runtime_error("Unresolved native magnet triangle image");}else{const auto geometry=crane.magnetStreaks.mesh(streakOrigin);const std::array<int,4> localViewport{-512,-512,512,512};streakImage=rasterPartMeshGeometry(meshes,geometry,0,0,0,{1,1,1},false,1024,nullptr,0,-std::numeric_limits<double>::infinity(),nullptr,&localViewport);streakImage.sprite.paletteBlend=&magnetStreakBlend();}scene.sprites.at(streakSlot)=streakImage.sprite;}}const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
+ void update(Scenery& scene){if(!enabled||(!crane.visible&&crane.held<0))return;const auto viewport=nativeStreakViewport?nativeStreakViewport():std::array<int,4>{};if(streakRevision!=crane.magnetStreaks.revision||viewport!=streakViewport){streakRevision=crane.magnetStreaks.revision;streakViewport=viewport;if(!crane.magnetStreaks.strips.empty()){if(nativeStreakImage){if(!nativeStreakImage(streakImage,streakOrigin))throw std::runtime_error("Unresolved native magnet triangle image");}else{const auto geometry=crane.magnetStreaks.mesh(streakOrigin);const std::array<int,4> localViewport{-512,-512,512,512};streakImage=rasterPartMeshGeometry(meshes,geometry,0,0,0,{1,1,1},false,1024,nullptr,0,-std::numeric_limits<double>::infinity(),nullptr,&localViewport);streakImage.sprite.paletteBlend=&magnetStreakBlend();}scene.sprites.at(streakSlot)=streakImage.sprite;}}const std::array<int,5> key{frame,pitch,yaw,roll,crane.magnetEnabled()?magnetFrame+1:0};if(key==cached)return;cached=key;if(era==3){PartRotation matrix;if(!nativeMagnetMatrix||!nativeMagnetMatrix(matrix))throw std::runtime_error("Unresolved original Future magnet matrix");images[0]=rasterPartMesh(meshes,0,0,0,0,{1,1,1},false,256,&matrix);}else images[0]=rasterPartMesh(meshes,0,0,(yaw+2048)&4095,0,crane.magnetEnabled()?magnetScale(magnetFrame):PartVector{1,1,1});if(era==3){if(!nativeBodyImage||!nativeBodyImage(images[1]))throw std::runtime_error("Unresolved original Future chrome body");}else images[1]=rasterPartMesh(meshes,frame+1,pitch,yaw,roll,{1,1,1},true);for(int i=0;i<2;i++)scene.sprites.at(slots[i])=images[i].sprite;}
  std::vector<std::pair<double,SceneryInstance>> instances()const{
   if(!enabled||(!crane.visible&&crane.held<0))return {};std::vector<std::pair<double,SceneryInstance>> out;
   for(int i=0;i<2;i++){const double y=i?bodyY():crane.y;const int px=int(std::lround((crane.x-crane.z)*24+(crane.c.dimension-1)*24+48)),py=int(std::lround((crane.x+crane.z)*12+234-y*(6*7.9289566e-05*65536)));out.push_back({(crane.x+crane.z)*156+y*128,{px+images[i].x,py+images[i].y,slots[i]}});}if(!crane.magnetStreaks.strips.empty()&&streakRevision==crane.magnetStreaks.revision){const double x=streakOrigin[0]/65536.0,y=streakOrigin[1]/65536.0,z=streakOrigin[2]/65536.0;out.push_back({(x+z)*156+y*128,{int(std::floor((x-z)*24+(crane.c.dimension-1)*24+48))+streakImage.x,int(std::floor((x+z)*12+234-y*(6*7.9289566e-05*65536)))+streakImage.y,streakSlot}});}return out;
