@@ -869,6 +869,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.rootForceOverride=[this](int group,ContactVector& velocity){if(nativeBoat(group)&&!(group<int(tanks.size())&&tanks[group].live&&tanks[group].deployment.active())){velocity.y=ContactPhysics::quant(velocity.y+physics.liquidLift(group)/65536.0);return true;}if(group>=int(tanks.size())||!tanks[group].live||!tanks[group].deployment.active()||physics.states[group].grounded||physics.states[group].submerged)return false;velocity={TankDeployment::airVelocity(int32_t(std::trunc(velocity.x*65536)))/65536.0,TankDeployment::airVelocity(int32_t(std::trunc(velocity.y*65536)),true)/65536.0,TankDeployment::airVelocity(int32_t(std::trunc(velocity.z*65536)))/65536.0};return true;};
   physics.rootVerticalPrepared=[this](int group){return nativeTankControllerPrepared(group,nativeLandVerticalPrepared);};
   physics.rootModeInvalidated=[this](int group){if(auto* root=nativeTankContactPose(group))root->flags|=0x400u;};
+  //49d9b0 samples the class2 common bound at root X/Z, never a rotated
+  //tread-box corner. Keep the genuine cached wrapper envelope as its owner.
+  physics.nativeRootTerrainMinimum=[this](int group,int32_t& minimum){const auto* root=nativeTankContactPose(group);const auto* bounds=root?nativeContactBounds.local(root->actor):nullptr;if(!root||!root->pose.known||!bounds||!(root->flags&2u))return false;minimum=(*bounds)[2];return true;};
   physics.sourceRootForceFlags=[this](int group,uint32_t& flags){const auto* root=nativeTurretContactPose(group);if(!root||!physics.rootMotion(group).freeKnown())return false;flags=root->flags;return true;};
   physics.preserveRootRotation=[this](int group){return nativeBoat(group)||(group<int(tanks.size())&&tanks[group].live&&tanks[group].deployment.active());};
   physics.terrainContact=[this](int group,int32_t y,int32_t minimum,int32_t terrain){landTankDeployment(group,y,minimum,terrain);};physics.initializeMotion();

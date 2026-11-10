@@ -180,6 +180,7 @@ struct ContactPhysics {
  //49a360 advances a source root once before49c670's destination contacts.
  //Hosts opt in for roots using the recovered destination pair response.
  std::function<bool(int)> rootPointStep;
+ std::function<bool(int,int32_t&)> nativeRootTerrainMinimum;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
  ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
  ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
@@ -373,8 +374,10 @@ struct ContactPhysics {
   //boulder/sheep terrain at actor X/Z plus nominal lower Y.
   //A footprint sweep can perch a tumbling body above its ground-mode sample
   //forever. Keep full scene/boundary geometry; sweep the native terrain point,
-  //including prospective query poses. Other resource classes stay separate.
-  ContactBox terrainBody=body;if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1&&!parented(excludedGroup)){const int id=c.stacks[excludedGroup].front();const auto& part=c.pieces[id];if(part.entityType==0||(part.entityType==9&&(part.variant==0||part.variant==4))){const auto offset=body.center-box(id).center;const auto point=position(id)+offset;terrainBody={{point.x,point.y+world.parts[id].bounds[2]/65536.0,point.z},{0,0,0},{1,0,0},{0,0,1}};}}
+  //including prospective query poses. Class2 uses its own saved common
+  //minimum from the live wrapper, not its rotated tread envelope. Other
+  //resource classes stay separate.
+  ContactBox terrainBody=body;if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&!c.stacks[excludedGroup].empty()&&!parented(excludedGroup)){const int id=c.stacks[excludedGroup].front();const auto& part=c.pieces[id];int32_t minimum=world.parts[id].bounds[2];const bool independent=c.stacks[excludedGroup].size()==1;const bool nativeTank=!independent&&nativeRootTerrainMinimum&&nativeRootTerrainMinimum(excludedGroup,minimum);if(nativeTank||(independent&&(part.entityType==0||(part.entityType==9&&(part.variant==0||part.variant==4))))){const auto offset=body.center-box(id).center;const auto point=position(id)+offset;terrainBody={{point.x,point.y+minimum/65536.0,point.z},{0,0,0},{1,0,0},{0,0,1}};}}
   const double terrainX=std::abs(terrainBody.axisX.x)*terrainBody.half.x+std::abs(terrainBody.axisZ.x)*terrainBody.half.z,terrainZ=std::abs(terrainBody.axisX.z)*terrainBody.half.x+std::abs(terrainBody.axisZ.z)*terrainBody.half.z;
   const double minX=std::min(terrainBody.center.x,terrainBody.center.x+delta.x)-terrainX,maxX=std::max(terrainBody.center.x,terrainBody.center.x+delta.x)+terrainX,minZ=std::min(terrainBody.center.z,terrainBody.center.z+delta.z)-terrainZ,maxZ=std::max(terrainBody.center.z,terrainBody.center.z+delta.z)+terrainZ;
   const double bottom=std::min(terrainBody.center.y,terrainBody.center.y+delta.y)-terrainBody.half.y;
