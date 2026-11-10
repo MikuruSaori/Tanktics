@@ -9,6 +9,7 @@ void worldSoundPolicyTests(){
 void worldSoundEventTests(ContactPhysics& p,Crane& crane){worldSoundPolicyTests();
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};
  for(const auto sample: {std::array<int,2>{0,15},{4,13},{16,7},{32,0}})check(worldSoundSpatial({0,7,10.0+sample[0],0,10},10,10).volume==sample[1],"Original wingbeat applies integer one-eighth gain after distance attenuation");check(worldSoundSpatial({0,8,10,0,10},10,10).volume==127,"Wingbeat gain rule does not attenuate unrelated StoneAge effects");
+ for(const auto sample:{std::array<int,2>{0,15},{4,13},{16,7},{32,0}})check(worldSoundSpatial({1,5,10.0+sample[0],0,10},10,10).volume==sample[1],"Original Medieval wingbeat shares integer one-eighth spatial gain");check(worldSoundSpatial({1,6,10,0,10},10,10).volume==127,"Medieval wing gain leaves neighboring samples unchanged");
  //4b6600 requests0:19;406b20 reduces to one eighth then softens above10.
  for(const auto sample:{std::array<int,2>{0,14},{4,13},{8,11},{16,7},{32,0}})check(worldSoundSpatial({0,19,10.0+sample[0],0,10},10,10).volume==sample[1],"Original puff plant gain and nonlinear cap follow distance attenuation");
  //406fa8[28-18]=20 ->406f54[20]=406e15: intake skips volume reduction.
