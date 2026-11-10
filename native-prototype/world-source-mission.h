@@ -822,6 +822,29 @@ void sourcePlayableFlameContactFrameTests(){
  std::cout<<checks<<" actual normal native flame projectile object scenery and structure impact render and cleanup checks passed\n";
 }
 
+void sourcePlayableHeldSheepPoseTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:0");auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(0));systems.audio.point=[](){return ContactVector{};};sim.physicalInput();check(systems.skipCutscene()>0&&systems.control,"Held sheep pose uses actual normal StoneAge1 startup");sim.step();
+ auto& p=sim.physics;auto& c=level->components;auto& crane=sim.carrier;int body=-1;
+ for(const auto& sheep:sim.factorySheep)if(sheep.piece>=0&&c.pieces[sheep.piece].active&&!sheep.colorProgress&&sheep.factory<0&&!p.protectedParts[sheep.piece]){body=sheep.piece;break;}
+ check(body>=0,"Actual original white sheep is available to the ordinary magnet");const auto actor=sim.actorOwners.body(body);const auto* native=sim.nativeBodyContactPose(actor);check(native,"Actual source sheep owns its original constructor bounds");const auto at=p.position(body);crane.x=at.x;crane.z=at.z;crane.y=p.world.height(at.x,at.z)/65536.0+504480/65536.0;crane.magnetControl=crane.magnetArmed=true;sim.syncNativeMagnetTransform();check(crane.grab(body,true),"Normal magnet seeks original white sheep");for(int tick=0;tick<180&&!crane.attached;tick++){crane.motion.queue(0,0);sim.step();}check(crane.attached&&crane.held==body,"Actual normal sheep capture completes");
+ const int32_t originalLocal=NativeActorCachedPose::add(crane.art.bounds[2],int32_t(0u-uint32_t(native->bounds[3]))),normalLocal=int32_t(std::llround(crane.loadLocalY*65536));const auto held=p.position(body);
+ std::cout<<"Normal held sheep uid="<<actor.slot<<" localY="<<normalLocal<<" originalLocalY="<<originalLocal<<" rigMin="<<crane.art.bounds[2]<<" meshRigMin="<<crane.art.minY<<" nativeMax="<<native->bounds[3]<<" meshMax="<<c.pieces[body].maxY<<" actualY="<<held.y<<" rigY="<<crane.y<<std::endl;
+ check(normalLocal==originalLocal,"Normal held sheep uses the original rig minimum and load maximum for capture height");
+ auto& combat=*sim.combat;int gun=-1;
+ for(int id=0;id<int(c.pieces.size());id++){const auto& piece=c.pieces[id];if(!piece.active||piece.entityType||piece.kind!=2||SourceCombat::flameType(piece.variant)<0)continue;const auto composition=tankComposition(c,sim.drive.data,piece.group);if(composition.radar>=0&&c.pieces[composition.radar].variant!=sim.playerCarrier.owner&&sim.actorReady(piece.group)){gun=id;break;}}
+ check(gun>=0&&bool(combat.nativeFlameFire),"Actual StoneAge1 supplies an enemy flamethrower with its real projectile backend");const int group=c.pieces[gun].group;const auto& weapon=combat.data.weapons[c.pieces[gun].variant];const auto own=p.position(gun);const double distance=weapon.maximum/65536.0*.75;const double z=own.z+distance<p.world.dimension-3?own.z+distance:own.z-distance;
+ check(crane.returnToFactory(own.x,z),"Normal recall positions the actual carried sheep near the original enemy");crane.motion.queue(0,0);sim.step();check(sim.actorAttack(group,body)&&bool(sim.commitCommands),"Original actor attack queue addresses the live held sheep");sim.commitCommands();
+ int heldShots=0,releasedShots=0,sourceCone=0,sourceOutsideCone=0;bool carrying=true;const auto originalFire=combat.nativeFlameFire;
+ combat.nativeFlameFire=[&](int emitter,int target){const bool result=originalFire(emitter,target);if(result&&emitter==gun&&target==body){if(carrying)++heldShots;else ++releasedShots;}return result;};
+ for(int tick=0;tick<120&&c.pieces[body].active&&crane.attached;tick++){LevelSimulation::NativeComponentRenderCapture capture;if(sim.capturePlayableComponentRenderPose(gun,capture)){if(NativeWeaponAim::elevation(level->meshes,SourceCombat::fixedPoint(p.position(body)),NativeWeaponTargetReference::Point{capture.matrix[3],capture.matrix[7],capture.matrix[11]},capture.matrix[6],uint16_t(weapon.elevation)))++sourceCone;else ++sourceOutsideCone;}crane.motion.queue(0,0);sim.step();}
+ std::cout<<"Normal held sheep fire variant="<<c.pieces[gun].variant<<" distance="<<distance<<" maxElevation="<<weapon.elevation<<" sourceConeVisits="<<sourceCone<<" sourceOutsideConeVisits="<<sourceOutsideCone<<" heldShots="<<heldShots<<" active="<<c.pieces[body].active<<" attached="<<crane.attached<<std::endl;
+ carrying=false;if(c.pieces[body].active&&crane.attached){check(crane.queueMagnet(),"Normal release lowers the same actual sheep into weapon elevation");for(int tick=0;tick<120&&c.pieces[body].active&&!releasedShots;tick++){crane.motion.queue(0,0);sim.step();}}
+ combat.nativeFlameFire=originalFire;
+ std::cout<<"Normal held sheep released shots="<<releasedShots<<std::endl;
+ check(sourceCone||(!heldShots&&releasedShots>0),"Actual out-of-elevation held sheep receives no new shots and becomes attackable on release");
+ std::cout<<checks<<" actual normal sheep capture-height checks passed\n";
+}
 void sourcePlayablePowerupImmersionTests(){
  int checks=0,tested=0;bool lava=false;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(int index:{0,5}){
