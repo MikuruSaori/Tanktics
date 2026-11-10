@@ -248,6 +248,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if (!item) throw failure(404, 'Report not found.');
           if (input.revision !== item.revision) throw failure(409, 'This report changed elsewhere. Reload it before saving, so no notes are overwritten.');
           const previous = item.status;
+          if(input.submitFindings===true&&(previous!=='ready'||item.validation?.purpose!=='comparison'||item.validation?.outcome!=='pending'||input.status!=='open'))throw failure(400,'This ticket is not waiting for comparison findings.');
           if(input.editDetails===true){
             item.title=string(input.title,200,true);item.details=string(input.details,20000);item.level=string(input.level,120);item.attachments=await attachments(input.attachments||[]);
           }
@@ -257,11 +258,11 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if(item.status==='deferred'&&input.editDetails!==true)item.deferral=deferral(input);
           if(item.validation){
             if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;delete item.validation.buildRecord;}
-            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(['resolved','open'].includes(item.status)){item.validation.buildRecord=item.validation.purpose==='comparison'?{scope:'original-reference',label:item.validation.build,capturedAt:new Date().toISOString()}:{...await captureInstalledBuild(path.join(projectRoot,'native-prototype','bin','tanktics-world.exe')),launchReference:'Tanktics.lnk',launchBasis:'user-confirmed-normal-shortcut'};}if(item.status==='resolved'&&item.validation.purpose==='comparison'){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
+            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(['resolved','open'].includes(item.status)){item.validation.buildRecord=item.validation.purpose==='comparison'?{scope:'original-reference',label:item.validation.build,capturedAt:new Date().toISOString()}:{...await captureInstalledBuild(path.join(projectRoot,'native-prototype','bin','tanktics-world.exe')),launchReference:'Tanktics.lnk',launchBasis:'user-confirmed-normal-shortcut'};}if(item.validation.purpose==='comparison'&&(item.status==='resolved'||input.submitFindings===true)){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';item.status='open';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
           }
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
-          const entry = {at: item.updatedAt, action: input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          const entry = {at: item.updatedAt, action: item.validation?.purpose==='comparison'&&item.validation.outcome==='completed'&&previous==='ready'&&item.status==='open' ? 'findings_received' : input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
           if(previous==='ready'&&['open','resolved'].includes(item.status)&&item.validation?.buildRecord)entry.buildRecord={...item.validation.buildRecord};
           if (input.reason !== undefined) entry.note = string(input.reason, 4000);
           if(item.status==='deferred'&&input.editDetails!==true){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}

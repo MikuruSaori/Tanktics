@@ -68,3 +68,6 @@ For manually reported crashes without crashFingerprint, core development should 
 
 ## User test build reference (2026-11-09)
 The user always launches normal port tests using the Tanktics shortcut. Treat the verified normal shortcut target as the default tested build reference; tracker responses capture its installed identity automatically in validation.buildRecord/history. Preserve those snapshots when investigating feedback. Original-game comparisons retain their explicit reference instead. A build recorded at response time does not independently identify an already-running process if installation changed during the session.
+
+## Comparison findings return to development (user 2026-11-09)
+Answering an original-game/input request completes only that request, not the bug. Submit findings with PATCH {revision,status:open,submitFindings:true,reason}; tracker records validation.outcome:completed, retains findings/build/history and assigns development. Legacy comparison submissions using status:resolved are also routed to open. Core must investigate the response; never treat completed comparison outcome as resolved bug or accepted fix. Only genuine user fix verification resolves a bug.
