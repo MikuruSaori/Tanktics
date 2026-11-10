@@ -140,7 +140,7 @@ struct ContactPhysics {
  std::function<bool(const ContactObstacle&)> activateObstacle;
  std::function<bool(int,int)> contactOutcome;
  // Observation at the actual impulse leaf; never consumes collision response.
- std::function<void(int,int)> bodyImpact;std::function<void(int,const ContactObstacle&)> gridContact;
+ std::function<void(int,int)> bodyImpact;std::function<void(int,const ContactObstacle&)> gridContact;std::function<bool(int,const ContactObstacle&,ContactVector)> sceneryResponse;
  //49d1a0 dispatches class-specific landing audio before generic material audio.
  std::function<bool(int,double)> landingSound;
  std::function<void(int)> bodyPoseChanged;
@@ -676,7 +676,8 @@ struct ContactPhysics {
    if(joined)break;
    ContactVector treeNormal;const ContactObstacle* tree=nullptr;int treeBody=-1;
    if(!collided&&treeContact(int(group),{},&treeNormal,&tree,&treeBody)){
-    if(gridContact)gridContact(treeBody,*tree);contacts++;impactSound(int(group),state.velocity.length(),.5);translate(int(group),old-position(id));
+    const bool sourceResponse=!isSeeking&&sceneryResponse&&sceneryResponse(treeBody,*tree,old);if(gridContact)gridContact(treeBody,*tree);contacts++;
+    if(sourceResponse){collided=true;state.treeSliding=false;}else{impactSound(int(group),state.velocity.length(),.5);translate(int(group),old-position(id));
     if(isSeeking){
      // A tree-overlapping pickup may escape upward/outward, but a free
      // approach cannot enter the canopy. Reuse the existing tree query;
@@ -696,6 +697,7 @@ struct ContactPhysics {
       treeNormal=distance>0.0001?ContactVector{dx/distance,0,dz/distance}:ContactVector{1,0,0};double radius=std::sqrt(body.half.dot(body.half))+0.5;
       translate(int(group),treeNormal*std::max(0.0,radius-distance+1.0/65536));state.velocity=(state.velocity-treeNormal*(2*state.velocity.dot(treeNormal)))*0.5;if(state.grounded&&rootSleeps(int(group))&&state.velocity.length()<6553/65536.0&&!freeDownhill(int(group))){state.velocity={};state.moving=false;for(int member:c.stacks[group])c.pieces[member].airborne=false;}
      }
+    }
     }
     status="Grid scenery contact";
    }else state.treeSliding=false;

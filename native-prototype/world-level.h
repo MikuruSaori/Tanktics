@@ -850,6 +850,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.bodyContactAdmission=[this](int group,int other,ContactVector offset){return admitPlayablePowerupTankContact(group,other,offset);};
   physics.pointGroupContact=[this](int group,int target,ContactVector offset,ContactSweep& hit){return pointPlayableArmedPowerupTankContact(group,target,offset,hit)||pointPlayableBoulderPair(group,target,offset,hit);};
   physics.pointPairResponse=[this](int first,int second){return respondPlayableBoulderPair(first,second);};
+  physics.sceneryResponse=[this](int body,const ContactObstacle& leaf,ContactVector previous){return respondPlayableBoulderScenery(body,leaf,previous);};
   physics.rootContactVisit=[this](int group,bool beginning){if(beginning)beginPlayableBoulderContact(group);else playableBoulderContactGroup=-1;};
   physics.rootPointStep=[this](int group){return playableBoulderContactGroup==group;};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
@@ -1472,6 +1473,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   //contacts. Normal angular motion reads its existing physical view; the
   //native common actor remains the sole producer of this contact history.
   auto* state=nativeBodyContactPose(actor);if(!state)throw std::runtime_error("Original boulder visit lost common contact flags");physics.world.parts[body].flags=(physics.world.parts[body].flags&~0x20u)|(state->flags&0x20u);state->flags&=~0x4020u;playableBoulderContactGroup=group;
+ }
+ //49c670 scenery: mark20, back out49ea80, then use original49e590.
+ //The native response is already shared by independent class0/9 roots.
+ bool respondPlayableBoulderScenery(int body,const ContactObstacle& leaf,ContactVector previous){
+  const auto& c=level.components;if(body<0||body>=int(c.pieces.size())||playableBoulderContactGroup<0||c.pieces[body].group!=playableBoulderContactGroup||c.pieces[body].entityType!=9||c.pieces[body].variant!=0)return false;
+  const int index=sceneryObstacle(leaf);if(index<0||index>=int(level.gridScenery.size())||!level.gridScenery[index].active())return false;const auto actor=actorOwners.body(body);auto* state=nativeBodyContactPose(actor);if(!state)throw std::runtime_error("Playable boulder scenery lost original actor");const auto point=SourceCombat::fixedPoint(previous);const auto result=NativeSceneryContactResponse::step(point,level.gridOrigin(index),SourceCombat::fixedPoint(physics.states[playableBoulderContactGroup].velocity),level.meshes,carrierInputTables.sine);
+  state->flags|=0x1020u;physics.translate(playableBoulderContactGroup,previous-physics.position(body));physics.states[playableBoulderContactGroup].velocity=SourceCombat::worldPoint(result.velocity);
+  if(result.impactSpeed>0x8000)worldSound(physics.sound,4,25,previous.x,previous.y,previous.z,80);return true;
  }
  bool playableBoulderPair(int group,int target,int& a,int& b)const{
   const auto& c=level.components;if(paused||bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||nativeResources->source!=&level||group<0||target<0||group==target||group>=int(c.stacks.size())||target>=int(c.stacks.size())||c.stacks[group].size()!=1||c.stacks[target].size()!=1||physics.parented(group)||physics.parented(target))return false;
