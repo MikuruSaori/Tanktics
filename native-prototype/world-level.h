@@ -6498,7 +6498,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //Both reach497160/4975a0: default unburnt direct packet precedes
  //death marking and shared momentum. Real packet admission retains unbound kill credit.
  //Class17 uses its genuine transmitter root/feedback owners in the same source dispatch.
- static bool nativeCannonDirectTargetClass(int cls){return cls==0||cls==1||cls==9||cls==20||cls==28||(cls>=14&&cls<=17)||(cls>=21&&cls<=25)||(cls>=31&&cls<=33);}
+ //49c860 sorts projectile1 before magnet3 and routes it through497160.
+ static bool nativeCannonDirectTargetClass(int cls){return cls==0||cls==1||cls==3||cls==9||cls==20||cls==28||(cls>=14&&cls<=17)||(cls>=21&&cls<=25)||(cls>=31&&cls<=33);}
  static bool nativeFlameDirectTargetClass(int cls){return nativeCannonDirectTargetClass(cls)||cls==20||(cls>=21&&cls<=25)||cls==28;}
  //498230/496b80: touched leaf chooses main-root or component/tank recovery.
  bool requestNativeProjectile9Recovery(WorldActorLedger::Handle root,WorldActorLedger::Handle leaf,bool preflight=false){
