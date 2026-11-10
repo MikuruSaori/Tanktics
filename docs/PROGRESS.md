@@ -1,5 +1,18 @@
 # Tanktics project record
 
+## TKT-086 complete recovered physical reference also balances exact center (2026-11-10)
+
+Installed normal remains source72a104ee / SHA5DEFAF62. No runtime change after the verified incline installation. TKT106 monitoring refreshed to internal97/rev7 with this consolidated build. Main unmerged; active source branch codex/tkt086-incline-settling.
+
+New TEST-ONLY comparison reuses the SAME normal Stone Age 4 pickup/recall/release setup and exactly centered lower-first case. After actual normal release, advances the two real actors through existing complete nativeBodyIndependentRootVisit in ascending UID order, with real snapshot/force/angular/pose/pair/scenery/terrain/mode/sleep/subtree-animation functions and genuine cached sprite projection observations. No fake callbacks or visibility bits. This compares the recovered physical continuation; it is NOT a direct original-executable playtest or full-engine integration, and does not advance unrelated mission actors/class/common frame updates. No normal physics activation was widened.
+
+Fresh warnings-as-errors O0 build and focused native-center case ACTUAL exit0, EMPTY stderr:1,200 original physical visits across600 reference frames,1,853 structural/setup/projection/owner checks. Both X/Z remain exactly2064384/4030464, native overlap0, upper terrain gap1.81636, periodic vertical velocities/free1; final native upperY325421 matches ordinary centered result4.96553. Log tkt086-native-center-o0-20261110. This supplies stronger evidence than the old isolated momentum prediction: the recovered complete physical-root path itself retains centered balance. It does NOT prove that actual native-game input/carry placement produces exact-center drops as readily.
+
+Remaining report cannot justify inventing a lateral force or changing native selection/momentum merely to force this mathematically centered setup apart. Original496bf0/496130 has no subtype0 anti-stack bump. Asked optional explicit user choice:preserve source-backed centered behavior or accept a deliberate anti-stacking modernization. Any new gameplay rule waits for that decision; continue unrelated useful fixes. Revisit on user acceptance of such modernization or original-game/runtime evidence identifying a differing release/physical stage. Incline reproduction remains fixed and installed; centered balance/selection launch is not silently resolved.
+
+Corrected only the reference result label after the green run; no semantic change or extra pass claimed. Preserve this compact focused reference for future carry/input comparisons. Next fresh tracker and next independently actionable bug before further campaign expansion;093 patrols and99/100/101/107 reports remain to triage. Do not spend another pass re-deriving the complete selector/momentum when the unchanged retained evidence already covers it.
+
+
 ## Installed TKT-086 incline correction; centered case remains open (2026-11-10)
 
 Normal Tanktics.lnk (--unlock-campaign) now runs source 72a104ee3ec0010e7de5ceb6fce9edda4b55e6df, SHA256 5DEFAF62D3096D9C0B6E02EE903B920010857CBA4DB920F8C94732FB0AA5001F, 18,789,888 bytes. Previous 8B4EBB08 is preserved at native-prototype/bin/build-archive/before-tkt086-incline-mode-20261110/tanktics-world.exe. Active branch: codex/tkt086-incline-settling. Reviewed source and immutable O0/O2 checkpoints are privately backed up; installed tag follows. Main remains unmerged. Unverified Industrial 5 work remains separate on codex/playable-integration/b65b371a; it is not installed.
