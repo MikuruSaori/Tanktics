@@ -24,6 +24,7 @@
 !/bug-tracker/server.cjs
 !/bug-tracker/start.vbs
 !/bug-tracker/tracker.test.cjs
+!/bug-tracker/video-upload.cjs
 !/decode_graphics.cjs
 !/docs/BIRD-MAGNET.md
 !/docs/BUILD.md

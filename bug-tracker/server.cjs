@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const os = require('node:os');
 const {createCrashImporter}=require('./crash-import.cjs');
+const {createVideoUploader}=require('./video-upload.cjs');
 const {execFile} = require('node:child_process');
 const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'monitoring', 'resolved']);
 const PRIORITIES = new Set(['normal', 'high', 'low']);
@@ -147,6 +148,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     return out;
   }
   const phone=await createPhoneAlerts({dataDir,read});
+  const uploadVideo=createVideoUploader({dataDir,projectRoot});
   const server = http.createServer(async (req, res) => {
     try {
       if(!access.allows(req.headers.host,req.headers.origin,req.socket.remoteAddress))throw failure(403,'Only this tracker on the local computer or enabled home network can make requests.');
@@ -184,9 +186,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
         }
         return send(res, 200, await fs.readFile(path.join(dataDir, 'attachments', id)), mime);
       }
+      if(req.method==='POST'&&url.pathname==='/api/videos'){if(req.headers['content-type']!=='video/mp4')throw failure(415,'Choose an MP4 recording.');return send(res,201,await uploadVideo(req,string(url.searchParams.get('name'),200,true)));}
       if (req.method === 'POST' && url.pathname === '/api/attachments') {
         const input = await body(req);
-        const bytes = Buffer.from(string(input.data, 17 * 1024 * 1024), 'base64');
+        const bytes = Buffer.from(string(input.data, 136 * 1024 * 1024), 'base64');
         if (!bytes.length || bytes.length > 100 * 1024 * 1024) throw failure(413, 'Maximum video size is 100 MB.');
         let ext;
         if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext = 'png';

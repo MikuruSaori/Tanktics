@@ -186,3 +186,20 @@ test('check results retain exact installed build snapshots and original comparis
  await request('comparison');item=await call(route,'PATCH',{revision:item.revision,status:'resolved',reason:'Original observation'});assert.equal(item.validation.buildRecord.scope,'original-reference');assert.equal(item.validation.buildRecord.label,'Original reference or requested port build');assert.equal(item.validation.buildRecord.sha256,undefined);
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
 });
+
+test('raw MP4 uploads avoid base64 limits and larger recordings compress locally without altering the source',async t=>{
+ const ffmpeg=path.resolve(__dirname,'..','tools','bug-tracker-video','ffmpeg.exe');try{await fs.access(ffmpeg);}catch{t.skip('Optional local FFmpeg tool is not installed');return;}
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-video-'));let app;try{
+ const source=path.join(root,'recording.mp4');const exec=require('node:util').promisify(require('node:child_process').execFile);
+ await exec(ffmpeg,['-hide_banner','-loglevel','error','-nostdin','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=10','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t','1','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',source],{windowsHide:true});
+ const original=await fs.readFile(source);app=await createTracker({dataDir:path.join(root,'data'),projectRoot:path.resolve(__dirname,'..'),crashDir:path.join(root,'none'),port:0});
+ const upload=async data=>{const r=await fetch(app.origin+'/api/videos?name=recording.mp4',{method:'POST',headers:{'Content-Type':'video/mp4'},body:data,duplex:'half'});return {status:r.status,body:await r.json()};};
+ let r=await upload(original);assert.equal(r.status,201);assert.equal(r.body.compressed,false);assert.equal(r.body.size,original.length);
+ const handle=await fs.open(source,'r+');await handle.truncate(101*1024*1024);await handle.close();
+ r=await upload(require('node:fs').createReadStream(source));assert.equal(r.status,201);assert.equal(r.body.compressed,true);assert.equal(r.body.originalSize,101*1024*1024);assert.ok(r.body.size<100*1024*1024);assert.equal((await fs.stat(source)).size,101*1024*1024);const unchanged=await fs.open(source,'r');const head=Buffer.alloc(original.length);await unchanged.read(head,0,head.length,0);await unchanged.close();assert.deepEqual(head,original);
+ const attached=await fetch(app.origin+r.body.url);assert.equal(attached.headers.get('content-type'),'video/mp4');const output=path.join(root,'output.mp4');await fs.writeFile(output,Buffer.from(await attached.arrayBuffer()));
+ let metadata='';try{await exec(ffmpeg,['-hide_banner','-nostdin','-i',output],{windowsHide:true});}catch(error){metadata=error.stderr;}assert.match(metadata,/320x180/);assert.match(metadata,/Audio: aac/);assert.match(metadata,/Duration: 00:00:01/);assert.match(metadata,/10 fps/);
+ const remaining=await fs.readdir(path.join(root,'data','attachments'));assert.equal(remaining.some(n=>n.endsWith('.upload')||n.endsWith('.compressed.mp4')),false);
+ r=await upload(Buffer.from('invalid'));assert.equal(r.status,400);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});
