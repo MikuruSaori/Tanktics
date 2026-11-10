@@ -1,5 +1,23 @@
 # Tanktics project record
 
+## TKT-111 correct toggle-phase fix passes pickup and conversion (2026-11-10)
+
+Fresh warnings-as-errors O0 compilation and combined focused run ACTUALexit0, empty stderr: tkt111-toggle-focus-o0-20261110.19 actual normal Industrial5 successive distant-sheep pickup/release checks pass; existing16 actual normal black-sheep conversion/release/parent/health/pickup checks also pass. Fully converted sheep now reaches original category4/mode2/colour32767 and held=-1/attached=0. This corrects the discovered interaction of the withdrawn attachment-phase attempt.
+
+Actual production hook now follows original477750: both pending magnet toggle edges invoke existing477800 cancellation after toggle/release and before fresh selection; source4:18 sound follows in original order. AttachmentChanged is restored unchanged. The cached UID stays while carrying/automatic conversion is handled. Original source and exact callers are retained in tkt111-original-toggle-cancel-20261110.json. This fixes the demonstrated missing phase, without guessed distance behavior or an alternate attraction system.
+
+Normal executable is still0A28FCA3/Industrial5. Industrial6 and TKT111 remain UNINSTALLED candidates. Main unmerged, active feature codex/playable-integration. Earlier d51ae917 tag is historical limited evidence and was not moved. Next final optimized same-source seven gates, verified source checkpoint, protected rollback, installation, then TKT111 structured validation and new Industrial6 natural-play review. No owned compiler/test is live at this exact entry; optimized compile follows. TKT111102rev2 remains in_progress;TKT093 clarification pending;081 deferred.
+
+
+## TKT-111 cancellation moved to original toggle phase; not yet validated (2026-11-10)
+
+Final optimized d51ae917 frontend ACTUALexit0 (171) and full current campaign ACTUALexit0 (including TKT11119, L17startup40/objectives98). Cannon ACTUALexit1 at the existing converting-sheep regression: clearing the UID on attachment allows fresh-selection state to interrupt a sheep finishing black conversion (category5/mode1024 at max colour). Remaining powerup/cargo/world/boulder gates did NOT run. No bad candidate was installed; normal0A28FCA3 remains unchanged.
+
+The earlier parented-cancellation integration was placed at the wrong caller phase and is withdrawn. Fresh exact callers of477800 are477750 and477980. Original477750 toggles the magnet, performs release/velocity handling when turning off, then calls477800 on BOTH on/off edges before sound4:18. This is the missing ordinary-host connection. Existing cached UID must remain during carrying/automatic conversion handling; do not clear it at attachment. Retained exact source: tkt111-original-toggle-cancel-20261110.json.
+
+Current development restores attachmentChanged unchanged, binds the existing cancelNativeMagnetSelection through a new Crane.magnetToggled hook after toggle/release and before fresh selection; sound4:18 follows it in original order. No guessed distance clamp or second attraction. The focused TKT-111 test now also runs existing sourcePlayableBlackSheepReleaseTests, so the found conversion interaction cannot be skipped. Latest O0 compile63801 is pending at this entry. No corrected-phase pass or installation claimed. Source d51ae917/tag remains immutable historical evidence of the limited first pass; corrected source is currently uncommitted. Next finish that same compile, run combined focused pickup/conversion, then optimized final same-candidate gates and installation if they pass. Industrial6 source/mission work remains preserved and playable admission is still a candidate, not installed.
+
+
 ## TKT-111 reproduced and corrected through original parented cancellation (2026-11-10)
 
 Actual normal Industrial5 baseline reproduces the user's report before production edits: first sheep body64/UID19 attaches and drops; beside distant sheep66 the fresh geometric selector correctly identifies66, but reactivation holds64 with cachedUID19. Focused test ACTUALexit1 at that exact second pickup (tkt111-baseline-o0-20261110). This is a behavioral reproduction, not only a stale-field inspection.

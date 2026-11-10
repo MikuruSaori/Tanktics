@@ -854,7 +854,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   carrier.beforeGrab=[this](int id){const auto actor=actorOwners.body(id);auto& selected=nativeMagnetSelection.targets.at(playerCarrier.owner);const bool cached=actors.valid(actor)&&selected==actor.slot;if(auto* s=worker(id)){detachWorker(*s);if(!cached)s->selectedByMagnet();selected=uint16_t(actor.slot);}else if(selected<WorldActorLedger::Capacity&&actors.slots[selected].nativeClass==9)selected=65535;if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
   //477e00 reads the current applied magnet Y column, including its native transform.
   carrier.appliedMagnetAttractionPoint=[this](){std::array<int32_t,3> point;if(!nativeMagnetAttractionPoint(nativeCarrierTransformActors[2],point))throw std::runtime_error("Ordinary magnet lost actual applied attraction point");return SourceCombat::worldPoint(point);};
-  carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);if(attached){publishPlayableCarriedBodyPose();const auto actor=actorOwners.body(id);if(actors.valid(actor)&&nativeMagnetSelection.targets.at(playerCarrier.owner)==actor.slot){WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent)||parent.slot<0||cancelNativeMagnetSelection(nativeCarrierTransformActors[2])!=MagnetSelectionCancelled)throw std::runtime_error("Native captured magnet target lost original parented cancellation");}}};
+  carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);if(attached)publishPlayableCarriedBodyPose();};
+  carrier.magnetToggled=[this](){const int result=cancelNativeMagnetSelection(nativeCarrierTransformActors[2]);if(result!=MagnetSelectionCancelled&&result!=MagnetSelectionNoIndex)throw std::runtime_error("Native magnet toggle lost original477800 cancellation");};
   carrier.sceneObstacleAdmission=[this](ContactVector destination,int heading,const ContactObstacle* obstacle){return nativeCarriedReceiverAdmission(destination,heading,obstacle);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
   physics.sceneContactLeaves=[this](int group,std::vector<const ContactObstacle*>& obstacles){
@@ -7191,9 +7192,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
     else if(part.entityType==9&&part.variant==4&&shooter>=0){if(shooter==playerCarrier.owner)status->demote();else status->promote();}
    }}return true;
  }
- //477980 retains the selected sheep while pulling, without repeating the
- //new-selection suffix. Its parented branch cancels the UID after capture
- //through attachmentChanged; the ordinary host remains the only motion owner.
+ //Cached selection persists while a load is held. Original477750 clears
+ //the UID on BOTH magnet toggle edges before477980 acquires a new target.
+ //Clearing at attachment would restart selection during sheep conversion.
  int playableMagnetCandidate(){
   auto& selected=nativeMagnetSelection.targets.at(playerCarrier.owner);const auto actor=selected<WorldActorLedger::Capacity?actors.handle(selected):WorldActorLedger::Handle{};if(actors.valid(actor)&&actors.slots[actor.slot].nativeClass==9){const int body=actorOwners.bodyForActor(actor);WorldActorLedger::Handle parent;if(body>=0&&carrier.allowed(body)&&nativePhysicalParent(actor,parent)&&parent.slot<0)return body;selected=65535;}return magnetCandidate();
  }

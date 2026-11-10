@@ -105,6 +105,7 @@ struct Crane {
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
  std::function<void(int,bool)> attachmentChanged;
+ std::function<void()> magnetToggled; //477750 ->477800 after toggle/release, before new selection.
  std::function<void()> recalled;
  std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
@@ -216,8 +217,9 @@ struct Crane {
  void prepareMagnet(){
   if(!c.externalComponentState)c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
-  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;worldSound(sound,4,18,x,y,z);
+  if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
+   if(magnetToggled)magnetToggled();worldSound(sound,4,18,x,y,z);
   }
   if(!magnetArmed)return;
   if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
