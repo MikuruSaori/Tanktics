@@ -41,10 +41,10 @@ function extractSprite(texture,sprite){
 }
 function switchIdleFrames(data,manifest,style=0){
  // Named off-state sequences; model70 uses Stoneage page4,223 Medieval page4.
- assert(style===0||style===1,'Unreviewed switch artwork style');const name=style?'mediswoff':'stoneswoff',page=style?31:25,width=style?62:63,height=style?32:33;
+ assert(style>=0&&style<=2,'Unreviewed switch artwork style');const name=['stoneswoff','mediswoff','modswoff'][style],page=[25,31,37][style],width=style?62:63,height=style===1?32:33,table=style===2?3:4;
  const bytes=selector=>{const e=manifest.entries.find(e=>e.selector===selector);assert(e,'Missing switch resource');return data.subarray(e.offset,e.offset+e.size);};
  const row=bytes('20:0').toString('ascii').split(/\r?\n/).find(s=>new RegExp('^'+name+'\\s').test(s));assert(row,'Missing original switch animation');
- const fields=row.split(',').map(s=>s.trim());assert(new RegExp('^'+name+'\\s+fr=2\\s+tb=4\\s+opac stoneage$').test(fields.shift()),'Unsupported switch animation descriptor');
+ const fields=row.split(',').map(s=>s.trim());assert(new RegExp('^'+name+'\\s+fr=2\\s+tb='+table+'\\s+opac stoneage$').test(fields.shift()),'Unsupported switch animation descriptor');
  assert.equal(fields.length,10,'Unsupported switch frame count');
  return [0,5].map(i=>{assert.equal(fields[i],'O');const [x,y,w,h]=fields.slice(i+1,i+5).map(Number);assert([x,y,w,h].every(Number.isInteger)&&y===0&&w===width&&h===height&&x===(i?2*width:width),'Unsupported switch frame bounds');return {...extractSprite(bytes('11:'+page),{x,y,width:w,height:h}),atlasX:x,atlasY:y};});
 }
@@ -54,7 +54,7 @@ function socketSwitchArtwork(data,manifest,exe){
  const table=parseSpriteTable(bytes("21:0")),alias=spriteAliases(exe)[895];assert.equal(alias,194);assert.deepEqual([table[alias].page,table[alias].x,table[alias].y,table[alias].width,table[alias].height],[13,66,219,66,37]);for(const [sequence,frames] of [[91,2],[92,1]]){const at=offset(exe,0x686000+sequence*3),word=exe.readUInt16LE(at);assert.equal((word>>>11)+1,frames);assert.equal(exe[at+2]&31,frames===2?3:1);assert(exe[at+2]&128);}return {sprites,frameTicks:3};
 }
 function switchIdleTiming(exe,style=0){
- assert(style===0||style===1,'Unreviewed switch timing style');assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');const sequence=83+2*style,p=offset(exe,0x686000+sequence*3),word=exe.readUInt16LE(p),flags=exe[p+2];
+ assert(style>=0&&style<=2,'Unreviewed switch timing style');assert.equal(g.sha(exe),EXE_SHA,'Unsupported executable');const sequence=83+2*style,p=offset(exe,0x686000+sequence*3),word=exe.readUInt16LE(p),flags=exe[p+2];
  const first=word&2047,frames=(word>>>11)+1,frameTicks=flags&31,loop=!!(flags&128);
  assert(first===606+3*style&&frames===2&&frameTicks===3&&loop,'Unsupported switch timing');
  // 0x446ed0 waits until 0x31 milliseconds have elapsed per game update.

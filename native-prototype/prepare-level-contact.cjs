@@ -7,12 +7,12 @@ const {inspect,modelLocation}=require('../scripts/inspect-scene-models.cjs');
 const {componentModel,componentCollision}=require('../scripts/tank-components.cjs');
 const {decodeLevel}=require('./original-level.cjs');
 const {prepare,offset}=require('./prepare-world.cjs');
-const {lookupFromExecutable,sampleTerrain}=require('./contact-terrain.cjs');
+const {lookupFromExecutable,sampleTerrain,sampleTerrainAt}=require('./contact-terrain.cjs');
 const {prepareScenery}=require('./prepare-scenery.cjs');
 const {levelSceneContacts,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
 const {initialWaterRegions}=require('./world-water.cjs');
 function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={}){
- assert(['L:0','L:1','L:2','L:3','L:4','L:5','L:6','L:7','L:8','L:9','L:10','L:11','L:24','L:25','L:26','L:27','L:28','L:29','L:30','L:31'].includes(level),'Contact constructor coverage is not reviewed for this level');
+ assert(['L:0','L:1','L:2','L:3','L:4','L:5','L:6','L:7','L:8','L:9','L:10','L:11','L:12','L:24','L:25','L:26','L:27','L:28','L:29','L:30','L:31'].includes(level),'Contact constructor coverage is not reviewed for this level');
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
  const lookup=lookupFromExecutable(exe),inventory=inspect(data),source=decodeLevel(data,level,inventory),entries=archive.parse(data).entries;
  world=world||prepare({level,write:false,quiet:true});assert.equal(world.report.level,level,'Mixed contact terrain');
@@ -35,8 +35,8 @@ function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={})
  // TNCT v7 retains initial liquid-group identity after the v6 payload.
  // Complete initial contact coverage alone does not authorize full simulation.
  // sceneryCount is sourced from the retained grid group below, not an artwork count.
- const ground=(x,z)=>{assert(x%65536===0&&z%65536===0);const q=x/65536*dim+z/65536;return sampleTerrain(world.t.heights[q],world.codes[q],0,0,lookup);};
- const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery,ground),missing=scene.missing;
+ const ground=(x,z)=>sampleTerrainAt(world.t,world.codes,x,z,lookup),trig=resource('1:0');assert(trig.length>=5120*4);const sine=Array.from({length:5120},(_,i)=>trig.readInt32LE(i*4));
+ const scenery=prepareScenery({level,world,write:false,quiet:true}),scene=levelSceneContacts(source,inventory,mass,scenery,ground,sine),missing=scene.missing;
  for(const n of [7,dim,parts.length,scene.obstacles.length,47*1024,dim*dim,189,source.def.index,missing,0,parts.length])put(n);
  for(let q=0;q<dim*dim;q++){put(world.t.heights[q]);put(world.codes[q]);for(let s=0;s<4;s++)put(world.materials.material(Math.floor(q/dim),q%dim,s)>>2);put(water[q][0]);put(water[q][1]);}
  for(let s=0;s<47;s++)for(let x=0;x<32;x++)for(let z=0;z<32;z++)put(sampleTerrain(0,s,x,z,lookup));

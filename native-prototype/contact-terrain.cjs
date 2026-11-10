@@ -46,4 +46,8 @@ function sampleTerrain(base,shape,fx,fz,lookupBytes){
  const b=lookupBytes[index],delta=b>127?b-256:b;
  return Math.floor(((base+add)*32+delta)*0x3144/32);
 }
-module.exports={sectorChoice,sampleTerrain,lookupFromExecutable,operations};
+//4ae290 splits 16:16 coordinates into a cell and five-bit subcell before
+//the recovered sector/lookup dispatch. Exporters require an interior point;
+//boundary clamping belongs to the runtime world query.
+function sampleTerrainAt(terrain,codes,x,z,lookupBytes){assert(Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<terrain.outer*65536&&z<terrain.inner*65536,'Unsupported structure terrain anchor');const ix=Math.floor(x/65536),iz=Math.floor(z/65536),q=ix*terrain.inner+iz;return sampleTerrain(terrain.heights[q],codes[q],(x-ix*65536)>>11,(z-iz*65536)>>11,lookupBytes);}
+module.exports={sectorChoice,sampleTerrain,sampleTerrainAt,lookupFromExecutable,operations};

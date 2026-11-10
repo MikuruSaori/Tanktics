@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),path=require('path');
-const {sampleTerrain,sectorChoice,lookupFromExecutable,operations}=require('./contact-terrain.cjs');
+const {sampleTerrain,sampleTerrainAt,sectorChoice,lookupFromExecutable,operations}=require('./contact-terrain.cjs');
 const {integerGroundHeight}=require('../scripts/tank-components.cjs');
 const lookup=lookupFromExecutable(fs.readFileSync(path.join(__dirname,'../game/tanktics.exe')));
 let checks=0;const equal=(a,b)=>{assert.deepEqual(a,b);checks++;};
@@ -32,6 +32,13 @@ const fixtures=[
 for(const [x,z,sector,expected]of fixtures){equal(sectorChoice(x,z),sector);equal([1,2,5,35,46].map(s=>sampleTerrain(5,s,x,z,lookup)),expected);}
 equal(sampleTerrain(-2,5,0,0,lookup),-25619);
 equal(sampleTerrain(-2,1,9,4,lookup),-20101);
+//Fractional original factory anchors use a non-square cell stride and discard
+//the low eleven coordinate bits, rather than interpolating adjacent heights.
+const grid={outer:2,inner:3,heights:[0,0,0,0,0,5]},codes=[0,0,0,0,0,1];
+equal(sampleTerrainAt(grid,codes,65536+9*2048,131072+4*2048,lookup),68183);
+equal(sampleTerrainAt(grid,codes,65536+9*2048+2047,131072+4*2048+2047,lookup),68183);
+equal(sampleTerrainAt(grid,codes,65536+4*2048,131072+9*2048,lookup),68577);
+for(const [x,z]of [[-1,0],[2*65536,0],[0,3*65536],[1.5,0]]){assert.throws(()=>sampleTerrainAt(grid,codes,x,z,lookup));checks++;}
 for(let x=0;x<32;x++)for(let z=0;z<32;z++){
  equal(sampleTerrain(-2,0,x,z,lookup),-2*0x3144);
  for(let s=0;s<47;s++){

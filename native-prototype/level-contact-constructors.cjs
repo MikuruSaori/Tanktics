@@ -6,6 +6,12 @@ const {modelLocation}=require('../scripts/inspect-scene-models.cjs');
 const entityTemplateFlags=0x40069c0f;
 //4801a0 ->480560/4805b0/480600;43cc30 attaches base then intake.
 function factoryModels(era){assert(Number.isInteger(era)&&era>=0&&era<4,'Unsupported original factory era');return {intake:[61,214,338,476][era],base:[62,215,339,477][era],satellite:[63,216,340,478][era]};}
+//48c5b0 rotates (0,0,0x80000) with4b8110. Each product is exactly
+//eight times an original fixed sine value, so4227b0 adds no rounding.
+function factorySatellitePosition(x,z,yaw,sine){assert(sine.length>=5120,'Missing original factory sine table');const a=yaw&4095;return [x+8*sine[a],z+8*sine[a+1024]];}
+//43c9f0 unions the four rotated axis endpoints, not the four box corners.
+//4227b0 rounds the float argument to the nearest even integer.
+function factoryWrapperHorizontalBounds(yaw,sine){assert(sine.length>=5120,'Missing original factory sine table');const a=yaw&4095,round=v=>{const f=Math.fround(v),n=Math.floor(f),d=f-n;return d===0.5?n+(n&1):Math.round(f);},s=round(0x3c000*sine[a]/65536),c=round(0x3c000*sine[a+1024]/65536),extent=Math.max(Math.abs(s),Math.abs(c));return [-extent,extent,-extent,extent];}
 function componentRuntimeFlags(e){
  if(e.role===1)return e.flags>>>0; // 42fe60 applies saved loose-part flags.
  assert.equal(e.role,3);let flags=(entityTemplateFlags&0xfff9ffbf)|0x2080;
@@ -34,14 +40,13 @@ function rollEnvelope(bounds,roll){
 // The retained scenery radius/canopy adapter is shared with Training. The grid
 // query is recovered; canopy geometry and response remain portable approximations.
 function sceneryContacts(instances){return instances.map(t=>({kind:4,gate:-1,position:[t.gridX*65536+32768,t.height,t.gridY*65536+32768],yaw:0,bounds:[-32768,32768,0,t.worldY+Math.trunc(2*(t.worldY-t.height)/3)-t.height,-32768,32768],flags:1,mass:65536}));}
-function levelSceneContacts(source,inventory,mass,scenery,ground){
+function levelSceneContacts(source,inventory,mass,scenery,ground,sine){
  const obstacles=sceneryContacts(scenery.instances),bindings=scenery.instances.map(t=>[0,t.index,-1,t.modelId]),covered=[],classified=[];
  const bounds=id=>{const loc=modelLocation(id),model=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index];return [0,1,2].flatMap(a=>[Math.min(...model.vertices.map(v=>v[a]))*256,Math.max(...model.vertices.map(v=>v[a]))*256]);};
  source.entities.forEach((e,entity)=>{
-  if(e.role===5){const models=factoryModels(e.subtype);assert(e.angles[0]===0&&e.angles[2]===0&&(e.angles[1]&1023)===0,'Unsupported factory rotation');const base=bounds(models.base),top=bounds(models.intake),side=bounds(models.satellite),[x,,z]=e.position,y=ground(x,z)-base[2],dy=base[3]-top[2];
-   // 43c9f0's axis-endpoint union is exact at these cardinal headings.
-   obstacles.push({kind:7,gate:-1,position:[x,y,z],yaw:e.angles[1]&4095,bounds:[-0x3c000,0x3c000,base[2],top[3]+dy,-0x3c000,0x3c000],flags:((entityTemplateFlags&0xbfff7fff)|0x240300)>>>0,mass:mass.readInt32LE(981*4)});bindings.push([1,entity,e.offset,models.base]);
-   const directions=[[0,8],[8,0],[0,-8],[-8,0]],delta=directions[(e.angles[1]&4095)/1024],sx=x+delta[0]*65536,sz=z+delta[1]*65536;
+  if(e.role===5){const models=factoryModels(e.subtype);assert(e.angles[0]===0&&e.angles[2]===0,'Unsupported factory rotation');const base=bounds(models.base),top=bounds(models.intake),side=bounds(models.satellite),[x,,z]=e.position,y=ground(x,z)-base[2],dy=base[3]-top[2],[minX,maxX,minZ,maxZ]=factoryWrapperHorizontalBounds(e.angles[1],sine);
+   obstacles.push({kind:7,gate:-1,position:[x,y,z],yaw:e.angles[1]&4095,bounds:[minX,maxX,base[2],top[3]+dy,minZ,maxZ],flags:((entityTemplateFlags&0xbfff7fff)|0x240300)>>>0,mass:mass.readInt32LE(981*4)});bindings.push([1,entity,e.offset,models.base]);
+   const [sx,sz]=factorySatellitePosition(x,z,e.angles[1],sine);
    obstacles.push({kind:7,gate:-1,position:[sx,ground(sx,sz)-side[2],sz],yaw:e.angles[1]&4095,bounds:[-65536,65536,side[2],2*65536,-65536,65536],flags:((entityTemplateFlags&0xbff37fff)|0x302300)>>>0,mass:mass.readInt32LE(models.satellite*4)});bindings.push([3,entity,e.offset,models.satellite]);covered.push(entity);classified.push({entity,offset:e.offset,category:'factory',policy:'anchored-wrapper-and-satellite'});return;
   }
   const rock=e.role===9&&e.subtype===0,sheep=e.role===9&&e.subtype===4,crate=e.role===10,sensor=e.role===11,receiver=e.role===6;if(!rock&&!sensor&&!sheep&&!crate&&!receiver)return;
@@ -87,4 +92,4 @@ function levelSceneContacts(source,inventory,mass,scenery,ground){
  const missing=unresolved.length+remainingGroups.reduce((n,g)=>n+g.count,0);
  return {obstacles,bindings,covered,classified,missing,unresolved:[...unresolved.map(e=>({entity:e.index,role:e.role,subtype:e.subtype,offset:e.offset})),...remainingGroups.map(g=>({reader:g.reader,count:g.count,offsets:g.records.map(r=>r.offset)}))]};
 }
-module.exports={factoryModels,sceneryContacts,levelSceneContacts,rollEnvelope,pitchEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags};
+module.exports={factoryModels,factorySatellitePosition,factoryWrapperHorizontalBounds,sceneryContacts,levelSceneContacts,rollEnvelope,pitchEnvelope,sceneEnvelope,entityTemplateFlags,componentRuntimeFlags};
