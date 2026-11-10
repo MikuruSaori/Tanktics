@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-114 actual scenery refusal reproduced; not fixed (2026-11-10)
+
+User confirmed the green cursor should promise an accepted move, but also suspects the underlying tank destination check is too picky. Keep BOTH issues in scope. Added focused normal-scene sourceSceneryMoveAdmissionTests using untouched StoneAge1 startup, actual starter selection, existing body hit selection, canonical carrier pose, current actor grid, context cursor and ordinary applyContext. Production gameplay is unchanged. Baseline warnings-as-errors O0 compiles and runs ACTUALexit1 at the intended assertion: interior scenery obstacle4, carrier16.75/4.75 (mask0), clicked scenery origin17.5/5.5 (mask4000), green=true, accepted=false, pending0->0. An earlier edge witness obstacle0 carrier1/13 ->scenery.5/12.5 also failed; fixture now excludes map-edge scenery to avoid relying on that exception. Logs tkt114-interior-baseline-o0-20261110 and tkt114-baseline-o0-20261110. This is a behavioral reproduction, not a passing fix.
+
+Important original evidence: retained selected-cursor-visibility-source-20261109.json already contains43f350,43fb20,4403a0.43f350 substitutes the scenery cached matrix origin for kind2 clicks;4403a0 checks raw carrier X/Z;43fb20 passes clicked point into43f0b0. Fresh43f2c0/43f0b0/4a2fe0 also reject a masked destination cell directly, with no established nearest-cell fallback (tkt114-original-destination-admission-20261110.json). Therefore the found coordinate disagreement alone does NOT prove a port-only bug or authorize presenting a new nearest-point rule as original. Next inspect coarse obstacle stamping and actual route/arrival behavior for excessive rejection versus original; preserve water/tread restrictions. A mere cursor-hide change must not be passed off as fixing the suspected picky-routing problem. TKT114 internal105/rev4 remains in_progress, no user validation or resolution request yet.
+
+Normal installed113 build remains c919a14f/SHA5D7DF050, verified and already sent for user review. Future1 stays gated and its unique evidence/work is preserved. All owned compilers/tests are terminal at this checkpoint. New114 focused failing fixture is not included in the passing full campaign gate or installed in normal Tanktics.
+
+
 ## TKT-113 Industrial projectile drawing installed (2026-11-10)
 
 Normal Tanktics is updated: source c919a14f41e9ecb627fb5f1ca53d3092edfb1c19; SHA256 5D7DF05033A89D70BC4BD3477DC3E9A51F9C49E0D50C8B98DCD836338710BB31;18,953,216 bytes. Same Tanktics.lnk and --unlock-campaign. TKT-113 internal104/rev3 is ready/user with an explicit installed validation request, particularly the machine gun (original52 in Industrial5). Main remains unmerged. Existing playable levels remain Training1-8 and StoneAge/Medieval/Industrial1-6; Future1 menu remains gated.
