@@ -1,5 +1,12 @@
 # Tanktics project record
 
+## TKT-106 moving powerup follow-up proved and repaired O0 (2026-11-10)
+
+TKT086 inspection began after installed106,but found another demonstrated class20 dependency in shared publication before any boulder edit:publishPlayableIndependentBodyPose already published class20 pose/mode yet synchronized velocity only0/9/28. With newly connected constructor/adoption ownership, moving powerups could retain stale native velocity. Added REAL L12 actual physical launch then sim.step regression: baseline ACTUALexit1 at current-velocity assertion (tkt106-moving-velocity-baseline-o0-20261110). Production adds20 to the SAME physical-to-native velocity view synchronization;no second integration/update. New test compares current ordinary physics velocity after a normal frame,then continues exact captured collision/cleanup. Constructor/adoption checks remain unmodified;no manual field restore hides adoption errors.
+
+Fresh warnings-as-errors O0 build/focused L12 ACTUALexit0/EMPTY stderr:22 TKT106 contact/current-motion/cleanup checks,41 startup,61 mission outcomes. Logs tkt106-moving-velocity-fixed-o0-20261110. Optimized compile2645 live at entry;next focused relevant optimized powerup/contact/delivery/cargo/campaign/self/frontend gates then source checkpoint/install. Installed13638868/source6e9 remains previous verified crash fix until follow-up passes. Tracker106 now97rev5/in_progress explicitly records demonstrated follow-up;prior monitoring is superseded,not a user resolution. No boulder changes made. Existing086 original response/angle source reused;41ff70 wrapper reinspection confirms existing41fce0 dot/clamp semantics,not a new physics fix. Reopened086 andnew99/100/101/107 remain scheduled before further Industrial5.
+
+
 ## TKT-106 installed normal build; all final gates passed (2026-11-10)
 
 Normal native-prototype/bin/tanktics-world.exe now source6e9ddec95674e1d4f05c92f882c5c70f9966c6df,SHA256136388682579BDC881DA532E7C56B0F0BCCC1A56461E99C1BE934764B588A312,18,784,256bytes. Same usual Tanktics.lnk/--unlock-campaign. Old785CAD1B verified before replacement and preserved byte-for-byte at bin/build-archive/before-tkt106-powerup-contact-20261110/tanktics-world.exe. No unrelated game/VM application touched. Source-only private branch codex/tkt106-powerup-contact and immutable O0/O2 verified tags backed up. Installed immutable tag follows. Main unmerged/no user acceptance inferred. Industrial5 unverifiedWIP remains separate codex/playable-integration/b65b371a,NOT installed.
