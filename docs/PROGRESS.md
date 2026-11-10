@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Industrial 6 ready for final optimized checks (2026-11-10)
+
+Full retained Medieval/Industrial campaign O0 gate ACTUAL exit0, empty stderr, including new L17 startup40/objectives98 (industrial6-retained-campaign-o0-20261110). First cannon regression correctly reported the old census still expected type45 retirement to be unavailable. Updated its source-backed census43->44 and added explicit45 applied-point, palette/fade, one RNG draw, two independent effects and allocation-pressure checks. Fresh cannon O0 ACTUAL exit0 (industrial6-census-cannon-o0-20261110); its213-byte stderr matches the retained intentional negative admission witnesses. This is a test expectation update for genuinely implemented behavior, not suppression of a runtime failure.
+
+Only the obsolete owned O2 compiler27132/20200 was cancelled before changing that test; compilation session99801 terminal exit1/cancelled, no optimized pass claimed. First CIM read lacked access; authorized exact-job escalation succeeded. Normal game/original/VM were not stopped. Main O2 compilation succeeded, and canonical Industrial menu now includes level6 with actual frontend handoff coverage extended to it. New world O2 compilation and final same-candidate gates are next. Main remains unmerged, normal0A28FCA3 unchanged.
+
+Fresh source preparation confirms L17 original158 records/226 startup actors and V9 runtime payload byte identity (11 programs/60 meshes/199 frames); regenerated V8 remains byte-identical to the installed older catalogue. All40-map liquid package validation ACTUAL exit0:1334 checks,132 layers,65142 original polygon identities. Logs industrial6-source-assets-20261110 and industrial6-liquid-package-20261110. Ending movie4 maps through the existing normal host to saucer.mp4; installed original enhanced media file exists (9741018 bytes). No new media code/assets or repeat full-media decode claimed.
+
+Source checkpoint cb490c27/focused gameplay tag is privately backed up. Next optimized full campaign, frontend (including L17 normal entry/pause/return), cannon, powerup, cargo, world and boulder gates; preserve rollback, install normal copy and request natural-play review. Full-map transmitter traversal remains explicitly unverified by the controlled objective fixture. No physics or exit-region changes were made.
+
+
 ## Industrial 6 focused gameplay and objectives verified (2026-11-10)
 
 The original L17 opening, weapon 59, its graphic-free projectile, firing animation, spiral particles, impact flash/sound, terrain/scenery contacts and destruction light/puff are implemented in the ordinary shared gameplay host. Original assets are staged under new Industrial 6/V9 names. The normal installed executable remains Industrial 5, source188652ef / SHA0A28FCA3; the Industrial 6 menu remains gated until final validation and installation.
