@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Next delivery candidate: original Medieval6 inventory (2026-11-10)
+
+Baseline remains installed A752719E/source12ecbff2, preserved installed milestone. Candidate normal Campaign > Medieval > Level6 (L11), build/command and complete original final Medieval mission. Expected source-backed normal result includes mixed-era enemies, authored gate/panel layout, waves and real success/failure/retry. Intended host hooks are existing LoadedLevel, SourceMissionSystems, native combat callbacks, normal campaign menu; L11 menu remains disabled. No new executable installed for this inventory. New source definition only maps originalL11 to campaign1/mission5/text33:11; not integration or feature-completion claim.
+
+Read-only original decode confirms player0 era1 and enemy1 era2,16 loose components,13 tanks/73 members,20 resources,15 crates,17 switches,one factory/two receivers,13 gates/81 structure panels/10 powerups;51 named objects,21 templates,154 mission records, complete constructor identity binding. Initial weapon types16,18,20,21,22,34,36,39,41,64,68; template types20,22,27,32,34,36,37,38,39,41. Do NOT assume adjacent callbacks from preceding level. Conditions65/78 need L11-specific genuine rectangle/ownership admission (currently finale-guarded), and weapons27/41/64/68 need exact readiness/dispatch audit plus mixed-era art/setup review. Unresolved generic export groups are the existing separately handled powerup/gate/panel categories, not proof of new unknown constructors. Retained ignored medieval6-initial-inventory-20261110.json contains actual records. Next bounded step audit those concrete callbacks/mission handlers and full level contact foundation; do not expand into blanket engine reconstruction. If this entails a broad missing engine, reassess shorter faithful reusable playable slices.
+
+Fresh tracker093 still sole active; pending086/093 ticket-deletion identity is not guessed, neither investigation resumed. New installed098 explicitly Waiting on you. No compiler/test live; main unmerged.
+
+
 ## Medieval5 installed in the normal combined playable copy (2026-11-10)
 
 Normal native-prototype/bin/tanktics-world.exe is now source12ecbff2ca88316580f89ad48024293484487ac1, SHA256 A752719E5F6D8C0F4C547712D8C1A154FE67E3E1ABB6FDF83DFE0CCE6A1107A7,18,492,416bytes. Existing Tanktics.lnk verified exact normal target/--unlock-campaign/bin working directory. Installed --world-self-test ACTUALexit0/300ending/empty stderr in medieval5-installed-self-20261110. Previous exact EFBDE6B1/source4ecba56d preserved at bin/build-archive/before-medieval5-playable-20261110/tanktics-world.exe. No unrelated original-game session touched. Main unmerged; development installation is not user acceptance.
