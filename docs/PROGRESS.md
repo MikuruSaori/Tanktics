@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Installed: original physical raw-slot traversal (2026-11-11)
+
+INSTALLED exact twelve-gate combined candidate in normal native-prototype/bin/tanktics-world.exe: source checkpoint3e9c0ccc/codee6b9a78b, SHA C4E001194D33A8F9627A44A3D6B386B656332F38A9D1C94AC2BC695879730313,19401216bytes/subsystem2. Guard confirmed29D74C30 baseline and exactC4E00119 candidate; archived immutable rollback bin/build-archive/before-physical-slot-traversal-20261111/tanktics-world.exe. Hidden installed --self-test ACTUALexit0/empty; rehashed installed identity matches. Existing frontend/controller/media/options preserved, no visible launch, main unmerged/user acceptance not inferred. Verified annotated checkpoint privately backed up before installation.
+
+TKT-130 existing pending request refreshed to actual installed identity (revision8,ready/user); steps remain normal StoneAge4 near four lined boulders, settled lower/near-center or offset upper, compare skid/separation/settling/re-pickup with native video. No new mandatory demo or duplicate validation ticket. Unregistered resources remain separate physical ownership boundary; extra baseline Training4 acid-route/live-fire suite failures documented above, not silently counted as passes.
+
+Next read fresh tracker. Continue093 general patrol/reinforcement ownership and121 remaining contact freezes as priority; use original-slot traversal as shared foundation, not proof either ticket is resolved.132 stage detail pending,133 deferred common graphic composition. Reassess shortest faithful integration route before broadening dependencies. Hybrid recompilation remains evaluated only; no unapproved engine switch. No owned compiler/test process live.
+
+
 ## Physical raw-slot traversal: combined candidate verified (2026-11-11)
 
 Optimized14144 ACTUALcompile0/empty. Same combined normal-development candidate SHA C4E001194D33A8F9627A44A3D6B386B656332F38A9D1C94AC2BC695879730313,19401216bytes,PE subsystem2,current options-main frontend preserved. TWELVE optimized gates ACTUALexit0: mutation10;28-level readiness2931;ordinary13056;full boulder;cargo;cannon;world self;Future1;Future2;frontend;training retirement;Training2 actual promoted radar-loss and first-button route. Cargo912/B097C388 and cannon411/3C742B75 stderr match retained expected witnesses. Training2 has expected route diagnostic stderr, not an empty-log claim. O0 full boulder/cargo/cannon/world also ACTUALexit0. All owned compiler/test handles terminal.
