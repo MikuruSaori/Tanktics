@@ -15,7 +15,9 @@ struct GameplayHud {
   if(palette.size()!=256||!target||width<1||height<1||pitch<width*4)throw std::runtime_error("Invalid HUD render target");
   for(unsigned char c:label){const auto& g=glyphs[c];for(int y=0;y<g.height;y++){const int dy=top+y;if(dy<0||dy>=height)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(dy)*pitch);for(int x=0;x<g.width;x++){const int dx=left+x;const auto index=pixels[g.offset+size_t(y)*g.width+x];if(index&&dx>=0&&dx<width)row[dx]=palette[index];}}left+=g.width;}
  }
- void draw(uint32_t ticks,uint32_t score,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height)const{text(clockText(ticks),180,440,palette,target,pitch,width,height);text(std::to_string(score),400,440,palette,target,pitch,width,height);}
+ //Requested modernization: preserve the12-pixel inset from the world aperture.
+ static int left(bool sidebarVisible){return sidebarVisible?180:20;}
+ void draw(uint32_t ticks,uint32_t score,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height,bool sidebarVisible=true)const{const int x=left(sidebarVisible);text(clockText(ticks),x,440,palette,target,pitch,width,height);text(std::to_string(score),x+220,440,palette,target,pitch,width,height);}
 };
 GameplayHud decodeGameplayHud(const std::vector<uint8_t>& bytes){
  if(bytes.size()!=63979||std::memcmp(bytes.data(),"TNGH",4)||le32(bytes.data()+4)!=1||le32(bytes.data()+8)!=256||le32(bytes.data()+12)!=24||le32(bytes.data()+16)!=61911)throw std::runtime_error("Invalid original HUD font cache");GameplayHud out;out.pixels.assign(bytes.begin()+2068,bytes.end());for(size_t i=0;i<256;i++){const auto* p=bytes.data()+20+i*8;const int w=int(p[0])|(int(p[1])<<8),h=int(p[2])|(int(p[3])<<8);const uint32_t at=le32(p+4);if(w<1||w>23||h<1||h>24||at>out.pixels.size()||size_t(w)*h>out.pixels.size()-at)throw std::runtime_error("Invalid original HUD glyph bounds");out.glyphs[i]={w,h,at};}return out;

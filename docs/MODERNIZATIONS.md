@@ -1,5 +1,7 @@
 # Intentional modernizations
 
+2026-11-11 TKT-139 (user-requested; candidate, not installed): hiding the left sidebar shifts the timer and score left by160 logical pixels, retaining the12-pixel inset from the world aperture. The delayed hover name shares the timer anchor. Showing the sidebar restores the original180/400 HUD positions. The existing T/controller view action, mission time, score and original font/palette retain their current owners. This is a requested layout modernization, not observed original behavior.
+
 2026-11-10 TKT-129 (user-requested; installed source053d487d/SHA AADAEC77, explicit user validation pending): keyboard Esc follows existing menu Back routes and opens the original quit confirmation from the main menu. Held repeats are consumed; a current confirmation/save-name edit is cancelled before leaving its screen. Pending button actions are cancelled when navigating back. Controller Back behavior remains its existing separate behavior. This is a requested keyboard modernization, not observed original behavior.
 
 2026-11-10 TKT-124 (user-requested; installed sourcec2b44de0/SHAD9C414F1, explicit user validation pending): Return and keypad Enter press/release the focused frontend menu button through the existing click/audio/action path. Repeats and unarmed releases do not activate items; Alt+Enter retains fullscreen behavior, and save-name/confirmation input keeps its existing controls. This extends TKT-122 keyboard navigation and is not claimed as original keyboard behavior.
