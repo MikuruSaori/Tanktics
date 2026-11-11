@@ -294,3 +294,6 @@ Intentional frontend modernization: Sound Settings renamed Options, pause displa
 
 ## Compact Options and gallery navigation refinement (2026-11-10)
 User-directed layout refinement: compact adjacent sound rows with inward arrows and fixed right-hand icons/labels, settings left, stacked galleries right; original animated Credits X navigates back and original footer help behaviour returns. Original pause-header contours/fonts preserved. Intentional interface modernization; implementation acceptance pending.
+
+
+Options refinement (2026-11-10): latest user direction supersedes detached-icon layout; original note/FX handles are back on the compact sliders. Back X positions are screen-specific and Stop shares its lower row. Original X silhouette and full footer upper contour are restored while hover-help semantics remain.
