@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Physical raw-slot candidate: dynamic lifecycle checks pass (2026-11-11)
+
+Previous assessment turn completed the hybrid feasibility review; no toolchain switch or AOT prototype. Fresh tracker: no new active reports;093/121/132 unfinished,081/133 deferred. Compiler66808 ACTUALexit0/empty. Linked O0 candidate: actual28-level ownership audit17916 ACTUALexit0/empty,2931 checks; ordinary boulder82629 ACTUALexit0/empty,56 checks,zero force/selection differences and settled roots. Candidate remains uninstalled; normal1ca99822/SHA29D74C30 unchanged.
+
+Mutation fixture initially failed because its earlier-slot case assembled motor+radar (kinds1,3), which correctly has no structural tank wrapper. Diagnostic build56164 exit0; actual diagnostic confirms this fixture error. Corrected test uses original Training1 motor1 onto tread3 after retiring tread0. Corrected compile46113 ACTUALexit0/empty; hidden mutation-fixed executable ACTUALexit0/empty,10 assembly/retirement/current-generation slot reuse checks. Later UID birth is visited this scan; earlier reused UID waits for next scan. No production scheduler workaround or allocator change.
+
+Current live owned handles: full O0 boulder27291, cargo47881, cannon/world sequence51347; optimized compile14144 (physical-slot-final-world-o2.o). Do not edit C++ while compiler lives. Poll existing handles; do not restart based on elapsed time. These broad checks are not yet reported passed. Policy264/excluded665/no unexpected/missing and git diff whitespace pass. Next same optimized candidate validation including mutation/readiness/focused/full/shared normal levels before any installation. Main unmerged; TKT-130 pending user validation unchanged.
+
+
 ## Hybrid static recompilation feasibility assessment (user request, 2026-11-11)
 
 User asks whether hybrid recompilation can accelerate pathfinding, AI/routing and physics versus manual reconstruction. Evaluation only: no engine/toolchain switch, third-party installation or playable change made. Installed normal remains1ca99822/SHA29D74C30.
