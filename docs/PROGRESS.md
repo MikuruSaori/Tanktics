@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Normal hover rolling regression fix installed (2026-11-11)
+
+INSTALLED normal source75219446b489432da06939421e35dc449197b67e,SHA256700EB148B2170E008FE4B7B1DA835F92F2D656ADEBFAE8D8890836863B5905EC,19,626,496bytes,GUI subsystem2. Exact normalTanktics.lnk target/--unlock-campaign,canonical frontendC57A62D9,oldD821AD68,candidate and installed hashes verified. PriorD821AD68 preserved/hash-checked at native-prototype/bin/build-archive/before-hover-root-rotation-20261111/tanktics-world.exe. Current optimized objecttanktics-tkt140-rotation-world-o2.o. Reviewed source/checkpoint/hover-root-rotation-verified-20261111 privately pushed. Main and acceptance unchanged; no visible game launched.
+
+TKT-140/internal131revision7 READY/Waiting on you through fresh structured validation for the actual rolling regression. Earlier failed user result/build545F994B remains in history. Baseline reproduced117/120 tilted frames; corrected actual-root flag gate yields0/120,source hover clearance49151,power37,travel8.02921. Final O2 hover/angular/land/turret/liquid/boat controls and Medieval1 patrol/717/15/54 mission gates pass; earlier same-production O0 world-self andIndustrial1 controls pass. No invented pitch/roll reset or free-mode rollback; genuine loose-part angular behavior retained. Installed is not user-accepted.
+
+Archived3 closed obsolete investigation executable/object files under native-prototype/bin/build-archive/hover-root-rotation-investigation-20261111 after absolute boundary and running-path checks. Current normal/O2candidate/object and rollback retained,original evidence/unique native continuation untouched. All compiler/test handles terminal.
+
+Next primary093 remains remaining Medieval3-6 full-native land-navigation profile coverage on this installed baseline, after fresh tracker read. Only093 was development before140reopened; inspect for new/reopened reports before resuming.140visual acceptance may run independently; no blanket core pause. Medieval2 captured refusal still matches original solver with actual reservations; original runtime request timing is unresolved and no guessed retry/self-exemption is authorized.137/139pendingvalidation,138monitoring,136deferred. Future4 remainsgated. Full faithful native-port goal active/notcomplete.
+
+
 ## TKT-140 optimized root-angular correction verified (2026-11-11)
 
 ACTUAL final optimized compile0/link0/focus140exit0:0/120 tilted frames,clearance49151,power37,travel8.02921.31hover,66independent angular,21land,44turret,355liquid,6645boat ripple/levelpose and26boat startup checks pass. Same final optimized candidate Medieval1 gateexit0:four actual initial patrols travel,stationary flametank retained,717constructor/weapon/render,15mission/pause,54reinforcement/objective/victory/defeat controls pass. Earlier same-production O0 world-self andL12 startup/weapon/reinforcement/outcomes pass; no claim those broader checks reran optimized. All compiler/test handles terminal.
