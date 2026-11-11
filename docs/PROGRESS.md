@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-122 arrow-key menus installed (2026-11-10)
+
+Normal Tanktics updated: frontend sourcea46b5ee61222a34198f9119f94f40e8369ff0ed6 + retained verified117 world owner0ccd3611; SHA25662BBF0DF3D4AEE140133AAA87521E6C2B0EE40DAE913AC0C42C0151B3A200460;19,131,904 bytes. Same normal shortcut. Recovered controller navigation reused for requested keyboard modernization; implemented/tested/connected/installed, user acceptance pending. Main unmerged. Five candidate gates and actual installed menu(--self-test) and frontend-media checks ACTUALexit0/empty stderr. Explicit122 validation requested, normal menus/level Left-Right order/modal guards/pause existing display adjacency.
+
+Guarded old5A0A53AF->new62BBF0DF; verified rollback bin/build-archive/before-tkt122-arrow-menu-20261110/tanktics-world.exe (source0ccd3611/5A0A53AF). Source verified checkpoint privately backed up before installation. Closed byte-identical test copy can be removed; normal copy,objects and rollback retained. No gameplay engine change, mission unlocking or new activation key.
+
+No new121 location yet; existing real scenarios demonstrate at most1 contact rollback update, not prolonged freeze; leave open for repro.119 original comparison confirmed similar, status closure confirmation still pending;093 keep/remove clarification untouched. After fresh tracker check, next full-game candidate remains bounded Future1(L18) receiver/rank-field/victory effect-frame issue using preserved actual normal mission fixture, before normal menu admission. Existing Future1 combat/startup/force/presentation recovery retained; do not expand to unrelated engine reconstruction.
+
+
 ## TKT-122 arrow-key frontend candidate verified (2026-11-10)
 
 Previous goal turn was progress: source-backed MachineGun117 installed, six gates passed, private source backed up;121 real transient probe15110 checks preserved without gameplay alteration. Current122 adds Menu.navigateKey for4 arrow keycodes and routes normal frontend events through it AFTER startup handoff/save-name handling. It uses exactly existing Menu.navigate controller graph, including row-by-row training/campaign order. Existing pause arrows unchanged. Modal confirms/editors block underlying movement, non-arrow/key-up events retain existing handling. Keyboard/controller last-input observer already precedes dispatch; no new controls or action semantics.

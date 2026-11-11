@@ -1,6 +1,6 @@
 # Intentional modernizations
 
-2026-11-10 TKT-122 (user-requested, implemented and tested; installation pending): arrow keys navigate frontend menus through the same existing controller focus graph, including row-by-row campaign/training order. Existing gameplay pause arrow adjacency remains shared with controller input. This is a keyboard accessibility modernization, not observed original behavior.
+2026-11-10 TKT-122 (user-requested; installed frontend sourcea46b5ee6/SHA62BBF0DF, user validation pending): arrow keys navigate frontend menus through the same existing controller focus graph, including row-by-row campaign/training order. Existing gameplay pause arrow adjacency remains shared with controller input. This is a keyboard accessibility modernization, not observed original behavior.
 
 2026-11-10 TKT-116 (user-requested, implementation under test): delayed HUD names may identify the actual item inside an active forcefield. The ordinary two-second name delay and original source name tables are reused. A separate read-only candidate query admits protected components and serialized powerups for naming; ordinary cursor, click, pickup and attack eligibility retain their existing rules. This is an intentional information-display modernization, not claimed original behavior. Installed in normal source4eb60b87/SHA13B70C92 after protected names33 and shared optimized checks; explicit user verification is pending in TKT-116.
 
