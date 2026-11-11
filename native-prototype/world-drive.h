@@ -364,7 +364,8 @@ struct TankDrive {
    // Original wrapper readiness owns propulsion for local and actor orders alike.
    if(!physics.integrates(int(g))||(actorEligible&&!actorEligible(int(g))))continue;
    if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);const ContactVector previousMotion=o.commanded?pos-o.from:ContactVector{};auto& state=physics.states[g];
-   const bool floating=physics.motionRootFlags&&(data.tracks[c.pieces[s.tracks].variant].flags&3)==3&&state.submerged;
+   const bool hovering=physics.rootVerticalPrepared&&physics.rootVerticalPrepared(int(g))&&!(data.tracks[c.pieces[s.tracks].variant].flags&1u);
+   const bool floating=hovering||(physics.motionRootFlags&&(data.tracks[c.pieces[s.tracks].variant].flags&3)==3&&state.submerged);
    if(!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;continue;}
    physics.driven[g]=!floating;if(floating){state.velocity.x=state.velocity.z=0;}else state.grounded=true;state.moving=true;
    if(o.searchSerial){o.speed=0;o.commanded=false;continue;}
