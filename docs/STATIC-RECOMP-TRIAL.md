@@ -53,16 +53,21 @@ simulation slice. Do not replace unknown calls with successful fake callbacks.
   that conversion; empty metadata files are explicitly incomplete, not evidence
   that the whole game lacks those features. No manifest overrides were used.
 
+## Grid execution result (2026-11-11)
+
+The original grid builder and permission initializer now execute: four functions,214 instructions. Existing normal-host contact caches supplied explicit shape/material fields for Stone Ages1-4,Training1,Medieval1,Industrial1,Future1. These are reconstructed startup inputs from real authored levels,not original-runtime memory captures. Original resource6:0 TRACKINFO bytes are retained byte-for-byte in the driving cache and copied to their source runtime table at0x559728;original4a5010 computes its permissions itself. The initial all-blocked output came from omitting this loaded table,not a demonstrated gameplay discrepancy.
+
+Eight ACTUAL runs exit0:113512 terrain cells match the current terrain-only permission construction,zero out-of-domain writes,and original stack/callee-saved register checks pass. Liquid,scenery,actor/reservation overlays and whole route decisions are NOT covered. Fatal bad-jump handling never executed in these runs.
+
 ## Remaining work
 
-No generated routine has executed yet. The compiled slice needs actual guest
+ The executed slice uses guest
 map dimensions (`0x66ae88` pointer), 16-byte source cells (`0x5c9000`), original
 material permissions (`0x68b0a0`) and original image/jump-table data. Output is
-the original 128-stride grid at `0x5b0ef8`. Supply these through recovered source
-formats, not assumed layouts or a competing terrain implementation. Check stack
-return, memory boundaries and output against real levels before widening.
+the original 128-stride grid at `0x5b0ef8`. The authored grid-input bridge supplies only fields read by these routines.
+Do not extrapolate its zero-filled unused fields into complete native actor or terrain construction.
 
-The only unresolved symbols in this generated object are the actual guest base
+The grid generated object requires only the actual guest base
 and a fatal bad-jump handler. A handler must stop with diagnostic evidence; it
 must never turn an unresolved transfer into successful gameplay.
 
@@ -82,3 +87,9 @@ node scripts/recomp-trial-build.cjs ../..
 Run from the trial worktree; the argument points to the main workspace containing
 the existing ignored LLVM/dependency directory. This builds only the offline
 lifter, not a playable Windows runtime or an installed Tanktics executable.
+
+## Route dependency assessment
+
+Actual lift of original wrapper4a3a70 emits168functions/7505instructions with no reported unsupported sites,but122 indirect dispatch sites and204 x87 helper operations. This is a static reachable graph,not proof each dependency executes for a route.
+
+The coherent flood/trace/endpoint kernel (4a3dc0,4a44b0,4a4ae0,4a4c90,4a3c30,4a3ba0) lifts16functions/1254instructions,no indirect dispatch sites,204 x87 operations. Next bounded step is preserve exact x87 arithmetic using the tool's pinned SoftFloat implementation,then execute this kernel with genuine grid/descriptor inputs and original RNG state. Do not substitute host-double stubs. Neither route variant has compiled/executed yet. Compare the cost of the original actor-wrapper bridge after the kernel works;do not silently turn this into a full Windows runtime port.

@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Static recompilation: original grid executes with real level inputs (2026-11-11)
+
+Trial branch codex/static-recomp-trial;normalC4E00119 unchanged. Previous turn progress: offlineWindowslifter compiled,originalgridcode generated/compiled. Fresh tracker093rev5/121/132 unchanged. REA target was absent afterservice restart;reopened exact originalPEefb9650f (no configuration repair). Original4ab9a0 verifies consecutive material bytes0xa..0xd;4a5010 initializes permission table from loadedTRACKINFO,not executablezeroBSS.
+
+Lifted4a5010 togetherwith4a26b0/4ae000/4ae100:4functions/214instructions,no reportedunsupported/warnings. GeneratedrunnercompiledACTUAL0. First actual gridexecution returned1/allcells63because sourceTRACKINFO runtimeinput omitted;not treatedasreconstructionbug. Added originalresource6:0 byte-for-byte fromexistingdrivecache tosource559728;original4a5010 runs unmodified. Eight actualruns EXIT0:StoneAge1-4,Training1,Medieval1,Industrial1,Future1;113512compared terraincells/0differences/0guardviolations/ABIpass. Inputbridge usesnormalhost authored-level contactcache shape/materialfields,not nativeVMmemorycapture;onlyterrainpermissiongrid,not liquid/scenery/actor/reservationoverlay or normalgameplayintegration.
+
+Originalfullroutewrapper4a3a70 liftACTUAL0:168functions/7505instructions/0reportedunsupportedwarnings,122indirectdispatchsites/204x87ops. Dependencygraph aloneisnotruntimecoverage. Flood/trace/endpointkernelliftACTUAL0:16functions/1254instructions,0dispatch/204x87ops. Nextboundedstep exactpinnedSoftFloat arithmetic and genuinekernelgrid/descriptor/RNG execution;do notinventcallbacksorreplaceprecision. Actor-wrapper bridge coststillneedsassessment beforecompletionrecommendation. No routesexecuted,newnormalfeatureorfullengineswitchclaimed. Authoredtrialsourcepolicy271/no unexpected/missing;no compiler/testlive. Preserve verifiedgrid checkpointbeforewideningfloat/runtime scope. See docs/STATIC-RECOMP-TRIAL.md.
+
+
 ## Authorized static recompilation trial: first original slice generated and compiled (2026-11-11)
 
 Active isolated branch codex/static-recomp-trial at .worktrees/static-recomp-trial; uninstalled patrol candidate preserved/private10c5266c oncodex/playable-integration. NormalC4E00119 unchanged. User explicitly authorized practical trial;no full engine switch or installation. See docs/STATIC-RECOMP-TRIAL.md in trial worktree for current evidence/limits and bounded candidate.
