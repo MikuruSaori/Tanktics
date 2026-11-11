@@ -1,5 +1,7 @@
 # Intentional modernizations
 
+2026-11-11 TKT-139 installation: normal sourceb317d40a/SHA9B9FC04F now supplies the sidebar-aware timer/score/name anchor. Optimized build and existing735 HUD,15 sidebar-view/framing and375510 sidebar checks pass. Structured visual validation is pending in TKT-139; no user acceptance or main merge inferred.
+
 2026-11-11 TKT-139 (user-requested; candidate, not installed): hiding the left sidebar shifts the timer and score left by160 logical pixels, retaining the12-pixel inset from the world aperture. The delayed hover name shares the timer anchor. Showing the sidebar restores the original180/400 HUD positions. The existing T/controller view action, mission time, score and original font/palette retain their current owners. This is a requested layout modernization, not observed original behavior.
 
 2026-11-10 TKT-129 (user-requested; installed source053d487d/SHA AADAEC77, explicit user validation pending): keyboard Esc follows existing menu Back routes and opens the original quit confirmation from the main menu. Held repeats are consumed; a current confirmation/save-name edit is cancelled before leaving its screen. Pending button actions are cancelled when navigating back. Controller Back behavior remains its existing separate behavior. This is a requested keyboard modernization, not observed original behavior.
