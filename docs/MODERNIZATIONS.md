@@ -297,3 +297,5 @@ User-directed layout refinement: compact adjacent sound rows with inward arrows 
 
 
 Options refinement (2026-11-10): latest user direction supersedes detached-icon layout; original note/FX handles are back on the compact sliders. Back X positions are screen-specific and Stop shares its lower row. Original X silhouette and full footer upper contour are restored while hover-help semantics remain.
+
+Options gallery polish (2026-11-10): user requested original loading panel35:2 during genuine gallery/video preparation, symmetric right inset, transparent arrow corners, slightly raised animation tiles and smaller Stop lettering. No artificial loading delay.
