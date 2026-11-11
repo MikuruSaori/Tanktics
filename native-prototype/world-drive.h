@@ -390,7 +390,9 @@ struct TankDrive {
    //Only the unresolved close-waypoint/escape adapter retains its turn gate.
    double speed=std::min(maxSpeed(int(g),pos.x,pos.z),distance);o.speed=std::min(speed,o.speed+.125);if(!steering.original&&std::abs(error)>341&&!floating&&!o.nativePath)o.speed=0;
    double angle=nextYaw*3.14159265358979323846/2048;const double sign=escaping&&o.reverse?-1:1;ContactVector v{std::sin(angle)*o.speed*sign,0,std::cos(angle)*o.speed*sign};
-   if(!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));continue;}
+   //Native routes use original node admission; their committed motion resolves
+   //contacts in physics, including escape from original embedded placements.
+   if(!o.nativePath&&!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));continue;}
    o.blocked=0;physics.driveVelocity[g]=v;if(floating){state.velocity.x=v.x;state.velocity.z=v.z;}o.from=pos;o.velocity=v;o.commanded=v.length()>0;
    //The routed owner can move while contact/liquid damping clears passive velocity.
    //Use actual completed body movement, retaining the source forward/stopped test.
