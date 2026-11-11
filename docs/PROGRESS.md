@@ -1,5 +1,17 @@
 # Tanktics project record
 
+## TKT-121 existing incline scenarios measured; prolonged freeze not reproduced (2026-11-10)
+
+TEST-only transient counters added to existing sourceNormalBoulderStackDropTests(true), new hidden startup focusTKT-121 (no normal controls/demo). Warnings-as-errors O0 compile36441 ACTUALexit0/empty; real normal StoneAge4 original pickup/recall/release through pair response:15110 checks ACTUALexit0/empty (tkt121-pause-o0-20261110). First offset+.35 airPauseMax0/total0; reused rolled case likewise, offset-.4 airPauseMax1/total1 atframe29/gap.216614 with nonzero velocity and pair contact, then continued falling/settled. Original49a360/49c670 retained evidence confirms integrate then pair-backout/contact response; no missing visits demonstrated and one stationary contact update is not evidence of reported prolonged freeze. No production change/install.121 remains unfinished/in_progress; optional user location requested to reproduce the actual pause. Do not claim fixed or skip native response.
+
+Scheduling: proceed independent explicitly authorized122 keyboard menu arrows using existing controller navigation graph while121 location pending.093 clarification untouched;119 status closure confirmation pending;117 installed and explicit validation user task. Preserve this bounded121 evidence and revisit with location/repro or another demonstrated contact mismatch.
+
+
+## TKT-121 brief boulder pause selected (2026-11-10)
+
+Fresh tracker after117 install:121 internal112/rev1 open,122 internal113/rev1 open;093 untouched,119 original-game similar/user closure confirmation pending,117 explicit installed validation waiting user. Primary candidate121 on normal source0ccd3611/5A0A53AF: StoneAge4 ordinary magnet release onto angle/neighbor boulder -> original radial contact rolls/separates without an unexplained host-only freeze. Actual hook existing root force/contact rollback/pair-response path; no added escape force or skipped native phase. Minimum missing evidence is transient duration/flags/velocity in existing real near-incline paired-drop regression; previous assertions checked eventual settling, not pauses. Instrument that ordinary path first, then compare retained original force/contact chronology before deciding whether a defect or original balance. Source-backed source changes only if demonstrated.122 menu arrows remains next independent authorized slice if121 needs comparison or broader dependency.
+
+
 ## TKT-117 Machine Gun spread installed in normal Tanktics (2026-11-10)
 
 Normal playable copy updated to source0ccd3611410e2e397709695808ef5d467622532d; SHA2565A0A53AF2C0D3E87FE910FA6CC2D2814EDEE30D81F357D15831E872A48509C1D;19,089,408 bytes. Same Tanktics shortcut/unlock option, main unmerged. Delivery: recovered original offsets; implemented/tested; connected to normal Machine Gun34 fire; installed; user acceptance pending. All6 final optimized actual child gates passed. Cannon213/cargo912 diagnostics byte-identical118, remaining empty. Actual INSTALLED focused117 and frontend media checks passed/empty stderr.
