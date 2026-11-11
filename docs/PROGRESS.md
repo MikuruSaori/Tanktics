@@ -1,5 +1,22 @@
 # Tanktics project record
 
+## Future2 normal optimized candidate passes combined gates (2026-11-10)
+
+Final SAME-source optimized candidate SHA2568FA34DB372631AE1F88994885EEC98700D5979AE3E37947A88E1BCC34B02ECC1,19,205,632bytes. FrontendO2 andworld32289 compilers ACTUALexit0/empty. Batch53182 ALL8 ACTUALchildExitCode0,wrapper0: actualFuture2focus(weapon29,outcome58,startup9/1200updates),frontend172+6sound,Campaign/Credits1075,media61,cannon,cargo/navigation,fulladmittedMedieval/Industrial/Future1/Future2campaign,world-self. Expected cannon213/cargo912stderr hashes unchanged CB89C209.../B097C388...;remainingstderr empty. Logs future2-final-*-o2-20261110. No C++ edits afterfinalcompiles;policy263/632,no unexpected/missing;diffcheckpasses.
+
+Public normalhost menu nowmaps Future2 toL19 whileFuture3remainsunavailable. Its actualoriginalmission opensreceiver20 at10,59rank2,19at50,52rank4,21at48,4rank3;actualpowerupfields,gate,cavalry,allreceiver/finalhostilevictory andfactorydeath/loss useunchangedoriginal118-recordgraph. NormalD9C414F1 stillinstalledatthisentry. Preserve reviewedsource/checkpoint now,then strictD9C414F1->8FA34DB3 installationwithrollback before-future2-normal-host-20261110 andactualinstalledfocus/frontend/media. No commercialassetsbinaries/runtimecommitted;mainunmerged. Newfeaturevalidation aftersuccessfulinstall,notinferredacceptance.
+
+
+## Future2 normal O0 admission and startup pass (2026-11-10)
+
+Combined normal batch28171 ACTUAL L19exit0 andmenusexit0,wrapper0;stderr empty. L19 covers29weapon,58outcome,9freshstartup checks including1200 ordinaryupdates withvisibleflyer,pause,realcampaignstart91once andchrome pixels. Menus1075checks includeFuture2normalrequest19,retry/return andFuture3gated. FinalO2world compiler32289 running;frontendalreadyoptimized actual0. No C++ edits afterthosecompiles; currentchanges limitedactualFuture2admission,correspondingtests,defaultcampaigninclusion,newnormalstartupfixture,docs. Policy263proposed/632excluded,missing/unexpectedempty;diffcheckpasses. NormalstillD9C414F1,notupdated bythese tests. Next finaloptimized8-gate batch (Future2focus/frontend/menus/media/cannon/cargo/alladmittedcampaign/world) andstrictinstallation ifallpass. Actualfuture2companions already present in ordinaryruntimefolders from priorverifiedsource preparation, no existingacceptedassetsreplaced.
+
+
+## Future2 normal campaign admission under validation (2026-11-10)
+
+Preserved verified outcome checkpoint9d87e76f/checkpoint/future2-outcomes-o0-20261110 privately before widening. Source normal menu now admits Future levels0/1 ->L18/L19;Future3stillgated. Existing developmentunlock/earnedprogress preserved. Extended actual menu tests for distinctL19 request,No->Future selection screen6,Yesretry19,Future3unavailable; default fullcampaign suite includes Future2 weapon/outcome/newstartup alongside priorlevels. No separate review scene/control. Added fresh actualL19 startup/audio/briefing/pause/visiblechrome-flyer plus1200 ordinaryupdates test independent of controlledoutcome preconditions. Both O0world97728 and O2frontend compiler ACTUALexit0/empty; combined normal candidate28171 running actualL19 thenmenus. No installation yet;normalD9C414F1 retained. Do not infer normal-play activation from testsourceadmission until optimized combined checks/install.
+
+
 ## Future2 focused original outcomes pass before menu admission (2026-11-10)
 
 Final O0 compile68918 ACTUALexit0/empty; actual L19 batch44759 ACTUALexit0/empty. Weapon29 checks retained(two ordinary66 shots,27 draw visits,eight originalfiringmodels); new58 actual outcomes pass. Includes actual11-hit factory retirement/81-updatetimer/winner1,all three rank-specific receiver openings/real lethal core damage/compound retirement,three power fields,strict rank3 gate,rank5 cavalry exactlythree authoredfriendlytemplates andcompletednormal beam-in landing,receiversgone flag1/remaininghostilecount0/winner0. All originalscripts active. Victory leaves originallossrecord9 enabled as source demands; no invented production terminaldisable. Current normalD9C414F1 unchanged;publicFuture2stillgated. Preserve focused checkpoint now before normal menu/default fullcampaign admission. Next route L19 through existing Future campaign menu, verify retry/return and visibleflyer/1200 ordinary updates, then finalcombinedoptimized gates/install. No new gameplaydesign decision.
