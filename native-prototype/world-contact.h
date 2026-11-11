@@ -367,9 +367,11 @@ struct ContactPhysics {
   // Movement that worsens any boundary penetration still refuses at fraction0.
   if(includeMapBounds)for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0){ContactSweep hit{true,true,0,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}else if(speed<0&&distance+speed<0){ContactSweep hit{true,false,distance/-speed,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}
   if(groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
-  //49d9b0 samples class20 at its applied destination, using nominal lowerY.
+  //49d9b0 samples class20 and migrated boulders at the applied destination.
+  //49c670 visits pair/scenery before strict terrain penetration; a swept
+  //floor fraction0 must not cancel their full lateral root integration.
   //Terrain sample-column sides must not become walls or consume restitution.
-  if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1&&!parented(excludedGroup)){const int id=c.stacks[excludedGroup].front();if(c.pieces[id].entityType==20){const auto point=position(id)+(body.center-box(id).center)+delta;if(point.y+world.parts[id].bounds[2]/65536.0<world.height(point.x,point.z)/65536.0)consider(ContactSweep{true,false,1,{0,1,0}});return result;}}
+  if(!projectile&&excludedGroup>=0&&excludedGroup<int(c.stacks.size())&&c.stacks[excludedGroup].size()==1&&!parented(excludedGroup)){const int id=c.stacks[excludedGroup].front();const bool nativeBoulder=rootPointStep&&rootPointStep(excludedGroup)&&c.pieces[id].entityType==9&&c.pieces[id].variant==0;if(c.pieces[id].entityType==20||nativeBoulder){const auto point=position(id)+(body.center-box(id).center)+delta;const bool terrainEnabled=!nativeBoulder||!motionRootFlags||(motionRootFlags(excludedGroup)&2u);if(terrainEnabled&&point.y+world.parts[id].bounds[2]/65536.0<world.height(point.x,point.z)/65536.0)consider(ContactSweep{true,false,1,{0,1,0}});return result;}}
   //49d9b0/49d1a0 observes independent components and ordinary class9
   //boulder/sheep terrain at actor X/Z plus nominal lower Y.
   //A footprint sweep can perch a tumbling body above its ground-mode sample
