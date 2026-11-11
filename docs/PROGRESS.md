@@ -15644,3 +15644,7 @@ Normal shortcut now SHA2568A36BBBC1A0AF70B566AAA151BC1189656AC2064704811AB6A3327
 
 ## Options label size and vertical spacing (2026-11-10)
 User-directed follow-up on installed8A36BBBC: music/effects and four display-setting labels increased from18 to20px maximum height with width-aware left alignment; display settings and both gallery buttons raised8 logical pixels. Original font, checkbox behavior, loading image and gallery contents preserved. Four explicitly waited optimized combined gates passed: Options95, self41/5/28/209/6, media61, menus111/36/1075. Options capture visually reviewed for overlap and footer clearance. Same verified gameplay object reused. Delivery path is normal Options from main; no missing dependencies. Next: guarded installation and update existing TKT-131; main remains unmerged.
+
+
+## Larger Options labels installed (2026-11-10)
+Normal shortcut SHA2568154E6208FA1F07A9C7C5C5FF58A634D5435E18965A12245F98B20C26F627BAE; frontend16d21178. Sound/display labels slightly enlarged, lower settings and gallery buttons raised8 logical pixels. Original loading panel, fonts, controls and exact sticky-contact gameplay retained. Four optimized gates passed (Options95; self41/5/28/209/6; media61; menus111/36/1075), Options screenshot inspected, installed self ACTUALexit0. Prior8A36BBBC rollback at bin/build-archive/before-options-labels-20261110. Current frontend object belongs to16d21178; preserve this source for next combined build. Core unfinished world work untouched. No main merge/user acceptance inferred; TKT-131 review refreshed.
