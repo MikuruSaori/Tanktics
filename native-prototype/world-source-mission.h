@@ -212,7 +212,7 @@ void sourceStartingGroupRouteTests(){
 }
 void sourceCarrierEraAudioTests(int onlyEra=-1){
  int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
- for(int index:{6,12}){
+ for(int index:{6,12,18}){
   const int era=index/6;if(onlyEra>=0&&era!=onlyEra)continue;
   auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(index));auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;
   sim.initializePlayableLevelEffects();WorldAudio audio;check(audio.open(),"Carrier era fixture opens the actual ordinary audio backend");audio.setVolume(0);
@@ -233,7 +233,7 @@ void sourceCarrierEraAudioTests(int onlyEra=-1){
    check(audio.volume()==0&&audio.gain()==0,"SFX zero applies silent backend gain without suppressing native wing requests");audio.reset();audio.setVolume(1);check(scene.play(last,BirdAudio::mixGain)&&audio.activeVoices()>0,"Actual Medieval wing PCM reaches existing SDL one-shot playback");audio.setVolume(0);audio.reset();
    std::cout<<"Medieval actual wingbeats="<<beats<<" audible-range="<<audible<<" source gain=1/8\n";
   }else{
-   check(audio.loaded(2,3),"Industrial carrier retains original rotor PCM");
+   const int bank=era,sample=era==2?3:7;check(audio.loaded(bank,sample),"Industrial carrier retains original rotor PCM");
    for(int frame=0;frame<4;frame++){sim.carrierRelative(sim.playerCarrier.owner,0,0);sim.step();}
    const auto rig=sim.nativeCarrierTransformActors[0];check(sim.actors.valid(rig)&&sim.actors.slots[rig.slot].nativeClass==11,"Industrial carrier owns actual original class11 rig");
    for(int moving=0;moving<2;moving++){
@@ -243,16 +243,16 @@ void sourceCarrierEraAudioTests(int onlyEra=-1){
     check(found!=sources.end(),"Actual normal Industrial carrier is submitted to original persistent mixer");
     const auto& pose=sim.nativeCarrierPoses[0];check(SourceCombat::fixedPoint(found->position)==std::array<int32_t,3>{pose.world[3],pose.world[7],pose.world[11]},"Rotor source uses actual current applied rig position");check(found->referenceKnown&&SourceCombat::fixedPoint(found->referencePosition)==std::array<int32_t,3>{pose.previousWorld[3],pose.previousWorld[7],pose.previousWorld[11]},"Rotor pitch reference uses actual previous applied rig rather than current position");if(moving)check(pose.world[3]!=pose.previousWorld[3]||pose.world[11]!=pose.previousWorld[11],"Actual normal movement supplies distinct current and previous rig positions");
     const int dx=int(listener.x*65536)-pose.previousWorld[3],dz=int(listener.z*65536)-pose.previousWorld[11],distance=std::abs(dx)+std::abs(dz);
-    const auto spatial=worldSoundSpatial({2,3,found->position.x,found->position.y,found->position.z},listener.x,listener.z);int volume=spatial.volume*6/12;if(!distance)volume=volume*8/12;
+    const auto spatial=worldSoundSpatial({bank,sample,found->position.x,found->position.y,found->position.z},listener.x,listener.z);int volume=era==2?spatial.volume*6/12:spatial.volume*4/10;if(!distance)volume=era==2?volume*8/12:volume*2/10;
     check(volume>0,"Actual follow camera remains in rotor audible range");tanks.reset();tanks.step(listener.x,listener.z);const auto& packet=tanks.devices[rig.slot];
-    check(packet.audible&&packet.bank==2&&packet.sample==3&&packet.volume==volume&&packet.rate==audio.clip(2,3)->rate+std::min(distance>>6,1800),"Actual Industrial rotor uses original bank volume and previous-rig camera pitch");
+    check(packet.audible&&packet.bank==bank&&packet.sample==sample&&packet.volume==volume&&packet.rate==audio.clip(bank,sample)->rate+(era==2?std::min(distance>>6,1800):std::min(distance>>7,1000)),"Actual Industrial rotor uses original bank volume and previous-rig camera pitch");
     check(tanks.deviceGenerations[rig.slot]==rig.generation&&packet.pan==spatial.pan,"Rotor keeps genuine global actor generation and original spatial pan");
     audio.setVolume(0);tanks.pump();check(audio.activeLoops()==0,"SFX zero silences the existing rotor loop backend");audio.setVolume(1);tanks.pump();
-    const auto channel=std::find(tanks.channels.begin(),tanks.channels.end(),-3-rig.slot);check(channel!=tanks.channels.end(),"Original shared nearest-eight selection admits the real rotor voice");const int key=int(channel-tanks.channels.begin());
+    const auto channel=std::find(tanks.channels.begin(),tanks.channels.end(),-3-rig.slot);check(channel!=tanks.channels.end()&&std::count(tanks.channels.begin(),tanks.channels.end(),-3-rig.slot)==1,"Original shared nearest-eight selection admits the real rotor voice");const int key=int(channel-tanks.channels.begin());
     check(audio.activeLoops()>0&&audio.loopSubmitted(key)>0&&audio.loopRate(key)==packet.rate&&std::abs(audio.loopGain(key)-volume/127.0f)<.000001f,"Rotor PCM reaches actual existing SDL stream with source rate and gain");
     tanks.pump(true);check(audio.activeLoops()==0,"Ordinary pause stops rotor streams");tanks.pump();check(audio.activeLoops()>0,"Ordinary resume restores rotor through the same channel owner");audio.setVolume(0);check(audio.activeLoops()==0,"SFX slider change immediately mutes an active rotor");
-    std::cout<<"Industrial actual rotor moving="<<moving<<" source="<<rig.slot<<" reference-distance="<<distance<<" volume="<<volume<<" rate="<<packet.rate<<"\n";
-    if(moving)for(int delta:{0,64,115199,115200,131072}){const double px=pose.previousWorld[3]/65536.0+delta/65536.0,pz=pose.previousWorld[11]/65536.0;const auto mix=worldSoundSpatial({2,3,found->position.x,found->position.y,found->position.z},px,pz);int expected=mix.volume*6/12;if(!delta)expected=expected*8/12;tanks.reset();tanks.stepDevices(px,pz);const auto& original=tanks.devices[rig.slot];check(original.audible&&original.volume==expected&&original.rate==audio.clip(2,3)->rate+std::min(delta>>6,1800),"Original helicopter zero-distance gain and fixed pitch-cap boundaries use actual source data");}
+    std::cout<<(era==2?"Industrial actual rotor moving=":"Future actual UFO moving=")<<moving<<" source="<<rig.slot<<" reference-distance="<<distance<<" volume="<<volume<<" rate="<<packet.rate<<"\n";
+    if(moving)for(int delta:era==2?std::vector<int>{0,64,115199,115200,131072}:std::vector<int>{0,127,127999,128000,256000}){const double px=pose.previousWorld[3]/65536.0+delta/65536.0,pz=pose.previousWorld[11]/65536.0;const auto mix=worldSoundSpatial({bank,sample,found->position.x,found->position.y,found->position.z},px,pz);int expected=era==2?mix.volume*6/12:mix.volume*4/10;if(!delta)expected=era==2?expected*8/12:expected*2/10;tanks.reset();tanks.stepDevices(px,pz);const auto& original=tanks.devices[rig.slot];check(original.audible&&original.volume==expected&&original.rate==audio.clip(bank,sample)->rate+(era==2?std::min(delta>>6,1800):std::min(delta>>7,1000)),"Original helicopter zero-distance gain and fixed pitch-cap boundaries use actual source data");}
    }
   }
  }
