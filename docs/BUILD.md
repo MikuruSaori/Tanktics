@@ -291,3 +291,7 @@ The existing artwork validator now targets the combined executable. Optional TAN
 ### Native Standard/Tough profile
 
 Choose Standard or Tough in the original main menu before launching a mission. The selected (or loaded) native profile now reaches component construction and the HEALTH sidebar. Original Standard halves current health for components whose era differs from the local player; Tough keeps full current health. Maximum health, armor and damage formulas are unchanged. Factory output and reinforcements use the same captured scene profile. `--world-difficulty-test` validates the authored Stone Age1 dual-mode route plus shared constructor, damage, sidebar and Training7 reinforcement regressions.
+
+
+## Windows application linker mode
+When linking the combined menu/game objects, include `-mwindows` to preserve the Windows GUI subsystem. Before installing, check the PE optional-header Subsystem is2, not3 (console). Omitting the flag opens an unwanted console window with the game. The Options/gallery source uses the existing SDL window; no launcher or additional console is needed.
