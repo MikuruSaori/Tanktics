@@ -297,3 +297,5 @@ The user approved expanding Sound Settings into Options with the same pause disp
 User-directed Options polish2026-11-10: original loading panel during actual gallery/movie preparation, no artificial wait; symmetric inset, arrow masks, raised tiles and smaller Stop text. Intentional frontend modernization.
 
 User-directed Options presentation refinement2026-11-10: slightly larger labels and lower controls raised8px.
+
+User-directed Options typography2026-11-10: larger pause-like labels capped to their available widths.

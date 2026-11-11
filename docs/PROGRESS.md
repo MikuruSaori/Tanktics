@@ -15645,3 +15645,7 @@ Normal shortcut now SHA2568A36BBBC1A0AF70B566AAA151BC1189656AC2064704811AB6A3327
 
 ## Larger Options labels installed (2026-11-10)
 Normal shortcut SHA2568154E6208FA1F07A9C7C5C5FF58A634D5435E18965A12245F98B20C26F627BAE; frontend16d21178. Sound/display labels slightly enlarged, lower settings and gallery buttons raised8 logical pixels. Original loading panel, fonts, controls and exact sticky-contact gameplay retained. Four optimized gates passed (Options95; self41/5/28/209/6; media61; menus111/36/1075), Options screenshot inspected, installed self ACTUALexit0. Prior8A36BBBC rollback at bin/build-archive/before-options-labels-20261110. Current frontend object belongs to16d21178; preserve this source for next combined build. Core unfinished world work untouched. No main merge/user acceptance inferred; TKT-131 review refreshed.
+
+
+## Pause-like Options text installed (2026-11-10)
+Normal shortcut SHA2562EEFE09195477CBDB693299785E8B0053059F9DBA1ACF52747C2698D3CD04813; frontend0d379da8. Sound/display text26px maximum, gallery labels22px with width caps; capture reviewed without overlap. Options95 and self41/5/28/209/6 passed; installed self ACTUALexit0. Prior8154E620 rollback at bin/build-archive/before-options-readable-20261110. Original loading/media, fonts, settings and exact installed gameplay retained. Current tanktics-options-main-o2.o now belongs to0d379da8: preserve this frontend for next combined build. Core work untouched; no main merge/user acceptance inferred. Existing TKT-131 review updated.
