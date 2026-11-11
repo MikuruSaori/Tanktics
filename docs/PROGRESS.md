@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Future1 installed in normal playable Tanktics (2026-11-10)
+
+Normal playable executable source3da6ad629d37c255b4029efeb1a4f5f00f49c145; SHA256C81C704B2CA9F96C181C806F914712DF5300C3FCD20FC4C982A6252BD301ADE1;19,134,464 bytes. Same Tanktics shortcut. Campaign > Future > Level1 now opens real L18 through ordinary host. Training1..8, StoneAge1..6, Medieval1..6, Industrial1..6 retained; Future2..6 remain unimplemented. Source-backed ground-mark raw-lookup correction and recovered Future1 campaign/crane/effects now implemented/tested/connected/installed; user acceptance pending TKT-123 internal114/rev2 with explicit normal-play validation. Main unmerged.122 arrow navigation and117 MachineGun fix remain included.
+
+All8 SAME-source optimized gates passed. Cannon213/cargo912 stderr hashes identical117/118; others empty. Guarded install62BBF0DF->C81C704B preserved bin/build-archive/before-future1-normal-host-20261110/tanktics-world.exe (frontend sourcea46b5ee6/world0ccd3611/62BBF0DF), checked hashes, stopped only exact normal executable if present. Actual INSTALLED Future1(combat35/outcome62/startup49), frontend self164 and media61 all ACTUALexit0/empty stderr; logs future1-installed-*-20261110. Source checkpoint checkpoint/future1-normal-host-verified-o2-20261110 privately backed up before install. Closed byte-identical final test copy removed; obsolete diagnostics archived, objects/evidence/rollback preserved.
+
+121 prolonged pause still needs actual location after existing source scenarios at most1 stationary contact update; no fix claimed.119 original-game behavior confirmed similar but status resolution explicitly awaits chat confirmation after approval-review rejection, no workaround/retry.093 keep/remove clarification untouched. Before next core work read tracker again; revisit new bug findings first. Next highest-value full-game candidate is Future2(L19): inspect original script/initial/template weapon inventory and compare smallest missing normal-host dependencies, reuse verified Future1 era stack rather than broad engine reconstruction. Do not assume Future2 readiness from Future1; recover/test its own success/failure and normal menu/host path before admission.
+
+
 ## Future1 final optimized normal-host candidate verified (2026-11-10)
 
 Final same-source optimized candidate SHA256C81C704B2CA9F96C181C806F914712DF5300C3FCD20FC4C982A6252BD301ADE1;19,134,464 bytes. Both frontend/world warnings-as-errors compiles ACTUALexit0/empty. All8 actual child gates passed, wrapper0: focusedFuture1(combat35,outcome62,startup49/1200updates); frontend self164 navigation; campaign/credits1073; media61; cannon; cargo/navigation; full admitted campaign now including actual Future1; world-self. Logs future1-final-*-o2-20261110. Main/source/ground-mark test final edits all precede those compiles. No Future2..6 admission.
