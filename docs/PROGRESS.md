@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Normal Tanktics updated: factory sticky crash fix, Medieval2 patrol improvement and pebble aim (2026-11-11)
+
+INSTALLED normal source e7727786, SHA256 DEEED269120FEA4A870B01AAC47C1B221F7A87EA41F87C191D73BDE450D2EACB,19,577,856bytes, GUI subsystem2. Exact Tanktics.lnk target/--unlock-campaign rechecked; candidate, installed and expected hash match. PreviousF2D5CC4B executable verified and preserved at native-prototype/bin/build-archive/before-factory-sticky-20261111/tanktics-world.exe. Current optimized world object tanktics-tkt138-candidate-world-o2.o; canonical frontend unchanged736438/C57A62D9. No visible game launched for this delivery. Main unchanged, no user acceptance or release promotion inferred. Reviewed source and immutable checkpoint/factory-sticky-verified-20261111 privately pushed.
+
+TKT-138/internal129 revision4 MONITORING after actual installation; no routine crash reproduction request. TKT-093/internal84 revision12 remains in_progress: Medieval2 right-side patrol/full land navigation improvement installed; separate etank3 admission and later-era coverage remain unfinished. TKT-137/internal128 revision3 remains in_progress: source-backed pebble randomized aim installed, broader precision-family audit incomplete;136ricochet unchanged.139timer/140hover reports still open and scheduled, not silently resolved.
+
+Normal-play observable benchmarks: Medieval2 right-side authored land patrol now receives native route commands and moves instead of staying idle; StoneAge1 ordinary pebble firing uses original randomized aim and can miss; Future3 enemy sticky hits on the Part-o-Matic follow its rotating intake then explode/restore/retire without the captured menu-return failure. Focused captured contact uses controlled placement/original constructor, not a natural whole-level playthrough. Exact validation scope and limitations recorded in the entry below; no claim all six Medieval2 patrol tests passed. No additional broad runs solely for copying byte-identical tested candidate.
+
+Next priority: continue open combat fidelity work (136 actual post-response pebble remnant velocity and137 original precision-family audit), plus093 original admission/retry evidence; weigh bounded139/140 fixes against those dependencies. Future4 stays paused/gated during this bug pass. Preserve this installed source checkpoint before widening scope. Full native port goal remains active.
+
+
 ## Factory sticky crash fix and combined optimized candidate verified (2026-11-11)
 
 TKT-138 minimum connection is implemented and connected to normal gameplay: real factory13..16 constructor/common owners now retain current bounds/radius plus logical/local/applied cached poses. Existing factory worker rotation clock publishes source root/base/intake/satellite ancestry and attached descendants; there is no second motion clock, applied-matrix inversion or guessed collision success. Snapshot, relative-pose and original490be0 restoration share actual ownership/generation checks. Normal binding is explicit; unrelated isolated/native-constructor profiles do not acquire a new automatic factory phase. Sticky497ce0 now uses actual CURRENT geometry radius rather than burn-nominal bounds, preserving source projectile nominal maxZ. Original case46 remains leaf-based.
