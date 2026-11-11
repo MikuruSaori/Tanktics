@@ -293,3 +293,5 @@ Development observability modernization: caught gameplay/frontend exceptions sav
 
 ## Options and media galleries (user-approved 2026-11-10)
 The user approved expanding Sound Settings into Options with the same pause display-control arrangement and side-by-side Animation/Music galleries. Original menu artwork/NEWHEAD controls and mixed-case original credits captions are reused. This is intentional frontend modernization, not recovered original layout. Implementation is installed for user review; main/release acceptance remains unchanged.
+
+User-directed Options polish2026-11-10: original loading panel during actual gallery/movie preparation, no artificial wait; symmetric inset, arrow masks, raised tiles and smaller Stop text. Intentional frontend modernization.
