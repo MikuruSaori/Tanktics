@@ -1,5 +1,13 @@
 # Tanktics project record
 
+## TKT-129 selected: keyboard Esc menu navigation (2026-11-10)
+
+Final optimized frontend compile ACTUALexit0/empty. Same combined candidate retains the exact verified sticky-contact world O2 object; all FOUR final gates ACTUALexit0: frontend self (including fresh Esc routes/repeat/confirmation/save-edit/pending-action checks), menus, Options and media. Initial self failed only because the new test expected Enter-release to be consumed by activateKey during a confirmation; existing correct guard returns false without activation. Corrected that expectation, not production behavior, and added failed-check index reporting. No gameplay TU rebuilt or behavior changed. Policy264/no unexpected/missing anddiff whitespace pass; reviewed source checkpoint and guarded installation next.
+
+Previous goal turn made progress: sticky-on-loose-part crash fix60ccf100 installed, eight optimized gates passed and privately preserved737e983e. Fresh tracker:127/128 monitoring,129open nowin_progress; new130 requests original boulder drop/sideways-displacement comparison. Scheduling129 first because bounded frontend modernization is ready, then130 before Future3 outcomes;093/121 unchanged.
+
+Primary delivery candidate129: existing normal source60ccf100/SHA8395E44D; normal main/campaign/training/options/gallery/save menus. Fresh Esc returns via existing Back route, or opens the existing quit prompt on main; repeats must not cascade through menus, and Esc cancels a current confirmation/name edit before leaving its screen. Actual hook Menu::navigateKey in normal frontend event loop; no missing gameplay dependency. Reuse verified sticky-contact world O2 object, preserve Options/media and PE subsystem2. Next: focused keyboard/controller/save/menu/media checks on combined optimized candidate, then guarded normal installation and structured user check. User-requested intentional modernization, not claimed original behavior; no main merge authorized.
+
 ## Sticky projectile contact fix installed in normal Tanktics (2026-11-10)
 
 Normal playable is now source60ccf100, SHA2568395E44DD343BDC09174AB015DF480B4EE8F6590D12976F7F0555776E93FEA9F,19279360bytes. Existing Tanktics shortcut remains unchanged. TKT-127/128 fix: a real loose tank part with an attached sticky projectile keeps its original cached root shape instead of failing the contact reader. Eight optimized combined gates ACTUALpass (see following evidence), plus installed self ACTUALexit0. Normal-play check: play Future1/2 and let sticky weapons strike tank parts; subsequent missiles/contact updates should continue gameplay rather than returning to the menu. Both automatic crash tickets should be monitored, not marked user-resolved.
