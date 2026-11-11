@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Authorized static recompilation trial: first original slice generated and compiled (2026-11-11)
+
+Active isolated branch codex/static-recomp-trial at .worktrees/static-recomp-trial; uninstalled patrol candidate preserved/private10c5266c oncodex/playable-integration. NormalC4E00119 unchanged. User explicitly authorized practical trial;no full engine switch or installation. See docs/STATIC-RECOMP-TRIAL.md in trial worktree for current evidence/limits and bounded candidate.
+
+Actual nativeWindows SRW x64-output tool builds21objects with existingLLVM; firstrun failedmissingC++DLL,staticlink fixesit. Original85sections exceeddefault32;raisingtoolMAX_SECTIONS128 admitsactual87 afterimportsplits,thenexits2 requiring externalrelocations.csv (originalstripped). No fake relocs supplied. SwARc offline lifter builds40objects using pinnedZydis/Zycore and authored realWindowsVirtualAlloc arena (offlineonly,no game runtime/writewatch claim). WholeSwARcruntime requires hostwork;noWSLinstalled.
+
+InitialSwARc .text-only reader produced1undecodabletrap;not countedassuccess. Exactexecutable-sectionranges patch handlesoriginal33codesections. Patchedactualtool exit0: original4a26b0+4ae000+4ae100 produce3functions/165instructions/no unsupportedsites/warnings. GeneratedC++ ACTUALcompiles0. No x87 or indirectcall dispatch in thisslice,so no precision/runtime/route-equivalence claim. ActualgeneratedcodeNOTEXECUTEDyet. Nextsource-backed original16-byte terraincells,mapdimensionpointer,materialpermissiontable andimage/jumptables -> executegridbuilder -> comparegenuineleveloutputs,thenassessfullroutecalleeisland. No invented callbacks,guessedlayout or normalplayfeatureclaim.
+
+Newauthoredtrialbuilddriver,offlinearena,smallMITtoolsectionpatch andreport addedtopolicy:268proposed/no unexpected/missing;trialworktreeexcluded0 because commercial/dependencies liveonlyinROOTignoredfolders. Retainedsymbolconversion2906functionentries,extents/noreturn/jumptablemetadataexplicitlyincomplete. No ownedcompiler/testlive. Preserve source-onlycheckpoint; trialcontinues ratherthan stoppingat toolbuild. Patrolshore revisedwatertest compiledbutnotrun;broaderpatrolcandidatevalidation/installation remains unfinished.
+
+
 ## User authorizes bounded static recompilation trial (2026-11-11)
 
 User explicitly requests carrying out recommended trial. Preserve unfinished patrol source before switching workstream. Connected candidate7557 compile0 and actual31811 exit0/empty: all29 authored patrols travel at least4.75993; priorL1etank1/4 travel19.1262/12.2136. Production candidate adds full native navigation StoneAge1-4 and removes duplicate portable segment preview ONLY for native routes; original node checks/physical contact retained. NOT installed or broad-verified. Stronger stationary regression added afterwards,not yet rerun.

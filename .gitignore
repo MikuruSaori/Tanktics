@@ -7,6 +7,8 @@
 /docs/*
 !/native-prototype/
 /native-prototype/*
+!/native-prototype/recomp-trial/
+/native-prototype/recomp-trial/*
 !/native-prototype/tests/
 /native-prototype/tests/*
 !/scripts/
@@ -34,6 +36,7 @@
 !/docs/PROGRESS.md
 !/docs/PROJECT-MAP.md
 !/docs/STARTING-CAMERA.md
+!/docs/STATIC-RECOMP-TRIAL.md
 !/docs/STATIC-SCENE-MODELS.md
 !/docs/SWITCH-GATE-INTERACTION.md
 !/docs/TANK-AUDIO.md
@@ -120,6 +123,8 @@
 !/native-prototype/prepare-world-drive.cjs
 !/native-prototype/prepare-world.cjs
 !/native-prototype/progress-report.md
+!/native-prototype/recomp-trial/guest-memory-windows.cpp
+!/native-prototype/recomp-trial/swarc-pe-sections.patch
 !/native-prototype/run-audio-validation.cjs
 !/native-prototype/runtime-fix-report.md
 !/native-prototype/sound-options-findings.md
@@ -258,6 +263,7 @@
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
 !/scripts/preview-scene-models.cjs
+!/scripts/recomp-trial-build.cjs
 !/scripts/repository-policy.json
 !/scripts/repository-review.cjs
 !/scripts/scene-sprites.cjs

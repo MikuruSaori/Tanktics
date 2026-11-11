@@ -1,0 +1,68 @@
+diff --git a/platforms/win32/lifter/pe_reader.cpp b/platforms/win32/lifter/pe_reader.cpp
+index 5e5d480..16c539e 100644
+--- a/platforms/win32/lifter/pe_reader.cpp
++++ b/platforms/win32/lifter/pe_reader.cpp
+@@ -50,13 +50,14 @@ bool Load(Program& p, Module& m, const std::string& path, uint64_t base, std::st
+   m.base = img.image_base;
+   m.preferred_base = img.preferred_base;
+   for (const auto& s : img.sections) {
+-    if (s.name == ".text") {
+-      m.text_lo = s.va;
+-      m.text_hi = s.va + s.vsize;
++    if (s.characteristics & 0x20000000u) {
++      m.code_ranges.emplace_back(s.va, s.va+s.vsize);
++      m.text_lo = m.text_lo ? std::min(m.text_lo,s.va) : s.va;
++      m.text_hi = std::max(m.text_hi,s.va+s.vsize);
+     }
+     if (s.name == ".rdata" || s.name == ".data") m.data.push_back({s.va, s.va + s.vsize});
+   }
+-  auto in_text = [&](uint64_t va) { return va >= m.text_lo && va < m.text_hi; };
++  auto in_text = [&](uint64_t va) { for (const auto& r : m.code_ranges) if (va >= r.first && va < r.second) return true; return false; };
+ 
+   // x64: every .pdata entry that is not a chained fragment starts a
+   // function (ARCHITECTURE.md, "64-bit guests"); those with a language
+diff --git a/tools/lifter_x86/program.cpp b/tools/lifter_x86/program.cpp
+index 72f446e..d6de46e 100644
+--- a/tools/lifter_x86/program.cpp
++++ b/tools/lifter_x86/program.cpp
+@@ -87,7 +87,7 @@ bool Program::Load(const std::string& path, const std::string& symdir,
+   // Symbol files hold VAs at the preferred base; a moved module's are
+   // shifted by the same delta as its relocations.
+   const uint64_t delta = m.base - m.preferred_base;
+-  auto in_text = [&](uint64_t va) { return va >= m.text_lo && va < m.text_hi; };
++  auto in_text = [&](uint64_t va) { for (const auto& r : m.code_ranges) if (va >= r.first && va < r.second) return true; return false; };
+ 
+   // Ghidra's function list: entry, min, max, chunks, thunk, noreturn,
+   // callconv, name.
+diff --git a/tools/lifter_x86/program.h b/tools/lifter_x86/program.h
+index 8690230..751dda3 100644
+--- a/tools/lifter_x86/program.h
++++ b/tools/lifter_x86/program.h
+@@ -20,7 +20,8 @@ struct Module {
+   std::string name;  // file name without extension, e.g. "game"
+   // Where it is mapped, and the base its symbol files and manifest use.
+   uint64_t base = 0, preferred_base = 0;
+-  uint64_t text_lo = 0, text_hi = 0;  // [lo, hi) of .text
++  uint64_t text_lo = 0, text_hi = 0;  // executable span
++  std::vector<std::pair<uint64_t,uint64_t>> code_ranges;
+   // Initialised data scanned for code pointers, as [lo, hi) ranges.
+   std::vector<std::pair<uint64_t, uint64_t>> data;
+   // Read-only data outside .text that may hold switch tables (an ELF's
+@@ -122,12 +123,15 @@ struct Program {
+   // The module whose .text contains va, or null.
+   const Module* TextOf(uint64_t va) const {
+     for (const auto& m : modules)
+-      if (va >= m.text_lo && va < m.text_hi) return &m;
++      if (m.code_ranges.empty()) { if (va >= m.text_lo && va < m.text_hi) return &m; }
++      else for (const auto& r : m.code_ranges) if (va >= r.first && va < r.second) return &m;
+     return nullptr;
+   }
+   bool InText(uint64_t va) const { return TextOf(va) != nullptr; }
+   const uint8_t* Bytes(uint64_t va) const { return mem.ptr<uint8_t>(va); }
+-  size_t BytesLeft(uint64_t va) const { return TextOf(va)->text_hi - va; }
++  size_t BytesLeft(uint64_t va) const { const auto* m = TextOf(va); if (!m) return 0;
++    for (const auto& r : m->code_ranges) if (va >= r.first && va < r.second) return r.second-va;
++    return m->text_hi-va; }
+ };
+ 
+ }  // namespace lifter
