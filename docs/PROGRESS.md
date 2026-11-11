@@ -1,5 +1,18 @@
 # Tanktics project record
 
+## Requested menu direction and L1/L2 swap installed (2026-11-11)
+
+INSTALLED normal source4fea33521ebc75870f806848fff20e7b12382064,SHA256389B3D61A2FEF4BF26F77A11F7F1FF1E7B313F07DCCC26749CDE78C396726F06,19,699,200bytes,GUI subsystem2. Main-menu Credits Right now selects Options. Controller L1 now supplies Ctrl/forced targeting; L2 supplies Shift/additive selection. Training1line51 controller wording names L1; original keyboard Ctrl wording hot-swaps as before. R1 flight/R2sidebar retained. These are explicitly requested modernizations recorded in MODERNIZATIONS.md.
+
+CRITICAL future-build baseline: canonical native-prototype/bin/tanktics-options-main-o2.o is NOW6154F4170E07813881B4E52D6CB78F02010CE4357DDCC5B9AF64078D100E52DE,737361bytes. Old C57A62D9 must not be used as current frontend. Current world objecttanktics-tkt141142-world-o2.o. Old executable0CFDE8D4 AND old canonical frontendC57A62D9 preserved/hash-checked together under build-archive/before-controller-menu-swap-20261111. Exact normal shortcut target/--unlock-campaign and all candidate/old/rollback/installed hashes verified. Source/checkpoint/controller-menu-swap-verified-20261111 privately backed up; main unchanged.
+
+All FOUR final combined optimized gates passed:menu/controller213+28+6,Options95,world self-test including controller training wording, and actual native8 StoneAge1 impact8/launch35. Fresh installed normal executable also passed28menu+213controller+6sound checks. No physical controller press was claimed;141/internal132revision3 and142/internal133revision3 READY/Waiting on you through separate concrete normal-shortcut validation requests. Existing136stillpending,so its same-ticket request updated to L1+Cross/current build as revision7; original request/build history preserved. No resolved ticket reopened. Other validations independent and user-only acceptance/main merge preserved.
+
+Archived3 closed obsolete preliminary/previous-pebble executable/object files under build-archive/controller-menu-swap-investigation-20261111 after absolute boundary/live-path checks. Current normal/frontend/world objects/O2candidate/rollback accessible. No visible launch. Root unique source and distinct documentation histories preserved; no new authored files or generated/proprietary payload committed. All compiler/test sessions terminal.
+
+Next fresh tracker check; if no new/reopened higher-priority report,resume retained Future4/type58 genuine class/contact/death recovery as the next normal-level admission candidate. User-visible141/142 are installed,not a reason to pause unaffected core work. Preserve verified installed8/input checkpoints; do not admit generic58 without the recovered specialized owners. Full faithful native-port goal active/incomplete.
+
+
 ## TKT-141/142 final optimized combined candidate verified (2026-11-11)
 
 ACTUAL frontend compile0/world6538terminal0/link0. Four independent final same-executable gates exit0:--self-test(28 menu behavior +213 controller navigation/selection +6 sound events),--sound-options-test(95),--world-self-test(including original training text/controller translation),TKT-136-normal(8 real impact/remnant/cleanup +35 launch/root/render/cleanup). Existing source8 real benchmark still reaches impact at58frames and post-momentum velocity(40080,18289,20153). No gameplay physics changed. Physical L1/L2 use still needs user confirmation; no actual hardware press is claimed from text/menu tests.
