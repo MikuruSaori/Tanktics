@@ -1,6 +1,6 @@
 # Intentional modernizations
 
-2026-11-10 TKT-124 (user-requested; implemented and focused-tested, installation pending): Return and keypad Enter press/release the focused frontend menu button through the existing click/audio/action path. Repeats and unarmed releases do not activate items; Alt+Enter retains fullscreen behavior, and save-name/confirmation input keeps its existing controls. This extends TKT-122 keyboard navigation and is not claimed as original keyboard behavior.
+2026-11-10 TKT-124 (user-requested; installed sourcec2b44de0/SHAD9C414F1, explicit user validation pending): Return and keypad Enter press/release the focused frontend menu button through the existing click/audio/action path. Repeats and unarmed releases do not activate items; Alt+Enter retains fullscreen behavior, and save-name/confirmation input keeps its existing controls. This extends TKT-122 keyboard navigation and is not claimed as original keyboard behavior.
 
 2026-11-10 TKT-122 (user-requested; installed frontend sourcea46b5ee6/SHA62BBF0DF, user validation pending): arrow keys navigate frontend menus through the same existing controller focus graph, including row-by-row campaign/training order. Existing gameplay pause arrow adjacency remains shared with controller input. This is a keyboard accessibility modernization, not observed original behavior.
 
