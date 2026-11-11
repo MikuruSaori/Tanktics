@@ -290,3 +290,7 @@ The user explicitly requested an easy toolbox check without earning rank or unlo
 
 ## Options and media galleries (user-approved 2026-11-10)
 Intentional frontend modernization: Sound Settings renamed Options, pause display controls exposed alongside original sound sliders, and Animation/Music galleries added. Original menu artwork/fonts/media retained; gallery captions use original mixed-case credits font for readable titles. This layout/navigation is user-requested, not recovered original menu behavior. User approved template and pause-control arrangement; implementation acceptance remains pending.
+
+
+## Compact Options and gallery navigation refinement (2026-11-10)
+User-directed layout refinement: compact adjacent sound rows with inward arrows and fixed right-hand icons/labels, settings left, stacked galleries right; original animated Credits X navigates back and original footer help behaviour returns. Original pause-header contours/fonts preserved. Intentional interface modernization; implementation acceptance pending.
