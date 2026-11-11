@@ -15660,3 +15660,7 @@ Review handoff correction: tracker rejected refreshing TKT-131 because the user 
 
 ## Gallery headings enlarged and verified (2026-11-10)
 User-requested typography follow-up: Animation Gallery and Music Gallery headings now use the same30px maximum as Options (previous24), with original font and420px width cap. Existing placements/control sizes unchanged. Primary normal-play path: main ->Options ->either gallery. No dependencies missing; exact installed gameplay object reused. Focused Options95 passed; actual menu captures12/13 inspected without overlap/clipping. Prior broader menu/media results are historical, not rerun for this font-only change. Next guarded normal installation; no main merge. TKT-131 remains user-resolved and will not be reopened for this follow-up.
+
+
+## Enlarged gallery headings installed (2026-11-10)
+Normal shortcut SHA256B183D0BDFC0B7AE63477B3CE0F854887BB260793650DFD6C7B11409F724DF83A; frontend176d7cbc. Both gallery headings now match Options30px maximum, width-capped420. Both captures inspected without overlap; focused Options95 and installed Options95 ACTUALpass. Existing gameplay, fonts, media/loading and controls retained. Rollback at bin/build-archive/before-gallery-headings-20261110. Current tanktics-options-main-o2.o belongs to176d7cbc; preserve this source for next combined build. Core unrelated work untouched. TKT-131 remains resolved; no duplicate review or main merge.
