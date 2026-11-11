@@ -307,3 +307,8 @@ User-directed Options typography2026-11-10: larger pause-like labels capped to t
 ## 2026-11-11 — Credits direction and L1/L2 swap (user requested)
 
 TKT-141 explicitly requests Right from the main-menu Credits icon to select Options instead of Exit. The existing direction handler applies this to keyboard/controller navigation; original artwork and mouse targets remain. TKT-142 explicitly requests swapping L1 and L2: L1 is now Ctrl/forced targeting and L2 is Shift/additive selection; R1 remains Thrust and R2 remains the sidebar Tab action. Existing controller training translation follows the new binding (Training1 line51 names L1); original keyboard/mouse script wording remains unchanged and hot-swaps by last input. These supersede the older L2=Ctrl/L1=Shift binding decision and are intentional controller/menu modernizations, not recovered original behavior.
+
+
+### Credits horizontal navigation follow-up (2026-11-11)
+
+User TKT-141 send-back requests Left from Credits to behave like Right. Both horizontal directions now select Options in the candidate. This extends the requested menu-navigation modernization; not claimed as original behavior. Installation/validation tracked in PROGRESS.md.
