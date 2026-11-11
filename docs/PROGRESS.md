@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Physical raw-slot traversal: combined candidate verified (2026-11-11)
+
+Optimized14144 ACTUALcompile0/empty. Same combined normal-development candidate SHA C4E001194D33A8F9627A44A3D6B386B656332F38A9D1C94AC2BC695879730313,19401216bytes,PE subsystem2,current options-main frontend preserved. TWELVE optimized gates ACTUALexit0: mutation10;28-level readiness2931;ordinary13056;full boulder;cargo;cannon;world self;Future1;Future2;frontend;training retirement;Training2 actual promoted radar-loss and first-button route. Cargo912/B097C388 and cannon411/3C742B75 stderr match retained expected witnesses. Training2 has expected route diagnostic stderr, not an empty-log claim. O0 full boulder/cargo/cannon/world also ACTUALexit0. All owned compiler/test handles terminal.
+
+Additional scope checks: scenery suite executes original Training1 full course/failure successfully, then fails live-fire copied nominal-maxima assertion; Training4 course fails authored acid-redirection fixture (enemy speed0,cursor0/0,no damage). Ran SAME extra gates on installed29D74C30: both fail identically, with matching failure details. These are baseline limitations, not new candidate regressions or passed suites. Preserve evidence physical-slot-baseline-scenery/training4 and candidate logs; acid path original comparison remains unresolved. Do not silently describe full Training4 or scenery suite as validated by this candidate.
+
+Production slice changes registered physical-root visitation to original499f80 ascending current UID with actual parent checks. Real assembly/removal/reuse tested; no force/geometry/allocator changes. Unregistered untouched resources and separately owned native phases remain outside this slice. Reviewed sourcee6b9a78b privately backed up; policy264/excluded665/no unexpected/missing and whitespace pass. Connected to ordinary host and implemented/tested; NOT yet installed. Preserve verified annotated checkpoint, then guard current29D74C30, archive rollback, install exact candidate and hidden installed self-test. Main acceptance unchanged;130 validation refresh only after actual installation.
+
+
 ## Physical raw-slot candidate: dynamic lifecycle checks pass (2026-11-11)
 
 Previous assessment turn completed the hybrid feasibility review; no toolchain switch or AOT prototype. Fresh tracker: no new active reports;093/121/132 unfinished,081/133 deferred. Compiler66808 ACTUALexit0/empty. Linked O0 candidate: actual28-level ownership audit17916 ACTUALexit0/empty,2931 checks; ordinary boulder82629 ACTUALexit0/empty,56 checks,zero force/selection differences and settled roots. Candidate remains uninstalled; normal1ca99822/SHA29D74C30 unchanged.
