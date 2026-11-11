@@ -121,8 +121,8 @@ struct GamepadCarrierInput {
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
  void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
  bool connected()const{return pad&&SDL_GamepadConnected(pad);}
- bool shift()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));}
- bool control()const{return connected()&&leftTriggerDown;}
+ bool shift()const{return connected()&&leftTriggerDown;}
+ bool control()const{return connected()&&SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);}
  bool fast()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));}
  static bool sidebarTrigger(int value,bool& down,bool allowed){const bool next=triggerPressed(value,down),pressed=next&&!down;down=next;return pressed&&allowed;}
  static void sidebarTriggerTests(){bool down=false;int checks=0;auto check=[&](bool value){++checks;if(!value)throw std::runtime_error("R2 sidebar toggle must require a fresh permitted trigger press");};check(!sidebarTrigger(0,down,true));check(sidebarTrigger(9000,down,true));check(!sidebarTrigger(32767,down,true));check(!sidebarTrigger(6000,down,true)&&down);check(!sidebarTrigger(0,down,true)&&!down);check(!sidebarTrigger(9000,down,false)&&down);check(!sidebarTrigger(32767,down,true));check(!sidebarTrigger(0,down,true));check(sidebarTrigger(9000,down,true));std::cout<<checks<<" R2 fresh-press sidebar control checks passed\n";}

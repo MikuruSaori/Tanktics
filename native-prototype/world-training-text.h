@@ -34,7 +34,7 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 // contains only printable ASCII, so byte count matches that recovered unit count.
 // The viewer supplies its display clock; original render-rate equivalence is unproved.
 //User-approved controller wording; original script text is retained verbatim.
-std::string trainingControlText(std::string text,bool controller){if(!controller)return text;const auto replace=[&](const std::string& from,const std::string& to){size_t pos=0;while((pos=text.find(from,pos))!=std::string::npos){text.replace(pos,from.size(),to);pos+=to.size();}};replace("Cruise Control 'C' key or the Thrust 'V' key","Thrust R1 button");replace("'TAB' key","R2 button");replace("'CTRL' key","L2 button");replace("clicking the right mouse button","pressing Square");replace("Left-click","Press Cross");replace("left-click","press Cross");return text;}
+std::string trainingControlText(std::string text,bool controller){if(!controller)return text;const auto replace=[&](const std::string& from,const std::string& to){size_t pos=0;while((pos=text.find(from,pos))!=std::string::npos){text.replace(pos,from.size(),to);pos+=to.size();}};replace("Cruise Control 'C' key or the Thrust 'V' key","Thrust R1 button");replace("'TAB' key","R2 button");replace("'CTRL' key","L1 button");replace("clicking the right mouse button","pressing Square");replace("Left-click","Press Cross");replace("left-click","press Cross");return text;}
 struct TrainingNarration {
  int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;bool controllerInput=false;std::function<void()> typing;
  void reset(){message=-1;revision=0;lifetime=0;shown=0;text.clear();lastValue.clear();}

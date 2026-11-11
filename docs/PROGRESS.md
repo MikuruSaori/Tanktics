@@ -1,5 +1,30 @@
 # Tanktics project record
 
+## TKT-141/142 final optimized combined candidate verified (2026-11-11)
+
+ACTUAL frontend compile0/world6538terminal0/link0. Four independent final same-executable gates exit0:--self-test(28 menu behavior +213 controller navigation/selection +6 sound events),--sound-options-test(95),--world-self-test(including original training text/controller translation),TKT-136-normal(8 real impact/remnant/cleanup +35 launch/root/render/cleanup). Existing source8 real benchmark still reaches impact at58frames and post-momentum velocity(40080,18289,20153). No gameplay physics changed. Physical L1/L2 use still needs user confirmation; no actual hardware press is claimed from text/menu tests.
+
+Candidate native-prototype/bin/tanktics-tkt141142-o2.exe SHA256389B3D61A2FEF4BF26F77A11F7F1FF1E7B313F07DCCC26749CDE78C396726F06,19,699,200bytes,GUI subsystem2. New frontend objecttanktics-tkt141142-main-o2.o,737361bytes,SHA2566154F4170E07813881B4E52D6CB78F02010CE4357DDCC5B9AF64078D100E52DE; new world objecttanktics-tkt141142-world-o2.o. All6 authored modifications already policy-allowlisted; no generated/proprietary payloads or new files. Old normal0CFDE8D4 and old canonical frontendC57A62D9 remain until guarded install.
+
+Next reviewed source-only commit/tag/private backup,then preserve old executable AND canonical frontend together under build-archive/before-controller-menu-swap-20261111,install candidate and replace canonical frontend with the new tested object. Submit separate141/142 structured normal-shortcut checks. Existing136pending validation mentions L2+Cross; if still pending after installation,reissue its same-ticket instructions as L1+Cross while preserving old request/build history. Do not reopen an already accepted136. All other user validations unchanged. Main acceptance boundary/Future4gate/native8 and earlier feature histories retained.
+
+
+## TKT-141 menu direction passes; final gameplay control build compiling (2026-11-11)
+
+ACTUAL optimized frontend compile0. Preliminary independent frontend link against the installed814a42f1 world object passes--self-test(28 native menu behavior,213 controller navigation/selection,6 sound-event checks) and--sound-options-test(95checks). This verifies141 before the separate world compilation finishes; it does NOT claim142installed. Optimized world compile6538 remains live; no C++ edits while it runs.
+
+Final link must use BOTH new tkt141142-main-o2.o and tkt141142-world-o2.o. After final gates, preserve old0CFDE8D4 normal and old canonical frontendC57A62D9,install new normal,AND replace the canonical tanktics-options-main-o2.o with the tested new frontend object. Otherwise a later world-only build would silently lose141. Record its actual new hash and backup path. Keep native8 source814a42f1 behavior, media/menu/settings/campaign gates and current rollback. No separate shortcut, user-visible demo or guessed original behavior introduced.
+
+
+## TKT-141/142 requested controller/menu candidate selected (2026-11-11)
+
+Previous goal turn progressed by installing verified native pebble source814a42f1/hash0CFDE8D4 and backing up handoff534e28cb. Fresh tracker found new141/internal132rev1 and142/internal133rev1; both nowin_progress/revision2. They take priority over plannedFuture4 recovery. Playable baseline remains814a42f1; current branchcodex/playable-integration, previous immutable checkpoint/private backup retained; main unchanged.
+
+Primary delivery candidate combines these two explicitly requested input modernizations. Normal action141: main-menu Credits icon ->Right selects Options instead of Exit, through existing Menu::navigate shared by controller/keyboard. Normal action142: L1 supplies existing Ctrl modifier, L2 supplies existing Shift modifier; R1 flight/R2sidebar unchanged. Hook existing GamepadCarrierInput modifier readers and trainingControlText last-device translation. Original Training1-8 mission-text caches scanned case-insensitively: only explicit Ctrl/Shift reference is Training1line51 tree-force-attack instruction. It will name L1 under controller input and preserve original Ctrl wording for keyboard/mouse. No additional simulation/recovery dependency or new control scheme required.
+
+Implementation bounded to existing menu navigation, two modifier readers and existing translation/expectation. Existing controller menu regression now checks actual Credits Right ->Options entry; existing training wording expectation updated. Requested choices recorded as modernizations, not native-game observations. Next compile frontend and world objects once in optimized form,link combined build preserving814a42f1 gameplay,run relevant menu/world/training/native8 gates,then guarded normal installation and tracker validation handoff. No new separate shortcut/demo or new authored files. Future4 remainsgated until its source-backed specialized owners are completed; not part of this menu/control change.
+
+
 ## Native pebble impacts installed in normal Tanktics (2026-11-11)
 
 INSTALLED normal source814a42f1b1f64d95e9e75be7585763207606ad6b,SHA2560CFDE8D4202FDA334F403397EBAECB3C6CC512AD4012876A3AC758CE3E1B2B4A,19,698,688bytes,GUI subsystem2. Exact normal shortcut target/--unlock-campaign, canonical frontendC57A62D9,candidate/old/rollback/installed hashes verified. Previous6963C156 preserved at native-prototype/bin/build-archive/before-native-pebble-contact-20261111/tanktics-world.exe. Current optimized objecttanktics-tkt136-contact-world-o2.o. Source and annotated checkpoint/native-pebble-contact-verified-20261111 privately pushed; main unchanged. No visible game launch.

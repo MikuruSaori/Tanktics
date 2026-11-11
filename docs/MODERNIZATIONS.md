@@ -303,3 +303,7 @@ User-directed Options polish2026-11-10: original loading panel during actual gal
 User-directed Options presentation refinement2026-11-10: slightly larger labels and lower controls raised8px.
 
 User-directed Options typography2026-11-10: larger pause-like labels capped to their available widths.
+
+## 2026-11-11 — Credits direction and L1/L2 swap (user requested)
+
+TKT-141 explicitly requests Right from the main-menu Credits icon to select Options instead of Exit. The existing direction handler applies this to keyboard/controller navigation; original artwork and mouse targets remain. TKT-142 explicitly requests swapping L1 and L2: L1 is now Ctrl/forced targeting and L2 is Shift/additive selection; R1 remains Thrust and R2 remains the sidebar Tab action. Existing controller training translation follows the new binding (Training1 line51 names L1); original keyboard/mouse script wording remains unchanged and hot-swaps by last input. These supersede the older L2=Ctrl/L1=Shift binding decision and are intentional controller/menu modernizations, not recovered original behavior.
