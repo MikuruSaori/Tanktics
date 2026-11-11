@@ -156,6 +156,8 @@ struct ContactPhysics {
  // Stationary source parents retain child colliders but own impulse response.
  std::function<const ContactObstacle*(int)> anchoredParent;
  bool resourceDynamics=false;std::vector<int> removals;std::function<int(int)> bodyRetirementUID;
+ //A source-less external root is admitted by its real actor owner; portable
+ //resource/body events still require a nonnegative source identity.
  struct ExternalRetirement {int uid=-1,body=-1,source=-1;};
  std::function<std::vector<ExternalRetirement>()> pendingExternalRetirements;
  std::function<void(const ExternalRetirement&)> retireExternal;std::function<void()> externalRetirementsComplete;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
@@ -245,7 +247,7 @@ struct ContactPhysics {
   if(!external.empty()&&(!bodyRetirementUID||!retireExternal||!externalRetirementsComplete))throw std::runtime_error("Missing external retirement owner");
   struct Entry {int uid,body,source;bool external=false,merged=false;};std::vector<Entry> plan;
   for(int body:removals){const int uid=bodyRetirementUID?bodyRetirementUID(body):-1;if(bodyRetirementUID&&(uid<0||uid>=512))throw std::runtime_error("Unknown deferred body retirement UID");plan.push_back({uid,body,-1,false,false});}
-  for(const auto& e:external){if(e.uid<0||e.uid>=512||e.source<0||e.body< -1||(e.body>=0&&bodyRetirementUID(e.body)!=e.uid))throw std::runtime_error("Unknown external retirement UID");plan.push_back({e.uid,e.body,e.source,true,false});}
+  for(const auto& e:external){if(e.uid<0||e.uid>=512||e.source< -1||(e.source<0&&e.body!=-1)||e.body< -1||(e.body>=0&&bodyRetirementUID(e.body)!=e.uid))throw std::runtime_error("Unknown external retirement UID");plan.push_back({e.uid,e.body,e.source,true,false});}
   if(bodyRetirementUID){std::stable_sort(plan.begin(),plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});std::vector<Entry> unique;for(const auto& e:plan){if(!unique.empty()&&unique.back().uid==e.uid){auto& previous=unique.back();if(previous.body<0||previous.body!=e.body||previous.external==e.external||previous.merged)throw std::runtime_error("Aliased deferred retirement UID");previous.merged=true;}else unique.push_back(e);}plan=std::move(unique);}
   std::vector<int> groups;
   std::vector<int> consumed;
