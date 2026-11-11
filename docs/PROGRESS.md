@@ -1,5 +1,24 @@
 # Tanktics project record
 
+## Current playable build: Future 2 installed (2026-11-10)
+
+- Normal application: existing **Tanktics** shortcut, native-prototype/bin/tanktics-world.exe.
+- Installed source: **c3ccd4265aa07ebe18ef45cd8919d0f8f701a370**, branch **codex/playable-integration**.
+- Executable SHA256: **8FA34DB372631AE1F88994885EEC98700D5979AE3E37947A88E1BCC34B02ECC1**; 19,205,632 bytes.
+- Available: Training 1–8; Stone Age, Medieval and Industrial 1–6; **Future 1–2**. Future 3–6 remain unreconstructed.
+- Main remains the accepted recovery point; no merge or user acceptance is inferred.
+
+**Normal-play benchmark delivered:** choose Future → mission 2, finish/skip its original briefing, and play the authored L19 mission. Existing normal host now runs its actual 118-record mission graph, 22 named objects, seven messages, original weapon66 guidance/contact/retirement and firing artwork, rank-specific receiver and powerup plates, rank3 gate, rank5 three-tank cavalry, receiver/remaining-hostile victory and factory-loss defeat. Normal menu Yes retries L19; No returns to Future mission selection. These are recovered original rules, not new gameplay design. Original Future64/68 artwork and the prior Future flyer shadow/Enter menu fixes remain included.
+
+**Actual validation:** eight final optimized child gates passed, wrapper0: focused Future2 (29 weapon +58 outcome +9 startup checks, including1200 ordinary updates), frontend, Campaign/Credits1075, media61, cannon, cargo/navigation, all admitted Medieval/Industrial/Future1/Future2 campaign checks, world-self. Strict D9C414F1→8FA34DB3 installation/hash checks succeeded; actual INSTALLED Future2/frontend/media children then all exited0, wrapper0, empty stderr. Candidate cannon213-byte/cargo912-byte negative-witness stderr hashes match prior checkpoints; remaining logs empty. Logs: world-research/future2-final-*-o2-20261110 andfuture2-installed-*-20261110. No C++ edits after final compiles.
+
+Previous normal sourcec2b44de0/D9C414F1 preserved under native-prototype/bin/build-archive/before-future2-normal-host-20261110/tanktics-world.exe. Verified source checkpoint checkpoint/future2-normal-host-verified-o2-20261110 privately backed up; installation record/tag follows. Closed O0 outcome/startup probes archived under bin/build-archive/future2-outcome-probes-20261110; byte-identical final test executable removed. Objects/evidence retained for efficient rebuilding. No commercial assets, executables or runtime state committed.
+
+**Human validation:** explicit TKT-126, internal117/revision2, ready/Waiting on you, contains actual build/shortcut and concrete steps for Future2. TKT-124/125 prior requests remain separately tracked; ready/monitoring does not mean accepted. TKT-093/121 optional observations remain pending; TKT-120 was deleted and must not be recreated.
+
+**Next priority:** read tracker for new/reopened reports, then inspect original Future3/L20 inventory and select its minimum demonstrated normal-host dependencies. Reuse verified shared systems and preserve original source evidence; do not gate the next level on wholesale frame/engine migration. Continue the full faithful-port objective; Future2 delivery does not imply whole-game completion. Unique unfinished native continuation and ROOT C++ remain preserved and untouched.
+
+
 ## Future2 normal optimized candidate passes combined gates (2026-11-10)
 
 Final SAME-source optimized candidate SHA2568FA34DB372631AE1F88994885EEC98700D5979AE3E37947A88E1BCC34B02ECC1,19,205,632bytes. FrontendO2 andworld32289 compilers ACTUALexit0/empty. Batch53182 ALL8 ACTUALchildExitCode0,wrapper0: actualFuture2focus(weapon29,outcome58,startup9/1200updates),frontend172+6sound,Campaign/Credits1075,media61,cannon,cargo/navigation,fulladmittedMedieval/Industrial/Future1/Future2campaign,world-self. Expected cannon213/cargo912stderr hashes unchanged CB89C209.../B097C388...;remainingstderr empty. Logs future2-final-*-o2-20261110. No C++ edits afterfinalcompiles;policy263/632,no unexpected/missing;diffcheckpasses.
