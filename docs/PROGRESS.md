@@ -1,5 +1,21 @@
 # Tanktics project record
 
+## Future 4 original mission outcomes pass in candidate (2026-11-11)
+
+O0 compile17096/link/run3609 exit0. Loaded type58 contact29 and runtime/all13 templates151 remain passing. Actual L21 outcome scenarios now pass123 checks: factory loss11 projectile-damage calls/81 delayed updates; first authored replacement threshold produces exactly2 original native deployments at101,11 and105,11; protected item and receiver rank thresholds reject equal rank and accept higher rank; actual opened receiver core deaths trigger wave-record36-71 shutdown; friendly cavalry templates8/9/10 land; final enemy count0 produces victory after83 updates. No engine change was needed for the corrected wave test precondition; original exact equality and timer-start order are preserved.
+
+These are normal shared mission/controller/damage/deployment routes with controlled test preconditions, not a full manual playthrough. Gate cycling, loaded cargo destruction and final public menu/retry admission remain to check. Do not install merely because these source tests pass. Installed normal9ACCBE3E/frontendA756AA7C unchanged; public Future4 gate remains. All compiler/test sessions terminal. Preserve the verified source/outcome checkpoint, then test those remaining normal interactions and perform optimized same-build gates before installation. Full native-port goal remains active/incomplete.
+
+
+## Future 4 outcome validation started after template checkpoint (2026-11-11)
+
+Reviewed source b1a72600 and immutable checkpoint/future4-native-templates-verified-20261111 privately pushed before expanding scope. Added original L21 outcome scenarios using its actual records: factory loss, first replacement wave, rank fields21-23/items, friendly cavalry, receiver completion and victory. Controlled rank/position/damage/elapsed-time preconditions follow existing campaign tests; normal VM effects, object damage/removal and deployment still execute. No public menu admission or new gameplay behavior added by these tests.
+
+O0 compile49868/link/run98146: loaded29 and runtime/all13 templates151 still pass; factory-loss scenario passes (11 real damage hits,81 delay updates). The first-wave fixture then fails before arming its expected pair. Inspection confirms the test set timer10 to zero before original record28 had started/reset it, and source condition35 is exact register equality (360 seconds), not a below-threshold comparison. Corrected fixture waits for running10/record30, then supplies elapsed time and exact360-second precondition. No engine changes to make that assertion pass. Compile17096 live. Rank/receiver/cavalry/victory assertions have not run yet; do not label them passing.
+
+Source-less constructed-root cleanup is verified; loaded cargo destruction and gate-cycle coverage remain unfinished. Normal installed9ACCBE3E/frontendA756AA7C unchanged. Next finish outcome check, preserve actual findings, then assess the smallest remaining normal-level admission dependencies rather than widening by assumption.
+
+
 ## Future 4 runtime templates and source-less root cleanup verified (2026-11-11)
 
 Actual compile5986/link passed: initial tank destruction still passes29; the runtime target now has full registration, but its cleanup correctly exposed Invalid pending tank source. The shared queue historically admitted only authored-map sources. Extended the real external root event to source=-1 only with body=-1; the LevelSimulation owner separately validates actual Tank provenance, live private slot, explicit constructed wrapper and shared retirement admission. Portable resource/body events still require nonnegative source identity. No fabricated source IDs or alternate teardown.
