@@ -177,6 +177,8 @@ struct ContactPhysics {
  std::function<void(int,int,int32_t)> liquidTransition;
  std::function<void(int)> afterRootContact;
  std::function<void(int,bool)> rootContactVisit;
+ using PhysicalRootVisitor=std::function<void(size_t)>;
+ std::function<void(const PhysicalRootVisitor&)> sourceRootTraversal;
  //49a360 advances a source root once before49c670's destination contacts.
  //Hosts opt in for roots using the recovered destination pair response.
  std::function<bool(int)> rootPointStep;
@@ -723,7 +725,8 @@ struct ContactPhysics {
  void finishPhysicalStep(){if(!deferredRetirement)flushRemovals();}
  void step(int held=-1,int seeking=-1,ContactVector seekVelocity={},const std::function<bool(int)>& capture={},ContactParentBody parent={}){
   PhysicalParentScope parentScope(*this,parent);settleMembers(held);preparePhysicalStep(held,seeking,seekVelocity);
-  for(size_t group=0;group<states.size();group++)stepPhysicalGroup(group,held,seeking,seekVelocity,capture);
+  if(sourceRootTraversal){for(size_t group=0;group<states.size();group++)if(group<c.stacks.size()&&c.stacks[group].empty())states[group]={};sourceRootTraversal([&](size_t group){stepPhysicalGroup(group,held,seeking,seekVelocity,capture);});}
+  else for(size_t group=0;group<states.size();group++)stepPhysicalGroup(group,held,seeking,seekVelocity,capture);
   finishPhysicalStep();
  }
  bool move(int selected,int dx,int dz){if(!c.pieces.at(selected).active||c.pieces[selected].airborne)return false;int group=c.pieces[selected].group;auto p=position(c.stacks[group].front());double newY=world.height(p.x+dx,p.z+dz)/65536.0-world.parts[c.stacks[group].front()].bounds[2]/65536.0;ContactVector delta{double(dx),newY-p.y,double(dz)};for(int sample=1;sample<=16;sample++){auto part=delta*(sample/16.0);for(size_t other=0;other<c.stacks.size();other++){if(int(other)==group)continue;for(int a:c.stacks[group])for(int b:c.stacks[other])if(collidable(b)&&contactOverlap(box(a,part),box(b))){status="Movement blocked by tank component";return false;}}for(const auto* item:collisionObstacles(int(group))){const auto& o=*item;for(int id:c.stacks[group])if(contactOverlap(box(id,part),box(o))){status="Movement blocked by scene prop";return false;}}if(treeContact(group,part)){status="Movement blocked by grid scenery";return false;}}if(p.x+dx<0||p.z+dz<0||p.x+dx>=world.dimension-1||p.z+dz>=world.dimension-1)return false;translate(group,delta);align(group);water(group);return true;}

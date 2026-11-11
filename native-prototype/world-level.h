@@ -853,6 +853,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.pointGroupContact=[this](int group,int target,ContactVector offset,ContactSweep& hit){return pointPlayableArmedPowerupTankContact(group,target,offset,hit)||pointPlayableBoulderPair(group,target,offset,hit);};
   physics.pointPairResponse=[this](int first,int second){return respondPlayableBoulderPair(first,second);};
   physics.sceneryResponse=[this](int body,const ContactObstacle& leaf,ContactVector previous){return respondPlayableBoulderScenery(body,leaf,previous);};
+  physics.sourceRootTraversal=[this](const ContactPhysics::PhysicalRootVisitor& visit){stepPlayablePhysicalRootSlots(visit);};
   physics.rootContactVisit=[this](int group,bool beginning){if(beginning)beginPlayableBoulderContact(group);else playableBoulderContactGroup=-1;};
   physics.rootPointStep=[this](int group){return playableBoulderContactGroup==group;};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
@@ -1468,6 +1469,18 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  bool powerupContact(int a,int b){for(const auto pair:{std::array<int,2>{a,b},{b,a}}){PowerupContactPlan plan;if(preparePowerupContact(pair[0],pair[1],false,plan)&&applyPowerupContact(plan))return true;}return false;}
  //496bf0 subtype0 against subtype0 uses49e1d0 then496130. Other class9
  //families retain their distinct handlers; a carried body belongs to its rig.
+ //499f80 reads each CURRENT raw slot in ascending order. New actors at a
+ //later UID can run this frame; reused earlier UIDs wait until the next scan.
+ int playablePhysicalGroupForActor(WorldActorLedger::Handle actor)const{
+  if(!actors.valid(actor))return -1;const auto& c=level.components;const int wrapper=actorOwners.wrapperForActor(actor);if(wrapper>=0&&wrapper<int(c.stacks.size())&&c.stacks[wrapper].size()>1&&NativePhysicalLinks::same(actorOwners.wrapper(wrapper),actor))return wrapper;
+  const int body=actorOwners.bodyForActor(actor);if(body<0||body>=int(c.pieces.size())||!c.pieces[body].active)return -1;const int group=c.pieces[body].group;return group>=0&&group<int(c.stacks.size())&&c.stacks[group].size()==1&&c.stacks[group].front()==body&&NativePhysicalLinks::same(actorOwners.body(body),actor)?group:-1;
+ }
+ void validatePlayablePhysicalRootOwners()const{
+  const auto& c=level.components;std::array<bool,512> seen{};for(int group=0;group<int(c.stacks.size());group++){if(c.stacks[group].empty())continue;const int body=c.stacks[group].front();if(!c.pieces[body].active||group>=int(physics.states.size())||!physics.integrates(group)||physics.protectedParts[body]||(carrier.attached&&carrier.held>=0&&c.pieces[carrier.held].group==group))continue;const auto actor=c.stacks[group].size()>1?actorOwners.wrapper(group):actorOwners.body(body);WorldActorLedger::Handle parent;if(!actors.valid(actor)||actor.slot>=512||seen[actor.slot]||playablePhysicalGroupForActor(actor)!=group||!nativePhysicalParent(actor,parent))throw std::runtime_error("Original physical root lost canonical ownership group="+std::to_string(group)+" body="+std::to_string(body));seen[actor.slot]=true;}
+ }
+ void stepPlayablePhysicalRootSlots(const ContactPhysics::PhysicalRootVisitor& visit){
+  if(!visit)throw std::runtime_error("Original physical root traversal lost its visitor");validatePlayablePhysicalRootOwners();for(int slot=0;slot<512;slot++){const auto actor=actors.handle(slot);const int group=playablePhysicalGroupForActor(actor);if(group<0)continue;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))throw std::runtime_error("Original physical root lost parent uid="+std::to_string(slot));if(parent.slot<0)visit(size_t(group));}validatePlayablePhysicalRootOwners();
+ }
  int playableBoulderContactGroup=-1;
  void beginPlayableBoulderContact(int group){
   playableBoulderContactGroup=-1;const auto& c=level.components;if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||group<0||group>=int(c.stacks.size())||c.stacks[group].size()!=1||physics.parented(group))return;const int body=c.stacks[group].front();const auto& part=c.pieces[body];if(!part.active||part.entityType!=9||part.variant!=0||(carrier.attached&&carrier.held==body)||cargoParent(body)>=0||nativeIndependentPhysicalOwned(actorOwners.body(body)))return;
