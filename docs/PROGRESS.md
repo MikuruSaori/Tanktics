@@ -1,5 +1,25 @@
 # Tanktics project record
 
+## TKT-093 opening comparison completed; routing input investigation retained (2026-11-11)
+
+The normal executable remains installed source 59ed5a88, SHA256 6963C15602CC400121E4B6880070A03FD3B2F2F9C8C1CABD2D33EBCC31E295DB. This checkpoint adds observation-only coverage to the existing automated harness; no gameplay change or new installation is claimed.
+
+Actual O0 compile/link passed. All five independent opening comparisons (Medieval 2/5/6 and Industrial 5/6) completed with exit 0. Both presentation-only fast-forward and ordinary immediately acknowledged opening produce the same first NoRoute and zero subject travel over 240 subsequent updates. These exits validate observation completion, NOT patrol correctness. Existing five motion-characterization failures remain failures. In Medieval 2, etank3 is solved second; etank4/private 0 has already reserved the destination footprint. The originally reported right-side etank6 is moving after the earlier installed shared-navigation connection. No additional user observation is assumed.
+
+Original source checks confirm ascending descriptor allocation (4a2a00), rotating one-attempt scheduler including failed attempts (4a4dc0/4a4e40), and occupancy refresh clearing only its word at 5b0efa with four-byte cell stride (4a22d0/4a2650). They do not justify reversing allocation, inventing retries/ranges or changing the accepted skip boundary. Existing scheduler matches. Original 4b22c0 delegates waypoint transition to 4b14e0 and publishes next-node steering through 485920. Evidence retained in world-research/tkt093-opening-scheduler-reservation-source-20261111.json and descriptor-allocation evidence; detailed five-level outputs and four-level batch result JSON retained. No original-runtime startup capture has been established.
+
+Follow-up original 4b14e0 -> 4859f0 and 485920 confirms existing unconditional four-cell release and negative-X/Z waypoint footprint claim; no difference found. Retained world-research/tkt093-opening-reservation-transition-source-20261111.json. Next bounded TKT-093 action: inspect original scene-constructor/request ordering using retained startup events; do not repeat the now-confirmed allocator, skip, scheduler or reservation-shape checks. Preserve the installed working build, all prior feature histories, root unique C++ continuation and main acceptance boundary. Tracker remains development; no validation or resolution request is manufactured. All investigation processes and compilation are terminal.
+
+
+## TKT-093 ordinary-opening comparison selected; skip boundary preserved (2026-11-11)
+
+Previous goal turn progressed by installing59ed5a88/hash6963C156 with nine later-era profile connections. Freshtracker093revision16 soleactive development item;normal unchanged;worktreeHEADfdb7981f clean. Investigation candidate startsM2/L7etank3 on same baseline: observe firstpending/solve/reservation and travel under existing mission-onlyfastforward versus ordinary normal simframes during authored opening. No production skip/routing modification authorized from a comparison alone.
+
+Read exact current contract: skipCutscene is explicitly requested modernization advancing presentation/mission phases without body integration (docs/MODERNIZATIONS.md Enter-skip section); preserve that accepted boundary. Fresh original4a2ab0->4a2a00 confirms ascending descriptor allocator/cursor,matching current ledger; reverse-allocation hypothesis rejected,not implemented. Prior zero-radius/queue contract already confirmed and will not be re-recovered. These source checks narrow timing/input questions without inventing a fix.
+
+Next add bounded read-only normal-opening comparison inside existing automated harness,with real audio/response/mission/planner owners and ordinary dialogue signal,then execute fast/normal cases. Record actual differences or falsification; if inputs differ,recover the original owner before proposing any change. No demo scene/player controls,new source adapter or unchanged executable calledan update. All existing checkpoints/normal copy retained;main/fullgoal unchanged.
+
+
 ## Normal Industrial/Future native-navigation partial update installed (2026-11-11)
 
 INSTALLED normal source59ed5a887cd167f6468a7f1faa7bd4a366632956,SHA2566963C15602CC400121E4B6880070A03FD3B2F2F9C8C1CABD2D33EBCC31E295DB,19,640,320bytes,GUI subsystem2. Exact normalTanktics.lnk target/--unlock-campaign,canonical frontendC57A62D9,oldCCF869E3,candidate andinstalled hashes verified. PriorCCF869E3 preserved/hash-checked at native-prototype/bin/build-archive/before-later-era-native-navigation-20261111/tanktics-world.exe. Current optimized objecttanktics-tkt093-later-era-world-o2.o. Reviewed source/checkpoint/later-era-native-navigation-partial-20261111 privately pushed with explicit partial limits. Main/useracceptance unchanged,no visiblelaunch.
