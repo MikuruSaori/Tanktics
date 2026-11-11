@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Static recompilation: original route kernel matches29 real patrol queries (2026-11-11)
+
+Previous turn progress: originalgrid214instructions/eightdatasets/113512cellsparity and immutable2db5eb20 checkpoint. Freshtracker093rev5/121/132unchanged. PinnedSoftFloat302objects andSwARcx87 compile onWindows;firstarchiver hitcommand-line limit,responsefilefixedlink usingcompletedobjects. Hardwareoracle ACTUALexit1:2756400cases/1345failures,allfsin/fsincos/fptan/fpatan/fyl2x/fyl2xp1;all exactcategories usedbythisroute slice pass,unmaskedchecks0. Do NOT claimwholeFPUverified. Transcendentalsareexplicitbroader-adoption limitation.
+
+Addedoriginal4a50b0 initializer tokernelmode;source17functions/no reportedunsupportedwarnings. Generatedkernel/runner ACTUALcompile0. Actualhostroute-export9185 compile0;firstexecution failedbeforequeuedscriptgoalconsumption. Corrected60855compile0/actualexport0after4ordinaryframes:29StoneAge1-6startingpatrol queries withreal currentoccupancy/admission/endpoints/RNG. Onefirstmanualrunner commandnamednonexistentref0andreturnedinvalidinput3;notcountedvalidation. ActualfirstL0ref10 exit0,then full29matrix passed29/failed0. Availability,everypathnode,endpoints,finalrandomstate match;buffer guards/ABIpass. PersistentFPUcontext,pureSoftFloatforced;alloriginalkernelcalls/RNGexecute,no fake callbacks.
+
+Thisisimplemented/tested isolatedsolverexecution,NOT normalhostconnected/installed/useraccepted. Existing actor-aware policy suppliesadmittedmatrix;fulloriginalwrapper168functions/122indirectsitesnotexecuted. Nextboundedtrialdelivery: reuseactualkernel at ordinary SourceNativePathDescriptors query hook,keep one authoritative RNG/descriptor/grid,validate realnormalpatrol motion andshared affectedpaths onisolatedcandidate. Preserveverifiedsourcecheckpointbeforethatbridge. No majorengine switch ornormalexechange;currentC4E00119 remains. Authoredfloatbuild/routeharness policy273/no unexpected/missing;no compiler/testlive. See docs/STATIC-RECOMP-TRIAL.md forlimitations. Backlog preserved,trialtakes priority byexplicituserrequest.
+
+
 ## Static recompilation: original grid executes with real level inputs (2026-11-11)
 
 Trial branch codex/static-recomp-trial;normalC4E00119 unchanged. Previous turn progress: offlineWindowslifter compiled,originalgridcode generated/compiled. Fresh tracker093rev5/121/132 unchanged. REA target was absent afterservice restart;reopened exact originalPEefb9650f (no configuration repair). Original4ab9a0 verifies consecutive material bytes0xa..0xd;4a5010 initializes permission table from loadedTRACKINFO,not executablezeroBSS.

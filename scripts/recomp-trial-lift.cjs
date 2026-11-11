@@ -6,7 +6,7 @@ const exe=path.resolve(process.argv[3]);
 const expected='efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10';
 if(crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!==expected)throw Error('Original PE identity mismatch');
 const mode=process.argv[4]||'grid';
-const entries={grid:'4a26b0,4a5010',route:'4a3a70',kernel:'4a3dc0,4a44b0,4a4ae0,4a4c90,4a3c30,4a3ba0'};
+const entries={grid:'4a26b0,4a5010',route:'4a3a70',kernel:'4a50b0,4a3dc0,4a44b0,4a4ae0,4a4c90,4a3c30,4a3ba0'};
 if(!entries[mode])throw Error('Expected grid, route or kernel mode');
 const evidence=path.join(root,'world-research/static-recomp-trial'),symbols=path.join(evidence,'symbols');
 fs.mkdirSync(symbols,{recursive:true});

@@ -93,3 +93,15 @@ lifter, not a playable Windows runtime or an installed Tanktics executable.
 Actual lift of original wrapper4a3a70 emits168functions/7505instructions with no reported unsupported sites,but122 indirect dispatch sites and204 x87 helper operations. This is a static reachable graph,not proof each dependency executes for a route.
 
 The coherent flood/trace/endpoint kernel (4a3dc0,4a44b0,4a4ae0,4a4c90,4a3c30,4a3ba0) lifts16functions/1254instructions,no indirect dispatch sites,204 x87 operations. Next bounded step is preserve exact x87 arithmetic using the tool's pinned SoftFloat implementation,then execute this kernel with genuine grid/descriptor inputs and original RNG state. Do not substitute host-double stubs. Neither route variant has compiled/executed yet. Compare the cost of the original actor-wrapper bridge after the kernel works;do not silently turn this into a full Windows runtime port.
+
+## Route execution checkpoint (2026-11-11)
+
+Built pinned SoftFloat3e (302 objects,8086 NaN specialization,thread-local state) and SwARc x87 model on Windows using upstream source/configuration lists. The initial archive invocation exceeded the Windows command-line limit; a response file fixed linking without recompiling completed objects. Strict floating-point options remain enabled.
+
+Upstream hardware oracle ran2,756,400cases:1,345failures,all in fsin/fsincos/fptan/fpatan/fyl2x/fyl2xp1 categories;unmasked-exception checks0failures. Every exact-operation category used by this route slice passes. This does NOT qualify the entire x87 model or whole-game math. Transcendental discrepancies remain an explicit concern before broader adoption.
+
+With original4a50b0 direction-table initialization included,the kernel translates17functions with no reported unsupported sites/warnings. Generated code and route runner compile. A real ordinary-host fixture exports29 starting-patrol requests across StoneAge1-6 after4ordinary startup frames,including complete actor occupancy,admitted cells,descriptor endpoints and actual source RNG seed. The first1-frame export failed because script packets were not consumed yet;the corrected export succeeds. Reference solver uses a local RNG copy and does not mutate the world.
+
+All29 ACTUAL translated-kernel runs exit0: availability,path node count/every node,adjusted endpoints and final RNG state match the current recovered solver. Queue/path buffer guards and ABI checks pass. SoftFloat-only paths are forced,with persistent original FPU context across calls. Both original RNG and flood/trace arithmetic execute from generated code;there are no success callbacks or original-call stubs.
+
+The query boundary currently supplies admitted cells from existing original actor-aware policy;it does NOT execute the full original actor wrapper4a3a70. This is a coherent solver-kernel interface,not proof of complete original actor-memory or Windows runtime integration. Next trial step: connect the same reusable generated kernel to the ordinary SourceNativePathDescriptors query hook in the isolated build,then validate actual patrol motion and shared affected behavior. Normal installed Tanktics remains unchanged.

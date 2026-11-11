@@ -125,6 +125,7 @@
 !/native-prototype/progress-report.md
 !/native-prototype/recomp-trial/grid-runner.cpp
 !/native-prototype/recomp-trial/guest-memory-windows.cpp
+!/native-prototype/recomp-trial/route-runner.cpp
 !/native-prototype/recomp-trial/swarc-pe-sections.patch
 !/native-prototype/run-audio-validation.cjs
 !/native-prototype/runtime-fix-report.md
@@ -265,6 +266,7 @@
 !/scripts/inspect-world-terrain.cjs
 !/scripts/preview-scene-models.cjs
 !/scripts/recomp-trial-build.cjs
+!/scripts/recomp-trial-float-build.cjs
 !/scripts/recomp-trial-grid-input.cjs
 !/scripts/recomp-trial-lift.cjs
 !/scripts/repository-policy.json

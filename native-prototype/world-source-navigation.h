@@ -296,6 +296,51 @@ inline void sourceNativeShorelineIntegrationTests(){
  for(bool boat:{false,true}){auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(0));systems.audio.point=[](){return ContactVector{};};sim.physicalInput();check(systems.skipCutscene()>0&&systems.control,"Native shore integration uses actual ordinary StoneAge1 opening");sim.step();int group=-1;for(const auto& a:sim.activation.assemblies)if(sim.drive.actorStats(a.group).active&&(boat?sim.nativeBoat(a.group):a.owner==sim.playerCarrier.owner&&!sim.nativeBoat(a.group))){group=a.group;break;}check(group>=0,"Native shore route uses original basic-tread or amphibious tank");auto owner=std::static_pointer_cast<SourceNativeNavigation>(systems.nativeCombat->nativeNavigationOwner);check(bool(owner),"Normal StoneAge1 owns the actual recovered native route phase");const int body=level->components.stacks[group].front();int patrol=-1;for(const auto& a:sim.activation.assemblies)if(sim.nativeBoat(a.group)){patrol=a.group;break;}check(patrol>=0,"Original water route has its authored amphibious owner");const auto start=sim.physics.position(level->components.stacks[patrol].front());int targetX=-1,targetZ=-1;for(const auto& record:systems.actors.data.program.records)for(const auto* branch:{&record.yes,&record.no})for(const auto& command:*branch)if(command.opcode==32&&systems.actors.tankGroup(command.args[0])==patrol){const int x=command.args[1],z=command.args[2];if(std::hypot(x-start.x,z-start.z)>1&&sim.physics.world.cells[sim.physics.world.cell(x,z)].water){targetX=x;targetZ=z;}}check(targetX>=0,"Native shore fixture uses a distinct water-tagged endpoint from the original boat script");check(boat?sim.actorDestination(group,targetX,targetZ):sim.drive.select(body)&&sim.playerMovePacket(group,targetX,targetZ,0),"Ordinary input queues original authored water endpoint");bool ready=false,failed=false;int visits=0;for(;visits<128&&!ready&&!failed;visits++){sim.advanceRoutes(256,0);sim.step();const auto* row=owner->paths.forActor(sim.actorOwners.wrapper(group));check(row,"Native shore descriptor retains actual canonical actor");ready=row->result.ready();failed=sim.drive.orders[group].result==DrivePathResult::Failed;}std::cout<<"Normal native shore boat="<<boat<<" ready="<<ready<<" failed="<<failed<<" visits="<<visits;const auto* finalRow=owner->paths.forActor(sim.actorOwners.wrapper(group));if(finalRow)std::cout<<" solve="<<int(finalRow->result.status)<<" nodes="<<finalRow->result.nodes.size()<<" start="<<finalRow->result.start[0]<<","<<finalRow->result.start[1]<<" goal="<<finalRow->result.goal[0]<<","<<finalRow->result.goal[1];std::cout<<std::endl;check(boat?ready&&!failed:failed&&!ready,"Original native route preserves basic-tread refusal and amphibious authored-water access");}
  std::cout<<checks<<" actual ordinary StoneAge1 native shoreline input and route checks passed\n";
 }
+// Offline recompilation input export. Uses ordinary loaded mission actors and
+// the existing authoritative occupancy/admission snapshot, without issuing new
+// orders or advancing the world's RNG for the reference query.
+inline void sourceRecompRouteInputTests(){
+ int exported=0;
+ for(int levelIndex:{0,1,2,3,4,5}){
+  auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(levelIndex));
+  auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;
+  sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(levelIndex));
+  systems.audio.point=[](){return ContactVector{};};sim.physicalInput();
+  if(systems.skipCutscene()<=0||!systems.control)throw std::runtime_error("Route export lacks normal mission control");
+  for(int tick=0;tick<4;tick++){sim.advanceRoutes(256,0);sim.step();}
+  const auto snapshot=sourceNavigationSnapshot(sim,&systems);
+  if(!snapshot.completeAlternate())throw std::runtime_error("Route export lacks actual actor occupancy");
+  std::vector<bool> patrol(systems.actors.data.named.size());
+  for(const auto& record:systems.actors.data.program.records)for(const auto* branch:{&record.yes,&record.no})
+   for(const auto& command:*branch)if(command.opcode==32)patrol.at(command.args.at(0))=true;
+  for(int ref=0;ref<int(patrol.size());ref++)if(patrol[ref]){
+   const int group=systems.actors.tankGroup(ref);if(group<0)throw std::runtime_error("Route export lost source tank");
+   const auto stats=sim.drive.actorStats(group);const auto& state=systems.nativeCombat->get(group);
+   if(!stats.active||!state.scriptedMove||!state.pendingMove.valid)throw std::runtime_error("Route export lost actual script goal L="+std::to_string(levelIndex)+" ref="+std::to_string(ref)+" active="+std::to_string(stats.active)+" scripted="+std::to_string(state.scriptedMove)+" pending="+std::to_string(state.pendingMove.valid));
+   const auto& c=level->components;const auto at=sim.physics.position(c.stacks[group].front());
+   const int track=c.pieces[stats.tracks].variant,owner=c.pieces[stats.radar].variant;
+   const int index=sim.actors.nativeTankIndex(sim.actorOwners.wrapper(group));
+   const bool enemy=level->activationSetup.players.at(owner).control==2;unsigned weight=0;
+   for(int i=0;i<sim.cargo[group].count;i++)weight+=NativeNavigationPolicy::attachmentWeight(sim.cargo[group].members[i].type);
+   const NativeGridPath::Point start{{NativePathDescriptor::startCoordinate(int32_t(at.x*65536)),NativePathDescriptor::startCoordinate(int32_t(at.z*65536))}};
+   const NativeGridPath::Point goal{{NativePathDescriptor::coordinate(int32_t(state.pendingMove.x*65536)),NativePathDescriptor::coordinate(int32_t(state.pendingMove.z*65536))}};
+   const uint32_t seed=sim.physics.randomState;uint32_t referenceSeed=seed;
+   NativeGridPath solver(level->def.dimension,level->def.dimension);NativePathAvoidance avoidance;
+   const auto result=solver.solve(snapshot.grid,start,goal,track,owner,index,uint8_t(weight),enemy,0,0,avoidance,[&](){referenceSeed=referenceSeed*0x41c64e6bu+0x3039u;return int((referenceSeed>>16)&0x7fffu);});
+   std::vector<uint8_t> bytes;auto word=[&](uint32_t value){for(int i=0;i<4;i++)bytes.push_back(uint8_t(value>>(i*8)));};
+   bytes.insert(bytes.end(),{'T','R','P','I'});
+   for(uint32_t value:std::array<uint32_t,15>{{1,uint32_t(level->def.dimension),uint32_t(start[0]),uint32_t(start[1]),uint32_t(goal[0]),uint32_t(goal[1]),seed,uint32_t(result.ready()),uint32_t(result.status),referenceSeed,uint32_t(result.nodes.size()),uint32_t(result.start[0]),uint32_t(result.start[1]),uint32_t(result.goal[0]),uint32_t(result.goal[1])}})word(value);
+   for(auto mask:snapshot.grid.masks)word(mask);
+   for(int z=0;z<128;z++)for(int x=0;x<128;x++)bytes.push_back(uint8_t(x<level->def.dimension&&z<level->def.dimension&&snapshot.grid.admit(x,z,track,owner,index,uint8_t(weight),enemy,NativeNavigationPolicy::Request::Alternate)==NativeNavigationGrid::Admission::Accepted));
+   for(auto node:result.nodes){bytes.push_back(uint8_t(node[0]));bytes.push_back(uint8_t(node[1]));}
+   std::ofstream out("world-research/static-recomp-trial/route-inputs/L"+std::to_string(levelIndex)+"-ref"+std::to_string(ref)+".bin",std::ios::binary);
+   out.write(reinterpret_cast<const char*>(bytes.data()),std::streamsize(bytes.size()));
+   if(!out)throw std::runtime_error("Cannot write route trial input");
+   std::cout<<"Route input L="<<levelIndex<<" ref="<<ref<<" ready="<<result.ready()<<" nodes="<<result.nodes.size()<<" seed="<<seed<<" finalSeed="<<referenceSeed<<std::endl;++exported;
+  }
+ }
+ std::cout<<exported<<" genuine starting-patrol occupancy and reference route inputs exported\n";
+}
 inline void sourceNativeWaypointArrivalTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};NativeWaypointArrival arrival;const std::array<int32_t,2> goal{0,0};arrival.reset(1448);check(!arrival.blocked({10*65536,0},goal)&&arrival.current==0,"Blocked distant waypoint cannot grow group arrival tolerance");for(int step=1;step<=3;step++)check(!arrival.blocked({5*65536,0},goal)&&arrival.current==362*step,"Original sqrt increment grows only on blocked visits within maximum");check(arrival.blocked({5*65536,0},goal)&&arrival.current==1448,"Fourth blocked visit reaches original group tolerance without overshooting");check(arrival.blocked({5*65536,0},goal)&&arrival.current==1448,"Further blocked visits clamp original signed private maximum");arrival.reset(0);check(arrival.current==0&&arrival.maximum==0&&!arrival.blocked({65536,0},goal)&&arrival.blocked(goal,goal),"New single-tank order resets prior group tolerance and requires original zero-radius distance");check(NativeWaypointArrival::within({3*65536,4*65536},goal,5*256)&&!NativeWaypointArrival::within({3*65536,4*65536},goal,5*256-1),"Original separate fixed squared spills include exact diagonal boundary only");check(NativeWaypointArrival::within({-3*65536,-4*65536},goal,5*256),"Signed world offsets retain the original squared-distance boundary");arrival.reset(100);check(arrival.blocked({16384,0},goal)&&arrival.current==100,"Small packet radius clamps the first sqrt increment");std::cout<<checks<<" original native blocked-waypoint arrival tolerance checks passed"<<std::endl;
 }
