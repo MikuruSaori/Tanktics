@@ -1,5 +1,11 @@
 # Tanktics project record
 
+## Esc menu navigation installed; TKT-129 validation requested (2026-11-10)
+
+Normal executable now source053d487d, SHA256AADAEC77C996ED2A4B633B3C7E5466F3D676FFC5740E9384F1C0D2C8FE274679,19280896bytes; same Tanktics shortcut, PE subsystem2. Fresh Esc follows existing Back paths in campaign/training/save/credits/Options/galleries, opens existing quit confirmation on main, and cancels an active confirmation first. Repeats are consumed; pending keyboard/controller activation is cancelled. Existing controller Back behavior is unchanged. Approved/requested modernization, awaiting user validation/acceptance; main unmerged.
+
+All FOUR optimized combined gates ACTUALexit0/empty: self41retry/5input/28behavior/209navigation/6sound; menus111save/36slot/1075campaign-credits; Options71; media61. Installed self ACTUALexit0. Reused exact verified sticky-contact world O2 object; no gameplay TU recompile or changed world behavior. Source053d487d plus immutable checkpoint/tkt129-escape-verified-20261110 privately pushed. Guarded rollback at bin/build-archive/before-tkt129-escape-20261110 contains prior8395E44D. Structured TKT-129 request uses normal shortcut/current exact hash and concrete Esc menu/prompt/repeat checks. Next: fresh tracker and investigate TKT-130 original boulder lower-body sideways response, then Future3 mission outcomes. Earlier093/121 pending observations remain, no speculative re-investigation. All compiler/test handles terminal.
+
 ## TKT-129 selected: keyboard Esc menu navigation (2026-11-10)
 
 Final optimized frontend compile ACTUALexit0/empty. Same combined candidate retains the exact verified sticky-contact world O2 object; all FOUR final gates ACTUALexit0: frontend self (including fresh Esc routes/repeat/confirmation/save-edit/pending-action checks), menus, Options and media. Initial self failed only because the new test expected Enter-release to be consumed by activateKey during a confirmation; existing correct guard returns false without activation. Corrected that expectation, not production behavior, and added failed-check index reporting. No gameplay TU rebuilt or behavior changed. Policy264/no unexpected/missing anddiff whitespace pass; reviewed source checkpoint and guarded installation next.
