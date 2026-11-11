@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-117 Machine Gun spread installed in normal Tanktics (2026-11-10)
+
+Normal playable copy updated to source0ccd3611410e2e397709695808ef5d467622532d; SHA2565A0A53AF2C0D3E87FE910FA6CC2D2814EDEE30D81F357D15831E872A48509C1D;19,089,408 bytes. Same Tanktics shortcut/unlock option, main unmerged. Delivery: recovered original offsets; implemented/tested; connected to normal Machine Gun34 fire; installed; user acceptance pending. All6 final optimized actual child gates passed. Cannon213/cargo912 diagnostics byte-identical118, remaining empty. Actual INSTALLED focused117 and frontend media checks passed/empty stderr.
+
+Guarded install asserted oldA362940D/new5A0A53AF, preserved bin/build-archive/before-tkt117-machinegun-spread-20261110/tanktics-world.exe (22e07a06/A362940D), closed only exact normal executable if present, copied/reasserted hash. Immutable source checkpoint checkpoint/tkt117-machinegun-spread-verified-20261110 and feature source privately backed up. Explicit117 fix validation requested with ordinary Industrial1 initial Machine Gun firing (Ctrl other starting friendly also supplies harmless comparison), expected varied yellow source tracer fan and unchanged alternate barrels/burst clocks. No temporary inventory/demo/controls added.
+
+Next candidate121: source-backed boulder angle/neighbor-contact pause; do not skip native rollback phase merely for smoother appearance.122 arrow-key menu modernization follows.119 original-game confirmation received but status resolution blocked by automatic approval review pending chat confirmation; no continued119 physics investigation.093 clarification untouched. Future1 existing bounded effect-frame outcome failure remains preserved/gated.
+
+
 ## TKT-117 Machine Gun34 final optimized candidate verified (2026-11-10)
 
 Previous turn was verified ticket-deletion confirmation; this turn made source-backed gameplay progress. Final SAME-source candidate SHA2565A0A53AF2C0D3E87FE910FA6CC2D2814EDEE30D81F357D15831E872A48509C1D,19,089,408 bytes. All6 actual child checks passed, wrapper0: focus117 (actual34 spread84/16 distinct velocities, normal untouched Industrial1 burst60 shots/drawn, retained52 spread84); full current campaign; cannon; cargo/navigation; world-self; frontend. Logs tkt117-owned-final-*-o2-20261110. Compile owned-images warnings-as-errors empty. Initial campaign fixture mistakenly checked first4 GLOBAL effects; now checks each actual type27 volley actor own drawn image and covered pixels, with no rendering/seed change. Earlier failed candidate must not be reported as final validation.
