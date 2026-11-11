@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## Installed native campaign patrol update (2026-11-11)
+
+**Installed normal playable copy:** source **552347c4**, SHA256 **A85670C3E43C071CD27401A29BBC5FA8AB02D55A815AD830566FEBF74F6E4955**, 19,424,768 bytes, GUI subsystem2. Existing project Tanktics.lnk target verified as native-prototype/bin/tanktics-world.exe with --unlock-campaign. Candidate/current/rollback hashes verified before copying and installed hash reverified afterwards. C4E00119 rollback preserved under native-prototype/bin/build-archive/before-native-campaign-patrols-20261111/tanktics-world.exe. Existing frontend/options/media/controller object retained. No visible game launched for the user.
+
+Normal StoneAge1–4 source mission startup now connects full original navigation and native-path physical movement for authored land patrols, replacing the previous boat-only binding there. This delivers the source-backed patrol implementation preserved before the static-recompilation trial. No recompiled backend is installed. Six final optimized gates passed on the byte-identical candidate; see preceding entry. Narrow original arrival invariants replace obsolete portable-only regression expectations; no gameplay tolerance was invented. Installed baseline actor-puff/common-packet test failures remain explicitly unresolved and were not presented as passing broad suites.
+
+TKT-093 internal84 revision6 is ready/user with a structured fix validation request naming this installed build: check previously idle patrols in StoneAge2–4 and ordinary starting-pair movement around the Part-o-Matic. This is installed/pending user verification, not accepted or resolved. Main unchanged. Immutable source checkpoint checkpoint/native-campaign-patrols-20261111 protects552347c4. Next priority: fresh tracker, then TKT-121 actual transient boulder contact pause using retained StoneAge4 source/video evidence and installed raw-slot/contact-order changes; preserve TKT-132 Training2 and existing user-only/deferred work. Do not repeat static-recompilation feasibility work without a demonstrated missing dependency.
+
+
 ## TKT-093 optimized delivery candidate verified (2026-11-11)
 
 Final candidate SHA256 **A85670C3E43C071CD27401A29BBC5FA8AB02D55A815AD830566FEBF74F6E4955**, 19,424,768 bytes, GUI executable. World compiled C++17/O2/Wall/Wextra/Werror; current accepted normal frontend object reused unchanged. Actual six final candidate gates exit0: patrol-regression, TKT-093 (29 authored moving patrols), native-shore-integration (23 checks: basic tracks refused, amphibious route ready), frontend self-test, world-self-test, cannon launch. Final first three gates and both self-test logs have empty stderr. Cannon diagnostics include deliberate/refused native endpoints but terminal exit0; do not infer failing gates from stderr alone. All results have persisted .exit files under ignored world-research/patrol-delivery-*.
