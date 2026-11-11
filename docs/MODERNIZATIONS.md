@@ -287,3 +287,7 @@ The working port owns its saves in native-prototype/saves and preserves original
 ## Local automatic crash reporting (user requested 2026-11-08)
 
 Development observability modernization: caught gameplay/frontend exceptions save local reports;the local tracker imports them into development-owned tickets with downloadable diagnostics and duplicate suppression. Offline reports wait on disk. This adds no gameplay behavior and sends nothing to external services. Initial capture does not claim every Windows-level fault is handled.
+
+
+## Options and media galleries (user-approved 2026-11-10)
+Intentional frontend modernization: Sound Settings renamed Options, pause display controls exposed alongside original sound sliders, and Animation/Music galleries added. Original menu artwork/fonts/media retained; gallery captions use original mixed-case credits font for readable titles. This layout/navigation is user-requested, not recovered original menu behavior. User approved template and pause-control arrangement; implementation acceptance remains pending.
