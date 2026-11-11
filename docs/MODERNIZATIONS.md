@@ -1,20 +1,14 @@
 # Intentional modernizations
 
-2026-11-10 TKT-124 (user-requested; installed sourcec2b44de0/SHAD9C414F1, explicit user validation pending): Return and keypad Enter press/release the focused frontend menu button through the existing click/audio/action path. Repeats and unarmed releases do not activate items; Alt+Enter retains fullscreen behavior, and save-name/confirmation input keeps its existing controls. This extends TKT-122 keyboard navigation and is not claimed as original keyboard behavior.
-
-2026-11-10 TKT-122 (user-requested; installed frontend sourcea46b5ee6/SHA62BBF0DF, user validation pending): arrow keys navigate frontend menus through the same existing controller focus graph, including row-by-row campaign/training order. Existing gameplay pause arrow adjacency remains shared with controller input. This is a keyboard accessibility modernization, not observed original behavior.
-
-2026-11-10 TKT-116 (user-requested, implementation under test): delayed HUD names may identify the actual item inside an active forcefield. The ordinary two-second name delay and original source name tables are reused. A separate read-only candidate query admits protected components and serialized powerups for naming; ordinary cursor, click, pickup and attack eligibility retain their existing rules. This is an intentional information-display modernization, not claimed original behavior. Installed in normal source4eb60b87/SHA13B70C92 after protected names33 and shared optimized checks; explicit user verification is pending in TKT-116.
-
 2026-11-10 approved green-cursor movement improvement (TKT-114): when hovering scenery near a valid travel point, movement uses the ground coordinates under the green cursor instead of snapping to the scenery center. The user explicitly approved this after reviewing that original43f350 snaps scenery clicks to its origin, original4a2790 blocks occupied scenery cells, and43f250 gives one selected tank zero extra arrival radius. This is an intentional interaction modernization, not recovered original leniency. Water/tread admission, original single/group arrival radii, pathfinding and Ctrl point-attack targeting remain unchanged. Installed in normal build1BE96609/source8e1d5d8e after focused and shared navigation/campaign/menu checks; user gameplay validation is pending in TKT-114.
 
 2026-11-10 boulder stacking decision: preserve the recovered original behavior in which a perfectly centered stack can balance. The user declined an anti-stacking modernization. The verified incline-jam fix remains; this decision adds no new gameplay rule.
 
+2026-10-31 media-preservation rule: every upscaling/enhancement workflow must keep the untouched original assets and enhanced outputs in separate, clearly named folders. Never overwrite or delete originals during processing or experiment cleanup; retain source/output provenance so either version can be selected later.
+
 Keep recovered original behavior separate from requested changes and temporary approximations. The user will identify which category they intend for future requests; record that explicitly instead of silently treating a change as original behavior.
 
-2026-11-10 TKT-103 (user-requested controller refinement, acceptance pending): on campaign selection, left/right traverses enabled campaign emblems in visible row order. It finishes the top row before continuing to the next row; left reverses that sequence. This replaces the nearest-direction choice that could jump from Time Trial to Industrial before Stone Age. It retains original artwork, hover/click/audio paths, campaign availability and numbered mission selection. The user specifically identified campaign selection rather than the first Standard/Tough Game screen. This is a controller modernization, not recovered original keyboard/mouse behavior.
-
-Installed in the normal combined copy as source1b95ae36/SHA785CAD1B;110 controller navigation checks andretained menu/gameplay lifecycle gates pass. Structured TKT-103 user validation pending;main merge andmanual acceptance are not inferred.
+2026-10-30 standing approval: exercise engineering judgment to make necessary fixes and well-supported improvements to safety, correctness, reliability and maintainability without requesting individual approval. Incidental visual or gameplay effects do not automatically require approval; preserve the faithful-game objective, verify the change and briefly record material fidelity tradeoffs. Seek input for deliberate redesign, substantial scope changes or unresolved choices with materially different player-facing outcomes. Existing merge/playable-promotion acceptance remains in force.
 
 2026-10-24 decision: the user approved merging the DualSense controller trial into ongoing core development. The controller mappings, menu navigation/click timing, cursor handoff and launch skip described below are accepted input modernizations for the native game. Haptic and adaptive-trigger output remain deferred.
 
@@ -170,9 +164,37 @@ User requests aspect-shaped windows, fullscreen widescreen startup defaults, a16
 
 2026-10-25 user requests geometric pause-option navigation: Smooth Motion Down ->16:9, aspect-row Down ->Borderless Fullscreen, and Left/Right switches16:9/16:10. Keyboard arrows and controller D-pad share the row graph; Tab still visits all six actions. This refines the requested pause/controller modernization.
 
+2026-10-29 movie upscale trial: user requested a conservative example that does not invent detail. A separate12-second comparison uses conventional bicubic scaling with an optional weak deblock pass, preserving original frame timing. Trial only; user preference/classification and any in-game adoption remain pending. Restored original AVIs remain authoritative and untouched; no new game option or playback change was introduced.
+
+2026-10-29 AI movie upscale trial: at the user's request, prepared a separate Real-ESRGAN comparison with original,50% blend and fullAI variants. The model may infer texture and introduce temporal inconsistencies; its output is not recovered original detail. Review only; no adoption/default/game integration is accepted. Restored disc AVIs remain authoritative.
+
+
+2026-10-29 AI movie temporal filtering trial: user requested grass-flicker reduction for the full AI sample. Separate seven-frame adaptive temporal-denoise review clips preserve 25 fps and original excerpt audio. Optional presentation experiment only; temporal smoothing may soften moving texture or leave trails. User acceptance of these settings and in-game adoption remain pending; original disc movies remain authoritative.
+
+
+2026-10-29 RealBasicVSR trial: user requested a free video-specific AI sample for grass shimmer. Prepared a separate original/Real-ESRGAN/RealBasicVSR comparison and standalone12-second video using official EMA weights and overlapping temporal windows. This is optional reconstructed presentation, not recovered original detail. Model choice/settings and in-game adoption remain pending user motion review. Original disc movies remain authoritative and untouched.
+
+
+2026-10-29 user selects Real-ESRGAN and requests all seven movie upscales with final cleanup; explicitly approves1280x960 for all seven for the2560x1600 laptop display. Completed separate enhanced MP4 assets with full AI and gentle temporal filtering, original timing and complete soundtrack. This accepts offline enhanced asset preparation, not a switch in game playback or replacement of authoritative disc AVIs. Reconstruction/smoothing is intentional modernization; game integration remains unrequested.
+
+
 ### 2026-10-29 — Requested enhanced media adoption
 
 The user explicitly requested integrating all seven supplied enhanced animations and the soundtrack into the playable build, superseding the earlier asset-preparation-only scope. Use the approved1280x960 movie artwork with original timing and embedded sound. Preserve native startup and scripted campaign movie events. The supplied exit clip is a promotional outro and is adopted for confirmed program exit; it is distinct from the absent native campaign-ending end.avi. Direct Windows Media Foundation decoding is a platform implementation choice. CD soundtrack content, track assignments and Music-volume linkage are fidelity work, not a musical redesign. Native pause/outcome fade envelopes remain a separate uncompleted detail.
+
+
+## Approved renderer memory-safety correction — 2026-10-30
+
+The original46a600 polygon renderer reads actor-layout liquid fields from transient/effect owners. For the final two live effect slots910/911, those reads fall beyond the original912-record allocation; their values are undefined and cannot be recovered as stable original behavior. A real native catapult-fragment rendering regression encountered this boundary.
+
+The user-approved correction treats only those two out-of-allocation liquid reads as zero/dry, preventing a native frame failure without inventing liquid state. All in-range reads continue to use actual native memory/history, with the existing unknown-state refusals; invalid/stale owners still refuse. This is a narrowly bounded stability modernization, not recovered original behavior or a general dry fallback. Catapult destruction and17 exact visible redraw comparisons pass with it. The user explicitly accepted this safety fix on2026-10-30. It remains on the feature/integration branch; the normal playable executable and main are unchanged, and this acceptance does not promote unfinished native integration work.
+
+2026-10-31 requested presentation option: user likes the isolated Real-ESRGAN main-menu result and requests a future shared Original/Enhanced toggle for all menu artwork AND seven videos. Complete assets/manifest/native-loader example are prepared externally in C:\Games\Tanktics Menu Experiment\menu-pack-v1, with untouched sources preserved separately. Original video runtime files are source-resolution compatibility transcodes with no AI/denoise, distinct from untouched AVIs. Native toggle, rendering integration and release promotion are not installed by this asset preparation; remaining screens/animation require user review.
+
+
+### 2026-10-31 — Shared original/enhanced presentation selection
+
+User accepted the isolated all-menu artwork and requested one in-game switch, temporarily bound to0, for original/enhanced menus, pause art, animated menu cursor and all seven videos. This is an intentional presentation modernization. Geometry and simulation stay at their existing resolutions/behavior. Runtime menu/cursor changes require no restart; active videos retain their stream and subsequent clips use the selected bank. The preference persists. In-game feature review and promotion remain pending; original media is preserved separately.
 
 
 ### 2026-10-31 — Opening-video window fill
@@ -261,32 +283,9 @@ Consume the opening skip gesture across mouse, keyboard and controller before al
 
 The original common-text5 retry caption is Play Again? Y/N in font4. Under the user-requested controller translation, last-used controller input displays Play Again? X/O and Cross/Circle answers Yes/No; keyboard/mouse restores the original caption. The earlier requested audio-finished Space/face/Options outcome dismissal may reveal the retry prompt, consumes that gesture, and requires a separate Yes/No answer. Original automatic100-visit loss retry timing and the audio-finished admission requirement remain separate. This is controller/input modernization, not claimed original controller behavior.
 
-
-## Approved renderer memory-safety correction — 2026-10-30
-
-The original46a600 polygon renderer reads actor-layout liquid fields from transient/effect owners. For the final two live effect slots910/911, those reads fall beyond the original912-record allocation; their values are undefined and cannot be recovered as stable original behavior. A real native catapult-fragment rendering regression encountered this boundary.
-
-The user-approved correction treats only those two out-of-allocation liquid reads as zero/dry, preventing a native frame failure without inventing liquid state. All in-range reads continue to use actual native memory/history, with the existing unknown-state refusals; invalid/stale owners still refuse. This is a narrowly bounded stability modernization, not recovered original behavior or a general dry fallback. Catapult destruction and17 exact visible redraw comparisons pass with it. The user explicitly accepted this safety fix on2026-10-30. It remains on the feature/integration branch; the normal playable executable and main are unchanged, and this acceptance does not promote unfinished native integration work.
-
-2026-11-05 integration continuation: the reviewed transient-layout reader and this already accepted two-slot bound are now imported into codex/playable-integration.931 focused cold/known/imported/used/stale/terminal-owner and actual L2 polygon clipping checks pass. This is prerequisite source integration; no new safety policy or general dry fallback was introduced. It does not make native polygon effects fully connected to normal drawing.
-
 ## User-requested TKT-044 verification setup (2026-11-07)
 
 The user explicitly requested an easy toolbox check without earning rank or unlocking its receiver. Opt-in --toolbox-check on the existing normal executable prepares original StoneAge1: real friendly tank at preset rank2/kill3/experience17, damaged members, and existing authored toolbox unlocked and placed nearby. Original slowdown/speed/weapon items seed their actual delivery handlers; remaining timers are extended to18000 only in this requested setup, giving time to inspect. Normal magnet pickup/drop and original repair/cancellation/copy cleanup remain the behavior under test. Opening is skipped, ordinary controls/controller wording retained, and this setup awards no campaign/training progress. This is a user-authorized verification aid, not recovered native starting conditions or a change to standard missions. No separate executable or shortcut.
-
-
-## Original campaign saves: controller and platform integration (2026-11-08)
-
-The72byte campaign/profile format,ten named slots,original layouts/fonts,overwrite prompt,name limits and empty-name fallback are recovered original behavior. This is not a battlefield snapshot feature. Existing user-requested controller menu translation extends to these menus:Cross selects/confirms,Circle cancels/returns,Dpad navigates,with X/O or Y/N based on last input. A fresh gesture is required after opening the name editor,consistent with the accepted input-safety policy. These are controller/input modernizations,not original controller behavior.
-
-The working port owns its saves in native-prototype/saves and preserves original game/Downloads material. SDL text input translates to the original UTF16 name field. Bounded invalid-file/slot checks prevent partial live-state replacement;file errors retain the edit and display a short message. These are port safety/error-handling boundaries,not recovered original malformed-input semantics or a gameplay redesign. Source tests pass;normal installation and user validation are recorded separately in PROGRESS.md.
-
-
-2026-11-08 delivery:original campaign Save/Load plus the existing requested controller translation are installed as source1a50869/SHA1F1D7000. Structured user validationTKT-056 is pending;no acceptance/main merge inferred. Source/installed immutable checkpoints and the previous normal executable are preserved.
-
-## Local automatic crash reporting (user requested 2026-11-08)
-
-Development observability modernization: caught gameplay/frontend exceptions save local reports;the local tracker imports them into development-owned tickets with downloadable diagnostics and duplicate suppression. Offline reports wait on disk. This adds no gameplay behavior and sends nothing to external services. Initial capture does not claim every Windows-level fault is handled.
 
 
 ## Options and media galleries (user-approved 2026-11-10)
