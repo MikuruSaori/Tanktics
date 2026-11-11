@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Future 4 carried-crate destruction gap reproduced (2026-11-11)
+
+Verified source55f039e2/tag checkpoint/future4-mission-outcomes-verified-20261111 privately backed up. Fresh tracker still has no open/in_progress reports. Retained original L21 inventory actually contains11 crates and one transmitter, so cargo cannot be dismissed as unrelated to this candidate.
+
+Added focused existing-CLI scope L:21-cargo; it uses the same normal L21 test/real runtime target, promotes an authored eligible crate through registerResource, then performs actual cargoContact. O0 compile33137/link passed. Test reproduces carried crate body46/actor90 with physical parent root128 and5 children (4 tank parts plus crate). Genuine type58 coarse collision then refuses removal admission: rootPlan=1 and all body death events ready, but all component detach preparations reject the extra child. Test exits1; no assertion weakened and no gameplay fix claimed. Source55f mission routes/29+151+123 benchmarks remain protected; installed9ACCBE3E unchanged, Future4 still gated.
+
+Minimum next dependencies are now demonstrated: source497b90/496b00/496a20 must traverse the full physical subtree, not only class0 members; shared tank teardown must admit real cargo children and bind existing cargo position/drop services; ordinary cargo bookkeeping must remain consistent with original UID death order. This fixture's crateUID90 precedes rootUID128, making child-before-root cleanup important. Existing cargoContact/cargoPose/releaseOldestCargo/dropCargo and unheld transmitter retirement already exist; inspect original48a2d0/4893f0/common-parent cleanup contracts before connecting them. Do not invent a source ID, delete cargo to force admission, fake readiness, or expand into unrelated full-frame/flight reconstruction. Transmitter cargo and gate cycle still untested. No compiler/test remains live.
+
+Next resume this exact cargo fixture, resolve the faithful parent/bookkeeping teardown connection, then run gate/menu/retry admission and optimized combined checks before normal installation. The current pending edits are focused test coverage only; the verified engine checkpoint remains55f039e2. Root unique C++/original evidence and main acceptance boundary remain intact. Full-port goal active and incomplete.
+
+
 ## Future 4 original mission outcomes pass in candidate (2026-11-11)
 
 O0 compile17096/link/run3609 exit0. Loaded type58 contact29 and runtime/all13 templates151 remain passing. Actual L21 outcome scenarios now pass123 checks: factory loss11 projectile-damage calls/81 delayed updates; first authored replacement threshold produces exactly2 original native deployments at101,11 and105,11; protected item and receiver rank thresholds reject equal rank and accept higher rank; actual opened receiver core deaths trigger wave-record36-71 shutdown; friendly cavalry templates8/9/10 land; final enemy count0 produces victory after83 updates. No engine change was needed for the corrected wave test precondition; original exact equality and timer-start order are preserved.
