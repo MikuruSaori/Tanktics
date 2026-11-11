@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## Normal hover-tread fix installed (2026-11-11)
+
+INSTALLED normal source69d40ef6, SHA256 A9FE8BD7B81974C101EEB160752D52D93CCA718BA2D3FAF36E9866C719EAD9A3,19,598,848bytes, GUI subsystem2. Exact Tanktics.lnk target/--unlock-campaign and old9B9FC04F/candidate/installed hashes verified. Previous normal executable preserved and hash-checked at native-prototype/bin/build-archive/before-hover-vertical-20261111/tanktics-world.exe. Current optimized object tanktics-tkt140-candidate-world-o2.o; canonical frontend unchanged. Reviewed source/checkpoint/hover-vertical-verified-20261111 privately pushed. No visible game launched. Main and acceptance unchanged.
+
+TKT-140/internal131 revision4 READY/Waiting on you via explicit structured validation for normal Industrial/Future moving enemy hover tanks, clearance after stopping, liquid/pause where available. State matters: original motor power begins with path cursor initialization; an untouched guard may remain grounded. No guessed initial activation/bobbing was added. Thirty actual hover checks and final optimized land/boat/turret/Industrial1 mission/reinforcement controls pass; detailed fixture scope in prior entries.139 awaits its own user validation;138 monitoring;136 remains explicitly deferred;093/137 remaining work continues.
+
+Archived16 obsolete TKT-140 O0 investigation executables/objects under native-prototype/bin/build-archive/tkt140-investigation-20261111 after checking absolute build-directory boundaries and excluding running paths. Current normal, optimized candidate/object and rollback remain accessible; original evidence/logs untouched. No recursive deletion, commercial asset/source commit or discarded unique native continuation.
+
+Next priority after a fresh tracker read: TKT-137 bounded source precision-family audit (preserving original precise families rather than inventing universal spread), then093 native request/admission/retry evidence for remaining patrols. Native8 migration remains the explicit136 dependency. Future4 stays gated while current active bug work is unfinished. Full faithful native-port goal remains active; this installed milestone is not whole-port completion.
+
+
 ## TKT-140 optimized hover and control regressions verified (2026-11-11)
 
 ACTUAL final optimized compile0/link0. FocusTKT-140 exit0/empty stderr:30 normal original-level hover checks,21 land vertical/physical phase,44 native slope/turret,355 liquid entry/exit cue/sprite,6645 boat ripple/level-pose and26 saved-boat startup/vertical checks. Same final optimized candidate L12 profile exit0/empty stderr:22 captured powerup checks,41 Industrial1 startup/weapon lifecycle and61 original reinforcement/rank/victory/defeat checks. Earlier O0 source world-self and L12 also passed; final differences since those O0 production runs are test-only. No unrelated broad repeated checks.
