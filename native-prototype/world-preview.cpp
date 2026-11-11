@@ -19,6 +19,9 @@
 #include "world-sound-events.h"
 #include "training-scene.h"
 #include "crash-report.h"
+#ifdef TANKTICS_RECOMP_ROUTE_TRIAL
+#include "recomp-trial/route-api.h"
+#endif
 
 namespace {
 #include "world-viewport.h"

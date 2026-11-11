@@ -211,6 +211,7 @@ inline void sourcePlayerDestinationTests(){
 struct SourceNativePathDescriptors {
  struct Record {WorldActorLedger::Handle actor;uint64_t allocation=0;NativePathDescriptor path;NativeGridPath::Result result;};
  LevelSimulation& sim;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
+ std::function<void(Record&,const NativeNavigationGrid&,int,int,int,uint8_t,bool,bool)> recompiledSolve;
  explicit SourceNativePathDescriptors(LevelSimulation& s):sim(s),solver(s.level.def.dimension,s.level.def.dimension){}
  Record* lookup(int index){
   if(index<0||index>=int(records.size()))return nullptr;const auto owner=sim.actors.nativePaths[index];if(sim.actors.nativePathIndex(owner)!=index)return nullptr;
@@ -232,7 +233,10 @@ struct SourceNativePathDescriptors {
    auto& row=*lookup(index);const int group=sim.actorOwners.wrapperForActor(row.actor);if(group<0)return false;const auto stats=tankComposition(sim.level.components,sim.drive.data,group);if(!stats.active)return false;
    const int owner=sim.level.components.pieces[stats.radar].variant;const int privateIndex=sim.actors.nativeTankIndex(row.actor);if(owner<0||owner>=int(sim.level.activationSetup.players.size())||privateIndex<0)return false;
    unsigned weight=0;if(group<int(sim.cargo.size())){const auto& cargo=sim.cargo[group];if(cargo.count<0||cargo.count>int(cargo.members.size()))return false;for(int i=0;i<cargo.count;i++){const int type=cargo.members[i].type;if(type<0||type>255)return false;weight+=NativeNavigationPolicy::attachmentWeight(type);}}
-   const int tracks=sim.level.components.pieces[stats.tracks].variant;row.result=nativeSolveDescriptor(row.path,solver,sim.navigationReservations.grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
+   const int tracks=sim.level.components.pieces[stats.tracks].variant;const bool enemy=sim.level.activationSetup.players[owner].control==2;
+   if(recompiledSolve)recompiledSolve(row,sim.navigationReservations.grid,tracks,owner,privateIndex,uint8_t(weight),enemy,mode!=0);
+   else row.result=nativeSolveDescriptor(row.path,solver,sim.navigationReservations.grid,tracks,owner,privateIndex,uint8_t(weight),enemy,mode!=0,random);
+   return row.result.ready();
   });
  }
 };
@@ -241,7 +245,29 @@ struct SourceNativePathDescriptors {
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
  struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
- SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){}
+ SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){
+#ifdef TANKTICS_RECOMP_ROUTE_TRIAL
+  // Exclusive trial backend: a refusal/error never falls back to the manual
+  // solver. The host retains authoritative occupancy, descriptors and RNG.
+  paths.recompiledSolve=[this](SourceNativePathDescriptors::Record& row,const NativeNavigationGrid& grid,int track,int owner,int index,uint8_t weight,bool enemy,bool fresh){
+   auto& path=row.path;const auto start=path.start;const int32_t x=path.x,z=path.z;
+   path.reset(fresh);path.start=start;path.x=x;path.z=z;
+   path.goal={{NativePathDescriptor::coordinate(x),NativePathDescriptor::coordinate(z)}};
+   recomp_trial::RouteQuery query;query.masks=grid.masks.data();query.dimension=grid.width;query.seed=sim.physics.randomState;
+   query.start[0]=start[0];query.start[1]=start[1];query.goal[0]=path.goal[0];query.goal[1]=path.goal[1];
+   query.minimumSquared=path.minimumSquared;query.maximumSquared=path.maximumSquared;query.avoidCount=path.avoidance.count;
+   for(int i=0;i<path.avoidance.count;i++){query.avoid[i][0]=path.avoidance.cells[i][0];query.avoid[i][1]=path.avoidance.cells[i][1];}
+   for(int zz=0;zz<grid.height;zz++)for(int xx=0;xx<grid.width;xx++)query.admitted[zz*128+xx]=uint8_t(grid.admit(xx,zz,track,owner,index,weight,enemy,NativeNavigationPolicy::Request::Alternate)==NativeNavigationGrid::Admission::Accepted);
+   recomp_trial::RouteResult result;char error[512]{};
+   const auto image=std::string(SDL_GetBasePath())+"../../game/tanktics.exe";
+   if(!recomp_trial::solveRoute(query,result,image.c_str(),error,sizeof(error)))throw std::runtime_error(std::string("Recompiled original route failed: ")+error);
+   sim.physics.randomState=result.seed;row.result={};row.result.status=NativeGridPath::Status(int(result.status));
+   row.result.start={{result.start[0],result.start[1]}};row.result.goal={{result.goal[0],result.goal[1]}};
+   path.start={{result.start[0],result.start[1]}};path.goal={{result.goal[0],result.goal[1]}};
+   for(int i=0;i<result.count;i++){row.result.nodes.push_back({{result.nodes[i][0],result.nodes[i][1]}});path.nodes.push_back({{result.nodes[i][0],result.nodes[i][1]}});}
+  };
+#endif
+ }
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
  void cancel(int group){paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
  //4b4690 reads the SOURCE ready descriptor destination for a moving tank.

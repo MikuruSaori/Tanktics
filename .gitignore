@@ -125,6 +125,8 @@
 !/native-prototype/progress-report.md
 !/native-prototype/recomp-trial/grid-runner.cpp
 !/native-prototype/recomp-trial/guest-memory-windows.cpp
+!/native-prototype/recomp-trial/route-api.h
+!/native-prototype/recomp-trial/route-kernel.cpp
 !/native-prototype/recomp-trial/route-runner.cpp
 !/native-prototype/recomp-trial/swarc-pe-sections.patch
 !/native-prototype/run-audio-validation.cjs

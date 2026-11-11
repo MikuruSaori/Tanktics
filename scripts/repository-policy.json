@@ -273,6 +273,8 @@
     "scripts/recomp-trial-lift.cjs",
     "native-prototype/recomp-trial/grid-runner.cpp",
     "scripts/recomp-trial-float-build.cjs",
-    "native-prototype/recomp-trial/route-runner.cpp"
+    "native-prototype/recomp-trial/route-runner.cpp",
+    "native-prototype/recomp-trial/route-api.h",
+    "native-prototype/recomp-trial/route-kernel.cpp"
   ]
 }

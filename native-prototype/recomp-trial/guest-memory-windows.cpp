@@ -1,6 +1,6 @@
-// Windows address arena for the OFFLINE SwARc lifter trial only.
+// Windows address arena for the offline lifter and isolated original-kernel trial.
 // This supplies real committed guest pages; it is not a Win32 game runtime,
-// signal handler, write-watch implementation or proof of playable integration.
+// signal handler or write-watch implementation. Kernel integration is validated separately.
 #include "runtime/guest_memory.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
