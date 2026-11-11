@@ -571,7 +571,9 @@ struct ContactPhysics {
  void angular(int group,ContactVector velocity,bool active=true){
   if(preserveRootRotation&&preserveRootRotation(group))return;
   if(!c.meshes||c.stacks[group].empty())return;const int id=c.stacks[group].front();auto& root=c.pieces[id];
-  if(!partAngularEligible(world.parts[id].flags,active,angularVisible[id]))return;
+  //49a3c0 gates rolling on the physical ROOT actor, never its tread child.
+  const uint32_t flags=motionRootFlags?motionRootFlags(group):world.parts[id].flags;
+  if(!partAngularEligible(flags,active,angularVisible[id]))return;
   int radius=0;for(int value:world.parts[id].bounds)radius=std::max(radius,std::abs(value));
   if(angularUpdate&&angularUpdate(id,velocity,active,radius))return;
   const auto angles=updatePartAngular(*c.meshes,root.pitch,(root.yaw+root.turn*256+root.spinYaw+root.localYaw)&4095,root.roll,int(quant(velocity.x)*65536),int(quant(velocity.z)*65536),radius);

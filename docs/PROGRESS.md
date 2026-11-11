@@ -1,5 +1,32 @@
 # Tanktics project record
 
+## TKT-140 optimized root-angular correction verified (2026-11-11)
+
+ACTUAL final optimized compile0/link0/focus140exit0:0/120 tilted frames,clearance49151,power37,travel8.02921.31hover,66independent angular,21land,44turret,355liquid,6645boat ripple/levelpose and26boat startup checks pass. Same final optimized candidate Medieval1 gateexit0:four actual initial patrols travel,stationary flametank retained,717constructor/weapon/render,15mission/pause,54reinforcement/objective/victory/defeat controls pass. Earlier same-production O0 world-self andL12 startup/weapon/reinforcement/outcomes pass; no claim those broader checks reran optimized. All compiler/test handles terminal.
+
+Candidate native-prototype/bin/tanktics-tkt140-rotation-o2.exe SHA256700EB148B2170E008FE4B7B1DA835F92F2D656ADEBFAE8D8890836863B5905EC,19,626,496bytes. Production diff is only actual-root angular flag selection in ContactPhysics; no gameplay exception/leveling rule or height change. Prior published normal stillce7ba2c0/D821AD68 until guarded install. Source review/policy verification clean,264authored proposals/699excluded matchGit; no new authored files/assets/binaries added.
+
+Next reviewed immutable checkpoint/private source backup, exact normal shortcut/frontend/old/candidate/rollback checks, installation then fresh structured140validation. Preserve prior failed user feedback/build545F994B and history. After this regression delivery, resume093remainingMedieval3-6 navigation coverage after fresh tracker read; no actual widening work was started before addressing140. Mainunchanged/full goalactive.
+
+
+## TKT-140 rolling reproduced and root-flag correction passes O0 (2026-11-11)
+
+ACTUAL unchanged-production baseline O0 compile/link0/focus exit1 reproduces reported behavior: Industrial1/L12 enemygroup18 tread20 tilts in117/120 normal route frames. Physical wrapper flags2e150f have80clear; tread flags4200bc8f have80set. Original49a3c0 angular tail reads rootflags80/free-mode/800/20 and real graphic visibility; original485ab0 class2 constructor confirms wrapper80clear. Existing ContactPhysics::angular incorrectly borrowed treadflags for compound assemblies. Corrected to existing motionRootFlags(group) when supplied, falling back to leaf flags only for the legacy standalone host. No class-based exception, forced leveling, mode rollback or changed hover height. Detached singleton flag access remains unchanged. Retained tkt140-root-angular-source-20261111.json and tkt140-hover-steering-source-20261111.json.
+
+ACTUAL corrected O0 compile/link0/focus0:0tiltedFrames,source clearance49151/65536,power37,travel8.02921;31 actual original-level hover checks pass including prior pause,overheight,liquid andradar-detach fall.66 original independent descriptor0/2 angular controls,21land,44turret,355liquid,6645boat ripple/levelpose and26boat startup controls pass. Same O0 world-self exit0 and L12 mission gateexit0:22captured type27contact,41startup/weapon lifecycle,61reinforcement/rank/victory/defeat checks. No compiler/test live after those O0 results.
+
+Next optimized compile/link and focused140 plus existingMedieval1 route/mission controls to preserve newly installed navigation. If pass, reviewed checkpoint/private backup and guarded normal installation, then fresh structured140 user validation retaining prior failed snapshot545F994B. Normal stillce7ba2c0/D821AD68 until separate install. RemainingMedieval3-6 work remainsscheduled after this regression. Mainunchanged/full goalactive.
+
+
+## TKT-140 reopened rotation regression prioritized (2026-11-11)
+
+Previous goal turn made progress by installingce7ba2c0 nativeMedieval1 navigation; normalD821AD68 remainsinstalled. Fresh tracker093revision14 in_progress and140revision5 REOPENED from user failed validation (build-at-response545F994B): entire hover-tank parts roll during motion. Prior installed/awaiting notes do not override this. Remaining Medieval3-6 profile work has not begun; prioritize this visible regression.
+
+Primary delivery candidate140: same installed baseline, ordinary moving Industrial1/L12 enemy hover tank remains upright while maintaining source clearance. Existing hook ContactPhysics::angular currently tests world.parts[firstMember].flags, so restored source free-mode makes the entire compound assembly eligible using tread bit80. Original485ab0 wrapper has no bit80; original49a3c0 angular admission explicitly reads the ROOT actor flags, not a child tread. Existing motionRootFlags already supplies genuine class2 wrapper flags. Minimum demonstrated correction candidate is this root/child flag selection, not guessed hover leveling or broad engine replacement. Fresh4b3520/4b3580 confirms horizontal steering updates yaw, not a missing arbitrary pitch/roll reset. Retained49a3c0 and original wrapper source provide evidence.
+
+Added actual existing L12 120-normal-frame pitch/roll drift assertion, preserving all previous clearance/power/pause/liquid/radar-loss checks; added existing independent angular control to focused140 selector. No production fix yet. Next O0 baseline to reproduce reported rolling, then use actual-root flag admission and rerun relevant angular/land/boat/turret controls. If verified, optimize/install preserving priorfeatures, then issue fresh structured140validation retaining failed snapshot/history. Mainunchanged/full goalactive.
+
+
 ## Normal Medieval1 native-navigation update installed (2026-11-11)
 
 INSTALLED normal sourcece7ba2c03eeb73e403907996de6627933526e6f2, SHA256D821AD682EFF4C6693892DA1DBCA1B2B20EAE2E0DB034E5592F6E204AE415BCC,19,626,496bytes,GUI subsystem2. Exact Tanktics.lnk target/--unlock-campaign and canonical frontendC57A62D9 verified. Old545F994B preserved/hash-checked at native-prototype/bin/build-archive/before-medieval1-navigation-20261111/tanktics-world.exe. Current optimized object tanktics-tkt093-medieval1-world-o2.o. Reviewed source and immutable checkpoint/medieval1-navigation-verified-20261111 privately pushed; main/acceptance unchanged. No visible game launch.
