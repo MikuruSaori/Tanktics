@@ -263,6 +263,7 @@
     "bug-tracker/start.vbs",
     "bug-tracker/README.md",
     "bug-tracker/tracker.test.cjs",
-    "bug-tracker/crash-import.cjs"
+    "bug-tracker/crash-import.cjs",
+    "native-prototype/menu-options.h"
   ]
 }
