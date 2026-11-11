@@ -15649,3 +15649,5 @@ Normal shortcut SHA2568154E6208FA1F07A9C7C5C5FF58A634D5435E18965A12245F98B20C26F
 
 ## Pause-like Options text installed (2026-11-10)
 Normal shortcut SHA2562EEFE09195477CBDB693299785E8B0053059F9DBA1ACF52747C2698D3CD04813; frontend0d379da8. Sound/display text26px maximum, gallery labels22px with width caps; capture reviewed without overlap. Options95 and self41/5/28/209/6 passed; installed self ACTUALexit0. Prior8154E620 rollback at bin/build-archive/before-options-readable-20261110. Original loading/media, fonts, settings and exact installed gameplay retained. Current tanktics-options-main-o2.o now belongs to0d379da8: preserve this frontend for next combined build. Core work untouched; no main merge/user acceptance inferred. Existing TKT-131 review updated.
+
+Review handoff correction: tracker rejected refreshing TKT-131 because the user has already closed it. Its accepted/closed state was preserved; no reopening or duplicate validation request created. Latest typography is installed as the direct user-requested follow-up.
