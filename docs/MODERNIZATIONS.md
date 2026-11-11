@@ -301,3 +301,5 @@ Options refinement (2026-11-10): latest user direction supersedes detached-icon 
 Options gallery polish (2026-11-10): user requested original loading panel35:2 during genuine gallery/video preparation, symmetric right inset, transparent arrow corners, slightly raised animation tiles and smaller Stop lettering. No artificial loading delay.
 
 Options label follow-up2026-11-10: user requested slightly larger sound/display labels and raised lower settings/gallery buttons; intentional presentation refinement.
+
+Options typography2026-11-10: user requested pause-like readable text, capped by available widths; presentation modernization.
