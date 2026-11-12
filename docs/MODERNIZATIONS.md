@@ -357,3 +357,5 @@ Intentional user-requested replacement of the black out-of-map void with a soft 
 The sky is fitted to the world's original256-color palette so existing scenery/shadow/water blending stays on its recovered indexed path. The normal terrain indices/caches remain intact.
 
 User2026-11-12 resumes isolated sky experiment to try gentle crane-driven cloud parallax. Ground-plane crane displacement drives a slow distant sky scroll using the existing smoothed visual position; camera-only pan and altitude bob do not drive it. No physics, timers or RNG change.
+
+User2026-11-12 requests starry night and eventually24 unique campaign skyboxes. The isolated trial now selects one of24 named deterministic profiles by original era/mission identity; Future4 uses Starry Night. Each profile has separate theme/colors/seed and cached texture, quantized to the original palette. Night stars use a local deterministic generator, independent of game RNG/time. Training retains the original cloud fallback. These are unapproved starting design concepts; configuring future mission skies does not unlock unreconstructed missions or promote sky to normal gameplay.
