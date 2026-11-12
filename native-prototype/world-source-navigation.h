@@ -303,7 +303,7 @@ struct SourceNativeNavigation {
   //4b22c0 releases old cells, claims the real next integer node and publishes40.
   flags|=0x20u;sim.navigationReservations.claim(state.actor,b[0],b[1],order.routeVersion,current.node);flags=(flags&~0x1e0u)|0x40u;
  }
- void afterPhysics(){bool pending=false;for(int index=0;index<96;index++)if(auto* row=paths.lookup(index))pending|=(row->path.flags&9u)!=0;if(!pending)return;const auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeAlternate())throw std::runtime_error("Native path solve requires complete alternate actor occupancy");paths.step(snapshot,[&](){return sim.physics.random();});}
+ void afterPhysics(){bool pending=false;for(int index=0;index<96;index++)if(auto* row=paths.lookup(index))pending|=(row->path.flags&9u)!=0;if(!pending)return;const auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeAlternate()){std::string detail="Native path solve requires complete alternate actor occupancy";for(const auto& row:snapshot.actors)if(!row.currentKnown||!row.alternateKnown)detail+=" [slot="+std::to_string(row.handle.slot)+" generation="+std::to_string(row.handle.generation)+" class="+std::to_string(row.state.nativeClass)+" source="+std::to_string(row.source)+" current="+std::to_string(row.currentKnown)+" alternate="+std::to_string(row.alternateKnown)+"]";sim.nativeNavigationDiagnostic=std::move(detail);throw std::runtime_error("Native path solve requires complete alternate actor occupancy");}paths.step(snapshot,[&](){return sim.physics.random();});}
 };
 bool sourceNativeRouteEndpoint(SourceNativeCombat& controller,int group,std::array<uint8_t,2>& endpoint){
  if(!controller.nativeNavigationOwner)return false;

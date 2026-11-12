@@ -759,6 +759,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
 
  ContactPhysics physics;Crane carrier;TankDrive drive;BirdMagnet bird;EntityActivation activation;CarrierActivation playerCarrier;
  std::unique_ptr<CommandMarkers> contextMarkers;BodyTarget context;ContactVector cursorPoint;bool physicalControls=false,contextPending=false,contextKnown=false,attackHeld=false,attackPending=false,shiftPending=false;
+ std::string nativeNavigationDiagnostic;
  bool pickupHighlightEnabled=true;WorldActorLedger::Handle pickupHoverActor;int pickupHoverBody=-1,pickupHoverSource=-1,pickupHoverObstacle=-1;
  int hoveredEnemy=-1,hoverTicks=0,hoverPhase=0,friendlyHover=-1,friendlyHoverMode=-1;bool hoverVisitActive=false,shiftHeld=false;WorldActorLedger::Handle hoverActor;
  struct PendingLiquidDamage {DamagePacket packet{};bool active=false,native=false;};
@@ -14089,6 +14090,7 @@ void playableFlamethrowerSetupTests(){
 std::string gameplayCrashSnapshot(const LevelSimulation& sim){
  std::ostringstream out;const auto& c=sim.level.components;const auto& p=sim.physics;
  out<<"level="<<sim.level.def.name<<" frame="<<sim.level.powerupTicks<<" paused="<<sim.paused<<" actors="<<sim.actors.count<<" rng="<<p.randomState<<" held="<<sim.carrier.held<<" attached="<<sim.carrier.attached<<"\n";
+ if(!sim.nativeNavigationDiagnostic.empty())out<<"nativeNavigation="<<sim.nativeNavigationDiagnostic<<"\n";
  for(size_t id=0;id<c.pieces.size();id++){const auto& part=c.pieces[id];if(!part.active)continue;const auto actor=sim.actorOwners.body(int(id));const auto point=p.position(int(id));const auto mode=p.motion(int(id));const auto* native=sim.nativeBodyContactPose(actor);out<<"body="<<id<<" uid="<<actor.slot<<":"<<actor.generation<<" type="<<part.entityType<<" kind="<<part.kind<<" variant="<<part.variant<<" model="<<part.model<<" health="<<part.health.value<<" group="<<part.group<<" position="<<point.x<<","<<point.y<<","<<point.z<<" flags="<<p.world.parts.at(id).flags<<" mode="<<mode.bits<<":"<<mode.known;if(native)out<<" nativeParent="<<native->parent.slot<<" nativeFlags="<<native->flags<<" nativeMode="<<native->motion.bits<<":"<<native->motion.known;out<<"\n";}
  for(size_t g=0;g<c.stacks.size();g++)if(!c.stacks[g].empty()){out<<"group="<<g<<" members=";for(int id:c.stacks[g])out<<id<<",";if(g<p.states.size()){const auto& state=p.states[g];out<<" velocity="<<state.velocity.x<<","<<state.velocity.y<<","<<state.velocity.z<<" moving="<<state.moving<<" grounded="<<state.grounded;}if(g<sim.drive.orders.size())out<<" orderResult="<<int(sim.drive.orders[g].result);out<<"\n";}
  out<<"nativeProjectileStage="<<int(sim.nativeProjectileVisitStage)<<"\n"<<sim.nativeProjectileFailureDetail;
