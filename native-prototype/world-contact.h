@@ -159,7 +159,7 @@ struct ContactPhysics {
  //A source-less external root is admitted by its real actor owner; portable
  //resource/body events still require a nonnegative source identity.
  struct ExternalRetirement {int uid=-1,body=-1,source=-1;};
- std::function<std::vector<ExternalRetirement>()> pendingExternalRetirements;
+ std::function<std::vector<ExternalRetirement>(int)> pendingExternalRetirements;
  std::function<void(const ExternalRetirement&)> retireExternal;std::function<void()> externalRetirementsComplete;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
  std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
@@ -240,7 +240,7 @@ struct ContactPhysics {
  void settleGroupMembers(size_t group,int held=-1,const std::function<void(int,int32_t)>& localPose={}){if(group>=c.stacks.size()||c.stacks[group].size()<2||!integrates(int(group))||(held>=0&&c.pieces[held].group==int(group)))return;settleActiveGroupMembers(group,localPose);}
  void settleMembers(int held=-1){for(size_t group=0;group<c.stacks.size();group++)settleGroupMembers(group,held);}
  void flushRemovals(){
-  const auto external=pendingExternalRetirements?pendingExternalRetirements():std::vector<ExternalRetirement>{};
+  const auto external=pendingExternalRetirements?pendingExternalRetirements(-1):std::vector<ExternalRetirement>{};
   if(removals.empty()&&external.empty()){if(externalRetirementsComplete)externalRetirementsComplete();return;}
   //48c390 walks ascending raw actor UIDs across storage owners. Admit the
   //whole batch before releasing a body, static resource or private owner.
@@ -248,13 +248,16 @@ struct ContactPhysics {
   struct Entry {int uid,body,source;bool external=false,merged=false;};std::vector<Entry> plan;
   for(int body:removals){const int uid=bodyRetirementUID?bodyRetirementUID(body):-1;if(bodyRetirementUID&&(uid<0||uid>=512))throw std::runtime_error("Unknown deferred body retirement UID");plan.push_back({uid,body,-1,false,false});}
   for(const auto& e:external){if(e.uid<0||e.uid>=512||e.source< -1||(e.source<0&&e.body!=-1)||e.body< -1||(e.body>=0&&bodyRetirementUID(e.body)!=e.uid))throw std::runtime_error("Unknown external retirement UID");plan.push_back({e.uid,e.body,e.source,true,false});}
-  if(bodyRetirementUID){std::stable_sort(plan.begin(),plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});std::vector<Entry> unique;for(const auto& e:plan){if(!unique.empty()&&unique.back().uid==e.uid){auto& previous=unique.back();if(previous.body<0||previous.body!=e.body||previous.external==e.external||previous.merged)throw std::runtime_error("Aliased deferred retirement UID");previous.merged=true;}else unique.push_back(e);}plan=std::move(unique);}
+  if(bodyRetirementUID){std::stable_sort(plan.begin(),plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});std::vector<Entry> unique;for(const auto& e:plan){if(!unique.empty()&&unique.back().uid==e.uid){auto& previous=unique.back();if(previous.body<0||previous.body!=e.body||previous.external==e.external||previous.merged)throw std::runtime_error("Aliased deferred retirement UID");previous.merged=true;previous.source=e.source;}else unique.push_back(e);}plan=std::move(unique);}
   std::vector<int> groups;
   std::vector<int> consumed;
   for(size_t visit=0;visit<plan.size();visit++){const auto e=plan[visit];if(e.body<0)retireExternal({e.uid,e.body,e.source});else{const int id=e.body,group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);consumed.push_back(id);}
    //48c390 rereads later UIDs after a wrapper destructor marks children.
    //Earlier UIDs retain their mark for the next pass; never discard them.
    if(bodyRetirementUID)for(int body:removals){if(std::find(consumed.begin(),consumed.end(),body)!=consumed.end()||std::any_of(plan.begin(),plan.end(),[&](const auto& entry){return entry.body==body;}))continue;const int uid=bodyRetirementUID(body);if(uid<0||uid>=512)throw std::runtime_error("Unknown newly marked retirement UID");if(uid<=e.uid)continue;if(std::any_of(plan.begin(),plan.end(),[&](const auto& entry){return entry.uid==uid;}))throw std::runtime_error("Aliased newly marked retirement UID");plan.push_back({uid,body,-1,false,false});std::stable_sort(plan.begin()+visit+1,plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});}
+   //48c390 rereads later global slots after each destructor/area response.
+   //Earlier newly marked actors remain pending for the next shared pass.
+   if(pendingExternalRetirements)for(const auto& next:pendingExternalRetirements(e.uid)){if(next.uid<=e.uid||next.uid>=512||next.source< -1||(next.source<0&&next.body!=-1)||next.body< -1||(next.body>=0&&bodyRetirementUID(next.body)!=next.uid))throw std::runtime_error("Unknown newly marked external retirement UID");auto found=std::find_if(plan.begin()+visit+1,plan.end(),[&](const auto& item){return item.uid==next.uid;});if(found!=plan.end()){if(found->external){if(found->body!=next.body||found->source!=next.source)throw std::runtime_error("Aliased live external retirement UID");}else{if(found->body<0||found->body!=next.body||(found->merged&&found->source!=next.source))throw std::runtime_error("Aliased newly marked external retirement UID");found->merged=true;found->source=next.source;}}else{plan.push_back({next.uid,next.body,next.source,true,false});std::stable_sort(plan.begin()+visit+1,plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});}}
   }
   for(int group:groups){auto& members=c.stacks[group];states[group]={};driven[group]=0;driveVelocity[group]={};if(members.empty())continue;
    // 48a350 retains a wrapper while any adjacent tracks/engine or

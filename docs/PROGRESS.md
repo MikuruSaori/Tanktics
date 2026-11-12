@@ -1,5 +1,15 @@
 # Tanktics project record
 
+## Shared native projectile death order verified in Future 4 (2026-11-11)
+
+The prior goal turn only acknowledged already-recorded TKT-093 verification; this continuation resumed actual work. Fresh tracker has no open/in_progress reports. Source3605d430 remains the protected crate checkpoint. Added an observer to the ordinary L21 weapon/cargo fixture: the baseline failed because type58 projectile UIDs133/134 retired before crate90 and tank128 in the same update294. No damage/effect assertion was weakened.
+
+Native projectiles already owned by the recovered shared engine now retire through the existing ascending global-UID cleanup pass alongside body/resource/tank owners, rather than in an earlier combat-only pass. The queue rereads later marked owners after each destructor and retains newly marked earlier UIDs for the following pass. Consumed resource/tank registrations are removed individually; body/resource aliases preserve their real source identity on rediscovery. Unmigrated compatibility shots keep their existing owner. No replacement flight engine, fake gameplay callbacks or new scene was introduced.
+
+O0 compile56563/link/order run exit0: actual update294 order90,128,129,130,131,132,133,134;54 checks, two contacts,10 compression copies,24 clouds. Same candidate captured143/144 passes28 and full L21 loaded29/runtime151/outcomes123. Full cargo59378 exit0 includes crate pickup/carry/delivery, full component/cargo ordering, liquid carry and transmitter checks. This cargo run preceded only the narrow repeated body/resource alias identity correction. Final compile98568/link/order passes54 again; native pebble normal contact8/launch35 pass, training retirement47600 exit0 includes792 authored Training1/2 fall/render checks. Repository policy264/699 matches and diff whitespace check passes. All processes terminal. This is focused development validation, not final optimized release gates; dedicated later-projectile explosion cascade coverage remains to add where needed.
+
+Connected to normal shared host code and tested, not installed. Normal installed9ACCBE3E/frontendA756AA7C unchanged; Future4 remains publicly gated. Next verify actual held transmitter destruction and other attached descendants, then gate/menu/retry admission and optimized combined checks before normal installation. Main remains untouched; full-port goal active/incomplete.
+
 ## Future 4 carried-crate variants and cargo regressions verified (2026-11-11)
 
 Compile90497/link passed all four actual crate cases: one crate on runtime root (46 checks), one on loaded root (35), three on runtime root (62), three on loaded root (47). Cargo UIDs90-92 are below runtime root128 and above loaded root51. Correct effects contain every tank member and carried crate:5 or7 copies per contact,12 clouds per contact; all actors and copies later retire. Runtime case preserves two contacts before cleanup without duplicate root retirement.
