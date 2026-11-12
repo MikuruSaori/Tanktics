@@ -63,5 +63,6 @@ for(const [level,hash] of Object.entries(retained)){
  const bytes=prepareActorLedger({level,source:decodeLevel(data,level,inventory),write:false,quiet:true}).bytes;
  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),hash);
 }
+const levelData=require('./prepare-level.cjs').prepareLevel({level:'L:23',write:process.argv.includes('--write'),quiet:true});assert.equal(levelData.entities.length,185);for(const e of levelData.entities.filter(e=>e.role===13)){assert.equal(e.kind,1);assert.equal(e.subtype,50);assert.equal(e.mode,2);assert.equal(e.owner,1);assert.equal(e.mesh,-1);}assert.equal(levelData.entities.filter(e=>e.role===14).length,1);
 if(process.argv.includes('--write'))prepareActorLedger({level:'L:23',source,write:true,quiet:true});
 console.log('Future6 original 312-slot/311-live startup identities, all48 named UIDs, mine/compound guards and three retained level packages passed');
