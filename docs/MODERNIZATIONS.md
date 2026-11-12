@@ -1,3 +1,7 @@
+2026-11-12 TKT-155 corrected contrast installed inBD65BC97:34 focused checks establish brighter actual composed pixels for all requested categories; original52 enemy hover regressions pass. Fresh structured validation requested; user visual acceptance pending.
+
+2026-11-12 TKT-155 reopened: correct the compositor pulse to use native palette row24+strength for already-shaded pixels, with no remap at strength0. Earlier16+strength reapplied the base lighting range and did not establish visible brightening. This remains the requested pickup-glow modernization; no change to physical eligibility, original enemy lighting, or stored artwork. Candidate pixel contrast checks added; not installed yet.
+
 2026-11-12 TKT-155 installed development build86082177: eligible pickup-object whitish pulse uses existing enemy phase/strength and native palette in a transient exact-instance compositor override. Stored artwork/base lighting, transparency/shadows, pickup rules and hit feedback retain their owners.26 focused pickup and52 enemy hover checks plus world/frontend regressions pass. Structured user visual validation pending; no acceptance/main merge inferred.
 
 2026-11-12 TKT-155 (user-requested; candidate, not installed): extend the existing enemy whitish hover glow only to actually magnet-pickable loose parts, boulders, sheep and powerups. Arbitrary green-arrow destinations are excluded. Pickup rules, base lighting, hit/recovery feedback and stable actor identity remain authoritative. Implementation/validation pending.
