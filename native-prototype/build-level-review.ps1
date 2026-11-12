@@ -322,6 +322,15 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Shared era0 sidebar preparation failed'}
   Copy-Item -LiteralPath 'world-assets/training1-gameplay-sidebar.bin' -Destination 'bin/world-assets/training1-gameplay-sidebar.bin'
  }
+ $borderPrefixes=@('training1','medieval','industrial','future')
+ if(@($borderPrefixes | Where-Object { !(Test-Path -LiteralPath ('bin/world-assets/'+$_+'-gameplay-border.bin')) }).Count -gt 0){
+  node .\prepare-gameplay-sidebar.cjs
+  if($LASTEXITCODE -ne 0){throw 'Original hidden-border preparation failed'}
+  foreach ($eraPrefix in $borderPrefixes) {
+   $borderFile=$eraPrefix+'-gameplay-border.bin'
+   Copy-Item -LiteralPath (Join-Path 'world-assets' $borderFile) -Destination (Join-Path 'bin/world-assets' $borderFile)
+  }
+ }
  if(!(Test-Path -LiteralPath 'bin/world-assets/shared-projectiles.bin')){
   node .\prepare-projectiles.cjs
   if($LASTEXITCODE -ne 0){throw 'Original projectile table preparation failed'}

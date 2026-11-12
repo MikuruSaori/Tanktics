@@ -324,6 +324,7 @@ User2026-11-11 approved safe cosmetic omission recovery plus bounded local proac
 ## Safe cosmetic omissions and proactive local diagnostics (user2026-11-11)
 Explicit safe pre-draw presentation failures may log and continue; missing individual sound clips are flagged. No general exception suppression or skipped gameplay/ownership operations. Bounded local play history records successful actions and outcomes as well as errors:8 rotating sessions,128 breadcrumbs and64 recent inputs; periodic writes no more than every10sec. No new UI or network telemetry. This is approved resilience/diagnostics modernization, not recovered original behavior.
 
+
 ## Optional world camera zoom (user2026-11-11; feature branch)
 Explicitly requested optional100/85/75percent mouse-wheel zoom. Render more world into fixed HUD aperture; native physics and crane/controller flight remain unchanged. Starts at100percent per level; wheel up restores it. Feature implementation/acceptance pending, not recovered original world zoom. Original minimap zoom remains separate.
 
@@ -340,3 +341,8 @@ User audio refinement2026-11-11: added distant zoom audio is bounded by actual s
 User2026-11-11 adds right-stick linear zoom down/out and up/in, with6% drift deadzone and50 percentage-points/sec at full deflection. Left stick alone steers crane; prior dual-stick movement is superseded in this feature branch. Touchpad/wheel remain available.
 
 User2026-11-11 requests faster right-stick maximum: doubled linear zoom rate to100 percentage-points/sec, retaining deadzone, easing and bounds. Supersedes prior50 percentage-points/sec setting; feature branch only.
+
+2026-11-11 TKT-152 border restoration: the original 640x480 panel-hidden BRDN artwork is recovered behavior. Its 16:9/16:10 extension belongs to the existing approved widescreen modernization: retain both source corner caps and the vertical edges, repeating only the horizontal interior. It does not claim original widescreen behavior.
+
+
+2026-11-11 user accepts zoom trial and authorizes normal-build integration, including doubled linear right-stick rate, left-only crane, touchpad/wheel, fixed HUD, viewport minimap and screen-bounded extra positional audio. Trial-only window titles removed. Integration validation/installation recorded separately in PROGRESS.
