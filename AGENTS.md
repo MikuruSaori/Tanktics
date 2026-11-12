@@ -55,3 +55,7 @@ Before selecting or resuming core development, read the current tracker for new 
 
 ## Deleted-ticket cleanup (user 2026-11-02)
 When the user deletes a ticket, remove obsolete ticket-specific investigation code, temporary test executables, logs, patches and stale active handoff entries when they have no remaining development value. Keep shared implementations, relevant regression coverage, original evidence/backups and protected rollback checkpoints that serve other work. Do not recreate the deleted ticket or resume its investigation. Keep only a concise cleanup record when needed for continuity.
+
+
+## Proactive diagnostic history (user2026-11-11)
+When investigating play reports, inspect relevant recent play-logs/session-N.json alongside tracker attachments and crash reports. These are bounded local successful-play histories (eight rotating sessions,128 breadcrumbs and64 recent game inputs), not evidence of a bug or user acceptance by themselves. Use actual session/build/outcome identity; do not infer an already-running process from a newer installed build. Cosmetic omission reports explicitly say game continued; only the implemented safe presentation guards may recover. Gameplay state/physics/damage/mission/cleanup failures retain back-out behavior. Normal successful play logs do not automatically create tickets.
