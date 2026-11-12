@@ -248,7 +248,7 @@ bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* win
  const int returnScreen=preview.empty()?menu.sceneReturnScreen(result,host.winner):0;
  menu.loadScreen(returnScreen);menu.motion(-1,-1);menu.quit=host.quitRequested;
  audio.setVolume(menu.fxVolume);
- if(result)menu.notice="World could not start: "+host.error;
+ if(result){menu.notice="World could not start: "+host.error;std::cerr<<menu.notice<<std::endl;}
  return result==0;
  }
 }

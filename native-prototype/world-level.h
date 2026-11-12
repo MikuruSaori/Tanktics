@@ -13889,7 +13889,7 @@ void levelMovementTests(LoadedLevel& level){
 int preparePlayableIceBlasterCheck(LevelSimulation& sim,SourceMissionSystems& systems){
  if(sim.level.def.index!=12)throw std::runtime_error("Grenade overdrive requires Industrial1");
  if(sim.level.def.index==0&&(!sim.initializePlayableGuidedCombat()||!sim.initializePlayableBallisticCombat()))throw std::runtime_error("Ice Blaster StoneAge1 original projectile owners unavailable");
- sim.grenadeOverdrive=true; auto& weapon=sim.combat->data.weapons[36]; weapon.program.fill(0); weapon.program[0]=1; weapon.program[1]=1; weapon.program[44]=1; weapon.minimum=0; weapon.maximum=40*65536; weapon.turn=2048; weapon.tolerance=2048; for(auto& damage:sim.projectileData.definitions[27].damage)damage=healthShort(std::min(30000,int(damage)*11));
+ if(!systems.audio.point)systems.audio.point=[&sim](){return ContactVector{sim.carrier.x,sim.carrier.y,sim.carrier.z};}; sim.grenadeOverdrive=true; auto& weapon=sim.combat->data.weapons[36]; weapon.program.fill(0); weapon.program[0]=1; weapon.program[1]=1; weapon.program[44]=1; weapon.minimum=0; weapon.maximum=40*65536; weapon.turn=2048; weapon.tolerance=2048; for(auto& damage:sim.projectileData.definitions[27].damage)damage=healthShort(std::min(30000,int(damage)*11));
  systems.skipCutscene();if(!systems.control)throw std::runtime_error("Ice Blaster check opening unavailable");
  auto& c=sim.level.components;auto& p=sim.physics;int group=-1,radar=-1,enemy=-1;
  for(const auto& assembly:sim.activation.assemblies){if(assembly.owner==0&&assembly.ready&&group<0){group=assembly.group;radar=assembly.radar;}if(assembly.owner==1&&assembly.ready&&enemy<0)enemy=assembly.group;}
