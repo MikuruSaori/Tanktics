@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 
 // Optional presentation layer. Coverage comes from terrain writes, never color keys.
 struct WorldSky {
@@ -23,5 +24,6 @@ struct WorldSky {
   std::vector<uint32_t> lookup(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int distance=INT_MAX;uint32_t best=0;for(auto color:palette){const int dr=r-int((color>>16)&255),dg=g-int((color>>8)&255),db=b-int(color&255),d=dr*dr+dg*dg+db*db;if(d<distance){distance=d;best=color;}}lookup[i]=best;}
   result.resize(512*512);for(size_t i=0;i<result.size();i++){const auto color=texture()[i];result[i]=lookup[((color>>19)&31)*1024+((color>>11)&31)*32+((color>>3)&31)];}previous=palette;return result;
  }
- static uint32_t pixel(int x,int y,double cameraX,double cameraY,const std::vector<uint32_t>* colors=nullptr){const int sx=(x/4+int(std::floor(cameraX*.02)))&511,sy=(y/4+int(std::floor(cameraY*.01)))&511;return (colors?*colors:texture())[sy*512+sx];}
+ static std::array<double,2> craneMotion(double x,double z){return {(x-z)*24,(x+z)*12};}
+ static uint32_t pixel(int x,int y,double motionX,double motionY,const std::vector<uint32_t>* colors=nullptr){const int sx=int(std::floor((x+motionX*.08)/4))&511,sy=int(std::floor((y+motionY*.04)/4))&511;return (colors?*colors:texture())[sy*512+sx];}
 };

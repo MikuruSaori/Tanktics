@@ -355,3 +355,5 @@ Intentional user-requested replacement of the black out-of-map void with a soft 
 
 
 The sky is fitted to the world's original256-color palette so existing scenery/shadow/water blending stays on its recovered indexed path. The normal terrain indices/caches remain intact.
+
+User2026-11-12 resumes isolated sky experiment to try gentle crane-driven cloud parallax. Ground-plane crane displacement drives a slow distant sky scroll using the existing smoothed visual position; camera-only pan and altitude bob do not drive it. No physics, timers or RNG change.
