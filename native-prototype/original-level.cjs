@@ -54,11 +54,14 @@ function missionBindings(source){
  for(const r of group('0x437180').records)for(const subobject of ['wrapper','post1','post2','leaf1','leaf2'])add('object','0x437180',r,-1,subobject);
  for(const r of group('0x437230').records)add('object','0x437230',r,-1);
  for(const r of group('0x4372e0').records){const id=byOffset(r.offset,11);if(id<0)return finish('Missing switch source identity');add('object','0x4372e0',r,id);}
- if(group('0x437390').count)return finish('Unsupported miscellaneous actor allocation');
+ //4305b0 dispatches the serialized50 record to4a1710: one class1 actor.
+ for(const r of group('0x437390').records){const id=byOffset(r.offset,13);if(id<0||source.entities[id].subtype!==50)return finish('Unsupported miscellaneous actor allocation');add('projectile','0x437390',r,id);}
  for(const r of group('0x4370d0').records){const id=byOffset(r.offset,10);if(id<0)return finish('Missing crate source identity');add('object','0x4370d0',r,id);}
  for(const reader of ['0x436d80','0x436dc0'])for(const r of group(reader).records){const id=byOffset(r.offset,5);if(id<0)return finish('Missing factory source identity');for(const subobject of ['intake','base','satellite','wrapper'])add('object',reader,r,id,subobject);}
  for(const r of group('0x437480').records){const id=byOffset(r.offset,6);if(id<0)return finish('Missing receiver source identity');if(source.entities[id].kind===0)add('object','0x437480',r,id);else for(const subobject of ['base','core','shell','wrapper'])add('object','0x437480',r,id,subobject);}
- if(group('0x4374c0').count||group('0x437590').count)return finish('Later mission object or protection allocations require coverage');
+ //430a60 ->409ad0 allocates root34 then children35,36,37.409540 only draws RNG.
+ for(const r of group('0x4374c0').records){const id=byOffset(r.offset,14);if(id<0)return finish('Missing finale compound source identity');for(const subobject of ['wrapper','base','middle','top'])add('object','0x4374c0',r,id,subobject);}
+ if(group('0x437590').count)return finish('Later mission protection allocations require coverage');
  const out=finish('Recovered supported startup constructors');out.complete=true;return out;
 }
 function decodeLevel(data,level,inventory=inspect(data)){
@@ -93,8 +96,15 @@ function decodeLevel(data,level,inventory=inspect(data)){
  for(const r of records('0x4370d0')){const v=Buffer.from(r.bytes,'hex');add(r,10,{...transform(v,4,16),flags:v.readUInt32LE(0),kind:28,subtype:v[28],owner:-1,identity:'crate'});}
  // 0x4304f0 creates switches OFF, then copies flags and the serialized timer.
  for(const r of records('0x4372e0')){const v=Buffer.from(r.bytes,'hex');add(r,11,{...transform(v,4,16),flags:v.readUInt32LE(0),kind:25,subtype:v[29],state:0,era:v[28],timer:v.readUInt16LE(32),owner:-1});}
- const represented=new Set(['0x436ab0','0x436b60','0x436c10','0x436e00','0x436eb0','0x436cc0','0x436d80','0x436dc0','0x437480','0x437440','0x4370d0','0x4372e0']);
+ //4305b0 reads flags,position,orientation then type byte29. Only the demonstrated
+ //4a1710 owner-marked type50 startup is admitted;49/51 retain their unknown guard.
+ const undecodedProjectiles=[];
+ for(const r of records('0x437390')){const v=Buffer.from(r.bytes,'hex');if(v[29]!==50){undecodedProjectiles.push(r);continue;}add(r,13,{...transform(v,4,16),flags:v.readUInt32LE(0),kind:1,subtype:50,owner:v[28],state:1,identity:'loaded-projectile',reader:'0x437390'});}
+ //430a60 places the409ad0 compound from position0/orientation12; wrapper has no mesh.
+ for(const r of records('0x4374c0')){const v=Buffer.from(r.bytes,'hex');add(r,14,{...transform(v,0,12),kind:34,subtype:0,owner:-1,identity:'finale-compound',reader:'0x4374c0'});}
+ const represented=new Set(['0x436ab0','0x436b60','0x436c10','0x436e00','0x436eb0','0x436cc0','0x436d80','0x436dc0','0x437480','0x437440','0x4370d0','0x4372e0','0x437390','0x4374c0']);
  const unresolved=groups.filter(g=>g.count&&!represented.has(g.reader)).map(g=>({reader:g.reader,count:g.count,stride:g.stride,records:g.records}));
+ if(undecodedProjectiles.length)unresolved.push({reader:'0x437390',count:undecodedProjectiles.length,stride:32,records:undecodedProjectiles});
  if(undecodedResources.length)unresolved.push({reader:'0x436b60',count:undecodedResources.length,stride:32,records:undecodedResources});
  // Version14 0x4344b0 passes bytes36..39 to 0x4a0040, which stores era at+5.
  const players=Array.from({length:b[13]},(_,i)=>{const p=15+i*44;return {owner:i,era:b[p+36],control:b[p+37],color:b[p+38],team:b[p+39]};});

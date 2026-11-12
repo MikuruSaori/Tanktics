@@ -129,6 +129,7 @@
 !/native-prototype/test-audio-assets.cjs
 !/native-prototype/test-campaign-foundations.cjs
 !/native-prototype/test-contact-terrain.cjs
+!/native-prototype/test-future6-startup.cjs
 !/native-prototype/test-level-contact.cjs
 !/native-prototype/test-outcomes.cjs
 !/native-prototype/test-projectiles.cjs

@@ -32,7 +32,7 @@ function prepareMission({level='L:0',write=true,quiet=false}={}){const data=fs.r
 function prepareActorLedger({level='L:0',write=true,quiet=false,source=null}={}){
  const assert=require('assert');source=source||decodeLevel(fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),level);
  assert.equal(source.def.level,level,'Mixed actor startup level');assert(source.mission.bindings.complete,'Incomplete original constructor coverage');
- const kinds={component:1,resource:2,carrier:3,tank:4,powerup:5,object:6},subobjects=['','wrapper','bird','magnet','post1','post2','leaf1','leaf2','intake','base','satellite','core','shell'];
+ const kinds={component:1,resource:2,carrier:3,tank:4,powerup:5,object:6,projectile:7},subobjects=['','wrapper','bird','magnet','post1','post2','leaf1','leaf2','intake','base','satellite','core','shell','middle','top'];
  const events=Array.from(source.mission.bindings.objects,(actor,slot)=>{
   if(actor)return {slot,kind:kinds[actor.type],source:actor.source,reader:parseInt(actor.reader,16),offset:actor.offset,subobject:subobjects.indexOf(actor.subobject)};
   const previous=source.mission.bindings.objects[slot-1];assert(previous?.type==='carrier'&&previous.subobject==='bird','Unrecovered startup allocation gap');
