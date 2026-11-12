@@ -221,6 +221,7 @@
 !/native-prototype/world-scenery.cjs
 !/native-prototype/world-scenery.h
 !/native-prototype/world-sheep-navigation.h
+!/native-prototype/world-sky.h
 !/native-prototype/world-sound-events.h
 !/native-prototype/world-sound-tests.h
 !/native-prototype/world-source-attack-targets.h

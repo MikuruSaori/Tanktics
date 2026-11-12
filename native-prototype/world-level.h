@@ -14070,7 +14070,7 @@ int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
     if(zoomProbe==0){check(std::abs(gameplayView.zoom.scale()-1)<1e-7,"Zoom host starts at native scale");capturePreview("zoom-100");wheel(-1.5f);}
     if(zoomProbe==1){check(std::abs(gameplayView.zoom.scale()-.85)<1e-7,"Actual wheel event selects85percent");capturePreview("zoom-85");wheel(-1);}
     if(zoomProbe==2){check(std::abs(gameplayView.zoom.scale()-.75)<1e-7,"Actual wheel event selects75percent");capturePreview("zoom-75");wheel(-1);}
-    if(zoomProbe==3){check(std::abs(gameplayView.zoom.scale()-.65)<1e-7,"Actual wheel event selects65percent");capturePreview("zoom-65");wheel(-1.5f);}
+    if(zoomProbe==3){check(std::abs(gameplayView.zoom.scale()-.65)<1e-7,"Actual wheel event selects65percent");capturePreview("zoom-65");if(SDL_getenv("TANKTICS_SKY_TEST")){input.followCamera=false;camera.move(level.world,level.world.w/2.0-(camera.left+camera.right)/2.0-camera.x,-camera.y-camera.top);renderMotion.reset();markerRenderMotion.reset();}wheel(-1.5f);}
     if(zoomProbe==4){check(std::abs(gameplayView.zoom.scale()-.5)<1e-7,"Actual wheel event selects50percent");capturePreview("zoom-50");key(SDLK_T);}
     if(zoomProbe==5){check(!gameplayView.sidebarVisible&&std::abs(gameplayView.zoom.scale()-.5)<1e-7,"Sidebar hide preserves zoom");capturePreview("zoom-50-sidebar-hidden");key(SDLK_T);}
     if(zoomProbe==6){check(gameplayView.sidebarVisible&&std::abs(gameplayView.zoom.scale()-.5)<1e-7,"Sidebar restore preserves zoom");gameplayView.aspect(level.world,camera,host.renderer,texture,true,false);renderMotion.reset();markerRenderMotion.reset();}

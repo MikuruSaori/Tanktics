@@ -349,3 +349,9 @@ User2026-11-11 requests faster right-stick maximum: doubled linear zoom rate to1
 
 ### Zoom-scaled crane movement (user request, TKT-156; 2026-11-11)
 When zoomed out, increase player crane movement speed for all input paths. Use linear scaling: 1x at 100%, 1.5x at 75%, 2x at 50%, interpolated between those points. Scale uses the current eased zoom so movement changes smoothly during zoom. This is an intentional modernization, not recovered native behavior. Candidate implementation and validation state are recorded in `docs/PROGRESS.md`; normal playable installation and user acceptance are pending.
+
+## Isolated sky backdrop experiment (user2026-11-12)
+Intentional user-requested replacement of the black out-of-map void with a soft blue, distant-cloud backdrop. The camera remains isometric: this is a background layer, not a recovered original sky or a 3D engine conversion. Exact original terrain blitter coverage preserves opaque black terrain, with a terrain fingerprint guarding stale masks. Far clouds move slowly with camera motion; physics, targeting, zoom/HUD and map bounds remain unchanged. Optional mask sidecars fall back to original black when absent. Separate feature branch; no normal installation or acceptance inferred.
+
+
+The sky is fitted to the world's original256-color palette so existing scenery/shadow/water blending stays on its recovered indexed path. The normal terrain indices/caches remain intact.
