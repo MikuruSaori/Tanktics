@@ -312,3 +312,7 @@ TKT-141 explicitly requests Right from the main-menu Credits icon to select Opti
 ### Credits horizontal navigation follow-up (2026-11-11)
 
 User TKT-141 send-back requests Left from Credits to behave like Right. Both horizontal directions now select Options in the candidate. This extends the requested menu-navigation modernization; not claimed as original behavior. Installation/validation tracked in PROGRESS.md.
+
+### Options Left to Credits follow-up (2026-11-11)
+
+TKT-141 reopened feedback explicitly requests Options Left to select Credits. The shared keyboard/controller focus graph now provides this reciprocal direction, retaining Credits Left and Right to Options. This is a user-requested navigation modernization, not observed original controller behavior. Optimized controller selection/back tests and existing menu/Options checks pass; user acceptance remains pending.

@@ -1,5 +1,13 @@
 # Tanktics project record
 
+## TKT-141 reciprocal Options-to-Credits correction verified (2026-11-11)
+
+Fresh tracker reopened141/internal132 revision7 with specific feedback: Options still does not go Left to Credits. Prior fixes covered only Credits horizontal directions to Options; old installed notes did not satisfy this reciprocal request. Set in_progress revision8, preserving failed validation/build2F6EEF99. New147/internal138 reports quicksand failing to settle; investigate next before returning to Future5 weapon69.
+
+Added actual controller navigation/selection regression for Options Left ->Credits ->credits screen21 ->Back. Optimized baseline frontend/link/self-test exits1 at navigation check207. Candidate adds this direct shared keyboard/controller adjacency; existing Credits Left/Right ->Options remain. Final optimized self-test passes221 controller,41 retry,5 DualSense input-mode,28native menu,6sound checks; Options95 and actual L21 normal menu/window/opening/pause/return pass. World object is byte-identical retained tkt146-world-o2, so no unrelated expensive engine rerun. Candidate EXE AAC380F512720F7C8EA00431FD95063AE059220F4C4ED40D4416FEE501CB22D8,19,791,360bytes; frontend CB35DD25AA9F4FC30CB3B25B152AD73FDCCF722D7C9A0561B06CB36AE4AE589B. All compiler/test sessions terminal.
+
+Requested navigation modernization documented; not observed native controller behavior. Next preserve source/tag, back up installed3796B424/D36623BE pair, install candidate and submit fresh structured141 validation for both directions. Current normal remains3796B424 until that copy is verified. Main remains unmerged; full-port goal active/incomplete.
+
 ## TKT-146 installed: boxes settle without contact (2026-11-11)
 
 Optimized compile66517/link passed. Installed source c811dcf35a434c6b3054065e2ece5c4edd443a59; EXE SHA256 3796B424AF0C30C1BC32BE6194EC4BD05A998EEC3BC893B4894E9DA3F22DBC9B, 19,790,336 bytes, GUI subsystem2. Canonical frontend remains D36623BEDECB5ED8C9858ECC034F72A3B4C53BE8AAAA9E0295FC42EFDF60677B. Immutable checkpoint/crate-startup-settling-verified-20261111 privately pushed before installation. Previous Future4 EXE2F6EEF99 and matching frontend preserved at native-prototype/bin/build-archive/before-crate-startup-settling-20261111. Installed hashes verified; normal Tanktics shortcut unchanged. Main unmerged; no user acceptance inferred.
