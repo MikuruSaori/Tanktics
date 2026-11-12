@@ -1,4 +1,5 @@
 #pragma once
+#include "crash-report.h"
 #include <unordered_map>
 
 struct ScenerySprite {int width,height;std::vector<uint8_t> pixels;std::vector<uint8_t> coverage{};const std::vector<uint8_t>* paletteBlend=nullptr;std::vector<int16_t> displacement{};std::vector<int32_t> pixelPaletteMaps{};std::vector<std::array<uint8_t,256>> paletteMaps{};};
@@ -40,7 +41,7 @@ Scenery loadIdle(const World& world,const char* layer){
 // Its atlas encodes signed offsets in the736-byte indexed source framebuffer.
 // Native RGB has no original offscreen gutter: refuse any unavailable sample.
 bool sceneryDistortion(const ScenerySprite& s,int x,int y,void* pixels,int pitch){
- if(s.width<=0||s.height<=0||s.displacement.size()!=size_t(s.width)*s.height)throw std::runtime_error("Invalid displacement sprite");if(x<0||y<0||x+2*s.width>=W||y+s.height>=H)return false;std::vector<uint32_t> staged(s.displacement.size());
+ if(s.width<=0||s.height<=0||s.displacement.size()!=size_t(s.width)*s.height){if(gameplayCosmeticOmission("displacement-sprite","Invalid displacement sprite"))return false;throw std::runtime_error("Invalid displacement sprite");}if(x<0||y<0||x+2*s.width>=W||y+s.height>=H)return false;std::vector<uint32_t> staged(s.displacement.size());
  for(int row=0;row<s.height;row++)for(int column=0;column<s.width;column++){const size_t at=size_t(row)*s.width+column;const int offset=s.displacement[at],sy=int(std::lround(offset/736.0)),sx=offset-sy*736,sampleX=x+column+sx,sampleY=y+row+sy;if(sampleX<0||sampleX>=W||sampleY<0||sampleY>=H)return false;const auto* source=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(pixels)+size_t(sampleY)*pitch);staged[at]=source[sampleX];}
  for(int row=0;row<s.height;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y+row)*pitch);std::copy_n(staged.data()+size_t(row)*s.width,s.width,target+x);}return true;
 }

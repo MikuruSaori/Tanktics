@@ -1,4 +1,5 @@
 #pragma once
+#include "crash-report.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
@@ -99,7 +100,7 @@ public:
    }
   }
  }
- bool play(int bank,int id,float gain=1.0f,int pan=64,int rateOverride=0,int distance=0){const auto* clip=data.find(bank,id);const int rate=rateOverride?rateOverride:(clip?clip->rate:0);if(!device||!clip||!std::isfinite(gain)||gain<0||gain>1||pan<0||pan>127||rate<1000||rate>48000||distance<0)return false;Voice* selected=nullptr;const Uint64 now=SDL_GetTicks();for(auto& v:voices)if(now>=v.ends&&SDL_GetAudioStreamQueued(v.stream)<=0&&SDL_GetAudioStreamAvailable(v.stream)<=0){selected=&v;break;}
+ bool play(int bank,int id,float gain=1.0f,int pan=64,int rateOverride=0,int distance=0){const auto* clip=data.find(bank,id);if(device&&!clip&&id!=100)gameplayCosmeticOmission("sound-clip-"+std::to_string(bank)+"-"+std::to_string(id),"Missing optional sound clip bank="+std::to_string(bank)+" sample="+std::to_string(id));const int rate=rateOverride?rateOverride:(clip?clip->rate:0);if(!device||!clip||!std::isfinite(gain)||gain<0||gain>1||pan<0||pan>127||rate<1000||rate>48000||distance<0)return false;Voice* selected=nullptr;const Uint64 now=SDL_GetTicks();for(auto& v:voices)if(now>=v.ends&&SDL_GetAudioStreamQueued(v.stream)<=0&&SDL_GetAudioStreamAvailable(v.stream)<=0){selected=&v;break;}
   // 0x406e15: seven voices, first idle; otherwise replace the farthest only
   // when this request is at least as near. SDL/clock idle status approximates
   // the original Miles playing-state query; equal-distance replacement stays.
