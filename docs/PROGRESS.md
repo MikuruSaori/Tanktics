@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-153 installed and monitoring (2026-11-11)
+
+Installed source aaffa86f77706777560d65582ecd735d0dc0ba4e from privately backed-up immutable checkpoint/treadmill-projectile-geometry-verified-20261111. Normal EXE C0288CE9ADA2A21B385593693ED3DC539ABADF6FFACBBC11C3629E74271C3CBA,19,859,456bytes,GUI2; matching canonical frontend4DE541F26DD4A8BB13D7BAD620E41B291825AD1F647EA96572074DC7BA4B0F1B retained. Normal Tanktics.lnk target/--unlock-campaign and installed hash verified. Previous1D78A3D4/4DE pair preserved at native-prototype/bin/build-archive/before-treadmill-projectile-geometry-20261111. No normal process needed closing and no game was launched for manual testing. Closed byte-identical optimized test EXE removed after installation to maintain cleaned bin; current world optimized object retained.
+
+Delivery state: parented body cached-geometry connection recovered from existing native owners, implemented/tested, connected to ordinary compound/fine collision reader and installed. Actual L6/L0 sheep drop/base/treadmill plus source projectile query checks24 pass, as do final optimized retained150/151, world, full admitted campaign and normal L21 host checks. Full same-source O0 cargo/common passes are separately identified below. No missing contacts/physics exceptions were suppressed. Captured153/internal144 monitoring revision3 with installed identity/evidence; no routine user reproduction requested or acceptance inferred. Main unmerged.
+
+Next fresh tracker then148 exact rebuilt starting boulder-shooter/two motors/crate route;152 original per-era BRDN hidden-sidebar artwork remains next minor UI request.147 stays explicitly user-paused. Future5 weapon69 continuation remains protected/gated. All own compiler/test handles terminal; full native-port goal active/incomplete.
+
+
 ## TKT-153 optimized treadmill/projectile geometry candidate verified (2026-11-11)
 
 O2 compile90721/link passed. Exact candidate C0288CE9ADA2A21B385593693ED3DC539ABADF6FFACBBC11C3629E74271C3CBA,19,859,456bytes,GUI2; matching canonical frontend4DE541F26DD4A8BB13D7BAD620E41B291825AD1F647EA96572074DC7BA4B0F1B unchanged. Final optimized candidate passes focused15324 (actual L6/L0 downward sheep/base contact, real cached parent/radius, original era projectile constructor and compound/fine lookup purity/cleanup), retained150 generated dismantling,151 normal500-frame combat/66 retirements/protected health/type7 force, shared world/sidebar375510, full admitted Medieval/Industrial/Future1-3 campaign startup/outcomes and actual normal L21 frontend/opening/pause/return. Same final source O0 complete cargo and common cleanup486 field plus retained suites pass; not relabeled optimized results. All own compiler/test handles terminal.
