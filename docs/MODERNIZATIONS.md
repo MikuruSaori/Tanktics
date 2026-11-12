@@ -1,3 +1,5 @@
+2026-11-12 TKT-155 (user-requested; candidate, not installed): extend the existing enemy whitish hover glow only to actually magnet-pickable loose parts, boulders, sheep and powerups. Arbitrary green-arrow destinations are excluded. Pickup rules, base lighting, hit/recovery feedback and stable actor identity remain authoritative. Implementation/validation pending.
+
 # Intentional modernizations
 
 2026-11-11 TKT-139 installation: normal sourceb317d40a/SHA9B9FC04F now supplies the sidebar-aware timer/score/name anchor. Optimized build and existing735 HUD,15 sidebar-view/framing and375510 sidebar checks pass. Structured visual validation is pending in TKT-139; no user acceptance or main merge inferred.
