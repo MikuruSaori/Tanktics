@@ -316,3 +316,5 @@ User TKT-141 send-back requests Left from Credits to behave like Right. Both hor
 ### Options Left to Credits follow-up (2026-11-11)
 
 TKT-141 reopened feedback explicitly requests Options Left to select Credits. The shared keyboard/controller focus graph now provides this reciprocal direction, retaining Credits Left and Right to Options. This is a user-requested navigation modernization, not observed original controller behavior. Optimized controller selection/back tests and existing menu/Options checks pass; user acceptance remains pending.
+
+2026-11-11 installation: reciprocal Options Left to Credits is installed sourcec04a4bab/EXE AAC380F5 with frontendCB35DD25. TKT-141 revision9 has a fresh explicit user verification request for the reciprocal route and retained Credits horizontal routes. Main merge and user acceptance remain pending.

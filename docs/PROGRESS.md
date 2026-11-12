@@ -1,5 +1,13 @@
 # Tanktics project record
 
+## TKT-141 installed; TKT-147 explicitly user-paused (2026-11-11)
+
+Installed TKT-141 reciprocal menu correction from source c04a4babf2b3af2ad212c0dfdc02d446fdca303c. Normal EXE AAC380F512720F7C8EA00431FD95063AE059220F4C4ED40D4416FEE501CB22D8,19,791,360bytes; canonical frontend CB35DD25AA9F4FC30CB3B25B152AD73FDCCF722D7C9A0561B06CB36AE4AE589B. Retained world object is tkt146-world-o2; backend unchanged. Exact installed hashes verified. Previous3796B424/D36623BE pair preserved at native-prototype/bin/build-archive/before-options-left-credits-20261111. Immutable options-left-credits checkpoint privately backed up. TKT-141 revision9 has fresh structured pending validation: Options Left ->Credits; Credits Left/Right ->Options; selection opens intended screen. User verification/main merge remain pending.
+
+TKT-147 quicksand: user clarified visible rippling, then explicitly said they cannot reproduce and requested shelving. Stop investigation. Tracker has no paused enum; failed paused update made no state change, then deferred revision3 explicitly records USER-PAUSED and an explicit-user-only resume condition. This is not an engineering deferral that may be automatically resumed. No quicksand C++ changes/tests were added and no gameplay behavior changed. Read-only40c160/40b6e0/40beb0 findings remain source references; no mismatch established. Do not pursue the speculative UV/countdown question while paused.
+
+Next independent work is the preserved Future5 weapon69/projectile47 connection, with public Mission5 still gated. Installed boxes/Future4/menu updates remain available through the existing Tanktics shortcut. All compiler/test sessions terminal; main unmerged; full native-port goal active/incomplete.
+
 ## TKT-141 reciprocal Options-to-Credits correction verified (2026-11-11)
 
 Fresh tracker reopened141/internal132 revision7 with specific feedback: Options still does not go Left to Credits. Prior fixes covered only Credits horizontal directions to Options; old installed notes did not satisfy this reciprocal request. Set in_progress revision8, preserving failed validation/build2F6EEF99. New147/internal138 reports quicksand failing to settle; investigate next before returning to Future5 weapon69.
