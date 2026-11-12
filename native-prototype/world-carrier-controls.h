@@ -97,9 +97,10 @@ struct CarrierControls {
 };
 // Shared view state; toggling changes only presentation and camera framing.
 struct GameplayView {
- bool sidebarVisible=true;
+ bool sidebarVisible=true;GameplayZoom zoom;
  void aspect(const World& world,Camera& camera,SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,bool ten=false)const{const double centerX=camera.x+(camera.left+camera.right)/2.0,centerY=camera.y+(camera.top+camera.bottom)/2.0;GameplayViewport::recreate(renderer,texture,widescreen,ten);apply(camera);camera.move(world,centerX-camera.x-(camera.left+camera.right)/2.0,centerY-camera.y-(camera.top+camera.bottom)/2.0);}
- void apply(Camera& camera)const{camera.left=sidebarVisible?168:8;camera.top=8;camera.right=W-8;camera.bottom=472;}
+ void apply(Camera& camera)const{const auto view=zoom.layout(W,sidebarVisible);camera.left=view.left;camera.top=view.top;camera.right=view.left+view.sourceWidth;camera.bottom=view.top+view.sourceHeight;}
+ bool zoomWheel(const World& world,Camera& camera,double y,bool flipped=false){const double x=camera.x+(camera.left+camera.right)/2.0,z=camera.y+(camera.top+camera.bottom)/2.0;if(!zoom.wheel(y,flipped))return false;apply(camera);camera.move(world,x-camera.x-(camera.left+camera.right)/2.0,z-camera.y-(camera.top+camera.bottom)/2.0);return true;}
  static bool toggleKey(const SDL_Event& event){return event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_T&&!event.key.repeat;}
  void toggle(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics){sidebarVisible=!sidebarVisible;apply(camera);const auto point=CarrierControls::cameraTarget(crane,bird,physics);camera.move(world,point[0]-camera.x-(camera.left+camera.right)/2,point[1]-camera.y-(camera.top+camera.bottom)/2);}
 };

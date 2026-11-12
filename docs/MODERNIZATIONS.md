@@ -323,3 +323,6 @@ User2026-11-11 approved safe cosmetic omission recovery plus bounded local proac
 
 ## Safe cosmetic omissions and proactive local diagnostics (user2026-11-11)
 Explicit safe pre-draw presentation failures may log and continue; missing individual sound clips are flagged. No general exception suppression or skipped gameplay/ownership operations. Bounded local play history records successful actions and outcomes as well as errors:8 rotating sessions,128 breadcrumbs and64 recent inputs; periodic writes no more than every10sec. No new UI or network telemetry. This is approved resilience/diagnostics modernization, not recovered original behavior.
+
+## Optional world camera zoom (user2026-11-11; feature branch)
+Explicitly requested optional100/85/75percent mouse-wheel zoom. Render more world into fixed HUD aperture; native physics and crane/controller flight remain unchanged. Starts at100percent per level; wheel up restores it. Feature implementation/acceptance pending, not recovered original world zoom. Original minimap zoom remains separate.
