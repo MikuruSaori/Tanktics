@@ -1,5 +1,25 @@
 # Tanktics project record
 
+## Future 4 carried-crate variants and cargo regressions verified (2026-11-11)
+
+Compile90497/link passed all four actual crate cases: one crate on runtime root (46 checks), one on loaded root (35), three on runtime root (62), three on loaded root (47). Cargo UIDs90-92 are below runtime root128 and above loaded root51. Correct effects contain every tank member and carried crate:5 or7 copies per contact,12 clouds per contact; all actors and copies later retire. Runtime case preserves two contacts before cleanup without duplicate root retirement.
+
+The first full --world-cargo-test run exited1 at the pre-existing48a2d0 provider-order assertion. Investigation found an abstraction mistake: raw member-only physical trees were unnecessarily forced to expose the ordinary TankCargo representation even when a separate valid cargo service owned it. Corrected nativeTankPhysicalChildrenKnown to accept an exact genuine member-list match independently; actual extra cargo children still require real matching ownership. Assertions retained unchanged.
+
+Final compile22503/link passed all four crate cases again (run20073) and the complete existing cargo suite (16477 exit0), including48 full component-removal/cargo-order checks, actual StoneAge1 crate pickup/carry/factory delivery, liquid-carry and transmitter coverage. Earlier same-candidate training retirement94161 exit0 includes792 authored Training1/2 fall/renderer checks, and captured143/144 regression passes28; those preceded only the narrow member-only provider correction. Do not relabel these as final optimized installation gates. All compiler/test sessions terminal.
+
+This is implemented/tested normal-host crate cleanup, not installed Future4. Preserve a reviewed source checkpoint now. Next verify held-transmitter destruction and other attached descendants, and audit projectile retirement relative to the shared UID queue; the current tests prove cargo-vs-tank handling, not complete all-class original death-scan order. Gate cycle and final menu/retry admission remain. Installed normal stays9ACCBE3E/frontendA756AA7C; main and protected checkpoints unchanged. No guessed callbacks, premature cargo drop, fabricated map source or duplicate renderer introduced.
+
+
+## Carried-crate destruction connection passes the original failing case (2026-11-11)
+
+Previous goal turn made concrete progress through source55f039e2 verified outcomes and e1339c1f retained cargo regression. Fresh tracker has no open/in_progress reports. Original48a2d0/48a410/48abb0/4893f0 and common485820/483670 were checked: member and common-child lists differ; cargo Y is rebuilt from the current bottom member; missing cargo UIDs are skipped by positioning and later popped safely; common actor free unlinks the parent. No assumption that cargo must drop before destruction.
+
+Candidate connects real member-plus-cargo physical-child validation, existing position/drop callbacks, original48abb0 Y updates and skipped freed cargo bodies. Crate actor release now removes its real spatial/physical parent before ledger release. Type58 marking/copy planning accepts actual class28 cargo graphics through the existing normal mesh/matrix readers. It does not install a second graphic owner. Class17 transmitter cargo and other physical descendants remain unverified; do not claim arbitrary whole-tree support.
+
+O0 compile8337/link and focused L21-cargo run exit0: real crateUID90 precedes reinforced root128, two hits create10 copies/24 clouds, root/all4 parts/crate retire, copies clean up;159 checks passed including redundant all13-template checks present in that historical fixture. Expanded the fixture to one/three crates and loaded/reinforced roots, removed repeated all-template work from cargo-only samples. Compile90497 live. Next run these four source-order variants and shared cargo/training/crash regressions. Installed9ACCBE3E/A756AA7C unchanged; no menu admission. Preserve a verified checkpoint before any broader retirement-order work.
+
+
 ## Future 4 carried-crate destruction gap reproduced (2026-11-11)
 
 Verified source55f039e2/tag checkpoint/future4-mission-outcomes-verified-20261111 privately backed up. Fresh tracker still has no open/in_progress reports. Retained original L21 inventory actually contains11 crates and one transmitter, so cargo cannot be dismissed as unrelated to this candidate.
