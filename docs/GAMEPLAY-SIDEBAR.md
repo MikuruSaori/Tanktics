@@ -1,5 +1,11 @@
 # Gameplay sidebar reconstruction
 
+## Four-era panel-hidden borders (2026-11-11)
+
+The normal host selects STON, MEDI, MODN or FUTU artwork from the local player's era. Pressing T uses that era's four original BRDN strips instead of cropping PANL. The source rectangles are top0,0,640,8; bottom0,472,640,8; left0,8,8,464; right632,8,8,464. The 8-pixel frame leaves the ordinary world aperture intact.
+
+Generated `*-gameplay-border.bin` companions retain all source palette-index pixels and keep the existing TNSBv1/v2 sidebar caches unchanged for rollback compatibility. The approved widescreen extension preserves the original corner caps and side strips while repeating only the horizontal interior. This is a widescreen adaptation; the 640-pixel layout is the original artwork without that extension. Source checks independently compare all four eras against pinned archive offsets; native checks cover frame composition and the normal T/menu path.
+
 ## Current shared runtime (2026-10-22)
 
 Both live levels now draw the recovered minimap, camera footprint/icons and original stone corner trim. After map drawing, the shared sidebar restores PANL pixels outside the diamond and overlays original idle corner widgets24..27/52..55. Their commands/hover states remain separate.

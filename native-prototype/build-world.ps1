@@ -87,8 +87,9 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-carrier-spawn.bin -Destination .\bin\world-assets\training1-carrier-spawn.bin
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
+ Copy-Item -LiteralPath .\world-assets\training1-gameplay-border.bin -Destination .\bin\world-assets\training1-gameplay-border.bin
  foreach ($eraPrefix in @('medieval','industrial','future')) {
-  foreach ($suffix in @('gameplay-sidebar','sidebar-miniature')) {
+  foreach ($suffix in @('gameplay-sidebar','gameplay-border','sidebar-miniature')) {
    Copy-Item -LiteralPath ('.\world-assets\'+$eraPrefix+'-'+$suffix+'.bin') -Destination ('.\bin\world-assets\'+$eraPrefix+'-'+$suffix+'.bin')
   }
  }

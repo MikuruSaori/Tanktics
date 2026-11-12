@@ -1,5 +1,28 @@
 # Tanktics project record
 
+## TKT-152 final optimized original border candidate verified (2026-11-11)
+
+Final O2 compile26375/link pass. Four-era native production sidebar checks92296 pass across640x480,854x480 and768x480: original opaque edge/corner bytes,8-pixel world aperture and padded pitch remain correct. --world-self-test375510 sidebar plus retained cursor/marker checks pass. Actual supported L21 --level-loading-test opening/pause/return passes6 frontend lifecycle,164pause and12sidebar input checks. Source-art test1282 passes with all BRDN bodies independently compared to pinned original offsets; existing TNSBv1/v2 hashes unchanged. Modified build scripts parse; full scripts were not rerun. All own compiler/test handles terminal.
+
+The attempted L:6 --level-loading-test is not a supported focused main-menu scope: it instead enters legacy L0 content checks and fails at the already documented planner-timing fixture (Only the later wrapper visit reports an unrouteable mission point as native path failure). Exact installed F28186D5 reproduces the same failure. This does not validate an actual L6 T cycle and does not justify a navigation rewrite for152. Retain that full legacy gate failure explicitly; do not claim all tests green. Ordinary T state already invokes the tested drawFrame(false) through the normal host; request user validation of its visible era artwork after installation.
+
+Next reviewed source-only commit and immutable checkpoint, private backup, archive F28186D5/4DE pair, then install152 through normal shortcut. Current installed remainsF281 until copy verified;148 pending user validation,147 explicitly paused.
+
+
+## TKT-152 border extraction and normal rendering implemented; final validation pending (2026-11-11)
+
+Original four-era BRDN companion extraction/loading and GameplaySidebar::drawFrame(false) are implemented. Exact source rectangles and opaque palette pixels replace the PANL crop. Existing TNSBv1/v2 bytes stay unchanged: independent source checks1282 pass, including all four BRDN bodies against pinned archive offsets and retained sidebar hashes. Four generated17744-byte TNBR companions prepared in actual cache folders, never committed; old normal executable ignores them. Existing build scripts now prepare/copy companions and both PowerShell files parse.
+
+O0 build86630/link and actual four-era host artwork/health/swatch/aperture checks61540 pass at native and16:9. Final source additionally exercises16:10 with the same retained source edges/corner caps; approved widescreen extension is distinguished from original640 layout in GAMEPLAY-SIDEBAR/MODERNIZATIONS. Final O2 compile26375 is live; same-source-before-third-aspect O0 world87138 and actual L6 normal T/hide/restore/pause/return93786 are live. Do not edit C++ or restart these handles before terminal. Next final optimized four-era/three-aspect, world and actual normal-host checks, preserve source/tag, then install. Installed remains F28186D5/source8f00c74d;148 pending user validation,147 paused.
+
+
+## TKT-152 selected: original four-era hidden-sidebar BRDN artwork (2026-11-11)
+
+Fresh tracker has only152 open;148 is explicitly pending user fix validation.152/internal143 now in_progress revision2. Existing playable baseline F28186D5/source8f00c74d and immutable boulder-tank-shape checkpoint are protected. Primary normal-play benchmark: in any training/campaign era, press T to hide sidebar; all four edges use the original clean era BRDN artwork, preserving the8-pixel aperture and current aspect-ratio options. Ordinary hook GameplaySidebar::drawFrame(false), already called by normal host.
+
+Original archive0:0 confirms four BRDN chunks per STON/MEDI/MODN/FUTU, exact rectangles top0,0,640,8; bottom0,472,640,8; left0,8,8,464; right632,8,8,464. Current preparer explicitly excludes BRDN and renderer crops PANL, explaining minimap debris. Minimum missing connection is source-art extraction/loading/draw, not new gameplay. Use separate generated companion caches so existing TNSBv1/v2 files and prior rollback builds stay compatible; no commercial asset commits. Next implement source extraction, normal draw and focused source/pixel/host checks, then install if verified.147 stays explicitly paused; full port active/incomplete.
+
+
 ## TKT-148 original collision-shape fix installed; user route verification requested (2026-11-11)
 
 Installed source8f00c74d from privately backed-up immutable checkpoint/boulder-tank-shape-verified-20261111. Normal EXE F28186D5E50E934E5831E9320C259FFB028858BC57496B0E2A8F5E6249CC97A0,19,882,496bytes,GUI2; canonical matching frontend4DE541F26DD4A8BB13D7BAD620E41B291825AD1F647EA96572074DC7BA4B0F1B unchanged. Normal Tanktics.lnk target/--unlock-campaign verified. Prior C0288CE9/4DE pair protected at native-prototype/bin/build-archive/before-boulder-tank-shape-20261111. Closed byte-identical optimized test EXE removed; superseded O0 probe/object archived at build-archive/tkt148-investigation-20261111; optimized world object retained.

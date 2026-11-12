@@ -62,6 +62,11 @@ for(const [eraIndex,count,x,y,height,shadow,sha] of eraGoldens){
  check(()=>assert(!era.records.find(r=>r.id===-1).states[0].equals(actual.records[0].states[0])));
 }
 check(()=>assert.throws(()=>prepareGameplaySidebar({write:false,quiet:true,eraIndex:4})));
+//Independent source offsets for the four original BRDN strips in each era.
+for(const [eraIndex,offsets] of [[0,[92124,97276,102428,106172]],[1,[318688,323840,328992,332736]],[2,[557752,562904,568056,571800]],[3,[788396,793548,798700,802444]]]){
+ const art=prepareGameplaySidebar({write:false,quiet:true,eraIndex}),bytes=art.hiddenBorderBytes;check(()=>assert.equal(bytes.length,17744));check(()=>assert.equal(bytes.toString('ascii',0,4),'TNBR'));check(()=>assert.deepEqual([4,8,12].map(q=>bytes.readUInt32LE(q)),[1,eraIndex,4]));let at=16;
+ for(let n=0;n<4;n++){const rectangle=[[0,0,640,8],[0,472,640,8],[0,8,8,464],[632,8,8,464]][n];check(()=>assert.deepEqual([0,4,8,12].map(q=>bytes.readUInt32LE(at+q)),rectangle));at+=16;const size=rectangle[2]*rectangle[3];check(()=>assert(bytes.subarray(at,at+size).equals(resource.subarray(offsets[n],offsets[n]+size))));at+=size;}check(()=>assert.equal(at,bytes.length));
+}
 const captureAt=process.argv.indexOf('--capture-executable');
 if(captureAt<0){console.log(JSON.stringify({sidebarSourceChecks:checks,sourcePixels,widgetZeros,captures:0,records:37,bytes:actual.bytes.length,miniatureStyle:actual.miniatureStyle,nativePixelValidation:'--world-self-test'}));process.exit(0);}
 assert(captureAt+1<process.argv.length,'Expected capture executable path');const captureExecutable=path.resolve(process.argv[captureAt+1]);
