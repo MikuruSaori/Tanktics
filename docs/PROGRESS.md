@@ -1,5 +1,21 @@
 # Tanktics project record
 
+## TKT-149 four original era interfaces verified; installation next (2026-11-11)
+
+Implemented original STON/MEDI/MODN/FUTU extraction from pinned archive0:0, explicit cache era identity, build asset copying and local-player-era selection in the normal FactorySidebar. Native carried-health callbacks now select the same era geometry. All original keyed panel/border/widget pixels, miniature shadows and health/stock/production geometry are retained; Stone Age cache remains byte-identical. Medieval's extra message/icon records are retained without inventing popup behavior. Shared WINS/LOSE bodies are identical across all four originals.
+
+Fresh validation: source1234 checks/172189 original pixels; O0 four-era92 and shared world pass. Final optimized world compile/link pass; exact candidate113DA21EEB0E7EC4DD9AD609B0832DD22EC2060D6B92699C835041FF8A5ABD60,19,802,624bytes,GUI2; canonical frontend unchangedCB35DD25. Exact optimized candidate passes four-era92 (actual L0/6/12/18 factory/sidebar rendering, native carried-health geometry, original shadow colors, all swatch hit targets, classic/wide apertures and padded pitch), world self375510 sidebar plus retained shared suites, full admitted Medieval/Industrial/Future1-3 campaign startup/weapon/outcome suite, and actual normal L21 frontend/window/opening/pause/return. Captured production HUDs for all eras inspected locally; no visible game launched. All compiler/test handles terminal.
+
+Connected to normal gameplay in candidate; not yet installed at this checkpoint. Next preserve reviewed source/tag privately, archive current AAC380F5/CB35 pair, install verified113DA21E through unchanged Tanktics shortcut, then structured TKT-149 visual validation. Fresh tracker also shows TKT-141 user passed (revision10); main remains unchanged because other development work is unaccepted. TKT-148 remains next; TKT-147 remains explicitly user-paused. Full port active/incomplete.
+
+
+## TKT-149 primary delivery candidate: original era interfaces (2026-11-11)
+
+User prioritizes TKT-149/internal140 revision2 in_progress. Baseline installed c04a4bab/AAC380F5 with frontend CB35DD25; active codex/playable-integration. Benchmark: normal Tanktics shortcut, Campaign, any playable Medieval/Industrial/Future level; local player's original MEDI/MODN/FUTU frame, swatches, stock/production/health widgets and miniature shadows replace STON, preserving ordinary factory/inspection/radar controls and aspect modes. Hook: FactorySidebar art in normal runLevel, plus native carried-health callbacks using that same local-player era. Minimum missing connections were original archive0:0 era extraction/cache decoding/selection and original widget geometry; no new simulation or guessed artwork needed. WINS/LOSE bodies are byte-identical across four eras and remain shared. MEDI additional message/icon records are retained as artwork, not invented popup behavior.
+
+Implementation and focused validation underway; not installed yet. Stone Age v1 cache remains byte-identical; additional eras have explicit v2 identity. Future meter is185 rows vs175, and TBGC shadows differ per era. Next: source pixel/geometry tests, actual four-era normal factory/sidebar/health/aspect checks, existing world/frontend regression, optimized build then verified development install and structured user validation. TKT-148 remains next open report; TKT-147 explicitly user-paused. Future5 weapon69 probe preserved/gated. Main unchanged.
+
+
 ## TKT-141 installed; TKT-147 explicitly user-paused (2026-11-11)
 
 Installed TKT-141 reciprocal menu correction from source c04a4babf2b3af2ad212c0dfdc02d446fdca303c. Normal EXE AAC380F512720F7C8EA00431FD95063AE059220F4C4ED40D4416FEE501CB22D8,19,791,360bytes; canonical frontend CB35DD25AA9F4FC30CB3B25B152AD73FDCCF722D7C9A0561B06CB36AE4AE589B. Retained world object is tkt146-world-o2; backend unchanged. Exact installed hashes verified. Previous3796B424/D36623BE pair preserved at native-prototype/bin/build-archive/before-options-left-credits-20261111. Immutable options-left-credits checkpoint privately backed up. TKT-141 revision9 has fresh structured pending validation: Options Left ->Credits; Credits Left/Right ->Options; selection opens intended screen. User verification/main merge remain pending.

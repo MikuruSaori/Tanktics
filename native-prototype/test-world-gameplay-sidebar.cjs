@@ -47,6 +47,21 @@ check(()=>assert(fs.readFileSync(path.join(__dirname,'bin/world-assets/training1
 //Native pixel/composition regressions run through --world-self-test; retain
 //the historical independent BMP comparison only for an explicit capture-capable
 //executable, rather than silently opening the normal interactive menu.
+// Pinned original era geometry and complete cache identities retain independent
+// expectations for the additional interfaces, not recolored STON frames.
+const eraGoldens=[
+ [1,42,150,248,175,94,'7bb64b6ecadf02a3ef3569f0e92cc8acea09ee81dbebd36fe035d43575dbdb47'],
+ [2,37,143,254,175,186,'c84b40f637db168cff69c68d916764983e26e7a470008525987734b0df15b230'],
+ [3,37,143,249,185,133,'d957288f12de346e2d581174027a7a7806789ce896a0c6b4d32da42f1816f38a']
+];
+for(const [eraIndex,count,x,y,height,shadow,sha] of eraGoldens){
+ const era=prepareGameplaySidebar({write:false,quiet:true,eraIndex}),fill=era.records.find(r=>r.id===17);
+ check(()=>assert.deepEqual([era.records.length,fill.x,fill.y,fill.height,era.miniatureStyle.shadowColor],[count,x,y,height,shadow]));
+ check(()=>assert.equal(require('../decode_graphics.cjs').sha(era.bytes),sha));
+ check(()=>assert.deepEqual([era.bytes.readUInt32LE(4),era.bytes.readUInt32LE(12)],[2,eraIndex]));
+ check(()=>assert(!era.records.find(r=>r.id===-1).states[0].equals(actual.records[0].states[0])));
+}
+check(()=>assert.throws(()=>prepareGameplaySidebar({write:false,quiet:true,eraIndex:4})));
 const captureAt=process.argv.indexOf('--capture-executable');
 if(captureAt<0){console.log(JSON.stringify({sidebarSourceChecks:checks,sourcePixels,widgetZeros,captures:0,records:37,bytes:actual.bytes.length,miniatureStyle:actual.miniatureStyle,nativePixelValidation:'--world-self-test'}));process.exit(0);}
 assert(captureAt+1<process.argv.length,'Expected capture executable path');const captureExecutable=path.resolve(process.argv[captureAt+1]);

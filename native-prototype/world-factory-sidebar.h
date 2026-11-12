@@ -5,9 +5,9 @@ struct FactorySidebar {
  using NativeQueue=std::function<bool(const std::vector<FactorySidebarModel>&,const GameplaySidebar&,ScenerySprite&)>;
  struct Inspection {bool line=true;int background=0;const ScenerySprite* model=nullptr;const NativeInspectionHealthReadout* health=nullptr;};
  NativeQueue nativeQueue;
- GameplaySidebar art=loadGameplaySidebar();
+ GameplaySidebar art;
  std::vector<PartMeshImage> icons;
- explicit FactorySidebar(const PartMeshes& meshes,const std::vector<FactoryOutput>& definitions,const PowerupArtwork* powerups=nullptr,NativeQueue native={}):nativeQueue(std::move(native)){
+ explicit FactorySidebar(const PartMeshes& meshes,const std::vector<FactoryOutput>& definitions,const PowerupArtwork* powerups=nullptr,NativeQueue native={},int era=0):nativeQueue(std::move(native)),art(loadGameplaySidebar(era)){
   if(nativeQueue)return;
   // Reuse native model rasterization; source46c290 has a separate small-model
   // projection. Half-scale is a portable presentation adapter, not pixel parity.

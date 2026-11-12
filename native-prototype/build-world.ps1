@@ -87,6 +87,11 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-carrier-spawn.bin -Destination .\bin\world-assets\training1-carrier-spawn.bin
  Copy-Item -LiteralPath .\world-assets\training1-bird-meshes.bin -Destination .\bin\world-assets\training1-bird-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-gameplay-sidebar.bin -Destination .\bin\world-assets\training1-gameplay-sidebar.bin
+ foreach ($eraPrefix in @('medieval','industrial','future')) {
+  foreach ($suffix in @('gameplay-sidebar','sidebar-miniature')) {
+   Copy-Item -LiteralPath ('.\world-assets\'+$eraPrefix+'-'+$suffix+'.bin') -Destination ('.\bin\world-assets\'+$eraPrefix+'-'+$suffix+'.bin')
+  }
+ }
  Copy-Item -LiteralPath .\world-assets\training1-sidebar-miniature.bin -Destination .\bin\world-assets\training1-sidebar-miniature.bin
  Copy-Item -LiteralPath .\world-assets\training1-sidebar-health-lookup.bin -Destination .\bin\world-assets\training1-sidebar-health-lookup.bin
  Copy-Item -LiteralPath .\world-assets\training1-font.bin -Destination .\bin\world-assets\training1-font.bin
