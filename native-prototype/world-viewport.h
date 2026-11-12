@@ -25,12 +25,14 @@ struct GameplayWorldRasterScope {
  ~GameplayWorldRasterScope(){W=width;H=height;}
 };
 struct GameplayZoom {
- int level=0;double wheelRemainder=0;
+ double value=1,target=1;mutable std::vector<int> sourceColumns;mutable int mappedSourceWidth=0,mappedLeft=-1;
  struct Layout {int left,top,width,height,sourceWidth,sourceHeight;int rasterWidth()const{return left+sourceWidth+8;}int rasterHeight()const{return top+sourceHeight+8;}};
- double scale()const{constexpr double steps[]{1.0,.85,.75};return steps[std::clamp(level,0,2)];}
+ double scale()const{return value;}
+ bool active()const{return value!=1;}
+ bool advance(double dt){if(!std::isfinite(dt)||dt<=0||value==target)return false;value+=(target-value)*(1-std::exp(-14*std::min(dt,.1)));if(std::abs(target-value)<.0002)value=target;return true;}
  Layout layout(int width,bool sidebar)const{const int left=sidebar?168:8,w=width-left-8;return {left,8,w,464,int(std::ceil(w/scale())),int(std::ceil(464/scale()))};}
- bool wheel(double y,bool flipped=false){if(!std::isfinite(y))return false;wheelRemainder=std::clamp(wheelRemainder+(flipped?-y:y),-4.0,4.0);int step=int(std::trunc(wheelRemainder));wheelRemainder-=step;const int next=std::clamp(level-step,0,2);if(next==level)return false;level=next;return true;}
+ bool wheel(double y,bool flipped=false){if(!std::isfinite(y))return false;const double next=std::clamp(target+std::clamp(flipped?-y:y,-5.0,5.0)*.1,.5,1.0);if(next==target)return false;target=next;return true;}
  std::array<double,2> sourcePoint(double x,double y,int width,bool sidebar)const{const auto v=layout(width,sidebar);return {v.left+(x-v.left)*v.sourceWidth/v.width,v.top+(y-v.top)*v.sourceHeight/v.height};}
  std::array<double,2> displayPoint(double x,double y,int width,bool sidebar)const{const auto v=layout(width,sidebar);return {v.left+(x-v.left)*v.width/v.sourceWidth,v.top+(y-v.top)*v.height/v.sourceHeight};}
- void composite(const std::vector<uint32_t>& source,void* target,int pitch,int width,bool sidebar)const{const auto v=layout(width,sidebar);if(source.size()!=size_t(v.rasterWidth())*v.rasterHeight())throw std::runtime_error("Zoom world raster size mismatch");for(int y=0;y<v.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(v.top+y)*pitch);const int sy=v.top+y*v.sourceHeight/v.height;for(int x=0;x<v.width;x++)row[v.left+x]=source[size_t(sy)*v.rasterWidth()+v.left+x*v.sourceWidth/v.width];}}
+ void composite(const std::vector<uint32_t>& source,void* target,int pitch,int width,bool sidebar)const{const auto v=layout(width,sidebar);if(source.size()!=size_t(v.rasterWidth())*v.rasterHeight())throw std::runtime_error("Zoom world raster size mismatch");if(sourceColumns.size()!=size_t(v.width)||mappedSourceWidth!=v.sourceWidth||mappedLeft!=v.left){sourceColumns.resize(v.width);for(int x=0;x<v.width;x++)sourceColumns[x]=v.left+x*v.sourceWidth/v.width;mappedSourceWidth=v.sourceWidth;mappedLeft=v.left;}for(int y=0;y<v.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(v.top+y)*pitch);const int sy=v.top+y*v.sourceHeight/v.height;for(int x=0;x<v.width;x++)row[v.left+x]=source[size_t(sy)*v.rasterWidth()+sourceColumns[x]];}}
 };

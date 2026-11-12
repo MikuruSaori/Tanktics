@@ -8,6 +8,7 @@ struct CarrierRenderMotion {
  static BodyPose body(const Components& c,int id,uint32_t flags=0){const auto& p=c.pieces[id];uint64_t topology=1469598103934665603ull;if(p.group>=0&&p.group<int(c.stacks.size()))for(int member:c.stacks[p.group])topology=(topology^uint64_t(member+1))*1099511628211ull;return {p.x+p.offsetX,p.y,p.z+p.offsetZ,p.group,p.model,p.entityType,topology,p.animationBirth,flags,p.active,id<int(c.visualMeshes.size())&&c.visualMeshes[id]>=0};}
  static Pose capture(const Camera& camera,const Crane& crane,const ContactPhysics* physics=nullptr){Pose out{camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible,{}};out.bodies.reserve(crane.c.pieces.size());for(int id=0;id<int(crane.c.pieces.size());id++)out.bodies.push_back(body(crane.c,id,physics&&id<int(physics->world.parts.size())?physics->world.parts[id].flags:0));return out;}
  void reset(){valid=false;}
+ void shiftView(double x,double y){if(valid){previous.cameraX+=x;current.cameraX+=x;previous.cameraY+=y;current.cameraY+=y;}}
  void tick(const Pose& before,const Pose& after){previous=before;current=after;valid=before.visible==after.visible&&std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256;}
  static double blend(double a,double b,double alpha){return a+(b-a)*std::clamp(alpha,0.0,1.0);}
  bool matches(const Camera& camera,const Crane& crane)const{return valid&&camera.x==current.cameraX&&camera.y==current.cameraY&&crane.x==current.x&&crane.y==current.y&&crane.z==current.z&&crane.held==current.held&&crane.visible==current.visible;}
@@ -100,7 +101,8 @@ struct GameplayView {
  bool sidebarVisible=true;GameplayZoom zoom;
  void aspect(const World& world,Camera& camera,SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,bool ten=false)const{const double centerX=camera.x+(camera.left+camera.right)/2.0,centerY=camera.y+(camera.top+camera.bottom)/2.0;GameplayViewport::recreate(renderer,texture,widescreen,ten);apply(camera);camera.move(world,centerX-camera.x-(camera.left+camera.right)/2.0,centerY-camera.y-(camera.top+camera.bottom)/2.0);}
  void apply(Camera& camera)const{const auto view=zoom.layout(W,sidebarVisible);camera.left=view.left;camera.top=view.top;camera.right=view.left+view.sourceWidth;camera.bottom=view.top+view.sourceHeight;}
- bool zoomWheel(const World& world,Camera& camera,double y,bool flipped=false){const double x=camera.x+(camera.left+camera.right)/2.0,z=camera.y+(camera.top+camera.bottom)/2.0;if(!zoom.wheel(y,flipped))return false;apply(camera);camera.move(world,x-camera.x-(camera.left+camera.right)/2.0,z-camera.y-(camera.top+camera.bottom)/2.0);return true;}
+ bool zoomWheel(const World&,Camera&,double y,bool flipped=false){return zoom.wheel(y,flipped);}
+ bool advanceZoom(const World& world,Camera& camera,double dt){const double x=camera.x+(camera.left+camera.right)/2.0,z=camera.y+(camera.top+camera.bottom)/2.0;if(!zoom.advance(dt))return false;apply(camera);camera.move(world,x-camera.x-(camera.left+camera.right)/2.0,z-camera.y-(camera.top+camera.bottom)/2.0);return true;}
  static bool toggleKey(const SDL_Event& event){return event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_T&&!event.key.repeat;}
  void toggle(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics){sidebarVisible=!sidebarVisible;apply(camera);const auto point=CarrierControls::cameraTarget(crane,bird,physics);camera.move(world,point[0]-camera.x-(camera.left+camera.right)/2,point[1]-camera.y-(camera.top+camera.bottom)/2);}
 };
@@ -116,7 +118,15 @@ struct CarrierDeviceInput {
 };
 // Optional controller input for the existing carrier and context cursor. The
 // left stick feeds the same physical view-vector command path as mouse flight.
+
+struct ControllerZoomSwipe {
+ std::array<bool,2> down{};int finger=-1;bool multiple=false,vertical=false;double startX=0,startY=0,lastY=0;
+ void reset(){down={};finger=-1;multiple=vertical=false;}
+ static bool touch(const SDL_Event& event){return event.type==SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN||event.type==SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION||event.type==SDL_EVENT_GAMEPAD_TOUCHPAD_UP;}
+ double update(const SDL_Event& event,SDL_JoystickID owner,bool allowed){if(!touch(event)||event.gtouchpad.which!=owner||event.gtouchpad.touchpad!=0)return 0;if(!allowed){reset();return 0;}const auto& e=event.gtouchpad;if(e.finger<0||e.finger>=2||!std::isfinite(e.x)||!std::isfinite(e.y)||e.x<0||e.x>1||e.y<0||e.y>1)return 0;if(event.type==SDL_EVENT_GAMEPAD_TOUCHPAD_UP){down[e.finger]=false;if(!down[0]&&!down[1])reset();return 0;}if(event.type==SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN){down[e.finger]=true;if(down[0]&&down[1]){multiple=true;return 0;}if(!multiple){finger=e.finger;startX=e.x;startY=lastY=e.y;vertical=false;}return 0;}if(multiple||e.finger!=finger||!down[e.finger])return 0;const double dx=e.x-startX,dy=e.y-startY;if(!vertical){if(std::abs(dy)<.015||std::abs(dy)<std::abs(dx)*1.2)return 0;vertical=true;}const double delta=e.y-lastY;lastY=e.y;return -delta*5;}
+};
 struct GamepadCarrierInput {
+ ControllerZoomSwipe zoomSwipe;
  SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,flightX=0,flightY=0;
  GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
@@ -127,6 +137,7 @@ struct GamepadCarrierInput {
  bool fast()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));}
  static bool sidebarTrigger(int value,bool& down,bool allowed){const bool next=triggerPressed(value,down),pressed=next&&!down;down=next;return pressed&&allowed;}
  static void sidebarTriggerTests(){bool down=false;int checks=0;auto check=[&](bool value){++checks;if(!value)throw std::runtime_error("R2 sidebar toggle must require a fresh permitted trigger press");};check(!sidebarTrigger(0,down,true));check(sidebarTrigger(9000,down,true));check(!sidebarTrigger(32767,down,true));check(!sidebarTrigger(6000,down,true)&&down);check(!sidebarTrigger(0,down,true)&&!down);check(!sidebarTrigger(9000,down,false)&&down);check(!sidebarTrigger(32767,down,true));check(!sidebarTrigger(0,down,true));check(sidebarTrigger(9000,down,true));std::cout<<checks<<" R2 fresh-press sidebar control checks passed\n";}
+ bool zoomGesture(const SDL_Event& event,SDL_Window* window,bool allowed,double& wheel){wheel=0;if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_GAMEPAD_REMOVED)zoomSwipe.reset();if(!ControllerZoomSwipe::touch(event))return false;if(!connected()){zoomSwipe.reset();return true;}wheel=zoomSwipe.update(event,SDL_GetGamepadID(pad),allowed&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS));return true;}
  static void observe(const SDL_Event& event){tankticsObserveInputDevice(event);}
  // Either stick steers the same physical crane and context pointer. The stronger
  // deflection wins when both are used, so two sticks cannot double the speed.

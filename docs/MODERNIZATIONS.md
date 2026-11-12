@@ -326,3 +326,6 @@ Explicit safe pre-draw presentation failures may log and continue; missing indiv
 
 ## Optional world camera zoom (user2026-11-11; feature branch)
 Explicitly requested optional100/85/75percent mouse-wheel zoom. Render more world into fixed HUD aperture; native physics and crane/controller flight remain unchanged. Starts at100percent per level; wheel up restores it. Feature implementation/acceptance pending, not recovered original world zoom. Original minimap zoom remains separate.
+
+### Continuous zoom, touchpad and near-preserving audio refinement (user2026-11-11)
+Supersedes initial stepped75% limit: continuous eased50–100% world-only zoom; one-finger DualSense swipe down zooms out/up zooms in. Wheel retargets smoothly. HUD stays native size, native physics/flight unchanged, each level begins100%. The recovered audio listener is camera-view terrain center, not crane. Intentional requested audio modernization preserves original near-field volume/panning and adds quiet farther positional sounds as view expands, retaining actual-distance voice priority/Doppler and native near sound quotas. Music/nonpositional responses unchanged. Isolated feature trial only; no normal installation/main acceptance inferred. See PROGRESS for actual tests and performance limits.
