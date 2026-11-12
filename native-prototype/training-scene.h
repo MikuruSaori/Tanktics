@@ -58,7 +58,6 @@ struct TrainingSceneHost {
  ModernizationSettings modernizations;
  std::function<void(const ModernizationSettings&)> modernizationsChanged{};
  void changedModernizations(){smoothMotion=modernizations.activeSmoothMotion();if(modernizationsChanged)modernizationsChanged(modernizations);}
- void setModern(bool enabled){modernizations.modern=enabled;changedModernizations();}
  void toggleSmoothMotion(){modernizations.smoothMotion=!modernizations.smoothMotion;changedModernizations();if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
  void toggleHighlight(){modernizations.highlight=!modernizations.highlight;changedModernizations();}
  void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
