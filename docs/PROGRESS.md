@@ -1,5 +1,13 @@
 # Tanktics project record
 
+## Future 4 gate and normal frontend admission pass (2026-11-11)
+
+Previous milestone b858f88c/sticky-descendant checkpoint is privately backed up. Fresh tracker has no open/in_progress reports. Added gate coverage to the actual first reinforcement-wave scenario: its real two deployed tanks trigger original records90-93. O0 compile68147/link/run72031 exit0: gate opens to18, becomes non-solid, closes to0/solid, reenables90 and disables93 after400 ordinary frames. Existing loaded29/runtime151/outcomes now125 checks pass. No gate engine or original timer behavior changed.
+
+Candidate main now admits Future4 (campaign3, level3, widget74); Future5 remains gated. Generalized retained focused Future3 frontend test for Future3/4, and included L21 in the real campaign briefing/capture test. O0 world4724 and O2 frontend compilation pass; frontend object D36623BEDECB5ED8C9858ECC034F72A3B4C53BE8AAAA9E0295FC42EFDF60677B. Initial command selected the broader --training-integration-test rather than the intended focused loader: it passed175 shared menu/training lifecycle checks, but is not labeled Future4-specific. Correct --level-loading-test with L21 exits0, passing12 window/aspect checks, actual L21 opening/Enter/capture,164 pause transforms,12 sidebar transforms and6 normal menu/scene/pause/return checks.
+
+Connected to normal frontend candidate, not installed. Optimized world compile29390 is live; do not restart or edit C++ while it runs. Next link this exact world with the new frontend, run focused L21 interaction/outcome and combined admitted-campaign/world/menu/Options/crash gates, preserve source/tag privately, back up installed EXE+canonical frontend pair, then install through the existing Tanktics shortcut. Current normal remains9ACCBE3E/frontendA756AA7C; verified shortcut target/--unlock-campaign unchanged. Main and acceptance boundary untouched; full-port goal active/incomplete.
+
 ## Future 4 electrical destruction includes attached sticky projectiles (2026-11-11)
 
 Previous turn preserved verified82435ff8/carried-transmitter checkpoint. Fresh tracker has no open/in_progress reports. Same delivery candidate remains normal Future4/L21 admission; installed9ACCBE3E/A756AA7C unchanged. Added actual authored weapon68 emission plus genuine sticky attachment onto a tank member, followed by ordinary weapon67/type58 firing. Baseline90247/link/run fails root128 teardown with real sticky133 attached to member131. This proves the descendant dependency; it was not a speculative extra system.
