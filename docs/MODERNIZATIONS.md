@@ -1,3 +1,5 @@
+2026-11-12 TKT-155 user-verified after correcting the stale taskbar launch path to installedBD65BC97. User confirmed the highlight displays properly; ticket146/TKT-155 revision13 resolved/passed. No further intensity change was needed. This acceptance concerns the requested pickup-glow modernization only.
+
 2026-11-12 TKT-155 corrected contrast installed inBD65BC97:34 focused checks establish brighter actual composed pixels for all requested categories; original52 enemy hover regressions pass. Fresh structured validation requested; user visual acceptance pending.
 
 2026-11-12 TKT-155 reopened: correct the compositor pulse to use native palette row24+strength for already-shaded pixels, with no remap at strength0. Earlier16+strength reapplied the base lighting range and did not establish visible brightening. This remains the requested pickup-glow modernization; no change to physical eligibility, original enemy lighting, or stored artwork. Candidate pixel contrast checks added; not installed yet.
