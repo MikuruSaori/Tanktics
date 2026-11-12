@@ -1,5 +1,15 @@
 # Tanktics project record
 
+## TKT-146 installed: boxes settle without contact (2026-11-11)
+
+Optimized compile66517/link passed. Installed source c811dcf35a434c6b3054065e2ece5c4edd443a59; EXE SHA256 3796B424AF0C30C1BC32BE6194EC4BD05A998EEC3BC893B4894E9DA3F22DBC9B, 19,790,336 bytes, GUI subsystem2. Canonical frontend remains D36623BEDECB5ED8C9858ECC034F72A3B4C53BE8AAAA9E0295FC42EFDF60677B. Immutable checkpoint/crate-startup-settling-verified-20261111 privately pushed before installation. Previous Future4 EXE2F6EEF99 and matching frontend preserved at native-prototype/bin/build-archive/before-crate-startup-settling-20261111. Installed hashes verified; normal Tanktics shortcut unchanged. Main unmerged; no user acceptance inferred.
+
+Exact optimized candidate passes four-era settling20; complete cargo94361 exit0 (all retained prefix/tail and protected-flame/metadata fixtures); full admitted Medieval/Industrial/Future1-3 campaign45314 exit0; Future4 loaded29/runtime151/outcomes125 including gate cycle; world self-test; normal L21 menu/window/pause/return; captured143/144 death28; training retirement792 authored fall/render checks. All compiler/test sessions terminal. This final cargo result is a complete optimized suite, distinct from earlier partial O0 runs.
+
+Normal-play result: original box identities and saved placements enter the existing ordinary physical path at startup, so authored gaps settle without a bump. Sampled StoneAge1 boxes already matched floor; Medieval/Industrial/Future corrections were768/2560/19712 fixed-point units. This recovers missing startup activation through the established playable crate owner; full native class28 solver migration remains distinct. No forced map-height rewrite or new settling simulation.
+
+TKT-146/internal137 revision4 now has an explicit pending user validation against the normal shortcut: inspect untouched boxes after opening, then tap one and check for no extra downward correction; optional pickup/delivery. TKT-145 Future4 verification remains independent. Neither is resolved by automated checks. Future5 preparation/weapon69 evidence remain protected; Mission5 stays gated. Next resume its bounded firing/projectile47 path after fresh tracker review. Full-port goal active/incomplete.
+
 ## TKT-146 initial resource-box physics connected; final validation in progress (2026-11-11)
 
 Fresh tracker found TKT-146/internal137: all-era resource boxes appear to float until touched. Set in_progress (current revision3), and prioritized this universal startup report over Future5 weapon69. Previous Future5 work is safely committed53f3c1ef; it remains unfinished and publicly gated. Installed normal Future4 stays2F6EEF99/frontendD36623BE. No gameplay acceptance or ticket resolution inferred.
