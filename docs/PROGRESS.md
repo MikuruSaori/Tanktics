@@ -1,3 +1,12 @@
+## TKT-156: zoom-scaled crane movement (2026-11-11)
+
+**Primary delivery candidate:** zoom-scaled player crane flight in Training 1 (`L:0`). Source baseline `codex/playable-integration` at `419e497a87f527ac951014fdac9639fef687b5fa`; candidate executable `native-prototype/bin/tanktics-world.exe`, SHA256 `5BC45C40F3520C514581048C17BC08BBF274CA43C05BEE7C410A05BB0C6116C3`. The normal installed build remains `F91192DFE7FE9AD536F3826B0BE1F0B7A511075B109305B814F86764C5AF9803`; the candidate is not installed.
+
+The user requested that zoom-out increase crane movement speed and clarified that this applies to all crane movement. Normal action: control the crane while zoomed to 100%, 75%, and 50%. Expected result: 1x, 1.5x, and 2x movement respectively, regardless of mouse/relative, keyboard, C mode, V acceleration or controller analog input. Intermediate zoom values use linear interpolation. The current eased zoom value is sampled once per simulation step to avoid jumps during zoom transitions.
+
+Implemented on `codex/playable-integration`: `GameplayZoom::movementScale()` and one shared outgoing-vector scale in `CarrierControls::prepare()`, consumed by the ordinary `LevelSimulation` host immediately before each step. At 100%, vectors are left unchanged. This is a requested modernization, not reconstructed original behavior. Minimum dependencies are already in the playable baseline: accepted zoom, shared carrier input preparation, and the ordinary simulation host; no broader engine dependency was found.
+
+**Delivery state:** requested modernization researched; implemented and compiled; connected to ordinary gameplay in source; not installed in normal playable copy; user acceptance pending. The focused 12-case all-input crane-flight zoom check passed, as did the retained 417 zoom/audio/controller suite. `git diff --check` passed. The full `--self-test` process exits 1 in this worktree after earlier checks pass, reporting `Missing original destruction effects`; generated files exist in the candidate asset folder, so the runtime asset lookup discrepancy remains unresolved. No full-suite pass, TKT-154 regression pass, normal-copy installation, or user playtest is claimed. Next: resolve/route around the candidate self-test asset-path issue, run relevant combined regressions, then install this candidate for ordinary Training 1 comparison at the three anchor zooms if gates pass. Do not merge to `main` until accepted.
 # Tanktics project record
 ## Accepted camera zoom installed; core remains paused (2026-11-11)
 

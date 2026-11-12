@@ -28,6 +28,9 @@ struct GameplayZoom {
  double value=1,target=1;mutable std::vector<int> sourceColumns;mutable int mappedSourceWidth=0,mappedLeft=-1;
  struct Layout {int left,top,width,height,sourceWidth,sourceHeight;int rasterWidth()const{return left+sourceWidth+8;}int rasterHeight()const{return top+sourceHeight+8;}};
  double scale()const{return value;}
+ // User-requested zoom/panning modernisation: linear interpolation through
+ // the requested anchors, 100% -> 1x, 75% -> 1.5x, and 50% -> 2x.
+ double movementScale()const{return std::clamp(3.0-2.0*value,1.0,2.0);}
  bool active()const{return value!=1;}
  bool advance(double dt){if(!std::isfinite(dt)||dt<=0||value==target)return false;value+=(target-value)*(1-std::exp(-14*std::min(dt,.1)));if(std::abs(target-value)<.0002)value=target;return true;}
  Layout layout(int width,bool sidebar)const{const int left=sidebar?168:8,w=width-left-8;return {left,8,w,464,int(std::ceil(w/scale())),int(std::ceil(464/scale()))};}

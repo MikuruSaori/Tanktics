@@ -64,7 +64,7 @@ void componentRenderMotionTests(BirdMagnet& bird){
 // Shared recovered carrier input and camera preparation. Mission loops own
 // control permissions and scripted targets; neither level owns this behavior.
 struct CarrierControls {
- CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false,analogActive=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0,carrierDirection=0;int32_t analogHorizontal=0,analogVertical=0;
+ CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false,analogActive=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0,carrierDirection=0;int32_t analogHorizontal=0,analogVertical=0;double movementScale=1.0;
  static int keyboardDirections(const bool* keys){return CarrierInputFilter::directionBits(keys[SDL_SCANCODE_LEFT]||keys[SDL_SCANCODE_A],keys[SDL_SCANCODE_RIGHT]||keys[SDL_SCANCODE_D],keys[SDL_SCANCODE_UP]||keys[SDL_SCANCODE_W],keys[SDL_SCANCODE_DOWN]||keys[SDL_SCANCODE_S]);}
  std::function<bool(ContactVector&)> factoryReturnTarget;std::function<void(ContactVector)> factoryReturnDeparture;
  static bool factoryReturnKey(SDL_Keycode key){return key==SDLK_HOME||key==SDLK_KP_7||key==SDLK_Q;}
@@ -73,14 +73,17 @@ struct CarrierControls {
  static void spawn(Crane& crane,const BirdMagnet& bird,double x,double z){crane.x=x;crane.z=z;double bodyMin=1e20;for(const auto& v:bird.meshes.parts[bird.nominalMesh()].vertices)bodyMin=std::min(bodyMin,v.y);crane.y=504480/65536.0+bodyMin-crane.art.maxY/65536.0;crane.visible=true;}
  void enable(Crane& crane){if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");relativeActive=true;crane.motion.commanded=true;crane.magnetControl=true;}
  void clear(Crane& crane){relativePending=analogActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
+ static int32_t scaleMovementAxis(int32_t value,double scale){if(!std::isfinite(scale)||scale<1.0||scale>2.0)throw std::runtime_error("Invalid zoom-scaled carrier movement");if(scale==1.0)return value;const auto scaled=std::llround(double(value)*scale);if(scaled<INT32_MIN||scaled>INT32_MAX)throw std::runtime_error("Zoom-scaled carrier movement overflow");return int32_t(scaled);}
+ bool queueMovement(Crane& crane,int32_t horizontal,int32_t vertical)const{return crane.motion.queueViewVector(scaleMovementAxis(horizontal,movementScale),scaleMovementAxis(vertical,movementScale));}
  void prepare(Crane& crane,int bodyYaw,bool disabled=false){
   if(disabled){clear(crane);crane.motion.velocity={};return;}if(!relativeActive)return;
-  if(analogActive){carrierInput={};relativePending=false;crane.motion.queueViewVector(analogHorizontal,analogVertical);return;}
+  if(analogActive){carrierInput={};relativePending=false;queueMovement(crane,analogHorizontal,analogVertical);return;}
   int horizontal=0,vertical=0;const auto saved=carrierInput;
-  if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bodyYaw,horizontal,vertical,carrierSpeedMode,carrierDirection))crane.motion.queueViewVector(horizontal,vertical);
+  if(carrierInput.step(carrierInputTables,CarrierMotion::relativeAxis(relativePending?relativeX:0),CarrierMotion::relativeAxis(relativePending?relativeY:0),bodyYaw,horizontal,vertical,carrierSpeedMode,carrierDirection))queueMovement(crane,horizontal,vertical);
   else{carrierInput=saved;relativeActive=false;crane.motion.pending=false;crane.status="Unsupported original carrier input arithmetic";}
   relativePending=false;
  }
+ static void movementScaleTests(){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};for(const auto& sample:std::array<std::pair<double,double>,5>{{{1,1},{.85,1.3},{.75,1.5},{.65,1.7},{.5,2}}}){const double factor=std::clamp(3.0-2.0*sample.first,1.0,2.0);check(std::abs(factor-sample.second)<1e-12,"Zoom flight multiplier follows the requested continuous linear anchors");const int32_t x=scaleMovementAxis(65536,factor),y=scaleMovementAxis(-32768,factor);check(x==int32_t(std::lround(65536*sample.second))&&y==int32_t(std::lround(-32768*sample.second)),"Every positive and negative input axis receives the same zoom factor");}check(scaleMovementAxis(123456,1)==123456&&scaleMovementAxis(-654321,1)==-654321,"100-percent movement preserves the original input bits");bool refused=false;try{scaleMovementAxis(1,.99);}catch(const std::runtime_error&){refused=true;}check(refused,"Unsupported zoom movement scale is refused rather than silently changing input");std::cout<<checks<<" zoom-scaled all-input crane flight checks passed\n";}
  static std::array<int,2> cameraTarget(const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){
   //425ab0 predicts XZ;447410 follows a terrain/body midpoint by quarter error.
   const double x=crane.x+crane.motion.velocity.x,z=crane.z+crane.motion.velocity.z,y=(physics.world.height(crane.x,crane.z)/65536.0+bird.bodyY())/2;

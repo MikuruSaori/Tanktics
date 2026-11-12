@@ -346,3 +346,6 @@ User2026-11-11 requests faster right-stick maximum: doubled linear zoom rate to1
 
 
 2026-11-11 user accepts zoom trial and authorizes normal-build integration, including doubled linear right-stick rate, left-only crane, touchpad/wheel, fixed HUD, viewport minimap and screen-bounded extra positional audio. Trial-only window titles removed. Integration validation/installation recorded separately in PROGRESS.
+
+### Zoom-scaled crane movement (user request, TKT-156; 2026-11-11)
+When zoomed out, increase player crane movement speed for all input paths. Use linear scaling: 1x at 100%, 1.5x at 75%, 2x at 50%, interpolated between those points. Scale uses the current eased zoom so movement changes smoothly during zoom. This is an intentional modernization, not recovered native behavior. Candidate implementation and validation state are recorded in `docs/PROGRESS.md`; normal playable installation and user acceptance are pending.
