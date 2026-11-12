@@ -338,3 +338,5 @@ User audio refinement2026-11-11: added distant zoom audio is bounded by actual s
 
 
 User2026-11-11 adds right-stick linear zoom down/out and up/in, with6% drift deadzone and50 percentage-points/sec at full deflection. Left stick alone steers crane; prior dual-stick movement is superseded in this feature branch. Touchpad/wheel remain available.
+
+User2026-11-11 requests faster right-stick maximum: doubled linear zoom rate to100 percentage-points/sec, retaining deadzone, easing and bounds. Supersedes prior50 percentage-points/sec setting; feature branch only.
