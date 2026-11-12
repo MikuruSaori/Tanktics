@@ -379,3 +379,7 @@ User2026-11-12 supersedes prior sky motion: only cloud-type skies respond to cam
 2026-11-12 user requests Options buttons use the same thick original-art border slices as the accepted pause menu. Apply to ordinary Options/gallery buttons, preserving checkbox style and existing control geometry. This is a presentation modernization; validation and delivery are recorded in PROGRESS.md.
 
 2026-11-12 user supersedes Modern/Vintage selectors with a single New Stuff button opening the existing four-feature submenu. Apply consistently to Options and pause; remove the global mode switch so each checkbox controls its feature directly. Preserve saved individual preferences and ignore obsolete MODERN values on migration. Display and galleries remain separate.
+
+2026-11-12 user refines menu layout: match/align New Stuff and Display with adjacent gallery buttons, pad labels inside borders, and place Main Menu last in pause. Options uses an equal two-column grid; pause emphasizes Resume/Main Menu with slightly taller buttons than New Stuff/Display. Navigation follows that visual order.
+
+2026-11-12 user also requests pause push animations. Use the original button's pressed artwork while holding mouse/keyboard/controller activation, then activate on release; a pointer release outside its original button cancels. This interaction refinement complements the accepted pause presentation.
