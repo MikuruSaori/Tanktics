@@ -1,5 +1,16 @@
 # Tanktics project record
 
+## TKT-148 original collision-shape fix installed; user route verification requested (2026-11-11)
+
+Installed source8f00c74d from privately backed-up immutable checkpoint/boulder-tank-shape-verified-20261111. Normal EXE F28186D5E50E934E5831E9320C259FFB028858BC57496B0E2A8F5E6249CC97A0,19,882,496bytes,GUI2; canonical matching frontend4DE541F26DD4A8BB13D7BAD620E41B291825AD1F647EA96572074DC7BA4B0F1B unchanged. Normal Tanktics.lnk target/--unlock-campaign verified. Prior C0288CE9/4DE pair protected at native-prototype/bin/build-archive/before-boulder-tank-shape-20261111. Closed byte-identical optimized test EXE removed; superseded O0 probe/object archived at build-archive/tkt148-investigation-20261111; optimized world object retained.
+
+Original behavior recovered: the damage callback is reached only after original compound/member shape admission. Baseline exact rebuilt starting boulder-shooter route destroys rock75,103 at tick264 even though recovered nativeSelectContactPair returns Miss there. Shared admission now rejects that enclosing-box false contact, including prospective root/child offsets and both participant directions. Genuine admitted rock/tank impacts still retain their damage and rock self-damage; no invented airborne-only rule.
+
+Final optimized source passes exact normal L0 rebuild/crate route (crate collected tick325; both rocks intact), positive/negative/prospective compound and original impact-damage checks, complete --world-cargo-test, complete admitted Medieval/Industrial/Future1-3 startup/outcome suite, --world-self-test including375510 sidebar checks, and actual L21 --level-loading-test opening/pause/return. All compiler/test handles terminal. Earlier O0 cargo pass was before final descendant-offset refinement and remains labeled separately. No user playtest or full engine completion claimed.
+
+Delivery: recovered, implemented/tested, connected to normal gameplay and installed. TKT-148/internal139 revision9 has structured fix validation with normal shortcut/build identity and exact user rebuild/order steps; user acceptance pending, main unmerged. Next fresh tracker check then152 original per-era BRDN hidden-sidebar artwork;147 remains explicitly user-paused. Full faithful port remains active/incomplete.
+
+
 ## TKT-148 route and impact regression passes; optimized final build pending (2026-11-11)
 
 Exact L0 normal-topology regression now reaches original crate at tick325 with both authored stationary rocks alive. Original compound query admits positive actual rock/member intersection in both directions, rejects prospective eight-unit root/child separation in both directions without consuming RNG, and the original resourceContact still damages all tank members and consumes the admitted boulder. Final helper also translates all tank-compound descendants for prospective queries, including carried cargo, rather than only stack member body groups. No fake airborne restriction or damage suppression.
