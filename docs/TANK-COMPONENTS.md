@@ -111,3 +111,21 @@ Focused normal-emission tests cover nine variants (2,3,8,16,18,20,21,27,64) in o
 ## Stone Age accuracy coverage extension (2026-11-12)
 
 A fresh source inventory across Stone Age1–6 and Training1–8 enumerated all active weapon parts; the training snapshot is cold-start only and does not include scripted constructor branches. The actual campaign launch matrix has44 cases across variants2,3,8,16,18,19,20,21,27,64, with friendly/enemy and Standard/Tough samples only where authored maps provide that owner. Special authored paths now have focused tests: weapon1 precise ballistic/catapult, flame4, guided7, sticky68; the dedicated Stone Age6 weapon9 firing gate remains430 checks. Variant4/7 appear loose at cold start; variant68 is mounted in Stone Age6. The combined focused test selector passed; no accuracy discrepancy was demonstrated in these Stone Age paths. This is source/test coverage, not a new normal-build installation or a user acceptance. Broader-era accuracy remains unfinished under TKT-154.
+## Later-era precision argument audit (2026-11-12)
+
+Exact REA decoded instructions from original game/tanktics.exe SHA256 efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10 establish the following helper arguments. These are source observations of precision policy, not proof of full normal-host muzzle geometry, owner/profile coverage or lifecycle.
+
+| Variant | Callback | Precision argument / shared helper | Normal host comparison |
+| --- | --- | --- | --- |
+| 32 | 420f50 | push1 at420f65, call4a63c0 at420f6d | Precise path consistent |
+| 48 | 4205c0 | push1 at4205d5, call4a63c0 at4205dd | Precise path consistent |
+| 66 | 4a74e0 | push1 at4a74f5, call4a63c0 at4a74fd | Precise path consistent |
+| 67 | 4a7550 | push1 at4a7562, call4a63c0 at4a756a | Precise path consistent |
+| 22 | 420470 | push0 at4204cc, call4a6980 at4204d3 | Ballistic spread consistent |
+| 36 | 4211d0 | push0 at4212a6, call4a6980 at4212ad | Ballistic spread consistent |
+| 38 | 421410 | push1 at421434, call4a6980 at421454 | Precise ballistic path consistent |
+| 70 | 4a7060 | push0 at4a7088, call4a6980 at4a70a4 | Ballistic spread consistent |
+| 65 | 4a70c0 | push1 at4a7150, call4a63c0 at4a7157 | Specialized guided target-reference path; no generic aim noise justified |
+| 69 | 4a71c0 | push0 at4a73cf, call4a6980 at4a73f1 | Five allocation attempts (counter5 at4a73a8), lifetime60 at4a7404 and angular rotation4b8110 at4a740a. Not admitted by current normal SourceCombat::emit/ballistic batch. Complete with Future5 weapon integration; do not substitute a generic projectile |
+
+The variant69 angle-step calculation before4a739d remains a separate recovery obligation; the observed floating-point conversion calls do not by themselves establish the whole calculation. No gameplay code changed in this audit continuation. The installed variant41 correction remains the only new correction demonstrated by this later-era precision review so far. Later-era actual launch arithmetic/owner/profile coverage remains unfinished under TKT-154.
