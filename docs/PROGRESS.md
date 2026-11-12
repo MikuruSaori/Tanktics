@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-149 installed: original interfaces for all four eras (2026-11-11)
+
+Installed source76949d366559e99b53b19708c8bbc39a7df65fc6 from privately backed-up immutable checkpoint/era-interfaces-verified-20261111. Normal EXE113DA21EEB0E7EC4DD9AD609B0832DD22EC2060D6B92699C835041FF8A5ABD60,19,802,624bytes,GUI2; canonical frontend unchangedCB35DD25AA9F4FC30CB3B25B152AD73FDCCF722D7C9A0561B06CB36AE4AE589B. Verified normal Tanktics.lnk target/--unlock-campaign. Prior AAC380F5/CB35 pair preserved at native-prototype/bin/build-archive/before-era-interfaces-20261111. First unelevated copy was refused because the running normal process was invisible to that process query; no installed change occurred. Elevated exact-path query stopped only that normal process, waited for exit, then installed and verified the candidate hash. No game launch requested or performed.
+
+Delivery state: recovered, implemented/tested, connected to normal gameplay and installed in normal playable copy. Normal action: open any admitted Medieval/Industrial/Future mission. Result: original era-specific panel/borders/swatches, production/stock/health widgets and miniature styling, using their own geometry; Stone Age unchanged. Dynamic health callbacks use local player's era, not foreign actor era. Exact optimized checks and inspected four-era captures are recorded below; no additional core physics/navigation changes. Generated commercial artwork caches stay local/excluded.
+
+TKT-149/internal140 revision3 has structured pending user validation in Waiting on you, with normal shortcut/build identity and concrete cross-era HUD/radar/swatch/pickup/aspect checks. User acceptance/resolution remains pending; main unmerged. TKT-141 user passed independently. TKT-148 revision5 is next open development report (inspect latest details before investigating); TKT-147 remains explicitly user-paused and must not automatically resume. Future5 weapon69 continuation remains preserved and gated. All compiler/test sessions terminal. Full native-port goal active/incomplete.
+
+
 ## TKT-149 four original era interfaces verified; installation next (2026-11-11)
 
 Implemented original STON/MEDI/MODN/FUTU extraction from pinned archive0:0, explicit cache era identity, build asset copying and local-player-era selection in the normal FactorySidebar. Native carried-health callbacks now select the same era geometry. All original keyed panel/border/widget pixels, miniature shadows and health/stock/production geometry are retained; Stone Age cache remains byte-identical. Medieval's extra message/icon records are retained without inventing popup behavior. Shared WINS/LOSE bodies are identical across all four originals.
