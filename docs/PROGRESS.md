@@ -1,5 +1,29 @@
 # Tanktics project record
 
+## TKT-154 optimized Stone Age launch correction verified (2026-11-11)
+
+Final O2 candidate44AFA80D1AE6C278207FE2C051402DCC03990F1AD266D6F28E8BF6AF020DD61A,19,893,760bytes,GUI2 compiles/links with unchanged canonical frontend4DE. Actual normal emission matrix40 passes nine variants2,3,8,16,18,20,21,27,64: friendly14/enemy26 and Standard20/Tough20, comparing original addressed-root launch position/velocity at an in-range opposing source/template tank. Existing native pebble launch/root/render/cleanup35 passes. Complete final optimized cargo suite, complete admitted Medieval/Industrial/Future1-3 campaign suite, retained148 exact rebuilt tank/crate/boulder route and normal L21 opening/pause/return all pass. All compiler/test handles terminal.
+
+No blanket aim error is added. Recovered callbacks preserve precision1 versus precision0 and existing guided/stream paths; actual compatibility launch owners now resolve original root/point through genuine shared providers and use recovered precise/ballistic arithmetic. SourceCombat fallback weapon scheduler is skipped in the normal host when its genuine native clock owns the component; no extra tracking tick is introduced. TANK-COMPONENTS documents source policy, profile/owner evidence and exact test scope.
+
+Broad --world-cannon-launch-test still fails at the unrelated uniform type58 retirement fixture with missing normal target/camera context; exact prior installed909A6613 reproduces that failure. Many preceding original-launch tests run, but the broad gate is NOT claimed passed. An empty-string startup selector initially invoked the focused startup guard; full final campaign rerun correctly removed the variable and passed. No gameplay guard was bypassed.
+
+Next reviewed source commit/tag/private backup, archive909A6613/4DE pair and install44AFA80D through normal Tanktics shortcut.154 remains in_progress for continued original accuracy audit; subsequent-era checks follow each weapon discovery/integration as requested. Normal still909A until verified installation; main unmerged,147 paused.
+
+
+## TKT-154 original target-root discrepancy reproduced and corrected in candidate (2026-11-11)
+
+Original4a63c0/4a6980 take addressed actor coordinates from485f20. SourceAttackTargets already exports a tank wrapper root for an armed tank, but older SourceCombat launch owners directly read the selected member position instead. Baseline actual L0 weapon2 emission demonstrably differs from original launch arithmetic (rootY37768 vs selected memberY87760; original velocity[-29600,705996,-39240], old[-29631,706200,-39217]). This baseline is a direct emission probe, not a claim that an out-of-range AI attack would fire.
+
+Candidate adds shared weaponTargetPoint lookup through the existing genuine target-reference/position callbacks and recovered resolver. Older boulder2, lava3, rapid20, mortar21, heavy18, electric27 and sheep64 launch paths now use the same addressed root/point as native pebble and cannon paths. Unbound isolated fixtures retain their direct known coordinate input; the normal host uses actual native export. Precise/boulder/rapid arithmetic reuses recovered4a6510/4a6ad0 helpers, original muzzle bounds and existing RNG ordering. No global spread, difficulty tuning, health change or new motion owner is invented.
+
+O0 normal-emission matrix passes28 cases over original StoneAge1-6 actors, seven affected variants, friendly8/enemy20, Standard14/Tough14. Controlled firing places/restores the actual opposing source/template tank within weapon range, distinguishes root from member height and compares both position/velocity with recovered launch arithmetic. Where StoneAge2 has no opposing built tank, the actual original template constructor supplies one; no demo/control or gameplay approximation is added. Final source also adds unchanged native pebble8 and dart16 to the matrix; optimized compile19597 is live and no further C++ edits allowed before terminal.
+
+Original difficulty664040 direct references are437904/437910/43791a/437920/4379cd; getter437920 callers are410c69,41719a,42e18d,487c0e,487dbb,487f24,488136. Retained REA shows getter, save/menu contexts, existing component health/display owners; no accuracy helper/callback difficulty branch found. Original fixed precision remains1 for catapult1,boulder2,lava3,flame4/19,dart16,heavy18,mortar21,electric27 and scatter9; pebble8 and rapid20 have target spread, with rapid20 also one muzzle draw. Guidance7 and sticky68 retain separate recovered native aiming. Retained ignored evidence tkt154-original-profile-and-launch, tkt154-stone-callbacks and scatter-tail20261111. This does not claim a complete full-game accuracy audit.
+
+Broader O0 --world-cannon-launch-test passes many retained phases then fails at existing uniform retirement type58 fixture (expects0,actual1, missing normal target/camera context). Installed baseline comparison running; do not label broad gate green or widen154 into unrelated Future projectile retirement without need. Current installed909A6613 remains unchanged. Next finish final optimized owner/profile matrix, targeted launch, combat/cargo and normal-host gates; preserve tested checkpoint and install eligible source-backed correction.154 remains in_progress revision3; later-era accuracy remains on its docket;147 paused.
+
+
 ## TKT-154 prioritized: friendly/enemy accuracy and Standard/Tough matrix (2026-11-11)
 
 Fresh tracker added154/internal145, now in_progress revision3. User explicitly requires both friendly and enemy firing and any original differences between Standard and Tough Game. This supersedes immediate Future5 continuation; all later-era weapon accuracy remains on docket alongside discovery/integration.152 and148 remain structured user fix validations;147 stays paused. Current installed909A6613/source543514cb and hidden-era-borders immutable checkpoint are protected.
