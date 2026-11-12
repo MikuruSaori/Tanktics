@@ -312,3 +312,6 @@ TKT-141 explicitly requests Right from the main-menu Credits icon to select Opti
 ### Credits horizontal navigation follow-up (2026-11-11)
 
 User TKT-141 send-back requests Left from Credits to behave like Right. Both horizontal directions now select Options in the candidate. This extends the requested menu-navigation modernization; not claimed as original behavior. Installation/validation tracked in PROGRESS.md.
+
+## Grenade Overdrive isolated mod (user2026-11-11)
+Explicitly non-faithful, optional experiment: original Industrial grenade weapon with single rapid scattered grenades and11x damage. Separate executable/branch, no normal-game replacement or campaign awards. Not a recovered original behavior or an approved core gameplay change.
