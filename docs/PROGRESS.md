@@ -1,5 +1,17 @@
 # Tanktics project record
 
+## Future 4 carried-transmitter destruction verified (2026-11-11)
+
+Previous turn made concrete progress through privately backed-up8ae8f15a/shared-death-order checkpoint. Fresh tracker has no open/in_progress reports. Same primary candidate remains normal Future4/L21 admission on installed9ACCBE3E/frontendA756AA7C baseline: actual opening, weapon67/type58 whole-tank destruction, original objectives/outcomes and menu retry. No installation or public admission yet.
+
+Added an actual L21 transmitter fixture using source39/actor105: request normal deactivation, align genuine tank contact pose, execute existing sceneContactOutcome, then test the ordinary electrical shot. Baseline compile72392/run reproduced removal refusal on runtime root128: real class17 parent/cargo existed, while teardown admitted only crates. No flags fabricated, body promoted or assertion relaxed.
+
+Recovered496b00/496a20 reconfirms marking/copying parented descendants independent of class;485820 unlinks the actor before graphic/global free. Extended existing cargo preflight/48abb0 position and missing-UID pop to genuine class17 ownership. Existing common transmitter retirement now accepts a validated real cargo parent; marked transmitters join the shared ascending UID pass in normal gameplay instead of an earlier transmitter-only phase. The standalone unheld retirement wrapper remains for its focused owner tests. Type58 copies the current actual transmitter graphic/matrix and marks it for its own removal owner.
+
+Compile77182/link initial runtime case passes54. Strengthened compile73815/link: L21-transmitter run48194 exit0 passes55 runtime-root and44 loaded-root checks. Runtime update294 order105,128..134; loaded update293 order51..55,105,129, plus separately expired projectile128 at299. Expected10 copies/24 clouds for two runtime contacts and5 copies/12 clouds for one loaded contact; all cargo, root, members and effects retire. No stale cargo UID prevents ordinary unloading. Same final candidate full cargo80207 exit0 includes original collection/unload, transmitter squash/quicksand/common free, liquid carry and StoneAge6 transition69 checks. L21 run43816 exit0 passes loaded29/runtime151/outcome123 again. Repository policy264/699 matches; diff whitespace check passes. All compiler/test processes terminal.
+
+Implemented/tested and connected to normal host, not installed. Preserve reviewed source checkpoint before widening to attached projectile descendants (not yet supported by this flat-child admission), gate cycle, public menu/retry and optimized combined installation gates. Do not claim arbitrary whole-tree destruction or complete Future4 yet. Main/protected tags/normal playable copy unchanged; full native-port goal active/incomplete.
+
 ## Shared native projectile death order verified in Future 4 (2026-11-11)
 
 The prior goal turn only acknowledged already-recorded TKT-093 verification; this continuation resumed actual work. Fresh tracker has no open/in_progress reports. Source3605d430 remains the protected crate checkpoint. Added an observer to the ordinary L21 weapon/cargo fixture: the baseline failed because type58 projectile UIDs133/134 retired before crate90 and tank128 in the same update294. No damage/effect assertion was weakened.
