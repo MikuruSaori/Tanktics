@@ -1,5 +1,14 @@
 # Tanktics project record
 
+## TKT-152 original hidden-sidebar border artwork installed (2026-11-11)
+
+Normal installed EXE909A66137555E21A3AB345D53DB5ED025BDAB623CFC33CF552C5E32335800837,19,888,128bytes,GUI2, source543514cb from privately backed-up immutable checkpoint/hidden-era-borders-verified-20261111. Matching canonical frontend4DE541F26DD4A8BB13D7BAD620E41B291825AD1F647EA96572074DC7BA4B0F1B and normal Tanktics.lnk/--unlock-campaign verified. Prior F28186D5/4DE pair preserved at native-prototype/bin/build-archive/before-hidden-era-borders-20261111. Four generated original TNBR border companions installed in world-assets; original TNSBv1/v2 cache bytes unchanged, so prior normal builds remain compatible. No assets/binaries committed. Closed byte-identical optimized candidate removed; O0 probe/object archived at build-archive/tkt152-investigation-20261111; final optimized world object retained.
+
+Delivery: recovered original BRDN artwork for four eras, implemented/tested, connected to ordinary drawFrame(false) via T state and installed in normal copy. Source1282, final native four-era/three-aspect92296, world/sidebar375510 and supported normal L21 opening/pause/return checks pass. Existing legacy L0 planner-timing fixture remains explicitly recorded above; attempted L6 selector was not supported focused frontend scope and did not verify an L6 T event. User T/artwork validation is structured under152/internal143 revision3, pending acceptance.148 validation remains pending and its collision fix is retained. Main unmerged;147 explicitly user-paused.
+
+Next fresh tracker; if no new development tickets, reassess highest-value shared dependency toward Future5 ordinary gameplay (retained original weapon69/projectile47 startup blocker) against the older complete legacy planner fixture. Do not resume147 or treat ready/user validation as development blockage. Full faithful port remains active/incomplete.
+
+
 ## TKT-152 final optimized original border candidate verified (2026-11-11)
 
 Final O2 compile26375/link pass. Four-era native production sidebar checks92296 pass across640x480,854x480 and768x480: original opaque edge/corner bytes,8-pixel world aperture and padded pitch remain correct. --world-self-test375510 sidebar plus retained cursor/marker checks pass. Actual supported L21 --level-loading-test opening/pause/return passes6 frontend lifecycle,164pause and12sidebar input checks. Source-art test1282 passes with all BRDN bodies independently compared to pinned original offsets; existing TNSBv1/v2 hashes unchanged. Modified build scripts parse; full scripts were not rerun. All own compiler/test handles terminal.
