@@ -6646,11 +6646,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //come from retained4833b0 links, never semantic owner IDs or a rebuilt list.
  //499660 resolves the CURRENT raw private08 UID, not a captured source
  //generation. Only a weapon component under class2 supplies a tank owner;
- //all known non-weapon/non-class37 emitters yield original sentinel4.
+ //class37 reads its real private17 byte masked to two bits; other emitters yield4.
  bool nativeProjectileCollisionTeam(WorldActorLedger::Handle actor,int& team)const{
   const auto* shot=nativeProjectileContactBody(actor);if(!shot)return false;const uint16_t uid=uint16_t(shot->privateData[8])|(uint16_t(shot->privateData[9])<<8);team=4;
   if(uid>=512)return true;const auto emitter=actors.handle(uid);if(!actors.valid(emitter))return true;const int cls=actors.slots[emitter.slot].nativeClass;
-  if(cls==37)return false; //class37 private17 owner remains unbound.
+  if(cls==37){if(!nativeResources||!nativeFinaleCommon(*nativeResources,emitter)||nativeResources->finale->topCount!=1)return false;team=nativeResources->finale->topPrivate[0x17]&3;return true;}
   if(cls!=0)return true;const int id=actorOwners.bodyForActor(emitter);if(id<0||id>=int(level.components.pieces.size()))return false;if(level.components.pieces[id].kind!=2)return true;
   WorldActorLedger::Handle parent;if(!nativePhysicalParent(emitter,parent))return false;if(parent.slot<0||actors.slots[parent.slot].nativeClass!=2)return true;
   const int group=actorOwners.wrapperForActor(parent);if(group<0||group>=int(tanks.size())||!tanks[group].attachment.ownerReady())return false;team=tanks[group].attachment.owner;return true;
