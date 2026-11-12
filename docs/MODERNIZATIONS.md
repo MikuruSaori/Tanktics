@@ -329,3 +329,12 @@ Explicitly requested optional100/85/75percent mouse-wheel zoom. Render more worl
 
 ### Continuous zoom, touchpad and near-preserving audio refinement (user2026-11-11)
 Supersedes initial stepped75% limit: continuous eased50–100% world-only zoom; one-finger DualSense swipe down zooms out/up zooms in. Wheel retargets smoothly. HUD stays native size, native physics/flight unchanged, each level begins100%. The recovered audio listener is camera-view terrain center, not crane. Intentional requested audio modernization preserves original near-field volume/panning and adds quiet farther positional sounds as view expands, retaining actual-distance voice priority/Doppler and native near sound quotas. Music/nonpositional responses unchanged. Isolated feature trial only; no normal installation/main acceptance inferred. See PROGRESS for actual tests and performance limits.
+
+### Zoom minimap viewport indicator (user2026-11-11)
+The existing owner-colored camera rectangle now takes the sampled world aperture dimensions, including eased world zoom and output aspect. It stretches the recovered empty-center footprint while retaining its original one-pixel outline/colors and classic100% dimensions; marker and minimap terrain sizes stay unchanged. Intentional requested camera-zoom companion modernization; feature trial validation pending.
+
+
+User audio refinement2026-11-11: added distant zoom audio is bounded by actual sampled camera rectangle (source projection includes height). Original native hearing remains baseline; zoom grants no additional offscreen sound. Supersedes unbounded quiet radial tail.
+
+
+User2026-11-11 adds right-stick linear zoom down/out and up/in, with6% drift deadzone and50 percentage-points/sec at full deflection. Left stick alone steers crane; prior dual-stick movement is superseded in this feature branch. Touchpad/wheel remain available.
