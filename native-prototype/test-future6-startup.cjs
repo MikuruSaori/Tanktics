@@ -63,4 +63,5 @@ for(const [level,hash] of Object.entries(retained)){
  const bytes=prepareActorLedger({level,source:decodeLevel(data,level,inventory),write:false,quiet:true}).bytes;
  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),hash);
 }
+if(process.argv.includes('--write'))prepareActorLedger({level:'L:23',source,write:true,quiet:true});
 console.log('Future6 original 312-slot/311-live startup identities, all48 named UIDs, mine/compound guards and three retained level packages passed');
