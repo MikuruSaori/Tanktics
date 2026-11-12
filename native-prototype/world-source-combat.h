@@ -833,7 +833,7 @@ struct NativeBoundaryContactResponse {
 //then test each ordered child before descending after a miss.
 struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
