@@ -1,6 +1,28 @@
 # Project map
 
-Existing paths are retained to preserve tool imports and research links; no original files were moved or deleted.
+Source imports, original assets, research evidence and unfinished work retain their existing paths. Superseded build artifacts were consolidated on 2026-11-11.
+
+Normal launch: `Tanktics.lnk` -> `native-prototype/bin/tanktics-world.exe`.
+Active normal-build source: `.worktrees/playable-cannon-launch`, branch `codex/playable-integration`. The root checkout and other checked-out worktrees retain distinct recovery or unfinished work; they are not disposable duplicate applications.
+
+The cleanup archived 81 old executables, 117 compiler objects and 88 generated logs/reports (286 files, 6,976,190,558 bytes) under `native-prototype/bin/build-archive/general-cleanup-20261111/files`. Twelve historical rollback folders and the old separate `native-prototype/build-archive` were consolidated alongside them. The immediate rollback remains `native-prototype/bin/build-archive/before-era-interfaces-20261111`. The archive's local `recovery-index.json` maps every moved filename and removed duplicate; historical progress entries keep their original evidence paths and can be resolved through this index.
+
+Removed only two byte-identical compiled duplicates (20,487,281 bytes), four old empty compiler temporary files and the empty `experiments` directory. Original game files, evidence, saves, dependencies, active candidates and concurrent cosmetic/tracker work remain preserved. The two `native-prototype/known-good-before-audio` and `known-good-before-sound-options` folders remain because current regression scripts read their manifests and bytes.
+
+Eight redundant **local branch names** were removed after checking they were not checked out and that each exact tip remained an ancestor of the privately backed-up `origin/codex/playable-integration`. No commits, remote branches or milestone tags were removed. Recovery index:
+
+| Removed local name | Retained commit |
+|---|---|
+| codex/native-guided-pose-continuation | ccbb861ea36619fb789aa38b9be3022012b0d61d |
+| codex/native-save-load | e8c14c637d3aefd002db674d1efb76fbf04da94f |
+| codex/native-stone-flame | c0dccfd408837297c0ba681543f8adc675873c13 |
+| codex/stoneage4-integration | 3d46403c63260a4ad4ca6684389aa206de7feb8a |
+| codex/stoneage5-integration | f502177e44e3e14c8cfd262e626de1b3dc1eb38f |
+| codex/stoneage6-integration | 576e98c003b7867c98a3466eabaef054df841f52 |
+| codex/tkt086-incline-settling | 6b153018c14297eb7d13b70aa90ac5966588bd74 |
+| codex/tkt106-powerup-contact | bf3b8dc8a0b7b0646e9087ffecda793a93ccb1d2 |
+
+Recreate a local name with `git branch <name> <retained-commit>` if needed. These indices describe storage cleanup, not acceptance or a main merge.
 
 | Path | Purpose | Version-control treatment |
 |---|---|---|
@@ -16,7 +38,7 @@ Existing paths are retained to preserve tool imports and research links; no orig
 | native-prototype/assets/ | Generated indexed pixels, palette and WAV wrappers | Local only |
 | native-prototype/generated-*.h | Generated widget definitions plus original game text | Regenerate locally |
 | native-prototype/deps/, bin/ | Downloaded toolchain/SDL and compiled executable/DLLs | Local only |
-| native-prototype/known-good-*/ | Complete historical working backups | Local only; preserved |
+| native-prototype/known-good-*/ | Historical audio verification fixtures still read by tests; other backups are consolidated under bin/build-archive | Local only; preserved |
 | *evidence*.json, *snapshot*.json, selected-decompilations.c, supporting-decompilations.json | Raw analysis output, decompiled code, source-byte evidence | Local only pending separate review |
 | Screenshots, test reports, native-settings.ini | Generated runtime evidence and personal state | Local only |
 
