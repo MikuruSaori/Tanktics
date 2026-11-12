@@ -160,5 +160,21 @@ function prepareSkyCoverage({level='L:0',write=true,terrainFile=null}={}){
  if(write){const dir=terrainFile?path.dirname(path.resolve(terrainFile)):path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,(terrainFile?path.basename(terrainFile,'.bin'):require('./original-level.cjs').definition(level).name)+'-sky-coverage.bin'),bytes);}
  return {bytes,report,coverage,pixels};
 }
-if(require.main===module){if(process.argv.includes('--sky-coverage')){const r=prepareSkyCoverage({level:process.argv[3]||'L:0',terrainFile:process.argv[4]||null});console.log(JSON.stringify({width:r.report.width,height:r.report.height,bytes:r.bytes.length}));}else if(process.argv.includes('--native-liquid-materials'))prepareNativeLiquidMaterials();else if(process.argv.includes('--native-liquid-regions'))prepareNativeLiquidRegions();else if(process.argv.includes('--native-terrain-lookup'))prepareNativeTerrainLookup();else if(process.argv.includes('--native-terrain-startup'))prepareNativeTerrainStartup();else if(process.argv.includes('--native-terrain-thresholds'))prepareNativeTerrainThresholds();else if(process.argv.includes('--native-terrain-pixels'))prepareNativeTerrainPixels();else prepare({level:process.argv[2]||'L:24'});}
-module.exports={prepareSkyCoverage,prepareNativeLiquidMaterials,prepareNativeLiquidRegions,prepareNativeTerrainLookup,prepareNativeTerrainStartup,prepareNativeTerrainThresholds,prepareNativeTerrainPixels,prepare,decodeBlitter,terrainShapes,shapes,routines,sourceOffsets,offset};
+// Bind optional masks to the final cached terrain, including the playable L0 alias.
+function prepareSkyCoverageAll(directory){
+ const result={checked:0,generated:0};
+ for(let id=0;id<32;id++){
+  const name=require('./original-level.cjs').definition('L:'+id).name;
+  for(const base of id===0?[name,'stoneage1-content']:[name]){
+   const terrainFile=path.join(directory,base+'.bin');if(!fs.existsSync(terrainFile))continue;
+   const terrain=fs.readFileSync(terrainFile);assert.equal(terrain.toString('ascii',0,4),'TNKW');const version=terrain.readUInt32LE(4);assert(version===1||version===2);const offset=version===2?792:784,width=terrain.readUInt32LE(8),height=terrain.readUInt32LE(12);assert.equal(terrain.length-offset,width*height);
+   let hash=2166136261;for(let i=offset;i<terrain.length;i++)hash=Math.imul(hash^terrain[i],16777619)>>>0;
+   const maskFile=path.join(directory,base+'-sky-coverage.bin');const mask=fs.existsSync(maskFile)?fs.readFileSync(maskFile):null;++result.checked;
+   if(mask&&mask.length===20+Math.ceil(width*height/8)&&mask.toString('ascii',0,4)==='TNSK'&&mask.readUInt32LE(4)===1&&mask.readUInt32LE(8)===width&&mask.readUInt32LE(12)===height&&mask.readUInt32LE(16)===hash)continue;
+   prepareSkyCoverage({level:'L:'+id,terrainFile});++result.generated;
+  }
+ }
+ return result;
+}
+if(require.main===module){if(process.argv.includes('--sky-coverage-all')){assert(process.argv[3],'Expected final world-assets directory');console.log(JSON.stringify(prepareSkyCoverageAll(path.resolve(process.argv[3]))));}else if(process.argv.includes('--sky-coverage')){const r=prepareSkyCoverage({level:process.argv[3]||'L:0',terrainFile:process.argv[4]||null});console.log(JSON.stringify({width:r.report.width,height:r.report.height,bytes:r.bytes.length}));}else if(process.argv.includes('--native-liquid-materials'))prepareNativeLiquidMaterials();else if(process.argv.includes('--native-liquid-regions'))prepareNativeLiquidRegions();else if(process.argv.includes('--native-terrain-lookup'))prepareNativeTerrainLookup();else if(process.argv.includes('--native-terrain-startup'))prepareNativeTerrainStartup();else if(process.argv.includes('--native-terrain-thresholds'))prepareNativeTerrainThresholds();else if(process.argv.includes('--native-terrain-pixels'))prepareNativeTerrainPixels();else prepare({level:process.argv[2]||'L:24'});}
+module.exports={prepareSkyCoverageAll,prepareSkyCoverage,prepareNativeLiquidMaterials,prepareNativeLiquidRegions,prepareNativeTerrainLookup,prepareNativeTerrainStartup,prepareNativeTerrainThresholds,prepareNativeTerrainPixels,prepare,decodeBlitter,terrainShapes,shapes,routines,sourceOffsets,offset};

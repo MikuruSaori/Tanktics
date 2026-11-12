@@ -6,8 +6,15 @@ struct GameplayPauseArt {
  std::vector<uint32_t> buttonArt,hoverArt;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
- static SDL_FRect option(int index){return index<2?SDL_FRect{130,200.0f+index*52,380,48}:index==2?SDL_FRect{112,304,416,30}:index<5?SDL_FRect{112.0f+(index-3)*208,336,208,30}:SDL_FRect{112,368,416,30};}
- SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;bool previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
+ static int optionCount(int page){return page==1?5:page==2?4:6;}
+ static bool checkbox(int index,int page){return page==1?index<4:page==2?index<3:index==2||index==3;}
+ static SDL_FRect option(int index,int page=0){
+  if(page==1)return index<4?SDL_FRect{112,200.0f+index*40,416,32}:SDL_FRect{130,364,380,32};
+  if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
+  return index<2?SDL_FRect{130,200.0f+index*50,380,44}:index<4?SDL_FRect{130.0f+(index-2)*190,308,190,32}:index==4?SDL_FRect{130,354,242,40}:SDL_FRect{384,354,126,40};
+ }
+
+ SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;int previousPage=-1;unsigned previousChoices=~0u;bool previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
  static std::vector<uint8_t> read(const char* name,size_t count){std::ifstream file(std::string(SDL_GetBasePath())+"../assets/"+name,std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});if(bytes.size()!=count)throw std::runtime_error(std::string("Invalid original pause/menu asset: ")+name);return bytes;}
  static std::vector<uint32_t> cutout(const std::vector<uint8_t>& source,int width,int height,const std::vector<uint8_t>& palette){
   std::vector<uint8_t> outside(source.size(),0);std::vector<size_t> pending;auto admit=[&](size_t i){if(palette[source[i]*3]<=32&&palette[source[i]*3+1]<=32&&palette[source[i]*3+2]<=32&&!outside[i]){outside[i]=1;pending.push_back(i);}};for(int x=0;x<width;x++){admit(size_t(x));admit(size_t(height-1)*width+x);}for(int y=0;y<height;y++){admit(size_t(y)*width);admit(size_t(y)*width+width-1);}while(!pending.empty()){const size_t i=pending.back();pending.pop_back();const int x=int(i%width),y=int(i/width);if(x)admit(i-1);if(x+1<width)admit(i+1);if(y)admit(i-width);if(y+1<height)admit(i+width);}std::vector<uint32_t> pixels(source.size(),0);for(size_t i=0;i<source.size();i++)if(!outside[i]){const int c=source[i];pixels[i]=0xff000000u|uint32_t(palette[c*3])<<16|uint32_t(palette[c*3+1])<<8|palette[c*3+2];}return pixels;
@@ -61,7 +68,7 @@ struct GameplayPauseArt {
  ~GameplayPauseArt(){SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);}
  GameplayPauseArt(const GameplayPauseArt&)=delete;GameplayPauseArt& operator=(const GameplayPauseArt&)=delete;
  uint32_t color(int index)const{return 0xff000000u|uint32_t(palette[index*3])<<16|uint32_t(palette[index*3+1])<<8|palette[index*3+2];}
- std::vector<uint32_t> compose(int frame,int selected,bool smooth,bool widescreen,bool ten=false,bool full=false,bool confirm=false,bool controller=false)const{
+ std::vector<uint32_t> compose(int frame,int selected,bool smooth,bool widescreen,bool ten=false,bool full=false,bool confirm=false,bool controller=false,int page=0,const ModernizationSettings* settings=nullptr)const{
   std::vector<uint32_t> pixels(640*480,0);auto pixel=[&](int x,int y,uint32_t rgb){if(x>=0&&y>=0&&x<640&&y<480)pixels[size_t(y)*640+x]=rgb;};
   auto rect=[&](int x,int y,int w,int h,uint32_t rgb){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)pixel(xx,yy,rgb);};
   auto border=[&](int x,int y,int w,int h,uint32_t rgb){rect(x,y,w,1,rgb);rect(x,y+h-1,w,1,rgb);rect(x,y,1,h,rgb);rect(x+w-1,y,1,h,rgb);};
@@ -71,15 +78,20 @@ struct GameplayPauseArt {
   patch(surroundArt[size_t(frame)],640,0,0,640,480,32,24,576,432);
   auto text=[&](const std::string& label,int position,int top,bool centered=true){int width=0;for(unsigned char c:label)width+=glyphs[c].width;int left=centered?position-width/2:position;for(unsigned char c:label){const auto& g=glyphs[c];for(int y=0;y<g.height;y++)for(int x=0;x<g.width;x++){const int index=letters[g.offset+size_t(y)*g.width+x];if(index)pixel(left+x,top+y,color(index));}left+=g.width;}};
   const SDL_FRect footerLabel{32+90*.9f,24+424*.9f,466*.9f,40*.9f};int fontHeight=0;for(const auto& g:glyphs)fontHeight=std::max(fontHeight,g.height);const int footerCenter=int(std::lround(footerLabel.x+footerLabel.w/2)),footerTop=int(std::lround(footerLabel.y+(footerLabel.h-fontHeight)/2));
-  text("PAUSED",320,168);
+  ModernizationSettings choices;if(settings)choices=*settings;else choices.smoothMotion=smooth;
+  text(page==1?"MODERNIZATIONS":page==2?"DISPLAY":"PAUSED",320,168);
   if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);return pixels;}
-  const std::array<std::string,6> labels{{"RESUME","MAIN MENU","SMOOTH MOTION","16:9","16:10","BORDERLESS FULLSCREEN"}};
+  const std::array<std::string,6> rootLabels{{"RESUME","MAIN MENU","VINTAGE","MODERN","CUSTOMIZE","DISPLAY"}};
+  const std::array<std::string,5> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","BACK"}};
+  const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
+  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
   auto buttonFrame=[&](const std::vector<uint32_t>& art,int x,int y,int width,int height){patch(art,206,0,0,10,10,x,y,10,10);patch(art,206,20,0,12,10,x+10,y,width-20,10);patch(art,206,196,0,10,10,x+width-10,y,10,10);patch(art,206,0,12,10,8,x,y+10,10,height-20);patch(art,206,196,12,10,8,x+width-10,y+10,10,height-20);patch(art,206,0,83,10,10,x,y+height-10,10,10);patch(art,206,20,83,12,10,x+10,y+height-10,width-20,10);patch(art,206,196,83,10,10,x+width-10,y+height-10,10,10);};
-  for(int i=0;i<6;i++){const auto row=option(i);const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(i<2){rect(x+8,y+8,rw-16,rh-16,color(background[200*640+40]));buttonFrame(buttonArt,x,y,rw,rh);if(i==selected)buttonFrame(hoverArt,x,y,rw,rh);text(labels[i],320,y+9);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(i==2?smooth:i==3?widescreen&&!ten:i==4?widescreen&&ten:full){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(labels[i],x+32,y,false);}}
+  for(int i=0;i<optionCount(page);i++){const auto row=option(i,page);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){rect(x+8,y+8,rw-16,rh-16,color(background[200*640+40]));buttonFrame(buttonArt,x,y,rw,rh);if(i==selected)buttonFrame(hoverArt,x,y,rw,rh);text(label,x+rw/2,y+(rh-fontHeight)/2);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:i==2?!choices.modern:choices.modern){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y,false);}}
   text(controller?"OPTIONS TO RESUME":"ESC / P TO RESUME",footerCenter,footerTop);return pixels;
  }
- void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false){
-  if(frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;}
+ void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr){
+  const unsigned choices=settings?settings->bits():0;
+  if(page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;}
   const SDL_FRect target{float((W-640)/2),0,640,480};SDL_RenderTexture(renderer,texture,nullptr,&target);
   // Frontend cursor is a ten-frame75ms animation; its zero index is transparent.
   SDL_HideCursor();const int cursorFrame=int(SDL_GetTicks()/75%10);if(cursorFrame!=previousCursor){std::array<uint32_t,36*36> pixels{};for(size_t i=0;i<pixels.size();i++)if(cursors[cursorFrame][i])pixels[i]=color(cursors[cursorFrame][i]);if(!SDL_UpdateTexture(cursorTexture,nullptr,pixels.data(),36*4))throw std::runtime_error(SDL_GetError());previousCursor=cursorFrame;}

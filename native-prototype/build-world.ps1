@@ -108,6 +108,8 @@ try {
  Copy-Item -LiteralPath .\world-assets\training1-part-meshes.bin -Destination .\bin\world-assets\training1-part-meshes.bin
  Copy-Item -LiteralPath .\world-assets\training1-audio.bin -Destination .\bin\world-assets\training1-audio.bin
  Copy-Item -LiteralPath .\world-assets\training1-contact.bin -Destination .\bin\world-assets\training1-contact.bin
+ node .\prepare-world.cjs --sky-coverage-all .\bin\world-assets
+ if($LASTEXITCODE -ne 0){throw 'Optional sky coverage preparation failed'}
  Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
  $toolchainRoot=Split-Path -Parent (Split-Path -Parent $Compiler)
  foreach($runtime in @('libc++.dll','libunwind.dll')){
