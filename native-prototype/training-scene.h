@@ -1,5 +1,6 @@
 #pragma once
 #include <SDL3/SDL.h>
+#include "modernization-settings.h"
 #include <string>
 #include <functional>
 #include <algorithm>
@@ -54,7 +55,14 @@ struct TrainingSceneHost {
  std::string error;
  bool smoothMotion=true;
  std::function<void(bool)> smoothMotionChanged{};
- void toggleSmoothMotion(){smoothMotion=!smoothMotion;if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
+ ModernizationSettings modernizations;
+ std::function<void(const ModernizationSettings&)> modernizationsChanged{};
+ void changedModernizations(){smoothMotion=modernizations.activeSmoothMotion();if(modernizationsChanged)modernizationsChanged(modernizations);}
+ void setModern(bool enabled){modernizations.modern=enabled;changedModernizations();}
+ void toggleSmoothMotion(){modernizations.smoothMotion=!modernizations.smoothMotion;changedModernizations();if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
+ void toggleHighlight(){modernizations.highlight=!modernizations.highlight;changedModernizations();}
+ void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
+ void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
  bool widescreen=false,wide1610=false;
  std::function<void(bool,bool)> widescreenChanged{};
  void toggleWidescreen(bool ten=false){const bool enabled=!(widescreen&&wide1610==ten);widescreen=enabled;wide1610=enabled&&ten;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
