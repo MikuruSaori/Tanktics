@@ -535,6 +535,16 @@ struct NativeWeaponAim {
 //442480 variant27 tail. Native exhaustion is a known outcome, distinct
 //from missing port providers; failed allocation consumes only the first draw.
 struct NativeWeaponTailRandom {static uint32_t draw(uint32_t& seed){seed=seed*0x41c64e6bu+0x3039u;return (seed>>16)&0x7fffu;}};
+//422990 selects the0..1 branch of4b8f70, using61c000, not the
+//normalized-direction sine table. Preserve raw WORD comparisons in422a20.
+struct NativeFinaleControllerGeometry {
+ static bool bearing(int32_t x,int32_t z,const std::array<uint16_t,128>& atan,uint16_t& out){if(x==INT32_MIN||z==INT32_MIN)return false;const bool nx=x<0,nz=z<0;const int32_t ax=nx?-x:x,az=nz?-z:z;const int32_t numerator=std::min(ax,az),denominator=std::max(ax,az);int angle;if(!denominator)angle=2048;else{const int ratio=nativeFloatCallInteger(static_cast<long double>(float(numerator))/float(denominator)*65536.0L);const int scaled=nativeFloatCallInteger(static_cast<long double>(float(ratio))*127.0L);if(scaled<0||scaled/65536>=128)return false;angle=atan[size_t(scaled/65536)];if(az<ax)angle=1024-angle;}out=uint16_t((nx?(nz?angle+2048:-angle):(nz?2048-angle:angle))&4095);return true;}
+ static uint16_t separation(uint16_t a,uint16_t b){const unsigned delta=unsigned(a>b?a-b:b-a)&4095u;return uint16_t(delta>2048?4096-delta:delta);}
+ static int direction(uint16_t a,uint16_t b,uint32_t& random){const unsigned delta=unsigned(a>b?a-b:b-a)&4095u;if(delta<2048)return a>b?1:a<b?-1:0;if(delta==2048)return NativeWeaponTailRandom::draw(random)&1u?-1:1;return a>b?-1:a<b?1:0;}
+ //409270 spills both coordinates to float;408c80 spills only Z.
+ static int32_t sectorDistance(int32_t x,int32_t z){const auto xx=nativeFloatCallInteger(static_cast<long double>(float(x))*float(x)/65536.0L),zz=nativeFloatCallInteger(static_cast<long double>(float(z))*float(z)/65536.0L);return int32_t(nativeIntegerSquareRoot(uint32_t(xx)+uint32_t(zz))<<8);}
+};
+
 struct NativeWeapon27Tail {
  struct Plan {uint32_t afterLife=0,afterScatter=0,afterPalette=0;uint8_t life=0;bool emit=false,alternatePalette=false;std::array<int32_t,3> position{},velocity{};};
  static uint32_t draw(uint32_t& seed){return NativeWeaponTailRandom::draw(seed);}
