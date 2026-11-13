@@ -383,3 +383,9 @@ User2026-11-12 supersedes prior sky motion: only cloud-type skies respond to cam
 2026-11-12 user refines menu layout: match/align New Stuff and Display with adjacent gallery buttons, pad labels inside borders, and place Main Menu last in pause. Options uses an equal two-column grid; pause emphasizes Resume/Main Menu with slightly taller buttons than New Stuff/Display. Navigation follows that visual order.
 
 2026-11-12 user also requests pause push animations. Use the original button's pressed artwork while holding mouse/keyboard/controller activation, then activate on release; a pointer release outside its original button cancels. This interaction refinement complements the accepted pause presentation.
+
+2026-11-13 user-requested controller focus (source536d4df0, installed): detect controller once in frontend, auto-focus first selectable entry on subsequent pages; mouse-button down overrides until next meaningful pad input. Session-only, no settings persistence. Pause pointer-hover exit cleanup is a separate bug fix preserving navigation focus.
+
+2026-11-13 source413679db installed controller menu history/direct neighbor navigation. Per-page session memory replaces always-first on revisits; first visit still starts first. Mouse-click override remains. Era Up/Down chooses next enabled row.
+
+2026-11-13 user explicitly requires keeping the current button improvements in subsequent builds. Preserve installed shared Options/pause artwork, native outlines and pressed/release behavior, alignment, pointer-hover cleanup, controller first-entry focus, per-page selection history and direct neighbor navigation. Exact retained UI source is413679db (including4af842f5/536d4df0); current normal executable45AF7E87. This retention requirement applies when consolidating later gameplay work.

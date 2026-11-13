@@ -1,9 +1,10 @@
 #pragma once
+#include "menu-button-art.h"
 // User-accepted default pause menu. Uses original frontend assets;
 // its layout, silhouette mask and shadows are presentation modernizations.
 struct GameplayPauseArt {
  struct Glyph{int width=0,height=0;uint32_t offset=0;};
- std::vector<uint32_t> buttonArt,hoverArt,pressedArt;
+ std::vector<std::vector<uint8_t>> buttonFrames;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
  static int optionCount(int page){return page==1?5:4;}
@@ -22,7 +23,7 @@ struct GameplayPauseArt {
  explicit GameplayPauseArt(SDL_Renderer* r):renderer(r){
   const auto metadata=read("newhead-glyphs.bin",2048);letters=read("newhead-pixels.idx",97604);palette=read("palette.rgb",768);background=read("base.idx",640*480);
   for(int i=0;i<256;i++){auto& glyph=glyphs[i];const auto* p=metadata.data()+i*8;glyph={int(p[0])|(int(p[1])<<8),int(p[2])|(int(p[3])<<8),le32(p+4)};if(glyph.width<1||glyph.width>64||glyph.height<1||glyph.height>64||glyph.offset+size_t(glyph.width)*glyph.height>letters.size())throw std::runtime_error("Invalid original pause font");}
-  const auto button=read("widget_0_0.idx",206*93),hover=read("widget_0_1.idx",206*93);buttonArt=cutout(button,206,93,palette);pressedArt=cutout(read("widget_0_2.idx",206*93),206,93,palette);hoverArt.resize(hover.size());for(size_t i=0;i<hover.size();i++)if(hover[i])hoverArt[i]=color(hover[i]);
+  for(int frame=0;frame<3;frame++){const auto name="screen-21/widget_302_"+std::to_string(frame)+".idx";buttonFrames.push_back(read(name.c_str(),40*40));}MenuButtonArt::normalizeX(buttonFrames,palette,background[200*640+40]);
   for(int i=0;i<10;i++){const auto name="widget_6_"+std::to_string(i)+".idx",cursor="cursor_"+std::to_string(i)+".idx";tanks[i]=read(name.c_str(),111*127);cursors[i]=read(cursor.c_str(),36*36);}
   // Use the complete original main-menu canvas, including its footer/help
   // background. Only the central content is cleared for pause controls.
@@ -89,8 +90,8 @@ struct GameplayPauseArt {
   const std::array<std::string,5> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
   const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
-  auto buttonFrame=[&](const std::vector<uint32_t>& art,int x,int y,int width,int height){patch(art,206,0,0,10,10,x,y,10,10);patch(art,206,20,0,12,10,x+10,y,width-20,10);patch(art,206,196,0,10,10,x+width-10,y,10,10);patch(art,206,0,12,10,8,x,y+10,10,height-20);patch(art,206,196,12,10,8,x+width-10,y+10,10,height-20);patch(art,206,0,83,10,10,x,y+height-10,10,10);patch(art,206,20,83,12,10,x+10,y+height-10,width-20,10);patch(art,206,196,83,10,10,x+width-10,y+height-10,10,10);};
-  for(int i=0;i<optionCount(page);i++){const auto row=option(i,page);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){rect(x+8,y+8,rw-16,rh-16,color(background[200*640+40]));buttonFrame(i==selected&&pressed?pressedArt:buttonArt,x,y,rw,rh);if(i==selected&&!pressed)buttonFrame(hoverArt,x,y,rw,rh);text(label,x+rw/2,y+(rh-int(fontHeight*.92))/2,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}
+
+  for(int i=0;i<optionCount(page);i++){const auto row=option(i,page);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}
   text(controller?"OPTIONS TO RESUME":"ESC / P TO RESUME",footerCenter,footerTop);return pixels;
  }
  void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false){
