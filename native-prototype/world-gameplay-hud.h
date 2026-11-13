@@ -1,4 +1,5 @@
 #pragma once
+#include "mission-results.h"
 // Original font4, mission-clock/20 HH:MM:SS and score. No wall-clock timer.
 struct NativeMissionScore {
  uint32_t value=0;

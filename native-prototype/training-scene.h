@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include "modernization-settings.h"
+#include "mission-results.h"
 #include <string>
 #include <functional>
 #include <algorithm>
@@ -70,6 +71,7 @@ struct TrainingSceneHost {
  bool fullscreen=true;bool retryRequested=false;
  bool toolboxCheck=false,iceBlasterCheck=false;
  bool tough=false; // Original campaign profile664040, captured at scene entry.
+ NativeMissionResults results{};bool resultsReady=false;
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
  bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}

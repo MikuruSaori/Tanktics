@@ -5,6 +5,10 @@
 #include <stdexcept>
 #include <iostream>
 
+// Original process-global WORD66cb3c:43c010 increments before output allocation.
+// Its lifetime is distinct from the per-world score reset at427110.
+inline uint16_t tankticsNativeProductionAttempts=0;
+
 // Original48cfb0 result words, collected before the world is destroyed.
 // This is a snapshot contract, not a replacement gameplay counter system.
 struct NativeMissionResults {
