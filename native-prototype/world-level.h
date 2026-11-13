@@ -1951,7 +1951,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   for(const auto pair:{std::array<int,2>{a,b},{b,a}}){const auto& upper=c.pieces[pair[0]];const auto& target=c.pieces[pair[1]];
    if(upper.entityType==9&&upper.variant==0&&c.stacks[upper.group].size()==1&&c.stacks[target.group].size()==1&&(target.entityType==0||(target.entityType==9&&target.variant==4))){rock=pair[0];lower=pair[1];break;}}
   if(rock<0||!c.pieces[rock].airborne||physics.states[c.pieces[rock].group].grounded||(c.pieces[lower].airborne&&!physics.states[c.pieces[lower].group].grounded)||physics.position(rock).y<=physics.position(lower).y)return false;
-  if(!crushBody(lower))return false;const auto point=physics.position(lower);worldSound(physics.sound,4,0x32,point.x,point.y,point.z);return true;
+  //4967f0 awards427cf0 only for fully converted black sheep, after successful squash.
+  const auto* sheep=worker(lower);const bool blackSheep=c.pieces[lower].entityType==9&&c.pieces[lower].variant==4&&sheep&&sheep->colorProgress==0x7fff;const auto point=physics.position(lower);if(!crushBody(lower))return false;worldSound(physics.sound,4,0x32,point.x,point.y,point.z);if(blackSheep)awardScore(9,1,{int32_t(std::trunc(point.x*65536)),int32_t(std::trunc(point.y*65536)),int32_t(std::trunc(point.z*65536))});return true;
  }
  int componentWaterType(const std::array<int32_t,3>& p)const{const int x=p[0]/65536,z=p[2]/65536;return x>=0&&z>=0&&x<physics.world.dimension&&z<physics.world.dimension?physics.world.cells[x*physics.world.dimension+z].type:7;}
  //43cc30 preserves four separate factory actors;43cec0/43cfe0/43d100
