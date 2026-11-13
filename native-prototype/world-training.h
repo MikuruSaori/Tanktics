@@ -11,13 +11,13 @@ using TrainingProgram=MissionProgram;
 const std::string& missionMessageText(const MissionProgram& program,int id){static const std::string empty;return uint32_t(id)<program.text.size()?program.text[size_t(uint32_t(id))]:empty;}
 int trainingArity(int op,bool condition){
  if(condition){switch(op){case 90:return 4;case 65:return 5;case 0:case 1:case 4:case 45:case 46:case 78:case 79:case 88:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 3:case 36:case 83:return 0;default:return -1;}}
- switch(op){case 21:case 24:case 39:case 42:case 43:case 82:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:case 67:return 2;case 84:return 5;
+ switch(op){case 21:case 24:case 39:case 42:case 43:case 82:return 0;case 12:case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:case 67:return 2;case 84:return 5;
  case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 22:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:case 75:case 80:case 81:return 1;default:return -1;}
 }
 void validateTrainingOperands(const TrainingCommand& c,bool condition){
  const auto& a=c.args;auto below=[&](size_t i,int bound){if(a.at(i)>=bound)throw std::runtime_error("Training operand out of range");};
  if(condition){switch(c.opcode){case 0:below(0,19);break;case 1:below(0,32);break;case 2:below(0,2);below(1,32);below(2,32);break;case 6:below(0,19);below(1,256);below(2,256);break;case 33:case 34:case 35:below(0,64);below(1,64);break;case 45:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 46:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;case 85:below(0,15);break;}return;}
- switch(c.opcode){case 13:below(0,64);break;case 14:case 15:case 75:below(0,32);break;case 17:case 18:case 19:case 20:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
+ switch(c.opcode){case 12:case 13:below(0,64);break;case 14:case 15:case 75:below(0,32);break;case 17:case 18:case 19:case 20:below(0,356);break;case 40:case 41:below(0,356);below(1,356);if(a[0]>a[1])throw std::runtime_error("Invalid trigger range");break;
  case 48:case 49:if(a[0]<7)throw std::runtime_error("Invalid gate reference");below(0,9);break;case 50:if(a[0]<10)throw std::runtime_error("Invalid switch reference");below(0,19);break;
  case 10:case 25:case 51:case 52:case 63:case 64:below(0,19);break;case 53:case 55:case 56:below(0,15);break;case 54:below(0,15);below(1,64);break;case 59:below(0,2);below(1,64);break;case 26:below(0,63);below(1,63);break;case 27:case 38:below(0,2);break;
  }
@@ -57,6 +57,8 @@ struct MissionVM {
  case 65:if(!namedInRectangle)throw std::runtime_error("Missing named actor rectangle observation");v=namedInRectangle(uint16_t(a.at(0)),a.at(1),a.at(2),a.at(3),a.at(4));break;
  case 78:if(!namedTankUnowned)throw std::runtime_error("Missing named tank ownership observation");v=namedTankUnowned(a.at(0));break;case 79:if(!namedInTankCargo)throw std::runtime_error("Missing named tank cargo observation");v=namedInTankCargo(a.at(0));break;case 36:v=input&6;break;case 45:v=gateNotClosed(a.at(0));break;case 46:v=switchActive(a.at(0));break;case 85:v=timers.at(a.at(0))==a.at(1)*20;break;default:throw std::runtime_error("Unknown Training condition");}return c.inverted?!v:v;}
  void action(const TrainingCommand& c,int trigger){const auto& a=c.args;switch(c.opcode){
+ //4bba40: raw DWORD subtraction of immediate operand, without clock gate or clamp.
+ case 12:{auto& value=integers.at(a.at(0));value=int32_t(uint32_t(value)-uint32_t(a.at(1)));break;}
  case 13:integers.at(a.at(0))=a.at(1);break;case 14:flags.at(a.at(0))=1;break;case 15:flags.at(a.at(0))=0;break;case 75:{auto& flag=flags.at(uint8_t(a.at(0)));flag=flag?0:1;break;}case 17:enabled.at(a.at(0))=true;break;case 18:enabled.at(a.at(0))=false;break;case 19:pendingTarget=a.at(0);jumpPending=true;break;case 20:if(returnCount<32)returnStack[returnCount++]=trigger+1;pendingTarget=a.at(0);jumpPending=true;break;case 21:pendingTarget=returnCount?returnStack[--returnCount]:-1;jumpPending=true;break;case 39:halted=true;break;
  //4ba766 registers opcode22 ->4bb580: gated DWORD subtraction, signed-negative clamp.
  case 22:if(clockRunning){const auto value=int32_t(uint32_t(clock)-uint32_t(a.at(0)));clock=value<0?0:value;}break;
