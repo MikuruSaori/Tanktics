@@ -3806,32 +3806,31 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //49a360/49a3c0/49ae00: detached class37 uses the common root motion
  //phase, not tank motion. Contacts, sleeping and animation remain caller phases.
- struct NativeFinaleTopMotionPlan {WorldActorLedger::Handle actor;NativeFinaleActorCommon before,motion,after;NativeRootPoseUpdate::Decision decision;uint64_t revision=0;};
- bool prepareNativeFinaleTopPhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,NativeFinaleTopMotionPlan& out){
-  const auto* common=nativeFinaleCommon(context,actor);
-  if(paused||!common||actors.slots[actor.slot].nativeClass!=37||!context.clocks||!physicalLinksReady||!physicalLinks.tracked(actor)||physicalLinks.nodes[actor.slot].parent.slot>=0||!physicalLinks.children(actor).empty()||!(common->flags&1u)||!common->motion.freeKnown()||!carrierInputTables.ready)return false;
+ struct NativeFinaleRootMotionPlan {WorldActorLedger::Handle actor;NativeFinaleActorCommon before,motion,after;std::vector<std::pair<WorldActorLedger::Handle,NativeActorCachedPose>> descendants;NativeRootPoseUpdate::Decision decision;uint64_t revision=0;};
+ bool prepareNativeFinalePhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,NativeFinaleRootMotionPlan& out){
+  const auto* common=nativeFinaleCommon(context,actor);const int cls=actors.valid(actor)?actors.slots[actor.slot].nativeClass:-1;
+  if(paused||!common||(cls!=37&&(cls!=34||!(common->flags&0x200u)))||!context.clocks||!physicalLinksReady||!physicalLinks.tracked(actor)||physicalLinks.nodes[actor.slot].parent.slot>=0||(cls==37&&!physicalLinks.children(actor).empty())||!(common->flags&1u)||!common->motion.freeKnown()||!carrierInputTables.ready)return false;
   const auto* bounds=nativeContactBounds.local(actor);
   if(!bounds||*bounds!=common->bounds||!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[actor.slot].root)return false;
-  NativeGraphicPool::Handle graphic;if(!nativeFinaleGraphic(context,actor,graphic))return false;
-  const auto& metadata=context.transientGraphicMetadata[graphic.slot];
-  if((common->flags&0x80u)&&!(metadata.flagMask&0x10u))return false;
-  NativeFinaleTopMotionPlan plan;plan.actor=actor;plan.before=plan.motion=*common;plan.revision=context.clocks->revision;auto& next=plan.motion;
+  uint8_t projection=common->projectionFlags;if(cls==37){NativeGraphicPool::Handle graphic;if(!nativeFinaleGraphic(context,actor,graphic))return false;const auto& metadata=context.transientGraphicMetadata[graphic.slot];if((common->flags&0x80u)&&!(metadata.flagMask&0x10u))return false;projection=metadata.flagBits;}else if(common->flags&0x80u)return false;
+  NativeFinaleRootMotionPlan plan;plan.actor=actor;plan.before=plan.motion=*common;plan.revision=context.clocks->revision;auto& next=plan.motion;
   if(!prepareNativeRootLinearForces(next.flags,next.motion,next.pose,next.bounds,next.radius,next.velocity,liquid))return false;
   std::array<int16_t,3> angles;
-  const auto angular=NativeActorAngularMotion::euler(next.pose.world,next.velocity,next.radius,next.rotationMode,next.flags,next.motion.bits,metadata.flagBits,level.meshes,carrierInputTables.sine,angles);
+  const auto angular=NativeActorAngularMotion::euler(next.pose.world,next.velocity,next.radius,next.rotationMode,next.flags,next.motion.bits,projection,level.meshes,carrierInputTables.sine,angles);
   if(angular==NativeActorAngularMotion::Unresolved)return false;if(angular==NativeActorAngularMotion::Applied)next.pose.angles=angles;
   NativeRootPhysicalClock::constrain(next.flags,next.velocity);
-  NativeRootPoseDispatch::step(37,next.pose.logicalPosition,next.velocity,[&](auto stage){if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native finale top motion phase");plan.decision=prepareNativeRootPoseDecision(next.flags,next.motion.isFree(),next.pose,next.bounds);});
+  NativeRootPoseDispatch::step(cls,next.pose.logicalPosition,next.velocity,[&](auto stage){if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native finale top motion phase");plan.decision=prepareNativeRootPoseDecision(next.flags,next.motion.isFree(),next.pose,next.bounds);});
   plan.after=next;auto& result=plan.after;
   NativeRootPoseUpdate::apply(plan.decision,result.flags,[&](auto action){if(action==NativeRootPoseUpdate::Translate)result.pose.setRootTranslation(result.pose.logicalPosition);else result.pose.commitBase(nativeTankPoseMatrix(result.pose.logicalPosition,result.pose.angles,result.rotationMode));},[](){});
+  if(cls==34&&plan.decision.action!=NativeRootPoseUpdate::None){for(int row=0;row<3;row++)for(int column=0;column<3;column++)if(result.pose.world[row*4+column]!=common->pose.world[row*4+column])return false;std::array<int32_t,3> delta;for(int axis=0;axis<3;axis++)delta[axis]=NativeActorCachedPose::add(result.pose.world[axis*4+3],int32_t(0u-uint32_t(common->pose.world[axis*4+3])));for(auto child:physicalLinks.children(actor)){const auto* state=nativeFinaleCommon(context,child);if(!state||!state->pose.known||actors.slots[child.slot].nativeClass<35||actors.slots[child.slot].nativeClass>37||!physicalLinks.children(child).empty())return false;auto pose=state->pose;pose.translateWorld(delta);plan.descendants.push_back({child,pose});}}
   if(plan.decision.stampsGrid()&&(!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,{result.pose.world[3],result.pose.world[7],result.pose.world[11]},result.bounds)))return false;
   out=std::move(plan);return true;
  }
- bool stepNativeFinaleTopPhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,bool preflight=false){
-  NativeFinaleTopMotionPlan plan;if(!prepareNativeFinaleTopPhysicalMotion(context,actor,liquid,plan))return false;if(preflight)return true;
+ bool stepNativeFinalePhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,bool preflight=false){
+  NativeFinaleRootMotionPlan plan;if(!prepareNativeFinalePhysicalMotion(context,actor,liquid,plan))return false;if(preflight)return true;
   auto* common=nativeFinaleCommon(context,actor);if(!common||!context.clocks||context.clocks->revision!=plan.revision)return false;
   *common=plan.motion;
-  if(plan.decision.stampsGrid()){if(!nativeContactSpatial.ensure(actor)||!nativeContactSpatial.remove(actor))throw std::runtime_error("Native finale top lost admitted spatial removal");*common=plan.after;if(!nativeContactSpatial.stampRoot(actor,{common->pose.world[3],common->pose.world[7],common->pose.world[11]},common->bounds))throw std::runtime_error("Native finale top lost admitted spatial insertion");}else *common=plan.after;
+  if(plan.decision.stampsGrid()){if(!nativeContactSpatial.ensure(actor)||!nativeContactSpatial.remove(actor))throw std::runtime_error("Native finale top lost admitted spatial removal");*common=plan.after;if(!nativeContactSpatial.stampRoot(actor,{common->pose.world[3],common->pose.world[7],common->pose.world[11]},common->bounds))throw std::runtime_error("Native finale top lost admitted spatial insertion");}else *common=plan.after;for(const auto& child:plan.descendants){auto* state=nativeFinaleCommon(context,child.first);if(!state)throw std::runtime_error("Native finale root lost admitted child pose");state->pose=child.second;}
   return true;
  }
  //4a1690: real graphic type46 constructor, then descriptor0 and raw
@@ -5473,7 +5472,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  bool nativeIndependentPhysicalOwned(WorldActorLedger::Handle actor)const{return nativeIndependentRootVisit&&nativeIndependentContactPose(actor)&&physicalLinks.children(actor).empty();}
  bool nativeIndependentPhysicalGroupOwned(int group)const{return group>=0&&group<int(level.components.stacks.size())&&level.components.stacks[group].size()==1&&nativeIndependentPhysicalOwned(actorOwners.body(level.components.stacks[group].front()));}
  NativeIndependentRootVisit nativeBodyIndependentRootVisit(){const NativePhysicalAnimationLookup animation=[this](auto actor,auto& access){return nativeBodyPhysicalAnimationAccess(actor,access);};return [this,animation](auto actor){return stepNativeIndependentPhysicalVisit(actor,animation);};}
- void stepNativePoseAndDripRoots(bool rigMoved){if(paused)return;actors.visit([this,rigMoved](auto actor,const ActorProvenance&){const auto same=[&](int index){const auto owner=nativeCarrierTransformActors[index];return actor.slot==owner.slot&&actor.generation==owner.generation;};const int cls=actors.slots[actor.slot].nativeClass;const bool independent=nativeIndependentPhysicalOwned(actor),projectile=nativeProjectilePhysicalOwned(actor),transmitter=nativeTransmitterPhysicalOwned(actor);if(cls!=19&&!independent&&!projectile&&!transmitter&&!same(0)&&!same(1))return;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent)||parent.slot>=0)return;if(transmitter){if(!stepNativeTransmitterPhysicalRoot(actor))throw std::runtime_error("Unresolved native transmitter physical visit uid="+std::to_string(actor.slot));return;}if(projectile){if(!nativeProjectileRootVisit(actor))throw std::runtime_error("Unresolved native projectile physical visit uid="+std::to_string(actor.slot)+" stage="+std::to_string(int(nativeProjectileVisitStage))+" detail="+nativeProjectileFailureDetail);return;}if(independent){if(!nativeIndependentRootVisit(actor))throw std::runtime_error("Unresolved native independent physical visit uid="+std::to_string(actor.slot));return;}if(cls==19){stepNativeLiquidDripRoot(actor);return;}if(same(0)){stepNativeCarrierPoses();return;}if(same(1))stepNativeBirdMotion(rigMoved);});}
+ void stepNativePoseAndDripRoots(bool rigMoved){if(paused)return;actors.visit([this,rigMoved](auto actor,const ActorProvenance&){const auto same=[&](int index){const auto owner=nativeCarrierTransformActors[index];return actor.slot==owner.slot&&actor.generation==owner.generation;};const int cls=actors.slots[actor.slot].nativeClass;if(cls==34||cls==37){WorldActorLedger::Handle parent;if(!nativeResources||!nativeFinaleCommon(*nativeResources,actor)||!nativePhysicalParent(actor,parent))throw std::runtime_error("Unresolved native finale physical owner uid="+std::to_string(actor.slot));if(parent.slot>=0)return;if(!stepNativeFinalePhysicalRoot(*nativeResources,actor))throw std::runtime_error("Unresolved native finale physical visit uid="+std::to_string(actor.slot));return;}const bool independent=nativeIndependentPhysicalOwned(actor),projectile=nativeProjectilePhysicalOwned(actor),transmitter=nativeTransmitterPhysicalOwned(actor);if(cls!=19&&!independent&&!projectile&&!transmitter&&!same(0)&&!same(1))return;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent)||parent.slot>=0)return;if(transmitter){if(!stepNativeTransmitterPhysicalRoot(actor))throw std::runtime_error("Unresolved native transmitter physical visit uid="+std::to_string(actor.slot));return;}if(projectile){if(!nativeProjectileRootVisit(actor))throw std::runtime_error("Unresolved native projectile physical visit uid="+std::to_string(actor.slot)+" stage="+std::to_string(int(nativeProjectileVisitStage))+" detail="+nativeProjectileFailureDetail);return;}if(independent){if(!nativeIndependentRootVisit(actor))throw std::runtime_error("Unresolved native independent physical visit uid="+std::to_string(actor.slot));return;}if(cls==19){stepNativeLiquidDripRoot(actor);return;}if(same(0)){stepNativeCarrierPoses();return;}if(same(1))stepNativeBirdMotion(rigMoved);});}
 
  //49ca20/496bf0/49cf30 route class0/9/tank contacts to496f00/496f30:
  //the touched leaf receives liquid damage/extinguishing, not a generic bounce.
@@ -5984,6 +5983,19 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //must not enter this visitor until their real contact/liquid tail is joined.
  bool nativeEnabledTransmitterPhysicalOwned(WorldActorLedger::Handle actor)const{if(!nativeResources)return false;const auto* common=nativeTransmitterContactCommon(*nativeResources,actor);return common&&(common->flags&0x200u);}
  bool nativeTransmitterPhysicalOwned(WorldActorLedger::Handle actor)const{return nativeResources&&nativeTransmitterContactCommon(*nativeResources,actor);}
+ //Actual constructor34 is constrained;482300 clears collision4 on free37.
+ //Other hypothetical root modes require their real pair handlers, not a fallback.
+ bool stepNativeFinalePhysicalRoot(NativeResourceStartupContext& context,WorldActorLedger::Handle actor){
+  auto* common=nativeFinaleCommon(context,actor);WorldActorLedger::Handle parent;const int cls=actors.valid(actor)?actors.slots[actor.slot].nativeClass:-1;
+  if(paused||!common||(cls!=34&&cls!=37)||!nativePhysicalParent(actor,parent)||parent.slot>=0||!common->motion.freeKnown()||(cls==34?!(common->flags&0x200u):((common->flags&4u)||!physicalLinks.children(actor).empty())))return false;
+  const NativePhysicalAnimationLookup animation=[this](auto current,auto& access){return nativeBodyPhysicalAnimationAccess(current,access);};if(!stepNativePhysicalSubtreeAnimation(actor,animation,true))return false;
+  const auto flags=common->flags;if(NativeRootPhysicalClock::begin(common->flags,common->motion.bits,common->pose.logicalPosition,common->pose.previousPosition,common->pose.angles,common->pose.previousAngles)){
+   if(!stepNativeFinalePhysicalMotion(context,actor,common->liquidState.material)){common->flags=flags;return false;}
+   if(NativeRootPhysicalClock::contacts(common->flags,true)){common->flags&=~0x4020u;if(stepNativeFinaleTopTerrainContact(context,actor)==NativeContactUnresolved||stepNativeFinaleTopBoundaryContact(context,actor)==NativeContactUnresolved||!refreshNativeFinaleTopContactModes(context,actor))return false;}
+   NativeRootPhysicalClock::finish(common->flags,common->motion.bits,true);
+  }
+  return stepNativePhysicalSubtreeAnimation(actor,animation);
+ }
  bool stepNativeTransmitterPhysicalRoot(WorldActorLedger::Handle actor){
   if(paused||!nativeTransmitterPhysicalOwned(actor))return false;auto& context=*nativeResources;auto* common=nativeTransmitterContactCommon(context,actor);auto& pose=context.transmitterState[actor.slot].pose;if(common->parent.slot>=0||!common->motion.freeKnown()||!physicalLinks.children(actor).empty())return false;
   const NativePhysicalAnimationLookup animation=[this](auto current,auto& access){return nativeBodyPhysicalAnimationAccess(current,access);};if(!stepNativePhysicalSubtreeAnimation(actor,animation,true))return false;
