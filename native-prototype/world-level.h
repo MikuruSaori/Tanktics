@@ -3736,6 +3736,45 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //4bc820/409590 and4bc800/409560, original predicate83/action82.
  bool nativeFinaleTopArrived(const NativeResourceStartupContext& context,bool& out)const{if(!context.finale)return false;const auto* top=nativeFinaleCommon(context,context.finale->globalTop);if(!top||actors.slots[top->actor.slot].nativeClass!=37)return false;out=(context.finale->topPrivate[23]&0x20u)!=0;return true;}
  bool signalNativeFinaleTopFinish(NativeResourceStartupContext& context,bool preflight=false){if(paused||!context.finale)return false;auto* top=nativeFinaleCommon(context,context.finale->globalTop);if(!top||actors.slots[top->actor.slot].nativeClass!=37||!physicalLinks.tracked(top->actor))return false;if(physicalLinks.nodes[top->actor.slot].parent.slot>=0||preflight)return true;context.finale->topPrivate[23]|=0x40u;top->flags&=~0x200000u;return true;}
+ //482300: lethal top separation. Admit every real owner before publishing;
+ //the source null-factory branch still detaches, but leaves goal/control alone.
+ bool defeatNativeFinaleTop(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
+  auto* top=nativeFinaleCommon(context,actor);
+  if(paused||!top||actors.slots[actor.slot].nativeClass!=37||!top->pose.known||!physicalLinksReady||!physicalLinks.tracked(actor))return false;
+  const auto parent=physicalLinks.nodes[actor.slot].parent;auto* wrapper=nativeFinaleCommon(context,parent);
+  if(!wrapper||actors.slots[parent.slot].nativeClass!=34||uint16_t(context.finale->wrapperPrivate[4]|uint16_t(context.finale->wrapperPrivate[5])<<8)!=actor.slot)return false;
+  const auto* bounds=nativeContactBounds.local(actor);const std::array<int32_t,3> point{top->pose.world[3],top->pose.world[7],top->pose.world[11]};
+  if(!bounds||*bounds!=top->bounds||!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,point,*bounds))return false;
+  NativePhysicalLinks links(actors);links.nodes=physicalLinks.nodes;if(!links.attach(actor,{}))return false;
+  const int player=playerCarrier.owner;uint16_t factoryUID=65535;if(!nativePlayerTankRosters.factoryUID(player,factoryUID))return false;
+  const auto factory=factoryUID<512?actors.handle(factoryUID):WorldActorLedger::Handle{};
+  std::array<int32_t,3> goal{};std::vector<uint32_t*> protect;WorldActorLedger::Handle bird,rig;uint32_t* rigFlags=nullptr;
+  if(actors.valid(factory)){
+   const auto* pose=nativeFactoryContactPose(context,factory);if(actors.slots[factory.slot].nativeClass!=13||!pose)return false;
+   const int source=actors.slots[factory.slot].provenance.source;
+   if(!NativePhysicalLinks::same(actorOwners.staticActor(source,1),factory))return false;
+   //43cc30 owns root13, intake14/base15 and independent satellite16.
+   //482450 ignores absent child UIDs, including already retired children.
+   for(int role:{1,8,9,10}){const auto member=actorOwners.staticActor(source,role);if(!actors.valid(member))continue;auto* flags=nativeCommonFlags(context,member);if(!flags)return false;protect.push_back(flags);}
+   goal={pose->factoryPose.world[3],0x800000,pose->factoryPose.world[11]};
+   if(!nativeActorCameraFollow||!nativeActorCameraFollow(actor,true)||!nativePlayerTankRosters.birdActor(uint8_t(player),bird)||!nativePlayerTankRosters.rigActor(uint32_t(player),rig))return false;
+   if(actors.valid(bird)&&!inhibitNativeCarrierCommands(bird,true))return false;
+   if(actors.valid(rig)&&!(rigFlags=nativeCommonFlags(context,rig)))return false;
+  }
+  if(preflight)return true;
+  context.finale->wrapperPrivate[4]=context.finale->wrapperPrivate[5]=255;
+  if(!physicalLinks.attach(actor,{}))throw std::runtime_error("Native finale lost admitted top separation");
+  top->pose.setRootTranslation(point);top->flags|=0x1000u;
+  if(!nativeContactSpatial.poseRoot(actor,point,*bounds))throw std::runtime_error("Native finale lost admitted top root grid");
+  top->motion.bits|=1u;top->motion.known|=1u;top->flags=(top->flags&~0x14u)|0x240040u;context.finale->topPrivate[23]&=uint8_t(~0x60u);
+  if(actors.valid(factory)){
+   for(auto* flags:protect)*flags|=0x40000u;
+   for(int axis=0;axis<3;axis++)for(int byte=0;byte<4;byte++)context.finale->topPrivate[axis*4+byte]=uint8_t(uint32_t(goal[axis])>>(byte*8));
+   if(!nativeActorCameraFollow(actor,false))throw std::runtime_error("Native finale lost admitted camera follow");
+   if(actors.valid(bird)&&!inhibitNativeCarrierCommands(bird))throw std::runtime_error("Native finale lost admitted bird input word");
+   if(rigFlags)*rigFlags&=~4u;
+  }return true;
+ }
  //49a360/49a3c0/49ae00: detached class37 uses the common root motion
  //phase, not tank motion. Contacts, sleeping and animation remain caller phases.
  struct NativeFinaleTopMotionPlan {WorldActorLedger::Handle actor;NativeFinaleActorCommon before,motion,after;NativeRootPoseUpdate::Decision decision;uint64_t revision=0;};
@@ -5690,6 +5729,9 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(nativeLoadedTankOwnershipInitialized)return true;if(nativeTankControlBuckets.ready)return false;for(const auto& player:nativePlayerTankRosters.players)if(player.known)return false;
   NativePlayerTankRosters roster(actors);NativeTankControlBuckets buckets(actors);roster.initializeEmptyPointers();buckets.initializeEmpty();std::array<bool,4> owners{};
   for(const auto& player:level.activationSetup.players){if(player.owner<0||player.owner>=4||owners[player.owner]||!roster.create(player.owner))return false;owners[player.owner]=true;}
+  //430140 ->43cc30 ->4a0470: each constructed factory overwrites its
+  //owner's raw D8 UID. Preserve authored construction order (last wins).
+  for(const auto& factory:factories){const auto actor=actorOwners.staticActor(factory.source,1);if(!actors.valid(actor)||actors.slots[actor.slot].nativeClass!=13||roster.registerFactory(factory.owner,actor)==NativePlayerTankRosters::Unknown)return false;}
   for(int source=0;source<int(level.data.entities.size());source++){
    if(level.data.entities[source].role!=2)continue;if(source>=int(level.entityToGroup.size()))return false;const int group=level.entityToGroup[source];NativeTankAttachmentRegistration registration;std::array<int,2> range;if(!prepareNativeLoadedTankRegistration(group,registration,range))return false;
    const auto& live=tanks[group].attachment;if(!live.known||!live.pickupKnown||live.owner!=registration.owner||live.capacity!=registration.capacity||live.demand!=registration.demand||live.graphicHealthSum!=registration.graphicHealthSum||live.eraFlags!=registration.eraFlags||live.pickupCategory!=registration.pickupCategory||tanks[group].weaponRange!=range)return false;
