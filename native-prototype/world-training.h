@@ -10,8 +10,8 @@ using TrainingProgram=MissionProgram;
 //41ea10: unsigned bounds and null entries return no mission text; 4bb620 still clears the old message.
 const std::string& missionMessageText(const MissionProgram& program,int id){static const std::string empty;return uint32_t(id)<program.text.size()?program.text[size_t(uint32_t(id))]:empty;}
 int trainingArity(int op,bool condition){
- if(condition){switch(op){case 65:return 5;case 0:case 1:case 4:case 45:case 46:case 78:case 79:case 88:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 36:return 0;default:return -1;}}
- switch(op){case 21:case 24:case 39:case 42:case 43:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:case 67:return 2;case 84:return 5;
+ if(condition){switch(op){case 65:return 5;case 0:case 1:case 4:case 45:case 46:case 78:case 79:case 88:return 1;case 2:case 6:return 3;case 33:case 34:case 35:case 85:return 2;case 36:case 83:return 0;default:return -1;}}
+ switch(op){case 21:case 24:case 39:case 42:case 43:case 82:return 0;case 13:case 40:case 41:case 53:case 54:case 59:case 63:return 2;case 26:case 67:return 2;case 84:return 5;
  case 10:case 14:case 15:case 16:case 17:case 18:case 19:case 20:case 23:case 25:case 27:case 37:case 38:case 48:case 49:case 50:case 51:case 52:case 55:case 56:case 64:case 73:case 75:case 80:case 81:return 1;default:return -1;}
 }
 void validateTrainingOperands(const TrainingCommand& c,bool condition){
@@ -39,7 +39,7 @@ int32_t missionTimerSeconds(int32_t ticks){const int32_t wrapped=int32_t(uint32_
 struct MissionVM {
  const TrainingProgram& program;std::array<int,32> flags{};std::array<int32_t,64> integers{};std::array<int32_t,15> timers{};std::array<bool,15> running{};std::vector<bool> enabled;
  int32_t clock=0;bool clockRunning=false;int tick=0,pc=0,returnCount=0,pendingTarget=0;std::array<int,32> returnStack{};bool jumpPending=false,halted=false;
- std::function<bool(int)> gone,gateNotClosed,switchActive,playerBirdGone,namedNotFree;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
+ std::function<bool(int)> gone,gateNotClosed,switchActive,playerBirdGone,namedNotFree;std::function<bool()> finaleTopArrived;std::function<bool(int,int,int)> occupied;std::function<int(int)> tankCount;
  //4bb270 can refuse an absent player without overwriting its destination.
  std::function<bool(int,int&)> observeTankCount;
  std::function<void(int,const std::vector<int>&,int)> effect;
@@ -48,7 +48,7 @@ struct MissionVM {
  explicit MissionVM(const MissionProgram& p):program(p){reset();}
  void reset(){flags={};integers={};timers={};running={};enabled.assign(program.records.size(),true);clock=0;clockRunning=false;tick=pc=returnCount=pendingTarget=0;returnStack={};jumpPending=halted=false;}
  bool condition(const TrainingCommand& c,int input){const auto& a=c.args;bool v=false;switch(c.opcode){
- case 0:v=gone(a.at(0));break;case 4:if(!playerBirdGone)throw std::runtime_error("Missing player bird lifecycle observation");v=playerBirdGone(a.at(0));break;case 88:if(!namedNotFree)throw std::runtime_error("Missing named actor free-mode observation");v=namedNotFree(a.at(0));break;//4bb140: unsigned seconds*double20, __ftol low32, exact level-clock equality.
+ case 83:if(!finaleTopArrived)throw std::runtime_error("Missing original finale arrival observation");v=finaleTopArrived();break;case 0:v=gone(a.at(0));break;case 4:if(!playerBirdGone)throw std::runtime_error("Missing player bird lifecycle observation");v=playerBirdGone(a.at(0));break;case 88:if(!namedNotFree)throw std::runtime_error("Missing named actor free-mode observation");v=namedNotFree(a.at(0));break;//4bb140: unsigned seconds*double20, __ftol low32, exact level-clock equality.
  case 8:v=clock==int32_t(uint32_t(a.at(0))*20u);break;case 1:v=flags.at(a.at(0));break;case 2:v=occupied(a.at(0),a.at(1),a.at(2));break;case 6:{const int bucket=(uint8_t(a.at(2))<<6)|uint8_t(a.at(1));if(bucket<4096){if(!namedInBucket)throw std::runtime_error("Missing live named-object bucket observations");v=namedInBucket(uint16_t(a.at(0)),bucket);}break;}case 33:v=integers.at(a.at(0))>integers.at(a.at(1));break;case 34:v=integers.at(a.at(0))<integers.at(a.at(1));break;case 35:v=integers.at(a.at(0))==integers.at(a.at(1));break;
  case 71:{const int player=a.at(0)&255,bucket=uint16_t((uint32_t(a.at(2))<<6)|uint16_t(a.at(1)));if(player<4&&bucket<4096){if(!tankRanksInBucket)throw std::runtime_error("Missing mission tank-rank observations");for(uint8_t rank:tankRanksInBucket(player,bucket))if(uint32_t(rank)>uint32_t(a.at(3))){v=true;break;}}break;}
  case 65:if(!namedInRectangle)throw std::runtime_error("Missing named actor rectangle observation");v=namedInRectangle(uint16_t(a.at(0)),a.at(1),a.at(2),a.at(3),a.at(4));break;
