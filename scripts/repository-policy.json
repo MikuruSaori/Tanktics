@@ -45,6 +45,8 @@
     "native-prototype/install-local-deps.ps1",
     "native-prototype/main.cpp",
     "native-prototype/mission-results.h",
+    "native-prototype/mission-results-menu.h",
+    "native-prototype/high-scores.h",
     "native-prototype/menu-audio-findings.md",
     "native-prototype/menu-audio.h",
     "native-prototype/prepare-assets.cjs",

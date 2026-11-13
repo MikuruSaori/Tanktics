@@ -13,7 +13,7 @@ inline uint16_t tankticsNativeProductionAttempts=0;
 // This is a snapshot contract, not a replacement gameplay counter system.
 struct NativeMissionResults {
  uint16_t factoryHealth=0,initialSheep=0,sheepBonus=0,tankBonus=0;
- uint32_t productionBonus=0,gameScore=0;
+ uint32_t productionBonus=0,gameScore=0,elapsedTicks=0;
  //410630 ->4227b0: preserve both float argument spills and nearest-even
  //integer conversions before the final signed fixed-point rounding.
  static int32_t rounded(float value){return int32_t(std::nearbyint(double(value)));}

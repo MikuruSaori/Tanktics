@@ -77,6 +77,7 @@
 !/native-prototype/campaign-save.h
 !/native-prototype/contact-terrain.cjs
 !/native-prototype/crash-report.h
+!/native-prototype/high-scores.h
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/level-contact-constructors.cjs
 !/native-prototype/main.cpp
@@ -85,6 +86,7 @@
 !/native-prototype/menu-audio.h
 !/native-prototype/menu-button-art.h
 !/native-prototype/menu-options.h
+!/native-prototype/mission-results-menu.h
 !/native-prototype/mission-results.h
 !/native-prototype/modernization-settings.h
 !/native-prototype/original-level.cjs

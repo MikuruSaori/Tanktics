@@ -291,3 +291,6 @@ The existing artwork validator now targets the combined executable. Optional TAN
 ### Native Standard/Tough profile
 
 Choose Standard or Tough in the original main menu before launching a mission. The selected (or loaded) native profile now reaches component construction and the HEALTH sidebar. Original Standard halves current health for components whose era differs from the local player; Tough keeps full current health. Maximum health, armor and damage formulas are unchanged. Factory output and reinforcements use the same captured scene profile. `--world-difficulty-test` validates the authored Stone Age1 dual-mode route plus shared constructor, damage, sidebar and Training7 reinforcement regressions.
+
+
+The original result/high-score frontend also reads the supplied `game/data/hstable` as its initial score table. Keep that owned file alongside the archive; it is not committed. The port saves changes to `native-prototype/saves/hstable`, leaving the supplied table intact. `verify-source-build.cjs` includes this owned data dependency in its local build check.

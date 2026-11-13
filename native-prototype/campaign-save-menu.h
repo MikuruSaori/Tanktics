@@ -14,9 +14,9 @@ inline void Menu::finishSaveName(bool commit){
  if(editingSaveSlot<0)return;if(commit){const auto record=campaignSave(saveEdit.empty()?u"?????":saveEdit);if(!NativeCampaignSaveStore(saveDirectory).write(editingSaveSlot,record)){notice="Could not save this slot.";return;}refreshSaveSlots();}
  editingSaveSlot=-1;saveEdit.clear();editControllerHeld=false;notice.clear();updateHelp();
 }
-inline bool Menu::saveEditKey(SDL_Keycode key){if(editingSaveSlot<0)return false;if(key==SDLK_RETURN||key==SDLK_KP_ENTER)finishSaveName(true);else if(key==SDLK_ESCAPE)finishSaveName(false);else if(key==SDLK_BACKSPACE&&!saveEdit.empty())saveEdit.pop_back();return true;}
+inline bool Menu::saveEditKey(SDL_Keycode key){if(editingHighScore>=0)return highScoreEditKey(key);if(editingSaveSlot<0)return false;if(key==SDLK_RETURN||key==SDLK_KP_ENTER)finishSaveName(true);else if(key==SDLK_ESCAPE)finishSaveName(false);else if(key==SDLK_BACKSPACE&&!saveEdit.empty())saveEdit.pop_back();return true;}
 inline void Menu::saveEditText(const char* text){
- if(editingSaveSlot<0||!text)return;char* wide=SDL_iconv_string("UTF-16LE","UTF-8",text,SDL_strlen(text)+1);if(!wide)return;
+ if(editingHighScore>=0){highScoreEditText(text);return;}if(editingSaveSlot<0||!text)return;char* wide=SDL_iconv_string("UTF-16LE","UTF-8",text,SDL_strlen(text)+1);if(!wide)return;
  const auto* bytes=reinterpret_cast<const unsigned char*>(wide);for(size_t i=0;;i+=2){const char16_t c=char16_t(uint16_t(bytes[i])|(uint16_t(bytes[i+1])<<8));if(!c)break;if(c<32||c==127)continue;if(saveEdit.size()>=19)break;const auto next=saveEdit+std::u16string(1,c);if(saveTextWidth(next+u"*",1)<256)saveEdit=next;}SDL_free(wide);
 }
 inline void Menu::loadCampaignSlot(int slot){NativeCampaignSave record;if(!NativeCampaignSaveStore(saveDirectory).read(slot,record))return;if(!restoreCampaignSave(record)){notice="This save could not be loaded.";return;}loadScreen(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3);}
