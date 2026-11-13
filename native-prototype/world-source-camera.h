@@ -3,16 +3,24 @@
 // Generation validation uses the port's existing lifetime bookkeeping.
 struct SourceMissionCamera {
  SourceMissionActors& names;MissionPresentation& presentation;
- WorldActorLedger::Handle actor;int ref=-1;ContactVector ground;
+ WorldActorLedger::Handle actor;int ref=-1;ContactVector ground;bool nativeActorFollow=false;
  SourceMissionCamera(SourceMissionActors& n,MissionPresentation& p):names(n),presentation(p){}
  bool playerFollow()const{return presentation.cameraMode==0||presentation.cameraMode==1;}
+ //482300 ->424830 sets the camera's raw UID/mode1 directly, without a
+ //named script reference.425b10 reads its current applied actor position.
+ bool followNativeActor(WorldActorLedger::Handle target,bool preflight=false){
+  auto& sim=names.simulation;if(sim.paused||!sim.nativeResources||!sim.actors.valid(target)||!sim.nativeActorAppliedPose(*sim.nativeResources,target))return false;
+  if(preflight)return true;actor=target;ref=-1;nativeActorFollow=true;presentation.cameraMode=2;presentation.cameraObject=-1;return true;
+ }
  bool command(int op,const std::vector<int>& args){
+  if(op==24||op==25||op==26)nativeActorFollow=false;
   if(op==24){actor={};ref=-1;return true;}
   if(op==25){ref=uint16_t(args.at(0));if(!names.mapped(ref))throw std::runtime_error("Unmapped source camera actor");actor={};if(!names.gone(ref)&&names.live(ref))actor=names.simulation.actors.handle(names.data.named.at(ref).runtime);return true;}
   if(op==26){const int x=args.at(0),z=args.at(1);auto& sim=names.simulation;if(x<0||z<0||x>=sim.level.def.dimension||z>=sim.level.def.dimension)throw std::runtime_error("Source camera ground target outside reviewed map");ground={double(x),sim.physics.world.height(x,z)/65536.0,double(z)};actor={};ref=-1;return true;}return false;
  }
  bool point(ContactVector& out)const{
   if(presentation.cameraMode==3){out=ground;return true;}
+  if(presentation.cameraMode==2&&nativeActorFollow){auto& sim=names.simulation;if(!sim.nativeResources||!sim.actors.valid(actor))return false;const auto* pose=sim.nativeActorAppliedPose(*sim.nativeResources,actor);if(!pose)return false;out=SourceCombat::worldPoint({pose->world[3],pose->world[7],pose->world[11]});return true;}
   if(presentation.cameraMode!=2||ref<0||!names.simulation.actors.valid(actor)||names.gone(ref)||!names.live(ref))return false;
   auto& sim=names.simulation;auto& level=sim.level;if(names.gateRefs.at(ref)>=0){const auto& p=level.structures.gates.at(names.gateRefs[ref]).position;out={p[0]/65536.0,p[1]/65536.0,p[2]/65536.0};return true;}
   if(names.structureRefs.at(ref)>=0){const auto& p=level.structures.parts.at(names.structureRefs[ref]).position;out={p[0]/65536.0,p[1]/65536.0,p[2]/65536.0};return true;}
