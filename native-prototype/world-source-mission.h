@@ -2351,7 +2351,7 @@ void sourceTimeTrialFoundationTests(){
  for(int index=0;index<4;++index){const int root=kinds[0][index],group=c.pieces[root].group;for(int part:{kinds[1][index],kinds[3][index]})check(c.attachConstructedMember(part,group),"Original authored parts assemble through ordinary component owner");won.refresh();const auto& source=wonLevel->data.entities.at(course.actors.switchSource(index+3));const double x=source.source[0]/65536.0,z=source.source[2]/65536.0;const auto point=p.position(root);p.translate(group,ContactVector{x,(p.world.height(x,z)-p.world.parts[root].bounds[2])/65536.0,z}-point);won.step();check(course.vm.flags[index+1]==1,"Real assembled local tank at authored switch satisfies original bucket predicate");if(index<3)check(course.winner<0,"Original course cannot win with an unfilled corner");}
  check(course.winner==0&&course.vm.clock>0&&!course.vm.clockRunning,"All four actual corner tanks take genuine win and retain remaining clock");
  }
- std::cout<<checks<<" original first TimeTrial constructor named-script and countdown readiness checks passed; normal menu remains closed\n";
+ std::cout<<checks<<" original first TimeTrial constructor named-script and countdown readiness checks passed; normal admission validated separately\n";
 }
 void sourcePlayablePowerupCommonTests(){
  using Sim=LevelSimulation;int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<Sim>(*level,true);auto& sim=*storage;sim.initializePlayableLevelEffects();sim.initializeNativeLoadedTankRegistrations();sim.physicalInput();sim.step();auto& context=*sim.nativeResources;
