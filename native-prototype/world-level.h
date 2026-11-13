@@ -119,6 +119,7 @@ LevelDefinition levelDefinition(const std::string& selector){
  if(selector=="L:30")return {30,95,"training7"};
  if(selector=="L:31")return {31,95,"training8"};
  if(selector=="L:32")return {32,63,"timetrial1"};
+ if(selector=="L:33")return {33,63,"timetrial2"};
  throw std::runtime_error("Unsupported original level selector");
 }
 std::vector<uint8_t> levelBytes(const std::string& name,const std::string& suffix){
@@ -3011,7 +3012,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  bool initializePlayableCrateBodies(){if(paused||!nativeResources)return false;for(int source=0;source<int(level.data.entities.size());++source){if(level.data.entities[source].role!=10||level.sourceRetired(source))continue;const auto actor=actorOwners.staticActor(source,0);if(!actors.valid(actor)||actors.slots[actor.slot].nativeClass!=28)return false;const int existing=level.entityToPiece[source];if(existing>=0){if(!NativePhysicalLinks::same(actorOwners.body(existing),actor))return false;continue;}int obstacle=-1;for(int i=0;i<int(physics.world.sourceObstacles.size());++i){const auto& binding=physics.world.sourceObstacles[i];if(binding[0]==1&&binding[1]==source){if(obstacle>=0)return false;obstacle=i;}}if(obstacle<0)return false;const int count=actors.count,body=registerResource(obstacle);if(body<0||actors.count!=count||!NativePhysicalLinks::same(actorOwners.body(body),actor))return false;}return true;}
  void initializePlayableLevelEffects(){
-  if(((level.def.index>=0&&level.def.index<=23)||(level.def.index>=24&&level.def.index<=32))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
+  if(((level.def.index>=0&&level.def.index<=23)||(level.def.index>=24&&level.def.index<=33))&&!initializePlayableSharedEffects())throw std::runtime_error("Campaign native shared effects startup unavailable");
   if(!initializePlayableTankDelayPresentation())throw std::runtime_error("Unresolved native tank delay presentation");
   if(!initializePlayableTimedPowerupPresentation())throw std::runtime_error("Unresolved native timed powerup presentation");
   if(!initializePlayableMagnetPresentation())throw std::runtime_error("Unresolved playable magnet presentation");

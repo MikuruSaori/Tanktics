@@ -27,6 +27,8 @@ definitions['L:22']={index:22,campaign:3,mission:4,name:'future5',text:'33:22'};
 definitions['L:23']={index:23,campaign:3,mission:5,name:'future6',text:'33:23'};
 // Original Time Trial slot0 is archive level32 and text table33:32.
 definitions['L:32']={index:32,campaign:5,mission:0,name:'timetrial1',text:'33:32'};
+// Original Time Trial slot1 is archive33, with its own text table33:33.
+definitions['L:33']={index:33,campaign:5,mission:1,name:'timetrial2',text:'33:33'};
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
 //431780 ->4b7c00/4b7c40: count byte, then member-count byte and
