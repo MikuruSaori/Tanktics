@@ -195,13 +195,18 @@ struct NativeActorLiquidState {
 struct NativeLiquidMaterialCallbacks {
  enum Contact {BlackSheep,RestorePerformance,MudPerformance,ClearProtection,Quicksand};enum Root {NoRoot,LavaRoot,AcidRoot};
  struct Policy {Contact contact=BlackSheep;Root root=NoRoot;bool exit=false;};
+ //Common header mutations are shared by all physical classes; subtype effects follow separately.
+ static bool common(const Policy& policy,uint32_t& flags,bool preflight=false){if(policy.contact==ClearProtection){if(!preflight)flags&=~0x20000u;return true;}if(policy.contact==Quicksand){if(!preflight)flags|=16u;return true;}return false;}
  static bool lookup(int material,Policy& out){if(material<0||material>6)return false;Policy policy;switch(material){case 0:policy.contact=BlackSheep;policy.root=LavaRoot;break;case 1:case 4:policy.contact=RestorePerformance;break;case 2:policy.contact=MudPerformance;break;case 3:policy.contact=BlackSheep;policy.root=AcidRoot;break;case 5:policy.contact=ClearProtection;break;case 6:policy.contact=Quicksand;break;}out=policy;return true;}
 };
 //49dcf0/49df60: lower recursive liquid callbacks, separate from49dad0's
 //root gate, forces, root-update callback and final transition ring.
 struct NativeLiquidHierarchy {
  using Handle=WorldActorLedger::Handle;
- struct View {uint32_t* flags=nullptr;ContactMotionMode* mode=nullptr;NativeActorLiquidState* liquid=nullptr;NativeLiquidShadowState* shadow=nullptr;const int32_t* appliedY=nullptr;const int32_t* lower=nullptr;bool sheep=false,graphic=false;std::function<bool(int,bool,bool)> nativeShadow={};};
+ struct View {uint32_t* flags=nullptr;ContactMotionMode* mode=nullptr;NativeActorLiquidState* liquid=nullptr;NativeLiquidShadowState* shadow=nullptr;const int32_t* appliedY=nullptr;const int32_t* lower=nullptr;bool sheep=false,graphic=false;std::function<bool(int,bool,bool)> nativeShadow={};
+ //A native projectile exposes its actual uint16 mode word; no copied motion state.
+ uint16_t* nativeMode=nullptr;uint16_t* modeStorage()const{return mode?&mode->bits:nativeMode;}void knowWet()const{if(mode)mode->known|=2u;}
+ };
  struct Services {
   std::function<bool(Handle,View&)> view;
   std::function<bool(Handle,int,bool)> contact,entry,exit;
@@ -213,8 +218,8 @@ struct NativeLiquidHierarchy {
   if(!services.view||!links.tracked(actor))return false;std::array<bool,512> seen{};
   const auto walk=[&](auto&& self,Handle current,Handle parent)->bool{
    if(!links.tracked(current)||seen[current.slot])return false;const auto node=links.nodes[current.slot];if(!NativePhysicalLinks::same(node.parent,parent)||(parent.slot>=0&&!links.tracked(parent)))return false;
-   View view;if(!services.view(current,view)||!view.flags||!view.mode||!view.liquid||!view.appliedY||!view.lower||(parent.slot<0&&view.graphic&&(!view.shadow||!view.shadow->known)))return false;
-   for(const auto& item:items)if(item.view.flags==view.flags||item.view.mode==view.mode||item.view.liquid==view.liquid)return false;
+   View view;if(!services.view(current,view)||!view.flags||!view.modeStorage()||!view.liquid||!view.appliedY||!view.lower||(parent.slot<0&&view.graphic&&(!view.shadow||!view.shadow->known)))return false;
+   for(const auto& item:items)if(item.view.flags==view.flags||item.view.modeStorage()==view.modeStorage()||item.view.liquid==view.liquid)return false;
    seen[current.slot]=true;const size_t index=items.size();items.push_back({current,node,view});order.push_back({index,true});
    if(node.first.slot>=0){if(!links.tracked(node.first)||links.nodes[node.first.slot].previous.slot>=0||!self(self,node.first,current))return false;}
    if(node.next.slot>=0){if(!links.tracked(node.next)||!NativePhysicalLinks::same(links.nodes[node.next.slot].previous,current)||!self(self,node.next,parent))return false;}
@@ -228,12 +233,12 @@ struct NativeLiquidHierarchy {
   //in source recursion order, rather than publishing a cached whole-tree copy.
   for(const auto& phase:order){if(phase.before)continue;const auto& item=items[phase.index];const auto& v=item.view;const bool root=item.links.parent.slot<0;
    if(leaving){int encountered=7;if(!services.material||!services.material(item.actor,encountered)||encountered<0||encountered>7)return false;if(encountered!=7){NativeLiquidMaterialCallbacks::Policy policy;if(!NativeLiquidMaterialCallbacks::lookup(encountered,policy)||(policy.exit&&(!services.exit||!services.exit(item.actor,encountered,true))))return false;}}
-   else if(NativeActorCachedPose::add(*v.appliedY,*v.lower)<surface){if(root&&!(v.mode->known&2u))return false;if(!services.contact||!services.contact(item.actor,material,true))return false;if(root&&!(v.mode->bits&2u)&&(!services.entry||!services.entry(item.actor,material,true)))return false;}
+   else if(NativeActorCachedPose::add(*v.appliedY,*v.lower)<surface){if(root&&(!v.mode||!(v.mode->known&2u)))return false;if(!services.contact||!services.contact(item.actor,material,true))return false;if(root&&!(*v.modeStorage()&2u)&&(!services.entry||!services.entry(item.actor,material,true)))return false;}
   }
   if(preflight)return true;
   for(const auto& phase:order){const auto& item=items[phase.index];auto v=item.view;const bool root=item.links.parent.slot<0;if(phase.before){if(root&&v.graphic){const bool ready=v.nativeShadow?v.nativeShadow(material,leaving,false):(leaving?v.shadow->exit(true):v.shadow->contact(material,true));if(!ready)throw std::runtime_error("Native liquid hierarchy lost admitted root shadow");}continue;}
-   if(leaving){v.mode->bits&=uint16_t(~2u);v.mode->known|=2u;int encountered=7;if(!services.material(item.actor,encountered)||encountered<0||encountered>7)throw std::runtime_error("Native liquid exit lost material lookup");if(encountered!=7){NativeLiquidMaterialCallbacks::Policy policy;NativeLiquidMaterialCallbacks::lookup(encountered,policy);if(policy.exit&&!services.exit(item.actor,encountered,false))throw std::runtime_error("Native liquid exit lost admitted callback");}continue;}
-   if(NativeActorCachedPose::add(*v.appliedY,*v.lower)>=surface)continue;const bool entered=root&&!(v.mode->bits&2u);v.mode->bits|=2u;v.mode->known|=2u;*v.flags|=0x8000000u;v.liquid->material=uint8_t(material);v.liquid->remaining=v.sheep?64:16;
+   if(leaving){*v.modeStorage()&=uint16_t(~2u);v.knowWet();int encountered=7;if(!services.material(item.actor,encountered)||encountered<0||encountered>7)throw std::runtime_error("Native liquid exit lost material lookup");if(encountered!=7){NativeLiquidMaterialCallbacks::Policy policy;NativeLiquidMaterialCallbacks::lookup(encountered,policy);if(policy.exit&&!services.exit(item.actor,encountered,false))throw std::runtime_error("Native liquid exit lost admitted callback");}continue;}
+   if(NativeActorCachedPose::add(*v.appliedY,*v.lower)>=surface)continue;const bool entered=root&&!(*v.modeStorage()&2u);*v.modeStorage()|=2u;v.knowWet();*v.flags|=0x8000000u;v.liquid->material=uint8_t(material);v.liquid->remaining=v.sheep?64:16;
    if(!services.contact(item.actor,material,false))throw std::runtime_error("Native liquid hierarchy lost admitted contact callback");if(entered&&!services.entry(item.actor,material,false))throw std::runtime_error("Native liquid hierarchy lost admitted root entry callback");
   }return true;
  }
