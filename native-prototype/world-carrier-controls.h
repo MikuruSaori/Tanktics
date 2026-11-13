@@ -67,14 +67,17 @@ struct CarrierControls {
  CarrierInputTables carrierInputTables=loadCarrierInput();CarrierInputFilter carrierInput;bool relativeActive=false,relativePending=false,analogActive=false;int16_t relativeX=0,relativeY=0;int carrierSpeedMode=0,carrierDirection=0;int32_t analogHorizontal=0,analogVertical=0;double movementScale=1.0;
  static int keyboardDirections(const bool* keys){return CarrierInputFilter::directionBits(keys[SDL_SCANCODE_LEFT]||keys[SDL_SCANCODE_A],keys[SDL_SCANCODE_RIGHT]||keys[SDL_SCANCODE_D],keys[SDL_SCANCODE_UP]||keys[SDL_SCANCODE_W],keys[SDL_SCANCODE_DOWN]||keys[SDL_SCANCODE_S]);}
  std::function<bool(ContactVector&)> factoryReturnTarget;std::function<void(ContactVector)> factoryReturnDeparture;
+ //492000's native bird-private bit80 guard applies to new packets only.
+ std::function<bool()> carrierCommandAdmission;
+ bool acceptsCarrierCommand()const{return !carrierCommandAdmission||carrierCommandAdmission();}
  static bool factoryReturnKey(SDL_Keycode key){return key==SDLK_HOME||key==SDLK_KP_7||key==SDLK_Q;}
- bool returnFactory(Crane& crane){ContactVector point;if(!factoryReturnTarget||!factoryReturnTarget(point))return false;return crane.returnToFactory(point.x,point.z,factoryReturnDeparture);}
+ bool returnFactory(Crane& crane){if(!acceptsCarrierCommand())return false;ContactVector point;if(!factoryReturnTarget||!factoryReturnTarget(point))return false;return crane.returnToFactory(point.x,point.z,factoryReturnDeparture);}
  bool relative(int16_t x,int16_t y){if(!carrierInputTables.ready)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
  static void spawn(Crane& crane,const BirdMagnet& bird,double x,double z){crane.x=x;crane.z=z;double bodyMin=1e20;for(const auto& v:bird.meshes.parts[bird.nominalMesh()].vertices)bodyMin=std::min(bodyMin,v.y);crane.y=504480/65536.0+bodyMin-crane.art.maxY/65536.0;crane.visible=true;}
  void enable(Crane& crane){if(!carrierInputTables.ready)throw std::runtime_error("Missing original carrier input tables; prepare shared carrier input");relativeActive=true;crane.motion.commanded=true;crane.magnetControl=true;}
  void clear(Crane& crane){relativePending=analogActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
  static int32_t scaleMovementAxis(int32_t value,double scale){if(!std::isfinite(scale)||scale<1.0||scale>2.0)throw std::runtime_error("Invalid zoom-scaled carrier movement");if(scale==1.0)return value;const auto scaled=std::llround(double(value)*scale);if(scaled<INT32_MIN||scaled>INT32_MAX)throw std::runtime_error("Zoom-scaled carrier movement overflow");return int32_t(scaled);}
- bool queueMovement(Crane& crane,int32_t horizontal,int32_t vertical)const{return crane.motion.queueViewVector(scaleMovementAxis(horizontal,movementScale),scaleMovementAxis(vertical,movementScale));}
+ bool queueMovement(Crane& crane,int32_t horizontal,int32_t vertical)const{return acceptsCarrierCommand()&&crane.motion.queueViewVector(scaleMovementAxis(horizontal,movementScale),scaleMovementAxis(vertical,movementScale));}
  void prepare(Crane& crane,int bodyYaw,bool disabled=false){
   if(disabled){clear(crane);crane.motion.velocity={};return;}if(!relativeActive)return;
   if(analogActive){carrierInput={};relativePending=false;queueMovement(crane,analogHorizontal,analogVertical);return;}
