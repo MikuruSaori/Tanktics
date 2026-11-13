@@ -25,6 +25,7 @@ struct SourceMissionCamera {
   auto& sim=names.simulation;auto& level=sim.level;if(names.gateRefs.at(ref)>=0){const auto& p=level.structures.gates.at(names.gateRefs[ref]).position;out={p[0]/65536.0,p[1]/65536.0,p[2]/65536.0};return true;}
   if(names.structureRefs.at(ref)>=0){const auto& p=level.structures.parts.at(names.structureRefs[ref]).position;out={p[0]/65536.0,p[1]/65536.0,p[2]/65536.0};return true;}
   const int source=names.sources.at(ref);if(names.data.named.at(ref).type==6){const int group=names.tankGroup(ref);if(group<0||level.components.stacks.at(group).empty())return false;out=sim.physics.position(level.components.stacks[group].front());return true;}
+  if(level.data.entities.at(source).role==14){if(!sim.nativeResources)return false;const auto* pose=sim.nativeActorAppliedPose(*sim.nativeResources,actor);if(!pose)return false;out=SourceCombat::worldPoint({pose->world[3],pose->world[7],pose->world[11]});return true;}
   const int body=level.entityToPiece.at(source);if(body>=0){out=sim.physics.position(body);return true;}const auto& p=level.data.entities.at(source).source;out={p[0]/65536.0,p[1]/65536.0,p[2]/65536.0};return true;
  }
  // Reuse the port's existing projection and view bounds. Native water shake
