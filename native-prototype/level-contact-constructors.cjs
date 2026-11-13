@@ -44,6 +44,12 @@ function levelSceneContacts(source,inventory,mass,scenery,ground,sine){
  const obstacles=sceneryContacts(scenery.instances),bindings=scenery.instances.map(t=>[0,t.index,-1,t.modelId]),covered=[],classified=[];
  const bounds=id=>{const loc=modelLocation(id),model=inventory.banks.find(b=>b.selector===loc.selector).models[loc.index];return [0,1,2].flatMap(a=>[Math.min(...model.vertices.map(v=>v[a]))*256,Math.max(...model.vertices.map(v=>v[a]))*256]);};
  source.entities.forEach((e,entity)=>{
+  //Saved437390 type50 already owns the genuine native projectile constructor.
+  if(e.role===13&&e.kind===1&&e.subtype===50){assert(source.def.index===23&&e.reader==='0x437390'&&e.parent===-1&&e.state===1&&e.mode===2&&e.owner>=0&&e.owner<=5,'Unsupported native saved projectile identity');covered.push(entity);classified.push({entity,offset:e.offset,category:'projectile',policy:'native-loaded-projectile-constructor',nativeClass:1,type:50,portableObstacle:false});return;}
+  //4374c0 owns native34 wrapper +35/36/37, constructed with actual shared
+  //runtime poses/bounds. It must not acquire a guessed portable obstacle.
+  if(e.role===14&&e.kind===34){assert(source.def.index===23&&e.reader==='0x4374c0'&&e.parent===-1&&e.modelId===-1,'Unsupported native finale source identity');covered.push(entity);classified.push({entity,offset:e.offset,category:'finale',policy:'native-compound-constructor',nativeClasses:[34,35,36,37],portableObstacle:false});return;}
+
   if(e.role===5){const models=factoryModels(e.subtype);assert(e.angles[0]===0&&e.angles[2]===0,'Unsupported factory rotation');const base=bounds(models.base),top=bounds(models.intake),side=bounds(models.satellite),[x,,z]=e.position,y=ground(x,z)-base[2],dy=base[3]-top[2],[minX,maxX,minZ,maxZ]=factoryWrapperHorizontalBounds(e.angles[1],sine);
    obstacles.push({kind:7,gate:-1,position:[x,y,z],yaw:e.angles[1]&4095,bounds:[minX,maxX,base[2],top[3]+dy,minZ,maxZ],flags:((entityTemplateFlags&0xbfff7fff)|0x240300)>>>0,mass:mass.readInt32LE(981*4)});bindings.push([1,entity,e.offset,models.base]);
    const [sx,sz]=factorySatellitePosition(x,z,e.angles[1],sine);
@@ -52,7 +58,7 @@ function levelSceneContacts(source,inventory,mass,scenery,ground,sine){
   const rock=e.role===9&&e.subtype===0,sheep=e.role===9&&e.subtype===4,crate=e.role===10,sensor=e.role===11,receiver=e.role===6;if(!rock&&!sensor&&!sheep&&!crate&&!receiver)return;
   if(receiver){
    assert(e.angles[1]===0&&(!e.angles[0]||!e.angles[2]),'Unsupported receiver combined tilt');let model,box,flags;
-   if(e.kind===0){model=[100,240,379,513][e.subtype];box=bounds(model);flags=entityTemplateFlags|0x4042300;assert.equal(e.state,0,'Unsupported single receiver shield state');}
+   if(e.kind===0){model=[100,240,379,513][e.subtype];box=bounds(model);flags=entityTemplateFlags|0x4042300;assert(e.state===0||e.state===1,'Unsupported transmitter initial state');if(e.state){/*430990 ->4871a0/4874c0 ->486e30: final off-model span before deactivation playback.*/box=bounds(model+14);for(const axis of [0,2]){box[axis*2]=Math.max(box[axis*2],-55705);box[axis*2+1]=Math.min(box[axis*2+1],55705);}flags=(flags|0x80000000)&~0x200;}}
    else{assert.equal(e.kind,1);const ids=[[115,116,126],[255,256,266],[394,395,405],[528,529,539],[898,899,909]][e.subtype],boxes=ids.map(bounds),dy=boxes[0][3]-boxes[1][2];model=ids[0];box=[Math.min(...boxes.map(b=>b[0])),Math.max(...boxes.map(b=>b[1])),boxes[0][2],boxes[1][3]+dy,Math.min(...boxes.map(b=>b[4])),Math.max(...boxes.map(b=>b[5]))];flags=((entityTemplateFlags&0xbfff7fff)|0x242300|0x2000);assert.equal(e.state,1,'Unsupported compound receiver shield state');}
    // 488650 uses its children to build the wrapper box. Static vertical
    // enclosure of the saved single-axis tilt remains a conservative portable adapter.
