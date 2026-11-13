@@ -3727,6 +3727,36 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //4bc820/409590 and4bc800/409560, original predicate83/action82.
  bool nativeFinaleTopArrived(const NativeResourceStartupContext& context,bool& out)const{if(!context.finale)return false;const auto* top=nativeFinaleCommon(context,context.finale->globalTop);if(!top||actors.slots[top->actor.slot].nativeClass!=37)return false;out=(context.finale->topPrivate[23]&0x20u)!=0;return true;}
  bool signalNativeFinaleTopFinish(NativeResourceStartupContext& context,bool preflight=false){if(paused||!context.finale)return false;auto* top=nativeFinaleCommon(context,context.finale->globalTop);if(!top||actors.slots[top->actor.slot].nativeClass!=37||!physicalLinks.tracked(top->actor))return false;if(physicalLinks.nodes[top->actor.slot].parent.slot>=0||preflight)return true;context.finale->topPrivate[23]|=0x40u;top->flags&=~0x200000u;return true;}
+ //49a360/49a3c0/49ae00: detached class37 uses the common root motion
+ //phase, not tank motion. Contacts, sleeping and animation remain caller phases.
+ struct NativeFinaleTopMotionPlan {WorldActorLedger::Handle actor;NativeFinaleActorCommon before,motion,after;NativeRootPoseUpdate::Decision decision;uint64_t revision=0;};
+ bool prepareNativeFinaleTopPhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,NativeFinaleTopMotionPlan& out){
+  const auto* common=nativeFinaleCommon(context,actor);
+  if(paused||!common||actors.slots[actor.slot].nativeClass!=37||!context.clocks||!physicalLinksReady||!physicalLinks.tracked(actor)||physicalLinks.nodes[actor.slot].parent.slot>=0||!physicalLinks.children(actor).empty()||!(common->flags&1u)||!common->motion.freeKnown()||!carrierInputTables.ready)return false;
+  const auto* bounds=nativeContactBounds.local(actor);
+  if(!bounds||*bounds!=common->bounds||!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[actor.slot].root)return false;
+  NativeGraphicPool::Handle graphic;if(!nativeFinaleGraphic(context,actor,graphic))return false;
+  const auto& metadata=context.transientGraphicMetadata[graphic.slot];
+  if((common->flags&0x80u)&&!(metadata.flagMask&0x10u))return false;
+  NativeFinaleTopMotionPlan plan;plan.actor=actor;plan.before=plan.motion=*common;plan.revision=context.clocks->revision;auto& next=plan.motion;
+  if(!prepareNativeRootLinearForces(next.flags,next.motion,next.pose,next.bounds,next.radius,next.velocity,liquid))return false;
+  std::array<int16_t,3> angles;
+  const auto angular=NativeActorAngularMotion::euler(next.pose.world,next.velocity,next.radius,next.rotationMode,next.flags,next.motion.bits,metadata.flagBits,level.meshes,carrierInputTables.sine,angles);
+  if(angular==NativeActorAngularMotion::Unresolved)return false;if(angular==NativeActorAngularMotion::Applied)next.pose.angles=angles;
+  NativeRootPhysicalClock::constrain(next.flags,next.velocity);
+  NativeRootPoseDispatch::step(37,next.pose.logicalPosition,next.velocity,[&](auto stage){if(stage!=NativeRootPoseDispatch::GeneralPose)throw std::runtime_error("Unexpected native finale top motion phase");plan.decision=prepareNativeRootPoseDecision(next.flags,next.motion.isFree(),next.pose,next.bounds);});
+  plan.after=next;auto& result=plan.after;
+  NativeRootPoseUpdate::apply(plan.decision,result.flags,[&](auto action){if(action==NativeRootPoseUpdate::Translate)result.pose.setRootTranslation(result.pose.logicalPosition);else result.pose.commitBase(nativeTankPoseMatrix(result.pose.logicalPosition,result.pose.angles,result.rotationMode));},[](){});
+  if(plan.decision.stampsGrid()&&(!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,{result.pose.world[3],result.pose.world[7],result.pose.world[11]},result.bounds)))return false;
+  out=std::move(plan);return true;
+ }
+ bool stepNativeFinaleTopPhysicalMotion(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int liquid,bool preflight=false){
+  NativeFinaleTopMotionPlan plan;if(!prepareNativeFinaleTopPhysicalMotion(context,actor,liquid,plan))return false;if(preflight)return true;
+  auto* common=nativeFinaleCommon(context,actor);if(!common||!context.clocks||context.clocks->revision!=plan.revision)return false;
+  *common=plan.motion;
+  if(plan.decision.stampsGrid()){if(!nativeContactSpatial.ensure(actor)||!nativeContactSpatial.remove(actor))throw std::runtime_error("Native finale top lost admitted spatial removal");*common=plan.after;if(!nativeContactSpatial.stampRoot(actor,{common->pose.world[3],common->pose.world[7],common->pose.world[11]},common->bounds))throw std::runtime_error("Native finale top lost admitted spatial insertion");}else *common=plan.after;
+  return true;
+ }
  //4a1690: real graphic type46 constructor, then descriptor0 and raw
  //target UIDffff.4a7180 owns later launch/lifetime setup, not this birth.
  NativeSharedTransientResult prepareNativeStickyProjectileConstruction(const NativeResourceStartupContext& context,WorldActorLedger::Handle emitter,const NativeSharedTransientServices& shared,NativeProjectileConstructionPlan& out)const{
