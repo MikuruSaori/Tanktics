@@ -163,7 +163,7 @@ function prepareSkyCoverage({level='L:0',write=true,terrainFile=null,prepared=nu
 // Bind optional masks to the final cached terrain, including the playable L0 alias.
 function prepareSkyCoverageAll(directory){
  const result={checked:0,generated:0};
- for(let id=0;id<35;id++){
+ for(let id=0;id<36;id++){
   const name=require('./original-level.cjs').definition('L:'+id).name;
   for(const base of id===0?[name,'stoneage1-content']:[name]){
    const terrainFile=path.join(directory,base+'.bin');if(!fs.existsSync(terrainFile))continue;
