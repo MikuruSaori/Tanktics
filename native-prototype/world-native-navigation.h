@@ -161,6 +161,13 @@ struct NativeMissionSpatialBounds {
 struct NativeMissionRectangle {
  static bool contains(int32_t x,int32_t z,const std::array<int32_t,6>& nominal,int x0,int z0,int x1,int z1){const auto fixed=[](int v){return int32_t(uint32_t(v)<<16);};const auto add=[](int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));};const auto sub=[](int32_t a,int32_t b){return int32_t(uint32_t(a)-uint32_t(b));};return fixed(x0)<=add(x,nominal[1])&&fixed(x1)>=sub(x,nominal[0])&&fixed(z0)<=add(z,nominal[5])&&fixed(z1)>=sub(z,nominal[4]);}
 };
+//4bc240: the applied named actor origin, with percent-unit radius. The Z
+//difference spills to float before its square; X remains a signed integer.
+struct NativeMissionProximity {
+ static bool contains(int32_t x,int32_t z,int targetX,int targetZ,int percent){
+  const auto fixed=[](int v){return int32_t(uint32_t(v)<<16);};const int32_t radius=nativeFloatCallInteger(static_cast<long double>(fixed(percent))*0.0099945068359375L);const int32_t limit=nativeFloatCallInteger(static_cast<long double>(radius)*radius/65536.0L);const int32_t dx=int32_t(uint32_t(x)-uint32_t(fixed(targetX))),dz=int32_t(uint32_t(z)-uint32_t(fixed(targetZ)));const float spilledZ=float(dz);const int32_t squareX=nativeFloatCallInteger(static_cast<long double>(dx)*dx/65536.0L),squareZ=nativeFloatCallInteger(static_cast<long double>(spilledZ)*spilledZ/65536.0L);return int32_t(uint32_t(squareX)+uint32_t(squareZ))<=limit;
+ }
+};
 //4a3970/4a3110: local movement examines the new edge of a two-by-two
 //waypoint footprint. The result contains BLOCKED cells, not free candidates.
 struct NativeLocalWaypoint {
