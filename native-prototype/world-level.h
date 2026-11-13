@@ -8531,8 +8531,7 @@ struct SourceMissionActors {
  //4bc740 observes the named actor in its native class2 parent's e3/e9 list.
  bool inTankCargo(int ref)const{
   if(!mapped(ref))throw std::runtime_error("Missing named tank cargo identity");if(gone(ref)||!live(ref)||sources[ref]<0)return false;
-  const auto& sim=simulation;const int source=sources[ref],body=sim.level.entityToPiece.at(source);if(body<0||!sim.actors.valid(sim.actorOwners.body(body)))return false;
-  const int group=sim.cargoParent(body);if(group<0||group>=int(sim.cargo.size()))return false;const auto parent=sim.actorOwners.wrapper(group);if(!sim.actors.valid(parent)||sim.actors.slots[parent.slot].nativeClass!=2)return false;
+  const auto& sim=simulation;const int source=sources[ref];const auto actor=sim.actors.handle(int(runtime(ref)));if(!sim.actors.valid(actor)||!sim.physicalLinks.tracked(actor))return false;const auto parent=sim.physicalLinks.parent(actor);if(!sim.actors.valid(parent)||sim.actors.slots[parent.slot].nativeClass!=2)return false;const int group=sim.actorOwners.wrapperForActor(parent);if(group<0||group>=int(sim.cargo.size()))return false;
   const auto& cargo=sim.cargo[group];for(int i=0;i<cargo.count;i++)if(cargo.members[i].identity==source)return true;return false;
  }
  //4bace0 reads the low player byte, raw D2 UID and completed retirement
