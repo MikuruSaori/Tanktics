@@ -1,3 +1,5 @@
+> Current normal playable installation (2026-11-13): source 2ddbda87, optimized statistics/high-score build, SHA256 7466DB787C262A0AF449DD9458E8BFE351D71513CD0E86434E6F624681D307E5. Future 6 and protected button improvements retained. See PROGRESS.md for exact gates, rollback, and TKT-161 validation. Older build records below remain historical.
+
 # Reproduce the native Windows build
 
 Combined menu/Training lifecycle regression: use `--training-integration-test` on the combined development executable and require the expected lifecycle-check output as well as exit0. The current suite reports123 checks. Read supported options in `native-prototype/main.cpp`; an unrecognized option can open the ordinary menu, whose exit code alone does not prove a test ran.
