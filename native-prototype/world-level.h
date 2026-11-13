@@ -1139,6 +1139,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(e.role==9&&e.subtype==4){const auto* native=nativeSheepPrivate(actorOwners.resourceActor(source));int color=native?native->colorProgress:FactorySheep::fromSource(-1,e.state).colorProgress;const int id=level.entityToPiece[source];if(id>=0){if(!level.components.pieces[id].active)continue;point=physics.position(id);if(auto* s=worker(id))color=s->colorProgress;}out.push_back({color?37:36,point.x,point.z});}
   }
   for(const auto& f:factories)if(f.registered()&&f.owner>=0&&f.owner<4){const auto& p=level.data.entities[f.source].source;out.push_back({4+f.owner,p[0]/65536.0,p[2]/65536.0});}
+  //43ac90 reads the single class34 registry6779e8, not its class37 head.
+  if(nativeResources&&nativeResources->finale){const auto actor=nativeResources->finale->common[0].actor;if(actors.valid(actor)&&actors.slots[actor.slot].nativeClass==34){const auto* root=nativeFinaleCommon(*nativeResources,actor);if(!root||!root->pose.known)throw std::runtime_error("Boss minimap lost original root pose");out.push_back({35,double(root->pose.world[3]/65536),double(root->pose.world[11]/65536)});}}
   const auto groups=drive.selectedGroups();auto tanks=minimapTankMarkers(physics,drive.data,playerCarrier.owner,selected,level.powerupTicks,[this](int group){return drive.controlGroups.group(group);},groups.empty()?nullptr:&groups,[this](int group){return deploymentMinimapFrame(group);});out.insert(out.end(),tanks.begin(),tanks.end());return out;
  }
  int rankStyle(int group)const{return group>=0&&group<int(tanks.size())&&tanks[group].live?tanks[group].status.rank:0;}
