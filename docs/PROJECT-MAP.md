@@ -2,10 +2,10 @@
 
 Source imports, original assets, research evidence and unfinished work retain their existing paths. Superseded build artifacts were consolidated on 2026-11-11.
 
-Normal launch: `Tanktics.lnk` -> `native-prototype/bin/tanktics-world.exe`.
+Normal launch: `Tanktics.lnk` -> `native-prototype/bin/tanktics.exe` with `--unlock-campaign`. The former viewer filename in historical records is obsolete; see `docs/PROGRESS.md` for the current installed identity.
 Active normal-build source: `.worktrees/playable-cannon-launch`, branch `codex/playable-integration`. The root checkout and other checked-out worktrees retain distinct recovery or unfinished work; they are not disposable duplicate applications.
 
-The cleanup archived 81 old executables, 117 compiler objects and 88 generated logs/reports (286 files, 6,976,190,558 bytes) under `native-prototype/bin/build-archive/general-cleanup-20261111/files`. Twelve historical rollback folders and the old separate `native-prototype/build-archive` were consolidated alongside them. The immediate rollback remains `native-prototype/bin/build-archive/before-era-interfaces-20261111`. The archive's local `recovery-index.json` maps every moved filename and removed duplicate; historical progress entries keep their original evidence paths and can be resolved through this index.
+The cleanup archived 81 old executables, 117 compiler objects and 88 generated logs/reports (286 files, 6,976,190,558 bytes) under `native-prototype/bin/build-archive/general-cleanup-20261111/files`. Twelve historical rollback folders and the old separate `native-prototype/build-archive` were consolidated alongside them. The current immediate rollback is `native-prototype/bin/build-archive/before-statistics-2ddbda87-20261113`; the older `before-era-interfaces-20261111` checkpoint remains historical. The archive's local `recovery-index.json` maps every moved filename and removed duplicate; historical progress entries keep their original evidence paths and can be resolved through this index.
 
 Removed only two byte-identical compiled duplicates (20,487,281 bytes), four old empty compiler temporary files and the empty `experiments` directory. Original game files, evidence, saves, dependencies, active candidates and concurrent cosmetic/tracker work remain preserved. The two `native-prototype/known-good-before-audio` and `known-good-before-sound-options` folders remain because current regression scripts read their manifests and bytes.
 
