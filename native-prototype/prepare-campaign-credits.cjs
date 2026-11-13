@@ -2,9 +2,13 @@
 // Derive menu artwork and localized text only from the owner's verified archive.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const root=path.dirname(__dirname),a=require('../extract_tankdata_fallback.cjs'),g=require('../decode_graphics.cjs');
-const screens=[1,2,3,4,5,6,8,9,21,24];
+const screens=[1,2,3,4,5,6,8,9,20,21,24];
 function prepareLoading({sourceRoot=root,outputRoot=__dirname}={}){const data=fs.readFileSync(path.join(sourceRoot,'game/data/tankdata.bin')),archive=a.parse(data);assert.equal(archive.archive_sha256,'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');const entry=archive.entries.find(e=>e.selector==='35:2');assert(entry&&entry.size===640*480,'Missing original loading panel');const bytes=data.subarray(entry.offset,entry.offset+entry.size);assert.equal(g.sha(bytes),'35947e39b2f6f224eebe7d0c6a7b85aaf6c9dfb5a20a74759be4b89357116563');const folder=path.join(outputRoot,'assets');fs.mkdirSync(folder,{recursive:true});const file=path.join(folder,'gallery-loading.idx');if(fs.existsSync(file))assert(fs.readFileSync(file).equals(bytes),'Conflicting original loading panel');else fs.writeFileSync(file,bytes,{flag:'wx'});return {resource:'35:2',width:640,height:480,sha256:g.sha(bytes)};}
-function prepare({sourceRoot=root,outputRoot=__dirname}={}){prepareLoading({sourceRoot,outputRoot});
+//412500 ->431d20(0): the original FE_TRAIL image is one6x18 meter cell.
+function prepareStatisticsMeter({sourceRoot=root,outputRoot=__dirname}={}){
+ const data=fs.readFileSync(path.join(sourceRoot,'game/data/tankdata.bin')),archive=a.parse(data);assert.equal(archive.archive_sha256,'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');const entry=archive.entries.find(e=>e.selector==='35:0');assert(entry&&entry.size===108,'Missing original result meter');const bytes=data.subarray(entry.offset,entry.offset+entry.size),folder=path.join(outputRoot,'assets');fs.mkdirSync(folder,{recursive:true});const file=path.join(folder,'statistics-meter.idx');if(fs.existsSync(file))assert(fs.readFileSync(file).equals(bytes),'Conflicting original result meter');else fs.writeFileSync(file,bytes,{flag:'wx'});return {resource:'35:0',width:6,height:18,sha256:g.sha(bytes)};
+}
+function prepare({sourceRoot=root,outputRoot=__dirname}={}){prepareLoading({sourceRoot,outputRoot});prepareStatisticsMeter({sourceRoot,outputRoot});
  const data=fs.readFileSync(path.join(sourceRoot,'game/data/tankdata.bin')),archive=a.parse(data);
  assert.equal(archive.archive_sha256,'65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f');
  const palette=archive.entries.find(e=>e.selector==='25:0'),rgb=g.rgb6(data.subarray(palette.offset,palette.offset+palette.size));
@@ -43,4 +47,4 @@ function prepare({sourceRoot=root,outputRoot=__dirname}={}){prepareLoading({sour
  return records;
 }
 if(require.main===module){if(process.argv.includes('--gallery-loading'))console.log(prepareLoading());else prepare();}
-module.exports={prepare,prepareLoading};
+module.exports={prepare,prepareLoading,prepareStatisticsMeter};

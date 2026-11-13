@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "campaign-save.h"
+#include "mission-results.h"
 #include "campaign-save-tests.h"
 #include "generated-menu.h"
 #include "generated-sound-options.h"
@@ -159,7 +160,7 @@ void sceneRetryReturnTests(Menu& menu){
  menu.selectedCampaign=4;menu.selectedLevel=2;menu.loadScreen(menu.sceneReturnScreen(0,1));check(menu.screen==2&&menu.selectedCampaign==4,"Training3 loss No displays original training mission menu");menu.action(23);check(menu.requestedLevel==26&&menu.selectedLevel==2,"Training3 remains normally selectable after returning from loss");menu.loadScreen(0);menu.selectedCampaign=savedCampaign;
  std::cout<<checks<<" mission retry admission and frontend return checks passed\n";
 }
-int selftest(Menu&m){sceneRetryReturnTests(m);tankticsInputModeTests();int checks=0;auto check=[&](bool b){require(b,"self-test failure");checks++;};
+int selftest(Menu&m){nativeMissionResultTests();sceneRetryReturnTests(m);tankticsInputModeTests();int checks=0;auto check=[&](bool b){require(b,"self-test failure");checks++;};
  for(size_t i=0;i<m.widgets.size();i++){auto d=m.widgets[i].d;check(m.hit(d.x,d.y)==int(i));check(m.hit(d.x+d.w,d.y+d.h)==int(i));}
  check(m.hit(-1,-1)==-1);check(m.hit(640,480)==-1);
  m.motion(400,150);m.button(true);check(m.widgets[m.hover].frame==3);m.button(false);check(m.tough&&m.widgets[m.hover].frame==2);m.button(true);check(m.widgets[m.hover].frame==4);m.motion(0,0);check(m.tough);m.motion(400,150);m.button(true);m.button(false);check(!m.tough);
