@@ -5961,6 +5961,46 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeIndependentContactResult stepNativeTransmitterBoundaryContact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
   if(paused)return NativeContactMiss;auto* common=nativeTransmitterContactCommon(context,actor);NativeActorGeometry geometry;if(!common||common->parent.slot>=0||!physicalLinks.children(actor).empty()||!nativeTransmitterGeometry(actor,geometry))return NativeContactUnresolved;if(!(common->flags&1u)||!NativeRootPhysicalClock::contacts(common->flags,true))return NativeContactMiss;const auto& state=context.transmitterState[actor.slot];using Response=NativeBoundaryContactResponse;const auto mask=Response::query(common->flags,{state.pose.world[3],state.pose.world[7],state.pose.world[11]},state.bounds,physics.world.dimension,physics.world.dimension);if(!mask)return NativeContactMiss;std::array<int32_t,3> velocity;if(!Response::velocity(mask,common->velocity,geometry.mass,level.meshes,carrierInputTables.sine,velocity))return NativeContactUnresolved;const auto position=Response::clamp(state.pose.logicalPosition,mask,state.bounds,physics.world.dimension,physics.world.dimension);if(!setNativeTransmitterRootPosition(context,actor,position,true))return NativeContactUnresolved;if(preflight)return NativeContactHit;common->flags|=0x4020u;if(!setNativeTransmitterRootPosition(context,actor,position))throw std::runtime_error("Native transmitter map contact lost admitted pose");common->velocity=velocity;return NativeContactHit;
  }
+ //Detached class37 takes the same default498d30(...,1) terrain response
+ //and49d650 boundary response as other ordinary common roots.
+ bool setNativeFinaleTopRootPosition(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,const std::array<int32_t,3>& position,bool preflight=false){
+  auto* common=nativeFinaleCommon(context,actor);WorldActorLedger::Handle parent;
+  if(paused||!common||actors.slots[actor.slot].nativeClass!=37||!common->pose.known||!nativePhysicalParent(actor,parent)||parent.slot>=0||!physicalLinks.children(actor).empty())return false;
+  const auto* bounds=nativeContactBounds.local(actor);
+  if(!bounds||*bounds!=common->bounds||!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[actor.slot].root||!nativeContactSpatial.canErase(actor)||!nativeContactSpatial.canPoseRoot(actor,position,*bounds))return false;
+  if(preflight)return true;
+  if(!nativeContactSpatial.remove(actor))throw std::runtime_error("Native finale top translation lost admitted grid removal");
+  common->pose.setRootTranslation(position);common->flags|=0x1000u;
+  if(!nativeContactSpatial.stampRoot(actor,position,*bounds))throw std::runtime_error("Native finale top translation lost admitted grid insertion");
+  return true;
+ }
+ NativeIndependentContactResult stepNativeFinaleTopTerrainContact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
+  if(paused)return NativeContactMiss;auto* common=nativeFinaleCommon(context,actor);WorldActorLedger::Handle parent;
+  if(!common||actors.slots[actor.slot].nativeClass!=37||!nativePhysicalParent(actor,parent)||parent.slot>=0||!physicalLinks.children(actor).empty())return NativeContactUnresolved;
+  if(!(common->flags&1u)||!(common->flags&2u)||!NativeRootPhysicalClock::contacts(common->flags,true))return NativeContactMiss;
+  int32_t height;if(!nativeTerrainHeightOnly(context,common->pose.world[3],common->pose.world[11],height))return NativeContactUnresolved;
+  if(NativeActorCachedPose::add(common->pose.world[7],common->bounds[2])>=height)return NativeContactMiss;
+  NativeTerrainContactSample terrain;if(!nativeTerrainContactSample(context,common->pose.world[3],common->pose.world[11],terrain))return NativeContactUnresolved;
+  physics.initializeNativeSlopeForces();const auto normal=NativeTerrainContactResponse::normal(physics.nativeSlopeVectors[terrain.slope],terrain.slope!=0);
+  const int restitution=terrain.material==6?29491:physics.world.surfaces.at(terrain.material*2+1);
+  const auto velocity=NativeTerrainContactResponse::landing(common->velocity,normal,terrain.slope!=0,restitution,level.meshes,carrierInputTables.sine);
+  auto position=common->pose.logicalPosition;position[1]=NativeActorCachedPose::add(terrain.height,int32_t(0u-uint32_t(common->bounds[2])));
+  if(!setNativeFinaleTopRootPosition(context,actor,position,true))return NativeContactUnresolved;if(preflight)return NativeContactHit;
+  const int speed=common->velocity[1]<0?int32_t(0u-uint32_t(common->velocity[1])):common->velocity[1];common->flags|=0x20u;
+  if(!setNativeFinaleTopRootPosition(context,actor,position))throw std::runtime_error("Native finale top terrain lost admitted pose");
+  if(terrain.material<5){static constexpr int samples[]={24,23,22,26,25};const int limited=std::min(speed,65536),strength=uint8_t(int32_t(uint32_t(limited)*128u)/65536);worldSound(physics.sound,4,samples[terrain.material],position[0]/65536.0,position[1]/65536.0,position[2]/65536.0,strength);}
+  common->velocity=velocity;return NativeContactHit;
+ }
+ NativeIndependentContactResult stepNativeFinaleTopBoundaryContact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
+  if(paused)return NativeContactMiss;auto* common=nativeFinaleCommon(context,actor);WorldActorLedger::Handle parent;
+  if(!common||actors.slots[actor.slot].nativeClass!=37||!nativePhysicalParent(actor,parent)||parent.slot>=0||!physicalLinks.children(actor).empty())return NativeContactUnresolved;
+  if(!(common->flags&1u)||!NativeRootPhysicalClock::contacts(common->flags,true))return NativeContactMiss;
+  using Response=NativeBoundaryContactResponse;const auto mask=Response::query(common->flags,{common->pose.world[3],common->pose.world[7],common->pose.world[11]},common->bounds,physics.world.dimension,physics.world.dimension);
+  if(!mask)return NativeContactMiss;std::array<int32_t,3> velocity;if(!Response::velocity(mask,common->velocity,common->mass,level.meshes,carrierInputTables.sine,velocity))return NativeContactUnresolved;
+  const auto position=Response::clamp(common->pose.logicalPosition,mask,common->bounds,physics.world.dimension,physics.world.dimension);
+  if(!setNativeFinaleTopRootPosition(context,actor,position,true))return NativeContactUnresolved;if(preflight)return NativeContactHit;
+  common->flags|=0x4020u;if(!setNativeFinaleTopRootPosition(context,actor,position))throw std::runtime_error("Native finale top map contact lost admitted pose");common->velocity=velocity;return NativeContactHit;
+ }
  //49d9b0 ->49d1a0 ->49d2e0: type7 bounces; types1/11/17 emit
  //479000, then498d30(...,0), then480190 marks deferred death.
  NativeIndependentContactResult stepNativeProjectileTerrainContact(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false){
