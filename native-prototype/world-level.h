@@ -1520,7 +1520,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  NativeActorContactSelection::Result selectPlayablePowerupTankContact(int body,int target,ContactVector offset){
   using S=NativeActorContactSelection;const auto actor=actorOwners.body(body),wrapper=actorOwners.wrapper(target);if(!actors.valid(wrapper)||!publishPlayableTankContactPose(target))throw std::runtime_error("Power-up tank fine contact lost actual target pose");S::Node query;if(!nativeActorContactNode(actor,query)||query.nativeClass!=20||query.parent!=65535)throw std::runtime_error("Power-up tank fine contact lost independent query owner");const auto point=SourceCombat::fixedPoint(physics.position(body)+offset);for(int axis=0;axis<3;axis++){const int32_t delta=NativeActorCachedPose::add(point[axis],int32_t(0u-uint32_t(query.shape.center[axis])));query.shape.center[axis]=point[axis];for(int end=0;end<2;end++)query.worldBounds[axis*2+end]=NativeActorCachedPose::add(query.worldBounds[axis*2+end],delta);}const auto hit=S::select(query,wrapper,[this](auto who,auto& node){return nativeActorContactNode(who,node);},level.meshes,carrierInputTables.sine);if(hit.status==S::Unresolved)throw std::runtime_error("Power-up tank original fine contact unresolved");return hit;
  }
- bool admitPlayablePowerupTankContact(int group,int other,ContactVector offset){int body=-1,target=-1;return !playablePowerupTankQuery(group,other,body,target)||selectPlayablePowerupTankContact(body,target,offset).status==NativeActorContactSelection::Hit;}
+ bool admitPlayablePowerupTankContact(int group,int other,ContactVector offset){
+  int body=-1,target=-1;if(playablePowerupTankQuery(group,other,body,target))return selectPlayablePowerupTankContact(body,target,offset).status==NativeActorContactSelection::Hit;
+  //499a70 tests the same class20/compound relative geometry whichever root
+  //moves. Translate the query by the opposite prospective tank displacement;
+  //the actual target pose and both physical owners remain unchanged.
+  const auto& c=level.components;if(group>=0&&group<int(c.stacks.size())&&!c.stacks[group].empty()&&other>=0&&other<int(c.pieces.size())&&playablePowerupTankQuery(c.pieces[other].group,c.stacks[group].front(),body,target))return selectPlayablePowerupTankContact(body,target,offset*-1).status==NativeActorContactSelection::Hit;
+  return true;
+ }
  //An admitted armed delivery consumes the load. Query its actual destination
  //against source compound geometry,including valid contacts outside old boxes.
  bool pointPlayableArmedPowerupTankContact(int group,int target,ContactVector offset,ContactSweep& out){
