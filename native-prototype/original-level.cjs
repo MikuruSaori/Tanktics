@@ -39,6 +39,8 @@ definitions['L:36']={index:36,campaign:5,mission:4,name:'timetrial5',text:'33:36
 definitions['L:37']={index:37,campaign:5,mission:5,name:'timetrial6',text:'33:37'};
 // Original seventh time trial: resource switches and timed factory defense.
 definitions['L:38']={index:38,campaign:5,mission:6,name:'timetrial7',text:'33:38'};
+// Original eighth time trial: deliver four resource blocks to central switches.
+definitions['L:39']={index:39,campaign:5,mission:7,name:'timetrial8',text:'33:39'};
 function definition(level){assert(Object.hasOwn(definitions,level),'Unsupported original level');return {...definitions[level],level};}
 function transform(b,p,o){return {position:[0,1,2].map(i=>b.readInt32LE(p+i*4)),mode:b.readUInt32LE(o),angles:[4,6,8].map(i=>b.readInt16LE(o+i))};}
 //431780 ->4b7c00/4b7c40: count byte, then member-count byte and
