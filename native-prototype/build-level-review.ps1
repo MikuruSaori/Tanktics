@@ -453,11 +453,12 @@ try {
  }
  # Reviewed original timed courses retain their own data and constructor identities.
  $trialCompanions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-sky-coverage.bin')
- foreach($trialNumber in 1..6){
+ foreach($trialNumber in 1..7){
   $trialName="timetrial$trialNumber"
   $trialLevel="L:$($trialNumber+31)"
   $requiredTrialCompanions=$trialCompanions
-  if($trialNumber -eq 5){$requiredTrialCompanions+=@('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')}
+  if($trialNumber -eq 5 -or $trialNumber -eq 7){$requiredTrialCompanions+=@('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')}
+  if($trialNumber -eq 7){$requiredTrialCompanions+=@('-powerups.bin','-powerup-meshes.bin')}
   $missingTrial=@($requiredTrialCompanions | Where-Object { !(Test-Path -LiteralPath ("world-assets/"+$trialName+$_)) })
   if($PrepareAssets -or $missingTrial.Count){node .\prepare-level.cjs $trialLevel --foundation;if($LASTEXITCODE -ne 0){throw "Original $trialName preparation failed"}}
   foreach($suffix in $requiredTrialCompanions){Copy-Item -LiteralPath ("world-assets/"+$trialName+$suffix) -Destination ("bin/world-assets/"+$trialName+$suffix) -Force}
