@@ -393,3 +393,8 @@ User2026-11-12 supersedes prior sky motion: only cloud-type skies respond to cam
 2026-11-13 source413679db installed controller menu history/direct neighbor navigation. Per-page session memory replaces always-first on revisits; first visit still starts first. Mouse-click override remains. Era Up/Down chooses next enabled row.
 
 2026-11-13 user explicitly requires keeping the current button improvements in subsequent builds. Preserve installed shared Options/pause artwork, native outlines and pressed/release behavior, alignment, pointer-hover cleanup, controller first-entry focus, per-page selection history and direct neighbor navigation. Exact retained UI source is413679db (including4af842f5/536d4df0); current normal executable45AF7E87. This retention requirement applies when consolidating later gameplay work.
+
+
+### Recovered loose-component contact sequence (2026-11-14 UTC)
+
+The normal host now connects original49ca20 refusal/backout/radial/496920 behavior for independent class0 pairs that cannot form an initial tracks/motor or motor/weapon assembly. Their contact snapshot, forces and single49ae00 integration share the original class0/9 frame order. This is recovered behavior, not an intentional modernization. Valid initial assemblies, compound contacts and the remaining ordinary carry adapters retain their existing boundaries; this does not claim the whole native physical frame or magnet backend is complete. No new clearance bypass, damping threshold or velocity cap was introduced. See PROGRESS.md for actual candidate tests, installation and acceptance state.

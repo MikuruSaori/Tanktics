@@ -628,7 +628,7 @@ struct ContactPhysics {
    const bool following=!isSeeking&&pointGrounded(int(group));const bool sweptBody=(state.attracted||(resourceDynamics&&c.pieces[id].entityType!=0))&&!isSeeking;state.attracted=false;
    if(sweptBody){const auto pos=position(id);if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),pos);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(pos.x,pos.z):-1,!(state.grounded&&world.slope(pos.x,pos.z)));angular(int(group),state.velocity,!state.grounded);}
    //477d50 writes velocity before49a3c0 forces/angular and49ae00's single
-   //integration. Preserve that full order for lifted source-owned boulders.
+   //integration. Preserve that full order for source-owned components and boulders.
    const int steps=!sourcePointStep&&(isSeeking||sweptBody)?std::max(1,int(std::ceil((isSeeking?seekVelocity:state.velocity).length()*32))):1;const auto motionStart=position(id);
    for(int substep=0;substep<steps;substep++){auto old=position(id);if(!isSeeking&&!sweptBody&&!(driven[group]&&state.grounded)){if(state.grounded)state.velocity=state.velocity+rootDownhill(int(group),old);state.velocity=rootForces(int(group),state.velocity,state.submerged,!state.grounded,state.grounded?world.material(old.x,old.z):-1,!(state.grounded&&world.slope(old.x,old.z)));angular(int(group),state.velocity,!state.grounded);}auto movement=isSeeking?motionStart+(sourcePointStep?state.velocity:seekVelocity)*((substep+1)/double(steps))-position(id):state.velocity*(sweptBody?1.0/steps:1.0);if(following)movement=groundMovement(int(group),movement);
    if(sweptBody){

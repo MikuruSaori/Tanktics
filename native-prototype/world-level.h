@@ -878,7 +878,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   physics.sceneryResponse=[this](int body,const ContactObstacle& leaf,ContactVector previous){return respondPlayableBoulderScenery(body,leaf,previous);};
   physics.sourceRootTraversal=[this](const ContactPhysics::PhysicalRootVisitor& visit){stepPlayablePhysicalRootSlots(visit);};
   physics.rootContactVisit=[this](int group,bool beginning){if(beginning)beginPlayableIndependentContact(group);else playableBoulderContactGroup=playableIndependentContactSnapshotGroup=-1;};
-  physics.rootPointStep=[this](int group){return playableBoulderContactGroup==group;};
+  physics.rootPointStep=[this](int group){return playableIndependentContactSnapshotGroup==group;};
   physics.contactOutcome=[this](int a,int b){return cargoContact(a,b)||powerupContact(a,b)||resourceContact(a,b);};
   initializeFactories();for(const auto& f:factories)if(f.owner==playerCarrier.owner&&actors.valid(actorOwners.staticActor(f.source,1))){sidebarInspection.line=true;break;}sidebarInspection.fullRedraw();physics.sceneContactOutcome=[this](int id,const ContactSweep& hit,ContactVector movement){return transmitterContact(id,hit,movement)||factoryContact(id,hit,movement);};
   carrier.beforeGrab=[this](int id){const auto actor=actorOwners.body(id);auto& selected=nativeMagnetSelection.targets.at(playerCarrier.owner);const bool cached=actors.valid(actor)&&selected==actor.slot;if(auto* s=worker(id)){detachWorker(*s);if(!cached)s->selectedByMagnet();selected=uint16_t(actor.slot);}else if(selected<WorldActorLedger::Capacity&&actors.slots[selected].nativeClass==9)selected=65535;if(auto* p=powerup(id);p&&!p->armed)p->armed=1;};
