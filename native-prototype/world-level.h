@@ -885,6 +885,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   //477e00 reads the current applied magnet Y column, including its native transform.
   carrier.appliedMagnetAttractionPoint=[this](){std::array<int32_t,3> point;if(!nativeMagnetAttractionPoint(nativeCarrierTransformActors[2],point))throw std::runtime_error("Ordinary magnet lost actual applied attraction point");return SourceCombat::worldPoint(point);};
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);if(attached)publishPlayableCarriedBodyPose();};
+  carrier.nativeCaptureAdmission=[this](int body){return playableComponentMagnetCaptureAdmission(body);};
   carrier.magnetToggled=[this](){const int result=cancelNativeMagnetSelection(nativeCarrierTransformActors[2]);if(result!=MagnetSelectionCancelled&&result!=MagnetSelectionNoIndex)throw std::runtime_error("Native magnet toggle lost original477800 cancellation");};
   carrier.sceneObstacleAdmission=[this](ContactVector destination,int heading,const ContactObstacle* obstacle){return nativeCarriedReceiverAdmission(destination,heading,obstacle);};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
@@ -1573,6 +1574,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //49ca20's independent pairs which can never create the first structural
  //tracks/motor or motor/weapon pair need no assembly/UI producer. Reuse the
  //complete recovered refusal/backout/radial/bump branch, not box separation.
+ //4985e0/496750/48ac80: the original first contacted leaf must be
+ //the actual magnet, with source below/category admission. Existing atomic
+ //host attachment remains the owner; no inspection-box/clearance substitute.
+ int playableComponentMagnetCaptureAdmission(int body){
+  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||body<0||body>=int(level.components.pieces.size())||level.components.pieces[body].entityType!=0)return -1;
+  const auto actor=actorOwners.body(body),magnet=nativeCarrierTransformActors[2],rig=nativeCarrierTransformActors[0];if(!publishPlayableIndependentBodyPose(actor,false))throw std::runtime_error("Normal component magnet admission lost actual root pose");const auto category=nativeMagnetCaptureAdmission(magnet,actor);if(category==AttachmentUnknown)throw std::runtime_error("Normal component magnet admission lost original pickup category");if(category==AttachmentRefused)return 0;bool below;if(!nativeMagnetComponentBelow(magnet,actor,below))throw std::runtime_error("Normal component magnet admission lost original relative pose");if(!below)return 0;
+  using S=NativeActorContactSelection;S::PairLookupResult hit{S::Miss,{},{},{}};const auto spatial=actors.slots[actor.slot].nativeSpatialFlags;if(spatial&4u)hit=nativeSpecialContactPair(actor);else if(spatial&1u)hit=nativeCoarseContactPair(actor);if(hit.status==S::Unresolved)throw std::runtime_error("Normal component magnet first-contact query unresolved uid="+std::to_string(hit.unread.slot));return hit.status==S::Hit&&S::same(hit.root,rig)&&S::same(hit.first,actor)&&S::same(hit.second,magnet)?1:0;
+ }
  bool playableRefusedComponentPair(int group,int target,int& a,int& b)const{
   const auto& c=level.components;if(paused||bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||group<0||target<0||group==target||group>=int(c.stacks.size())||target>=int(c.stacks.size())||c.stacks[group].size()!=1||c.stacks[target].size()!=1||physics.parented(group)||physics.parented(target))return false;
   a=c.stacks[group].front();b=c.stacks[target].front();for(int body:{a,b}){const auto& part=c.pieces[body];if(!part.active||part.entityType!=0||physics.protectedParts[body]||(carrier.attached&&carrier.held==body)||cargoParent(body)>=0||nativeIndependentPhysicalOwned(actorOwners.body(body)))return false;}

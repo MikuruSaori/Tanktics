@@ -105,6 +105,8 @@ struct Crane {
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
  std::function<void(int,bool)> attachmentChanged;
+ //-1 keeps unsupported inspection paths;0/1 are actual native contact admission.
+ std::function<int(int)> nativeCaptureAdmission;
  std::function<void()> magnetToggled; //477750 ->477800 after toggle/release, before new selection.
  std::function<void()> recalled;
  std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;
@@ -227,11 +229,12 @@ struct Crane {
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
  }
  bool captureMagnet(int id){
-  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true))return false;
+  const int source=nativeCaptureAdmission?nativeCaptureAdmission(id):-1;if(source==0||(source<0&&(!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))))return false;
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
   //48ad10 parents an overlapping load before the expanded rig owns map bounds.
   //Keep scene/terrain clearance; an independent-load map veto is spurious.
-  if(physics->worldSweep(physics->box(id),delta,part.group,false,false,false,{},false).hit)return false;
+  if(source<0&&physics->worldSweep(physics->box(id),delta,part.group,false,false,false,{},false).hit)return false;
   captureRig(id);physics->translate(part.group,delta);attachmentPoint=physics->position(id);attached=true;physics->states[part.group]={};if(attachmentChanged)attachmentChanged(id,true);status="Magnet contact captured component";return true;
  }
  int pick(double px,double py,int exclude=-1)const{
