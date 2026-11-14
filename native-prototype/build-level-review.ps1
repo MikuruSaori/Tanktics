@@ -453,12 +453,14 @@ try {
  }
  # Reviewed original timed courses retain their own data and constructor identities.
  $trialCompanions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-sky-coverage.bin')
- foreach($trialNumber in 1..4){
+ foreach($trialNumber in 1..5){
   $trialName="timetrial$trialNumber"
   $trialLevel="L:$($trialNumber+31)"
-  $missingTrial=@($trialCompanions | Where-Object { !(Test-Path -LiteralPath ("world-assets/"+$trialName+$_)) })
+  $requiredTrialCompanions=$trialCompanions
+  if($trialNumber -eq 5){$requiredTrialCompanions+=@('-factory.bin','-factory-outputs.bin','-factory-meshes.bin')}
+  $missingTrial=@($requiredTrialCompanions | Where-Object { !(Test-Path -LiteralPath ("world-assets/"+$trialName+$_)) })
   if($PrepareAssets -or $missingTrial.Count){node .\prepare-level.cjs $trialLevel --foundation;if($LASTEXITCODE -ne 0){throw "Original $trialName preparation failed"}}
-  foreach($suffix in $trialCompanions){Copy-Item -LiteralPath ("world-assets/"+$trialName+$suffix) -Destination ("bin/world-assets/"+$trialName+$suffix) -Force}
+  foreach($suffix in $requiredTrialCompanions){Copy-Item -LiteralPath ("world-assets/"+$trialName+$suffix) -Destination ("bin/world-assets/"+$trialName+$suffix) -Force}
  }
  & $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-stoneage-contact-review.exe'
  if($LASTEXITCODE -ne 0){throw 'Review compilation failed'}
