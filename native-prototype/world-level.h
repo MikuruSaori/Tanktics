@@ -3128,7 +3128,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableBoulderCommon())throw std::runtime_error("Unresolved original boulder common owner");
   if(!initializePlayablePowerupCommon())throw std::runtime_error("Unresolved original powerup common owner");
   if(!initializePlayableNativeItemCarry())throw std::runtime_error("Unresolved normal native item attachment owner");
-  //Full class9 migration remains explicitly test-bound until every ordinary projectile family publishes native spatial ownership.
+  //StoneAge1 binds full class9 after its mission projectile owners; other profiles retain their existing resource path.
   if(level.def.index==23&&!initializePlayableFinaleConstructors())throw std::runtime_error("Unresolved original Future6 saved native actor constructors");
  }
 
