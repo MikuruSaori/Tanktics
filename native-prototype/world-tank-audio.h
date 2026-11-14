@@ -70,7 +70,7 @@ struct TankAudio {
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  //Explicit source profile; legacy Training/inspection keeps its accepted
  //event adapter until the native frame owns response production and ticking.
- bool enableNativeResponses(){const auto* base=audio.clip(4,67);if(!base||!responseIdentity||!responseOwner||!immediateAttackResponse)return false;nativeResponses.initialize(base->rate);nativeResponseMode=true;return true;}
+ bool enableNativeResponses(){if(!audio.prepareCache())return false;const auto* base=audio.clip(4,67);if(!base||!responseIdentity||!responseOwner||!immediateAttackResponse)return false;nativeResponses.initialize(base->rate);nativeResponseMode=true;return true;}
  void playNativeResponse(const NativeTankResponsePolicy::Playback& event){audio.playResponse(4,event.sample(),std::min(127,int(event.volume))/127.0f,event.rate);}
  bool requestNative(int group,int event,int parameter){if(!nativeResponseMode||group<0||group>=int(drive.c.stacks.size())||event<0||event>10||parameter<0||parameter>5)return false;const int unit=responseIdentity(group),owner=responseOwner(group);if(unit<0||unit>=512||owner<0||owner>255)return false;nativeResponses.request(unit,event,parameter,owner,drive.controlGroups.localOwner,audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);},immediateAttackResponse);return true;}
  void stepNativeResponses(){if(nativeResponseMode)nativeResponses.step(audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);});}
