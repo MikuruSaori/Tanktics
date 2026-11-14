@@ -12,7 +12,7 @@ const {prepareScenery}=require('./prepare-scenery.cjs');
 const {levelSceneContacts,componentRuntimeFlags}=require('./level-contact-constructors.cjs');
 const {initialWaterRegions}=require('./world-water.cjs');
 function prepareLevelContact({level='L:0',write=true,quiet=false,world=null}={}){
- assert(['L:0','L:1','L:2','L:3','L:4','L:5','L:6','L:7','L:8','L:9','L:10','L:11','L:12','L:13','L:14','L:15','L:16','L:17','L:18','L:19','L:20','L:21','L:22','L:23','L:24','L:25','L:26','L:27','L:28','L:29','L:30','L:31','L:32','L:33','L:34','L:35','L:36','L:37'].includes(level),'Contact constructor coverage is not reviewed for this level');
+ assert(['L:0','L:1','L:2','L:3','L:4','L:5','L:6','L:7','L:8','L:9','L:10','L:11','L:12','L:13','L:14','L:15','L:16','L:17','L:18','L:19','L:20','L:21','L:22','L:23','L:24','L:25','L:26','L:27','L:28','L:29','L:30','L:31','L:32','L:33','L:34','L:35','L:36','L:37','L:38'].includes(level),'Contact constructor coverage is not reviewed for this level');
  const data=fs.readFileSync(path.join(__dirname,'../game/data/tankdata.bin')),exe=fs.readFileSync(path.join(__dirname,'../game/tanktics.exe'));
  const lookup=lookupFromExecutable(exe),inventory=inspect(data),source=decodeLevel(data,level,inventory),entries=archive.parse(data).entries;
  world=world||prepare({level,write:false,quiet:true});assert.equal(world.report.level,level,'Mixed contact terrain');
