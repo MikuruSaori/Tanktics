@@ -2153,8 +2153,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   NativeActorGeometry target;if(!nativeActorGeometry(item,target)||(body<0&&target.source!=source))return false;
   if(wrapper.slot<int(nativeProtectionBindings.size())){const auto& old=nativeProtectionBindings[wrapper.slot];if(old.active&&old.item.slot==item.slot&&old.item.generation==item.generation&&old.wrapper.generation==wrapper.generation&&old.shell.slot==shell.slot&&old.shell.generation==shell.generation)return true;}
   int radius;NativeActorTransformClock shellClock;
-  if(bodyDynamics==BodyDynamics::NativeConstructor){std::array<int32_t,6> nominal;if(!nativeProtectionNominalBounds(item,target,nominal))return false;radius=NativeProtectionConstruction::radius(nominal);const int program=NativeProtectionConstruction::program(radius);if(program>=0)shellClock.start(program,sharedActorTransforms().programs[program]);}
-  else radius=Forcefields::radius(target.bounds);if(radius<=0)return false;
+  std::array<int32_t,6> nominal;if(nativeProtectionNominalBounds(item,target,nominal)){radius=NativeProtectionConstruction::radius(nominal);if(bodyDynamics==BodyDynamics::NativeConstructor){const int program=NativeProtectionConstruction::program(radius);if(program>=0)shellClock.start(program,sharedActorTransforms().programs[program]);}}
+  else{if(bodyDynamics==BodyDynamics::NativeConstructor)return false;radius=Forcefields::radius(target.bounds);}if(radius<=0)return false;
   NativeActorGeometry shape;shape.kind=NativeActorGeometry::Device;shape.source=source;shape.subobject=0;shape.position=target.position;shape.position[1]=NativeExplosion::add(shape.position[1],target.bounds[2]);shape.bounds={-radius,radius,-radius,radius,-radius,radius};shape.radius=NativeExplosion::radius(shape.bounds);shape.massKnown=true;
   if(nativeProtectionGeometry.empty())nativeProtectionGeometry.resize(512);
   shape.actor=wrapper;shape.nativeClass=26;shape.mass=65536;shape.matrixKnown=true;nativeProtectionGeometry[wrapper.slot]=shape;
