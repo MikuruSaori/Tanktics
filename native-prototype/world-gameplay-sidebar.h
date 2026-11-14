@@ -83,7 +83,7 @@ struct GameplaySidebar {
   blit(background,palette,pixels,pitch,state);for(int id:{16,6,49})if(id!=6||!readouts.nativeCarried)blit(image(id),palette,pixels,pitch);swatches(palette,pixels,pitch,readouts.controlGroup);
   if(readouts.production<0)blit(image(51),palette,pixels,pitch);else production(readouts.production,palette,pixels,pitch);
   if(readouts.stock>=0){blit(image(57),palette,pixels,pitch);const auto& fill=image(56);const int count=std::min(fill.height,int(uint16_t(readouts.stock))*fill.height/20);blit(fill,palette,pixels,pitch,0,fill.height-count,count);}
-  if(readouts.nativeCarried){if(!drawNativeCarriedHealth(*readouts.nativeCarried,palette,pixels,pitch))throw std::runtime_error("Unknown native carried-health draw state");}
+  if(readouts.nativeCarried){if(!drawNativeCarriedHealth(*readouts.nativeCarried,palette,pixels,pitch))throw std::runtime_error("Unknown native carried-health draw state fill="+std::to_string(readouts.nativeCarried->fill)+" skip="+std::to_string(readouts.nativeCarried->skip)+" markerY="+std::to_string(readouts.nativeCarried->markerY)+" fillHeight="+std::to_string(image(readouts.nativeCarried->fill).height)+" markerHeight="+std::to_string(image(18).height));}
   else if(readouts.carriedHealth>=0){blit(image(15),palette,pixels,pitch);bar(17,18,readouts.carriedHealth,1024,palette,pixels,pitch);}
   if(readouts.partomaticHealth>=0){blit(image(45),palette,pixels,pitch);bar(46,47,readouts.partomaticHealth,6144,palette,pixels,pitch);}
  }
