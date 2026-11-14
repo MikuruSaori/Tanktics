@@ -453,7 +453,7 @@ try {
  }
  # Reviewed original timed courses retain their own data and constructor identities.
  $trialCompanions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-sky-coverage.bin')
- foreach($trialNumber in 1..5){
+ foreach($trialNumber in 1..6){
   $trialName="timetrial$trialNumber"
   $trialLevel="L:$($trialNumber+31)"
   $requiredTrialCompanions=$trialCompanions
