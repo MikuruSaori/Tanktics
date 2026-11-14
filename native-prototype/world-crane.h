@@ -105,6 +105,8 @@ struct Crane {
  std::function<bool(int)> eligible;
  std::function<void(int)> beforeGrab;
  std::function<void(int,bool)> attachmentChanged;
+ //-1 retains the existing owner;0 refuses;1 means the registered native event completed.
+ std::function<int(int)> captureOwner,releaseOwner;
  std::function<void()> magnetToggled; //477750 ->477800 after toggle/release, before new selection.
  std::function<void()> recalled;
  std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;
@@ -227,7 +229,9 @@ struct Crane {
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
  }
  bool captureMagnet(int id){
-  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true)||!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
+  if(!magnetControl||!magnetArmed||attached||id!=held||!allowed(id,true))return false;
+  if(captureOwner){const int result=captureOwner(id);if(result>=0){if(result){attachmentPoint=physics->position(id);physics->states[c.pieces[id].group]={};status="Magnet contact captured component";}return result!=0;}}
+  if(!contactOverlap(physics->box(id),magnetBox())||!physics->captureClear(id))return false;
   const auto& part=c.pieces[id];const ContactVector destination{x,y+(art.minY-part.maxY)/65536.0,z};const auto delta=destination-physics->position(id);
   //48ad10 parents an overlapping load before the expanded rig owns map bounds.
   //Keep scene/terrain clearance; an independent-load map veto is spurious.
@@ -264,7 +268,7 @@ struct Crane {
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
   held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;if(!magnetControl)worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }
- bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;/* A carried part keeps its own velocity; crane travel is a parent transform, not a throw. */if(physics)physics->launch(held,attached?physics->states[p.group].velocity:ContactVector{});if(!magnetControl)worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;if(attachmentChanged)attachmentChanged(falling,false);restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
+ bool release(bool requireTarget=true){sync();if(held<0||(requireTarget&&!target.valid))return false;if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}if(releaseOwner){const int id=held,result=releaseOwner(id);if(result>=0){if(result){forgetMagnetCandidate(id);velocity=0;status="Released - falling to terrain or stack";}return result!=0;}}auto& p=c.pieces[held];if(!physics)p.offsetX=p.offsetZ=0;p.y-=0.25;/* A carried part keeps its own velocity; crane travel is a parent transform, not a throw. */if(physics)physics->launch(held,attached?physics->states[p.group].velocity:ContactVector{});if(!magnetControl)worldSound(sound,4,18,p.x+p.offsetX,p.y,p.z+p.offsetZ);falling=held;forgetMagnetCandidate(held);held=-1;attached=false;if(attachmentChanged)attachmentChanged(falling,false);restoreRig();velocity=0;status="Released - falling to terrain or stack";return true;}
  bool click(double px,double py){pointer(px,py);return held>=0?release():grab(pick(px,py));}
  // The source input produces a request; entity mutation happens on the shared
  // clock. Covered-pixel coordinates remain a temporary targeting adapter:
