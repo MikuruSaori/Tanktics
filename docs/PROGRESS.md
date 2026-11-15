@@ -1,3 +1,37 @@
+## Time Trial 7 final optimized resource gates pass — 2026-11-15
+
+Final O2compile1397 EXIT0; link/fifteen-scope batch72388 EXIT0. Full TT7course5796checks reaches original victory at445 with live factory; actual3black sources receive7662visits and all3 naturally move. Cap621checks observes1521visits/all3 naturally moving; untouched original failure remains at502. All fifteen selected course/resource/carry/black-release/projectile/transient/protection/training-ecology/TT6/menu scopes newly pass on the exact candidate. Retained prior32-scope build results remain historical, not claimed rerun here.
+
+Review proves sole production edit is TimeTrial7 resource-class profile admission. Existing TT7 test changes are actual host frame/audio ordering, delegated once-only readonly observation with RAII restoration and normal nearest-factory-threat player priority; no original NPC/physics/AI/combat/damage/timer/mission rules changed. No artificial prey or53emission/gate added. Repository policy271 and diff checks pass.
+
+Next immutable source checkpoint/private backup then normal installation over9C5AE4FB with exact rollback objects and six fresh profiles. No live jobs remain. Main unmerged; no user acceptance or release promotion implied.
+
+## Time Trial 7 full native-resource course passes — 2026-11-15
+
+O1threat compile85846 and link/fullrun EXIT0. Actual factory threat distances are ref3=7.02001 and ref2=7.31315. Selecting ref3 first (ordinary player strategy) reaches original victory atclock445 with factory live and both original enemy ownership-loss conditions satisfied; ref2 had already lost ownership by then.5796checks. All3 original black sources receive7662actual resource visits and all3 naturally move more than .25unit in X/Z during the real course. No prey, shot, pose, health, timer or mission state was fabricated. Passive failure/cap checks remain in final focused selection.
+
+Production/suffix review against5d04c6c9 proves ONLY TimeTrial7 admission to resource-class gate plus its existing test driver changes. Original sheep/movement/AI/combat/mission kernels unchanged. No53gate is demonstrated necessary here. Final O2compile1397 live; C++ frozen. Next link/fifteen focused scopes, reviewed source checkpoint/private backup and authorized normal installation if all pass. Normal9C5AE4FB remains current until installation.
+
+## Time Trial 7 native visits proven; defense strategy under validation — 2026-11-15
+
+Corrected O1compile59192 EXIT0. Focused full/cap batch terminalEXIT1/0: cap621checks observes1521 actual black visits over all3 sources; passive branch observes7494visits/all3 and same original failure atclock502. Full normal route reaches both tread upgrades, original crate/boost switch and real two-motor/two-gun production, but factory falls atclock501 before first ordered enemy loses ownership. Existing baseline formed guns at635 and kills refs2/3 at545/480; candidate forms guns at620 and firstkill has not occurred by501. This is not evidence for changing damage/AI/timers.
+
+Testing legitimate player priority: order both original enemies by actual current distance to the real factory, then retain both original ownership-loss/victory conditions. Added readonly source-position observations alongside actual visitor counts so normal NPC motion can be reported if observed, without asserting invented movement when no prey exists. No white sheep or53shot is fabricated. Existing flyTo uses half-axis .5 normal crane input; if the evidence identifies a tighter defense window, a stronger ordinary accepted crane input is a legitimate course strategy, not a speed/timer-rule change. Do not force factory health or enemy death.
+
+O1threat compile85846 live; C++ frozen. Next its same complete normal Trial7 result and actual target distances; normal9C5AE4FB unchanged.
+
+## Time Trial 7 observer compile correction — 2026-11-15
+
+Compile19799 terminalEXIT1 identified test-observer mistakes: std::set was not included and pickupEra is a method. Replaced the three-source set with the existing vector/find facilities and called pickupEra(); no production behavior changed. O1compile59192 is now live, C++ frozen. Prepared15 focused final scopes covering TT7 full/cap routes, installed training ecology/TT6 and affected native resource/carry/projectile/transient/protection ownership plus menus; avoid repeating unrelated expensive course checks without changed code. Normal9C5AE4FB unchanged.
+
+## Time Trial 7 resource profile connected; focused validation underway — 2026-11-15
+
+Previous goal turn installed Training6–8 with32optimized scopes and private source/installed checkpoints (progress). Current tracker again has no open/in_progress reports. Reviewed initializePlayableResourceClassVisits: ordinary private/carry/common/graphic/transient providers are already present and the original visitor publishes actual physical/render output and queued retirement. No demonstrated projectile-launch dependency exists in black-only L38, so this candidate adds ONLY TimeTrial7 to the resource-class gate; no53gate or artificial prey was added.
+
+Existing full TT7 driver now binds the actual terrain-view mission listener and uses the ordinary follow/simulation/source-camera/factory-listener frame sequence. It delegates the existing real resource visitor exactly once, counts actual black private visits/source identities, restores the original callback with RAII, and checks all three authored sources in passive failure, cap-contact and full-success branches. No movement, target, emitted shot, infection, pose, health or mission state is fabricated by this observation. Original course predicates and actions remain.
+
+O1compile19799 live; C++ frozen. Next link and run existing time-trial7-foundation and time-trial7-cap-contact on the same candidate; inspect actual provider/private output if a specific failure occurs. Installed9C5AE4FB/sourcee32b0995 remains unchanged. No claim of integration delivery until normal installation.
+
 ## Next primary candidate: Time Trial 7 native black-sheep/resource ownership — 2026-11-15
 
 After immutable installed3898fa2d checkpoint, fresh tracker has no open/in_progress reports. Re-linked exact current installed world/frontend into closed internal tt1247-baseline.exe and ran four bounded baseline scopes: TimeTrial1 foundation42checks plus countdown32; TimeTrial2 constructor/introduction/timeout59; TimeTrial4 sorting168; TimeTrial7 full course740, allEXIT0. Preserve their actual scopes: Trial1 foundation is not a complete real-input walkthrough, Trial2 does not establish full success, and Trial4 explicitly positions carrier/rig directly. Do not call those genuine player routes or activate all four merely because isolated profiles load.
