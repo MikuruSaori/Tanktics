@@ -422,7 +422,7 @@ struct NativeWeaponDispatch {
   const uint32_t final[]={0x4a7430,0x4a70c0,0x4a74e0,0x4a7550,0x4a7180,0x4a71c0,0x4a7060};std::copy(std::begin(final),std::end(final),callbacks.begin()+64);known=true;ready=1;
  }
 };
-struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false,auxiliaryKnown=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;uint16_t deltaYaw=0,desiredYaw=0;NativeWeaponTargetReference currentTarget,pendingTarget;};
+struct NativeWeaponFiringOwner {WorldActorLedger::Handle actor;bool known=false,auxiliaryKnown=false;NativeWeaponFiringClock::State clock;uint8_t auxiliary=0;uint16_t deltaYaw=0,desiredYaw=0;NativeWeaponTargetReference currentTarget,pendingTarget;static NativeWeaponFiringOwner fresh(WorldActorLedger::Handle actor){NativeWeaponFiringOwner out;out.actor=actor;out.known=out.auxiliaryKnown=true;out.currentTarget.bytes[0]=out.currentTarget.bytes[1]=255;return out;}};
 //442240 uses independently rounded horizontal squares;41fe00 uses quantized
 // lengths, a truncated dot product and the original128-entry acos table.
 struct SourceWeaponAim {
