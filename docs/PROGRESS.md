@@ -1,3 +1,43 @@
+## Training 6–8 final optimized integration gates pass — 2026-11-15
+
+Final O2compile72141 EXIT0; link and32-scope batch89929 EXIT0. Newly passed genuine-input ecology in all three courses, existing Training6/7/8 full mission/weapon/victory and bird-loss API scopes, plus all28 retained Training5/Training3/panel/spatial/boulder/projectile/TimeTrial/resource/carry/effect/protection/retirement/menu scopes on the exact same candidate. No separate duplicate victory selectors were run.
+
+Production review confirms only Training6/7/8 admission to the two existing native resource-class/sheep-projectile gates. All preceding code is identical after removing those gate additions. Test changes supply real host constructor audio/camera/listener order, genuine ecology input, failure-only diagnostics and legitimate Training7 factory replacement of its damaged cannon between fights. Existing course capture helpers remain API-stimulus coverage; no full UI or original-game playtest is claimed. Policy271 and diff checks pass.
+
+Ready for reviewed source commit, immutable annotated checkpoint/private backup, then authorized normal-copy installation over142C7FAF with exact old objects and six fresh profiles preserved. Main remains unmerged; no user acceptance/release promotion. No live jobs remain.
+
+## Training 7 real replacement strategy passes; final optimized build underway — 2026-11-15
+
+O1rearm compile12937 EXIT0, full Training7 run85389 EXIT0. Actual original factory produces spare body45; real magnet removal/falling stacking replaces cannon health388 with the new physical cannon (1020health after normal contact), then the route destroys second defender/receiver, reaches both source switch conditions and original victory.10253checks plus7 original bird-failure checks pass; six genuine guard orders. No healing, reduced damage, changed mission/AI/health/timing, or spawned components. Older course-driver crane placement remains API-stimulus scope; real-input ecology is independently covered.
+
+Removed routine600-visit route/attack diagnostics from source while retaining exact failure-only composition output. Full diagnostic executables/logs remain local for eventual hashed archival. Final O2compile72141 live; C++ frozen. Next link final candidate and run32focused scopes, source/policy review, immutable source backup and normal install preserving six fresh profiles if all pass. Normal142C7FAF/source54215e20 still installed; no premature delivery claim.
+
+## Training 7 pursuit works; real cannon attrition identified — 2026-11-15
+
+O1attack compile77771 EXIT0, run99524 EXIT1. At3750 expedition cannon39 has926health; after first defender combat5550 it has388 while treads/motor/radar remain1024. First switch passes5667. Second pursuit moves from the first receiver toward original enemy12, reaching74.6456/15.3562 at7162 (distance7.31644). By7762 cannon is destroyed, then enemy fire removes motor/radar. Route is not stuck; selection refusal follows actual combat loss. Retain complete diagnostics in tr678-attack-diagnostic-training7.err, not as proof of native-game discrepancy.
+
+Chosen bounded correction is test strategy only: after first receiver, if existing cannon is damaged below512, wait for a real spare8 from original factory stock, use actual magnetic removal/falling assembly to replace the worn gun and restore radar, then retain original second projectile-combat/switch/receiver/victory requirements. No health restoration, damage reduction, actor pose writes, navigation change or spawned weapon was added. Existing old capture helpers still place crane directly, so this remains API-stimulus course coverage, distinct from genuine-input ecology. O1rearm compile12937 live; C++ frozen. Next full Training7 result, then remove routine trace noise and final optimized32scopes if successful. Normal142C7FAF unchanged.
+
+## Training 7 route trace localizes loss after first switch — 2026-11-15
+
+O1route compile55423 EXIT0, link/run58073 EXIT1. First original receiver switch is reached atclock5667 (expedition16.6167/77.384, ready1); remaining named defender5/group12 is then90.7481away at78.1408/10.6757. Switch loop finishes before600visits, so earlier assumption of a stalled first switch is contradicted. Expedition is lost later beforeclock10470, during the following enemy attack/receiver progression. No movement or damage fix is justified from this trace alone.
+
+Added nonmutating attack-pursuit position/health/native-route snapshots every600visits. O1compile77771 live; C++ frozen. Next run exactly that Training7 scope, identify where upper-part damage begins and whether movement actually stalls, then choose a legitimate player strategy or source-backed correction according to evidence. Do not force repair/poses, weaken victory assertions, or drop Training7 merely to install easier profiles. Normal playable unchanged.
+
+## Training 7 candidate failure narrowed to real expedition destruction — 2026-11-15
+
+O0 advanced batch23591 terminal: Training6 and8 full existing course/mission/failure scopes pass; Training7 fails restoring expedition selection after a guard order. Preserved baseline12702 EXIT0 on the same Training7 selector, so this is a candidate-dependent result, not an established historical failure. Diagnostic compile58040/run13318 EXIT1 records clock10470, winner-1, control1/enabled1, active root0/group0, ready0/radar-1; its entire remaining stack is tread3 health38. Thus selection refusal is expected after actual loss of upper parts, not proof of a selection bug. No health, combat or mission behavior has been changed.
+
+Optimized compile62390 completed EXIT0 before diagnostic C++ edits; its object predates test-only diagnostics and is not the final reviewed source identity. Current O1route diagnostic compile55423 is live, C++ frozen. Added nonmutating route/active-enemy snapshots at600-visit intervals to identify the real exposure before changing player strategy or claiming a gameplay defect. Existing advanced victory drivers still use direct crane poses in their older helpers; scope remains API-stimulus validation, while the separate three-course ecology driver is real crane input. Do not label all existing course steps genuine-input. Normal142C7FAF remains unchanged; no installation or acceptance.
+
+## Training 6–8 native ecology connected; validation underway — 2026-11-15
+
+Resumed after the interrupted observation and verified tr678-native-world.o exists, its compile log finishes with one pre-existing warning and no errors, and no compiler remains live. Linked candidate successfully. Fresh tracker has no open/in_progress reports. Previous conversational turn only acknowledged the user's campaign-lock confirmation; this turn resumes substantive development.
+
+Only production changes are Training6/7/8 admission to the existing original resource-class and sheep-projectile owners. Prefix comparison proves all earlier code is identical after removing those two gate additions. Existing six course drivers now bind actual constructor audio and use the real camera/simulation/listener frame sequence; their API-stimulus scope is retained. Repository policy271/diff check pass.
+
+New genuine-input ecology run37900 EXIT0: actual normal pickup/release of authored white sheep beside live black sheep produces native53 births3/1/1 in L29/L30/L31 and natural era4/color32767 conversion in all three, with932/888/953 checks. No forced infection, poses, damage or mission flags. O0 advanced mission batch23591: Training6 complete production/assembly/combat/victory plus bird-loss checks EXIT0; Training7/8 still pending. Optimized compile62390 is live; C++ frozen. Next finish that exact compile and mission batch, run32 focused optimized scopes (weapons selectors include victory/failure, so no duplicate separate victory scopes), then source checkpoint and normal installation if all pass. Normal142C7FAF/source54215e20 unchanged so far.
+
 ## Training 6–8 genuine-input baseline observed — 2026-11-15
 
 Previous goal turn installed Training5 with28optimized gates (progress). Current tracker has no open/reopened reports. Added one reusable internal sourceTrainingEcologyTests driver using real carrier commands, actual white-sheep magnetic pickup/release near a live original black sheep, conservative dry/clear destination planning, ordinary camera/simulation/audio frame sequence and original mission state. Native projectile observation delegates the existing class visitor exactly once and counts actual type53 constructor generations; it does not emit a shot or force infection.
