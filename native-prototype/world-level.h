@@ -3094,6 +3094,10 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
    if(nativeCarrierLoad.slot<0)return -1;if(owner.expired()||!nativeResources||owner.lock()!=nativeResources->clockLifetime)throw std::runtime_error("Normal native load release lost owner");if(paused)return 0;const auto actor=actorOwners.body(body),rig=nativeCarrierTransformActors[0];if(!NativePhysicalLinks::same(actor,nativeCarrierLoad))throw std::runtime_error("Normal native release load identity changed");ContactVector ownVelocity;std::array<int32_t,3> rigVelocity,released;if(!readNativeBodyVelocity(body,ownVelocity)||!nativePhysicalRootVelocity(rig,rigVelocity))throw std::runtime_error("Normal native release velocity unavailable");const auto& sidebar=sharedGameplaySidebar(playerCarrier.era);const auto carry=nativeCarrierAttachmentServices(*nativeResources,sidebar,rig);if(releaseNativeCarrierLoad(rigVelocity,released,carry,true)!=AttachmentPrepared)throw std::runtime_error("Normal native release backend unavailable");if(releaseNativeCarrierLoad(rigVelocity,released,carry)!=AttachmentPrepared)throw std::runtime_error("Normal native release lost admitted backend");
    //Retain the user's normal drop policy: crane travel is parent motion,
    //not a throw. The native procedure above still receives its actual rig velocity.
+   //40cca0 can accumulate local homing while parented;48b0a0 replaces it
+   //on release. The user-verified vertical-drop policy also excludes that
+   //horizontal homing, not only inherited crane travel.
+   ownVelocity.x=ownVelocity.z=0;
    if(!writeNativeBodyVelocity(body,SourceCombat::fixedPoint(ownVelocity)))throw std::runtime_error("Normal drop lost carried velocity publication");return 1;
   };playableNativeItemCarryBound=true;return true;
  }
