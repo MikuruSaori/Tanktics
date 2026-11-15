@@ -1,3 +1,29 @@
+## Time Trial 5 passes final optimized integration gates — 2026-11-15
+
+Optimized compile61739, link and gates91945 exited0. All nineteen same-candidate checks pass: complete T5/T8/T6/T3/T7 courses; T7 cap contact; Time Trial weapons; resource visit/cycles/death; sheep carry and carrier lifecycle; normal/native black-sheep release; powerup contact; shared transients; protection constructor; training retirement; menus. The sole production change remains T5 admission to the existing genuine resource class update. The T5 player driver uses actual crane commands, native factory audio scan, original stock/queue, real assembly/projectiles and source mission outcomes.
+
+Candidate is ready for source checkpoint/private backup and authorized normal-copy installation. Preserve the existing203F82FE executable, current world/main objects and six freshly sampled profiles. No main merge, release promotion or user acceptance is implied. All full Time Trial5/6/8 negative fixture signatures have now been superseded by complete positive courses; immutable old installation records remain historical evidence. Broader deferred native navigation, ground-mark storage and protected cleanup limitations remain unresolved.
+
+## Time Trial 5 native resource candidate completes the full course — 2026-11-15
+
+The previous goal turn installed Time Trial 6 and completed Time Trial 8 validation. This turn found no new or reopened tracker reports. The Time Trial 5 candidate adds only its profile to the existing original class-9 resource update gate; private sheep state, carry, animation, contact and factory owners were already present. Its test now also runs the real factory audio-position scan used by the ordinary host before actor updates. No sound coordinates, callbacks, AI, damage, timers or contact rules were invented.
+
+O0 native-audio compile89823 and full-course run75707 both exited0. The actual course passes 5,409 checks: original timeout; all five authored sheep attach as workers; both original blocks are collected and delivered; the unchanged factory queue supplies amphibious treads, support motors and three boulder rollers; normal crane commands assemble the tank; real projectile combat defeats all four named enemies. Victory occurs with143 original ticks remaining after25 shots; all six authored patrol legs were observed. These are gameplay-API checks, not a human or pixel-driven playtest.
+
+Review against1cc7a5e5 proves the sole production change is TimeTrial5 admission to initializePlayableResourceClassVisits. Changes elsewhere are confined to the T5 test body. Repository policy271 matches and diff check passes. Optimized tt5-native-final compile61739 is running; C++ is frozen. Next: nineteen focused checks on that same candidate, source checkpoint/private backup, then authorized normal installation with six fresh profile snapshots and the current203F82FE rollback. Candidate is not installed yet. All prior checkpoints and main remain unchanged.
+
+## TT5 native worker attaches; missing test audio scan identified — 2026-11-15
+
+O0native-resource51602compile/link/full19037EXIT1atnative9classadmission UID0mode32/frame7:8,parent41known/free/rotation2. This is AFTERactualtreadmillattachment; originalclass pathrequires nativeFactoryAudioPointknown atworkanimationframe8 (prepareNativeSheepTreadmill). Existingordinaryplayablehost world-level.h14946 already calls sceneAudio.sampleFactoryPoint(sceneAudio.listener()) before actorupdate; T5directedfixtureomitsit. ExistingSourceSceneAudio scansrealclass13actors withsource407070distance/retainedpoint; no fakecoordinates/callbackneeded.
+
+Addedthat exactexistinghostscan toT5active tick before sim.step; scenePCMopen/volume0stillbackendready. No productionaudiohookchange or inventedsourcepoint. T5genuine9profileadmission remains sole productioncandidatechange. Next samefullO0course; ifnativeworker/productionpasses, investigateactualcombatpredicatelater. Installed203F82FEunchanged.
+
+## TT5 worker trace and bounded original resource admission — 2026-11-15
+
+Previousgoalturn installedT6andvalidatedT8(meaningfulprogress). Freshtracker no open/reopenedreports. O0worker-trace29374compile/link/full29214EXIT1samefirstdrop: sheep33/body27aliveHP1024at36.9388/1.30597/28.9065after160visits, released/notattached/falling27, workerFactory-1; originalfactory29/1.20441/27dropoffsetradius3.72695andrig32.7188/8.65997/27. Actualnativecarry1/sheepPrivate1/resourceClass0. No treadmillzone/health/capturedefectprovenfromthisoneendpoint; sheepwalksawayduringwait.
+
+Candidate now addsONLYT5toexisting initializePlayableResourceClassVisitsgate, original9resourceactor/commonbehavioralreadyreusedin24campaigns/T3/T6. ActualPCMconstructor/private/carrybindingspresent; explicitT5ownerassertionadded. No extra53launcherwithoutdemonstratedblack-sheepdependency, no inventedcallbacks/contact/AI/landingzonechange. Samegenuineinput/fulloriginalcoursechecksnextO0nativecandidate; compareactualfirstworkerlandingbeforefollowingcombatresearch. Installed203F82FE/acc3ca40andimmutableT6/T8checkpointsprotected.
+
 ## TT5 genuine-input baseline stops at first treadmill drop — 2026-11-15
 
 O0tt5-normal-input84902compile/link/full18310terminalEXIT1. ActualT5constructor/nativeweapon readiness, originalbriefing and passive240secondzero-clockdefeatpass. Active genuinecranepickup/release thenfirstauthoredwhite sheepdoesnotreach factoryworkerstatewithin160updates. Thus currentnormal-inputfixturedoesnotyetreach historicalcombatfailure; do notclaimitfixedor infercombatreasonfromoldwarpedfixture. Exactsheepfinalpose/alive/pendingcarry/factoryzone notyetlogged; missingnative9resourcegate remainsobservedbutnotproven cause. Testbodyonlychanged,0directrigXYZ/tryPhysicalPoseleft; allproduction/sourcebeforeandafterT5identical toverified9f409594. No gameplayinstallationfromthisfailingbaseline.
