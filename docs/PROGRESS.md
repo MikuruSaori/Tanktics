@@ -1,3 +1,17 @@
+## Time Trial 4 final optimized native sorting gates pass — 2026-11-15
+
+O2compile99837 EXIT0; link/seventeen-scope batch46956 EXIT0. Newly passed full real-input16-object sorting and original timeout, motor-pile contact/recapture fixture, retained TT7full/cap, TT6, three-training ecology, resource/carry/death/black-release/projectile/transient/protection and menus on the exact same candidate. Prior wider32scope reports remain historical. Original1500tick deadline/four counters/once-only flags/actual objects retained.
+
+Source review againstdba71d93 proves sole production edit is TimeTrial4 resource-class profile admission; actual observer checks all five private native identities and delegates once without state changes. Genuine-input sorting baseline/checkpoint remains separate from the native-connected result. Policy271/diff checks pass. Ready for immutable source backup and normal installation over265DA672, preserving exact previous objects and six fresh profiles. No jobs remain. Main unmerged; no acceptance or release promotion inferred.
+
+## Time Trial 4 native sorting and motor contacts pass — 2026-11-15
+
+O0native compile2579 EXIT0; linked same candidate and ran original sorting/timeout plus motor-pile scopes, bothEXIT0. Full genuine-input sorting4529checks: sixteen actual pickups/transport/releases, all four source counters0, original victory at15remainingticks and untouched0tickloss. Actual five white source identities16–20 receive7420native resource visits during success (mask31); observer delegates original callback exactly once and restores it with RAII. Motor-pile scenarios retain real contact/pile/recapture API-fixture scope, not a newly claimed normal-player walkthrough.
+
+Native source movement changes actual pickup timing by six visits relative to baseline; no strategy, timer, speed, pose, health or condition was changed to pass. Sole production edit is TimeTrial4 resource-class gate; prefix/suffix comparison againstdba71d93 proves all other gameplay functions identical. No53gate is relevant for five whites/no black. No new constructor/audio dependency was exposed by either check, so do not add speculative providers or rewrite kernels.
+
+Final O2compile99837 live; C++ frozen. Next seventeen focused optimized scopes (previous fifteen plus TT4full/pile), reviewed source checkpoint/private backup and normal install preserving exact prior265DA672/six fresh profiles if pass. Full goal active, no installation claim yet.
+
 ## Time Trial 4 genuine-input baseline passes — 2026-11-15
 
 O1input compile97981 EXIT0; link/full sorting and timeout run EXIT0.4535checks. All16 actual named components/sheep are reached by real accepted crane commands, magnet-attracted, transported using live load offsets and normally released into original native buckets. All four source counters reach0, source victory clockstops at9remainingticks within original1500tick/75second deadline; untouched route loses at0. No carrier/body pose warp, direct health/mission flag/counter write or timer extension.
