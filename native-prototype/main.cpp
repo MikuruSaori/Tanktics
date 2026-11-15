@@ -43,8 +43,8 @@ struct Menu : ModernizationSettings {
  void refreshSaveSlots();void openSaveSlots(int next);void leaveSaveSlots();void beginSaveName(int slot);void finishSaveName(bool commit);bool saveEditKey(SDL_Keycode key);void saveEditText(const char* text);int saveTextWidth(const std::u16string& text,int font)const;void drawSaveSlots(std::vector<unsigned char>& target)const;void loadCampaignSlot(int slot);
  // Explicit temporary testing access; never fabricates completed stages.
  bool unlockCampaign=false;
- // Temporary user-requested development access is applied by the application entry.
- void configureCampaignAccess(int argc,char** argv){unlockCampaign=true;for(int i=1;i<argc;i++){const std::string arg=argv[i];if(arg=="--unlock-campaign")unlockCampaign=true;else if(arg=="--lock-campaign")unlockCampaign=false;}}
+ // Normal starts use original sequential progression. Development access is explicit.
+ void configureCampaignAccess(int argc,char** argv){unlockCampaign=false;for(int i=1;i<argc;i++){const std::string arg=argv[i];if(arg=="--unlock-campaign")unlockCampaign=true;else if(arg=="--lock-campaign")unlockCampaign=false;}}
  // The recovered Training level-select mask uses bit zero for level one.
  bool recordTrainingResult(int level,int winner,bool demo){if(demo||level<0||level>7||winner!=0)return false;progress[4]|=1u<<(level*4);return true;}
  //437a20 advances only the current sequential stage; replays do not advance.
