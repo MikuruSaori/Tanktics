@@ -1,3 +1,15 @@
+## Time Trial 4 genuine-input baseline passes — 2026-11-15
+
+O1input compile97981 EXIT0; link/full sorting and timeout run EXIT0.4535checks. All16 actual named components/sheep are reached by real accepted crane commands, magnet-attracted, transported using live load offsets and normally released into original native buckets. All four source counters reach0, source victory clockstops at9remainingticks within original1500tick/75second deadline; untouched route loses at0. No carrier/body pose warp, direct health/mission flag/counter write or timer extension.
+
+This is a passing real-input baseline before native resource admission, not a new installed feature. Small9tick margin is actual evidence; if native movement changes the player's travel timing, adapt legitimate route/input strategy rather than relax the clock or change NPC behavior. Preserve this source baseline with an immutable tag/private backup before adding only TimeTrial4 to the resource-class gate. Existing5white/0black data demonstrates no sheep53dependency. Installed265DA672 unchanged; no live jobs remain.
+
+## Time Trial 4 genuine-input baseline underway — 2026-11-15
+
+Previous goal turn installed TT7native resources with15focused optimized gates/private immutable checkpoints (progress). Current tracker has no open/in_progress reports. Current265DA672/source1c2eda28 protected. Modified only existing TimeTrial4 test driver: every active wait now uses ordinary host camera/simulation/listener order, actual terrain-view mission listener; pickup travels to live source object with real carrier commands; held-load travel dynamically corrects actual load offset before ordinary release. Uses existing accepted maximumAxis1.0 helper, not a new speed rule. Original16objects/four counters/buckets/75second/timeout/victory predicates remain.
+
+All direct carrierXYZ assignments, tryPhysicalPose rig warps and commitNativeCarrierBasePoses shortcuts removed from this driver. No gameplay code/gate changed yet. O1tt4-input compile97981 live; C++ frozen. Next run original time-trial4-foundation selector; distinguish actual normal route result from the earlier168check API-positioned baseline. If a real blocker occurs, inspect its specific original condition/input before changing expectations or widening.
+
 ## Next primary candidate: genuine Time Trial 4 sorting and native white resources — 2026-11-15
 
 After installeda86b2d97 checkpoint, fresh tracker has no open/in_progress reports. Actual timetrial4-level.bin TNLDv2 header confirms L35/dimension63/21entities and five ordinary white sheep, no black: source16at57/5,17at5/17,18at33/5,19at39/31,20at18/51. Thus no53launcher is demonstrated for this candidate. Existing16-delivery sorting/timeout168checks passed on the preceding unchanged profile but directly set carrierXYZ and tryPhysicalPose of the carried rig; retain that as API coverage, not a real-input victory.
