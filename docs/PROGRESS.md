@@ -1,3 +1,9 @@
+## Training7 native opening and shared-common debug gates pass — 2026-11-16
+
+O0compile98727 EXIT0; focused native-training7-opening86506 EXIT0/27015checks/12593once-only tread visits. Exact original90-second dual armed reinforcement/protection opening preserved. No runtime-created tread was visited by this opening boundary; do not claim runtime-birth coverage from it. Shared common174/maintenance33 EXIT0. Sole production delta admits Training7to existing tread class/private/common. Test-only read-only observer tracks actor generation/frame and actual runtime provenance in full opening/defeat/victory course; openingOnly affects only dedicated focused selector, default full course unchanged.
+
+Protect reviewed source/tag/private backup, then one optimized compile and full24same-artifact final scopes (prior23plus normal-training7-weapons). Full native Training7 defeat/victory/runtime-born coverage remains PENDING final optimized tests; protected rendered baseline314190a5 is prior complete reference. This deliberate focused-debug/full-optimized split avoids duplicate six-minute O0battles without dropping final coverage. Normal2C69CEF7 unchanged until complete pass and six-fresh-profile guarded installation. No main merge/acceptance or complete genuine-input victory claim. Full faithful goal active/incomplete.
+
 ## Training7 rendered complete baseline passes — 2026-11-16
 
 O0compile42569 EXIT0; full normal-training7-weapons88871 EXIT0: opening/dual armed reinforcement1828,natural armed base defeat5464, assisted-crane complete two-receiver victory9112with4actual player guard orders,7registered bird-failure checks. Real switch/upgrade/crate/factory/expedition/guard and both receiver routes complete with original scripts; crane positioning remains explicitly assisted. No production owner change or installation yet; normal2C69CEF7 unchanged.
