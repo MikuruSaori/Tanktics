@@ -1,3 +1,11 @@
+## Rendered Training4 mud/wash baseline passes — 2026-11-16
+
+O0compile30191 EXIT0; rendered normal-training4-mud23769 EXIT0/1215checks. Actual starting tank normal move commands cross authored mud then wash switches, preserving slowdown/dirt palette/moving frames and clean recovery. Fixture now supplies actual scene/constructor/response metadata and per-frame follow, camera, view sound scan and rendering. No gameplay changes yet; normal1BDB705D unchanged. Protect this test baseline before Training4 profile admission.
+
+## Primary candidate: Training4 native tread ownership — 2026-11-16
+
+Previous turn made installed progress:1BDB705D/source90badaa8,18optimized gates, protected9c7b4305tag/private backup and58closed owned artifacts archived. Fresh tracker onlyTKT197open with completed original comparison; no new/reopened reports. Primary candidate extends existing tread class/private/common into normal Training4. Baseline is current installed source90badaa8; normal action: select starting tank, route through authored mud then sheep-dip; expected slowdown, animated dirt palette, washed restoration, original course/failure behavior. Hook: SourceMissionSystems profile admission. Minimum demonstrated missing connection is that admission; native performance-graphic ownership is only a potential dependency until actual run. First strengthen existing mud course fixture with actual normal scene/constructor/response audio and rendering each frame, preserve passing baseline, then activate and compare. No forced pose/health, new mud rule or duplicate engine.
+
 ## Training3 installed checkpoint cleanup — 2026-11-16
 
 Installed handoff9c7b4305/checkpoint/training3-native-tread-installed-20261116 privately backed up. Closed owned Training3 build/test artifacts individually SHA-indexed under native-prototype/bin/build-archive/training3-native-tread-90badaa8-20261116 after exact live-process and resolved boundary checks. Canonical1BDB705D reverified; current objects, prior14832969 rollback and fresh profile snapshots retained. No user state changed or extra visible launch. Next fresh tracker and bounded Training4 mud/wash native tread integration; actual refusals determine dependencies. Full faithful goal active/incomplete.
