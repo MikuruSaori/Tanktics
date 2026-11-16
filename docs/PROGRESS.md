@@ -1,3 +1,17 @@
+## Training8 full rendered native course reaches original victory — 2026-11-16
+
+Optimized funded compile99983 EXIT0; full normal-training8-weapons41948 EXIT0. Complete assisted-crane victory217703checks/101078once-only tread visits/11actual runtime-created tread generations/35568runtimevisits. Promotion7526/survey7542; actual six boulder intakes fund real pebble8+catapult2, guard original loadout/route intact, three receiver switches/destruction and enemy cleanup execute original victory while vm.clockRunning remains true exactly as original record86. Natural armed defeat and7bird-lifecycle failure guards also pass. No game health/range/damage/AI changes; sole gameplay delta still Training8tread admission.
+
+Conditional authored Cease Fire delivery count is ZERO in this successful full case (hover enemy already removed before that branch); do not claim new final-artifact positive Cease Fire coverage. Earlier failed cease-case verified real pickup/contact/status, retained as historical evidence only. Full winning route is assisted crane positioning with real contacts/orders/stock/output, not a genuine-input win. Failed strategies/evidence remain archived later; do not mask/relable failures as success. Optional user route question no longer blocks work.
+
+Preserve reviewed source/tag/private backup (compiled C++content unchanged by Git metadata), then run prior24focused delivery scopes against THIS SAME funded artifact, appending its already-passed full Training8record for25total. No redundant full T8rerun or rebuild merely for commit metadata. NormalC16408E8 unchanged until all25pass and guarded six-fresh-profile installation. Full faithful goal active/incomplete.
+
+## Training8 factory recipe requires two additional real boulders — 2026-11-16
+
+Produced-loadout compile12483/run17912 EXIT1 at real stock0/cursor4/progress1/clock6297, base healthy3554. Retained input recipe explicitly deposited4boulders ->8stock ->4outputs, so it cannot fund catapult index5. This is correct recovered production cost, not a production bug. Actual original level has TEN boulders (sources52-61).
+
+Change only existing resource input count from4to6: six ordinary pickups/intake drops supply12stock for first6queue outputs and leave4original boulders for survey/other use. Verify physical acceptance/stock/normal output as before; no credit/cursor/request/health writes or created resource. Keep original guard untouched and actual expedition pebble+catapult recipe, authored cease-fire contact, original promotion/three receivers and both full outcomes. New reviewed strategy source2788c4ab privately preserved with prior failed evidence; normalC16408E8 unchanged. Next same full optimized test before delivery gates.
+
 ## Training8 supplied-part exchange survives expedition but loses base; use actual queue — 2026-11-16
 
 Loadout testcompile21811/run26176 EXIT1: ordinary exchange succeeds/clock2200, promotion5293/survey5309, expedition remains complete/healthy but factory is defeated atclock6672. This is not a stuck harmlessly-firing tank: mission loss ends the attack wait. Preserve failed diagnostics. No production gameplay rule changed; normalC16408E8 remains installed.
