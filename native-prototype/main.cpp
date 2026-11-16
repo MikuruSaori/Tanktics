@@ -47,6 +47,8 @@ struct Menu : ModernizationSettings {
  void configureCampaignAccess(int argc,char** argv){unlockCampaign=false;for(int i=1;i<argc;i++){const std::string arg=argv[i];if(arg=="--unlock-campaign")unlockCampaign=true;else if(arg=="--lock-campaign")unlockCampaign=false;}}
  // The recovered Training level-select mask uses bit zero for level one.
  bool recordTrainingResult(int level,int winner,bool demo){if(demo||level<0||level>7||winner!=0)return false;progress[4]|=1u<<(level*4);return true;}
+ //437a20 uses the same nibble-spaced completion bits for Time Trials.
+ bool recordTrialResult(int level,int winner,bool demo){if(demo||level<0||level>7||winner!=0)return false;progress[5]|=1u<<(level*4);return true;}
  //437a20 advances only the current sequential stage; replays do not advance.
  bool recordCampaignResult(int campaign,int level,int winner,bool demo){if(demo||winner!=0||campaign<0||campaign>3||level<0||level>=6||progress[campaign]>=6||progress[campaign]!=unsigned(level))return false;++progress[campaign];return true;}
  NativeCampaignSave campaignSave(const std::u16string& name)const{NativeCampaignSave out;out.difficulty=uint8_t(tough);out.campaign=uint8_t(selectedCampaign);out.campaignBytes=nativeCampaignBytes;for(size_t i=0;i<progress.size();i++)out.progress[i]=progress[i];out.label(name);return out;}
