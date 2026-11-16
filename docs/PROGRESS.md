@@ -4,6 +4,18 @@ The normal Tanktics shortcut is unchanged: installed build98D013BC. Development 
 
 The final candidate passes55of56required checks. TimeTrial7's final factory-defense attempt is the only remaining failure. Next: observe its factory health, target assignments and impacts around that defense before changing tactics or implementation. No user test is needed yet. The complete faithful-port goal remains active and incomplete.
 
+## TimeTrial7 defensive move loses; installed control confirms prior course — 2026-11-16
+
+Optimized compile81404 EXIT0; factory-trial7-position focused course EXIT1. Actual admitted goal54.58,9.93899; source movement reaches54.0536,10.4081 after86ticks, factory diesclock501 before arrival. Both friendly guns fire through native auto-acquisition, enemyref2gun512->287; no immunity/aim/order changes justified. Exact failed movement retained before next input attempt.
+
+Fresh canonical98D013BC hidden time-trial7-foundation control EXIT0/5796checks, same pre-factory route timings; motors/guns620 vs candidate621, full native victory445. Control newly establishes change-specific late-defense failure, not a missing original course. Next bounded test-player timing: begin real defense with first produced gun instead of waiting for entire four-part queue before any controlled attack; preserve real production, complete two-motor/two-gun assembly and full source victory/failure assertions. Do not change random order, damage, timer or combat algorithms to match the old favorable run. No gameplay update installed; fullgoal active.
+
+## TimeTrial7 admitted defensive move compiling — 2026-11-16
+
+Previous informational estimate turn made no implementation progress; resumed against clean3b8b62e6 and verified protected checkpoint/factory-trial7-defense-20261116 plus private branch reachability. Fresh tracker read: no new/reopened development report; TKT197 remains completed comparison/open at revision6, existing ready/deferred/monitoring statuses retained.
+
+Test-player-only change chooses clear defensive ground facing the actual two enemy positions, requires both existing playerDestinationAdmission and drive.freeAt, sends ordinary selected move, and checks physical arrival before same actual enemy attacks. No gameplay, pose, stock, health, timer or target-rule edits. Optimized compile81404 active; freeze C++ until terminal, then focused TT7 before any broad repeat. Prior55passing gates remain historical evidence, normal98D013BC unchanged. Full goal active.
+
 ## TimeTrial7 trace confirms real factory damage and active defensive fire — 2026-11-16
 
 Optimized defense observation compile86281 EXIT0; time-trial7-foundation focused trace EXIT1 reproduces exact final phase. After real radar assembly countdown586, factoryLive with814health in each child; friendly at54.2498,11.75, two gun8both1024. Enemyrefs2/3 at51.664,10.0009 and50.7649,8.22549, both actual gun16targetUID33(factory). Friendly command becomes real targetUID21 and both guns launch at578/557/536/515. Factoryhealth814->609(579)->404(543)->199(536)->-6(501), phaseRetired/winner1. Enemyref3weapon512->287 near502; no vanished gun, absent firing or timer expiry. Damage/race is demonstrated; no general AI/accuracy bug inferred. Previous55passing scope evidence remains valid; installed98D013BC unchanged.
