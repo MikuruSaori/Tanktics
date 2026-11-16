@@ -4,6 +4,20 @@ The normal Tanktics shortcut is unchanged: installed build98D013BC. Development 
 
 The final candidate passes55of56required checks. TimeTrial7's final factory-defense attempt is the only remaining failure. Next: observe its factory health, target assignments and impacts around that defense before changing tactics or implementation. No user test is needed yet. The complete faithful-port goal remains active and incomplete.
 
+## TimeTrial7 trace confirms real factory damage and active defensive fire — 2026-11-16
+
+Optimized defense observation compile86281 EXIT0; time-trial7-foundation focused trace EXIT1 reproduces exact final phase. After real radar assembly countdown586, factoryLive with814health in each child; friendly at54.2498,11.75, two gun8both1024. Enemyrefs2/3 at51.664,10.0009 and50.7649,8.22549, both actual gun16targetUID33(factory). Friendly command becomes real targetUID21 and both guns launch at578/557/536/515. Factoryhealth814->609(579)->404(543)->199(536)->-6(501), phaseRetired/winner1. Enemyref3weapon512->287 near502; no vanished gun, absent firing or timer expiry. Damage/race is demonstrated; no general AI/accuracy bug inferred. Previous55passing scope evidence remains valid; installed98D013BC unchanged.
+
+Next bounded TEST-PLAYER tactic: ordinary admitted movement to clear defensive ground between actual attackers and factory before the same original attacks. Compute from actual current positions, require existing destination admission plus physical freeAt, move through real source routing, wait actual arrival/idle phases. Full native health/timer/ownership/victory conditions unchanged; no position warp, new resource, immunity or aim adjustment. Observe actual resulting contacts/health; do not claim interception before evidence. Protect exact failed original defense source/logs first. Source gameplay5ce13b3d remains; fullgoal active.
+
+## TimeTrial7 final-defense observation compiling — 2026-11-16
+
+Previous goal turn made progress: genuine normal-input Training6 stop/rearm victory, separate genuine-loss retained, all56final scopes evaluated on same artifact with55pass/TT7onlyfailure. Fresh tracker only TKT197 completed original comparison remains open/user-only resolution; initial source clean199e3b13. No jobs inherited.
+
+Read-only TT7 observer now starts only after actual two-motor/two-pebble/radar assembly: snapshot factory phase/three child health values and actual friendly/enemy positions, mode flags and gun health/target/clock; forward actual native weapon-class callback once and attribute launch count/target to its actual body. Per-frame snapshots emit on health change,40tick intervals or terminal outcome. No gameplay/input/timer/stock/health/pose/AI changes. Existing profile/cap/passive branches retain original commands; RAII restores callback owner on every exit. This is evidence gathering for the single outstanding final-defense failure, not a claimed fix.
+
+Optimized compile86281live; freeze C++ until terminal, then link/run time-trial7-foundation once before changing tactics or implementation. Source gameplay5ce13b3d remains; installed98D013BC unchanged. Prior55passing scopes retained and no broad rerun until new evidence/code justifies it. Fullgoal active.
+
 ## Factory candidate evaluated across all56gates; only TimeTrial7 defense fails — 2026-11-16
 
 Final sourceeb64f2c8/frontendb9466810; exe1F18EF986583E85055FE6E9F147E9EC0A6B59623DC0756B74B2EE261364A3067/worldF85B863468039B2E936937459CB36DE91B93CB5AF62035DC8516B0E76824E262/main5ED155D2. Initial delivery27231terminalEXIT1 at time-trial7-foundation; continued ONLY22unrun independent scopes via38374terminalEXIT0. Combined ROOTbin/factory-turn-delivery-results.json has56unique required scopes,55pass/1fail. This is NOT a full passing delivery. Training6whole+genuine loss, Training5whole, new normal-factory-class, all other courses/profile matrices/era attacks/carry/TKT202boat/protection/TKT155/menu/self/patrol checks pass. No source changes or extra compilation between batch parts. Repeating unaffected scopes was avoided.
