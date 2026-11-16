@@ -1,3 +1,11 @@
+## Training6 native treads preserve both rendered outcomes — 2026-11-16
+
+O0compile49652 EXIT0; all3same-candidate scopes56437 EXIT0. Genuine loss93492checks/43031once-only tread visits/7runtime-created tread generations/28475runtimevisits; assisted-crane complete success77069/35160/5runtimegenerations/21784runtimevisits. Original first-defense clocks preserved:3636genuine loss strategy,3477assisted win. Complete normal-training6-weapons also includes original startup/reinforcement catalogue and7registered-bird failure checks. Shared common174/maintenance33 passes. No new production dependency or algorithm change needed.
+
+Sole gameplay delta Training6 profile admission to existing tread class/private/common. Both complete outcomes retain genuine current graphics, damage, native weapon/navigation/reinforcement and mission owners. Ordinary-input route explicitly verifies actual tread destruction/factory defeat and winner1; assisted victory remains explicitly labeled and not a genuine-input win. Runtime provenance recorded as actual source rows, no unsupported individual birth classification. Full genuine-input victory automation remains validation enhancement, not a known port bug or game feature removed.
+
+Repository review/diff, preserve reviewed source/tag/private backup, then one optimized compile and23final same-artifact scopes: prior21plus full normal-training6-weapons and genuine-loss. Normal6A2B3A9C unchanged until all pass and guarded six-fresh-profile installation. No main merge or acceptance inferred. Full faithful port goal active/incomplete.
+
 ## Training6 rendered outcome baselines pass — 2026-11-16
 
 O0compile94188 EXIT0; both outcomes under67299 EXIT0. Genuine ordinary-input factory upgrade/assembly/defense/factory-loss route7429checks (assembly2130,firstdefense3775/clock3636); destroyed current tread and factoryHealth<0 with original winner1 are required, not caught exceptions or a forced loss. Retained full victory6748checks (assembly1940/firstdefense3513/clock3477) is rendered/audio-complete but uses documented assisted crane placement. No genuine-input victory claim.
