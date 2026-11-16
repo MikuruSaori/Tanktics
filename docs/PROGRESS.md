@@ -1,3 +1,11 @@
+## Native catapult trail focused validation passes — 2026-11-16
+
+O0compile45238 EXIT0; focused native-catapult-trail EXIT0,980checks. Actual original-seed shot from original assembled catapult reaches native retirement after9normalhostupdates with7sourcepuffs. Actor observer verifies one class visit per flight frame,exact original chance draw,model623/applied-matrix placement,sourceflags and absolute vertical velocity; pause and actual effect/graphic cleanup pass. Separate controlled native producer gate/preflight/commit/storage/expired-owner probes pass. No production code changed or installation claimed. Final broad combat run63577 is live on this candidate; no full-suite pass yet. Repository policy271authoredfiles and diff check pass.
+
+## Native catapult trail validation candidate — 2026-11-16
+
+Muzzle checkpoint772804ad and immutable checkpoint/native-cannon-muzzle-validation-20261116 privately preserved before widening. Test-only trail fixture now uses full normal StoneAge1 startup/audio/listener, original assembled catapult and source-range loose target. Emission timing directly invokes production API, then canonical actor-class visits and full normal host own flight/contact/retirement. Observe each actual class visit chance draw,puff623birth at actual applied matrix,source flags/absolute vertical velocity; retain pause and shared cleanup. Independent controlled native producer preflight/commit probes cover losing/winning draws,pool pressure and expired owner without altering normal flight seed/pose. O0compile45238 live; no test result claimed. Production code and installedC547A68D unchanged.
+
 ## Native cannon muzzle validation passes — 2026-11-16
 
 Test-only candidate passes1,204checks through complete normal StoneAge1 startup, real canonical cannon emission and ordinary shared host frames. Original smoke635/sequence38 applied pose/forward velocity,source sprite pixels/blend,pause,16update natural lifetime,projectile/effect pool pressure and safe expired canonical owner are covered. Existing native constructor coverage retains lazy input/pool admission; duplicate legacy directEffects/emitterPose probe removed. Controlled direct production emission/pool pressure remains separate from natural targeting claims.
