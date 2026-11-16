@@ -2753,7 +2753,7 @@ void sourceNormalResourceProfileTests(int frames=128,bool tough=false){
  total+=visits;
  std::cout<<"Normal resource profile L:"<<index<<" native=1 tough="<<tough<<" initial="<<initial<<" frames="<<ran<<" skip="<<skipped<<" visits="<<visits<<" runtimeVisits="<<runtime<<std::endl;
  }std::cout<<checks<<" four normal resource profile checks passed visits="<<total<<" native=1 tough="<<tough<<std::endl;
- 
+
 }
 void sourceNormalMixedPerformanceGraphicTests(){
  int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;WorldAudio audio;check(audio.open()&&audio.setVolume(0),"Mixed graphic case opens real PCM");Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();sim.initializePlayableLevelEffects();check(scene.bindConstructorAudio(*sim.nativeResources),"Mixed graphic case binds real constructor sounds");SourceMissionSystems systems(sim,sourcePlayableMissionProfile(0));systems.audio.point=[&](){return sourceMissionSoundPoint(sim,camera);};TankAudio responses(sim.drive,audio);responses.rank=[&](int group,int event){return sim.tankResponseRank(group,event);};check(sim.bindPlayableTankResponses(responses,false),"Mixed graphic case binds actual feedback metadata");sim.physicalInput();check(systems.skipCutscene()>0&&systems.control,"Mixed graphic case starts actual campaign");for(int frame=0;frame<2;++frame){check(scene.sampleFactoryPoint(scene.listener()),"Mixed case supplies normal sound position");sim.advanceRoutes(2048,0);sim.step();sim.render();}
