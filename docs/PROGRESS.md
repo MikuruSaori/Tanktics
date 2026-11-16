@@ -1,3 +1,31 @@
+## Native stone-projectile lifecycle validation passes — 2026-11-16
+
+Test-only milestone. The installed copy remains C547A68D/source 9fef3a49 with the retained frontend. No gameplay code was changed or installed. TKT-202's explicit user validation remains pending.
+
+The focused test now uses canonical projectile bodies, the actual native physical/contact and retirement callbacks, and full normal host updates. Production emission is invoked directly with controlled timing; this is not a claimed player-input or firing-cadence benchmark. Both original Stone Age 1 weapon actors and real in-range targets are used. The independent fixed-seed arithmetic reference now restores the original world RNG before flight, so it does not pick the later aim sequence.
+
+Fresh validation: O0 compile71023 EXIT0; focused native-stone-shot-death EXIT0, 3,759 checks, one actual pebble object contact on the first attempt. This covers original retirement RNG/audio and seven catapult births versus one pebble fizzle, actual remnant fields, real effect pixels/composition, pause, final cleanup, and duplicate-retirement refusal. Controlled zero-native-clock, producer no-RNG/no-sound, pool pressure, missing-model atomicity, and stale-legacy-pose negative cases remain separate. The earlier pre-RNG-restoration candidate passed3,959 checks/five attempts; do not report that as the final run.
+
+Full cannon suite70377 EXIT1, but it now passes the migrated stone checks,207sticky-launch checks, actual StoneAge5 deployment/route/firing checks,137lava-flight checks,32,923default-guided startup boundary checks, and mounted weapon18/21 checks. It next stops at sourcePlayableCannonTerrainTests with “Campaign original resource class startup unavailable.” Source inspection identifies an old partial setup (initializePlayableSharedEffects plus motor effects) before SourceMissionSystems, unlike the normal initializePlayableLevelEffects host. That fixture also observes the legacy cannonTerrain callback. Do not treat this as a demonstrated normal-game startup failure or re-enable legacy runtime paths.
+
+Next bounded candidate: update cannon-ground-mark validation to the complete normal startup and actual native terrain/contact/effect owner. Preserve its two-draw life/model arithmetic, terrain projection, painter/pause/cleanup coverage. Reassess its remaining legacy assumptions before editing; preserve this passing stone-shot checkpoint first. The full-game objective remains unchanged and the full cannon suite is not yet green.
+
+## Native stone-shot focused lifecycle passes; isolate reference RNG — 2026-11-16
+
+Replay-observer O0compile26886 EXIT0; focused native-stone-shot-death EXIT0/3959checks, actual pebble contact after5ordinary attempts. Native retirement fields/RNG/audio/effect births, real pixel composition, pause, cleanup, native zero-private-clock branch, actual object remnant and controlled no-RNG/no-sound producer, legacy-coordinate refusal, pool pressure and missing-model atomicity pass. No source gameplay changes or installation.
+
+Before broad rerun, preserve/restore actual initial world RNG around the pre-existing seed0 independent25drawarithmetic reference. Without restoration, reference setup would silently choose the subsequent flight seed; normal emissions must retain their own original initialized RNG rather than using a controlled reference seed. Last result above is explicitly the pre-restoration candidate, not claimed final normal-seed validation. New O0focused thenbroad run follows.
+
+## Stone-shot native observer initial validation — 2026-11-16
+
+Initial compile41997 EXIT1from a new test observer comparing transient handles through the actor-handle helper; corrected to explicit slot/generation comparison. Fixed compile28583 EXIT0; focused native-stone-shot-death EXIT1at retirement preflight assertion. The deliberate second retirement call uses the same watched handle after native release; observer incorrectly preflighted invalid handle instead of forwarding backend refusal. Corrected only observer guard to delegate invalid generations, preserving explicit no-replayed-death assertion. Native gameplay backend unchanged. Next focused rerun; no full-suite pass or installation claimed.
+
+## Next test slice: native stone-shot flight/contact/retirement — 2026-11-16
+
+Previous turn PROGRESS: test-only checkpointbbaeab84/currenthandoffc46ff5c8privately backed up; capture412, fourburncases, guided8shots/native-lavablast480frames pass. Fresh tracker197comparisonalreadycompleted/open,202rev7ready/user/pending, no new development reports. CanonicalC547A68D/source9fef3a49unchanged.
+
+Primary validation candidate: existing StoneAge1 original catapult2/pebble8 emissions, normal shared frame -> native physical/contact -> native retirement -> original effect pixels/pause/cleanup. Missing dependency is stale TEST ownership: old function used stepShot/legacy positions/legacy shotDeath/life0 even though emitted shots nowcanonical. Replace its flight loop with full actual normal host frames and observe real native root/retirement callbacks, retaining original emit/aim/RNG; object remnant observed from genuine per-shot native contact births. Explicit controlled producer no-RNG/no-sound probe and zero native private-clock branch supplement normal flight, not manufactured normal benchmarks. Original independent25drawfragment reference, real pixel compositor assertions, stale-native-pose refusal, pool pressure and missing-model atomicity retained. Original table confirms both basic projectile areas0. No production code edits; no installation planned for test-only change. O0focused native-stone-shot-death next; broader suite only after it passes.
+
 ## Validation checkpoint backed up; playable copy preserved — 2026-11-16
 
 Reviewed test-only source bbaeab84 and immutable checkpoint/carried-burn-guided-validation-20261116 are privately backed up. Closed artifacts from this work are SHA-indexed in native-prototype/bin/build-archive/carried-validation-bbaeab84-20261116 after absolute path and live-process checks. Normal executable C547A68D was reverified unchanged; no profile writes, installation, main merge, or release promotion occurred. No live compiler/test jobs remain.
