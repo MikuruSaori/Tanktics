@@ -1,3 +1,9 @@
+## All-normal tread candidate passes cross-era debug smoke — 2026-11-16
+
+O0compile34363 EXIT0; native-tread-profile-smoke plus shared common EXIT0. Actual rendered16-frame starts at0,6,12,18,32,39cover all four eras and time trials; e.g. Industrial1 initial11/176visits/variantmask101600,Future1 initial15/240visits/mask10c8000,TT1four/64,TT8five/80. Each actual generation is observed once per host frame. Common174/maintenance33passes. No shared algorithm or service change required; sole production delta replaces training-only OR gate with exact matching normal sourcePlayableMissionProfile for indices0..39. Independent/briefing/research remain outside it.
+
+Baseline c439e316/checkpoint/all-tread-normal-baseline-20261116 privately protected. Removed obsolete baseline-only selector/default expectation from candidate; added genuine host.tough constructor option for same complete matrix. Source/tag/private backup then optimized Standard40+Tough40matrix FIRST before broader course gates. Full profile matrix and deeper positive combat/runtime outcomes remain pending; do not claim40full missions validated. Normal65359DEC unchanged until verified installation. Full faithful goal active/incomplete.
+
 ## Full40 actual-host tread baseline passes — 2026-11-16
 
 Optimized baselinecompile6422 EXIT0; normal-tread-profile-baseline66583 EXIT0/22297checks/40levels/5632native visits/0runtimevisits. Actual opening skip and128regular rendered/audio/response visits per level complete. Native bound only8training profiles; remaining32use existing component owner. This is startup/ordinary actor evidence, not full mission success. Normal host skip handler confirmed in world-level.h and uses this same skipCutscene path. Prior25full delivery gates remain historical installed evidence, not rerun at this baseline.
