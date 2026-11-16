@@ -1,3 +1,7 @@
+## Training6 installed checkpoint cleanup complete — 2026-11-16
+
+Installed handoff4667d102/checkpoint/training6-native-tread-installed-20261116 privately backed up.78closed owned Training6 build/test artifacts individually SHA-indexed under native-prototype/bin/build-archive/training6-native-tread-9236579f-20261116 after exact live-process and resolved workspace checks. Canonical2C69CEF7 reverified; reusable current objects, prior6A2B3A9C rollback and fresh profiles retained. No user state changed or extra visible launch. Next fresh tracker and bounded Training7 tread integration; retain explicit genuine/assisted validation classification and avoid unnecessary automated-strategy expansion. Full faithful port active/incomplete.
+
 ## Training6 native tread integration INSTALLED — 2026-11-16
 
 Recovered/researched -> implemented/tested -> connected to normal Training6 startup -> installed in usual Tanktics shortcut. Gameplay source9236579f/frontendb9466810, codex/playable-integration. Executable2C69CEF7BA0CCB6C9303F081DD94AA06D161E4DC24F56B5C79ED400F05C423C5; worldBA6BF1DD8596C0FFE9003E2FACA047BB5EA77C68323CB8D44C0472D4C72FEEF2; unchanged main5ED155D2C038018D6AE208301A416B538928BF805B261686EDC529B91E1DFD5F. Source checkpoint/private backup preserved. Main unmerged; no acceptance or release promotion inferred.
