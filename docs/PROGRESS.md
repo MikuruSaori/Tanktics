@@ -1,3 +1,9 @@
+## Validation checkpoint backed up; playable copy preserved — 2026-11-16
+
+Reviewed test-only source bbaeab84 and immutable checkpoint/carried-burn-guided-validation-20261116 are privately backed up. Closed artifacts from this work are SHA-indexed in native-prototype/bin/build-archive/carried-validation-bbaeab84-20261116 after absolute path and live-process checks. Normal executable C547A68D was reverified unchanged; no profile writes, installation, main merge, or release promotion occurred. No live compiler/test jobs remain.
+
+Next: retain original arithmetic/effect-pixel coverage while migrating sourcePlayableStoneShotDeathTests from its obsolete stepShot/legacy fields/death hooks to actual canonical native flight/contact/retirement. The full cannon suite remains failing at that identified backend mismatch; repaired normal capture, burn, and guided/native-lava checks are green. TKT-202 remains user-owned pending its explicit installed-build validation; no resolved status inferred.
+
 ## Carried capture, burn, and guided/lava validation repaired — 2026-11-16
 
 This is test-only progress. The normal Tanktics copy is still C547A68D (game source 9fef3a49, frontend b9466810). No gameplay code changed and no new playable installation is claimed. TKT-202 remains pending the explicit user check.
