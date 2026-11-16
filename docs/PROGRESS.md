@@ -1,3 +1,21 @@
+## Time Trial 1 final optimized native resources pass — 2026-11-15
+
+Final O2compile70169 EXIT0; link/eighteen-scope batch71005 EXIT0. Newly pass actual TT1four-tank construction/routing/countdown/timeout, TT4sorting/pile, TT7full/cap, TT6, three-training ecology and affected resource/carry/death/black-release/projectile/transient/protection/menu checks on exact candidate. Genuine TT1 success reaches original victory with145remainingticks and all23source identities receive native updates; no source win/loss or timing condition weakened. Older larger regression sets remain historical.
+
+Production review againsta397aafe proves sole native delta is TimeTrial1 resource-class admission. Existing shared templates relocated byte-identical in genuine-input baseline; test-only observation restores original callback and never changes state. No53dependency for23ordinary whites. Policy271/diff checks pass. Ready for immutable source backup and normal installation overA18BBFBF preserving exact old objects and six fresh profiles. No live jobs remain. Main unmerged, no user acceptance or release promotion inferred.
+
+## Time Trial 1 native23-sheep genuine course passes — 2026-11-15
+
+O0native compile7370/link/fullrun EXIT0.1647real course checks plus32countdown/DWORD checks. All four actual tanks assemble through normal falling contact, accept genuine routes and occupy four source switches; original victory at145remainingticks. All23 authored white identities observed (mask8388607):12742actual native visits in success and16077in unchanged zero-clock failure. No timer, movement/AI/physics/health/rank/mission flags or source conditions were altered.
+
+Review againsta397aafe confirms sole production delta is TimeTrial1 resource-class admission; only its own test observer otherwise differs. Reused helper relocation belongs to the previously tested baseline and remains byte-identical. Final O2compile70169 live, C++ frozen. Next eighteen focused optimized scopes (prior17 plus actual TT1full/countdown), immutable source backup and authorized normal installation if pass. InstalledA18BBFBF unchanged so far.
+
+## Time Trial 1 baseline preserved; native23-sheep observation underway — 2026-11-15
+
+Baseline O0compile57622/fullrun EXIT0:1608 real-course checks plus32 countdown/DWORD checks; four actual motor/radar falling assemblies and normal routes satisfy all corner flags with positive time, original zero-clock failure retained. Sourcea397aafe and immutable checkpoint/timetrial1-normal-input-baseline-20261115 privately pushed. First review script compared blank-line counts too strictly and exited before appending its findings; a shell guard omission still allowed the already-tested source commit/tag. Corrected review afterward proves both moved helpers byte-identical and all surrounding prefix/suffix code identical ignoring whitespace. No unexpected gameplay edits were found; do not move that valid baseline tag. Future dependent shell steps guard Node failure explicitly.
+
+Candidate adds ONLY TimeTrial1 to resource-class gate. Test-only RAII observer delegates the real visitor once, records original white private identities20–42 without modifying actor state and restores original callback before teardown. Both success/timeout assert all23 sources observed. Genuine baseline assembly/routing strategy and original timer/flags remain unchanged. O0native compile7370 live; C++ frozen. Next same complete course result before final optimized retained checks/installation. InstalledA18BBFBF/source5d960e93 unchanged.
+
 ## Time Trial 1 genuine assembly/routing baseline underway — 2026-11-15
 
 Previous goal turn installed TT4native resources/real16-object sorting with17optimized checks and immutable private checkpoints (progress). Fresh tracker has no open/in_progress reports. InstalledA18BBFBF/source5d960e93 protected. Actual part layout shows former fixture's array-index pairings/corner assignments were arbitrary and only worked instantly because it directly attached and translated tanks. New test-only strategy chooses unused nearby actual motors/radars and nearest free authored corner, minimizing real crane construction travel; finished tanks route while next construction runs. No engine AI/planner rule changed.
