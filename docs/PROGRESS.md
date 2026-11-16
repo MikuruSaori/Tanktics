@@ -1,3 +1,33 @@
+## Training4 tread connection clears focused course gates — 2026-11-16
+
+O0compile91017 EXIT0; all6same-candidate focused scopes99428 EXIT0: rendered normal-training4-mud9806checks/4295once-only tread visits; normal-training4-weapons covers nativegun1927, radar21, coursevariants2/0/1 (150/149/165), actual acid diversion/tread destruction, shield crossing/final success; common174/maintenance33; T2lava6842/3247visits; T3ceasefire10507/3984 andpanel8227/3218. Existing full course uses documented assisted placements and is supplemental; genuine mud/wash starting-tank route is the normal-input benchmark.
+
+Production: Training4profile admission plus three demonstrated existing-owner connections: source performance mode uses actual normal logical subtree renderer; common attached-death readiness uses existing full pure presentation preparation/current model; source temporary armor reads/starts actual Part chrome clock. Era/threshold/expiry order, source damage/physics/scripts unchanged. Full native/nonowned paths retain their native owners. Added component refusal stage diagnostic for real future crashes. No guessed readiness or duplicate graphic.
+
+Repository review/diff then preserve reviewed source/tag/private backup before one optimized compile; freeze C++ while live. Final20same-artifact scopes are prior18plus mud/fullTraining4. Normal1BDB705D unchanged until all pass and fresh six-profile/rollback installation. No main merge or acceptance inferred. Full goal active/incomplete.
+
+## Training4 grouped acid death now passes; shield clock owner next — 2026-11-16
+
+O0compile22326 EXIT0; rendered mud9806/4295visits, common174/33, T2lava6842, T3ceasefire10507/panel8227 all pass. Full course now passes actual acid diversion/tread destruction and dry-road/s8/shield release; class refuses starting tread uid11 at tick7496 when existing course drops the real authored shield. Source temporary-state method reads canonical chrome, while normal shield start/render uses actual Part::chrome. Retained course includes assisted placement and remains supplemental, not claimed full genuine-input mission victory.
+
+Connect only actual admitted tread/current-context/Compatibility/no-canonical-graphic branch to existing Part chrome clock/startChrome pure preparation and commit, with current graphic-owner validation. Same era gate, signed armor thresholds, program1expiry/program2warning and clearExpired order; no timer/rule change. Full native/nonowned path unchanged. Enrich class refusal stage for subsequent actual evidence. Next same6focused gates before delivery; normal1BDB705D unchanged.
+
+## Training4 acid death graphic mismatch demonstrated — 2026-11-16
+
+Diagnostic compile98994 EXIT0; normal Training4course43198 reproduces tick5312 uid29/body15: projectedhealth-4, graphicKnown0, actual full death-presentation preflight1. Common admission alone rejected absent canonical graphic. Replace its duplicated canonical-mesh check with existing prepareNativeSharedComponentDeath using actual current model/applied pose/source random owner and pure copied-pool preparation. Same source presentation already executes in damage services; no fabricated readiness, graphics, health or model. Full native owner still uses canonical model through that existing method. Next O0same6focused scopes; install only after optimized retained gates. Normal1BDB705D unchanged.
+
+## Training4 mud owner passes; grouped acid death admission pending — 2026-11-16
+
+Connected O0compile15084 EXIT0. Rendered normal-training4-mud passes9806checks/4295once-only tread visits. Shared nativecommon174/maintenance33 also passes. Wider normal-training4-weapons passes real heavy-gun1927, radar21 and initial course variants2/0, then refuses uid29/body15 during acid course. Diagnostic stage compile12815 confirms common at tick5312/flags0x4a00bc8f. No install; normal1BDB705D protected.
+
+Actual shared death presentation already supports normal currentMesh model when canonical graphic is absent. Common attached-death aggregate admission still requires canonical graphic. Next read-only refusal diagnostic reports final health/graphicKnown and actual full presentation preflight before modifying that admission. This is a bounded actual course dependency, not a blanket need to reconstruct another engine. No new acid, damage, model or physics rules authorized or added.
+
+## Training4 mud refusal identifies existing graphic owner — 2026-11-16
+
+Training4profile admission first run EXIT1 uid11. Read-only diagnostic compile35954 EXIT0 then confirms actual tick164/body0/performance32768/graphicKnown0: native performance preflight false, existing normal subtree renderer preflight true. This is an actual mud-mode publication gap, not missing mud physics or an invented dependency. Normal Part::graphic owns rendering; full native performance expects canonical graphic ownership.
+
+Guard normal admitted tread/current-context/Compatibility/no-canonical-graphic branch with actual publishNativeActorGraphicFeedback preflight, then reuse the existing source subtree mode writer with normal logical owners and the same pure-preflight option. Full native/nonowned path remains strict. No duplicate graphic, fabricated metadata or altered performance/damage/mud rule. Next same rendered mud/wash plus complete Training4course/failures and retained T2lava/T3/common guards. Normal1BDB705D unchanged.
+
 ## Rendered Training4 mud/wash baseline passes — 2026-11-16
 
 O0compile30191 EXIT0; rendered normal-training4-mud23769 EXIT0/1215checks. Actual starting tank normal move commands cross authored mud then wash switches, preserving slowdown/dirt palette/moving frames and clean recovery. Fixture now supplies actual scene/constructor/response metadata and per-frame follow, camera, view sound scan and rendering. No gameplay changes yet; normal1BDB705D unchanged. Protect this test baseline before Training4 profile admission.
