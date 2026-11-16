@@ -4,6 +4,16 @@ The normal Tanktics shortcut is unchanged: installed build98D013BC. Development 
 
 The final candidate passes55of56required checks. TimeTrial7's final factory-defense attempt is the only remaining failure. Next: observe its factory health, target assignments and impacts around that defense before changing tactics or implementation. No user test is needed yet. The complete faithful-port goal remains active and incomplete.
 
+## First-gun attempt exposes immediate disassembly interruption — 2026-11-16
+
+Optimized44137 EXIT0; focused first-gun course EXIT1, original factory again dies501. First gun/radar ready635 with1429factory health, but next produced gun is already available and driver immediately stops/removes radar; original firing never starts before that teardown. Four-part assembly completes526. This is an ineffective test tactic, not evidence of a first-gun combat failure. Preserve failed exact source/logs then allow actual initial attack to run to the first enemy ownership loss (bounded by actual mission failure/timer), before any second-weapon teardown. Original complete queue and final victory remain required; no production/AI/stat edits. Use O0 for this bounded diagnostic to avoid repeated expensive optimized builds, then optimized final artifact only after focused success. Installed98D013BC unchanged; full goal active.
+
+## TimeTrial7 first-gun normal defense compiling — 2026-11-16
+
+Failed admitted-move probe protected as60d80b77/checkpoint/factory-trial7-move-20261116 and privately pushed. Removed that ineffective movement input. Test-only factory assembly now restores real radar after first actual factory gun, selects actual tank and attacks enemyref3 while remaining real queue runs; next gun uses original stop packet, real radar removal/falling assembly/restoration and resumes actual attack. Complete original two-motor/two-gun assertion retained; no gameplay/RNG/pose/health/timer edits. Exact attempt must still prove actual course success.
+
+Optimized compile44137 live; freeze C++ until terminal, then link/run focused TT7 once. Prior55scopes historical; canonical98D013BC unchanged. No user action required and full goal active.
+
 ## TimeTrial7 defensive move loses; installed control confirms prior course — 2026-11-16
 
 Optimized compile81404 EXIT0; factory-trial7-position focused course EXIT1. Actual admitted goal54.58,9.93899; source movement reaches54.0536,10.4081 after86ticks, factory diesclock501 before arrival. Both friendly guns fire through native auto-acquisition, enemyref2gun512->287; no immunity/aim/order changes justified. Exact failed movement retained before next input attempt.
