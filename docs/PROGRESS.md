@@ -1,3 +1,7 @@
+## Cannon terrain artifacts archived — 2026-11-16
+
+Handoff26dad7fc is privately backed up. Seven closed current-slice test artifacts are individually SHA-indexed in native-prototype/bin/build-archive/cannon-terrain-validation-5e8b02f7-20261116. Restricted CIM inventory was unavailable during cleanup; the exact completed test session80021 had already exited, and a subsequent elevated exact-path process check confirmed no candidate remains live. Canonical executableC547A68D reverified unchanged. Working tree clean before this handoff note; no profiles touched. Next work remains the bounded muzzle/unique catapult-trail validation migration described below.
+
 ## Cannon terrain checkpoint and next bounded dependency — 2026-11-16
 
 Reviewed source5e8b02f7 and immutable checkpoint/native-cannon-terrain-validation-20261116 are privately backed up. Broad run80021 EXIT1: repaired991ground-mark checks pass, followed by25native cannon normal-flight checks,25native constructor/frame-boundary checks and68,934StoneAge4guided spatial/muzzle/cleanup checks. It next stops in sourcePlayableCannonMuzzleTests at incomplete resource-class startup. This fixture still uses partial SharedEffects startup before SourceMissionSystems and legacy directEffects ownership. The following sourcePlayableCatapultTrailTests also uses legacy catapultTrail/stepShot/position fields. This is identified test debt, not a demonstrated normal-game regression. Do not restore obsolete runtime paths or call the full suite green.
