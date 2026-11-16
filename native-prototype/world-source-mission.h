@@ -3003,6 +3003,10 @@ check(sim.playableWeaponClassBound&&bool(sim.combat->nativeWeaponClassStep),"Nor
  check(sim.drive.select(tracks),"Armed Training6 starter is selected through ordinary player controls");bool genuineLossWitness=false;int factoryRearms=0;
  auto rearmFromRealFactory=[&](){
   check(!genuineLoss&&systems.winner<0,"Only normal victory play attempts recovery after actual weapon loss");
+  check(sim.drive.select(tracks)&&sim.actorStopPacket&&sim.actorStopPacket(group),"Actual player parks its unarmed tank with an original stop packet before fetching a spare");
+  for(int settle=0;settle<4&&systems.winner<0;++settle)courseTick();
+  check(systems.winner<0&&!(sim.tanks[group].modes.flags&0xc20600u),"Actual original command and idle phases cancel attack pursuit before normal rearm");
+
   const auto spareWeapon=[&](){int chosen=-1,bestHealth=0;for(int body=0;body<int(c.pieces.size());++body){const auto& part=c.pieces[body];if(!part.active||part.entityType||part.kind!=2||part.variant!=8||part.health.value<=bestHealth||c.stacks[part.group].size()!=1||crane.held==body)continue;const int origin=level->sourceIndices[body]-int(level->data.entities.size());if(origin<0||origin>=int(level->generated.size())||level->generated[origin].factory!=factory.source)continue;const auto* native=sim.nativeBodyContactPose(sim.actorOwners.body(body));if(native&&native->nativeBurn.active())continue;chosen=body;bestHealth=part.health.value;}return chosen;};
   int spare=spareWeapon();for(int wait=0;wait<2000&&spare<0&&systems.winner<0;++wait){courseTick();spare=spareWeapon();}
   if(spare<0)std::cerr<<"Training6 no actual factory spare stock="<<factory.stock<<" cursor="<<factory.cursor<<" orders="<<factory.orders.size()<<" dispensed="<<factory.dispensed<<"\n";
