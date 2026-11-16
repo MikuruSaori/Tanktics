@@ -1,3 +1,13 @@
+## Native cannon ground-mark focused validation passes — 2026-11-16
+
+Test-only work; installed executable C547A68D/source9fef3a49 remains unchanged. Compile49355 EXIT0; focused native-cannon-terrain EXIT0,991checks, actual authored gun70 emits toward dry in-range terrain and creates its native mark after4normal flight frames. Verified original two RNG draws,896/897variant,15..44lifetime,9999radius terrain matrix,8009palette,real raster pixels,pause and natural cleanup. Controlled full-pool and expired-owner checks remain explicitly separate. Ground projection samples terrain and ignores inputY, so the post-contact observer retains the correct original matrix. Broad run80021 is still live; no full-suite pass claimed. TKT-202 explicit installed-fix validation stays pending.
+
+## Next native ground-mark validation slice — 2026-11-16
+
+Previous goal turn PROGRESS: native stone-shot test3759checks and checkpoint49e7db4a/handoff09fea33dprivately preserved; installedC547A68Dunchanged. Fresh tracker197comparisoncompleted/open,202rev7ready/user/pending, no new/reopened reports. Next candidate is TEST-ONLY original StoneAge1 cannon11ground-mark lifecycle, not a new playable feature.
+
+Old fixture had partial SharedEffects initialization before resource-class mission startup and legacy cannonTerrain/shot fields. Use complete initializePlayableLevelEffects plus actual audio/tank/constructor/listener services. Observe original native projectile root contact effects896/897using real source emitter16 and dry in-range point; wait only normal frames for actual readiness if needed. Production emission timing is controlled; ensuing flight/contact is full normal host, no warped actors/aim/RNG. Preserve exact two-draw variant/life, logical terrain projection9999radius, palette/flags, painter,pause,cleanup and separate controlled pool-pressure/expired-owner cases. Expired native physical callback correctly returnsfalse via weak owner rather than relying on legacy throwing hook. O0focused native-cannon-terrain next, broad suite only after pass. No production edits/installation planned for test-only changes.
+
 ## Stone-shot validation checkpoint preserved — 2026-11-16
 
 Source49e7db4a and immutable checkpoint/native-stone-shot-validation-20261116 are privately backed up. Closed test artifacts and failure/success logs are SHA-indexed under native-prototype/bin/build-archive/stone-native-validation-49e7db4a-20261116 after workspace/live-process checks. InstalledC547A68D reverified unchanged; no profile writes or installation. No live compiler/test jobs remain. Next source work remains the identified incomplete cannon-terrain fixture startup and native ground-mark validation; do not report the broad cannon suite as passing.
