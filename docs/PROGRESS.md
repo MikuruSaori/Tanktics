@@ -1,3 +1,7 @@
+## Stone-shot validation checkpoint preserved — 2026-11-16
+
+Source49e7db4a and immutable checkpoint/native-stone-shot-validation-20261116 are privately backed up. Closed test artifacts and failure/success logs are SHA-indexed under native-prototype/bin/build-archive/stone-native-validation-49e7db4a-20261116 after workspace/live-process checks. InstalledC547A68D reverified unchanged; no profile writes or installation. No live compiler/test jobs remain. Next source work remains the identified incomplete cannon-terrain fixture startup and native ground-mark validation; do not report the broad cannon suite as passing.
+
 ## Native stone-projectile lifecycle validation passes — 2026-11-16
 
 Test-only milestone. The installed copy remains C547A68D/source 9fef3a49 with the retained frontend. No gameplay code was changed or installed. TKT-202's explicit user validation remains pending.
