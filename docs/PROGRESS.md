@@ -1,3 +1,7 @@
+## Training3 installed checkpoint cleanup — 2026-11-16
+
+Installed handoff9c7b4305/checkpoint/training3-native-tread-installed-20261116 privately backed up. Closed owned Training3 build/test artifacts individually SHA-indexed under native-prototype/bin/build-archive/training3-native-tread-90badaa8-20261116 after exact live-process and resolved boundary checks. Canonical1BDB705D reverified; current objects, prior14832969 rollback and fresh profile snapshots retained. No user state changed or extra visible launch. Next fresh tracker and bounded Training4 mud/wash native tread integration; actual refusals determine dependencies. Full faithful goal active/incomplete.
+
 ## Training3 native tread integration installed — 2026-11-16
 
 Recovered -> implemented/tested -> connected to normal Training3 startup -> installed in usual Tanktics shortcut. Source90badaa8/frontendb9466810, codex/playable-integration. Executable1BDB705DF7784E7D1C225958680365B4D90FBF3D8A45C09FC9C8BA6A9830AC9C; world674DC10C103FC3125198E83245C0B6280192F022BA90D01271A79BB29FBF4932; unchanged main5ED155D2C038018D6AE208301A416B538928BF805B261686EDC529B91E1DFD5F. Main unmerged; user acceptance/release promotion not inferred.
