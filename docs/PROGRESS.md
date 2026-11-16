@@ -4,6 +4,12 @@ The normal Tanktics shortcut is unchanged: installed build98D013BC. Development 
 
 The final candidate passes55of56required checks. TimeTrial7's final factory-defense attempt is the only remaining failure. Next: observe its factory health, target assignments and impacts around that defense before changing tactics or implementation. No user test is needed yet. The complete faithful-port goal remains active and incomplete.
 
+## Actual uninterrupted first-gun defense still loses — 2026-11-16
+
+O0 diagnostic compile83407 EXIT0; focused run11535 EXIT1. First gun/radar635 at1429health; seven genuine friendly launches627..501 at targetUID21, no enemy gun-health decrease; real factory dies501 after135ticks. Early assembly interruption is no longer the explanation for this attempt. No claimed fix or full delivery.
+
+Stop expanding tactics: restore protected original two-weapon course input and compare exactly that same instrumented fixture with only the existing legacy factory scheduler selected in a test-only control. This isolates native factory-turn effect (including shared random ordering/poses) from prior installed test-code differences. Record actual factory health, projectile launch/target geometry and shared random state. Production remains5ce13b3d; no presumed accuracy/geometry cause. Preserve unsuccessful tactics source before restoration. Installed98D013BC unchanged; full goal active.
+
 ## First-gun attempt exposes immediate disassembly interruption — 2026-11-16
 
 Optimized44137 EXIT0; focused first-gun course EXIT1, original factory again dies501. First gun/radar ready635 with1429factory health, but next produced gun is already available and driver immediately stops/removes radar; original firing never starts before that teardown. Four-part assembly completes526. This is an ineffective test tactic, not evidence of a first-gun combat failure. Preserve failed exact source/logs then allow actual initial attack to run to the first enemy ownership loss (bounded by actual mission failure/timer), before any second-weapon teardown. Original complete queue and final victory remain required; no production/AI/stat edits. Use O0 for this bounded diagnostic to avoid repeated expensive optimized builds, then optimized final artifact only after focused success. Installed98D013BC unchanged; full goal active.
