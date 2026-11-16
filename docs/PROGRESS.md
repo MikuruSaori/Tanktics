@@ -1,3 +1,13 @@
+## Training3 native tread candidate clears focused checks — 2026-11-16
+
+O0 compile70248 EXIT0. Genuine rendered training3-ceasefire55781 passes10507checks/3984once-only tread visits; panel60917 passes8227checks/3218visits, same actual radial response and velocity. Existing normal-training3-weapons passes77course/29early-boulder/49rank-switch/4radar guards (assisted course remains supplemental). No runtime-created tread bodies occurred; no factory-born coverage claimed. Sole gameplay delta is Training3 profile admission to the existing shared tread owner. Normal14832969 unchanged. Next protect source, one optimized compile and18same-artifact focused gates, then guarded installation with six fresh profiles. TKT202 gunfire tread-loss/continued harmless catapult clarification matches retained reproduction; installed fix remains pending user verification, no silence/range behavior invented.
+
+## Training3 native tread profile activated in candidate — 2026-11-16
+
+Protected rendered baseline4f7f438a/checkpoint/training3-rendered-input-baseline-20261116 privately backed up before change. Sole production delta adds Training3to existing native tread profile gate. No new class/common/physics/damage/graphical fallback. Genuine resource driver observes actual bound callback, forwarding it unchanged, counting once per actor GENERATION/frame (legitimate slot reuse distinguished), and recording any real runtime-created tread bodies/provenance. RAII restores the production callback on test exit. No forced births, pose/health/RNG/mission writes or fabricated factory requests. Runtime-created does not imply factory-born without provenance.
+
+Next O0same rendered ceasefire and panel plus full existing Training3course/radar/failure gates. Normal14832969unchanged; candidate only implemented/connected in source, not installed or accepted. Observe actual refusal/dependency before broadening.
+
 ## Rendered Training3 genuine baseline passes — 2026-11-16
 
 O0compile11005 EXIT0. New rendered/audio-complete genuine baseline: training3-ceasefire60964 EXIT0,2536checks (resource/cargo/sheep1777prefix, real falling Cease Fire, enemy suppression and guarded crate collection); training3-panel-contact11962 EXIT0,1789checks, actual1radialpanelresponse/nonzero velocity and continued safe world. Existing normal-training3-weapons EXIT0 covers native weapon catalogue/frame plus full77check course,29premature-boulder failure,49missing-rank switch and4radar-deactivation guards. The latter uses documented assisted setup and is not relabeled genuine full-input success.
