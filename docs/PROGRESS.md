@@ -1,3 +1,11 @@
+## Projected final motor matrices and positive emission pass — 2026-11-16
+
+Optimizedfinalcompile50959 EXIT0; finalcore27474 EXIT0. Standard40/Tough40 each317841checks/61440actual motor visits/61440real motor calls/0runtimebirths. Genuine camera/artwork projection produces42native motor emissions in TimeTrial6(L37) in EACH difficulty; other startup populations emit0in128frames, no broader positive-emission claim. Dedicated normal-motor-exhaust passes311checks/17model59particles emitted/drawn/naturally expired along original starter move104,117 (controlled camera focus only); invisible/stale capture guards pass.
+
+Final gameplay sourcee0d6487d/frontendb9466810; exe2504F7C8671A056A4EA63E775F5CA1820615BCAB7123EF6F09B9527CD39B49FA; world10526F78A5C73759B6864E45A2B4E9FAF7B9262534B8143046457C40864CCBFA. Primary motor shared owner uses existing real captured motor class service once, then recovered private/performance/common and actual retirement. No new exhaust algorithm, graphics owner or invented callback. Added actual normal matrix projection hook strengthens earlier tread/radar startup coverage; older nonprojected matrix results remain historical with their visibility limit recorded. Source/tag493569db and followupe0d6487d privately protected.
+
+Deliverybatch70176 currently runs ALL47retained scopes against this same final artifact, plus3new motor scopes for50total. No C++changes pending; installation only after terminal passing results and fresh6profile guarded rollback. Current normal1EFEFF89 unchanged; main unmerged/fullgoal incomplete.
+
 ## Genuine starter route emits/draws/expires17motor particles; matrix projection gap corrected — 2026-11-16
 
 O0emissioncompile54699 EXIT0; normal-motor-exhaust EXIT0/311checks/17actual model59births. Original starter receives normal move104,117, real artwork rectangles are focused for controlled observation, native particles render and first naturally expires. Invisible capture consumes no RNG/births; stale generation refuses. No forced motor power/visibility/health/particle creation. Full normal services now replace obsolete partial-startup fixture.
