@@ -4,6 +4,12 @@ The normal Tanktics shortcut is unchanged: installed build98D013BC. Development 
 
 The final candidate passes55of56required checks. TimeTrial7's final factory-defense attempt is the only remaining failure. Next: observe its factory health, target assignments and impacts around that defense before changing tactics or implementation. No user test is needed yet. The complete faithful-port goal remains active and incomplete.
 
+## Same-fixture scheduler control isolates changed combat outcome — 2026-11-16
+
+O0 diagnostic compile8077 EXIT0; same factory-trial7-scheduler.exe, exact restored original two-weapon input: native EXIT1 (factorydeath501), existing legacy scheduling control EXIT0/5796checks (native victory445). Control flag exists only inside this test fixture, never the normal host; not counted as candidate delivery. Both begin defense with814factoryhealth and identical positions/enemy targets. Native starts586/rng4002297513/yaw1358; legacy585/rng4208966300/yaw1428. Actual native callback firing clocks differ by one; scheduler changes global actor allocation/random ordering. This establishes different simulation histories, NOT a specific RNG/accuracy defect. Printed portable shot position/velocity fields remain0 for native-owned shots and are not authoritative launch geometry; do not use them as geometry evidence.
+
+Unsuccessful early-defense tactics removed; protected prior tags preserve them. Next bounded player-input choice: original two-gun defense targets nearest actual enemy to the PLAYER rather than nearest to factory, using actual positions; nearestref2 is closer/previously took a real hit, unlikeref3-first long approach. Preserve exact source victory/failure, factoryhealth and complete queue/assembly checks. Remove diagnostic legacy switch before final candidate; no production scheduler/aim/damage/RNG changes. Normal98D013BC unchanged and full goal active.
+
 ## Actual uninterrupted first-gun defense still loses — 2026-11-16
 
 O0 diagnostic compile83407 EXIT0; focused run11535 EXIT1. First gun/radar635 at1429health; seven genuine friendly launches627..501 at targetUID21, no enemy gun-health decrease; real factory dies501 after135ticks. Early assembly interruption is no longer the explanation for this attempt. No claimed fix or full delivery.
