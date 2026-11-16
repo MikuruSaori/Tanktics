@@ -1,3 +1,11 @@
+## Time Trial 1 genuine assembly/routing baseline underway — 2026-11-15
+
+Previous goal turn installed TT4native resources/real16-object sorting with17optimized checks and immutable private checkpoints (progress). Fresh tracker has no open/in_progress reports. InstalledA18BBFBF/source5d960e93 protected. Actual part layout shows former fixture's array-index pairings/corner assignments were arbitrary and only worked instantly because it directly attached and translated tanks. New test-only strategy chooses unused nearby actual motors/radars and nearest free authored corner, minimizing real crane construction travel; finished tanks route while next construction runs. No engine AI/planner rule changed.
+
+Moved existing sourceTrialCarrierTravel and sourceTrainingHostFrame templates unchanged before TT1 to reuse them there. Existing TT1 winning driver now calls physicalInput, actual host listener/frame sequence, real magnetic capture, accepted maximumAxis1.0 carrier travel, ordinary release/falling contact and actual select/move packets; no direct attach/translate, carrier pose, health, rank, mission flag/counter or time writes. Original countdown unit-boundary fixture remains separate; original700tick/35second win/loss preserved. Source class9 gate unchanged so far.
+
+O0tt1-input compile57622 live; C++ frozen. Next actual full baseline result; identify specific input/contact/path/timing differences before broadening or changing expectations. Shared templates relocated only, not rewritten. No installed update claimed yet.
+
 ## Next primary candidate: Time Trial 1 real four-corner construction/route and native resources — 2026-11-15
 
 After immutable installed0d122c36 checkpoint, fresh tracker has no open/in_progress reports. Inspecting actual remaining tests corrects an earlier summary: TT2 already executes a complete success API fixture, including cargo, tread changes, checkpoints, burning two partition tiles and source victory, despite its narrow59check output label. It still uses direct component attachment, tread translation/staging and radar/gun fixture rebuilds, so it is NOT a complete genuine-input walkthrough. Do not infer missing mission success logic from that log wording. Preserve the passing fixture and replace its shortcuts later.
