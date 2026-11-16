@@ -927,6 +927,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   l.components.actorMeshTransform=[this](int body,auto& matrix){return playableComponentMeshTransform(body,matrix);};
   l.components.chromeFaceCount=[this](int body,uint16_t& count){return playableChromeFaceCount(body,count);};
   l.components.chromeMesh=[this](int body,PartMesh& mesh,const PartRotation& matrix){return applyPlayableChromeMesh(body,mesh,matrix);};
+  bird.nativeMagnetStyle=[this](){const int index=nativeCarrierLiquidIndex(nativeCarrierTransformActors[2]);if(index!=1)throw std::runtime_error("Missing original magnet graphic feedback owner");const auto& owner=nativeCarrierLiquids[index];return std::array<int,2>{owner.feedback.current(owner.health.flash),owner.feedback.shade};};
   if(playerCarrier.era==3){bird.nativeBodyImage=[this](PartMeshImage& image){return renderPlayableFutureBird(image);};bird.nativeMagnetMatrix=[this](PartRotation& matrix){if(!nativeCarrierTransformOwnersLive()||!nativeCarrierPoses[2].known)return false;for(int row=0;row<3;row++)for(int column=0;column<3;column++)matrix[row][column]=nativeCarrierPoses[2].world[row*4+column];return true;};}
   l.components.temporaryState=[this](int body){stepPlayableTemporaryState(body);};
 
@@ -5642,20 +5643,29 @@ sounds.push_back(enabled);}}
  //482e50: write this graphic, recurse first child, then continue NEXT
  //siblings even when the initial actor is parented. The admitted body profile
  //owns mode writes independently of pending shade writes and common timers.
+ //482e50 only needs the graphic owner; rig489550 has no graphic, while
+ //488250 constructs the magnet graphic. Do not demand damage/recovery owners
+ //from a graphic-only write that reaches a carried component's next sibling.
+ struct NativeActorModeGraphicAccess {ActorGraphicFeedback* graphic=nullptr;const DamageFlash* flash=nullptr;};
+ bool nativeActorModeGraphicAccess(WorldActorLedger::Handle actor,NativeActorModeGraphicAccess& out){
+  if(!actors.valid(actor))return false;const int cls=actors.slots[actor.slot].nativeClass;
+  if(cls==11||cls==3){const int index=nativeCarrierLiquidIndex(actor);NativeActorGeometry geometry;if(index!=(cls==3?1:0)||!nativeCarrierGeometry(actor,geometry))return false;if(cls==11){out={};return true;}auto& owner=nativeCarrierLiquids[index];out={&owner.feedback,&owner.health.flash};return true;}
+  NativeActorFeedbackAccess view;if(!nativeActorFeedbackAccess(actor,view))return false;out={view.graphic,&view.health->flash};return true;
+ }
  bool writeBodySubtreeGraphicMode(WorldActorLedger::Handle actor,int mode,NativeResourceStartupContext* context=nullptr,bool preflight=false){
   if(paused||!physicalLinksReady||(context&&context->source!=&level))return false;
   struct Write {WorldActorLedger::Handle actor;NativeGraphicPool::Handle graphic;ActorGraphicFeedback next;uint64_t shadeRevision=0;};std::vector<Write> writes;std::array<bool,512> seen{};
   std::function<bool(WorldActorLedger::Handle)> walk=[&](auto current){for(int guard=0;guard<512;guard++){
    if(!actors.valid(current)||!physicalLinks.tracked(current)||seen[current.slot]||(context&&!context->graphicKnown[current.slot]))return false;seen[current.slot]=true;
    const auto graphic=context?context->graphicOwners[current.slot]:NativeGraphicPool::Handle{};if(context&&graphic.slot< -1)return false;
-   if(!context||graphic.slot>=0){NativeActorFeedbackAccess view;if(!nativeActorFeedbackAccess(current,view))return false;uint64_t shadeRevision=0;
+   if(!context||graphic.slot>=0){NativeActorModeGraphicAccess view;if(!nativeActorModeGraphicAccess(current,view))return false;if(view.graphic){uint64_t shadeRevision=0;
     if(context){if(const auto owner=view.graphic->nativeOwner.lock();owner&&owner!=context->clockLifetime)return false;NativeGraphicPool::Handle bound;uint64_t modeRevision=0;if(!nativeActorFeedbackGraphicBinding(*context,current,*view.graphic,bound,modeRevision,shadeRevision)||!context->renderNodes||!context->renderNodes->canRelease(context->graphics,graphic))return false;}
-    auto next=*view.graphic;next.write(mode,view.health->flash);if(context)next.nativeOwner=context->clockLifetime;writes.push_back({current,graphic,next,shadeRevision});
+    auto next=*view.graphic;next.write(mode,*view.flash);if(context)next.nativeOwner=context->clockLifetime;writes.push_back({current,graphic,next,shadeRevision});}
    }
    const auto& node=physicalLinks.nodes[current.slot];if(node.first.slot>=0&&!walk(node.first))return false;if(node.next.slot<0)return true;current=node.next;
   }return false;};
   if(!walk(actor))return false;if(preflight)return true;if(context&&!writes.empty()&&!context->actorFeedbackBindings)context->actorFeedbackBindings=std::make_unique<std::array<NativeActorGraphicFeedbackBinding,512>>();
-  for(const auto& write:writes){NativeActorFeedbackAccess view;if(!nativeActorFeedbackAccess(write.actor,view))throw std::runtime_error("Subtree mode lost admitted logical owner");*view.graphic=write.next;if(context){auto& metadata=context->transientGraphicMetadata[write.graphic.slot];metadata.rawMode=uint8_t(uint32_t(mode)<<5);metadata.modeKnown=true;(*context->actorFeedbackBindings)[write.actor.slot]={write.actor,write.graphic,write.next.modeRevision,write.shadeRevision};}}
+  for(const auto& write:writes){NativeActorModeGraphicAccess view;if(!nativeActorModeGraphicAccess(write.actor,view)||!view.graphic)throw std::runtime_error("Subtree mode lost admitted logical owner");*view.graphic=write.next;if(context){auto& metadata=context->transientGraphicMetadata[write.graphic.slot];metadata.rawMode=uint8_t(uint32_t(mode)<<5);metadata.modeKnown=true;(*context->actorFeedbackBindings)[write.actor.slot]={write.actor,write.graphic,write.next.modeRevision,write.shadeRevision};}}
   return true;
  }
  bool writeNativeBodySubtreeGraphicMode(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,int mode,bool preflight=false){return writeBodySubtreeGraphicMode(actor,mode,&context,preflight);}
