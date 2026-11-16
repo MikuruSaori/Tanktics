@@ -1,3 +1,9 @@
+## Installed Training2 checkpoint cleanup complete — 2026-11-16
+
+Installed handoff3ff1fac6 and immutable checkpoint/training2-native-tread-installed-20261116 privately backed up. Seventy-eight closed owned baseline/diagnostic/O0/O2/test artifacts individually SHA-indexed under native-prototype/bin/build-archive/training2-native-tread-5df396e1-20261116 after resolved workspace boundaries and exact live-process checks. Canonical14832969reverified; current reusable world43D6FC2E/main5ED155D2 and priorCDAErollback remain accessible. No live owned compiler/test jobs or extra visible launch; no user profile writes during cleanup.
+
+Next fresh tracker and bounded Training3native tread class/common admission through its real factory/cargo/sheep/panel course. Preserve current source-backed host graphic/expiry/sidebar connections; inspect actual runtime-created part/publication or performance-mode needs if a new refusal occurs, rather than fabricating metadata or expanding to a whole frame rewrite. Full faithful goal active/incomplete.
+
 ## Training2 native tread class/common INSTALLED — 2026-11-16
 
 Delivery: recovered source path -> implemented/tested -> connected to ordinary Training2 startup -> INSTALLED in normal Tanktics shortcut. Gameplay source5df396e1/frontendb9466810, codex/playable-integration. Executable148329695FA163EFEABADE2808421EC082D818E44929C3FF0E3E86E39F71456D; world43D6FC2E37D81944BA6686BBCDEC3C043E90D85B2E69EE438D8CD8EEF507F5BB; unchanged main5ED155D2C038018D6AE208301A416B538928BF805B261686EDC529B91E1DFD5F. Source checkpoint5df396e1/checkpoint/training2-native-tread-source-20261116 privately preserved. Main remains unmerged; no release promotion or user acceptance inferred.
