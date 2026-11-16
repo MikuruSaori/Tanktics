@@ -1,3 +1,11 @@
+## Remaining normal resource profiles pass55same-artifact scopes — 2026-11-16
+
+Delivery83185 EXIT0: ALL55final scopes pass, including actual full Training4boulder/acid/shield/final-switch route and original TimeTrial8cargo/routing/switch victory/timeout, Standard/Tough4profile5399checks/2176nativevisits each, and all retained53component/weapon/carry/AI/patrol/course/menu/protection checks. TT8has nofactory; no claim of factory coverage there. Existing factory-course coverage remains its own retained training scopes. T1/T2empty populations and startup0runtimegeneration/fullmission limits retained; no ticket resolution inferred. Historical legacypatrol/TT5baseline test exceptions remain separate, not falsely counted passing.
+
+Final compile-source96dd29b3, frontendb9466810; exe98D013BCDC78F861CE06A5C0E6436C6C2FCF61F88A984E6668E5CFD9ABBC61A9; world67A4F6D39A61C82AD2932DE8B1D100654B88B409E1A2BFA242EE93B95352EC07; main5ED155D2unchanged. Formatting-only cleanupc0376ad3 changes one trailing-space line; ignore-space-at-eol comparison verifies identical C++semantics/source-line structure to compile source. Current full candidate review against0d6f9777passes. Runtime production delta is only four-profile exact normal resource admission; no mass/velocity/AI/geometry/rule change.
+
+Protect verified tag/private handoff, then guarded fresh6profile install into normal Tanktics shortcut with prior0806D173rollback. Main unmerged/fullgoal incomplete. Next actual resourceParentFeedback class2source/UI audit, not guessed parent ownership or a blanket engine migration.
+
 ## Native resource courses and Standard/Tough profile checks pass — 2026-11-16
 
 Optimizedcompile70048 EXIT0. Same final resource artifact passes genuine full normal-training4-weapons boulder/acid/shield/final-switch course and TimeTrial8foundation900checks with original cargo routing/switch victory/timeout (winner0clock119). TT8has NO factories; earlier planned factory wording corrected, do not claim factory coverage from that course. Standard/Tough four-profile128frame matrices each5399checks/2176once-only resource visits: T4six768,TT8eleven1408,T1/T2zero.0runtimegenerationbirths in startup matrix, not fullmission evidence by itself. No new algorithm/service needed; only exact normal-profile admission.
