@@ -1,3 +1,9 @@
+## Training8 native opening debug gate passes; full combat still pending — 2026-11-16
+
+O0compile21401 EXIT0; focused native-training8-opening14603 EXIT0/19821checks/8995once-only tread visits, exact90-second dual armed wave preserved. Opening runtime0does not prove later birth coverage. Shared common174/maintenance33 EXIT0. Candidate only adds Training8profile to existing tread class/private/common; test observer/diagnostics read actual generation/provenance and failed combat state. No damage/range/AI/physics guess.
+
+Preserve reviewed candidate source/private checkpoint, then optimized same full normal-training8-weapons scenario FIRST. Baseline full course failed group30 atclock10186, so no full-success or normal-build update is claimed. If native course passes, retain that exact artifact for prior24delivery gates (25total), fresh profiles and guarded install. If it fails, inspect saved read-only diagnostics before next bounded change. Existing normalC16408E8/source83c33119 and protected checkpoint remain current. Full faithful goal active/incomplete.
+
 ## Training8 rendered baseline exposes existing later-combat refusal — 2026-11-16
 
 Optimized baselinecompile61112 EXIT0; full normal-training8-weapons8991 EXIT1 before native Training8admission. Opening29/exact deployment+naturalar med defeat5225, starter assembly/boulder174, production/upgrade2187, promotion3389/clock3274 and quicksand survey3412/clock3290 pass. Later enemygroup30 remains alive atclock10186/winner-1/factoryHealth2514/shots1546 after6000normal attack visits. No route diagnostic printed. SourceCombat command already routes through SourceNativeCombat pendingOrder (actor bool ignored there), so do not invent a separate UI-targeting fix. Actual cause unresolved; no original-game discrepancy inferred yet.
