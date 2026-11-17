@@ -1,3 +1,45 @@
+## Current status: water test exposed a tank-side contact gap (2026-11-17)
+
+Active branch: codex/native-boulder-roots. Protected passing source checkpoint remains a0d80cf3 / checkpoint/native-boulder-stack-smoke-20261117. Installed normal executable remains D3ACEDF2/source54103ef1. This turn made diagnostic progress; no gameplay correction or installation is claimed.
+
+Actual evidence: v15/v16/v17 O1 builds compile/link successfully, but native-boulder-liquid fails its survival check. Entry into the authored material-1 pool succeeds by fall frame 8 with health 1024. The boulder rolls along the pool and is removed at fall frame 57 / global tick 117. Root, resource class/common, native squash and compatibility projectile-impact observers did not identify a marking event. Retained cell data confirms the last coordinates remain material-1 water, not quicksand; its recovered table has no liquid damage amount.
+
+V18 diagnostic O0 compiler 83621/link exited 0; the same scope exits 1 with the SAME recorded positions, flags and retirement timing as O1. The additional actual legacy contact observer identifies the cause precisely:
+
+Water legacy outcome tick=117 bodies=40,98 otherType=0 members=6 handled=1 health=1024->-5120
+
+This is not inferred from the retirement sentinel. The existing physics.contactOutcome delegates to resourceContact; its boulder/compound-tank branch unconditionally damages every tank member and then sends packet[0]=4096 to the boulder, without original applied-height/free-mode eligibility. The native boulder query already has dispatchNativeIndependentResourceTankStorage / respondNativeIndependentResourceTank, but the opposite query direction from a compatibility-updated tank can still fall into this old consuming branch. Existing pointPairResponse handles singleton boulder pairs, refused components, and component-first/tank pairs; it does not cover compound tank-first contact with a native-owned boulder. This is a demonstrated integration dependency before delivery, not a reason to change water rules or choose a quieter pool to hide it.
+
+Next bounded action: connect the actual tank-query / native-boulder target to the existing original pair-selection/backout/resource-tank handler. Preserve query-root ordering for backout and actual contacted tank leaf for the original response. Normal tank pose publication already exists as publishPlayableTankContactPose(group); native-owned boulder state must remain authoritative and must not be overwritten from a stale normal view. Publish resulting normal views once the original response completes. Inspect the existing component/tank point-query bridge for the same contract. If a compound query needs its first leaf in ContactSweep, carry that real leaf through the interface rather than assuming the first tracks member. Reuse actual source geometry and damage services; do not merely disable contactOutcome, add immunity, use generic legacy momentum, or require full tank-engine replacement without a demonstrated blocker.
+
+Validation after the connection: exact water scenario with the tank still present, then observable wet pickup/residue/cleanup and source-backed tank contact regression. Keep ordinary boulder dropping onto tanks able to execute original eligible damage; stationary contact must not trigger unconditional destruction. Reassess before following this into broader tank-controller recovery. Other structure contact consumers still need assessment before an optimized install.
+
+All jobs are terminal. O0 v18 was a read-only diagnostic build, not a validated delivery candidate; final optimized validation remains required. Diagnostic observers are confined to existing sourceNormalItemLiquidTests and should be removed once they no longer add development value. Logs under ROOT/native-prototype/bin/native-boulder-roots-v15/v16/v17/v18-liquid-* preserve exact failure evidence. No commercial data or binaries enter Git. Main and all earlier verified milestones remain unchanged. Full port goal is active and incomplete.
+
+## Water trace: entry succeeds, later retirement remains unidentified (2026-11-17)
+
+O1 v16 compiler 42489/link exited 0. The same water scope exits 1 at survival. Bounded diagnostics show body health remains 1024 through frame 56; material 1 and wet mode 2 are established by frame 8. It then moves along the pool: X 3.5 -> 7.11499 -> 10.0297 -> 11.1328, Z 110.5 -> 114.078. At frame 57 it is retired (cleanup result 1), and the normal body view ends at the generic -5120 retirement sentinel. That sentinel alone does not identify a damage packet or cause.
+
+This rules out failure to enter water, but not later collisions, combat, other material/contact changes or legacy cleanup. No water immunity, sinking rule or test wait was changed. Added read-only wrappers around the existing native root visit, resource class/common visit, squash emitter and projectile-impact endpoint to identify which real phase marks the target. Each delegates to the actual original handler; no fake return or event is used. Diagnostics stay in the existing test function and are not normal-play controls.
+
+O1 v17 compilation live session 65540; freeze C++ until terminal. Next exact water rerun and phase evidence. Do not narrow the scenario or relax the survival check before identifying the real retirement. Previous validated boulder source checkpoints remain protected; installed copy/main unchanged.
+
+## First water run: retirement needs diagnosis (2026-11-17)
+
+O1 v15 compiler 41919/link exited 0. native-boulder-liquid exited 1 at the existing assertion that the original item survives a 160-update settling wait. The selected authored material-1 water point is (3.5, 0.577332, 110.5). No unresolved native callback or crash occurred; the actor/body was retired by the time of the assertion. This does not establish why it died or whether the waiting assumption is valid.
+
+Inspected retained source policies: material 1 restores performance and has no liquid damage amount; direct material contact does not mark ordinary class9 boulders dead. Source common damage, actual location/material changes, other contacts, and cleanup must be distinguished by evidence. Do not infer intended sinking, immunity, a water regression, or change physics based on the failed survival assertion alone.
+
+Added bounded read-only diagnostics to the existing test: pre-update position/flags/mode/health, post-update validity/health/material and cleanup result every eight frames and at retirement. Existing survival/result assertions remain. O1 v16 compilation live session 42489; freeze C++ until terminal. Next rerun the exact water scope and inspect the last live state. Installed copy/main remain unchanged; all verified landing/stack/40-level checkpoints are preserved.
+
+## Water validation setup connected (2026-11-17)
+
+Fresh tracker unchanged. Previous turn made progress: source-backed centered/offset stack cases and all 40 resource-frame scopes passed; protected checkpoint a0d80cf3 / checkpoint/native-boulder-stack-smoke-20261117 is privately backed up. The primary delivery candidate remains original independent boulder roots in normal gameplay, based on installed D3ACEDF2/source54103ef1. Do not redefine completion around startup-only checks.
+
+Updated existing sourceNormalItemLiquidTests to call the production initial cached-scene projection helper before warm-up and observe actual cached sprites after every rendered frame. Real level, camera, audio, source mission, magnetic pickup, water selection, residue/emitter clocks and cleanup assertions remain. No liquid physics, material, timer, visibility bit or callback was fabricated or changed. O1 v15 compilation is live session 41919; freeze C++ until terminal. Next link and run native-boulder-liquid, then inspect actual entry/pickup/particle/lifetime results.
+
+Water is a normal boulder interaction needed before installation, not a reason to require the entire native frame. After this result, assess actual normal contact consumers (including attack drops and structures) before choosing the remaining focused checks and optimized candidate. Follow demonstrated missing handlers only; reuse existing typed source contact/damage/common owners, and reassess if a new dependency becomes broad reconstruction. No water or residue result has been claimed. Installed copy and main remain unchanged.
+
 ## Current status: native boulder stacking and 40-level smoke pass (2026-11-17)
 
 Active branch: codex/native-boulder-roots, continuing the normal native boulder delivery candidate. The previous goal turn made progress: real startup projection, full self-test, and normal Stone Age 1/4 landing benchmarks. This turn added source-backed stacking validation and bounded resource frames across all 40 actual level profiles. The installed normal copy is still D3ACEDF2/source54103ef1; this candidate is not installed, merged to main, or user-accepted.
