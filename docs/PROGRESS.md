@@ -1,8 +1,16 @@
+## Optimized full Training4 regression passes; next TKT-208 (2026-11-17)
+
+V27 O2 compile/link EXIT0 and same normal-training4-weapons EXIT0, exact source65ca8a7d/frontendb9466810. Build-record with SHA256 values saved ROOT/native-prototype/bin/native-boulder-roots-v27-o2-build-record.json; full course logs/results retain all weapon/radar and three actual course outcomes. This is newly optimized complete-course validation. V24 source566c6907 shared self/cleanup and47focused results remain retained on production-equivalent source (V27 changes only course test observations). Installed D3ACEDF2 unchanged.
+
+Preserve immutable verified source checkpoint. New normal-priority TKT-208 gets the next bounded menu fix before further boulder structure-consumer work. Locked-era focus must be separated from activation without unlocking progression. Main/menu source baseline should preserve accepted media/controller/display/button histories. Latest actual play logs are course defeat, not evidence of menu hover. Boulder roots still require bounded structure-contact assessment before installation; do not claim delivery or completion. All current compiler/test jobs terminal.
+
 ## Full Training 4 course passes with native boulder roots (2026-11-17)
 
 Source65ca8a7d, diagnostic native-boulder-roots-v26-o0.exe: normal-training4-weapons EXIT0, started17:48:15 and finished17:52:30 local. Actual weapon1927 and radar failure21 checks pass; both premature-boulder-loss courses pass; success course completes actual acid diversion/tread destruction, dry-road approach/s8, real shield release/pickup, shielded acid crossing and final-switch victory. Scene-inclusive complete-course assertions15816 on success; count increase reflects real per-frame scene checks, not newly recovered behavior. Existing assisted tactical placements remain test setup, not an autonomous walkthrough. No production mission predicate, liquid/damage rule or solver was changed to pass.
 
 Test-only correction supplies actual render projection and terrain-backed blended-water observations. Original V24 O2 shared self/cleanup and47 scopes remain historical results on566c6907; V26 full-course result is newly diagnostic O0. Final optimized V27 source65ca8a7d compile is live session22852. Freeze C++ edits until terminal; next link preserved installed frontend, run same fullTraining4 scope on V27, then assess demonstrated remaining structure consumers before installation. Installed normalD3ACEDF2/source54103ef1 and main unchanged. Reviewed source-only branch65ca8a7d and annotated O2checkpointcec23d7a backed up privately. Full port goal active/incomplete.
+
+Tracker update: new TKT-208/internal199 revision1 reports locked-era menu icons cannot be highlighted. Reviewed on2026-11-17; keep open for development. Schedule after the active bounded boulder optimized/fullTraining4 check, before choosing unrelated core work; current compiler remains live so no C++ edit. Latest session4 is a Training4 defeat from prior installed build13:58:57, not menu hover evidence; it neither reproduces nor resolves TKT-208.
 
 ## Training 4 course harness now observes real scene; diagnostic rerun live (2026-11-17)
 
