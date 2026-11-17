@@ -1,3 +1,21 @@
+## Native enemy-hover normal candidate passes — 2026-11-17
+
+Corrected O1v2compile60037/link EXIT0; exact focused runner63521terminal EXIT0. Five scopes PASS on SAMEartifact: normal-native-object-markers, TKT-155(existing pickup/enemy/friendly hover presentation), normal-attached-body-retirement, normal-training1-weapons and normal-training5-weapons. Full Training5success ANDfailure routes passed unchanged; no production adjustment or assertion weakening. New actual enemy-radar clock/image tests pass all six ranks/start/reissue/global visit/tutorial overwrite/leave clear/pause, preserving separate sprite clock, native owner and noallocation/RNG. Original captured artwork descriptor assertions pass.
+
+Implemented and tested; connected to normal gameplay, NOTinstalled yet. Normal20D6C0FB remains canonical. Next reviewed source checkpoint, finalO2build and same focused scopes before guarded normal installation preserving sixfreshprofiles/currentrollback. Existing unchanged deferred Trial5course limitation remains, not reclassified or investigated here. All jobs terminal at this checkpoint; no main merge/useracceptance/releasepromotion.
+
+## Enemy-hover first focused result and viewport correction — 2026-11-17
+
+O1compile59980/link actual EXIT0. v1normal-native-object-markers EXIT1at new enemy-render assertion; later scopes NOTRUN. New fixture incorrectly centered the view on the distant friendly radar while drawing enemy radar, so normal culling correctly omitted it. Changed TESTONLY viewport to actual enemy pose; production unchanged. O1v2compile60037 LIVE, C++FROZEN, ROOTbin/native-enemy-hover-v2-compile.log. Next exact60037terminal/link and repeat focused marker/hover/retirement scopes, then affected normal courses. No new install/verification claim; normal20D6C0FB remains installed.
+
+## Enemy-hover marker connected; focused build pending — 2026-11-17
+
+Fresh tracker1095: onlyTKT-197revision6, comparison/investigation already complete; no new development report. Previous goal turn answered a project estimate and changed no project state; current work resumes the selected native enemy-hover candidate. Original19:0 descriptors117..122 are ENEMYSELECT_G6_R0..5 with caret operation and exact same192,42+32*rank,32x32 rectangles as opaque111..116. Existing captured pixels/caret blend remain unchanged; producer now asserts all six original enemy descriptors.
+
+Normal updateEnemyHover now starts50+rank on eligible genuine radar through existing common/graphic owner; clearEnemyHover clears255/123 while preserving counter. Ordinary enemy rank renderer reads actual117..122; tutorial or cleared actual image suppresses competing rank fallback. Unsupported ownership keeps prior adapter. Friendly modernization and pulse timing unchanged. Added actual normal StoneAge1 enemy radar checks to existing selected-marker fixture: all ranks/start/global-step/reissue, tutorial overwrite/restoration, pause, leave clear, independent sprite clock/noallocation/RNG. Existing radar-removal native clear remains reused, not replaced.
+
+O1compile59980 LIVE, source C++FROZEN; log ROOTbin/native-enemy-hover-v1-compile.log. Next exact59980terminal, link candidate and run normal-native-object-markers plus existing enemy/friendly hover and affected course/retirement scopes. Not installed or newly verified yet; normal20D6C0FB/ad649a33 remains canonical. Main/acceptance untouched.
+
 ## Current status — 2026-11-17
 
 Installed in normal Tanktics: original packed object-marker clock drives component tutorial arrows and selected rank glyphs through the same genuine actor/common/graphic owner. Component tutorial sequence7loops original images0..5; source clear/pause/restart/retirement semantics retained. A tutorial/clear overwrite suppresses a competing selected-rank fallback. Existing friendly-hover rank modernization stays separate. Native ordinary assembly/pickup/attached destruction, regular graphics/clock ownership and all accepted frontend/media/controller/sidebar features retained. Noncomponent tutorial actors and attack event producers are NOTclaimed migrated by this component marker milestone.

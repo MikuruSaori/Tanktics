@@ -70,6 +70,8 @@ function prepareCommandMarkers({write=true,quiet=false}={}){
  //41a690/41a730 reserve group6 for ungrouped tanks. Its original rank icons
  //are gray; colored G0..G5 banks belong to assigned control groups.
  const selectionRows=resource('19:0').toString('ascii').split('*',1)[0].split(/\r?\n/).filter(s=>s.trim()).filter(line=>/^SELECT_G6_R[0-5],/.test(line)),atlas=resource('11:16');
+ //Original117..122 reuse111..116 pixels with caret blend, not a different rank bank.
+ const enemyRows=resource('19:0').toString('ascii').split('*',1)[0].split(/\r?\n/).filter(line=>/^ENEMYSELECT_G6_R[0-5],/.test(line));assert.equal(enemyRows.length,6);enemyRows.forEach((line,i)=>assert.deepEqual(line.split(',').map(s=>s.trim()),[`ENEMYSELECT_G6_R${i}`,'^','192',String(42+i*32),'32','32']));
  const selectionSprites=selectionRows.map((line,i)=>{assert.deepEqual(line.split(',').map(s=>s.trim()),[`SELECT_G6_R${i}`,'O','192',String(42+i*32),'32','32']);const pixels=Buffer.alloc(1024);for(let y=0;y<32;y++)atlas.copy(pixels,y*32,(42+i*32+y)*256+192,(42+i*32+y)*256+224);return {width:32,height:32,pixels};});assert.equal(selectionSprites.length,6);
  const selection=encodeScenery(selectionSprites,[]),bytes=Buffer.concat([head,meshes,sequencesBytes,colors,sine,shade,blend,weapons,integers([selection.length]),selection]),report={models:MODEL_IDS,meshBytes:meshes.length,bytes:bytes.length,sequences:sequences.map(s=>({selector:s.selector,frames:s.frames.length})),colors:[...colors],selectionStyles:6,resources:['12:0','1:0','16:0','17:2','7:0','19:0','11:16'],sha256:g.sha(bytes)};
  if(write){const dir=path.join(__dirname,'world-assets');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'training1-command-markers.bin'),bytes);}
