@@ -3481,6 +3481,17 @@ void sourceItemProtectionTests(){sourceNativeProtectionAreaGeometryTests();sourc
  check(!sim.missionStep&&!sim.missionVisuals&&!sim.missionAmbient&&p.protectionShells.empty(),"Scene adapter teardown clears captured visual/audio callbacks and owned wrappers");std::cout<<checks<<" source original item-forcefield and release checks passed\n";
 }
 
+void sourceNormalPanelOwnerTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ for(int index:{24,26}){
+  auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(index));auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;WorldAudio audio;check(audio.open()&&audio.setVolume(0),"Panel baseline opens actual normal audio");Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();sim.initializePlayableLevelEffects();check(scene.bindConstructorAudio(*sim.nativeResources),"Panel baseline binds original constructor audio");SourceMissionSystems systems(sim,sourcePlayableMissionProfile(index));sim.physicalInput();systems.audio.point=[&](){return sourceMissionSoundPoint(sim,camera);};auto& context=*sim.nativeResources;
+  int count=0,graphics=0,transforms=0,poses=0;
+  for(int slot=0;slot<512;slot++){const auto actor=sim.actors.handle(slot);if(!sim.actors.valid(actor)||sim.actors.slots[slot].nativeClass!=24)continue;++count;NativeActorGeometry geometry;check(sim.nativePanelGeometry(actor,geometry),"Panel resolves actual source record and obstacle");const auto* common=sim.nativeDeviceCommon(context,actor);check(common&&sim.nativeCommonFlags(context,actor)==&common->flags,"Panel has canonical original constructor common flags");WorldActorLedger::Handle parent;check(sim.nativePhysicalParent(actor,parent)&&parent.slot<0,"Source panels remain independent physical roots");check(geometry.bounds[0]==-0xf333&&geometry.bounds[1]==0xf333&&geometry.bounds[4]==-0xf333&&geometry.bounds[5]==0xf333,"Original panel retains fixed XZ bounds");graphics+=context.graphicKnown[slot];transforms+=sim.nativeKnownActorTransformClock(context,actor)!=nullptr;poses+=common->devicePose.known;}
+  check(count>0,"Actual early training supplies authored panels");for(int frame=0;frame<24;frame++){sim.step();sim.render();}
+  std::cout<<"Normal panel level="<<index<<" count="<<count<<" graphics="<<graphics<<" transforms="<<transforms<<" applied="<<poses<<"\n";
+ }
+ std::cout<<checks<<" actual early training panel owner checks passed\n";
+}
 void sourceNormalGateClassTests(){
  int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  auto level=std::make_unique<LoadedLevel>("L:6");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;WorldAudio audio;check(audio.open()&&audio.setVolume(0),"Gate baseline opens real normal audio");Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();sim.initializePlayableLevelEffects();check(scene.bindConstructorAudio(*sim.nativeResources),"Gate baseline binds actual constructor audio");SourceMissionSystems systems(sim,sourcePlayableMissionProfile(6));sim.physicalInput();systems.audio.point=[&](){return sourceMissionSoundPoint(sim,camera);};auto& context=*sim.nativeResources;check(!level->structures.gates.empty()&&sim.playableGateOwnersBound&&sim.playableGateClassBound,"Actual Medieval1 normal startup binds original gate family and class");
