@@ -103,7 +103,7 @@ struct Crane {
  bool pendingClick=false;double clickX=0,clickY=0;
  bool magnetControl=false,magnetArmed=false,pendingMagnet=false;MagnetStreaks magnetStreaks;
  std::function<bool(int)> eligible;
- std::function<void(int)> beforeGrab;
+ std::function<void(int)> beforeGrab;std::function<bool(int)> tankMember;
  std::function<void(int,bool)> attachmentChanged;
  //-1 retains the existing owner;0 refuses;1 means the registered native event completed.
  std::function<int(int)> captureOwner,releaseOwner;
@@ -266,7 +266,7 @@ struct Crane {
   if(tutorial&&!training.control){status="Tutorial controls locked - Space skips narration";return false;}
   const auto& group=c.stacks.at(c.pieces[id].group);if(group.empty())return false;id=group.back();if(!allowed(id)){status="This part is unavailable to this carrier";return false;}
   // 0x477980 / 0x4985e0 select and detach the top component, not the whole tank.
-  const bool wasStacked=group.size()>1;if(beforeGrab)beforeGrab(id);if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
+  const bool wasStacked=group.size()>1||(tankMember&&tankMember(id));if(beforeGrab)beforeGrab(id);if(!c.detachTop(id))return false;auto& p=c.pieces[id];p.airborne=true;if(wasStacked)p.y+=0.5;
   if(keepCarrier&&p.entityType==0){p.state=wasStacked?p.state|9:(p.state&~1)|8;p.assemblyLockTicks=wasStacked?12:0;}
   held=id;attached=!physics;if(!keepCarrier){x=p.x+p.offsetX;z=p.z+p.offsetZ;}if(physics){physics->forget(id);attachmentPoint=keepCarrier?magnetSeekPoint():physics->position(id)+ContactVector{0,3.2,0};falling=-1;}if(!keepCarrier)y=(physics?attachmentPoint.y:p.y)+p.maxY/65536.0-art.minY/65536.0;visible=true;if(!magnetControl)worldSound(sound,4,18,x,p.y,z);status=attached?"Carrying top part - right-click to release":"Magnet pulling part toward claw";return true;
  }

@@ -168,7 +168,7 @@ struct ContactPhysics {
  std::function<void(const ExternalRetirement&)> retireExternal;std::function<void()> externalRetirementsComplete;
  //48c390 publishes a result for every raw UID, including live/empty gaps.
  std::function<void(int,uint8_t)> cleanupResult;uint64_t lifecycleRevision=0;ContactParentBody parentBody;
- std::function<uint32_t(int)> motionRootFlags;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
+ std::function<uint32_t(int)> motionRootFlags;std::function<bool(int)> motionRootCompound;std::vector<ContactMotionMode> leafMotion,wrapperMotion;
  std::function<bool(int,ContactVector&)> rootForceOverride;
  std::function<bool(int)> rootVerticalPrepared;
  std::function<bool(int,uint32_t&)> sourceRootForceFlags;
@@ -195,8 +195,9 @@ struct ContactPhysics {
  std::function<bool(int)> rootPointStep;
  std::function<bool(int,int32_t&)> nativeRootTerrainMinimum;
  ContactMotionMode motion(int id)const{return leafMotion.at(id);}
- ContactMotionMode& rootMotion(int group){return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
- ContactMotionMode rootMotion(int group)const{return c.stacks[group].size()==1?leafMotion.at(c.stacks[group].front()):wrapperMotion.at(group);}
+ bool compoundRoot(int group)const{return motionRootCompound?motionRootCompound(group):c.stacks[group].size()>1;}
+ ContactMotionMode& rootMotion(int group){return compoundRoot(group)?wrapperMotion.at(group):leafMotion.at(c.stacks[group].front());}
+ ContactMotionMode rootMotion(int group)const{return compoundRoot(group)?wrapperMotion.at(group):leafMotion.at(c.stacks[group].front());}
  void requestRootMotion(int group,bool free){if(motionRootFlags&&!c.stacks[group].empty())rootMotion(group).request(motionRootFlags(group),free);}
  void updateRootMotion(int group){
   if(!motionRootFlags||c.stacks[group].empty())return;auto& mode=rootMotion(group);const int id=c.stacks[group].front();const auto pos=position(id);
@@ -206,7 +207,7 @@ struct ContactPhysics {
   if(!mode.freeKnown()){if(std::abs(states[group].velocity.y)<.125&&std::abs(pos.y+minimum/65536.0-terrain/65536.0)<.125)mode.request(flags,false);return;}
   if(mode.refresh(flags,y,y,minimum,terrain,velocity)!=ContactMotionMode::NoRequest&&rootModeInvalidated)rootModeInvalidated(group);
  }
- void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.stacks.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(c.stacks[c.pieces[id].group].size()>1)leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
+ void initializeMotion(){leafMotion.assign(c.pieces.size(),{});wrapperMotion.assign(c.stacks.size(),{});if(!motionRootFlags)return;for(size_t id=0;id<c.pieces.size();id++)if(compoundRoot(c.pieces[id].group))leafMotion[id].request(world.parts[id].flags,false);for(size_t g=0;g<c.stacks.size();g++)updateRootMotion(int(g));}
  bool parented(int group)const{return group>=0&&group==parentBody.group&&parentBody.mass>0&&parentBody.velocity;}
  int responseMass(int group)const{if(parented(group))return parentBody.mass;if(anchoredParent)if(const auto* p=anchoredParent(group))return p->mass;return mass(group);}
  ContactVector responsePosition(int group)const{if(parented(group))return parentBody.position;if(anchoredParent)if(const auto* p=anchoredParent(group))return {p->position[0]/65536.0,p->position[1]/65536.0,p->position[2]/65536.0};return position(c.stacks[group].front());}
@@ -286,7 +287,7 @@ struct ContactPhysics {
  std::vector<ContactObstacle> protectionShells;std::vector<uint8_t> protectedParts;std::vector<bool> protectedObstacles;std::vector<uint8_t> obstacleAlive;
  //Canonical angular dispatch can use the existing body pose without a second motion owner.
  std::function<bool(int,ContactVector,bool,int)> angularUpdate;
- std::function<bool(int,int)> assemblySoundAllowed;WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::deque<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
+ std::function<bool(int,int)> assemblySoundAllowed;std::function<int(int,int)> nativeAssemblyContact;WorldSoundSink sound;const std::array<uint16_t,128>* alignmentAtan=nullptr;ContactWorld world;Components& c;TrainingSession& training;Interactions& interactions;std::deque<ContactState> states;std::vector<uint8_t> driven;std::vector<ContactVector> driveVelocity;std::vector<uint8_t> angularVisible;uint32_t randomState=0;bool tutorial=false;int contacts=0,entries=0,exits=0;std::string status="Contact physics ready";
  ContactPhysics(ContactWorld w,Components& components,TrainingSession& session,Interactions& i):world(std::move(w)),c(components),training(session),interactions(i){liquidKnowledge.reset(world.liquidRegionCount);if(!world.simulationReady)throw std::runtime_error("Level contact coverage/activation incomplete; simulation disabled");if(world.parts.size()!=c.pieces.size())throw std::runtime_error("Contact/component count mismatch");reset();}
  void reset(){removals.clear();protectionShells.clear();protectedParts.assign(c.pieces.size(),0);protectedObstacles.clear();obstacleAlive.assign(world.obstacles.size(),1);states.assign(c.stacks.size(),{});driven.assign(c.stacks.size(),0);driveVelocity.assign(c.stacks.size(),{});angularVisible.assign(c.pieces.size(),1);randomState=0;contacts=entries=exits=0;status="Contact physics reset";initializeMotion();}
  //Part rows and independent group motion rows have separate lifetimes.
@@ -502,6 +503,7 @@ struct ContactPhysics {
    if(fraction<=1){auto entry=a;entry.center=a.center-movement*(1-fraction);entry.center.y=targetTop+a.half.y-1.0/65536;enteredFromAbove=contactOverlap(entry,b);}
   }
   if(a.center.y<=b.center.y&&!enteredFromAbove)return false;
+  if(nativeAssemblyContact){const int result=nativeAssemblyContact(upper,lowerGroup);if(result<0)throw std::runtime_error("Original component assembly lost native admission");status=result?"Original component contact assembled tank":"Original component contact refused assembly";return result!=0;}
   //4897e0 transfers rounded mass-weighted world momentum into the compound.
   int oldGroup=p.group;const int upperMass=mass(oldGroup),lowerMass=mass(lowerGroup);const auto upperVelocity=states[oldGroup].velocity,lowerVelocity=states[lowerGroup].velocity;auto momentum=[&](double upper,double lower){const auto rounded=[](double value){return int32_t(std::nearbyint(float(value)));};const int a=rounded(double(float(upperMass))*double(float(std::trunc(upper*65536)))/65536.0),b=rounded(double(float(lowerMass))*double(float(std::trunc(lower*65536)))/65536.0);return upperMass+lowerMass>0?rounded(double(float(a+b))/double(float(upperMass+lowerMass))*65536.0)/65536.0:0.0;};const ContactVector joinedVelocity{momentum(upperVelocity.x,lowerVelocity.x),momentum(upperVelocity.y,lowerVelocity.y),momentum(upperVelocity.z,lowerVelocity.z)};bool airborne=p.airborne;p.airborne=false;bool ok=tutorial?training.stackContact(upper,lowerGroup):c.stack(upper,lowerGroup,true);if(!ok)p.airborne=airborne;else{states[oldGroup]={};states[lowerGroup].velocity=joinedVelocity;states[lowerGroup].moving=true;for(int id:c.stacks[lowerGroup]){c.pieces[id].airborne=false;if(motionRootFlags)leafMotion[id].request(world.parts[id].flags,false);}if(c.stacks[lowerGroup].size()==2){wrapperMotion[lowerGroup]={};requestRootMotion(lowerGroup,true);}updateRootMotion(lowerGroup);auto point=position(upper);if(!assemblySoundAllowed||assemblySoundAllowed(lowerGroup,upper))worldSound(sound,4,27,point.x,point.y,point.z);status="Compatible contact assembled tank";}return ok;
  }
@@ -652,7 +654,7 @@ struct ContactPhysics {
      if(hit.obstacle&&!parented(int(group))&&sceneContactOutcome&&sceneContactOutcome(id,hit,movement)){contacts++;break;}
      //A native destination-point query is resolved at that actual pose,
      //before its admitted consuming response observes or copies the actor.
-     if(hit.pointQuery){translate(int(group),movement*hit.fraction);if(hit.piece<0||(hit.nativePair?(!pointPairResponse||!pointPairResponse(id,hit.piece)):(!contactOutcome||!contactOutcome(id,hit.piece))))throw std::runtime_error("Admitted source point contact lost response");contacts++;if(hit.nativePair){ground(int(group));water(int(group),false);}break;}
+     if(hit.pointQuery){translate(int(group),movement*hit.fraction);if(hit.piece<0||(hit.nativePair?(!pointPairResponse||!pointPairResponse(id,hit.piece)):(!contactOutcome||!contactOutcome(id,hit.piece))))throw std::runtime_error("Admitted source point contact lost response");contacts++;if(hit.nativePair&&!c.stacks[group].empty()){ground(int(group));water(int(group),false);}break;}
      if(hit.piece>=0&&!parented(int(group))&&!parented(hit.group)&&contactOutcome&&contactOutcome(id,hit.piece)){contacts++;break;}
      const bool heldContact=held>=0&&hit.group==c.pieces[held].group;
      if(!hit.initial&&hit.group>=0&&!heldContact){const int top=c.stacks[hit.group].back();const auto entry=contactSweep(box(id),movement,box(top));
