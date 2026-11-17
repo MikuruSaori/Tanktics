@@ -106,7 +106,7 @@ struct Crane {
  std::function<void(int)> beforeGrab;std::function<bool(int)> tankMember;
  std::function<void(int,bool)> attachmentChanged;
  //-1 retains the existing owner;0 refuses;1 means the registered native event completed.
- std::function<int(int)> captureOwner,releaseOwner;
+ std::function<int(int)> captureOwner,releaseOwner,attractionOwner;
  //-1 retains unsupported legacy inspection paths;0/1 are original contact admission.
  std::function<int(int)> nativeCaptureAdmission;
  std::function<void()> magnetToggled; //477750 ->477800 after toggle/release, before new selection.
@@ -279,6 +279,7 @@ struct Crane {
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
  void step(bool magnetPrepared=false){magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
+   const int nativeAttraction=attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
    const auto difference=attachmentPoint-physics->position(held);seeking=held;
@@ -288,6 +289,7 @@ struct Crane {
    // Retain the convergence envelope, but resolve the final alignment through
    // contacts too. A part above the magnet's lower plane cannot be captured.
    if(!magnetControl&&difference.length()<=1.0/32)seek=difference.y>=0?difference:ContactVector{};
+   }
   }
   // Physical carriers own a captured load's response. Pointer-only Training
   // has no simulated flying root and keeps its accepted contact adapter.
