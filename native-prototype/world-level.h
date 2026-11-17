@@ -7940,7 +7940,7 @@ sounds.push_back(enabled);}}
  //4b50b0->440ce0/466330. The normal group registry supplies the real
  //relative swatch; capture and native program use the same G0..G6 atlas.
  const NativeObjectMarkerClock* playableObjectMarkerState(WorldActorLedger::Handle actor)const{
-  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return nullptr;const int cls=actors.slots[actor.slot].nativeClass;if(cls==0||cls==9||cls==20||cls==28)return nativeBodyContactPose(actor);if(cls==25)return nativeDeviceCommon(*nativeResources,actor);return nullptr;
+  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return nullptr;const int cls=actors.slots[actor.slot].nativeClass;if(cls==0||cls==9||cls==20||cls==28)return nativeBodyContactPose(actor);if(cls==25)return nativeDeviceCommon(*nativeResources,actor);if(cls==33)return nativeReceiverContactCommon(*nativeResources,actor);return nullptr;
  }
  NativeObjectMarkerClock* playableObjectMarkerState(WorldActorLedger::Handle actor){return const_cast<NativeObjectMarkerClock*>(static_cast<const LevelSimulation&>(*this).playableObjectMarkerState(actor));}
  bool playableObjectMarkerEligible(WorldActorLedger::Handle actor)const{return playableObjectMarkerState(actor)&&nativeResources->graphicKnown[actor.slot];}
