@@ -10,6 +10,18 @@ Tracker fresh local snapshot onlyTKT-197revision6completed comparison/investigat
 
 Next: installed checkpoint89577b4bprivately backed up; fresh tracker checked. Primary next candidate is remaining Training1–4/TimeTrial1–4loaded ownership; normal-host Training4special partial prefix identified below. Determine actual ordinary host owners and any duplicate partial initialization; no profile admission without demonstrated dependencies. Keep full-game scope; do not repeat completed campaign/defense admissions or expensive checks absent changed code/failure. Closed trial artifact archival remains bounded housekeeping after coherent installation. Full faithful-port goal remains active.
 
+## Optimized all-level loaded ownership verified — 2026-11-17
+
+Source337a600a/frontendb9466810 O2compile84572actual terminal EXIT0; final batch20500terminal EXIT0. ROOTbin/all-level-loaded-owners-final-results.json holds12unique passing scopes/24logs: eightlevel owner/first-frame proof92checks, actual Training1–4course consumers, TimeTrial1–4victory/timeout foundations, all40normal panel startup profiles, native commands and outcome/retry. Training4radar epochs and part count preserved across its existing early helper plus shared guarded prefix. Old389campaign recipes/full defense combat were not repeated: shared production method/algorithms unchanged; new production delta only admits the eight remaining normal profiles.
+
+EXE980933AC20DC61A636A375601DB3726D0D61B740355312B52494F4D5947173B3; world0513467399C82BA4F6ECCE78156FFB72D7615AFD1104352EB3448B8C6E854051; main5ED155D2unchanged. Assisted fixtures remain explicit, not natural whole-game playthroughs. Fresh tracker onlyTKT-197revision6completed investigation. Next private verified checkpoint and guarded exact-artifact installation against526E2D2Aafter six FRESHprofiles/currentbinary rollback and unchanged40metadata/geometry. No installation/main merge/acceptance/promotion yet.
+
+## Closed campaign/defense trial artifacts archived — 2026-11-17
+
+While final O2compile84572runs with source frozen, archived166closed superseded trial artifacts/300.3MiB individually under ROOTbin/build-archive/closed-campaign-defense-trials-20261117. Actual archive operation EXIT0; selected executable paths proved not running, resolved source/destination containment checked. archive-index.json persisted original paths/hashes BEFORE moves and verifies every final archived identity. Twelve JSON result/evidence link rewrites retain exact original preimage files plus before/after hashes; no lost original JSON evidence. Old trial names in dated handoff history resolve through that index.
+
+Canonical/current objects, installed526E2D2A, all final baseline/candidate copies, current early-level candidate, active compiler output, source worktrees, profiles, native continuation, Downloads/original evidence and protected rollbacks untouched. No deletes or tag moves. Optimized all-level compilation remains the active delivery job84572; next its terminal result and planned12same-artifact scopes.
+
 ## All eight early-level startup and consumer checks pass — 2026-11-17
 
 O1compile4027 actual EXIT0. normal-early-loaded-owners actual EXIT0:92checks/eightlevels; loadedclass2counts0/16/2/5forTraining1–4and0forTimeTrial1–4; carrier/player source UID ownership confirmed in all8. Training4earlyRadar1and radar epochs/partcount unchanged prove shared reuse does not replay its cold setup. No template-recipe assertion used for zero-wrapper trial levels. Each level executes one actual original mission frame and normal render.
