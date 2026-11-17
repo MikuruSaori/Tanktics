@@ -378,7 +378,7 @@ void sourceTankDeploymentTests(){
  const auto seed=p.randomState;const int before=sim.actors.count,group=sim.deployTankTemplate(0,1,20,20,3);check(group>=0,"Deployment constructs an actual original enemy template");
  auto& state=sim.tanks[group];const int root=c.stacks[group].front();const auto members=c.stacks[group];
  check(p.randomState==seed&&sim.actors.count==before+int(members.size())+1&&p.position(root).x==20&&p.position(root).z==20&&p.position(root).y==20,"Native deployment reserves normal actors and sets absolute root height20");
- check(state.deployment.active()&&state.deployment.remainingDelay==3&&!sim.actorReady(group),"Deployment and requested delay block normal tank control");
+ check(state.deployment.active()&&state.deployment.remainingDelay==3&&!sim.actorReady(group),"Deployment and requested delay block normal tank control");check(state.nativeContactFlagsKnown&&(state.nativeContactFlags&0x80u),"485cb0 publishes shared private+B2airborne bit for actual contact and readiness readers");
  bool protectedAll=true;for(int id:members)protectedAll&=(p.world.parts[id].flags&0x40000u)&&!p.protectedParts[id];check(protectedAll,"Every real component receives native damage protection without freezing portable physics");
  check(state.deploymentFactory==sim.factories.front().source&&state.deploymentTarget.actor()==sim.actorOwners.staticActor(state.deploymentFactory,1).slot&&(state.modes.flags&0xc0010000u)==0xc0010000u,"Enemy deployment seeds the actual local factory root attack and native acquisition flags");
  const int health=c.pieces[root].health.value;DamagePacket damage{{100,0,0,0,0,0,0}};sim.damagePart(root,damage);check(c.pieces[root].health.value==health,"Native deployment damage flag protects the actual constructed body");
@@ -387,7 +387,7 @@ void sourceTankDeploymentTests(){
  // Start a clean full descent after separately checking wrapper arithmetic.
  p.states[group].velocity={};for(int id:members)c.pieces[id].spinYaw=0;
  bool descending=false;int ticks=0;for(;ticks<1200&&state.deployment.active();ticks++){const auto previous=p.position(root).y;p.step();sim.stepTankDelay(group);native.step(group);sim.stepTankDeployment(group);descending|=p.position(root).y<previous;}
- check(descending&&ticks<1200&&!state.deployment.active(),"Actual template descends through shared physics and releases deployment on terrain penetration");
+ check(descending&&ticks<1200&&!state.deployment.active(),"Actual template descends through shared physics and releases deployment on terrain penetration");check(state.nativeContactFlagsKnown&&!(state.nativeContactFlags&0x80u),"49d600 clears shared private+B2airborne bit on actual terrain contact");
  check(p.position(root).y+p.world.parts[root].bounds[2]/65536.0>=-1.0/65536&&p.position(root).y<2,"Landing response leaves the original tracks at the terrain surface");
  protectedAll=false;for(int id:members)protectedAll|=(p.world.parts[id].flags&0x40000u)!=0;check(!protectedAll,"Ground contact clears native deployment protection on every surviving component");
  check(state.deployment.remainingDelay==2&&(state.modes.flags&2u)&&!sim.actorReady(group),"Landing reissues saved delay and same wrapper pass consumes its first tick");
