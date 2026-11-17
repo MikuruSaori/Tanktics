@@ -1,3 +1,23 @@
+## Powerup/crate marker candidate passes all affected consumers — 2026-11-17
+
+O1 movable-markers-v1 compile70691/link EXIT0; exact five-scope runner53582 terminal EXIT0. Same-artifact PASS: normal-native-object-markers, normal-training3-weapons, normal-training4-weapons, native-command-phases, normal-training5-weapons. Actual Training3 full course observes17native requests including3powerups and5crates; existing resource/sheep/native glyph/promotion/cleanup/repeat-admission checks and original success/failure/radar-loss assertions remain. Training4real powerup/lesson consumers and Training5full factory/combat success/failure pass. No extra script requests, controls, timings, routes, actor allocations or weakened assertions.
+
+Change is actual eligibility of already-owned class20/28common markers and passive producer coverage; no new graphics constructor or startup path. Existing native common/graphic/node/clock gates and retirement retained. All previous installed behaviors remain. Next source-only reviewed checkpoint and optimized same five scopes before guarded normal installation. Normal59826D9A/source0661d55c remains installed; all jobs terminal at this checkpoint, no main merge/user acceptance/release promotion. Other-class tutorial markers remain unfinished.
+
+## Powerup/crate native markers pass early consumers — 2026-11-17
+
+Previous goal turn made authoritative progress: resource/boulder candidate was installed with eight optimized passes and private immutable checkpoint; current continuation validates next marker classes. Fresh tracker1095 unchanged. O1 movable-markers-v1 compile70691/link EXIT0. Exact runner53582 LIVE, C++FROZEN. Four scopes already PASS on same artifact: normal-native-object-markers, normal-training3-weapons, normal-training4-weapons, native-command-phases. Full Training3 observes17native marker requests:5sheep,3powerups,5crates plus4boulder requests; success/failure/radar-loss assertions retained. Actual class20/28 script requests resolve original selector7/counter16/image0 and native renderer supplier through existing graphic/node/common owners. Last scope normal-training5-weapons remains live; do not claim its result until exact53582terminal.
+
+Installed normal59826D9A/source0661d55c remains unchanged. No new startup constructors were needed for this continuation; do not repeat all40startup without a changed dependency. Next final O1result, reviewed source-only checkpoint, optimized same five affected scopes and guarded normal installation preserving current profiles/rollback. Main/acceptance/release promotion unchanged.
+
+## Powerup/crate marker continuation connected; first build live — 2026-11-17
+
+Fresh tracker1095unchanged, no new development reports. Verified installed resource milestone d41f91a4/tag privately preserved before continuation. Installed normal59826D9A/source0661d55c remains canonical.
+
+Extended actual body-marker eligibility from0/9 to0/9/20/28, retaining actual common/graphic ownership checks in the existing writer. Powerups and crates already own genuine graphics/nodes/clocks via initializePlayablePowerupGraphics/initializePlayableCrateGraphics, and existing native retirement handles their cleanup; no new constructor, copied actor or alternate state added. Existing Training3passive script observer now observes actual class20/28 requests as well as resources and requires genuine powerup ANDcrate producer visits before actual victory. Counts separate sheep/powerup/crate, with sheep classification guarded by class9. No extra events, route/timing changes or weakened existing checks. Other actor classes remain explicit adapters.
+
+O1 native-movable-markers-v1 compile is live; C++FROZEN. Exact live compiler session70691; output ROOTbin/native-movable-markers-v1-world.o/log native-movable-markers-v1-compile.log. Next exact compiler terminal, link then normal-native-object-markers and full normal-training3-weapons; if passed, Training4powerup consumers and lifetime/command scopes before optimized delivery. No powerup/crate-marker installation claim yet.
+
 ## Current status — native resource markers installed — 2026-11-17
 
 Installed in normal Tanktics: class9resource tutorial arrows use actual original common selector/counter/graphic ownership. Boulders now have their recovered regular graphic and cold common clocks, retained through promotion and released through original common cleanup. Existing artwork, enemy/friendly hover markers, physics, collision/pickup restrictions, damage, mission progression, timing and RNG rules are preserved. Other actor-class tutorial markers are not claimed migrated.

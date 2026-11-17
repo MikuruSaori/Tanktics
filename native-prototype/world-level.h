@@ -7932,7 +7932,7 @@ sounds.push_back(enabled);}}
  //4b50b0->440ce0/466330. The normal group registry supplies the real
  //relative swatch; capture and native program use the same G0..G6 atlas.
  bool playableObjectMarkerEligible(WorldActorLedger::Handle actor)const{
-  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return false;const int cls=actors.slots[actor.slot].nativeClass;return (cls==0||cls==9)&&nativeBodyContactPose(actor)&&nativeResources->graphicKnown[actor.slot];
+  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return false;const int cls=actors.slots[actor.slot].nativeClass;return (cls==0||cls==9||cls==20||cls==28)&&nativeBodyContactPose(actor)&&nativeResources->graphicKnown[actor.slot];
  }
  bool writePlayableObjectMarker(WorldActorLedger::Handle actor,uint8_t selector,bool preflight=false){
   if(paused||!playableObjectMarkerEligible(actor))return false;auto& context=*nativeResources;auto* state=nativeBodyContactPose(actor);const auto graphic=context.graphicOwners[actor.slot];
