@@ -134,7 +134,10 @@ struct SourceNativeCombat {
   //4b1760/4b1aa0 preserve a temporary recovery waypoint. Keep the
   //existing structural/ownership-loss cleanup for the ordinary host.
   if(!sim.actorReady(group)||sim.tanks[group].deployment.active()){if(!sim.drive.orderSuspended(group))clearWaypoint(group);sim.syncTankCommandFlags(group);return;}
-  const auto* assembly=sim.activation.assembly(group);if(localOnly&&(!assembly||assembly->owner!=sim.playerCarrier.owner)){auto& state=get(group);if(state.scriptedMove)stepScriptMove(group,state);return;}
+  const auto* assembly=sim.activation.assembly(group);
+  //4b1760 still visits idle/stop modes before any scripted move arrives.
+  //Skipping those fresh actor phases leaves a pending stop to cancel the first move.
+  if(localOnly&&(!assembly||assembly->owner!=sim.playerCarrier.owner)){auto& state=get(group);stepScriptMove(group,state);return;}
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
   if(!sim.bindAcquisition(group))return;auto& state=get(group);auto& controller=sim.acquisition[group];
   const int slot=sim.tankTargets.find(group);if(slot<0)return;const auto& entry=sim.tankTargets.slots[slot];
