@@ -39,7 +39,7 @@ try {
   Copy-Item -LiteralPath 'world-assets/shared-range-indicator.bin' -Destination 'bin/world-assets/shared-range-indicator.bin' -Force
   Copy-Item -LiteralPath 'world-assets/shared-hover-names.bin' -Destination 'bin/world-assets/shared-hover-names.bin' -Force
  }
- $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
+ $training2Companions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-structure-poses.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin')
  # Keep legacy Training1 contact-v2 fixtures separate from the normal shared
  # loader's source-bound contact cache. The terrain/scenery bytes are identical.
  $training1Companions=$training2Companions | Where-Object { $_ -ne '-contact.bin' }
@@ -244,10 +244,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original liquid preparation failed'}
   foreach($suffix in @('-water-layers.bin','-level.bin')){Copy-Item -LiteralPath ('world-assets/stoneage1'+$suffix) -Destination ('bin/world-assets/stoneage1-content'+$suffix)}
  }
- if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-structures.bin')){
+ if($PrepareAssets -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-structures.bin') -or !(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-structure-poses.bin')){
   node .\prepare-level.cjs L:0 --structures
   if($LASTEXITCODE -ne 0){throw 'Original gate/wall structure preparation failed'}
   Copy-Item -LiteralPath 'world-assets/stoneage1-structures.bin' -Destination 'bin/world-assets/stoneage1-content-structures.bin'
+  Copy-Item -LiteralPath 'world-assets/stoneage1-structure-poses.bin' -Destination 'bin/world-assets/stoneage1-content-structure-poses.bin'
  }
  $contactCurrent=$false
  if(Test-Path -LiteralPath 'bin/world-assets/stoneage1-content-contact.bin'){$contactHeader=[IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'bin/world-assets/stoneage1-content-contact.bin'));$contactCurrent=$contactHeader.Length -ge 48 -and [BitConverter]::ToUInt32($contactHeader,4) -eq 7}
@@ -452,7 +453,7 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Original scene powerup preparation failed'}
  }
  # Reviewed original timed courses retain their own data and constructor identities.
- $trialCompanions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-sky-coverage.bin')
+ $trialCompanions=@('.bin','-scenery.bin','-scenery-depths.bin','-scenery-state.bin','-level.bin','-meshes.bin','-sprites.bin','-water-layers.bin','-structures.bin','-structure-poses.bin','-contact.bin','-activation.bin','-mission.bin','-actor-ledger.bin','-mission-text.bin','-tank-templates.bin','-tank-template-components.bin','-tank-template-meshes.bin','-sky-coverage.bin')
  foreach($trialNumber in 1..8){
   $trialName="timetrial$trialNumber"
   $trialLevel="L:$($trialNumber+31)"

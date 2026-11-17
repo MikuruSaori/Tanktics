@@ -61,7 +61,8 @@ inline SourceNavigationSnapshot sourceNavigationSnapshot(const LevelSimulation& 
    state.parented=sim.carrier.attached&&sim.carrier.held>=0&&c.pieces[sim.carrier.held].group==group;
   }else if(state.nativeClass==21||state.nativeClass==24){
    const auto part=std::find_if(level.structures.parts.begin(),level.structures.parts.end(),[&](const auto& s){return s.runtime==slot&&s.reader==int(live.provenance.reader)&&s.offset==live.provenance.offset;});
-   if(part!=level.structures.parts.end()){
+   if(part!=level.structures.parts.end()&&state.nativeClass==24&&sim.playablePanelOwnersBound){NativeActorGeometry geometry;const auto* common=sim.nativeResources?sim.nativeDeviceCommon(*sim.nativeResources,row.handle):nullptr;WorldActorLedger::Handle parent;if(common&&sim.nativePanelGeometry(row.handle,geometry)&&sim.nativePhysicalParent(row.handle,parent)){pose(geometry.position,horizontal(geometry.bounds),common->flags);state.parented=parent.slot>=0;row.currentKnown=nativeGraphic();}}
+   else if(part!=level.structures.parts.end()){
     const auto bounds=state.nativeClass==24?std::array<int32_t,4>{{-0xf333,0xf333,-0xf333,0xf333}}:horizontal(sourceNavigationMeshBounds(level.meshes.parts.at(part->mesh)));
     pose(part->position,bounds,state.nativeClass==24?(initial&0xbff77735u)|0x302700u:(initial&0xbfff77ffu)|0x202300u);if(!part->alive)state.flags&=~4u;
    }
