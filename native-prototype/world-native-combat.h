@@ -100,8 +100,8 @@ struct SourceNativeCombat {
   if(!sim.actors.nativeCleanupResult(uid,retired))throw std::runtime_error("Missing native follow target retirement observation");
   if(!(modes.flags&0x600u)){if(!sim.nativeResources)throw std::runtime_error("Missing native follow target pose owner");NativeActorCachedPose::Matrix matrix;if(!sim.resolveNativeActorAppliedMatrix(*sim.nativeResources,actor,matrix))throw std::runtime_error("Missing native follow target applied pose");state.goal=state.move;state.goal.x=NativePathDescriptor::coordinate(matrix[3]);state.goal.z=NativePathDescriptor::coordinate(matrix[11]);modes.flags|=0x200u;modes.routeInitialized=true;}else if((modes.flags&0x40000000u)&&!(modes.flags&0x20000000u))modes.flags|=0x10000000u;return true;
  }
- //Training2 still bounds autonomous enemy combat separately. Its explicitly
- //scripted movement uses the same mode/path phases without enabling guessed AI.
+ //Focused fixtures may isolate nonlocal combat. Explicit script movement
+ //still uses original mode/path phases; normal level bindings are unrestricted.
  void stepScriptMove(int group,State& state){
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
   TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}if(phase==TankOrderPhases::AttackInitialize||phase==TankOrderPhases::AttackActive)return;if(stepFollow(group,state,phase))return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);if(event.resetTarget)resetTarget(group,state);if(event.cancelMovement)cancelMovement(group,state);if(phase==TankOrderPhases::MoveInitialize)state.move=state.pendingMove;if(event.startMovement)state.goal=state.move;});
