@@ -15,6 +15,8 @@ struct MissionHighlightTarget {SceneryInstance pose{};int centerX=0,width=0,heig
 struct MissionHighlights {
  Scenery artwork;bool enabled=false;std::vector<uint8_t> active;std::vector<uint32_t> revisions;std::vector<int> frames;
  std::function<bool(int)> requested;std::function<int(int)> sequence;std::function<uint32_t(int)> revision;
+ //A bound native actor supplies its already-ticked image; this reader never advances it.
+ std::function<bool(int,int&)> nativeFrame;
  MissionHighlights(Scenery source,size_t count):artwork(std::move(source)){if(count>1024)throw std::runtime_error("Invalid mission marker capacity");active.resize(count);revisions.resize(count);frames.resize(count);}
  void reset(){std::fill(active.begin(),active.end(),0);std::fill(revisions.begin(),revisions.end(),0);std::fill(frames.begin(),frames.end(),0);artwork.instances.clear();}
  void step(){
@@ -23,7 +25,7 @@ struct MissionHighlights {
   for(size_t ref=0;ref<active.size();ref++){
    if(!requested(int(ref))){active[ref]=false;continue;}
    if(sequence(int(ref))!=7)throw std::runtime_error("Unsupported tutorial marker sequence");
-   const auto current=revision(int(ref));frames[ref]=!active[ref]||revisions[ref]!=current?0:(frames[ref]+1)%6;
+   const auto current=revision(int(ref));int frame=-1;if(nativeFrame&&nativeFrame(int(ref),frame)){if(frame>=6)throw std::runtime_error("Invalid native tutorial image");frames[ref]=frame;active[ref]=frame>=0;revisions[ref]=current;continue;}frames[ref]=!active[ref]||revisions[ref]!=current?0:(frames[ref]+1)%6;
    active[ref]=true;revisions[ref]=current;
   }
  }

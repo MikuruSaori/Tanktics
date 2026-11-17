@@ -3,18 +3,20 @@
 // Generation checks are the port's existing lifetime bookkeeping.
 struct SourceMissionHighlights {
  struct Request {
-  SourceMissionActors::HighlightActor target;bool active=false;int sequence=7;uint32_t revision=0;
+  SourceMissionActors::HighlightActor target;bool active=false,nativeMarker=false;int sequence=7;uint32_t revision=0;
   std::array<int,5> geometry{{-1,-1,-1,-1,-1}};std::array<int,4> bounds{};
  };
  LevelSimulation& simulation;SourceMissionActors& actors;std::vector<Request> requests;MissionHighlights arrows;
  SourceMissionHighlights(LevelSimulation& sim,SourceMissionActors& names):simulation(sim),actors(names),requests(WorldActorLedger::Capacity),arrows(loadHighlights(sim.level.world),WorldActorLedger::Capacity){
   arrows.enabled=true;arrows.requested=[this](int slot){const auto& r=requests.at(slot);return r.active&&simulation.actors.valid(r.target.actor);};arrows.sequence=[this](int slot){return requests.at(slot).sequence;};arrows.revision=[this](int slot){return requests.at(slot).revision;};
+  arrows.nativeFrame=[this](int slot,int& frame){const auto& r=requests.at(slot);if(!r.nativeMarker)return false;const int image=simulation.playableObjectMarkerImage(r.target.actor);if(image<0)throw std::runtime_error("Native tutorial marker lost actual graphic owner");frame=image<6?image:-1;return true;};
  }
  SourceMissionHighlights(const SourceMissionHighlights&)=delete;SourceMissionHighlights& operator=(const SourceMissionHighlights&)=delete;
  bool request(int ref,int sequence,bool on){
   if(simulation.paused)return false;const auto target=actors.highlightActor(ref);if(!simulation.actors.valid(target.actor))return false;
-  auto& r=requests.at(target.actor.slot);if(!on){r.active=false;return true;}sequence=uint8_t(sequence);if(sequence!=7)throw std::runtime_error("Unrecovered source mission arrow sequence");
-  r.target=target;r.active=true;r.sequence=sequence;++r.revision;r.geometry={{-1,-1,-1,-1,-1}};return true;
+  auto& r=requests.at(target.actor.slot);const bool native=simulation.playableObjectMarkerEligible(target.actor);if(!on){if(native&&!simulation.writePlayableObjectMarker(target.actor,255))throw std::runtime_error("Native tutorial clear lost actual graphic owner");r.active=false;r.nativeMarker=false;return true;}sequence=uint8_t(sequence);if(sequence!=7)throw std::runtime_error("Unrecovered source mission arrow sequence");
+  if(native&&!simulation.writePlayableObjectMarker(target.actor,uint8_t(sequence)))throw std::runtime_error("Native tutorial request lost actual graphic owner");
+  r.target=target;r.active=true;r.nativeMarker=native;r.sequence=sequence;++r.revision;r.geometry={{-1,-1,-1,-1,-1}};return true;
  }
  void step(){if(!simulation.paused)arrows.step();}
  bool target(int slot,MissionHighlightTarget& out){
