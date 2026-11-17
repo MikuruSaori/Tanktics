@@ -1,3 +1,15 @@
+## TKT-207 runtime placement findings — 2026-11-17
+
+Compiled tkt207-ground-audit-world.o with O1 and linked existing accepted frontend; compiler and normal-training4-weapons runner both EXIT0. All three real course paths (0/1/2) report the same authored starter body0/variant1 at first interactive state and after three ordinary updates/render: physicalY88916, graphicY88916, lower bound63060, terrain63060, gap0, pitch/roll0. Full existing Training4 weapon/mission opening, radar failure, acid diversion, shield and final-switch checks passed on this artifact. Newly observed results, not historical claims.
+
+No raised placement reproduced at those points; this does not disprove a later movement/render/shadow issue or verify pixel equivalence to the original. TKT-207 remains open/development; screenshot or concrete later state can narrow the visual report. No arbitrary geometry/height change, normal installation or acceptance claim. Normal executable remains D3ACEDF2/source54103ef1. Passive test coverage retained on codex/tkt207-tread-height; native physics continuation remains protected at bf14e02b. Next resume its bounded original factory contact connection without treating this report as resolved; reopen the specific placement investigation when additional visual/runtime evidence identifies the condition.
+
+## TKT-207 Training 4 tread placement audit — 2026-11-17
+
+Active branch codex/tkt207-tread-height from installed-source baseline codex/playable-integration/19f8601b. Native boulder continuation preserved separately at codex/native-boulder-roots/bf14e02b, privately backed up and uninstalled. No physics experiment is in the normal executable. Fresh tracker TKT-207 id198 revision3 clarifies Training4 prebuilt basic treads. Priority is a bounded normal-host placement/render audit before resuming boulder factory contact.
+
+Delivery candidate: Training4 ordinary authored starter tank; normal opening/first interactive frames; determine whether actual tread collision bottom or render translation floats above terrain. Existing saved-placement evidence gives exact zero gap (root88916 minus tread25856 = terrain63060), flat footprint, actual tread variant1/model2. This does not establish runtime or visual fidelity. Added passive measurements to existing full normal Training4 course checks; no production geometry/height change, debug control or separate demo. Next compile and run normal-training4-weapons; inspect actual physical/render results before choosing any fix or original comparison. Normal installed D3ACEDF2/source54103ef1 unchanged.
+
 ## Next delivery candidate — native boulder physical roots — 2026-11-17
 
 Previous goal turn was progress: receiver marker source54103ef1 installed and checkpoint289a89aa privately backed up. Fresh tracker unchanged: TKT-197prior completed comparison pending user-only resolution; TKT-205fix verification andTKT-206originalcomparison remain pending. No new higher-priority development report. Current installed D3ACEDF2/source54103ef1 unchanged; no live jobs.
