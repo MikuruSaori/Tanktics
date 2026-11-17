@@ -1,3 +1,9 @@
+## Optimized boulder candidate verified; full Training 4 scene check pending (2026-11-17)
+
+Active branch codex/native-boulder-roots, source566c6907. New actual O2 artifact native-boulder-roots-v24-o2.exe SHA25627411e94ec9dcd5675f9a47442cb2869f84cbebba56a91110fef9a76a214c7c7 passes all47 focused scopes: normal tank/boulder true contact, native damage, liquid pickup/residue, crane input, three StoneAge4 stack placements and resource frames in all40 levels. Same artifact passes full self-test and shared cleanup. Build identity and exact results retained in ROOT/native-prototype/bin/native-boulder-roots-v24-o2-*.json. These are newly executed optimized results, not installed delivery or full40-mission completion.
+
+Same artifact full normal-training4-weapons exits1 after1927 actual weapon checks and21 radar failure checks pass. Later full course fails at tick1860 on free boulder uid0 requiring force/pose snapshot. This older course harness lacks normal initial/per-frame renderer projection; normal production host already observes it. Next bounded action: supply the actual scene observations in this course harness, preserving original frame/action/mission outcomes, then rerun. Do not waive it or label full Training4 passing. InstalledD3ACEDF2/source54103ef1 and main unchanged. Fresh tracker reviewed; no new/reopened reports override this candidate. TKT207 remains unreproduced after zero-clearance source/runtime audit, not resolved. Goal active/incomplete.
+
 ## Current status: native tank/boulder contact bridge verified diagnostically (2026-11-17)
 
 Active branch codex/native-boulder-roots. The previous turn identified the legacy water/tank false contact; this turn connected the missing tank-query direction to original geometry, actual first/second leaves, source backout and native damage services. No gameplay rule, damage value, immunity or alternate solver was invented. Main and the installed normal copy are unchanged.
