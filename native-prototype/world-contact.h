@@ -158,6 +158,9 @@ struct ContactPhysics {
  // Stationary source parents retain child colliders but own impulse response.
  std::function<const ContactObstacle*(int)> anchoredParent;
  bool resourceDynamics=false;std::vector<int> removals;std::function<int(int)> bodyRetirementUID;
+ enum class BodyRetirementResult {Unhandled,Handled,Unresolved};
+ std::function<BodyRetirementResult(int,bool)> bodyRetirement;
+ std::function<bool(int)> bodyRetirementMark;
  //A source-less external root is admitted by its real actor owner; portable
  //resource/body events still require a nonnegative source identity.
  struct ExternalRetirement {int uid=-1,body=-1,source=-1;};
@@ -216,7 +219,7 @@ struct ContactPhysics {
  }
  //480190 marks actor flag0x10 unconditionally; scripted removal bypasses damage
  // protection, while both routes share the existing deferred body cleanup.
- bool queueBodyRetirement(int id,bool scripted){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||(protectedParts[id]&1)||(!scripted&&protectedParts[id]))return false;protectedParts[id]|=1;removals.push_back(id);return true;}
+ bool queueBodyRetirement(int id,bool scripted){if(id<0||id>=int(c.pieces.size())||!c.pieces[id].active||(protectedParts[id]&1)||(!scripted&&protectedParts[id]))return false;if(bodyRetirementMark&&!bodyRetirementMark(id))return false;protectedParts[id]|=1;removals.push_back(id);return true;}
  bool retireSingleton(int id){return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&c.stacks[c.pieces[id].group].size()==1&&queueBodyRetirement(id,false);}
  bool retireDamagedMember(int id){return queueBodyRetirement(id,false);}
  bool retireScriptedMember(int id){return queueBodyRetirement(id,true);}
@@ -257,9 +260,10 @@ struct ContactPhysics {
   for(int body:removals){const int uid=bodyRetirementUID?bodyRetirementUID(body):-1;if(bodyRetirementUID&&(uid<0||uid>=512))throw std::runtime_error("Unknown deferred body retirement UID");plan.push_back({uid,body,-1,false,false});}
   for(const auto& e:external){if(e.uid<0||e.uid>=512||e.source< -1||(e.source<0&&e.body!=-1)||e.body< -1||(e.body>=0&&bodyRetirementUID(e.body)!=e.uid))throw std::runtime_error("Unknown external retirement UID");plan.push_back({e.uid,e.body,e.source,true,false});}
   if(bodyRetirementUID){std::stable_sort(plan.begin(),plan.end(),[](const auto& a,const auto& b){return a.uid<b.uid;});std::vector<Entry> unique;for(const auto& e:plan){if(!unique.empty()&&unique.back().uid==e.uid){auto& previous=unique.back();if(previous.body<0||previous.body!=e.body||previous.external==e.external||previous.merged)throw std::runtime_error("Aliased deferred retirement UID");previous.merged=true;previous.source=e.source;}else unique.push_back(e);}plan=std::move(unique);}
+  for(const auto& entry:plan)if(entry.body>=0&&bodyRetirement&&bodyRetirement(entry.body,true)==BodyRetirementResult::Unresolved)throw std::runtime_error("Unresolved native body retirement admission");
   std::vector<int> groups;
   std::vector<int> consumed;
-  for(size_t visit=0;visit<plan.size();visit++){const auto e=plan[visit];clearResultGap(e.uid);if(e.body<0)retireExternal({e.uid,e.body,e.source});else{const int id=e.body,group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);c.remove(id);consumed.push_back(id);}
+  for(size_t visit=0;visit<plan.size();visit++){const auto e=plan[visit];clearResultGap(e.uid);if(e.body<0)retireExternal({e.uid,e.body,e.source});else{const int id=e.body,group=c.pieces[id].group;if(std::find(groups.begin(),groups.end(),group)==groups.end())groups.push_back(group);const auto result=bodyRetirement?bodyRetirement(id,false):BodyRetirementResult::Unhandled;if(result==BodyRetirementResult::Unresolved)throw std::runtime_error("Native body retirement lost actual cleanup ownership");if(result==BodyRetirementResult::Unhandled)c.remove(id);else if(c.pieces[id].active)throw std::runtime_error("Native body retirement did not consume admitted body");consumed.push_back(id);}
    if(cleanupResult){cleanupResult(e.uid,1);nextResultUID=e.uid+1;}
    //48c390 rereads later UIDs after a wrapper destructor marks children.
    //Earlier UIDs retain their mark for the next pass; never discard them.
