@@ -214,7 +214,6 @@ void sourceScriptAttackPacketTests(){
  }check(!sim.actorAttackPacket,"Mission teardown removes its owned native attack packet sink");
  std::cout<<checks<<" original mission attack packet, readiness and protected-target checks passed\n";
 }
-void sourceNativeRouteDiagnostic(LevelSimulation&,const SourceMissionSystems&,int);
 void sourceScriptMovePacketTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(const char* selector:{"L:0","L:25"}){
