@@ -1,3 +1,15 @@
+## V40 optimized full validation passes (2026-11-17)
+
+Exact source57c7726d/frontendd0f7e178, V40O2 EXE48d12e4c7f6c737ca22743768cd23f6503bd488c2c1c51fdbb95cdd090a4c8bb; worldd94450c81c58f60c430f4dff1159d01fabac886d445a40cb00d8d112a272ce54; installed mainobject9272851Funchanged. Focused runner99358terminalEXIT0: all53scopes, including5normalstructures, tank/bouldertruecontact+damage, normalpickup/water,3StoneAge4stack placements,40levelresourceframes and fullTraining4weapon/radar/failure/successcourses. Same exact artifact full commoncleanup/selfalso newlyEXIT0. Exact result/build records ROOTbin/native-boulder-roots-v40-o2-*.json. These prove listed scopes, not40fullmissions or missing special pair directions.
+
+Prior turn and this turn are progress: connected actual common contactcases and verified optimized consumer courses. Preserve immutable source checkpoint now. Next closed-gate/post normal drop probes using existing SourceGateScene/controller private flags/positions/yaw; source496e40gate-firstshared then496e80POSITIONshovewhileclosingflag8, with existing original4b8110vector helper and actualpose setter. Earlier velocity terminology corrected before any gateimplementation. Alljobs terminal; current installedD8DC59E8/world54103ef1not replaced; TKT208verificationpending. Goalactive/incomplete.
+
+## Gate research correction before implementation (2026-11-17)
+
+Rechecked original484fd0, called by496e80. It is the actual logical-position/subtree/grid setter: removes/reinserts unparented root registration, writes e8/ec/f0position and matrix translations, propagates child displacement and sets dirty1000. Therefore496e80is a closing-gate POSITION shove (yaw-rotated localZ-0x4ccc), NOTvelocity addition or a separate free-mode request. Earlier research wording below was wrong; no such invented impulse was implemented.496e40first calls496130shared gate-first, then position shove only while privateflag8is set. Existing genuine native pose setter is the correct reuse target if normal gate contact proves required. Exact setter artifact retained with this investigation.
+
+V40O2compile/link success; focused runner99358currently live, all first52scopes alreadyEXIT0including5structures, boulder/tank/input/water/stack and40resource-frame scopes; fullTraining4still pending. Same V40artifact full common-cleanup and self tests newlyEXIT0. Do not edit C++ until99358terminal. No installed update or main merge.
+
 ## Live optimized structure candidate compile (2026-11-17)
 
 Source57c7726d/tagcheckpoint/native-boulder-five-structure-contacts-20261117privatelypushed; V40O2compile live session49804. Freeze C++ until exact session terminal. Next link new installed frontendmainobject9272851F(d0f7e178), not older branchfrontend, then focused regression runner. No V40test/installation result exists yet. InstalledD8DC59E8/world54103ef1unchanged. Remaining special contact directions listed below; preserve actual geometry/leaf/order and original handlers.
