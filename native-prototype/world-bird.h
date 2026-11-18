@@ -5,7 +5,7 @@ struct BirdMagnet {
  Crane& crane;PartMeshes meshes;int era=0;bool enabled=false,known=false,magnetOn=false;int frame=0,magnetFrame=0,yaw=0,pitch=0,roll=0;double previousX=0,previousZ=0;
  ModelAnimationClock nativeWingClock;
  std::function<std::array<int,2>()> nativeMagnetStyle;std::array<int,2> cachedMagnetStyle{{-1,-1}};
- NativeChromeMaterial chrome;std::function<bool(PartMeshImage&)> nativeBodyImage;std::function<bool(PartRotation&)> nativeBodyMatrix;std::function<bool(std::array<int,2>&)> nativeBodyStyle;std::array<int,2> cachedNativeBodyStyle{};std::function<bool(std::array<int32_t,3>&)> nativeBodyPosition;PartRotation cachedNativeBodyMatrix{};bool cachedNativeBodyMatrixKnown=false;std::function<bool(PartRotation&)> nativeMagnetMatrix;
+ bool nativeClassSoundOwned=false;NativeChromeMaterial chrome;std::function<bool(PartMeshImage&)> nativeBodyImage;std::function<bool(PartRotation&)> nativeBodyMatrix;std::function<bool(std::array<int,2>&)> nativeBodyStyle;std::array<int,2> cachedNativeBodyStyle{};std::function<bool(std::array<int32_t,3>&)> nativeBodyPosition;PartRotation cachedNativeBodyMatrix{};bool cachedNativeBodyMatrixKnown=false;std::function<bool(PartRotation&)> nativeMagnetMatrix;
  bool nativeBankPending=false,nativeWingRatePending=false;int nativeWingRate=1;std::array<int32_t,3> nativeBankVelocity{};
  std::array<int,2> slots{};std::array<PartMeshImage,2> images;std::array<int,5> cached{-1,-1,-1,-1,-1};
  std::function<bool(PartMeshImage&,MagnetStreaks::Point&)> nativeStreakImage;std::function<std::array<int,4>()> nativeStreakViewport;std::array<int,4> streakViewport{};
@@ -21,7 +21,7 @@ struct BirdMagnet {
  int nativeAnimationRate(int speed)const{return era==2?nativeWingRate:era?(speed<0x4ccc?1:speed<=0x7fff?2:3):(speed<0x6666?1:speed<=0xb332?2:3);}
  int renderRate(double speed)const{return era==2?nativeWingRate:era?(speed<0x4ccc/65536.0?1:speed<=0x7fff/65536.0?2:3):rate(speed);}
  void install(Scenery& scene){for(int i=0;i<2;i++){slots[i]=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});}streakSlot=int(scene.sprites.size());scene.sprites.push_back({1,1,{0},{0}});enabled=true;reset();}
- void reset(){nativeWingClock={};nativeWingRatePending=false;nativeWingRate=1;nativeBankPending=false;nativeBankVelocity={};known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};cachedMagnetStyle={-1,-1};streakRevision=UINT64_MAX;}
+ void reset(){nativeClassSoundOwned=false;nativeWingClock={};nativeWingRatePending=false;nativeWingRate=1;nativeBankPending=false;nativeBankVelocity={};known=magnetOn=false;frame=magnetFrame=yaw=pitch=roll=0;cached={-1,-1,-1,-1,-1};cachedMagnetStyle={-1,-1};streakRevision=UINT64_MAX;}
  static PartVector magnetScale(int frame){constexpr int coefficients[7][3]={{65536,65536,65536},{72089,65536,52428},{65536,65536,65536},{58982,65536,78643},{65536,65536,65536},{63897,67174,63897},{62259,68812,62259}};return {coefficients[frame%7][0]/65536.0,coefficients[frame%7][1]/65536.0,coefficients[frame%7][2]/65536.0};}
  static int rate(double speed){return speed<0x6666/65536.0?1:speed<=0xb332/65536.0?2:3;}
  static int approach(int current,int target){return (current+int(std::floor(partAngularSigned(target-current)/4.0)))&4095;}
