@@ -6445,7 +6445,14 @@ sounds.push_back(enabled);}}
  //through49ae00's existing matrix/child/grid writers without integrating again.
  //visitNativeTankContactPose already snapshots once in491680's actor phase.
  bool publishPlayableTankContactPose(int group){
-  if(paused||bodyDynamics==BodyDynamics::NativeConstructor||group<0||group>=int(tanks.size())||!tanks[group].live||level.components.stacks[group].empty())return false;auto* root=nativeTankContactPose(group);if(!root)return false;const auto logical=SourceCombat::fixedPoint(physics.position(level.components.stacks[group].front()));const auto angles=nativeTankContactAngles(group);const auto before=NativeTankRootPoseUpdate::prepare(root->flags,logical,root->pose.previousPosition);const auto decision=NativeTankRootPoseUpdate::finish(before,angles,root->pose.previousAngles);return applyNativeTankContactPose(group,decision,root->flags,logical,angles);
+  if(paused||bodyDynamics==BodyDynamics::NativeConstructor||group<0||group>=int(tanks.size())||!tanks[group].live||level.components.stacks[group].empty())return false;auto* root=nativeTankContactPose(group);if(!root)return false;const auto logical=SourceCombat::fixedPoint(physics.position(level.components.stacks[group].front()));const auto angles=nativeTankContactAngles(group);const auto before=NativeTankRootPoseUpdate::prepare(root->flags,logical,root->pose.previousPosition);const auto decision=NativeTankRootPoseUpdate::finish(before,angles,root->pose.previousAngles);if(!applyNativeTankContactPose(group,decision,root->flags,logical,angles))return false;
+  //49c130/49c150 levels an immersed boat; the following original root pose
+  //update also republishes every child. Compatibility bank alignment stored
+  //rotated member centers, so copying only the new angles left upper parts
+  //beside an upright tank. Reuse the actual cached child positions after the
+  //root subtree update, without integrating or snapshotting a second time.
+  if(nativeBoat(group)&&!tanks[group].deployment.active()&&!physics.states[group].grounded&&physics.states[group].submerged)for(int body:level.components.stacks[group])writeNativeTankMemberPhysicalPosition(body);
+  return true;
  }
  void publishPlayableTankContactPoses(){
   if(paused||bodyDynamics==BodyDynamics::NativeConstructor||!nativeSharedTransientTick)return;for(int group=0;group<int(tanks.size());group++)if(tanks[group].live&&!level.components.stacks[group].empty())if(!publishPlayableTankContactPose(group))throw std::runtime_error("Ordinary tank lost original pose/member/grid publication");
