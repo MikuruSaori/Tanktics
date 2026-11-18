@@ -408,3 +408,6 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 
 
 2026-11-17 user explicitly requests controller stick sensitivity increased by20percent for BOTHregular movement and V/R1flight. Apply one1.2outputgain after the existing stick curve/flight ramp, retaining deadzones, curve shape, ramp timing, heading retention and existing zoom scaling. Nominal regular peak12->14.4and Vpeak20->24 before original native packet quantization. Mouse/keyboard and right-stick zoom tuning are unchanged. This is an accepted intentional controller modernization; actual validation/installation state is recorded in PROGRESS.md.
+
+## Android prototype input adaptation (2026-11-17)
+User requested an isolated Android prototype, targeting Samsung Galaxy S24 Ultra. Landscape touch movement/action overlay and Android Back-to-Escape mapping are intentional platform adaptations, not recovered original controls. They feed the existing SDL/controller gameplay handlers. App-private storage is a platform dependency. Skipped Windows-only movies and absent Android thumbnails are temporary prototype limitations, not accepted replacements or mainline feature removals. Normal PC game unchanged; no main merge or user acceptance inferred.

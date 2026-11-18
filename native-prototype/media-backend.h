@@ -2,11 +2,13 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#if defined(_WIN32)
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <propvarutil.h>
+#endif
 #include <SDL3/SDL.h>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +23,7 @@
 // Host-owned media backend. Native event selection is separate from decoding.
 // Windows Media Foundation decodes the user's enhanced H264/AAC files directly;
 // no generated multi-gigabyte RGB caches or external player process is needed.
+#if defined(_WIN32)
 template<class T> struct MediaPtr {
  T* value=nullptr;~MediaPtr(){if(value)value->Release();}
  MediaPtr()=default;MediaPtr(const MediaPtr&)=delete;MediaPtr& operator=(const MediaPtr&)=delete;
@@ -41,6 +44,8 @@ struct EnhancedMovie {
  bool next(){while(!ended){MediaPtr<IMFSample> sample;DWORD flags=0;mediaRequire(reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,0,nullptr,&flags,&timestamp,sample.put()),"Decode movie frame");if(flags&MF_SOURCE_READERF_ERROR)throw std::runtime_error("Movie video stream failed");if(flags&MF_SOURCE_READERF_ENDOFSTREAM){ended=true;return false;}if(!sample.value)continue;MediaPtr<IMFMediaBuffer> buffer;mediaRequire(sample->ConvertToContiguousBuffer(buffer.put()),"Read decoded movie pixels");MediaPtr<IMF2DBuffer> twoD;pixels.resize(size_t(width)*height*4);if(SUCCEEDED(buffer->QueryInterface(IID_IMF2DBuffer,reinterpret_cast<void**>(twoD.put())))){BYTE* bytes=nullptr;LONG stride=0;mediaRequire(twoD->Lock2D(&bytes,&stride),"Lock movie pixels");for(uint32_t y=0;y<height;y++)std::memcpy(pixels.data()+size_t(y)*width*4,bytes+ptrdiff_t(y)*stride,size_t(width)*4);twoD->Unlock2D();}else{BYTE* bytes=nullptr;DWORD length=0;mediaRequire(buffer->Lock(&bytes,nullptr,&length),"Lock packed movie pixels");if(length<pixels.size()){buffer->Unlock();throw std::runtime_error("Truncated decoded movie frame");}std::memcpy(pixels.data(),bytes,pixels.size());buffer->Unlock();}return true;}return false;}
  std::vector<uint8_t> audio(const std::filesystem::path& path){MediaPtr<IMFSourceReader> sound;openReader(path,sound,false);MediaPtr<IMFMediaType> type;mediaRequire(sound->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM,type.put()),"Read decoded PCM format");audioRate=MFGetAttributeUINT32(type.value,MF_MT_AUDIO_SAMPLES_PER_SECOND,0);audioChannels=MFGetAttributeUINT32(type.value,MF_MT_AUDIO_NUM_CHANNELS,0);if(audioRate<4000||audioRate>96000||audioChannels<1||audioChannels>2||MFGetAttributeUINT32(type.value,MF_MT_AUDIO_BITS_PER_SAMPLE,0)!=16)throw std::runtime_error("Unsupported decoded movie PCM format");std::vector<uint8_t> pcm;for(;;){MediaPtr<IMFSample> sample;DWORD flags=0;LONGLONG at=0;mediaRequire(sound->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM,0,nullptr,&flags,&at,sample.put()),"Decode movie audio");if(flags&MF_SOURCE_READERF_ERROR)throw std::runtime_error("Movie audio stream failed");if(sample.value){MediaPtr<IMFMediaBuffer> buffer;mediaRequire(sample->ConvertToContiguousBuffer(buffer.put()),"Read movie PCM");BYTE* bytes=nullptr;DWORD length=0;mediaRequire(buffer->Lock(&bytes,nullptr,&length),"Lock movie audio");if(length>64*1024*1024-pcm.size()){buffer->Unlock();throw std::runtime_error("Movie audio exceeds limit");}pcm.insert(pcm.end(),bytes,bytes+length);buffer->Unlock();}if(flags&MF_SOURCE_READERF_ENDOFSTREAM)break;}if(pcm.empty()||pcm.size()%(2*audioChannels))throw std::runtime_error("Missing or malformed movie audio");return pcm;}
 };
+
+#endif // Windows movie decoder
 
 //406840/4065a0 use ZERO-BASED CD table indices,40e570 stores track(i+1).
 // Preserve physical disc numbering: logical1=track02, era game6=track07.

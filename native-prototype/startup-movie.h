@@ -64,6 +64,7 @@ struct OpeningMoviePresentation {
  ~OpeningMoviePresentation(){if(enabled){SDL_SetRenderLogicalPresentation(renderer,width,height,mode);SDL_SetRenderViewport(renderer,customViewport?&viewport:nullptr);SDL_SetRenderClipRect(renderer,clipped?&clip:nullptr);SDL_SetRenderScale(renderer,scaleX,scaleY);}}
  bool draw(SDL_Texture* texture,int w,int h){if(!enabled)return SDL_RenderTexture(renderer,texture,nullptr,nullptr);int ow=0,oh=0;if(!SDL_GetCurrentRenderOutputSize(renderer,&ow,&oh)||ow<=0||oh<=0)return false;const auto source=openingMovieSource(w,h,ow,oh);return SDL_RenderTexture(renderer,texture,&source,nullptr);}
 };
+#if defined(_WIN32)
 inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={},StartupGamepads* owner=nullptr,bool fillOpening=false){
  OpeningMoviePresentation presentation(renderer,fillOpening);
  EnhancedMovie movie(path);auto pcm=movie.audio(path);StartupGamepads local(!owner);auto& pads=owner?*owner:local;
@@ -78,5 +79,8 @@ inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const 
   SDL_SetRenderDrawColor(renderer,0,0,0,255);if(!SDL_RenderClear(renderer)||(displayed&&!presentation.draw(playback.texture,int(movie.width),int(movie.height)))||!SDL_RenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(4);
  }return StartupResult::Finished;
 }
+#else
+inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer*,const std::filesystem::path&,int,const std::function<bool(const SDL_Event&)>& ={},StartupGamepads* =nullptr,bool =false){SDL_Log("Android prototype: movie playback is not implemented; continuing without clip");return StartupResult::Finished;}
+#endif
 inline StartupResult playMediaMovie(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int id,int volume,const std::function<bool(const SDL_Event&)>& event={}){const auto path=enhancedMoviePath(home,id);if(!std::filesystem::is_regular_file(path)){std::cerr<<"Movie unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}return playEnhancedMovie(window,renderer,path,volume,event);}
 inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads,id==7);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}

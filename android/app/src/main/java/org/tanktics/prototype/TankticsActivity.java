@@ -1,0 +1,57 @@
+package org.tanktics.prototype;
+
+import org.libsdl.app.SDLActivity;
+import android.app.AlertDialog;
+import android.util.Log;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+
+/** App-private extracted data lets the existing C++ file readers remain unchanged. */
+public final class TankticsActivity extends SDLActivity {
+    @Override protected void main() {
+        try {
+            File runtime = new File(getFilesDir(), "runtime");
+            String version;
+            try (InputStream in = getAssets().open("runtime/version.txt")) {
+                version = new String(readAll(in), StandardCharsets.UTF_8);
+            }
+            File marker = new File(runtime, "version.txt");
+            String installed = marker.isFile() ? new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8) : "";
+            if (!version.equals(installed)) {
+                runOnUiThread(() -> android.widget.Toast.makeText(this,
+                    "Preparing Tanktics game data…", android.widget.Toast.LENGTH_LONG).show());
+                copyTree("runtime", runtime);
+                // Commit version only after all files copied successfully.
+                Files.write(marker.toPath(), version.getBytes(StandardCharsets.UTF_8));
+            }
+            super.main();
+        } catch (Exception e) {
+            Log.e("Tanktics", "Preparing game data failed", e);
+            runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Tanktics setup failed")
+                .setMessage(e.toString()).setPositiveButton("Close", (d,w) -> finish()).show());
+        }
+    }
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] block = new byte[8192]; int n;
+        while ((n = in.read(block)) != -1) out.write(block, 0, n);
+        return out.toByteArray();
+    }
+    private void copyTree(String asset, File output) throws IOException {
+        String[] children = getAssets().list(asset);
+        if (children != null && children.length > 0) {
+            if (!output.isDirectory() && !output.mkdirs()) throw new IOException("Cannot create " + output);
+            for (String child : children) if (!asset.equals("runtime") || !child.equals("version.txt"))
+                copyTree(asset + "/" + child, new File(output, child));
+        } else {
+            File temporary = new File(output.getPath() + ".tmp");
+            try (InputStream in = getAssets().open(asset); OutputStream out = new FileOutputStream(temporary)) {
+                byte[] block = new byte[65536]; int n;
+                while ((n = in.read(block)) != -1) out.write(block, 0, n);
+            }
+            Files.move(temporary.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+}

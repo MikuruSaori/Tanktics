@@ -1,4 +1,5 @@
 #pragma once
+#ifdef _WIN32
 template<class Menu> inline int frontendMediaFixTests(Menu& menu,SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home){
  int checks=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};
  {Soundtrack music;music.open(home.parent_path()/"game/data/audio/music",43);music.frontend();menu.bindSoundtrack(music);check(music.track==1,"Fresh startup retains the initial frontend theme");
@@ -47,3 +48,10 @@ inline int startupMovieTests(SDL_Window* window,SDL_Renderer* renderer,const std
  SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST);const auto id=SDL_GetWindowID(window);const bool audioBefore=(SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)!=0;for(auto key:{SDLK_SPACE,SDLK_RETURN,SDLK_KP_ENTER,SDLK_A}){event={};event.type=SDL_EVENT_KEY_DOWN;event.key.key=key;check(SDL_PushEvent(&event),"Inject actual startup skip key");const auto began=SDL_GetTicks();check(playStartupMovie(window,renderer,path,0)==StartupResult::Skipped&&SDL_GetTicks()-began<1000,"Actual renderer and audio stream return promptly on key skip");}for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_GAMEPAD_BUTTON_DOWN}){event={};event.type=type;check(SDL_PushEvent(&event),"Inject actual startup button");const auto began=SDL_GetTicks();check(playStartupMovie(window,renderer,path,0)==StartupResult::Skipped&&SDL_GetTicks()-began<1000,"Actual renderer and audio stream return promptly on button skip");}event={};event.type=SDL_EVENT_KEY_DOWN;event.key.key=SDLK_VOLUMEUP;check(SDL_PushEvent(&event),"Inject actual volume key");event={};event.type=SDL_EVENT_QUIT;check(SDL_PushEvent(&event)&&playStartupMovie(window,renderer,path,0)==StartupResult::Quit,"Volume adjustment leaves startup running until the following quit event");
  const auto began=SDL_GetTicks();check(playStartupMovie(window,renderer,path,0)==StartupResult::Finished&&SDL_GetTicks()-began>=movie.duration(),"Unskipped original movie completes its real frame/audio timeline");check(SDL_GetWindowID(window)==id&&((SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)!=0)==audioBefore,"Movie completion/skip retain frontend window and prior audio subsystem ownership");std::cout<<checks<<" original startup movie timing, skip, playback and cleanup checks passed\n";return 0;
 }
+
+#else
+template<class Menu> inline int frontendMediaFixTests(Menu&,SDL_Window*,SDL_Renderer*,const std::filesystem::path&){throw std::runtime_error("Windows movie tests are unavailable in the Android prototype");}
+inline void startupControllerDeviceTests(SDL_Window*,SDL_Renderer*,const std::filesystem::path&){throw std::runtime_error("Windows movie tests are unavailable in the Android prototype");}
+inline void enhancedMediaTests(SDL_Window*,SDL_Renderer*,const std::filesystem::path&){throw std::runtime_error("Windows movie tests are unavailable in the Android prototype");}
+inline int startupMovieTests(SDL_Window*,SDL_Renderer*,const std::filesystem::path&){throw std::runtime_error("Windows movie tests are unavailable in the Android prototype");}
+#endif

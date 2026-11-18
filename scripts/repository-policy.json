@@ -271,6 +271,18 @@
     "native-prototype/menu-options.h",
     "native-prototype/world-sky.h",
     "native-prototype/modernization-settings.h",
-    "native-prototype/menu-button-art.h"
+    "native-prototype/menu-button-art.h",
+    "android/settings.gradle",
+    "android/build.gradle",
+    "android/gradle.properties",
+    "android/app/build.gradle",
+    "android/CMakeLists.txt",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/java/org/tanktics/prototype/TankticsActivity.java",
+    "android/tests/mobile-input.cpp",
+    "native-prototype/platform-mobile.h",
+    "scripts/prepare-android.cjs",
+    "scripts/build-android.ps1",
+    "docs/ANDROID-PROTOTYPE.md"
   ]
 }

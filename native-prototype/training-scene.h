@@ -35,7 +35,9 @@ struct GameplayWindow {
  static void fit(SDL_Window* window,bool wide,bool ten=false,int restoredHeight=0){
   if(!window)return;const float ratio=wide?(ten?16.0f/10:16.0f/9):4.0f/3;
   int width=0,height=0;if(!SDL_GetWindowSize(window,&width,&height))throw std::runtime_error(SDL_GetError());if(restoredHeight>0)height=restoredHeight;
+  #ifndef __ANDROID__
   if(!SDL_SetWindowAspectRatio(window,ratio,ratio))throw std::runtime_error(SDL_GetError());
+#endif
   if(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)return;
   SDL_Rect usable{};if(SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window),&usable))height=std::min({height,std::max(1,usable.h-64),std::max(1,int((usable.w-64)/ratio))});
   width=int(std::lround(height*ratio));if(!SDL_SetWindowSize(window,width,height)||!SDL_SyncWindow(window))throw std::runtime_error(SDL_GetError());owner=SDL_GetWindowID(window);windowedHeight=height;

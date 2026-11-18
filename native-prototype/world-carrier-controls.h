@@ -194,8 +194,16 @@ struct GamepadCarrierInput {
 };
 struct CarrierRelativeMouse {
  SDL_Window* window;bool previous,visible;
- explicit CarrierRelativeMouse(SDL_Window* w):window(w),previous(SDL_GetWindowRelativeMouseMode(w)),visible(SDL_CursorVisible()){if(!SDL_SetWindowRelativeMouseMode(window,true))throw std::runtime_error(SDL_GetError());}
- void pause(bool paused){if(!SDL_SetWindowRelativeMouseMode(window,!paused))throw std::runtime_error(SDL_GetError());if(paused&&!tankticsControllerLastInput)SDL_ShowCursor();else SDL_HideCursor();}
+ explicit CarrierRelativeMouse(SDL_Window* w):window(w),previous(SDL_GetWindowRelativeMouseMode(w)),visible(SDL_CursorVisible()){
+#ifndef __ANDROID__
+if(!SDL_SetWindowRelativeMouseMode(window,true))throw std::runtime_error(SDL_GetError());
+#endif
+}
+ void pause(bool paused){
+#ifndef __ANDROID__
+if(!SDL_SetWindowRelativeMouseMode(window,!paused))throw std::runtime_error(SDL_GetError());
+#endif
+if(paused&&!tankticsControllerLastInput)SDL_ShowCursor();else SDL_HideCursor();}
  ~CarrierRelativeMouse(){SDL_SetWindowRelativeMouseMode(window,previous);if(visible)SDL_ShowCursor();else SDL_HideCursor();}
 };
 
