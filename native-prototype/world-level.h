@@ -725,8 +725,9 @@ struct NativeShadowGeometryStorage {
  next.knownNodeFlags|=7u;next.nodeFlags=uint8_t((next.nodeFlags&(anyWet||(graphicFlags&64)?251u:250u))|(anyWet||(graphicFlags&64)?3u:2u));if(style<8){const uint8_t start=style==0||style==6?32:style==1||style==5||style==7?0:uint8_t(style*32),end=uint8_t(start+(highProfile&&style==4?31:32));for(int i=0;i<4;i++)next.uv[i][0]=i==0||i==3?start:end;next.faceFlags=style==5?0x604a:style>=6?0x404a:0x804a;}out=next;return true;}
 };
 struct NativeGraphicNodeStorage {
- struct Node {NativeGraphicPool::Handle graphic;WorldActorLedger::Handle matrixOwner;uint8_t matrixKind=0,flags=0,knownFlags=0;bool boundsKnown=false;std::array<int16_t,4> bounds{};int32_t liquidPlane=0;bool liquidPlaneKnown=false;};
+ struct Node {NativeGraphicPool::Handle graphic;WorldActorLedger::Handle matrixOwner;uint8_t matrixKind=0,flags=0,knownFlags=255;bool boundsKnown=false;std::array<int16_t,4> bounds{};int32_t liquidPlane=0;bool liquidPlaneKnown=false;};
  struct Graphic {NativeGraphicPool::Handle node;uint64_t generation=0;int32_t scaleX=0,scaleY=0;uint8_t code=0,shadowIndex=255;bool known=false,screenKnown=false,shadowHeightKnown=false;int32_t shadowHeight=0;std::array<int16_t,2> screen{};};
+ //473170 ->417e70 clears the cold node allocation. Reuse retains upper flag bits.
  //468090 selects sprite/proxy NODE FLAGS;4764d0 only ORs flag2.
  //Resource selection is separate:880..890 are cached despite returning false.
  //Use sharedNativeGraphicModels().entries[model].cached for artwork routing.
@@ -6677,7 +6678,7 @@ sounds.push_back(enabled);}}
  //model transform/raster work, physical pose mutation or visibility guess.
  template<class Offset> bool observeNativeBodyProjections(int cameraX,int cameraY,const std::array<int,4>& viewport,Offset displayOffset){
   if(viewport[0]>=viewport[2]||viewport[1]>=viewport[3])return false;std::array<bool,WorldActorLedger::Capacity> drawn{};
-  auto observe=[&](NativeBodyContactPose& state,const SceneryInstance& pose,const std::array<int,2>& offset){if(pose.sprite<0||pose.sprite>=int(level.scene.sprites.size())){state.projectionKnown=false;return;}const auto& sprite=level.scene.sprites[pose.sprite];state.projectionFlags=NativeActorProjection::flags(state.projectionFlags,int64_t(pose.x)+offset[0]-cameraX,int64_t(pose.y)+offset[1]-cameraY,sprite.width,sprite.height,viewport);state.projectionKnown=true;};
+  auto observe=[&](NativeBodyContactPose& state,const SceneryInstance& pose,const std::array<int,2>& offset){if(pose.sprite<0||pose.sprite>=int(level.scene.sprites.size())){state.projectionKnown=false;return;}const auto& sprite=level.scene.sprites[pose.sprite];state.projectionFlags=NativeActorProjection::flags(state.projectionFlags,int64_t(pose.x)+offset[0]-cameraX,int64_t(pose.y)+offset[1]-cameraY,sprite.width,sprite.height,viewport);state.projectionKnown=true;if(nativeResources&&actors.valid(state.actor)&&nativeResources->graphicKnown[state.actor.slot]){auto& context=*nativeResources;const auto graphic=context.graphicOwners[state.actor.slot];if(!context.renderNodes||!context.renderNodes->canRelease(context.graphics,graphic))throw std::runtime_error("Rendered body lost its actual graphic node");const auto& binding=context.renderNodes->graphics.at(graphic.slot);auto& node=context.renderNodes->nodes.at(binding.node.slot);node.flags=uint8_t((node.flags&~16u)|(state.projectionFlags&16u));node.knownFlags|=16u;}};
   for(int body=0;body<int(level.components.pieces.size());body++){const auto actor=actorOwners.body(body);auto* state=nativeBodyContactPose(actor);if(!state)continue;drawn[actor.slot]=true;if(!level.components.pieces[body].active){state->projectionKnown=false;continue;}observe(*state,level.components.pose(body),displayOffset(body));}
   for(int slot=0;slot<int(nativeBodyContactPoses.size());slot++){auto& state=nativeBodyContactPoses[slot];if(drawn[slot]||!nativeBodyContactPose(state.actor))continue;if(actors.slots[slot].nativeClass!=9){state.projectionKnown=false;continue;}const int source=actors.slots[slot].provenance.source;if(source<0||source>=int(level.data.entities.size())||level.data.entities[source].role!=9||level.sourceRetired(source)){state.projectionKnown=false;continue;}const auto custom=level.sceneOverrides.find(source);observe(state,custom==level.sceneOverrides.end()?level.poses.at(source):custom->second,{});}
   //Class1 rolling reads the same original graphic projected10 bit. Use the
@@ -6687,7 +6688,13 @@ sounds.push_back(enabled);}}
   return true;
  }
  bool observeNativeBodyProjections(int cameraX,int cameraY,const std::array<int,4>& viewport){return observeNativeBodyProjections(cameraX,cameraY,viewport,[](int){return std::array<int,2>{};});}
- NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);return state&&(state->projectionKnown||!partAngularEligible(state->flags,state->motion.isFree(),true))?applyNativeIndependentAngularMotion(actor,velocity,state->projectionKnown?state->projectionFlags:0):NativeActorAngularMotion::Unresolved;}
+ //49a3c0 reads graphic->node+18, including constructor/recycled state before a draw.
+ bool nativeBodyProjectionFlags(WorldActorLedger::Handle actor,uint8_t& flags)const{
+  const auto* state=nativeBodyContactPose(actor);if(!state||!actors.valid(actor))return false;
+  if(nativeResources&&nativeResources->graphicKnown[actor.slot]){const auto& context=*nativeResources;const auto graphic=context.graphicOwners[actor.slot];if(!context.graphics.valid(graphic)||!context.renderNodes)return false;const auto& binding=context.renderNodes->graphics.at(graphic.slot);if(!binding.known||binding.generation!=graphic.generation||!context.renderNodes->pool.valid(binding.node))return false;const auto& node=context.renderNodes->nodes.at(binding.node.slot);if(node.graphic.slot!=graphic.slot||node.graphic.generation!=graphic.generation||!(node.knownFlags&16u))return false;flags=node.flags;return true;}
+  if(!state->projectionKnown)return false;flags=state->projectionFlags;return true;
+ }
+ NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);uint8_t flags=0;const bool known=nativeBodyProjectionFlags(actor,flags);return state&&(known||!partAngularEligible(state->flags,state->motion.isFree(),true))?applyNativeIndependentAngularMotion(actor,velocity,flags):NativeActorAngularMotion::Unresolved;}
  NativeActorAngularMotion::Result applyNativeIndependentAngularMotion(WorldActorLedger::Handle actor,const std::array<int32_t,3>& velocity,uint8_t nativeGraphicFlags){
   using Angular=NativeActorAngularMotion;const auto* known=nativeIndependentWriterState(actor);if(paused||!known||!known->snapshotTaken||!known->motion.freeKnown()||!(known->flags&1u))return Angular::Unresolved;auto& state=nativeBodyContactPoses[actor.slot];std::array<int16_t,3> angles;const auto result=Angular::euler(state.pose.world,velocity,state.radius,state.rotationMode,state.flags,state.motion.bits,nativeGraphicFlags,level.meshes,carrierInputTables.sine,angles);if(result==Angular::Applied)state.pose.angles=angles;return result;
  }
@@ -6713,8 +6720,8 @@ sounds.push_back(enabled);}}
  //Missing native projection/inverse data refuses without a partial force event.
  bool applyNativeIndependentForces(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity,int liquid){
   auto* state=nativeBodyContactPose(actor);if(!state)return false;const auto previousMode=state->motion;auto next=velocity;if(!applyNativeIndependentLinearForces(actor,next,liquid))return false;
-  const bool rolling=partAngularEligible(state->flags,state->motion.isFree(),true);if(rolling&&!state->projectionKnown){state->motion=previousMode;return false;}
-  const auto angular=applyNativeIndependentAngularMotion(actor,next,state->projectionKnown?state->projectionFlags:0);if(angular==NativeActorAngularMotion::Unresolved){state->motion=previousMode;return false;}velocity=next;return true;
+  uint8_t projection=0;const bool projectionKnown=nativeBodyProjectionFlags(actor,projection);const bool rolling=partAngularEligible(state->flags,state->motion.isFree(),true);if(rolling&&!projectionKnown){state->motion=previousMode;return false;}
+  const auto angular=applyNativeIndependentAngularMotion(actor,next,projection);if(angular==NativeActorAngularMotion::Unresolved){state->motion=previousMode;return false;}velocity=next;return true;
  }
  bool applyNativeIndependentForces(WorldActorLedger::Handle actor,std::array<int32_t,3>& velocity){const auto* state=nativeIndependentWriterState(actor);return state&&applyNativeIndependentForces(actor,velocity,state->liquidState.material);}
  //49dad0 state portion, preserving logical terrain versus APPLIED liquid
