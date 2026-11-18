@@ -1,4 +1,16 @@
-## Active factory-powerup work — optimized candidate verified, installation pending (2026-11-18)
+## Current playable update — native factory powerups installed (2026-11-18)
+
+Normal Tanktics shortcut now contains source **8f496828**, frontend **d0f7e178**, unchanged main **9272851F36F875CFC6D103D633FA1C14744F7B04642EA4BA0D8D143CF64991AB**. Installed EXE **186572CF8D940E07779C5338357ED67145E075F57B7E7910563C09094A830A03**, world **1F2F52ABC253312A743E372B8F55F22620E9230FF758BEE42F8E4F3723FCE5FD**, independently rehashed after installer EXIT0. Rollback/record ROOTbin/build-archive/before-native-factory-powerup-8f49682-20261118. Six current profiles/shortcuts and forty structure records preserved. Source checkpoint checkpoint/native-factory-powerup-verified-20261118 privately backed up; main unmerged/user acceptance pending. All jobs terminal.
+
+**Delivery states:** recovered/researched from original40d470/43bf70/423280/40d4d0/40d5d0 and49ca20; implemented and tested; connected to normal gameplay through actual factoryContact; installed in the normal playable copy; not user-accepted. Boost releases actual working sheep immediately with original impulse/mode/work rules, then production speed8/360ticks. Delay uses original ring and enemy600-tick recovery; repair uses original child-health arithmetic; original sound sources retained. Loose basic treads contacting resource blocks now receive the original shared response instead of an unsupported-contact refusal. No guessed redesign or class20 root admission.
+
+**Normal-play check when convenient:** in StoneAge1, put a sheep on the Part-o-Matic treadmill, then use the crane to deliver the authored boost powerup into the intake. The sheep should be ejected as production speeds up, with the original boost sound. Repair in StoneAge5 and manufactured slowdown in StoneAge2 also use the shared native application. No new mandatory validation ticket for this bounded source-backed continuation; existing TKT-213/215 user requests remain intact. TKT-213's setup remains a player-built tank with amphibious treads.
+
+**Focused validation actually run:** eight focused scopes and three shared suites on this exact O2 artifact, all EXIT0. Actual normal pickup/capture/release/intake checks: boost80 with one real working sheep released, repair73, delay89. Actual TimeTrial7 boost-input prefix4683 checks; native worker release380; default/special fine-pair continuation preflight/no-side-effect checks; normal factory production, Training1 component pickup, cargo/radar rebuild and amphibious water radar regressions. Reports ROOTbin/native-factory-powerup-final-{focused,shared}-results.json. Controlled test setup and retained Training3/legacy fixture limitations below remain explicit; no full Trial7 victory/failure pass claimed.
+
+**Next priority:** audit original class0 mixed contacts against the genuine existing dispatch before broader powerup-root admission. The resource-block route was a demonstrated normal-game dependency; other special factory/liquid/gate/field/receiver paths need their actual source handlers, not a generic-number bypass. Preserve current verified milestone before expanding. Fresh tracker has no new urgent report;197/211 await user closure,214 remains intermittent without fresh reproduction,213/215 await user observations. Full faithful-port goal active/incomplete.
+
+## Factory-powerup pre-install checkpoint (2026-11-18) (2026-11-18)
 
 Active branch codex/native-component-roots. Normal shortcut remains installed source73e5b95e/EXE8ECCE6BC; no new installation or main merge. Fresh tracker has no new urgent report:197/211 findings await user closure,214 performance remains open without fresh reproduction,213/215 installed checks pending. TKT-213 clarification remains a player-built tank with amphibious/water treads. Optimized compile/link and all candidate tests are terminal.
 
@@ -14,7 +26,7 @@ Active branch codex/native-component-roots. Normal shortcut remains installed so
 
 **Optimized validation:** native-factory-powerup-final passes eight focused scopes (factory continuations, normal special input, native worker release, actual TimeTrial7 boost input prefix, normal factory production, Training1 component root, TKT-212 cargo and TKT-213 water radar) and all three shared suites (world self, common cleanup, frontend). Same optimized artifact; reports ROOTbin/native-factory-powerup-final-{focused,shared}-results.json. All jobs terminal.
 
-**Next bounded action:** preserve reviewed source checkpoint, then guarded install with existing main/media/profile/structure identities and rollback. Reassess original class0 mixed contacts before expanding independent root ownership. Full faithful-port goal remains active/incomplete.
+**Then-next action (completed above):** preserve reviewed source checkpoint, then guarded install with existing main/media/profile/structure identities and rollback. Reassess original class0 mixed contacts before expanding independent root ownership. Full faithful-port goal remains active/incomplete.
 
 ## Current playable build — motor/tread visibility follow-up installed (2026-11-18)
 
