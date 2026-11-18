@@ -21,7 +21,7 @@ void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c-
 bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&(c->cameraOwned||c->gesture.anchoring(MobileTouchControls::now()));}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}
-bool tankticsPollEvent(SDL_Event* e){if(auto* c=MobileTouchControls::current)if(!c->paused)c->gesture.advance(MobileTouchControls::now());while(SDL_PollEvent(e)){if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current)if(c->consume(*e))continue;return true;}return false;}
+bool tankticsPollEvent(SDL_Event* e){while(SDL_PollEvent(e)){if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current)if(c->consume(*e))continue;return true;}return false;}
 bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
 
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}

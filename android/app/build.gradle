@@ -1,5 +1,6 @@
 plugins { id 'com.android.application' }
 def sdlSource = providers.gradleProperty('sdlSource').get()
+def updateOnly = providers.gradleProperty('tankticsUpdateOnly').orElse('false').get().toBoolean()
 android {
     namespace 'org.tanktics.prototype'
     compileSdk 35
@@ -17,7 +18,7 @@ android {
     }
     sourceSets.main {
         java.srcDirs += "${sdlSource}/android-project/app/src/main/java"
-        assets.srcDirs = ['build/runtime-assets']
+        assets.srcDirs = [updateOnly ? 'build/update-only-assets' : 'build/runtime-assets']
         res.srcDirs += 'build/generated-icon-res'
     }
     externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.31.6' } }

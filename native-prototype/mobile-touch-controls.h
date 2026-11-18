@@ -40,7 +40,7 @@ struct MobileTouchControls {
   const auto& t=e.tfinger;if(!std::isfinite(t.x)||!std::isfinite(t.y))return true;int width=0,height=0;SDL_GetWindowSize(window,&width,&height);if(width<=0||height<=0)return true;
   const float x=t.x*width,y=t.y*height;const double time=e.common.timestamp?e.common.timestamp/1e9:now();
   if(e.type==SDL_EVENT_FINGER_DOWN){
-   if(flying)SDL_Log("Mobile flight interrupted by touch");flying=steering=magnetOnArrival=false;stopPending=true;gesture.stopGlide();int role=-1;
+   if(flying)SDL_Log("Mobile flight interrupted by touch");flying=steering=magnetOnArrival=false;stopPending=true;int role=-1;
    for(size_t i=0;i<std::size(buttons);i++)if(std::hypot(x-buttonX(buttons[i],width,height),y-buttons[i].y*height)<height*.065f){role=int(i);break;}
    if(role<0&&inside(mapRect,x,y))role=200;
    if(role<0)for(int i=0;i<6;i++)if(inside(swatches[i],x,y)){role=100+i;break;}
@@ -50,7 +50,7 @@ struct MobileTouchControls {
   auto f=fingers.find(t.fingerID);if(f==fingers.end())return true;auto& finger=f->second;
   if(std::hypot(x-finger.x,y-finger.y)>=height*.0125f)finger.moved=true;
   const bool release=e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED;
-  if(finger.role<0)gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);
+  if(finger.role<0){const bool stopDrag=release&&gesture.primary==t.fingerID&&gesture.dragged;gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(stopDrag){steering=false;stopPending=true;}}
   else if(release&&finger.role<100){bool held=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)held=true;button(finger.role,held);}
   else if(e.type!=SDL_EVENT_FINGER_CANCELED&&finger.role==200&&inside(mapRect,x,y)){cameraOwned=true;mapPending=true;mapX=8+(x-mapRect.x)*144/mapRect.w;mapY=8+(y-mapRect.y)*144/mapRect.h;}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role>=100&&finger.role<106&&inside(swatches[finger.role-100],x,y))click(SDL_BUTTON_LEFT,x,y);
@@ -66,22 +66,22 @@ struct MobileTouchControls {
   if(!steering)return false;const double dx=goalX-x,dz=goalZ-z;
   if(flying&&now()-flightStarted>20){SDL_Log("Mobile flight blocked/timed out %.3f %.3f",x,z);flying=steering=magnetOnArrival=false;return true;}
   if(std::hypot(dx,dz)<.20){if(flying){SDL_Log("Mobile flight arrived %.3f %.3f",x,z);magnet=magnetOnArrival;flying=magnetOnArrival=false;}steering=false;return true;}
-  // A20-unit view vector is the original V-flight maximum. Mobile zip uses40.
-  h=(dx-dz)*8;v=(dx+dz)*8;const double cap=flying?40:20,magnitude=std::hypot(h,v);if(magnitude>cap){h*=cap/magnitude;v*=cap/magnitude;}return true;
+  // Original V max is20: ground magnet zip uses40; minimap catch-up uses80.
+  h=(dx-dz)*8;v=(dx+dz)*8;const double cap=flying?(magnetOnArrival?40:80):20,magnitude=std::hypot(h,v);if(magnitude>cap){h*=cap/magnitude;v*=cap/magnitude;}return true;
  }
  bool anchor(double,double,double left,double top,double right,double bottom,double& dx,double& dy){
   worldLeft=left;worldRight=right;worldTop=top;worldBottom=bottom;const double time=now(),dt=anchorClock?std::clamp(time-anchorClock,0.,.05):1./60;anchorClock=time;dx=dy=0;
   if(paused||!gesture.anchoring(time))return false;cameraOwned=true;
-  const double x=std::clamp(gesture.x,left,right),y=std::clamp(gesture.y,top,bottom),band=40;
+  const double x=std::clamp(gesture.x,left,right),y=std::clamp(gesture.y,top,bottom),band=96;
   auto pressure=[&](double p,double low,double high){return p<low+band?-(low+band-p)/band:p>high-band?(p-high+band)/band:0.;};
-  dx=pressure(x,left,right)*480*dt;dy=pressure(y,top,bottom)*480*dt;return dx!=0||dy!=0;
+  dx=pressure(x,left,right)*1440*dt;dy=pressure(y,top,bottom)*480*dt;return dx!=0||dy!=0;
  }
  void draw(SDL_Renderer* r){
   if(paused)return;int lw=0,lh=0;SDL_RendererLogicalPresentation mode;float sx=1,sy=1;SDL_Rect viewport{},clip{};
   SDL_GetRenderLogicalPresentation(r,&lw,&lh,&mode);SDL_GetRenderScale(r,&sx,&sy);SDL_GetRenderViewport(r,&viewport);SDL_GetRenderClipRect(r,&clip);const bool custom=SDL_RenderViewportSet(r),clipped=SDL_RenderClipEnabled(r);SDL_BlendMode blend;SDL_GetRenderDrawBlendMode(r,&blend);Uint8 red,green,blue,alpha;SDL_GetRenderDrawColor(r,&red,&green,&blue,&alpha);
   SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);SDL_SetRenderViewport(r,nullptr);SDL_SetRenderClipRect(r,nullptr);SDL_SetRenderScale(r,1,1);int width=0,height=0;SDL_GetRenderOutputSize(r,&width,&height);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
   const float scale=std::max(1.f,height/480.f);
-  for(const auto& b:buttons){const float x=buttonX(b,width,height),y=b.y*height,radius=height*.065f;const bool held=b.code==-2?commandMode:b.code==-1?shiftHeld:b.code==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER?attackHeld:SDL_GetJoystickButton(joystick,b.code);SDL_SetRenderDrawColor(r,held?245:80,held?230:190,held?80:230,held?235:160);for(int i=0;i<48;i++){const double a=i*6.283185307/48,c=(i+1)*6.283185307/48;SDL_RenderLine(r,x+radius*std::cos(a),y+radius*std::sin(a),x+radius*std::cos(c),y+radius*std::sin(c));}SDL_SetRenderScale(r,scale,scale);SDL_SetRenderDrawColor(r,245,230,120,220);const char* label=b.code==-2?(commandMode?"Command: ON":"Magnet"):b.label;SDL_RenderDebugText(r,x/scale-float(SDL_strlen(label))*4,y/scale-4,label);SDL_SetRenderScale(r,1,1);}
+  for(const auto& b:buttons){const float x=buttonX(b,width,height),y=b.y*height,radius=height*.065f;const bool held=b.code==-2?commandMode:b.code==-1?shiftHeld:b.code==SDL_GAMEPAD_BUTTON_LEFT_SHOULDER?attackHeld:SDL_GetJoystickButton(joystick,b.code);SDL_SetRenderDrawColor(r,held?245:80,held?230:190,held?80:230,held?235:160);for(int i=0;i<48;i++){const double a=i*6.283185307/48,c=(i+1)*6.283185307/48;SDL_RenderLine(r,x+radius*std::cos(a),y+radius*std::sin(a),x+radius*std::cos(c),y+radius*std::sin(c));}SDL_SetRenderScale(r,scale,scale);SDL_SetRenderDrawColor(r,245,230,120,220);const char* label=b.code==-2?(commandMode?"Command":"Magnet"):b.label;SDL_RenderDebugText(r,x/scale-float(SDL_strlen(label))*4,y/scale-4,label);SDL_SetRenderScale(r,1,1);}
   SDL_SetRenderLogicalPresentation(r,lw,lh,mode);SDL_SetRenderViewport(r,custom?&viewport:nullptr);SDL_SetRenderClipRect(r,clipped?&clip:nullptr);SDL_SetRenderScale(r,sx,sy);SDL_SetRenderDrawBlendMode(r,blend);SDL_SetRenderDrawColor(r,red,green,blue,alpha);
  }
 };

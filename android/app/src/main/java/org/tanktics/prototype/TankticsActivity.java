@@ -19,6 +19,9 @@ public final class TankticsActivity extends SDLActivity {
             }
             File marker = new File(runtime, "version.txt");
             String installed = marker.isFile() ? new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8) : "";
+            boolean updateOnly = java.util.Arrays.asList(getAssets().list("runtime")).contains("update-only.marker");
+            if (updateOnly && !version.equals(installed))
+                throw new IOException("This update requires matching Tanktics game data already installed. Install the full Tanktics To Go package first.");
             if (!version.equals(installed)) {
                 runOnUiThread(() -> android.widget.Toast.makeText(this,
                     "Preparing Tanktics game data…", android.widget.Toast.LENGTH_LONG).show());
