@@ -1,3 +1,15 @@
+## Native component carry diagnostic passed (2026-11-17)
+
+Native-component-carry V1O0 compile/link terminal EXIT0. All three scopes native-component-liquid, normal-training1-weapons and normal-training2-weapons EXIT0; same actual frontend object9272851F. The normal Training1motor fixture now asserts nativeCarrierLoad equals its actual class0actor after pickup, rather than merely legacy attached=true, and completes ordinary water release/recapture/rendered residue/cleanup. Complete retained Training1/2course fixtures pass through the same candidate. Production delta remains class0capture eligibility plus reuse of existing strict original component admission before common native48ad10; existing native release handles actual owner. No independent-part force/root or mounted-removal rewrite.
+
+Next reviewed source checkpoint, optimized same-source build with preserved frontendd0f7e178, then focused component-liquid/Training1/2/4, native carrier geometry, boulder input/water/recall/contact and full shared/self/frontend checks. Do not install until actual optimized outcomes pass and fresh profiles/shortcut/40structure records are guarded. InstalledV50O2/6531038B unchanged.
+
+## Native component carry candidate implementation (2026-11-17)
+
+Active branch codex/native-component-carry, based on privately protected71967384/component-water-verified tag. Primary normal benchmark Training1 loose motor pickup/move/release, with actual water recapture/residue and retained Training1/2assembly/removal routes. Added class0 eligibility to existing native item capture provider, retaining playableComponentMagnetCaptureAdmission strict original category/below-magnet/first-contact semantics. Already-detached components then use existing real48ad10 mass, relative pose, physical parent, sidebar and bounds attachment, and existing48b0a0release. Original mounted top removal stays at its existing prior normal grab path; do not claim full mounted-removal replacement. No new root admission, fake services or competing carry state.
+
+Minimum demonstrated next connection is actual class0capture admission into the existing carrier owner; compile and run component-liquid plus focused training interactions first. Not yet tested or installed; installedV50O2/6531038B unchanged, source acceptance pending independently. If native attachment refuses a required owner, inspect that exact provider before widening.
+
 ## Loose component normal water path confirmed (2026-11-17)
 
 Diagnostic V7O0 native-component-liquid EXIT0 in actual Training1, original loose motor, authored ordinary water, genuine magnet input and nonzero relative mouse movement. Existing component wet-state/material, water-exit particle presentation/countdown and generation cleanup work through normal host; this is existing functionality validated, not a new installed feature. Exact counts remain in ROOTbin/native-component-liquid-v7-o0-native-component-liquid.out.log. Normal V50O2/6531038B unchanged.
