@@ -858,11 +858,11 @@ struct NativeActorContactSelection {
  using Reader=std::function<bool(Handle,Node&)>;
  using ParentReader=std::function<bool(Handle,uint16_t&)>;
  struct LookupResult {Status status=Unresolved;Handle root,leaf;};
- static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==19||nativeClass==20;}
+ static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==10||nativeClass==19||nativeClass==20;}
  //499a70 subset for the migrated independent queries. Physical parent IDs
  //are not team IDs. A subtype7 droplet has a separate saved emitter parent.
  static Status admission(const Node& query,const Node& other){
-  if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(other.nativeClass==10)return Miss;
+  if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(query.nativeClass==10){if(other.nativeClass!=1)return Miss;if(query.localPlayer<0||other.projectileOwner<0)return Unresolved;return query.localPlayer!=other.projectileOwner?Hit:Miss;}if(other.nativeClass==10)return Miss;
   //499a70 sorts class bytes. Class20 against a tank/member follows the
   //ordinary default/zero cases; the separate class19 low-byte result remains
   //unbound for a powerup query instead of inheriting the component rule.
@@ -898,7 +898,9 @@ struct NativeActorContactSelection {
  //Candidate roots must still be physically unparented;4990a0 then selects
  //the actual contacted leaf from the actor pair.
  static LookupResult lookupSpecial(const Node& query,const WorldActorLedger& ledger,const ParentReader& parentOf,const Reader& read,const PartMeshes& meshes,const std::array<int,5120>& sine){
-  if(!parentOf||!read||!supportedQuery(query.nativeClass)||!query.geometryKnown||!query.children.empty()||!ledger.valid(query.actor))return {};
+  if(!parentOf||!read||!supportedQuery(query.nativeClass)||!query.children.empty()||!ledger.valid(query.actor))return {};
+  //499700 rejects a disabled query before any foreign shape can matter.
+  if(!(query.flags&4u))return {Miss,{},{}};if(!query.geometryKnown)return {};
   std::vector<Handle> order;if(!ledger.activeOrder(order))return {};
   for(const auto actor:order){if(same(actor,query.actor))continue;uint16_t parent=0xffff;if(!parentOf(actor,parent))return {};if(parent!=0xffff)continue;Node root;if(!read(actor,root)||!same(root.actor,actor)||root.parent!=parent)return {};
    const Reader cached=[&](Handle h,Node& node){if(same(h,actor)){node=root;return true;}return read(h,node);};const auto selected=select(query,actor,cached,meshes,sine);if(selected.status!=Miss)return {selected.status,actor,selected.leaf};
