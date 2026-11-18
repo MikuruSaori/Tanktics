@@ -96,7 +96,13 @@ struct Menu : ModernizationSettings {
  void rememberControllerChoice(){if(autoControllerFocus&&screen>=0&&screen<int(controllerChoices.size())&&navigable(hover))controllerChoices[screen]=widgets[hover].d.id;}
  bool navigateAdjacent(int dx,int dy){
   const int id=widgets[hover].d.id;
-  if(screen==11){static constexpr std::array<std::array<int,5>,9> links{{{{103,-1,102,-1,107}},{{102,103,302,-1,106}},{{302,102,-1,-1,410}},{{107,-1,106,103,412}},{{106,107,-1,102,410}},{{412,-1,410,107,413}},{{410,412,-1,106,411}},{{413,-1,411,412,-1}},{{411,413,-1,410,-1}}}};for(const auto& row:links)if(row[0]==id){const int target=row[dx<0?1:dx>0?2:dy<0?3:4];if(target>=0)focusMenuId(target);return true;}}
+  if(screen==11){static constexpr std::array<std::array<int,5>,9> links{{{{103,-1,102,-1,107}},{{102,103,302,-1,106}},{{302,102,-1,-1,410}},{{107,-1,106,103,412}},{{106,107,-1,102,410}},{{412,-1,410,107,413}},{{410,412,-1,106,411}},{{413,-1,411,412,-1}},{{411,413,-1,410,-1}}}};for(const auto& row:links)if(row[0]==id){const int target=row[dx<0?1:dx>0?2:dy<0?3:4];if(target>=0){
+#ifdef __ANDROID__
+if(!focusMenuId(target))return false;
+#else
+focusMenuId(target);
+#endif
+}return true;}}
   if(screen==31&&((id==620&&dx>0)||(id==302&&dx<0))){focusMenuId(id==620?302:620);return true;}
   if(screen==1&&dy){const auto origin=widgets[hover].d;int row=dy>0?INT_MAX:INT_MIN;for(int i=0;i<int(widgets.size());i++)if(navigable(i)&&(widgets[i].d.y-origin.y)*dy>0)row=dy>0?std::min(row,widgets[i].d.y):std::max(row,widgets[i].d.y);int target=-1,best=INT_MAX;for(int i=0;i<int(widgets.size());i++)if(navigable(i)&&widgets[i].d.y==row){const auto& d=widgets[i].d;const int distance=std::abs(d.x+d.w/2-origin.x-origin.w/2);if(distance<best||(distance==best&&target>=0&&d.x<widgets[target].d.x)){best=distance;target=i;}}if(target>=0)focusMenuId(widgets[target].d.id);return true;}
   return false;
@@ -146,8 +152,20 @@ struct MenuGamepadNavigation {
  explicit MenuGamepadNavigation(bool waitForRelease=false):awaitingStartupRelease(waitForRelease){scan();if(waitForRelease)startupUnlockAt=SDL_GetTicks()+350;}
  static bool releaseGate(bool& waiting,bool held,Uint64 now=0,Uint64 unlockAt=0){if(!waiting)return false;if(now<unlockAt)return true;if(!held)waiting=false;return true;}
  ~MenuGamepadNavigation(){if(pad)SDL_CloseGamepad(pad);}
- void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}heldDirection=0;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
- bool event(const SDL_Event& e,Menu& menu,SDL_Window* window){if(e.type==SDL_EVENT_GAMEPAD_ADDED||e.type==SDL_EVENT_GAMEPAD_REMOVED){scan();menu.observeController(pad!=nullptr);return true;}if(e.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.type!=SDL_EVENT_GAMEPAD_BUTTON_UP&&e.type!=SDL_EVENT_GAMEPAD_AXIS_MOTION)return false;if(!pad||e.gbutton.which!=SDL_GetGamepadID(pad)||!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;if(awaitingStartupRelease)return true;if(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||(e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&std::abs(int(e.gaxis.value))>10000))menu.controllerInput();if((e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||e.type==SDL_EVENT_GAMEPAD_BUTTON_UP)&&menu.highScoreControllerKey(SDL_GamepadButton(e.gbutton.button),e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN))return true;if(e.type==SDL_EVENT_GAMEPAD_BUTTON_UP){if(e.gbutton.button==SDL_GAMEPAD_BUTTON_SOUTH&&click==ClickState::Pressed)click=ClickState::ReleasePending;return true;}if(e.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN||click!=ClickState::Idle)return true;switch(e.gbutton.button){case SDL_GAMEPAD_BUTTON_DPAD_UP:menu.navigate(0,-1);break;case SDL_GAMEPAD_BUTTON_DPAD_DOWN:menu.navigate(0,1);break;case SDL_GAMEPAD_BUTTON_DPAD_LEFT:menu.navigate(-1,0);break;case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:menu.navigate(1,0);break;case SDL_GAMEPAD_BUTTON_SOUTH:menu.controllerPress();click=ClickState::Pressed;pressedPresented=false;break;case SDL_GAMEPAD_BUTTON_EAST:menu.controllerBack();break;default:break;}return true;}
+ void scan(){
+#ifdef __ANDROID__
+  const auto previous=pad?SDL_GetGamepadID(pad):0;pad=tankticsMobileSelectGamepad(pad);if((pad?SDL_GetGamepadID(pad):0)==previous)return;heldDirection=0;repeatAt=0;
+#else
+if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}heldDirection=0;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);
+#endif
+ }
+ bool event(const SDL_Event& e,Menu& menu,SDL_Window* window){if(e.type==SDL_EVENT_GAMEPAD_ADDED||e.type==SDL_EVENT_GAMEPAD_REMOVED){
+#ifdef __ANDROID__
+const auto previous=pad?SDL_GetGamepadID(pad):0;scan();if((pad?SDL_GetGamepadID(pad):0)!=previous)cancel(menu);
+#else
+scan();
+#endif
+menu.observeController(pad!=nullptr);return true;}if(e.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.type!=SDL_EVENT_GAMEPAD_BUTTON_UP&&e.type!=SDL_EVENT_GAMEPAD_AXIS_MOTION)return false;if(!pad||e.gbutton.which!=SDL_GetGamepadID(pad)||!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;if(awaitingStartupRelease)return true;if(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||(e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&std::abs(int(e.gaxis.value))>10000))menu.controllerInput();if((e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||e.type==SDL_EVENT_GAMEPAD_BUTTON_UP)&&menu.highScoreControllerKey(SDL_GamepadButton(e.gbutton.button),e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN))return true;if(e.type==SDL_EVENT_GAMEPAD_BUTTON_UP){if(e.gbutton.button==SDL_GAMEPAD_BUTTON_SOUTH&&click==ClickState::Pressed)click=ClickState::ReleasePending;return true;}if(e.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN||click!=ClickState::Idle)return true;switch(e.gbutton.button){case SDL_GAMEPAD_BUTTON_DPAD_UP:menu.navigate(0,-1);break;case SDL_GAMEPAD_BUTTON_DPAD_DOWN:menu.navigate(0,1);break;case SDL_GAMEPAD_BUTTON_DPAD_LEFT:menu.navigate(-1,0);break;case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:menu.navigate(1,0);break;case SDL_GAMEPAD_BUTTON_SOUTH:menu.controllerPress();click=ClickState::Pressed;pressedPresented=false;break;case SDL_GAMEPAD_BUTTON_EAST:menu.controllerBack();break;default:break;}return true;}
  void presented(){if(click==ClickState::Pressed||click==ClickState::ReleasePending)pressedPresented=true;else if(click==ClickState::Released)releasedPresented=true;}
  void cancel(Menu& menu){click=ClickState::Idle;pressedPresented=releasedPresented=false;menu.pendingControllerAction=-1;menu.cancelDrag();menu.motion(-1,-1);}
  void tick(Menu& menu,SDL_Window* window){menu.observeController(pad&&SDL_GamepadConnected(pad));if(pad&&!SDL_GamepadConnected(pad)){cancel(menu);scan();}if(!pad||!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)){heldDirection=0;return;}if(click==ClickState::ReleasePending&&pressedPresented){menu.controllerRelease();click=ClickState::Released;releasedPresented=false;}else if(click==ClickState::Released&&releasedPresented){menu.commitControllerAction();click=ClickState::Idle;}if(click!=ClickState::Idle){heldDirection=0;return;}bool anyHeld=false;for(int button=0;button<SDL_GAMEPAD_BUTTON_COUNT;button++)anyHeld|=SDL_GetGamepadButton(pad,SDL_GamepadButton(button));if(releaseGate(awaitingStartupRelease,anyHeld,SDL_GetTicks(),startupUnlockAt)){heldDirection=0;return;}const double lx=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX),ly=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY),rx=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX),ry=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY);const bool right=std::hypot(rx,ry)>std::hypot(lx,ly);const double x=right?rx:lx,y=right?ry:ly;int direction=0;if(std::max(std::abs(x),std::abs(y))>10000)direction=std::abs(x)>std::abs(y)?(x>0?4:3):(y>0?2:1);if(!direction){heldDirection=0;return;}const Uint64 now=SDL_GetTicks();if(direction!=heldDirection||now>=repeatAt){menu.controllerInput();switch(direction){case 1:menu.navigate(0,-1);break;case 2:menu.navigate(0,1);break;case 3:menu.navigate(-1,0);break;case 4:menu.navigate(1,0);break;}tankticsControllerLastInput=true;repeatAt=now+(direction!=heldDirection?320:150);heldDirection=direction;}}
@@ -438,7 +456,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(verifyMenus){static constexpr int order[]={1,2,3,4,5,6,21,24,21,8,9,11,30,31};menu.loadScreen(order[verifyStep]);menu.emblem=0;menu.cursor=0;menu.motion(320,240);if(verifyStep==8)menu.advanceCredits(10000);capture=true;}
 
 #ifdef __ANDROID__
- if(menu.confirm){
+ if(menu.confirm&&!tankticsMobileControllerMode()){
   const SDL_MessageBoxButtonData buttons[]={{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,"Yes"},{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,0,"No"}};
   const SDL_MessageBoxData dialog{SDL_MESSAGEBOX_INFORMATION,window,"Tanktics To Go",menu.overwriteSaveSlot>=0?"Overwrite this saved game?":"Leave Tanktics To Go?",2,buttons,nullptr};
   int answer=0;require(SDL_ShowMessageBox(&dialog,&answer),SDL_GetError());menu.answer(answer==1);
@@ -448,8 +466,12 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderTexture(renderer,texture,nullptr,nullptr);
  if(!menu.notice.empty()){SDL_SetRenderDrawColor(renderer,0,0,0,240);SDL_FRect strip{0,464,640,16};SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,252,252,252,255);SDL_RenderDebugText(renderer,8,468,menu.notice.c_str());}
 
-#ifndef __ANDROID__
+#ifdef __ANDROID__
+ if(tankticsMobileControllerMode()){
+#endif
  for(size_t i=0;i<1296;i++){auto v=menu.cursors[menu.cursor][i];for(int c=0;c<3;c++)cursorRGBA[i*4+c]=menu.palette[v*3+c];cursorRGBA[i*4+3]=v?255:0;}SDL_UpdateTexture(cursorTexture,nullptr,cursorRGBA.data(),36*4);SDL_FRect cr{float(std::clamp(menu.mx,0,604)),float(std::clamp(menu.my,0,444)),36,36};if(!tankticsControllerLastInput&&menu.mx>=0&&menu.my>=0&&menu.mx<640&&menu.my<480)SDL_RenderTexture(renderer,cursorTexture,nullptr,&cr);
+#ifdef __ANDROID__
+ }
 #endif
  if(capture){auto*surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());auto name=captures/(verifyMenus?"menu_"+std::to_string(verifyStep)+".bmp":verifySound?"sound_"+std::to_string(verifyStep)+".bmp":verify?"verify_"+std::to_string(verifyStep)+".bmp":"capture_"+std::to_string(now)+".bmp");require(SDL_SaveBMP(surface,name.string().c_str()),SDL_GetError());SDL_DestroySurface(surface);capture=false;}
  tankticsRenderPresent(renderer);menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?14:verifySound?8:5))menu.quit=true;SDL_Delay(10);

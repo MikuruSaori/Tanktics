@@ -76,6 +76,7 @@ struct GameplayPauseArt {
  ~GameplayPauseArt(){SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);}
  GameplayPauseArt(const GameplayPauseArt&)=delete;GameplayPauseArt& operator=(const GameplayPauseArt&)=delete;
  uint32_t color(int index)const{return 0xff000000u|uint32_t(palette[index*3])<<16|uint32_t(palette[index*3+1])<<8|palette[index*3+2];}
+ bool previousMobileController=false;
  std::vector<uint32_t> compose(int frame,int selected,bool smooth,bool widescreen,bool ten=false,bool full=false,bool confirm=false,bool controller=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false)const{
   std::vector<uint32_t> pixels(640*480,0);auto pixel=[&](int x,int y,uint32_t rgb){if(x>=0&&y>=0&&x<640&&y<480)pixels[size_t(y)*640+x]=rgb;};
   auto rect=[&](int x,int y,int w,int h,uint32_t rgb){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)pixel(xx,yy,rgb);};
@@ -94,7 +95,7 @@ struct GameplayPauseArt {
   text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",320,168);
   if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);
 #ifdef __ANDROID__
-  for(int i=0;i<2;i++){const int x=170+i*170,y=320,rw=130,rh=38;const auto art=MenuButtonArt::stretch(buttonFrames[i==selected?(pressed?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto c=art[size_t(yy)*rw+xx];if(c)pixel(x+xx,y+yy,color(c));}text(i?"NO":"YES",x+rw/2,y+7,true,rw-12,26,.92);}text("BACK TO CANCEL",footerCenter,footerTop);
+  if(!tankticsMobileControllerMode()){for(int i=0;i<2;i++){const int x=170+i*170,y=320,rw=130,rh=38;const auto art=MenuButtonArt::stretch(buttonFrames[i==selected?(pressed?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto c=art[size_t(yy)*rw+xx];if(c)pixel(x+xx,y+yy,color(c));}text(i?"NO":"YES",x+rw/2,y+7,true,rw-12,26,.92);}text("BACK TO CANCEL",footerCenter,footerTop);}else{text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);}
 #else
  text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);
 #endif
@@ -113,13 +114,17 @@ struct GameplayPauseArt {
  }
  void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false){
   const unsigned choices=settings?settings->bits():0;
-  if(pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;}
+  if(tankticsMobileControllerMode()!=previousMobileController||pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;previousMobileController=tankticsMobileControllerMode();}
   const SDL_FRect target{float((W-640)/2),0,640,480};SDL_RenderTexture(renderer,texture,nullptr,&target);
   // Frontend cursor is a ten-frame75ms animation; its zero index is transparent.
   SDL_HideCursor();
-#ifndef __ANDROID__
+#ifdef __ANDROID__
+  if(tankticsMobileControllerMode()){
+#endif
   const int cursorFrame=int(SDL_GetTicks()/75%10);if(cursorFrame!=previousCursor){std::array<uint32_t,36*36> pixels{};for(size_t i=0;i<pixels.size();i++)if(cursors[cursorFrame][i])pixels[i]=color(cursors[cursorFrame][i]);if(!SDL_UpdateTexture(cursorTexture,nullptr,pixels.data(),36*4))throw std::runtime_error(SDL_GetError());previousCursor=cursorFrame;}
   float wx=0,wy=0,x=0,y=0;SDL_GetMouseState(&wx,&wy);if(!tankticsControllerLastInput&&SDL_RenderCoordinatesFromWindow(renderer,wx,wy,&x,&y)&&x>=0&&y>=0&&x<W&&y<H){const SDL_FRect cursor{std::clamp(x,0.0f,float(W-36)),std::clamp(y,0.0f,float(H-36)),36,36};SDL_RenderTexture(renderer,cursorTexture,nullptr,&cursor);}
+#ifdef __ANDROID__
+  }
 #endif
  }
 };

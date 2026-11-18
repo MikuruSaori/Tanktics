@@ -5,7 +5,7 @@
 #include <map>
 #include <stdexcept>
 struct MobileTouchControls {
- SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,commandMode=false,magnetOnArrival=false,steering=false,stopPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
+ SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,controllerMode=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,commandMode=false,magnetOnArrival=false,steering=false,stopPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
  std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
  struct Button{float x,y;int code;const char* label;};
@@ -25,6 +25,7 @@ struct MobileTouchControls {
  ~MobileTouchControls(){reset();current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
  void reset(){if(shiftHeld||attackHeld){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods));shiftHeld=attackHeld=false;}fingers.clear();gesture.reset();flying=steering=magnetOnArrival=flightSample=false;settledTicks=0;stopPending=true;mapPending=false;anchorClock=panX=panY=0;if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();}
+ void controller(bool value){if(value==controllerMode)return;reset();controllerMode=value;cameraOwned=false;if(value)stopPending=false;SDL_Log("Mobile input mode: %s",value?"PC controller":"touch");}
  void pause(bool value){if(value!=paused){paused=value;reset();}}
  void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);SDL_PushEvent(&e);}
  void click(Uint8 button,float x=-1,float y=-1){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
@@ -34,6 +35,7 @@ struct MobileTouchControls {
  bool consume(const SDL_Event& e){
   if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST||e.type==SDL_EVENT_WILL_ENTER_BACKGROUND){reset();return false;}
   if((e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&e.gaxis.which!=id)||(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.gbutton.which!=id)||(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_Q))cameraOwned=false;
+  if(controllerMode){if((e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which==0xfffffffdu)||((e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP)&&e.button.which==0xfffffffdu))return true;return false;}
   if(paused)return false;
   if((e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which==SDL_TOUCH_MOUSEID)||((e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP)&&e.button.which==SDL_TOUCH_MOUSEID))return true;
   if(e.type!=SDL_EVENT_FINGER_DOWN&&e.type!=SDL_EVENT_FINGER_MOTION&&e.type!=SDL_EVENT_FINGER_UP&&e.type!=SDL_EVENT_FINGER_CANCELED)return false;
@@ -57,11 +59,11 @@ struct MobileTouchControls {
   if(e.type==SDL_EVENT_FINGER_CANCELED&&finger.role<0){steering=flying=magnetOnArrival=false;stopPending=true;}if(release)fingers.erase(f);return true;
  }
  // World targets feed the existing fixed-clock carrier command backend, never actor teleportation.
- void flyTo(double x,double z,bool magnet=false){if(!std::isfinite(x)||!std::isfinite(z))return;const bool starting=!flying;gesture.reset();flying=steering=true;stopPending=false;magnetOnArrival=magnet;cameraOwned=true;goalX=x;goalZ=z;flightSample=false;settledTicks=0;flightStarted=now();if(starting)SDL_Log("Mobile flight requested %.3f %.3f magnet=%d",x,z,magnet);}
- bool groundTouch(double& x,double& y)const{if(paused||!gesture.anchoring(now()))return false;x=std::clamp(gesture.x,worldLeft+8,worldRight-8);y=std::clamp(gesture.y,worldTop+8,worldBottom-8);return true;}
- void dragTarget(double x,double z){if(!std::isfinite(x)||!std::isfinite(z))return;steering=true;stopPending=false;goalX=x;goalZ=z;}
+ void flyTo(double x,double z,bool magnet=false){if(controllerMode)return;if(!std::isfinite(x)||!std::isfinite(z))return;const bool starting=!flying;gesture.reset();flying=steering=true;stopPending=false;magnetOnArrival=magnet;cameraOwned=true;goalX=x;goalZ=z;flightSample=false;settledTicks=0;flightStarted=now();if(starting)SDL_Log("Mobile flight requested %.3f %.3f magnet=%d",x,z,magnet);}
+ bool groundTouch(double& x,double& y)const{if(controllerMode||paused||!gesture.anchoring(now()))return false;x=std::clamp(gesture.x,worldLeft+8,worldRight-8);y=std::clamp(gesture.y,worldTop+8,worldBottom-8);return true;}
+ void dragTarget(double x,double z){if(controllerMode)return;if(!std::isfinite(x)||!std::isfinite(z))return;steering=true;stopPending=false;goalX=x;goalZ=z;}
  bool steer(double x,double z,double& h,double& v,bool& magnet){
-  h=v=0;magnet=false;if(paused)return false;
+  h=v=0;magnet=false;if(controllerMode||paused)return false;
   if(stopPending){stopPending=false;return true;}
   if(!steering)return false;const double dx=goalX-x,dz=goalZ-z;const double distance=std::hypot(dx,dz),arrivalTolerance=flying&&magnetOnArrival?1./16:.20;
   if(flying&&now()-flightStarted>20){SDL_Log("Mobile flight blocked/timed out %.3f %.3f",x,z);flying=steering=magnetOnArrival=false;return true;}
@@ -76,14 +78,14 @@ struct MobileTouchControls {
  }
  bool anchor(double,double,double left,double top,double right,double bottom,double& dx,double& dy){
   worldLeft=left;worldRight=right;worldTop=top;worldBottom=bottom;const double time=now(),dt=anchorClock?std::clamp(time-anchorClock,0.,.05):1./60;anchorClock=time;dx=dy=0;
-  if(paused||!gesture.anchoring(time)){panX=panY=0;return false;}cameraOwned=true;
+  if(controllerMode||paused||!gesture.anchoring(time)){panX=panY=0;return false;}cameraOwned=true;
   const double x=std::clamp(gesture.x,left,right),y=std::clamp(gesture.y,top,bottom),band=96;
   auto pressure=[&](double p,double low,double high){return p<low+band?-(low+band-p)/band:p>high-band?(p-high+band)/band:0.;};
   const double gain=1-std::exp(-dt/.09);auto filtered=[&](double target,double& velocity){if(target==0)velocity=0;else velocity+=(target-velocity)*gain;return velocity*dt;};
   dx=filtered(pressure(x,left,right)*1440,panX);dy=filtered(pressure(y,top,bottom)*1440,panY);return dx!=0||dy!=0;
  }
  void draw(SDL_Renderer* r){
-  if(paused)return;int lw=0,lh=0;SDL_RendererLogicalPresentation mode;float sx=1,sy=1;SDL_Rect viewport{},clip{};
+  if(controllerMode||paused)return;int lw=0,lh=0;SDL_RendererLogicalPresentation mode;float sx=1,sy=1;SDL_Rect viewport{},clip{};
   SDL_GetRenderLogicalPresentation(r,&lw,&lh,&mode);SDL_GetRenderScale(r,&sx,&sy);SDL_GetRenderViewport(r,&viewport);SDL_GetRenderClipRect(r,&clip);const bool custom=SDL_RenderViewportSet(r),clipped=SDL_RenderClipEnabled(r);SDL_BlendMode blend;SDL_GetRenderDrawBlendMode(r,&blend);Uint8 red,green,blue,alpha;SDL_GetRenderDrawColor(r,&red,&green,&blue,&alpha);
   SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);SDL_SetRenderViewport(r,nullptr);SDL_SetRenderClipRect(r,nullptr);SDL_SetRenderScale(r,1,1);int width=0,height=0;SDL_GetRenderOutputSize(r,&width,&height);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
   const float scale=std::max(1.f,height/480.f);

@@ -150,7 +150,13 @@ struct GamepadCarrierInput {
  SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,flightX=0,flightY=0;
  GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
- void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
+ void scan(){
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+  const auto previous=pad?SDL_GetGamepadID(pad):0;pad=tankticsMobileSelectGamepad(pad);if((pad?SDL_GetGamepadID(pad):0)==previous)return;leftTriggerDown=rightTriggerDown=false;resetFlight();zoomSwipe.reset();
+#else
+if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);
+#endif
+ }
  bool connected()const{return pad&&SDL_GamepadConnected(pad);}
  bool shift()const{return connected()&&leftTriggerDown;}
  bool control()const{return connected()&&SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);}
