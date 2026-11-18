@@ -10,6 +10,15 @@ import java.nio.file.StandardCopyOption;
 
 /** App-private extracted data lets the existing C++ file readers remain unchanged. */
 public final class TankticsActivity extends SDLActivity {
+    private final TankticsMedia movieMedia=new TankticsMedia(this);
+    public int startTankticsMovie(String path,int volume,boolean fill){return movieMedia.start(path,volume,fill);}
+    public int tankticsMovieStatus(int id){return movieMedia.status(id);}
+    public String tankticsMovieError(int id){return movieMedia.error(id);}
+    public void endTankticsMovie(int id){movieMedia.end(id);}
+    public int[] tankticsMovieThumbnail(String path){return movieMedia.thumbnail(path);}
+    @Override protected void onPause(){movieMedia.foreground(false);super.onPause();}
+    @Override protected void onResume(){super.onResume();movieMedia.foreground(true);}
+    @Override protected void onDestroy(){movieMedia.destroy();super.onDestroy();}
     @Override protected void main() {
         try {
             File runtime = new File(getFilesDir(), "runtime");

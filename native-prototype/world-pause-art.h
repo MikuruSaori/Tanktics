@@ -95,7 +95,7 @@ struct GameplayPauseArt {
   text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",320,168);
   if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);
 #ifdef __ANDROID__
-  if(!tankticsMobileControllerMode()){for(int i=0;i<2;i++){const int x=170+i*170,y=320,rw=130,rh=38;const auto art=MenuButtonArt::stretch(buttonFrames[i==selected?(pressed?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto c=art[size_t(yy)*rw+xx];if(c)pixel(x+xx,y+yy,color(c));}text(i?"NO":"YES",x+rw/2,y+7,true,rw-12,26,.92);}text("BACK TO CANCEL",footerCenter,footerTop);}else{text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);}
+  for(int i=0;i<2;i++){const int x=170+i*170,y=320,rw=130,rh=38;const auto art=MenuButtonArt::stretch(buttonFrames[i==selected?(pressed?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto c=art[size_t(yy)*rw+xx];if(c)pixel(x+xx,y+yy,color(c));}text(i?"NO":"YES",x+rw/2,y+7,true,rw-12,26,.92);}text(controller?"X / O OR TAP":"BACK TO CANCEL",footerCenter,footerTop);
 #else
  text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);
 #endif

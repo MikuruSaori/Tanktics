@@ -28,7 +28,7 @@ void loadOptionButtonArt(){
   optionButtonArt[frame]=std::move(pixels);
  }
 }
-void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){
+Widget makeOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){
  Widget widget;widget.d={id,0,x,y,width,height,3};const auto blue=base[200*640+40],yellow=optionColor(252,252,0),cyan=optionColor(0,164,212),black=optionColor(0,16,32);if(!checkbox)loadOptionButtonArt();
  for(int frame=0;frame<3;frame++){std::vector<unsigned char> pixels(size_t(width)*height,blue);auto put=[&](int xx,int yy,unsigned char c){if(xx>=0&&xx<width&&yy>=0&&yy<height)pixels[size_t(yy)*width+xx]=c;};
   if(checkbox){const auto inner=frame==1?yellow:optionColor(0,124,172),outer=frame==1?yellow:cyan;for(int yy=7;yy<28;yy++)for(int xx=3;xx<24;xx++)put(xx,yy,black);for(int yy=5;yy<26;yy++)for(int xx=1;xx<22;xx++)if(xx==1||xx==21||yy==5||yy==25)put(xx,yy,outer);for(int yy=6;yy<25;yy++)for(int xx=2;xx<21;xx++)if(xx==2||xx==20||yy==6||yy==24)put(xx,yy,inner);}
@@ -39,8 +39,9 @@ void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false
    border(optionButtonArt[frame==2?2:0]);if(frame==1)border(optionButtonArt[1]);
   }
   widget.frames.push_back(std::move(pixels));
- }widgets.push_back(std::move(widget));
+ }return widget;
 }
+void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){widgets.push_back(makeOptionButton(id,x,y,width,height,checkbox));}
 void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height)const{for(int y=0;y<height;y++){int first=width,last=-1;for(int x=0;x<width;x++){const int k=normal[size_t(y)*width+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=std::max(last,x);}}for(int x=0;x<width;x++){const int k=pixels[size_t(y)*width+x]*3;if(x<first-1||x>last+1||((x<first||x>last)&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16))pixels[size_t(y)*width+x]=0;}}}
 bool optionButtonCutout(int id)const{return id==302||(screen==11&&(id==102||id==103||id==106||id==107||(id>=410&&id<=413)))||(screen==30&&id>=500&&id<507)||(screen==31&&((id>=600&&id<611)||id==620));}
 // Options and its four submenus share one rim, preserving original silhouettes.
@@ -60,6 +61,8 @@ void useOptionXSurround(int id,bool keepIcon){
 void loadGalleryThumbnails(){
 #if defined(_WIN32)
  for(int i=0;i<7;i++){if(!galleryThumbs[i].empty())continue;const auto path=enhancedMoviePath(assetRoot.parent_path(),galleryMovies[i]);if(!fs::is_regular_file(path))continue;try{EnhancedMovie movie(path);for(int n=0;n<90&&movie.next();n++)if(movie.timestamp>=10000000)break;if(movie.pixels.empty())continue;auto& pixels=galleryThumbs[i];pixels.assign(128*44,base[200*640+40]);const double ratio=std::min(128.0/movie.width,44.0/movie.height);const int w=std::max(1,int(movie.width*ratio)),h=std::max(1,int(movie.height*ratio));for(int y=0;y<h;y++)for(int x=0;x<w;x++){const size_t source=(size_t(std::min(int(movie.height)-1,int(y/ratio)))*movie.width+std::min(int(movie.width)-1,int(x/ratio)))*4;pixels[size_t((44-h)/2+y)*128+(128-w)/2+x]=optionColor(movie.pixels[source+2],movie.pixels[source+1],movie.pixels[source]);}}catch(const std::exception&){galleryThumbs[i].clear();}}
+#elif defined(__ANDROID__)
+ for(int i=0;i<7;i++){if(!galleryThumbs[i].empty())continue;const auto path=enhancedMoviePath(assetRoot.parent_path(),galleryMovies[i]);if(!fs::is_regular_file(path))continue;try{const auto argb=tankticsAndroidMovieThumbnail(path);auto& pixels=galleryThumbs[i];pixels.assign(128*44,base[200*640+40]);for(size_t n=0;n<argb.size();n++)if(argb[n]>>24)pixels[n]=optionColor((argb[n]>>16)&255,(argb[n]>>8)&255,argb[n]&255);}catch(const std::exception& e){SDL_Log("Android thumbnail unavailable: %s",e.what());galleryThumbs[i].clear();}}
 #endif
 }
 void loadOptionsScreen(int next){

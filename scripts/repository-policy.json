@@ -288,6 +288,14 @@
     "native-prototype/mobile-touch-controls.h",
     "native-prototype/mobile-touch-gesture.h",
     "scripts/prepare-android-icon.cjs",
-    "android/tests/TankticsTouchDriver.java"
+    "android/tests/TankticsTouchDriver.java",
+    "android/app/src/main/java/org/tanktics/prototype/MoviePlaybackState.java",
+    "android/app/src/main/java/org/tanktics/prototype/TankticsMedia.java",
+    "native-prototype/platform-android-media.h",
+    "native-prototype/platform-android-media.cpp",
+    "native-prototype/mobile-menu-confirm.h",
+    "scripts/prepare-android-media.cjs",
+    "android/tests/MovieStateTest.java",
+    "android/tests/soundtrack.cpp"
   ]
 }

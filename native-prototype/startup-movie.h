@@ -10,6 +10,10 @@
 #include <stdexcept>
 #include <vector>
 #include "media-backend.h"
+#include "platform-android-media.h"
+#ifdef __ANDROID__
+#include "platform-mobile.h"
+#endif
 // Native446932..44694e startup order: Interplay, DMA, game intro.
 // Generated RGB24/PCM cache keeps playback independent of Windows Indeo codecs.
 struct StartupMovie {
@@ -34,7 +38,7 @@ struct StartupGamepads {
  ~StartupGamepads(){for(auto* pad:pads)SDL_CloseGamepad(pad);}
  void scan(){for(auto it=pads.begin();it!=pads.end();)if(!SDL_GamepadConnected(*it)){SDL_CloseGamepad(*it);it=pads.erase(it);}else ++it;int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;i++){bool open=false;for(auto* pad:pads)if(SDL_GetGamepadID(pad)==ids[i]){open=true;break;}if(!open)if(auto* pad=SDL_OpenGamepad(ids[i]))pads.push_back(pad);}SDL_free(ids);}
 };
-enum class StartupResult {Finished,Skipped,Quit};
+enum class StartupResult {Finished,Skipped,Quit,Unavailable};
 inline StartupResult playStartupMovie(SDL_Window*,SDL_Renderer* renderer,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={},StartupGamepads* owner=nullptr){
  StartupMovie movie;if(!movie.open(path)){std::cerr<<"Startup clip unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}
  StartupGamepads localGamepads(!owner);auto& gamepads=owner?*owner:localGamepads;
@@ -80,7 +84,24 @@ inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer* renderer,const 
  }return StartupResult::Finished;
 }
 #else
-inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer*,const std::filesystem::path&,int,const std::function<bool(const SDL_Event&)>& ={},StartupGamepads* =nullptr,bool =false){SDL_Log("Android prototype: movie playback is not implemented; continuing without clip");return StartupResult::Finished;}
+inline StartupResult playEnhancedMovie(SDL_Window*,SDL_Renderer*,const std::filesystem::path& path,int volume,const std::function<bool(const SDL_Event&)>& eventHandler={},StartupGamepads* owner=nullptr,bool fill=false){
+#ifdef __ANDROID__
+ try {
+  if(!std::filesystem::is_regular_file(path)){SDL_Log("Android movie unavailable: %s",path.filename().string().c_str());return StartupResult::Unavailable;}
+  StartupGamepads local(!owner);auto& pads=owner?*owner:local;const int request=tankticsAndroidMovieBegin(path,volume,fill);
+  struct Cleanup {int id;~Cleanup(){tankticsAndroidMovieEnd(id);}} cleanup{request};
+  Uint64 loadingSince=SDL_GetTicks();
+  for(;;){SDL_Event e{};while(tankticsPollEvent(&e)){if(e.type==SDL_EVENT_GAMEPAD_ADDED||e.type==SDL_EVENT_GAMEPAD_REMOVED)pads.scan();if(e.type==SDL_EVENT_DID_ENTER_FOREGROUND||e.type==SDL_EVENT_WILL_ENTER_BACKGROUND||e.type==SDL_EVENT_WINDOW_FOCUS_GAINED)loadingSince=SDL_GetTicks();if(eventHandler&&eventHandler(e))continue;if(e.type==SDL_EVENT_QUIT)return StartupResult::Quit;if(startupSkip(e))return StartupResult::Skipped;}
+   const int state=tankticsAndroidMovieStatus(request);if(state==2)return StartupResult::Finished;if(state==3)return StartupResult::Skipped;if(state==5)return StartupResult::Quit;
+   if(state<0){SDL_Log("Android movie failed: %s",tankticsAndroidMovieError(request).c_str());return StartupResult::Unavailable;}
+   if(state!=0)loadingSince=SDL_GetTicks();else if(SDL_GetTicks()-loadingSince>30000){SDL_Log("Android movie preparation timed out: %s",path.filename().string().c_str());return StartupResult::Unavailable;}
+   SDL_Delay(state==4?50:8);
+  }
+ }catch(const std::exception& error){SDL_Log("Android movie failed: %s",error.what());return StartupResult::Unavailable;}
+#else
+ return StartupResult::Unavailable;
+#endif
+}
 #endif
 inline StartupResult playMediaMovie(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int id,int volume,const std::function<bool(const SDL_Event&)>& event={}){const auto path=enhancedMoviePath(home,id);if(!std::filesystem::is_regular_file(path)){std::cerr<<"Movie unavailable: "<<path.filename().string()<<'\n';return StartupResult::Finished;}return playEnhancedMovie(window,renderer,path,volume,event);}
-inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads,id==7);if(result!=StartupResult::Finished)return result;}return StartupResult::Finished;}
+inline StartupResult playStartup(SDL_Window* window,SDL_Renderer* renderer,const std::filesystem::path& home,int volume,const std::function<bool(const SDL_Event&)>& displayEvent={}){StartupGamepads gamepads;for(int id:{7,6,1}){const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(home,id),volume,displayEvent,&gamepads,id==7);if(result!=StartupResult::Finished&&result!=StartupResult::Unavailable)return result;}return StartupResult::Finished;}

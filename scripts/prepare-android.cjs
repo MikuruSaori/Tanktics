@@ -27,4 +27,4 @@ const unique=[...new Map(manifest.map(f=>[f.path,f])).values()].sort((a,b)=>a.pa
 const version=crypto.createHash('sha256').update(JSON.stringify(unique)).digest('hex');
 fs.writeFileSync(path.join(output,'version.txt'),version+'\n');
 fs.writeFileSync(path.join(source,'android/app/build/asset-manifest.json'),JSON.stringify({schema:1,version,count,bytes,files:unique},null,2));
-console.log(JSON.stringify({count,bytes,version,output}));
+console.log(JSON.stringify(require("./prepare-android-media.cjs").prepare(runtime,source)));

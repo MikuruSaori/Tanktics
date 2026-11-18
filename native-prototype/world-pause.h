@@ -41,7 +41,7 @@ struct GameplayPausePanel {
  Action handle(SDL_Renderer* renderer,const SDL_Event& event,bool paused){
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pressed=false;highlight=false;pointerPressedSelection=-1;controllerPressedKey=SDLK_UNKNOWN;return None;}
   #ifdef __ANDROID__
-  if(!tankticsMobileControllerMode()&&paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
+  if(paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
    auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;int hit=-1;for(int i=0;i<2;i++)if(contains(SDL_FRect{float(170+i*170+(W-640)/2),320,130,38},x,y))hit=i;highlight=hit>=0;if(hit>=0)selected=hit;
    if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){confirmMainMenu=false;selected=2;return hit==0?MainMenu:None;}}return None;
   }
