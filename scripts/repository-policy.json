@@ -271,6 +271,7 @@
     "native-prototype/menu-options.h",
     "native-prototype/world-sky.h",
     "native-prototype/modernization-settings.h",
-    "native-prototype/menu-button-art.h"
+    "native-prototype/menu-button-art.h",
+    "scripts/check-water-culling.cjs"
   ]
 }
