@@ -1,3 +1,15 @@
+## Wet boulder recall boundary verified (2026-11-17)
+
+V51O0 compile/link terminal EXIT0, same preserved frontend9272851F. All three native-boulder-wet-recall-seed-1/2/3 checks EXIT0 through actual wet pickup, real factory recall while residue remains, normal rendered emissions and generation cleanup. Seed1 observed11 covered residue particles and4physical drops; see ROOTbin/native-boulder-roots-v51-o0-recall-results.json and individual logs for exact other counts. Production behavior unchanged; no reinstall of a test-only update. Installed V50O2/6531038B remains current. Fresh tracker1112 has no new/reopened higher-priority development reports;197/207 retain their prior disposition.
+
+Next candidate assessment must use retained evidence: sheep and powerup liquid interactions already have normal-host integrations, including all24campaign sheep profiles; do not rediscover those as missing. Inspect loose class0part liquid/carry ownership for a genuinely missing normal-play connection before widening native root admission. Preserve existing source-backed boulder root admission and common cleanup; no full-engine prerequisite inferred. Full port active/incomplete.
+
+## Post-install boundary candidate: wet boulder factory recall (2026-11-17)
+
+Fresh tracker1112reviewed; no new/reopened development bug beyond retained197/207. Installed111d013a/6531038Bremains intact; TKT209and208user validation pending. Previousgoalturnwas progress: actual installation and structuredvalidation completed. Next bounded check uses existing normal StoneAge1water fixture, real native wetpickup and actual returnFactory while residue remains, then normal emission/render/cleanup near factory. This combines two alreadytested normal actions, not a new feature/demo/control or a demand for fullengine recovery.
+
+Added test-only optionalrecallWet to sourceNormalItemLiquidTests, defaultfalse; new hidden native-boulder-wet-recall-seed-N scope preserves originalRNGselectors and uses genuine normal recall. No production C++behavior changed. Next O0diagnostic with seeds1/2/3, inspect actualresult before changing providers; sourceRootModel unusedactors are not blanket blockers. If passed, assess alreadyrecovered liquid consumer callbacks for nextnormalplayable slice rather than rebuild unrelatedAI. Installedcopyunchanged;allpreviousjobs terminal. Fullgoalactive/incomplete.
+
 ## Installed native boulder physics and normal residue update (2026-11-17)
 
 NORMAL Tanktics shortcut now uses V50O2 compiled worldsource111d013a with preserved frontendd0f7e178. Installer EXIT0; independently rehashed EXE6531038B41D0DEBFCD41A602D3240C6627E7DBEBA3D9AC97BDCAABAEABEE21DC, world995C14CD3C6152D22E26C13A8AB8B8F0852CFF170C5A9F137DFCD20E21D575EA, main9272851F36F875CFC6D103D633FA1C14744F7B04642EA4BA0D8D143CF64991AB. Guarded installer ROOTbin/native-boulder-roots-v50-install.ps1 retains rollbackD8DC59E8and installation-record under ROOTbin/build-archive/before-native-boulder-roots-111d013a-20261117. Six FRESHprofiles/shortcuts and all40structure pose/geometryrecords preserved;0exactprocesses closed. No visible game launched.
