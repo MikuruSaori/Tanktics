@@ -2425,7 +2425,7 @@ void sourceBlackSheepSquashNormalTests(){
 
 
 template<class Check>
-void sourceTrainingHostFrame(LevelSimulation& sim,SourceMissionSystems& systems,Camera& camera,SourceSceneAudio& scene,const Check& check){sim.advanceRoutes(2048,0);if(systems.camera.playerFollow())sim.follow(camera);sim.step();systems.camera.apply(camera);check(scene.sampleFactoryPoint(scene.listener()),"Training frame retains ordinary host factory listener scan");}
+void sourceTrainingHostFrame(LevelSimulation& sim,SourceMissionSystems& systems,Camera& camera,SourceSceneAudio& scene,const Check& check){if(!sim.level.powerupTicks){check(sim.initializePlayableBodyProjections(camera),"Training host initializes actual normal scene projections");check(scene.sampleFactoryPoint(scene.listener()),"Training host initializes actual view sound point");}sim.advanceRoutes(2048,0);if(systems.camera.playerFollow())sim.follow(camera);sim.step();systems.camera.apply(camera);check(scene.sampleFactoryPoint(scene.listener()),"Training frame retains ordinary host factory listener scan");sim.render();check(sim.observeNativeBodyProjections(camera.x,camera.y,{0,0,W,H}),"Training host observes actual rendered projection cache");}
 
 
 
