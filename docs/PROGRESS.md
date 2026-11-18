@@ -1,3 +1,9 @@
+## TKT-214 normal-host performance measurement (2026-11-17)
+
+Primary delivery candidate: optimize the existing combined b2d3faa9/world, d0f7e178/frontend normal host in real Training4 acid/liquid views and campaign moving-part scenes. Ordinary crane movement should retain identical effects, physics and input while reducing measured frame costs. Actual hooks are LevelSimulation::step/render, terrain frame, drawWater, scenery/shadows, CPU frame and SDL presentation. Minimum missing dependency is measured cost attribution; no broader native subsystem reconstruction is required to collect it.
+
+REA Frida attach to the exact canonical process47384 was unavailable because the installed provider lacks frida_binding.node; no target mutation or repeated setup attempted. User Escape stopped initial computer use, then user explicitly authorized relaunch/control. Added opt-in TANKTICS_PROFILE bounded240-sample phase timing with180-frame CSV summaries under normal play-logs; disabled path reads no clock, no new controls/scenes or behavioral bypasses. Optimized compile/link passed; both focused normal-host scopes (normal-training4-weapons and native-component-liquid) passed EXIT0 on the same optimized artifact. Actual profile/install and source checkpoint next; no performance optimization or installed change claimed yet. Source frozen until those handles finish. Main untouched; original full-port goal active.
+
 ## Current playable build — 2026-11-17
 
 The normal **Tanktics** shortcut now includes the Time Trial 2 cargo reconstruction fix and the native muddy-tread carry graphics connection. Installed world source: **b2d3faa9**; preserved frontend: **d0f7e178**. TKT-212 is in automatic crash monitoring (revision2), not waiting for manual reproduction. TKT-210 sheep-goo recovery remains installed and awaiting the user’s existing verification. Main has not been merged or promoted.
