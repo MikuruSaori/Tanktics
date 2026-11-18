@@ -5,7 +5,7 @@
 #include <map>
 #include <stdexcept>
 struct MobileTouchControls {
- SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,commandMode=false,magnetOnArrival=false,steering=false,stopPending=false;double goalX=0,goalZ=0,flightStarted=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
+ SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,commandMode=false,magnetOnArrival=false,steering=false,stopPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
  std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
  struct Button{float x,y;int code;const char* label;};
@@ -24,7 +24,7 @@ struct MobileTouchControls {
  }
  ~MobileTouchControls(){reset();current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
- void reset(){if(shiftHeld||attackHeld){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods));shiftHeld=attackHeld=false;}fingers.clear();gesture.reset();flying=steering=magnetOnArrival=false;stopPending=true;mapPending=false;anchorClock=panX=panY=0;if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();}
+ void reset(){if(shiftHeld||attackHeld){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods));shiftHeld=attackHeld=false;}fingers.clear();gesture.reset();flying=steering=magnetOnArrival=flightSample=false;settledTicks=0;stopPending=true;mapPending=false;anchorClock=panX=panY=0;if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();}
  void pause(bool value){if(value!=paused){paused=value;reset();}}
  void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);SDL_PushEvent(&e);}
  void click(Uint8 button,float x=-1,float y=-1){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
@@ -57,15 +57,20 @@ struct MobileTouchControls {
   if(e.type==SDL_EVENT_FINGER_CANCELED&&finger.role<0){steering=flying=magnetOnArrival=false;stopPending=true;}if(release)fingers.erase(f);return true;
  }
  // World targets feed the existing fixed-clock carrier command backend, never actor teleportation.
- void flyTo(double x,double z,bool magnet=false){if(!std::isfinite(x)||!std::isfinite(z))return;const bool starting=!flying;gesture.reset();flying=steering=true;stopPending=false;magnetOnArrival=magnet;cameraOwned=true;goalX=x;goalZ=z;flightStarted=now();if(starting)SDL_Log("Mobile flight requested %.3f %.3f magnet=%d",x,z,magnet);}
+ void flyTo(double x,double z,bool magnet=false){if(!std::isfinite(x)||!std::isfinite(z))return;const bool starting=!flying;gesture.reset();flying=steering=true;stopPending=false;magnetOnArrival=magnet;cameraOwned=true;goalX=x;goalZ=z;flightSample=false;settledTicks=0;flightStarted=now();if(starting)SDL_Log("Mobile flight requested %.3f %.3f magnet=%d",x,z,magnet);}
  bool groundTouch(double& x,double& y)const{if(paused||!gesture.anchoring(now()))return false;x=std::clamp(gesture.x,worldLeft+8,worldRight-8);y=std::clamp(gesture.y,worldTop+8,worldBottom-8);return true;}
  void dragTarget(double x,double z){if(!std::isfinite(x)||!std::isfinite(z))return;steering=true;stopPending=false;goalX=x;goalZ=z;}
  bool steer(double x,double z,double& h,double& v,bool& magnet){
   h=v=0;magnet=false;if(paused)return false;
   if(stopPending){stopPending=false;return true;}
-  if(!steering)return false;const double dx=goalX-x,dz=goalZ-z;
+  if(!steering)return false;const double dx=goalX-x,dz=goalZ-z;const double distance=std::hypot(dx,dz),arrivalTolerance=flying&&magnetOnArrival?1./16:.20;
   if(flying&&now()-flightStarted>20){SDL_Log("Mobile flight blocked/timed out %.3f %.3f",x,z);flying=steering=magnetOnArrival=false;return true;}
-  if(std::hypot(dx,dz)<.20){if(flying){SDL_Log("Mobile flight arrived %.3f %.3f",x,z);magnet=magnetOnArrival;flying=magnetOnArrival=false;}steering=false;return true;}
+  // A fast pass through the target is not arrival: first stop, then allow
+  // two stationary fixed updates so the displayed crane/load can settle too.
+  const bool stationary=flightSample&&std::hypot(x-flightSampleX,z-flightSampleZ)<1./64;
+  flightSampleX=x;flightSampleZ=z;flightSample=true;
+  if(flying&&magnetOnArrival){if(distance<arrivalTolerance){settledTicks=stationary?settledTicks+1:0;if(settledTicks<2)return true;}else settledTicks=0;}
+  if(distance<arrivalTolerance){if(flying){SDL_Log("Mobile flight arrived %.3f %.3f settled=%d",x,z,settledTicks);magnet=magnetOnArrival;flying=magnetOnArrival=false;}steering=false;return true;}
   // Original V max is20: ground magnet zip uses40; minimap catch-up uses80.
   h=(dx-dz)*8;v=(dx+dz)*8;const double cap=flying?(magnetOnArrival?40:80):20,magnitude=std::hypot(h,v);if(magnitude>cap){h*=cap/magnitude;v*=cap/magnitude;}return true;
  }
