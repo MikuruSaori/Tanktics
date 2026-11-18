@@ -1,3 +1,17 @@
+## TKT-208 implemented and optimized frontend tests pass (2026-11-17)
+
+Locked-era highlightability now separate from activation in Menu motion/navigable/compose. Existing enabled/campaignEnabled/button/action checks still deny entry; locked sourceframe3 retained underneath actual hoverframe1. Mouse/controller tests check all three locked era icons, visible compose difference, row navigation and denied clicks without progress/selection/request changes. Updated two older tests that deliberately expected skipping locked eras; no activation safeguard removed. Frontend O2 compile/link EXIT0 against unchanged installed world930E811F; --self-test EXIT0, including279 controller menu checks, progression/statistics174, result102, retry44, sound6 and retained feature coverage. Policy271/whitespace pass. Exact logs ROOT/native-prototype/bin/tkt208-menu-focus-self-v2.*.
+
+Next guarded install in normal shortcut with fresh profile/shortcut/structure checks and rollback; then explicit TKT208 validation. Native boulder work remains protected and uninstalled as above. No main merge or user acceptance.
+
+## TKT-208 primary delivery candidate: locked-era focus (2026-11-17)
+
+Active work returned to codex/playable-integration (baseline19f8601b, installed source54103ef1/frontendb9466810). Native boulder source and optimized fullTraining4 milestone are protected separately at codex/native-boulder-roots/3d543d4b and immutable checkpoint/native-boulder-training4-verified-20261117, privately backed up. Do not lose that unique unfinished work or claim it installed. TKT207 audit remains protected codex/tkt207-tread-height/7fa075b4, no height fix inferred.
+
+Fresh tracker: TKT208/internal199 revision1 new normal-priority bug, campaign era icons should remain highlightable while locked. Actual issue: Menu clickable was reused for hover artwork and controller navigation as well as activation. Candidate separates highlightability of campaign screen type13icons only; actual enabled state/campaignEnabled/action refusal stay intact, retaining locked frame3 beneath normal frame1hover artwork. Normal action: fresh locked campaign screen, hover or navigate to Medieval/Industrial/Future. Expected visible highlight/help/focus, denied entry until progression unlock. Hook: existing motion/navigable/compose; no missing engine dependencies. Existing real compose test compares highlighted/unlit icon, controller+mouse attempts must preserve screen/progress/selected campaign and no mission request. No assets or controls invented. Next compile frontend only against installed world object, focused menu selftest, preserve rollback and install eligible fix. Installed copy currently unchanged.
+
+Latest playlog session4 identifies prior normalTraining4 defeat13:58:57, not menu evidence. TKT197 completed original comparison remains pending user-only closure; TKT205 fix/TKT206originalcomparison remain user-owned. Full port goal active/incomplete.
+
 ## Next delivery candidate — native boulder physical roots — 2026-11-17
 
 Previous goal turn was progress: receiver marker source54103ef1 installed and checkpoint289a89aa privately backed up. Fresh tracker unchanged: TKT-197prior completed comparison pending user-only resolution; TKT-205fix verification andTKT-206originalcomparison remain pending. No new higher-priority development report. Current installed D3ACEDF2/source54103ef1 unchanged; no live jobs.
