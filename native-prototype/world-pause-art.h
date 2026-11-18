@@ -7,11 +7,18 @@ struct GameplayPauseArt {
  std::vector<std::vector<uint8_t>> buttonFrames;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
- static int optionCount(int page){return page==1?5:4;}
+ static int optionCount(int page){
+#ifdef __ANDROID__
+ if(page==0)return 3;
+#endif
+ return page==1?5:4;}
  static bool checkbox(int index,int page){return page==1?index<4:page==2?index<3:false;}
  static SDL_FRect option(int index,int page=0){
   if(page==1)return index<4?SDL_FRect{112,200.0f+index*40,416,32}:SDL_FRect{130,364,380,32};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
+  #ifdef __ANDROID__
+  if(page==0)return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,264,380,48}:SDL_FRect{130,330,380,48};
+#endif
   return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
  }
 
@@ -85,8 +92,18 @@ struct GameplayPauseArt {
   const SDL_FRect footerLabel{32+90*.9f,24+424*.9f,466*.9f,40*.9f};int fontHeight=0;for(const auto& g:glyphs)fontHeight=std::max(fontHeight,g.height);const int footerCenter=int(std::lround(footerLabel.x+footerLabel.w/2)),footerTop=int(std::lround(footerLabel.y+(footerLabel.h-fontHeight)/2));
   ModernizationSettings choices;if(settings)choices=*settings;else choices.smoothMotion=smooth;
   text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",320,168);
-  if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);return pixels;}
+  if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);
+#ifdef __ANDROID__
+  for(int i=0;i<2;i++){const int x=170+i*170,y=320,rw=130,rh=38;const auto art=MenuButtonArt::stretch(buttonFrames[i==selected?(pressed?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto c=art[size_t(yy)*rw+xx];if(c)pixel(x+xx,y+yy,color(c));}text(i?"NO":"YES",x+rw/2,y+7,true,rw-12,26,.92);}text("BACK TO CANCEL",footerCenter,footerTop);
+#else
+ text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);
+#endif
+ return pixels;}
+  #ifdef __ANDROID__
+  const std::array<std::string,3> rootLabels{{"RESUME","NEW STUFF","MAIN MENU"}};
+#else
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
+  #endif
   const std::array<std::string,5> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
   const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};

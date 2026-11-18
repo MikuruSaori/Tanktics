@@ -9,7 +9,12 @@ struct GameplayPausePanel {
  Action activate(int index){
   if(page==1){if(index==4){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:ToggleZoom;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
-  if(index==3){confirmMainMenu=true;return None;}if(index==1||index==2){page=index==1?1:2;selected=0;return None;}
+  #ifdef __ANDROID__
+  if(index==2){confirmMainMenu=true;return None;}
+#else
+  if(index==3){confirmMainMenu=true;return None;}
+#endif
+  if(index==1||index==2){page=index==1?1:2;selected=0;return None;}
   return index==0?toggle():None;
  }
 
@@ -27,7 +32,7 @@ struct GameplayPausePanel {
   if(k==SDLK_UP||k==SDLK_DOWN||k==SDLK_TAB){
    if(k==SDLK_TAB||page==1)selected=(selected+(k==SDLK_UP?-1:1)+GameplayPauseArt::optionCount(page))%GameplayPauseArt::optionCount(page);
    else if(page==2)selected=k==SDLK_UP?(selected==3?2:selected==2?0:3):(selected<2?2:selected==2?3:0);
-   else{selected=(selected+(k==SDLK_UP?-1:1)+4)%4;}feedback(3);return None;
+   else{selected=(selected+(k==SDLK_UP?-1:1)+GameplayPauseArt::optionCount(0))%GameplayPauseArt::optionCount(0);}feedback(3);return None;
   }
   if(k==SDLK_LEFT||k==SDLK_RIGHT){if(page==2&&selected<2)selected=k==SDLK_RIGHT;feedback(3);return None;}
   if(k==SDLK_RETURN||k==SDLK_KP_ENTER||k==SDLK_SPACE){feedback(1);return activate(selected);}return None;
@@ -35,6 +40,12 @@ struct GameplayPausePanel {
  bool controllerActivationKey(SDL_Keycode key)const{return confirmMainMenu?(key==SDLK_Y||key==SDLK_N):(key==SDLK_RETURN||key==SDLK_KP_ENTER||key==SDLK_SPACE);}
  Action handle(SDL_Renderer* renderer,const SDL_Event& event,bool paused){
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pressed=false;highlight=false;pointerPressedSelection=-1;controllerPressedKey=SDLK_UNKNOWN;return None;}
+  #ifdef __ANDROID__
+  if(paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
+   auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;int hit=-1;for(int i=0;i<2;i++)if(contains(SDL_FRect{float(170+i*170+(W-640)/2),320,130,38},x,y))hit=i;highlight=hit>=0;if(hit>=0)selected=hit;
+   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){confirmMainMenu=false;selected=2;return hit==0?MainMenu:None;}}return None;
+  }
+#endif
   if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT&&pressed){pressed=false;feedback(1);if(!paused||!renderer)return None;SDL_Event logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const int target=pointerPressedSelection;pointerPressedSelection=-1;int hit=-1;for(int i=0;i<GameplayPauseArt::optionCount(page);i++)if(contains(button(i,page),logical.button.x,logical.button.y)){hit=i;break;}highlight=hit>=0;if(hit>=0)selected=hit;if(target>=0&&target==hit)return activate(target);return None;}
   if(event.type==SDL_EVENT_KEY_UP&&controllerPressedKey==event.key.key){controllerPressedKey=SDLK_UNKNOWN;if(!paused)return None;selected=controllerPressedSelection;return keyAction(event.key.key,true);}
   if(event.type==SDL_EVENT_KEY_DOWN){if(event.key.repeat)return None;highlight=true;if(paused&&(tankticsControllerLastInput||!confirmMainMenu)&&controllerActivationKey(event.key.key)){if(controllerPressedKey==SDLK_UNKNOWN){controllerPressedKey=event.key.key;controllerPressedSelection=selected;feedback(0);}return None;}controllerPressedKey=SDLK_UNKNOWN;return keyAction(event.key.key,paused);}

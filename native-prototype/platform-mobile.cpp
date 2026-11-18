@@ -1,0 +1,33 @@
+#include "mobile-touch-controls.h"
+#ifdef __ANDROID__
+#include <unistd.h>
+#endif
+void tankticsMobileInitialize(){
+#ifdef __ANDROID__
+ const char* storage=SDL_GetAndroidInternalStoragePath();if(!storage)throw std::runtime_error("Android private storage unavailable");const auto directory=std::filesystem::path(storage)/"runtime/native-prototype/bin";if(chdir(directory.c_str())!=0)throw std::runtime_error("Android game data not prepared");SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON,"1");
+#endif
+}
+std::filesystem::path tankticsHome(const char* executable){
+#ifdef __ANDROID__
+ return std::filesystem::current_path().parent_path();
+#else
+ return std::filesystem::absolute(executable).parent_path().parent_path();
+#endif
+}
+int tankticsMobileViewportWidth(){int width=0,height=0;const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());if(mode){width=std::max(mode->w,mode->h);height=std::min(mode->w,mode->h);}return height>0?std::clamp(int(std::lround(480.0*width/height/2))*2,640,1440):1040;}
+MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new MobileTouchControls(window)){}
+MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
+void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
+bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&(c->cameraOwned||c->gesture.anchoring(MobileTouchControls::now()));}
+bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
+void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}
+bool tankticsPollEvent(SDL_Event* e){if(auto* c=MobileTouchControls::current)if(!c->paused)c->gesture.advance(MobileTouchControls::now());while(SDL_PollEvent(e)){if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current)if(c->consume(*e))continue;return true;}return false;}
+bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
+
+void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}
+bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::current;if(!c||!c->mapPending)return false;c->mapPending=false;x=c->mapX;y=c->mapY;return true;}
+
+void tankticsMobileFlyTo(double x,double z,bool magnet){if(auto* c=MobileTouchControls::current)c->flyTo(x,z,magnet);}
+bool tankticsMobileGroundTouch(double& x,double& y){auto* c=MobileTouchControls::current;return c&&c->groundTouch(x,y);}
+void tankticsMobileDragTarget(double x,double z){if(auto* c=MobileTouchControls::current)c->dragTarget(x,z);}
+bool tankticsMobileSteer(double x,double z,double& h,double& v,bool& magnet){auto* c=MobileTouchControls::current;return c&&c->steer(x,z,h,v,magnet);}

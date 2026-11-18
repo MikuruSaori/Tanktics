@@ -9,6 +9,8 @@ $SDLSource=Join-Path $ToolsRoot 'SDL3-3.4.18'
 $JdkRoot=(Get-ChildItem -LiteralPath (Join-Path $ToolsRoot 'jdk17') -Directory | Select-Object -First 1).FullName
 if(!$JdkRoot){throw 'Isolated JDK17 is missing'}
 if(!$SkipAssets){& node (Join-Path $PSScriptRoot 'prepare-android.cjs') $RuntimeRoot;if($LASTEXITCODE -ne 0){throw 'Asset staging failed'}}
+& node (Join-Path $PSScriptRoot 'prepare-android-icon.cjs') $RuntimeRoot (Join-Path $SourceRoot 'android/app/build/generated-icon-res')
+if($LASTEXITCODE -ne 0){throw 'Android icon preparation failed'}
 $localProperties='sdk.dir='+($SdkRoot.Replace('\','/'))+"`n"
 [IO.File]::WriteAllText((Join-Path $SourceRoot 'android/local.properties'),$localProperties)
 $env:JAVA_HOME=$JdkRoot

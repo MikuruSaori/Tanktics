@@ -40,6 +40,7 @@
 !/android/build.gradle
 !/android/gradle.properties
 !/android/settings.gradle
+!/android/tests/TankticsTouchDriver.java
 !/android/tests/mobile-input.cpp
 !/architectural-overview.md
 !/archive-findings.md
@@ -115,8 +116,11 @@
 !/native-prototype/menu-options.h
 !/native-prototype/mission-results-menu.h
 !/native-prototype/mission-results.h
+!/native-prototype/mobile-touch-controls.h
+!/native-prototype/mobile-touch-gesture.h
 !/native-prototype/modernization-settings.h
 !/native-prototype/original-level.cjs
+!/native-prototype/platform-mobile.cpp
 !/native-prototype/platform-mobile.h
 !/native-prototype/prepare-assets.cjs
 !/native-prototype/prepare-audio.cjs
@@ -293,6 +297,7 @@
 !/scripts/inspect-scene-models.cjs
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
+!/scripts/prepare-android-icon.cjs
 !/scripts/prepare-android.cjs
 !/scripts/preview-scene-models.cjs
 !/scripts/repository-policy.json

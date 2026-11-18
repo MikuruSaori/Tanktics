@@ -283,6 +283,11 @@
     "native-prototype/platform-mobile.h",
     "scripts/prepare-android.cjs",
     "scripts/build-android.ps1",
-    "docs/ANDROID-PROTOTYPE.md"
+    "docs/ANDROID-PROTOTYPE.md",
+    "native-prototype/platform-mobile.cpp",
+    "native-prototype/mobile-touch-controls.h",
+    "native-prototype/mobile-touch-gesture.h",
+    "scripts/prepare-android-icon.cjs",
+    "android/tests/TankticsTouchDriver.java"
   ]
 }

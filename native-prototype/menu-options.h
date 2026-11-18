@@ -81,8 +81,15 @@ void loadOptionsScreen(int next){
  const int backX=screen==31?535:520,backY=screen==11?optionSliderY(101):373;
  Widget back;back.d={302,0,backX,backY,40,40,3};const auto normalBack=read(assetRoot/"screen-21/widget_302_0.idx",40*40);std::array<int,40> backLeft{},backRight{};for(int y=0;y<40;y++){backLeft[y]=40;backRight[y]=-1;for(int x=0;x<40;x++){const int k=normalBack[size_t(y)*40+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){backLeft[y]=std::min(backLeft[y],x);backRight[y]=std::max(backRight[y],x);}}}
  for(int frame=0;frame<3;frame++){auto pixels=read(assetRoot/"screen-21"/("widget_302_"+std::to_string(frame)+".idx"),40*40);for(int y=0;y<40;y++)for(int x=0;x<40;x++){const int k=pixels[size_t(y)*40+x]*3;const bool beyond=x<backLeft[y]-1||x>backRight[y]+1;const bool background=(x<backLeft[y]||x>backRight[y])&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16;if(beyond||background)pixels[size_t(y)*40+x]=0;}back.frames.push_back(std::move(pixels));}widgets.push_back(std::move(back));
+ #ifdef __ANDROID__
+ if(screen==11)widgets.erase(std::remove_if(widgets.begin(),widgets.end(),[](const Widget& w){return w.d.id==413;}),widgets.end());
+#endif
  uniformOptionBorder(302,true);
- if(screen==11){for(int id:{102,103,106,107})useOptionXSurround(id,true);for(int id:{410,411,412,413})useOptionXSurround(id,false);}
+ if(screen==11){for(int id:{102,103,106,107})useOptionXSurround(id,true);for(int id:{410,411,412,413}){
+#ifdef __ANDROID__
+ if(id==413)continue;
+#endif
+ useOptionXSurround(id,false);}}
  if(screen==30)for(int id=500;id<507;id++)useOptionXSurround(id,false);
  if(screen==31){for(int id=600;id<611;id++)useOptionXSurround(id,false);useOptionXSurround(620,false);}
  hover=-1;left=false;hoverOverlay=true;emblem=0;help=optionHelp(332);notice.clear();if(screenChanged)screenChanged(screen);focusFirstControllerOption();
@@ -96,7 +103,11 @@ void optionButtonText(std::vector<unsigned char>& image,int id,const std::string
 void optionButtonCaption(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionCaption(image,label,cx+offset,top+offset,maximum);}
 void drawOptions(std::vector<unsigned char>& image)const{
  optionText(image,screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display",320,screen==11?164:161,420,30);
- if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?246:204)+1,160,26);}optionButtonText(image,412,"New Stuff",195,308,210,24);optionButtonText(image,413,"Display",195,372,210,24);optionButtonText(image,410,"Animation",445,301,210,18);optionButtonText(image,410,"Gallery",445,321,210,18);optionButtonText(image,411,"Music",445,365,210,18);optionButtonText(image,411,"Gallery",445,385,210,18);}
+ if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?246:204)+1,160,26);}optionButtonText(image,412,"New Stuff",195,308,210,24);
+#ifndef __ANDROID__
+ optionButtonText(image,413,"Display",195,372,210,24);
+#endif
+ optionButtonText(image,410,"Animation",445,301,210,18);optionButtonText(image,410,"Gallery",445,321,210,18);optionButtonText(image,411,"Music",445,365,210,18);optionButtonText(image,411,"Gallery",445,385,210,18);}
  else if(screen==30){for(int i=0;i<7;i++){const auto& d=const_cast<Menu*>(this)->widget(500+i).d;const int offset=const_cast<Menu*>(this)->widget(500+i).frame==2?1:0;if(!galleryThumbs[i].empty())blit(image,galleryThumbs[i],d.x+16+offset,d.y+4+offset,128,44,true);optionButtonCaption(image,500+i,movieLabel(i),d.x+d.w/2,d.y+49,148);}}
  else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom};for(int i=0;i<4;i++)drawOptionCheck(image,710+i,labels[i],checks[i]);}
  else if(screen==33){drawOptionCheck(image,402,"16:9",widescreen&&!wide1610);drawOptionCheck(image,403,"16:10",widescreen&&wide1610);drawOptionCheck(image,404,"Borderless Fullscreen",fullscreen);}

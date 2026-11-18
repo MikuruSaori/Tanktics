@@ -4,7 +4,13 @@
 inline int W=640;
 inline int H=480;
 struct GameplayViewport {
- static int width(bool widescreen,bool ten=false){return widescreen?(ten?768:854):640;}
+ static int width(bool widescreen,bool ten=false){
+#ifdef __ANDROID__
+ return tankticsMobileViewportWidth();
+#else
+ return widescreen?(ten?768:854):640;
+#endif
+}
  static void recreate(SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,bool ten=false){
   const int next=width(widescreen,ten);auto* replacement=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,next,H);
   if(!replacement)throw std::runtime_error(SDL_GetError());

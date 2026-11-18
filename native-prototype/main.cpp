@@ -436,10 +436,21 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(verify){menu.emblem=0;menu.cursor=0;if(verifyStep==0)menu.motion(320,240);if(verifyStep==1)menu.motion(60,150);if(verifyStep==2)menu.button(true);if(verifyStep==3){menu.motion(0,0);menu.button(false);menu.motion(400,150);menu.button(true);menu.button(false);}if(verifyStep==4){menu.motion(260,350);menu.button(false);}capture=true;}
  if(verifySound){menu.emblem=0;menu.cursor=0;if(verifyStep==0){menu.motion(400,250);menu.button(true);menu.button(false);menu.motion(320,240);}if(verifyStep==1)menu.motion(350,280);if(verifyStep==2){menu.button(true);menu.motion(365,280);menu.heldTick();}if(verifyStep==3){menu.button(false);menu.motion(480,280);menu.button(false);}if(verifyStep==4){menu.motion(150,280);menu.button(false);}if(verifyStep==5){menu.motion(250,195);menu.button(false);}if(verifyStep==6){const auto d=menu.widget(412).d;menu.motion(float(d.x+d.w/2),float(d.y+d.h/2));menu.button(true);}if(verifyStep==7){menu.button(false);menu.motion(320,240);}capture=true;}
  if(verifyMenus){static constexpr int order[]={1,2,3,4,5,6,21,24,21,8,9,11,30,31};menu.loadScreen(order[verifyStep]);menu.emblem=0;menu.cursor=0;menu.motion(320,240);if(verifyStep==8)menu.advanceCredits(10000);capture=true;}
+
+#ifdef __ANDROID__
+ if(menu.confirm){
+  const SDL_MessageBoxButtonData buttons[]={{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,"Yes"},{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,0,"No"}};
+  const SDL_MessageBoxData dialog{SDL_MESSAGEBOX_INFORMATION,window,"Tanktics To Go",menu.overwriteSaveSlot>=0?"Overwrite this saved game?":"Leave Tanktics To Go?",2,buttons,nullptr};
+  int answer=0;require(SDL_ShowMessageBox(&dialog,&answer),SDL_GetError());menu.answer(answer==1);
+ }
+#endif
  auto indexed=menu.compose();for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];rgba[i*4+3]=255;}
  require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);SDL_RenderTexture(renderer,texture,nullptr,nullptr);
  if(!menu.notice.empty()){SDL_SetRenderDrawColor(renderer,0,0,0,240);SDL_FRect strip{0,464,640,16};SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,252,252,252,255);SDL_RenderDebugText(renderer,8,468,menu.notice.c_str());}
+
+#ifndef __ANDROID__
  for(size_t i=0;i<1296;i++){auto v=menu.cursors[menu.cursor][i];for(int c=0;c<3;c++)cursorRGBA[i*4+c]=menu.palette[v*3+c];cursorRGBA[i*4+3]=v?255:0;}SDL_UpdateTexture(cursorTexture,nullptr,cursorRGBA.data(),36*4);SDL_FRect cr{float(std::clamp(menu.mx,0,604)),float(std::clamp(menu.my,0,444)),36,36};if(!tankticsControllerLastInput&&menu.mx>=0&&menu.my>=0&&menu.mx<640&&menu.my<480)SDL_RenderTexture(renderer,cursorTexture,nullptr,&cr);
+#endif
  if(capture){auto*surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());auto name=captures/(verifyMenus?"menu_"+std::to_string(verifyStep)+".bmp":verifySound?"sound_"+std::to_string(verifyStep)+".bmp":verify?"verify_"+std::to_string(verifyStep)+".bmp":"capture_"+std::to_string(now)+".bmp");require(SDL_SaveBMP(surface,name.string().c_str()),SDL_GetError());SDL_DestroySurface(surface);capture=false;}
  tankticsRenderPresent(renderer);menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?14:verifySound?8:5))menu.quit=true;SDL_Delay(10);
  }}
