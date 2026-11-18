@@ -7,7 +7,7 @@
 struct MobileTouchControls {
  SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,commandMode=false,magnetOnArrival=false,steering=false,stopPending=false;double goalX=0,goalZ=0,flightStarted=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
- std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
+ std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
  struct Button{float x,y;int code;const char* label;};
  inline static constexpr Button buttons[]={
   {.94f,.12f,SDL_GAMEPAD_BUTTON_START,"Pause"},
@@ -24,7 +24,7 @@ struct MobileTouchControls {
  }
  ~MobileTouchControls(){reset();current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
- void reset(){if(shiftHeld||attackHeld){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods));shiftHeld=attackHeld=false;}fingers.clear();gesture.reset();flying=steering=magnetOnArrival=false;stopPending=true;mapPending=false;anchorClock=0;if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();}
+ void reset(){if(shiftHeld||attackHeld){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods));shiftHeld=attackHeld=false;}fingers.clear();gesture.reset();flying=steering=magnetOnArrival=false;stopPending=true;mapPending=false;anchorClock=panX=panY=0;if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();}
  void pause(bool value){if(value!=paused){paused=value;reset();}}
  void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);SDL_PushEvent(&e);}
  void click(Uint8 button,float x=-1,float y=-1){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
@@ -50,7 +50,7 @@ struct MobileTouchControls {
   auto f=fingers.find(t.fingerID);if(f==fingers.end())return true;auto& finger=f->second;
   if(std::hypot(x-finger.x,y-finger.y)>=height*.0125f)finger.moved=true;
   const bool release=e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED;
-  if(finger.role<0){const bool stopDrag=release&&gesture.primary==t.fingerID&&gesture.dragged;gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(stopDrag){steering=false;stopPending=true;}}
+  if(finger.role<0){const bool stopDrag=release&&gesture.primary==t.fingerID&&gesture.dragged;gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(stopDrag){steering=false;stopPending=true;panX=panY=0;}}
   else if(release&&finger.role<100){bool held=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)held=true;button(finger.role,held);}
   else if(e.type!=SDL_EVENT_FINGER_CANCELED&&finger.role==200&&inside(mapRect,x,y)){cameraOwned=true;mapPending=true;mapX=8+(x-mapRect.x)*144/mapRect.w;mapY=8+(y-mapRect.y)*144/mapRect.h;}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role>=100&&finger.role<106&&inside(swatches[finger.role-100],x,y))click(SDL_BUTTON_LEFT,x,y);
@@ -71,10 +71,11 @@ struct MobileTouchControls {
  }
  bool anchor(double,double,double left,double top,double right,double bottom,double& dx,double& dy){
   worldLeft=left;worldRight=right;worldTop=top;worldBottom=bottom;const double time=now(),dt=anchorClock?std::clamp(time-anchorClock,0.,.05):1./60;anchorClock=time;dx=dy=0;
-  if(paused||!gesture.anchoring(time))return false;cameraOwned=true;
+  if(paused||!gesture.anchoring(time)){panX=panY=0;return false;}cameraOwned=true;
   const double x=std::clamp(gesture.x,left,right),y=std::clamp(gesture.y,top,bottom),band=96;
   auto pressure=[&](double p,double low,double high){return p<low+band?-(low+band-p)/band:p>high-band?(p-high+band)/band:0.;};
-  dx=pressure(x,left,right)*1440*dt;dy=pressure(y,top,bottom)*480*dt;return dx!=0||dy!=0;
+  const double gain=1-std::exp(-dt/.09);auto filtered=[&](double target,double& velocity){if(target==0)velocity=0;else velocity+=(target-velocity)*gain;return velocity*dt;};
+  dx=filtered(pressure(x,left,right)*1440,panX);dy=filtered(pressure(y,top,bottom)*1440,panY);return dx!=0||dy!=0;
  }
  void draw(SDL_Renderer* r){
   if(paused)return;int lw=0,lh=0;SDL_RendererLogicalPresentation mode;float sx=1,sy=1;SDL_Rect viewport{},clip{};
