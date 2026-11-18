@@ -1,3 +1,7 @@
+## Live final optimized boulder candidate (2026-11-17)
+
+V50O2compile source111d013a is live session6347. Freeze C++until exactsessionterminal. Main frontendmust remain installed9272851F/d0f7e178, not the historical menu source on this featurebranch. New seed scopes parse native-boulder-liquid-seed-N and use real original RNG. No V50runtime result or installation yet; previous V49payloadcontracts and V46staticconsumers/V44gate/selfcleanup/V40optimized53scope results are retained history, not a V50pass. Next link guardedcompletedobject, run normalwaterseed1/2/3first (inspect actualphysicalDropcounts), then focused allcontact/input/tank/stack/resource/common/self/Training4 on samecandidate. InstalledD8DC59E8/world54103ef1unchanged; fullgoalactive/incomplete.
+
 ## Final candidate validation: normal wet-boulder variation (2026-11-17)
 
 Native boulder contact directions now connect all demonstrated static/compound/payload consumers through actual original handlers: resource/parts, tank, crane, factory, satellite, transmitter, field, gate/posts/panels, switch/crate/powerup, finale and native projectile/drop. Source c95e0284 has protected V49payload-contract passes; complete normal/optimized regression remains required before install. Do not interpret this as full native engine or all liquid/sheep integration.
