@@ -1,3 +1,7 @@
+## Live optimized structure candidate compile (2026-11-17)
+
+Source57c7726d/tagcheckpoint/native-boulder-five-structure-contacts-20261117privatelypushed; V40O2compile live session49804. Freeze C++ until exact session terminal. Next link new installed frontendmainobject9272851F(d0f7e178), not older branchfrontend, then focused regression runner. No V40test/installation result exists yet. InstalledD8DC59E8/world54103ef1unchanged. Remaining special contact directions listed below; preserve actual geometry/leaf/order and original handlers.
+
 ## Five normal structure-drop paths pass (2026-11-17)
 
 V38O0actual normal StoneAge1 drops demonstrate two further unsupported contacts: protection root175class26/leaf174class27 atframe6/tick66, and crate root150class28/leaf150class28 atframe7/tick67. Switch test initially lacked a target because class25static switches have contact geometry but no nativeActorAppliedPose entry; this is test selection, not proof of absent switch physics. Target selection now borrows existing nativeActorGeometry.position when no cached applied pose exists, without inventing a pose/constructor or shifting scenery.
