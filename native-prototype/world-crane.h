@@ -218,14 +218,18 @@ struct Crane {
  }
  void forgetMagnetCandidate(int id){if(magnetControl&&id>=0&&size_t(id)<c.pieces.size()&&c.pieces[id].entityType==0)c.pieces[id].state&=~8;}
  void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;forgetMagnetCandidate(id);physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
- void prepareMagnet(){
+ std::function<ContactVector()> magnetTogglePoint;
+ void prepareMagnet(bool selectTarget=true){
   if(!c.externalComponentState)c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
   if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
-   if(magnetToggled)magnetToggled();worldSound(sound,4,18,x,y,z);
+   if(magnetToggled)magnetToggled();const auto point=magnetTogglePoint?magnetTogglePoint():ContactVector{x,y,z};worldSound(sound,4,18,point.x,point.y,point.z);
   }
-  if(!magnetArmed)return;
+  if(selectTarget)prepareMagnetTarget();
+ }
+ void prepareMagnetTarget(){
+  if(!magnetControl||!physics||!magnetArmed||(tutorial&&!training.control))return;
   if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
   if(held<0){const int id=findMagnetCandidate?findMagnetCandidate():nearestMagnetPart();if(id>=0)grab(id,true);}
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
@@ -277,9 +281,9 @@ struct Crane {
  // original type5 packets carry no part identity and toggle magnet state.
  bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
- void step(bool magnetPrepared=false){magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ void step(bool magnetPrepared=false,int preparedNativeAttraction=-1){magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
-   const int nativeAttraction=attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
+   const int nativeAttraction=held==preparedNativeAttraction?1:attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
    const auto difference=attachmentPoint-physics->position(held);seeking=held;
