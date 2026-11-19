@@ -9,17 +9,17 @@ struct MobileTouchControls {
  SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool paused=false,controllerMode=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,magnetOnArrival=false,steering=false,stopPending=false,groupPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
  std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
- static constexpr double touchGain=3.0;double strokeX=0,strokeY=0,mappedX=0,mappedY=0;float stickX=0,stickY=0;
+ static constexpr double touchGain=1.5;float stickX=0,stickY=0;
  bool editing=false;int editIndex=-1,editAction=-1;SDL_FingerID editFinger=-1;float editOffsetX=0,editOffsetY=0;SDL_Texture* preview=nullptr;SDL_Renderer* previewRenderer=nullptr;std::filesystem::path layoutPath;std::array<std::array<float,2>,7> positions{};
  struct Button{float x,y;int code;const char* label;};
  inline static constexpr Button buttons[]={
-  {.93f,.085f,0,"Pause"}, {-50.4f,.35f,1,"Attack"}, {-50.4f,.15f,2,"Group"}, {-50.4f,.55f,3,"Multi-Click"}, {-50.4f,.75f,4,"Magnet"}, {.93f,.83f,5,"Home"}, {.93f,.50f,6,"V Flight"}
+  {.93f,.085f,0,"Pause"}, {-50.4f,.35f,1,"Attack"}, {-50.4f,.15f,2,"Group"}, {-50.4f,.55f,3,"Multi-Click"}, {-50.4f,.75f,4,"Magnet"}, {.93f,.83f,5,"Home"}, {.884575248f,.645364702f,6,""}
  };
  inline static MobileTouchControls* current=nullptr;
  explicit MobileTouchControls(SDL_Window* w):window(w){
   SDL_VirtualJoystickDesc desc{};SDL_INIT_INTERFACE(&desc);desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;desc.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;desc.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;desc.name="Tanktics Touch Controls";
   id=SDL_AttachVirtualJoystick(&desc);if(!id||(joystick=SDL_OpenJoystick(id))==nullptr)throw std::runtime_error(SDL_GetError());current=this;
-  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){int w=0,h=0;SDL_GetWindowSize(window,&w,&h);strokeX+=a.x;strokeY+=a.y;const auto mapped=touchDisplacement(strokeX,strokeY);motion((mapped[0]-mappedX)*h/480,(mapped[1]-mappedY)*h/480);mappedX=mapped[0];mappedY=mapped[1];}else if(a.kind==MobileTouchGesture::Command)click(SDL_BUTTON_LEFT);};defaults();
+  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind==MobileTouchGesture::Command)click(SDL_BUTTON_LEFT);};defaults();
 #ifdef __ANDROID__
   layoutPath=std::filesystem::current_path().parent_path()/"touch-layout.ini";loadLayout();
 #endif
@@ -28,7 +28,7 @@ struct MobileTouchControls {
  ~MobileTouchControls(){reset();SDL_DestroyTexture(preview);current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
  void modifiers(){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods|(shiftHeld?SDL_KMOD_SHIFT:0)|(attackHeld?SDL_KMOD_CTRL:0)));}
- void reset(){if(shiftHeld||attackHeld){shiftHeld=attackHeld=false;modifiers();}fingers.clear();gesture.reset();strokeX=strokeY=mappedX=mappedY=0;stickX=stickY=0;editIndex=editAction=-1;editFinger=-1;flying=steering=magnetOnArrival=flightSample=groupPending=cameraOwned=false;settledTicks=0;stopPending=false;mapPending=false;anchorClock=panX=panY=0;
+ void reset(){if(shiftHeld||attackHeld){shiftHeld=attackHeld=false;modifiers();}fingers.clear();gesture.reset();stickX=stickY=0;editIndex=editAction=-1;editFinger=-1;flying=steering=magnetOnArrival=flightSample=groupPending=cameraOwned=false;settledTicks=0;stopPending=false;mapPending=false;anchorClock=panX=panY=0;
   SDL_FilterEvents([](void* context,SDL_Event* e){const auto* self=static_cast<MobileTouchControls*>(context);return !((e->type==SDL_EVENT_MOUSE_MOTION&&e->motion.which==0xfffffffdu&&e->motion.windowID==SDL_GetWindowID(self->window))||((e->type==SDL_EVENT_MOUSE_BUTTON_DOWN||e->type==SDL_EVENT_MOUSE_BUTTON_UP)&&e->button.which==0xfffffffdu&&e->button.windowID==SDL_GetWindowID(self->window)));},this);
   if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();
  }
@@ -48,7 +48,7 @@ struct MobileTouchControls {
  }
 
 
- static std::array<double,2> touchDisplacement(double x,double y){const double r=std::hypot(x,y);const double t=std::clamp((r-12.)/60.,0.,1.);const double gain=.75+(touchGain-.75)*t*t*(3-2*t);return {x*gain,y*gain};}
+ static std::array<double,2> touchDisplacement(double x,double y){return {x*touchGain,y*touchGain};}
  void stopStick(){stickX=stickY=0;if(!joystick)return;SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,0);SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,0);SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,false);SDL_UpdateJoysticks();}
  void updateStick(float x,float y,int w,int h){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;const float radius=h*.105f;float nx=(x-buttonX(buttons[6],w,h))/radius,ny=(y-buttonY(6,h))/radius;const float length=std::hypot(nx,ny);if(length<.12f){stopStick();return;}if(length>1){nx/=length;ny/=length;}stickX=nx;stickY=ny;SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,Sint16(std::lround(nx*32767)));SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,Sint16(std::lround(ny*32767)));SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,true);SDL_UpdateJoysticks();}
 
@@ -82,12 +82,11 @@ struct MobileTouchControls {
   const float x=t.x*width,y=t.y*height;const double time=e.common.timestamp?e.common.timestamp/1e9:now();
   if(e.type==SDL_EVENT_FINGER_DOWN){int role=-1;
    if(!controllerMode)for(int i=int(std::size(buttons))-1;i>=0;i--)if(buttonContains(i,x,y,width,height)){role=i;break;}
-   if(role<0&&inside(mapRect,x,y))role=200;
+   if(role<0&&inside(mapRect,x,y))role=300;
    if(role<0)for(int i=0;i<6;i++)if(inside(swatches[i],x,y)){role=100+i;break;}
    if(role<0&&(x<worldLeft*height/480||x>=worldRight*height/480||y<worldTop*height/480||y>=worldBottom*height/480))role=300;
-   if(role==200){stopStick();for(auto& old:fingers)if(old.second.role==6)old.second.role=300;}
-   if(role!=200){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
-   if(role<0&&gesture.fingers.empty())strokeX=strokeY=mappedX=mappedY=0;
+   if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
+
    if(role>=0&&gesture.primary!=-1)gesture.multiple=true;
    fingers[t.fingerID]={role,x,y,false};
   }
@@ -97,7 +96,6 @@ struct MobileTouchControls {
   if(finger.role==6){if(release)stopStick();else updateStick(x,y,width,height);}
   else if(finger.role<0)gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);
   else if(release&&finger.role<100){bool another=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)another=true;if(!another&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&buttonContains(finger.role,x,y,width,height))button(finger.role,true);}
-  else if(e.type!=SDL_EVENT_FINGER_CANCELED&&finger.role==200&&inside(mapRect,x,y)){cameraOwned=false;mapPending=true;mapX=8+(x-mapRect.x)*144/mapRect.w;mapY=8+(y-mapRect.y)*144/mapRect.h;}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role>=100&&finger.role<106&&inside(swatches[finger.role-100],x,y))click(SDL_BUTTON_LEFT,x,y);
   if(release)fingers.erase(f);return true;
  }
@@ -126,7 +124,7 @@ struct MobileTouchControls {
   SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);SDL_SetRenderViewport(r,nullptr);SDL_SetRenderClipRect(r,nullptr);SDL_SetRenderScale(r,1,1);int width=0,height=0;SDL_GetRenderOutputSize(r,&width,&height);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
   const float scale=std::max(1.5f,height/480.f*1.5f);
   if(editing)drawEditor(r,width,height,scale);
-  for(size_t index=0;index<std::size(buttons);index++){const auto& b=buttons[index];const float x=buttonX(b,width,height),y=buttonY(index,height),radius=height*(index==6?.105f:.09f);bool held=b.code==1?attackHeld:b.code==3?shiftHeld:false;for(const auto& finger:fingers)held|=finger.second.role==int(index);SDL_SetRenderDrawColor(r,0,held?89:66,held?130:104,held?245:235);if(index==0){SDL_FRect panel{x-height*.10f,y-height*.035f,height*.20f,height*.07f};SDL_RenderFillRect(r,&panel);SDL_SetRenderDrawColor(r,held?245:40,held?230:180,held?80:230,230);SDL_RenderRect(r,&panel);}else{SDL_Vertex vertices[65]{};int indices[192]{};SDL_FPoint outline[65]{};const SDL_FColor fill{0.f,(held?89.f:66.f)/255,(held?130.f:104.f)/255,(held?245.f:235.f)/255};vertices[0]={{x,y},fill,{0,0}};for(int i=0;i<64;i++){const double angle=i*6.283185307/64;outline[i]={x+radius*float(std::cos(angle)),y+radius*float(std::sin(angle))};vertices[i+1]={outline[i],fill,{0,0}};indices[i*3]=0;indices[i*3+1]=i+1;indices[i*3+2]=(i+1)%64+1;}outline[64]=outline[0];SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);SDL_SetRenderDrawColor(r,held?252:40,held?240:180,held?0:230,255);SDL_RenderLines(r,outline,65);if(b.code==6){const float kx=x+stickX*radius*.60f,ky=y+stickY*radius*.60f;const SDL_FColor knob{0.f,.48f,.68f,1.f};vertices[0]={{kx,ky},knob,{0,0}};for(int j=0;j<64;j++){const double angle=j*6.283185307/64;vertices[j+1]={{kx+radius*.32f*float(std::cos(angle)),ky+radius*.32f*float(std::sin(angle))},knob,{0,0}};}SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);}}SDL_SetRenderScale(r,scale,scale);SDL_SetRenderDrawColor(r,252,240,0,255);if(b.code==6){SDL_RenderDebugText(r,x/scale-32,(y+radius)/scale+2,"V Flight");}else if(b.code==3){SDL_RenderDebugText(r,x/scale-24,y/scale-9,"Multi-");SDL_RenderDebugText(r,x/scale-20,y/scale+1,"Click");}else SDL_RenderDebugText(r,x/scale-float(SDL_strlen(b.label))*4,y/scale-4,b.label);SDL_SetRenderScale(r,1,1);}
+  for(size_t index=0;index<std::size(buttons);index++){const auto& b=buttons[index];const float x=buttonX(b,width,height),y=buttonY(index,height),radius=height*(index==6?.105f:.09f);bool held=b.code==1?attackHeld:b.code==3?shiftHeld:false;for(const auto& finger:fingers)held|=finger.second.role==int(index);SDL_SetRenderDrawColor(r,0,held?89:66,held?130:104,held?245:235);if(index==0){SDL_FRect panel{x-height*.10f,y-height*.035f,height*.20f,height*.07f};SDL_RenderFillRect(r,&panel);SDL_SetRenderDrawColor(r,held?245:40,held?230:180,held?80:230,230);SDL_RenderRect(r,&panel);}else{SDL_Vertex vertices[65]{};int indices[192]{};SDL_FPoint outline[65]{};const SDL_FColor fill{0.f,(held?89.f:66.f)/255,(held?130.f:104.f)/255,(held?245.f:235.f)/255};vertices[0]={{x,y},fill,{0,0}};for(int i=0;i<64;i++){const double angle=i*6.283185307/64;outline[i]={x+radius*float(std::cos(angle)),y+radius*float(std::sin(angle))};vertices[i+1]={outline[i],fill,{0,0}};indices[i*3]=0;indices[i*3+1]=i+1;indices[i*3+2]=(i+1)%64+1;}outline[64]=outline[0];SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);SDL_SetRenderDrawColor(r,held?252:40,held?240:180,held?0:230,255);SDL_RenderLines(r,outline,65);if(b.code==6){const float kx=x+stickX*radius*.60f,ky=y+stickY*radius*.60f;const SDL_FColor knob{0.f,.48f,.68f,1.f};vertices[0]={{kx,ky},knob,{0,0}};for(int j=0;j<64;j++){const double angle=j*6.283185307/64;vertices[j+1]={{kx+radius*.32f*float(std::cos(angle)),ky+radius*.32f*float(std::sin(angle))},knob,{0,0}};}SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);}}SDL_SetRenderScale(r,scale,scale);SDL_SetRenderDrawColor(r,252,240,0,255);if(b.code==6){}else if(b.code==3){SDL_RenderDebugText(r,x/scale-24,y/scale-9,"Multi-");SDL_RenderDebugText(r,x/scale-20,y/scale+1,"Click");}else SDL_RenderDebugText(r,x/scale-float(SDL_strlen(b.label))*4,y/scale-4,b.label);SDL_SetRenderScale(r,1,1);}
 
   SDL_SetRenderLogicalPresentation(r,lw,lh,mode);SDL_SetRenderViewport(r,custom?&viewport:nullptr);SDL_SetRenderClipRect(r,clipped?&clip:nullptr);SDL_SetRenderScale(r,sx,sy);SDL_SetRenderDrawBlendMode(r,blend);SDL_SetRenderDrawColor(r,red,green,blue,alpha);
  }
