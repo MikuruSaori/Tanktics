@@ -38,6 +38,14 @@ public final class TankticsActivity extends SDLActivity {
                 // Commit version only after all files copied successfully.
                 Files.write(marker.toPath(), version.getBytes(StandardCharsets.UTF_8));
             }
+            // Preserve user scores; install the original read-only baseline only if missing.
+            File scoreSeed = new File(runtime, "game/data/hstable");
+            if (!scoreSeed.isFile()) {
+                File parent = scoreSeed.getParentFile();
+                if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create score baseline folder");
+                copyTree("original-hstable.bin", scoreSeed);
+                if (scoreSeed.length() < 360000) throw new IOException("Original score baseline is truncated");
+            }
             super.main();
         } catch (Exception e) {
             Log.e("Tanktics", "Preparing game data failed", e);
