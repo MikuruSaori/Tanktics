@@ -299,6 +299,7 @@
     "android/tests/MovieStateTest.java",
     "android/tests/soundtrack.cpp",
     "android/tests/mobile-controls-art.cpp",
-    "scripts/check-water-culling.cjs"
+    "scripts/check-water-culling.cjs",
+    "native-prototype/mobile-outcome-touch.h"
   ]
 }

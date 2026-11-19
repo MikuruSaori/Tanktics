@@ -1,4 +1,7 @@
 #pragma once
+#ifdef __ANDROID__
+#include "mobile-outcome-touch.h"
+#endif
 //417a10: original strings1/2/font5; host supplies its current visible world aperture.
 //408af0/43e6e0: one age-specific digital stream on first terminal transition.
 struct OutcomeAudio {
@@ -28,11 +31,20 @@ void outcomeDismissInputTests(){
 struct GameplayOutcome {
  enum Action {None,Retry,Leave};
  int winner=-1;std::unique_ptr<Scenery> artwork;OutcomeAudio music;Uint64 begunAt=0;bool retryPrompt=false;
+#ifdef __ANDROID__
+ mutable MobileOutcomeTouch touch;
+#endif
  //447080 waits100 native visits before replacing a loss with4472e0's prompt.
  void advance(Uint64 now,int localOwner=0){if(winner>=0&&winner!=localOwner&&now>=begunAt&&now-begunAt>=100*49)retryPrompt=true;}
  static const char* retryText(bool controller){return controller?"Play Again? X/O":"Play Again? Y/N";}
- Action handle(const SDL_Event& event,bool audioFinished,int localOwner=0){
-  if(winner<0||!audioFinished)return None;
+ Action handle(const SDL_Event& event,bool audioFinished,int localOwner=0,SDL_Renderer* renderer=nullptr){
+  if(winner<0)return None;
+#ifdef __ANDROID__
+  const auto tapped=touch.handle(event,audioFinished,retryPrompt,winner==localOwner,renderer);if(tapped==MobileOutcomeTouch::Retry)return Retry;if(tapped==MobileOutcomeTouch::Leave)return Leave;if(tapped==MobileOutcomeTouch::Prompt){retryPrompt=true;return None;}
+#else
+  (void)renderer;
+#endif
+  if(!audioFinished)return None;
   if(winner==localOwner)return outcomeDismissInput(event)?Leave:None;
   if(!retryPrompt){if(outcomeDismissInput(event))retryPrompt=true;return None;}
   if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat){if(event.key.key==SDLK_Y)return Retry;if(event.key.key==SDLK_N)return Leave;}
@@ -41,11 +53,28 @@ struct GameplayOutcome {
  }
  static SDL_Rect presentationViewport(int width,int height,SDL_Rect view){if(!view.w&&!view.h)view={0,0,width,height};if(view.x<0||view.y<0||view.w<1||view.h<1||view.x>width-view.w||view.y>height-view.h)throw std::runtime_error("Invalid outcome world aperture");return view;}
  void drawRetry(const GameplayHud& font,const std::vector<uint32_t>& palette,void* pixels,int pitch,int width,int height,bool controller,SDL_Rect viewport={0,0,0,0})const{
-  const std::string text=retryText(controller);int span=0,fontHeight=0;for(const auto& glyph:font.glyphs)fontHeight=std::max(fontHeight,glyph.height);for(unsigned char c:text)span+=font.glyphs[c].width;
-  const auto view=presentationViewport(width,height,viewport);font.text(text,view.x+((view.w-span)>>1),view.y+((view.h-fontHeight)>>1),palette,pixels,pitch,width,height);
+  const std::string text=
+#ifdef __ANDROID__
+ "Play Again?";
+#else
+ retryText(controller);
+#endif
+ int span=0,fontHeight=0;for(const auto& glyph:font.glyphs)fontHeight=std::max(fontHeight,glyph.height);for(unsigned char c:text)span+=font.glyphs[c].width;
+  const auto view=presentationViewport(width,height,viewport);font.text(text,view.x+((view.w-span)>>1),view.y+((view.h-fontHeight)>>1)
+#ifdef __ANDROID__
+ -32
+#endif
+ ,palette,pixels,pitch,width,height);
+#ifdef __ANDROID__
+ touch.viewport=view;touch.buttonHeight=std::max(42,fontHeight+12);touch.draw(font,palette,pixels,pitch,width,height);
+#endif
  }
  bool begin(int result,int age,int localOwner,int volume,bool sound=true){if(result<0||winner>=0)return false;winner=result;begunAt=SDL_GetTicks();artwork=std::make_unique<Scenery>(loadOutcomeArtwork());if(sound)music.play(age,result==localOwner,volume);return true;}
- void draw(const std::vector<uint32_t>& palette,void* pixels,int pitch,int localOwner=0,int width=640,int height=480,const GameplayHud* retryFont=nullptr,SDL_Rect viewport={0,0,0,0})const{if(winner<0||!artwork)return;if(palette.size()!=256||!pixels||width<1||height<1||pitch<width*4)throw std::runtime_error("Invalid outcome render target");const auto view=presentationViewport(width,height,viewport);if(retryPrompt&&winner!=localOwner&&retryFont){drawRetry(*retryFont,palette,pixels,pitch,width,height,tankticsControllerLastInput,view);return;}const auto& sprite=artwork->sprites[winner==localOwner?0:1];const int left=view.x+view.w/2-sprite.width/2,top=view.y+view.h/2-sprite.height/2;for(int y=0;y<sprite.height;y++){const int dy=top+y;if(dy<view.y||dy>=view.y+view.h)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(dy)*pitch);for(int x=0;x<sprite.width;x++){const int dx=left+x,index=sprite.pixels[size_t(y)*sprite.width+x];if(index&&dx>=view.x&&dx<view.x+view.w)row[dx]=palette[index];}}}
+ void draw(const std::vector<uint32_t>& palette,void* pixels,int pitch,int localOwner=0,int width=640,int height=480,const GameplayHud* retryFont=nullptr,SDL_Rect viewport={0,0,0,0})const{if(winner<0||!artwork)return;if(palette.size()!=256||!pixels||width<1||height<1||pitch<width*4)throw std::runtime_error("Invalid outcome render target");const auto view=presentationViewport(width,height,viewport);
+#ifdef __ANDROID__
+ touch.viewport=view;
+#endif
+ if(retryPrompt&&winner!=localOwner&&retryFont){drawRetry(*retryFont,palette,pixels,pitch,width,height,tankticsControllerLastInput,view);return;}const auto& sprite=artwork->sprites[winner==localOwner?0:1];const int left=view.x+view.w/2-sprite.width/2,top=view.y+view.h/2-sprite.height/2;for(int y=0;y<sprite.height;y++){const int dy=top+y;if(dy<view.y||dy>=view.y+view.h)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(dy)*pitch);for(int x=0;x<sprite.width;x++){const int dx=left+x,index=sprite.pixels[size_t(y)*sprite.width+x];if(index&&dx>=view.x&&dx<view.x+view.w)row[dx]=palette[index];}}}
 };
 void gameplayRetryTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};const bool previous=tankticsControllerLastInput;const auto font=loadGameplayHud();SDL_Event event{};event.type=SDL_EVENT_KEY_DOWN;event.key.key=SDLK_Y;
