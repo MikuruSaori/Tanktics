@@ -7713,6 +7713,12 @@ sounds.push_back(enabled);}}
   const auto noOp=[](uint32_t address){return address>=0x48cd40&&address<=0x48cd70&&(address&15u)==0;};const auto& members=level.components.stacks[group];
   return nativeConstructionRecognition.check(int(members.size()),[&](int index,uint16_t& model){const int body=members[index];if(body<0||body>=int(level.components.pieces.size())||level.components.pieces[body].group!=group)return false;return nativeComponentGraphicModel(actorOwners.body(body),model);},[&](uint32_t address){return noOp(address)||(ready&&callback&&ready(address));},[&](uint32_t address,auto& entry,int index){if(!noOp(address))callback(address,entry,index);},selected);
  }
+ bool playableTankForceLimitsBound=false;std::weak_ptr<void> playableTankForceLimitsOwner;
+ bool initializePlayableTankForceLimits(){
+  if(playableTankForceLimitsBound)return nativeResources&&playableTankForceLimitsOwner.lock()==nativeResources->clockLifetime;if(paused||level.powerupTicks||!nativeResources||!playableTankCommonBound||!playableMotorClassBound)return false;std::vector<std::pair<int,int32_t>> values;
+  for(const auto actor:actors.nativeTanks){if(!actors.valid(actor))continue;const int group=actorOwners.wrapperForActor(actor);const auto* root=nativeTankContactPose(group);if(group<0||group>=int(tanks.size())||!tanks[group].live||!root||root->mass<2||!NativePhysicalLinks::same(root->actor,actor)||!nativeTankPhysicalChildrenKnown(actor))return false;int32_t limit;if(!nativeTankAssemblyDerivedValue(actor,limit))return false;values.push_back({group,limit});}
+  for(const auto& value:values){tanks[value.first].assemblyDerived=value.second;tanks[value.first].assemblyDerivedKnown=true;}playableTankForceLimitsOwner=nativeResources->clockLifetime;playableTankForceLimitsBound=true;return true;
+ }
  bool nativeTankAssemblyDerivedValue(WorldActorLedger::Handle wrapper,int32_t& out)const{
   if(!actors.valid(wrapper)||actors.slots[wrapper.slot].nativeClass!=2)return false;const int group=actorOwners.wrapperForActor(wrapper);const auto* root=nativeTankContactPose(group);if(!root||group<0||group>=int(level.components.stacks.size()))return false;uint8_t capacity=0,demand=0;
   const bool registered=group<int(tanks.size())&&tanks[group].live&&NativePhysicalLinks::same(tanks[group].actor,wrapper)&&tanks[group].attachment.known;if(registered){capacity=tanks[group].attachment.capacity;demand=tanks[group].attachment.demand;}
