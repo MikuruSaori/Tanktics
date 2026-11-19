@@ -111,7 +111,7 @@ struct Crane {
  std::function<int(int)> nativeCaptureAdmission;
  std::function<void()> magnetToggled; //477750 ->477800 after toggle/release, before new selection.
  std::function<void()> recalled;
- std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;
+ std::function<bool(ContactVector,int,const ContactObstacle*)> sceneObstacleAdmission;std::function<bool(ContactVector,int,int)> bodySweepAdmission;
  Components& c;TrainingSession& training;CraneArt art;WorldSoundSink sound;ContactPhysics* physics=nullptr;bool tutorial=false,visible=false;int held=-1,falling=-1;double velocity=0,x=0,y=0,z=0;ContactVector attachmentPoint;bool attached=false,pointerKnown=false;double pointerX=0,pointerY=0;CraneTarget target;std::string status="Right-click a part to grab; right-click again to drop";
  Crane(Components& components,TrainingSession& session,CraneArt artwork):c(components),training(session),art(std::move(artwork)){restoreRig();}
  void restoreRig(){rigMass=art.mass;rigBounds=art.bounds;loadFrame=false;}
@@ -134,7 +134,8 @@ struct Crane {
    auto hit=physics->worldSweep(turn,{},excluded);if(hit.hit){hit.turnOnly=true;return hit;}
   }
   const ContactPhysics::ObstacleAdmission admit=sceneObstacleAdmission&&attached&&c.pieces[held].entityType==9&&heading==yaw?ContactPhysics::ObstacleAdmission([&](const ContactObstacle* obstacle){return sceneObstacleAdmission(destination,heading,obstacle);}):ContactPhysics::ObstacleAdmission{};
-  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial,false,false,{},true,admit);
+  const ContactPhysics::SweepAdmission bodies=bodySweepAdmission&&held>=0&&!attached?ContactPhysics::SweepAdmission([&](int group,const ContactObstacle*){return group<0||bodySweepAdmission(destination,heading,group);}):ContactPhysics::SweepAdmission{};
+  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial,false,false,bodies,true,admit);
   if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial,false,false,{},true,admit);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
   return hit;
  }
@@ -218,14 +219,18 @@ struct Crane {
  }
  void forgetMagnetCandidate(int id){if(magnetControl&&id>=0&&size_t(id)<c.pieces.size()&&c.pieces[id].entityType==0)c.pieces[id].state&=~8;}
  void cancelMagnetSeek(){if(held<0||attached)return;const int id=held;forgetMagnetCandidate(id);physics->states[c.pieces[id].group].velocity={};physics->launch(id);falling=id;held=-1;restoreRig();}
- void prepareMagnet(){
+ std::function<ContactVector()> magnetTogglePoint;
+ void prepareMagnet(bool selectTarget=true){
   if(!c.externalComponentState)c.stepComponentState([this](int id){if(physics)physics->attractComponent(id,held);});
   if(!magnetControl||!physics)return;sync();if(tutorial&&!training.control){pendingMagnet=false;return;}
   if(pendingMagnet){pendingMagnet=false;magnetArmed=!magnetArmed;
    if(!magnetArmed){if(attached)release(false);else cancelMagnetSeek();status="Magnet switched off";}
-   if(magnetToggled)magnetToggled();worldSound(sound,4,18,x,y,z);
+   if(magnetToggled)magnetToggled();const auto point=magnetTogglePoint?magnetTogglePoint():ContactVector{x,y,z};worldSound(sound,4,18,point.x,point.y,point.z);
   }
-  if(!magnetArmed)return;
+  if(selectTarget)prepareMagnetTarget();
+ }
+ void prepareMagnetTarget(){
+  if(!magnetControl||!physics||!magnetArmed||(tutorial&&!training.control))return;
   if(held>=0&&!attached&&!allowed(held,true)){cancelMagnetSeek();return;}
   if(held<0){const int id=findMagnetCandidate?findMagnetCandidate():nearestMagnetPart();if(id>=0)grab(id,true);}
   if(held>=0&&!attached)attachmentPoint=magnetSeekPoint();
@@ -277,9 +282,9 @@ struct Crane {
  // original type5 packets carry no part identity and toggle magnet state.
  bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
- void step(bool magnetPrepared=false){magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ void step(bool magnetPrepared=false,int preparedNativeAttraction=-1){if(!magnetPrepared)magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
-   const int nativeAttraction=attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
+   const int nativeAttraction=held==preparedNativeAttraction?1:attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
    // 0x477d50 attracts a free part at half the remaining distance. Once
    // 0x48ad10 captures it, parenting excludes independent rolling (0x499f80).
    const auto difference=attachmentPoint-physics->position(held);seeking=held;

@@ -39,7 +39,7 @@ int tankticsMobileSensitivityPercent(){auto* c=MobileTouchControls::current;retu
 int tankticsMobileControlsSelection(){auto* c=MobileTouchControls::current;return !c?-1:c->controlsNavigation?c->controlsFocus:c->editAction==2?0:c->editAction==3?1:c->editAction==0?2:-1;}
 bool tankticsMobileControlsPressed(){auto* c=MobileTouchControls::current;return c&&(c->editFinger!=-1||c->controlsPressed);}
 void tankticsMobileControlsSound(const std::function<void(int)>& sound){if(auto* c=MobileTouchControls::current)c->controlsSound=sound;}
-void tankticsMobileLayoutEditor(bool value){if(auto* c=MobileTouchControls::current)c->layoutEditor(value);}
+void tankticsMobileLayoutEditor(bool value,bool fullSize){if(auto* c=MobileTouchControls::current)c->layoutEditor(value,fullSize);}
 bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}

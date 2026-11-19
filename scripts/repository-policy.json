@@ -298,6 +298,7 @@
     "scripts/prepare-android-media.cjs",
     "android/tests/MovieStateTest.java",
     "android/tests/soundtrack.cpp",
-    "android/tests/mobile-controls-art.cpp"
+    "android/tests/mobile-controls-art.cpp",
+    "scripts/check-water-culling.cjs"
   ]
 }

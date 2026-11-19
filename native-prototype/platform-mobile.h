@@ -14,7 +14,7 @@ bool tankticsMobileControllerMode();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
 bool tankticsMobileGroupAssignment();
-void tankticsMobileLayoutEditor(bool);
+void tankticsMobileLayoutEditor(bool,bool=false);
 void tankticsMobileControlsSound(const std::function<void(int)>&);
 bool tankticsMobileControlsActive();
 bool tankticsMobileControlsArranging();
@@ -42,7 +42,7 @@ inline void tankticsMobileMagnetState(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}
-inline void tankticsMobileLayoutEditor(bool){}
+inline void tankticsMobileLayoutEditor(bool,bool=false){}
 inline void tankticsMobileControlsSound(const std::function<void(int)>&){}
 inline bool tankticsMobileControlsActive(){return false;}
 inline bool tankticsMobileControlsArranging(){return false;}

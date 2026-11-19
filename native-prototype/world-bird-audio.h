@@ -9,6 +9,7 @@ struct BirdAudio {
  explicit BirdAudio(BirdMagnet& b):bird(b){}
  void reset(){previous=0;known=false;}
  void step(){
+  if(bird.nativeClassSoundOwned&&!bird.nativeWingClock.nativeOwner.expired()){reset();return;}
   if(!bird.enabled||(!bird.crane.visible&&bird.crane.held<0)){reset();return;}
   const int old=known?previous:0;previous=bird.frame;known=true;
   if(old<=7&&previous>7){if(bird.era==0)worldSound(sound,0,7,bird.crane.x,bird.bodyY(),bird.crane.z);else if(bird.era==1)worldSound(sound,1,5,bird.crane.x,bird.bodyY(),bird.crane.z);}
