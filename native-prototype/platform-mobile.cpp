@@ -30,6 +30,7 @@ SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad* current){
 }
 MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new MobileTouchControls(window)){refreshControllerMode();}
 MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
+void tankticsMobileMagnetState(bool active){if(auto* c=MobileTouchControls::current)c->magnetActive=active;}
 void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
 bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->cameraOwned;}
 void tankticsMobileLayoutEditor(bool value){if(auto* c=MobileTouchControls::current)c->layoutEditor(value);}

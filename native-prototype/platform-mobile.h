@@ -8,6 +8,7 @@ void tankticsMobileInitialize();
 std::filesystem::path tankticsHome(const char*);
 int tankticsMobileViewportWidth();
 void tankticsMobilePaused(bool);
+void tankticsMobileMagnetState(bool);
 bool tankticsMobileControllerMode();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
@@ -29,6 +30,7 @@ inline void tankticsMobileInitialize(){}
 inline std::filesystem::path tankticsHome(const char* executable){return std::filesystem::absolute(executable).parent_path().parent_path();}
 inline int tankticsMobileViewportWidth(){return 1040;}
 inline void tankticsMobilePaused(bool){}
+inline void tankticsMobileMagnetState(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}
