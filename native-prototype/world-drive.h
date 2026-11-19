@@ -357,48 +357,55 @@ struct TankDrive {
   return best<=1.0;
  }
  bool click(double px,double py){if(!enabled||!controls())return false;int id=crane.pick(px,py);if(id>=0){if(stats(c.pieces[id].group).ready)return select(id);status="Loose parts are handled with right-click";return false;}double x=0,z=0;return terrain(px,py,x,z)&&destination(x,z);}
- void step(){
-  c.stepTrackAnimations();pruneSelection();
-  const auto previously=physics.driven;physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});if(!enabled)return;
-  for(size_t g=0;g<c.stacks.size();g++){auto s=orderStats(int(g));auto& o=orders[g];if(orderSuspended(int(g))){o.speed=0;o.commanded=false;continue;}if(!s.active){if(previously[g]&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;if(selectionEvent)selectionEvent(int(g),false);status="Tank inactive - reassemble before selecting";}continue;}
+ // Route production can run at the original per-actor boundary. The whole-frame
+ // adapter retains the same ordering for callers that have not adopted it.
+ std::vector<uint8_t> beginStep(){
+  c.stepTrackAnimations();pruneSelection();const auto previously=physics.driven;
+  physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});return previously;
+ }
+ void stepGroup(size_t g,bool previouslyDriven){
+  if(!enabled||g>=c.stacks.size())return;auto s=orderStats(int(g));auto& o=orders[g];if(orderSuspended(int(g))){o.speed=0;o.commanded=false;return;}if(!s.active){if(previouslyDriven&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;if(selectionEvent)selectionEvent(int(g),false);status="Tank inactive - reassemble before selecting";}return;}
    // Original wrapper readiness owns propulsion for local and actor orders alike.
-   if(!physics.integrates(int(g))||(actorEligible&&!actorEligible(int(g))))continue;
+   if(!physics.integrates(int(g))||(actorEligible&&!actorEligible(int(g))))return;
    if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);const ContactVector previousMotion=o.commanded?pos-o.from:ContactVector{};auto& state=physics.states[g];
    const bool hovering=physics.rootVerticalPrepared&&physics.rootVerticalPrepared(int(g))&&!(data.tracks[c.pieces[s.tracks].variant].flags&1u);
    const bool floating=hovering||(physics.motionRootFlags&&(data.tracks[c.pieces[s.tracks].variant].flags&3)==3&&state.submerged);
-   if(!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;continue;}
+   if(!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;return;}
    physics.driven[g]=!floating;if(floating){state.velocity.x=state.velocity.z=0;}else state.grounded=true;state.moving=true;
-   if(o.searchSerial){o.speed=0;o.commanded=false;continue;}
-   if(o.commanded){const auto moved=pos-o.from;if(moved.dot(o.velocity)<=o.velocity.dot(o.velocity)*.2)o.stalled++;else o.stalled=0;o.commanded=false;if(o.stalled>=10){o.blocked=9;recover(int(g));continue;}}
-   if(o.waiting){recover(int(g));continue;}
-   if(!o.nativePath&&o.region.enabled&&!o.route.empty()&&inArrivalArea(int(g),o.x,o.z,0,o.region)){arrived(int(g),o.x,o.z,0,o.region);continue;}
-   if(o.next>=o.route.size()){o.speed=0;continue;}
-   if(!controls()&&!o.actor){o.speed=0;continue;}
+   if(o.searchSerial){o.speed=0;o.commanded=false;return;}
+   if(o.commanded){const auto moved=pos-o.from;if(moved.dot(o.velocity)<=o.velocity.dot(o.velocity)*.2)o.stalled++;else o.stalled=0;o.commanded=false;if(o.stalled>=10){o.blocked=9;recover(int(g));return;}}
+   if(o.waiting){recover(int(g));return;}
+   if(!o.nativePath&&o.region.enabled&&!o.route.empty()&&inArrivalArea(int(g),o.x,o.z,0,o.region)){arrived(int(g),o.x,o.z,0,o.region);return;}
+   if(o.next>=o.route.size()){o.speed=0;return;}
+   if(!controls()&&!o.actor){o.speed=0;return;}
    auto point=o.route[o.next];double dx=point[0]-pos.x,dz=point[1]-pos.z,distance=std::hypot(dx,dz);
    if(!o.nativePath&&distance<=(o.escape&&o.next==0?.02:.125)&&(!o.region.enabled||o.next+1<o.route.size()||inArrivalArea(int(g),o.x,o.z,0,o.region))){
     // A blocked shortcut cannot retire the still-reachable current waypoint.
     // At a material corner the final fixed-point step can open the next leg.
-    if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));continue;}}
-    else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";continue;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
+    if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));return;}}
+    else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";return;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
    auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;if(steering.original&&steeringEffect)steeringEffect(int(g),yaw,steering.target);std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
    //4b3580 commits native yaw through485510 before the physical contact phase.
    //Keep portable route preview separate; native turns resolve actual overlaps in physics.
    if(o.nativePath){for(int id:c.stacks[g])c.pieces[id].spinYaw=(nextYaw-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;}
    else{const int samples=std::max(1,(std::abs(turn)+63)/64);for(int sample=0;sample<=samples;sample++){const int at=(yaw+turn*sample/samples)&4095;for(int id:c.stacks[g])c.pieces[id].spinYaw=(at-c.pieces[id].yaw-c.pieces[id].turn*256)&4095;if(!freeAt(int(g),pos.x,pos.z)){turnClear=false;break;}}}
-   if(!turnClear){for(size_t i=0;i<c.stacks[g].size();i++)c.pieces[c.stacks[g][i]].spinYaw=saved[i];recover(int(g));continue;}
+   if(!turnClear){for(size_t i=0;i<c.stacks[g].size();i++)c.pieces[c.stacks[g][i]].spinYaw=saved[i];recover(int(g));return;}
    //4b31a0/4b3520/4b3580 retain tracked propulsion during the native yaw step.
    //Only the unresolved close-waypoint/escape adapter retains its turn gate.
    double speed=std::min(maxSpeed(int(g),pos.x,pos.z),distance);o.speed=std::min(speed,o.speed+.125);if(!steering.original&&std::abs(error)>341&&!floating&&!o.nativePath)o.speed=0;
    double angle=nextYaw*3.14159265358979323846/2048;const double sign=escaping&&o.reverse?-1:1;ContactVector v{std::sin(angle)*o.speed*sign,0,std::cos(angle)*o.speed*sign};
    //Native routes use original node admission; their committed motion resolves
    //contacts in physics, including escape from original embedded placements.
-   if(!o.nativePath&&!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));continue;}
+   if(!o.nativePath&&!segment(int(g),pos.x,pos.z,pos.x+v.x,pos.z+v.z)){recover(int(g));return;}
    o.blocked=0;physics.driveVelocity[g]=v;if(floating){state.velocity.x=v.x;state.velocity.z=v.z;}o.from=pos;o.velocity=v;o.commanded=v.length()>0;
    //The routed owner can move while contact/liquid damping clears passive velocity.
    //Use actual completed body movement, retaining the source forward/stopped test.
    const double forward=previousMotion.x*std::sin(angle)+previousMotion.z*std::cos(angle);c.trackMotion(s.tracks,int(std::trunc(forward*65536)),!o.commanded);
-  }
+ }
+ void step(){
+  const auto previously=beginStep();if(!enabled)return;
+  for(size_t g=0;g<c.stacks.size();g++)stepGroup(g,g<previously.size()&&previously[g]);
  }
  std::array<double,2> screen(double x,double z)const{return {(x-z)*24+(c.dimension-1)*24+48,(x+z)*12+234-physics.world.height(x,z)/65536.0*(6*7.9289566e-05*65536)};}
 
