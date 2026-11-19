@@ -438,3 +438,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-18 final user revision restores Attack text and removes pointer arrow from original magnet artwork with explicit per-row alpha mask; magnet body/black shading unchanged. Removed now-unused attack-art helper/policy entry. Assign label retained.204 freshly compiled focused SDL/gesture/submenu/icon/layout checks plus55 native groups pass; actual active-state image reviewed, Attack text and arrow-free magnet confirmed. Final ARM64 incremental SUCCESS2s, APK70CCFBC48EFBCB6A0D844ED2604333111E81E5B5474C7F2D6902274D7A457F97. Earlier98F474A4 installed successfully while revised artwork request arrived, not launched/accepted and superseded by this candidate. Installation result follows.
 
 2026-11-18 user-requested Android Magnet button indicator follows actual crane magnetEnabled state, a mobile UI modernization only; no gameplay state/action change.
+
+2026-11-18 user latest saved Android layout replaces earlier default: Multi-Click/Attack/Magnet/Assign aligned/evenly spaced, lower right joystick; Reset Layout restores it and preserves sensitivity.
