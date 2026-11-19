@@ -299,7 +299,9 @@ struct SourceNativeNavigation {
   if(flags&0x40u){
    //4b26a0/4b2320 reaches the active integer waypoint at half a unit.
    if(order.route.empty())throw std::runtime_error("Native active waypoint lost its actuator target group="+std::to_string(group)+" mode="+std::to_string(flags)+" result="+std::to_string(int(order.result)));const auto at=sim.physics.position(sim.level.components.stacks[group].front());const auto point=order.route.at(order.next);const std::array<int32_t,3> own{{int32_t(std::trunc(at.x*65536)),0,int32_t(std::trunc(at.z*65536))}},target{{int32_t(point[0]*65536),0,int32_t(point[1]*65536)}};
-   if(NativeTankSteering::distance(own,target)<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}return;
+   const int32_t distance=NativeTankSteering::distance(own,target);
+   if(distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
+   else{int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
   }
   controller.clearWaypoint(group);
   if(current.node==0xffff){current.node=0;if(!sim.startPlayableTankMotors(group))throw std::runtime_error("Native path cursor lost motor start owners");flags&=~0x10u;}
