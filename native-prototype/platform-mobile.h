@@ -45,6 +45,14 @@ inline bool tankticsPollEvent(SDL_Event* e){return SDL_PollEvent(e);}
 inline bool tankticsRenderPresent(SDL_Renderer* r){return SDL_RenderPresent(r);}
 struct MobileGameplayScope{explicit MobileGameplayScope(SDL_Window*){}};
 #endif
+// The touch Pause key uses the same full-intro skip as Enter while dialogue owns input.
+inline void tankticsMobileIntroPause(SDL_Event& event,bool intro){
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+ if(intro&&(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP)&&event.key.which==0xfffffffdu&&event.key.key==SDLK_P)event.key.key=SDLK_RETURN;
+#else
+ (void)event;(void)intro;
+#endif
+}
 // Genuine sidebar artwork provides all hit rectangles; no guessed mobile swatch grid.
 template<class Sidebar>inline void tankticsMobileSwatches(SDL_Renderer* r,const Sidebar& sidebar,bool visible){
 #ifdef __ANDROID__
