@@ -281,7 +281,7 @@ struct Crane {
  // original type5 packets carry no part identity and toggle magnet state.
  bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
- void step(bool magnetPrepared=false,int preparedNativeAttraction=-1){magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ void step(bool magnetPrepared=false,int preparedNativeAttraction=-1){if(!magnetPrepared)magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
    const int nativeAttraction=held==preparedNativeAttraction?1:attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
    // 0x477d50 attracts a free part at half the remaining distance. Once
