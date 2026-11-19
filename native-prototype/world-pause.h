@@ -10,7 +10,7 @@ struct GameplayPausePanel {
   if(page==1){if(index==4){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:ToggleZoom;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
   #ifdef __ANDROID__
-  if(index==2){page=3;selected=0;tankticsMobileLayoutEditor(true);return None;}
+  if(index==2){page=3;selected=0;tankticsMobileControlsSound(sound);tankticsMobileLayoutEditor(true);return None;}
   if(index==3){confirmMainMenu=true;return None;}
 #else
   if(index==3){confirmMainMenu=true;return None;}
