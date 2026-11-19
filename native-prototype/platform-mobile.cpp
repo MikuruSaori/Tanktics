@@ -33,6 +33,11 @@ MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchContro
 void tankticsMobileMagnetState(bool active){if(auto* c=MobileTouchControls::current)c->magnetActive=active;}
 void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
 bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->cameraOwned;}
+bool tankticsMobileControlsActive(){auto* c=MobileTouchControls::current;return c&&c->editing;}
+bool tankticsMobileControlsArranging(){auto* c=MobileTouchControls::current;return c&&c->arranging;}
+int tankticsMobileSensitivityPercent(){auto* c=MobileTouchControls::current;return c?int(std::lround(c->touchGain/c->defaultTouchGain*100)):100;}
+int tankticsMobileControlsSelection(){auto* c=MobileTouchControls::current;return !c?-1:c->controlsNavigation?c->controlsFocus:c->editAction==2?0:c->editAction==3?1:c->editAction==0?2:-1;}
+bool tankticsMobileControlsPressed(){auto* c=MobileTouchControls::current;return c&&(c->editFinger!=-1||c->controlsPressed);}
 void tankticsMobileLayoutEditor(bool value){if(auto* c=MobileTouchControls::current)c->layoutEditor(value);}
 bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}

@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
 void tankticsMobileInitialize();
 std::filesystem::path tankticsHome(const char*);
@@ -14,6 +15,12 @@ SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
 bool tankticsMobileGroupAssignment();
 void tankticsMobileLayoutEditor(bool);
+bool tankticsMobileControlsActive();
+bool tankticsMobileControlsArranging();
+int tankticsMobileSensitivityPercent();
+int tankticsMobileControlsSelection();
+bool tankticsMobileControlsPressed();
+bool tankticsMobileOpenControls(SDL_Window*,SDL_Renderer*,const std::function<void()>&);
 void tankticsMobileMapRect(float,float,float,float);
 bool tankticsMobileMapTap(double&,double&);
 void tankticsMobileFlyTo(double,double,bool=false);
@@ -35,6 +42,11 @@ inline bool tankticsMobileControllerMode(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}
 inline void tankticsMobileLayoutEditor(bool){}
+inline bool tankticsMobileControlsActive(){return false;}
+inline bool tankticsMobileControlsArranging(){return false;}
+inline int tankticsMobileSensitivityPercent(){return 100;}
+inline int tankticsMobileControlsSelection(){return -1;}
+inline bool tankticsMobileControlsPressed(){return false;}
 inline void tankticsMobileMapRect(float,float,float,float){}
 inline bool tankticsMobileMapTap(double&,double&){return false;}
 inline void tankticsMobileFlyTo(double,double,bool=false){}

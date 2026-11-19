@@ -297,6 +297,7 @@
     "native-prototype/mobile-menu-confirm.h",
     "scripts/prepare-android-media.cjs",
     "android/tests/MovieStateTest.java",
-    "android/tests/soundtrack.cpp"
+    "android/tests/soundtrack.cpp",
+    "android/tests/mobile-controls-art.cpp"
   ]
 }

@@ -746,3 +746,14 @@ int trainingSceneForeignExpiryTest(){try{require(SDL_Init(0),SDL_GetError());sou
 int trainingScenePowerupDeliveryTest(){try{require(SDL_Init(0),SDL_GetError());playableToolboxCheckTests();sourcePowerupDeliveryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 
 int trainingScenePowerupContactTest(){try{require(SDL_Init(0),SDL_GetError());levelNativeLiquidContactSelectionTests();sourcePowerupContactEnvelopeTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
+
+#ifdef __ANDROID__
+bool tankticsMobileOpenControls(SDL_Window* window,SDL_Renderer* renderer,const std::function<void()>& mediaTick){
+ int previousWidth=0,previousHeight=0;SDL_RendererLogicalPresentation previousMode;SDL_GetRenderLogicalPresentation(renderer,&previousWidth,&previousHeight,&previousMode);
+ struct Restore{SDL_Renderer* renderer;int w,h;SDL_RendererLogicalPresentation mode;~Restore(){SDL_SetRenderLogicalPresentation(renderer,w,h,mode);}}restore{renderer,previousWidth,previousHeight,previousMode};
+ SDL_SetRenderLogicalPresentation(renderer,tankticsMobileViewportWidth(),480,SDL_LOGICAL_PRESENTATION_LETTERBOX);MobileGameplayScope scope(window);tankticsMobilePaused(true);tankticsMobileLayoutEditor(true);GameplayPauseArt art(renderer);bool quit=false;
+ while(tankticsMobileControlsActive()&&!quit){SDL_Event event;while(tankticsPollEvent(&event)){if(event.type==SDL_EVENT_QUIT){quit=true;break;}if((event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&(event.key.key==SDLK_ESCAPE||event.key.key==SDLK_P))||(event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&event.gbutton.button==SDL_GAMEPAD_BUTTON_EAST)){if(tankticsMobileControlsArranging()){tankticsMobileLayoutEditor(false);tankticsMobileLayoutEditor(true);}else tankticsMobileLayoutEditor(false);}}
+  if(mediaTick)mediaTick();if(!tankticsMobileControlsActive()||quit)break;SDL_SetRenderDrawColor(renderer,0,20,36,255);SDL_RenderClear(renderer);if(!tankticsMobileControlsArranging())art.drawControls(int(SDL_GetTicks()/75%10),tankticsMobileControlsSelection(),tankticsMobileSensitivityPercent(),tankticsMobileControlsPressed());if(!tankticsRenderPresent(renderer))throw std::runtime_error(SDL_GetError());SDL_Delay(16);
+ }tankticsMobileLayoutEditor(false);return quit;
+}
+#endif

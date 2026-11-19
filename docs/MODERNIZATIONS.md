@@ -440,3 +440,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-18 user-requested Android Magnet button indicator follows actual crane magnetEnabled state, a mobile UI modernization only; no gameplay state/action change.
 
 2026-11-18 user latest saved Android layout replaces earlier default: Multi-Click/Attack/Magnet/Assign aligned/evenly spaced, lower right joystick; Reset Layout restores it and preserves sensitivity.
+
+2026-11-18 Android Controls reuses approved original-art pause frame, original font/main slider without icon, shared buttons with in-panel side-by-side Layout/Back; main Options restores Controls at removed Display position. Intentional mobile UI modernization; existing desktop Display untouched.

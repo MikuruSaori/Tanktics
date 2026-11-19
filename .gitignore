@@ -44,6 +44,7 @@
 !/android/settings.gradle
 !/android/tests/MovieStateTest.java
 !/android/tests/TankticsTouchDriver.java
+!/android/tests/mobile-controls-art.cpp
 !/android/tests/mobile-input.cpp
 !/android/tests/soundtrack.cpp
 !/architectural-overview.md

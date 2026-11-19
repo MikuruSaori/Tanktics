@@ -84,14 +84,8 @@ void loadOptionsScreen(int next){
  const int backX=screen==31?535:520,backY=screen==11?optionSliderY(101):373;
  Widget back;back.d={302,0,backX,backY,40,40,3};const auto normalBack=read(assetRoot/"screen-21/widget_302_0.idx",40*40);std::array<int,40> backLeft{},backRight{};for(int y=0;y<40;y++){backLeft[y]=40;backRight[y]=-1;for(int x=0;x<40;x++){const int k=normalBack[size_t(y)*40+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){backLeft[y]=std::min(backLeft[y],x);backRight[y]=std::max(backRight[y],x);}}}
  for(int frame=0;frame<3;frame++){auto pixels=read(assetRoot/"screen-21"/("widget_302_"+std::to_string(frame)+".idx"),40*40);for(int y=0;y<40;y++)for(int x=0;x<40;x++){const int k=pixels[size_t(y)*40+x]*3;const bool beyond=x<backLeft[y]-1||x>backRight[y]+1;const bool background=(x<backLeft[y]||x>backRight[y])&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16;if(beyond||background)pixels[size_t(y)*40+x]=0;}back.frames.push_back(std::move(pixels));}widgets.push_back(std::move(back));
- #ifdef __ANDROID__
- if(screen==11)widgets.erase(std::remove_if(widgets.begin(),widgets.end(),[](const Widget& w){return w.d.id==413;}),widgets.end());
-#endif
  uniformOptionBorder(302,true);
  if(screen==11){for(int id:{102,103,106,107})useOptionXSurround(id,true);for(int id:{410,411,412,413}){
-#ifdef __ANDROID__
- if(id==413)continue;
-#endif
  useOptionXSurround(id,false);}}
  if(screen==30)for(int id=500;id<507;id++)useOptionXSurround(id,false);
  if(screen==31){for(int id=600;id<611;id++)useOptionXSurround(id,false);useOptionXSurround(620,false);}
@@ -107,7 +101,9 @@ void optionButtonCaption(std::vector<unsigned char>& image,int id,const std::str
 void drawOptions(std::vector<unsigned char>& image)const{
  optionText(image,screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display",320,screen==11?164:161,420,30);
  if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?246:204)+1,160,26);}optionButtonText(image,412,"New Stuff",195,308,210,24);
-#ifndef __ANDROID__
+#ifdef __ANDROID__
+ optionButtonText(image,413,"Controls",195,372,210,24);
+#else
  optionButtonText(image,413,"Display",195,372,210,24);
 #endif
  optionButtonText(image,410,"Animation",445,301,210,18);optionButtonText(image,410,"Gallery",445,321,210,18);optionButtonText(image,411,"Music",445,365,210,18);optionButtonText(image,411,"Gallery",445,385,210,18);}
@@ -117,11 +113,23 @@ void drawOptions(std::vector<unsigned char>& image)const{
  else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,190,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,384,174,18);}
 
 }
-std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"Modernizations":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413)text="Display";else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
+std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"Modernizations":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413){
+#ifdef __ANDROID__
+text="Controls";
+#else
+text="Display";
+#endif
+}else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
 bool optionsAction(int id){
  if(!optionsScreen())return false;
  if(id==109||id==302){if(screen==11)displaySettingsDirty=true;loadScreen(screen==11?0:11);return true;}
- if(screen==11){if(id==412)loadScreen(32);if(id==413)loadScreen(33);if(id==410)loadScreen(30);if(id==411)loadScreen(31);return true;}
+ if(screen==11){if(id==412)loadScreen(32);if(id==413){
+#ifdef __ANDROID__
+requestedControls=true;
+#else
+loadScreen(33);
+#endif
+}if(id==410)loadScreen(30);if(id==411)loadScreen(31);return true;}
  if(screen==32&&id>=710&&id<=713){if(id==710)highlight=!highlight;if(id==711)smoothMotion=!smoothMotion;if(id==712)skyboxes=!skyboxes;if(id==713)zoom=!zoom;displaySettingsDirty=true;return true;}
  if(screen==33){if(id==402){widescreen=!(widescreen&&!wide1610);wide1610=false;}if(id==403){widescreen=!(widescreen&&wide1610);wide1610=true;}if(id==404)fullscreen=!fullscreen;displaySettingsDirty=true;return true;}
  if(screen==30&&id>=500&&id<507){requestedMovie=galleryMovies[id-500];return true;}
