@@ -1,3 +1,7 @@
+## TKT-215 user verification passed (2026-11-18)
+
+Fresh tracker check: TKT-215/id206 revision7 is resolved with validation outcome passed, recorded against normal shortcut EXE381E44108DEC162F4A1C44639522C5F54A01F44CB824BB69175114447B8726AF. Installed executable hash independently rechecked and matches. This supersedes the pending-verification wording below. No new runtime edits or repeated regression runs in this check; the exact installed candidate retains its prior63 passing checks. Current branch codex/tkt215-playable; main has not been merged.
+
 ## Installed TKT-215 update — waiting on user verification (2026-11-18)
 
 Normal Tanktics shortcut now runs source9ace3abee29f28721787fff024e3218725e7c923, branch codex/tkt215-playable, frontend d0f7e178. EXE381E44108DEC162F4A1C44639522C5F54A01F44CB824BB69175114447B8726AF; world B32C3A61AAAE7D89F0D3880C928D331C4AA3152202AE3528460B9D7387818C3F; canonical main9272851F36F875CFC6D103D633FA1C14744F7B04642EA4BA0D8D143CF64991AB. Guarded installation succeeded and all three installed hashes were independently rechecked. Six fresh profiles/shortcuts and40 structure rows preserved. Rollback/installation record: native-prototype/bin/build-archive/before-tkt215-playable-9ace3abe-20261118/installation-record.json. Verified source/immutable checkpoint privately backed up before installation. Main remains unmerged/unaccepted; no game was launched for the user.
