@@ -7295,6 +7295,14 @@ sounds.push_back(enabled);}}
  }
  //49c670 marks20 before49ea80 copies previous APPLIED translation into
  //logical XYZ.484fd0 retains rotation/history and restamps root occupancy.
+ //49e2c0 ->49ea80 ->49e540: class2 has no scenery response after
+ //restoring the previous applied translation. Never borrow loose-body bounce.
+ NativeActorContactSelection::SceneryResult nativeTankSceneryLookup(NativeResourceStartupContext& context,WorldActorLedger::Handle tank)const{
+  using S=NativeActorContactSelection;S::Node query;WorldActorLedger::Handle parent;if(paused)return {S::Miss,-1};if(context.source!=&level||nativeResources.get()!=&context||!nativeTankCommonOwned(context,tank)||!nativePhysicalParent(tank,parent)||parent.slot>=0||!nativeActorContactNode(tank,query)||query.nativeClass!=2||query.parent!=65535||!query.geometryKnown)return {};return nativeSceneryLookup(query);
+ }
+ NativeActorContactSelection::Status stepNativeTankSceneryContact(NativeResourceStartupContext& context,WorldActorLedger::Handle tank,bool preflight=false){
+  using S=NativeActorContactSelection;if(paused)return S::Miss;const auto hit=nativeTankSceneryLookup(context,tank);if(hit.status!=S::Hit)return hit.status;auto* root=nativeTankContactPose(actorOwners.wrapperForActor(tank));const auto* bounds=nativeContactBounds.local(tank);if(!root||!bounds)return S::Unresolved;const std::array<int32_t,3> previous{root->pose.previousWorld[3],root->pose.previousWorld[7],root->pose.previousWorld[11]};if(!translateNativePhysicalRoot(context,tank,previous,true)||!nativeContactSpatial.canPoseRoot(tank,previous,*bounds))return S::Unresolved;if(preflight)return S::Hit;root->flags|=0x1020u;if(!translateNativePhysicalRoot(context,tank,previous)||!nativeContactSpatial.poseRoot(tank,previous,*bounds))throw std::runtime_error("Native tank scenery lost original whole-root backout");return S::Hit;
+ }
  NativeActorContactSelection::Status stepNativeIndependentSceneryContact(WorldActorLedger::Handle actor){
   using Selection=NativeActorContactSelection;if(paused)return Selection::Miss;const auto hit=nativeIndependentSceneryLookup(actor);if(hit.status!=Selection::Hit)return hit.status;if(respondNativeIndependentScenery(actor,hit.index,true)!=Selection::Hit)return Selection::Unresolved;auto* state=nativeBodyContactPose(actor);const std::array<int32_t,3> previous{state->pose.previousWorld[3],state->pose.previousWorld[7],state->pose.previousWorld[11]};if(!nativeResources||!translateNativePhysicalRoot(*nativeResources,actor,previous,true)||!nativeContactSpatial.canPoseRoot(actor,previous,state->bounds))return Selection::Unresolved;state->flags|=0x1020u;if(!translateNativePhysicalRoot(*nativeResources,actor,previous)||!nativeContactSpatial.poseRoot(actor,previous,state->bounds))throw std::runtime_error("Native scenery backout lost admitted root occupancy");return respondNativeIndependentScenery(actor,hit.index);
  }
