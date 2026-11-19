@@ -320,6 +320,16 @@ struct NativeTankAssemblyDerived {
 };
 //Event-owned subset of type2 private bytes used by4897e0. Loaded roots
 //stay unknown until their original constructor/attachment profile is bound.
+//485ab0/4897e0/48a480: raw privateEC words survive between topology events.
+//85c40 reads count+1 words; word10 aliases private100's graphic health sum.
+struct NativeTankMemberUidStorage {
+ bool known=false;uint8_t count=0;std::array<uint16_t,10> words{};
+ void constructor(){*this={};known=true;}
+ bool append(uint16_t uid){if(!known||count>=words.size())return false;words[count++]=uid;return true;}
+ bool remove(unsigned index){if(!known||index>=count)return false;for(unsigned i=index;i+1<count;++i)words[i]=words[i+1];words[--count]=0xffff;return true;}
+ bool publish(const std::vector<uint16_t>& live){if(!known||live.size()>words.size())return false;const auto old=count;for(size_t i=0;i<live.size();++i)words[i]=live[i];for(size_t i=live.size();i<old;++i)words[i]=0xffff;count=uint8_t(live.size());return true;}
+ bool read(unsigned index,bool healthKnown,uint16_t healthSum,uint16_t& value)const{if(!known||index>words.size())return false;if(index==words.size()){if(!healthKnown)return false;value=healthSum;}else value=words[index];return true;}
+};
 struct NativeTankAttachmentRegistration {
  bool known=false,pickupKnown=false;uint16_t graphicHealthSum=0;uint8_t capacity=0,demand=0,eraFlags=5,pickupCategory=4,owner=255;
  //Some ordinary topology transitions have replayed the original owner byte
