@@ -1038,7 +1038,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  void beginPlayableTankRoutePhase(){
   if(!playableTankForceLimitsBound)return;if(playableTankRoutePhase)throw std::runtime_error("Duplicate native tank route frame");
-  nativeTrackedForcePrepared.assign(level.components.stacks.size(),WorldActorLedger::Handle{});playableTankRoutePrevious=drive.beginStep();playableTankRouteVisits.assign(level.components.stacks.size(),WorldActorLedger::Handle{});playableTankRoutePhase=true;
+  nativeTrackedForcePrepared.assign(level.components.stacks.size(),WorldActorLedger::Handle{});std::vector<int> attachingTracks;for(int group=0;group<int(level.components.stacks.size());group++)if(playableTankRouteOwned(group)&&!level.components.stacks[group].empty()){const int body=level.components.stacks[group].front();if(!level.components.pieces[body].trackAttached)attachingTracks.push_back(body);}playableTankRoutePrevious=drive.beginStep();
+  //489cf0 starts the tread programme at attachment. Publish that actual new
+  //clock before4b33f0 imports the canonical owner to change only its rate.
+  for(int body:attachingTracks)if(level.components.pieces[body].trackAttached&&!transferNativeTrackGraphicOwner(*nativeResources,actorOwners.body(body),false))throw std::runtime_error("Native tracked attachment clock publication unavailable");
+  playableTankRouteVisits.assign(level.components.stacks.size(),WorldActorLedger::Handle{});playableTankRoutePhase=true;
  }
  void stepPlayableTankRoute(int group){
   if(!playableTankRoutePhase||!playableTankRouteOwned(group))return;
