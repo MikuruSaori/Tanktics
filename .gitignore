@@ -120,6 +120,7 @@
 !/native-prototype/menu-options.h
 !/native-prototype/mission-results-menu.h
 !/native-prototype/mission-results.h
+!/native-prototype/mobile-control-art.h
 !/native-prototype/mobile-menu-confirm.h
 !/native-prototype/mobile-touch-controls.h
 !/native-prototype/mobile-touch-gesture.h
