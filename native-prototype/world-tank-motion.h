@@ -43,8 +43,12 @@ struct NativeTrackedPropulsion {
  static int32_t half(int32_t a){return a>=0?a/2:int32_t(-((-int64_t(a)+1)/2));}
  static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
  static int32_t requested(int32_t mass,int32_t limit,int32_t difference){const auto square=product(difference,difference),weighted=product(mass,square);return std::min(half(weighted),limit);}
- template<class Angle> static bool plan(const Input& input,const std::array<int,5120>& sine,Angle angle,Result& out){
-  if(input.mass<2||input.resistance<0||input.resistance>65536)return false;Result next;next.velocity=input.velocity;next.impulse=input.impulse;const bool free=(input.mode&1u)!=0,wet=(input.mode&2u)!=0;const int drag=wet?input.resistance:free?0x666:0;if(drag)for(auto& v:next.velocity)v=product(v,65536-drag);
+ static bool prefix(const Input& input,Vec& out){
+  if(input.mass<2||input.resistance<0||input.resistance>65536)return false;auto velocity=input.velocity;const bool free=(input.mode&1u)!=0,wet=(input.mode&2u)!=0;const int drag=wet?input.resistance:free?0x666:0;if(drag)for(auto& v:velocity)v=product(v,65536-drag);if(input.idle)velocity={};out=velocity;return true;
+ }
+ template<class Angle> static bool plan(const Input& input,const std::array<int,5120>& sine,Angle angle,Result& out){Input next=input;if(!prefix(input,next.velocity))return false;return suffix(next,sine,angle,out);}
+ template<class Angle> static bool suffix(const Input& input,const std::array<int,5120>& sine,Angle angle,Result& out){
+  if(input.mass<2)return false;Result next;next.velocity=input.velocity;next.impulse=input.impulse;const bool free=(input.mode&1u)!=0;
   //A real tracked actor supplies non-NULL param2 to4B3520; idle clears b7/XYZ.
   if(input.idle){next.velocity={};next.impulse=0;}
   const Vec flat{input.forward[0],0,input.forward[2]},horizontal{next.velocity[0],0,next.velocity[2]};const int facing=angle(flat,horizontal);if(facing<0||facing>4096)return false;

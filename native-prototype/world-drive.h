@@ -363,15 +363,15 @@ struct TankDrive {
   c.stepTrackAnimations();pruneSelection();const auto previously=physics.driven;
   physics.driven.assign(c.stacks.size(),0);physics.driveVelocity.assign(c.stacks.size(),{});return previously;
  }
- void stepGroup(size_t g,bool previouslyDriven){
+ void stepGroup(size_t g,bool previouslyDriven,bool produceMotion=true){
   if(!enabled||g>=c.stacks.size())return;auto s=orderStats(int(g));auto& o=orders[g];if(orderSuspended(int(g))){o.speed=0;o.commanded=false;return;}if(!s.active){if(previouslyDriven&&!c.stacks[g].empty()){auto& v=physics.states[g].velocity;v.x=v.z=0;}o={};if(s.ready&&s.radar>=0){auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;}if(selected==int(g)&&!selectionMember(int(g))){selected=-1;if(selectionEvent)selectionEvent(int(g),false);status="Tank inactive - reassemble before selecting";}return;}
    // Original wrapper readiness owns propulsion for local and actor orders alike.
    if(!physics.integrates(int(g))||(actorEligible&&!actorEligible(int(g))))return;
    if(o.members.empty()&&selected<0)status="Tank active - left-click to select";o.members=c.stacks[g];auto& radar=c.pieces[s.radar];if(!c.externalComponentState)radar.localYaw=(radar.localYaw+(s.power-s.load>=4?0x177:0x38))&4095;const auto pos=physics.position(s.tracks);const ContactVector previousMotion=o.commanded?pos-o.from:ContactVector{};auto& state=physics.states[g];
    const bool hovering=physics.rootVerticalPrepared&&physics.rootVerticalPrepared(int(g))&&!(data.tracks[c.pieces[s.tracks].variant].flags&1u);
    const bool floating=hovering||(physics.motionRootFlags&&(data.tracks[c.pieces[s.tracks].variant].flags&3)==3&&state.submerged);
-   if(!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;return;}
-   physics.driven[g]=!floating;if(floating){state.velocity.x=state.velocity.z=0;}else state.grounded=true;state.moving=true;
+   if(produceMotion&&!floating&&pos.y+physics.world.parts[s.tracks].bounds[2]/65536.0>physics.world.height(pos.x,pos.z)/65536.0+.25){o.speed=0;o.commanded=false;return;}
+   if(produceMotion){physics.driven[g]=!floating;if(floating){state.velocity.x=state.velocity.z=0;}else state.grounded=true;state.moving=true;}
    if(o.searchSerial){o.speed=0;o.commanded=false;return;}
    if(o.commanded){const auto moved=pos-o.from;if(moved.dot(o.velocity)<=o.velocity.dot(o.velocity)*.2)o.stalled++;else o.stalled=0;o.commanded=false;if(o.stalled>=10){o.blocked=9;recover(int(g));return;}}
    if(o.waiting){recover(int(g));return;}
@@ -385,6 +385,7 @@ struct TankDrive {
     if(o.next+1<o.route.size()&&!segment(int(g),pos.x,pos.z,o.route[o.next+1][0],o.route[o.next+1][1],true)){if(distance==0){recover(int(g));return;}}
     else{o.next++;if(o.next>=o.route.size()){o.speed=0;if(o.result==DrivePathResult::Moving)o.result=DrivePathResult::Reached;if(selected==int(g))status="Destination reached";return;}point=o.route[o.next];dx=point[0]-pos.x;dz=point[1]-pos.z;distance=std::hypot(dx,dz);}
    }
+   if(!produceMotion){o.from=pos;return;}
    auto& root=c.pieces[s.tracks];int yaw=(root.yaw+root.turn*256+root.spinYaw)&4095;const bool escaping=o.escape&&o.next==0;const auto steering=waypointSteering(yaw,pos,point,escaping,o.escapeYaw);const int error=steering.error,turn=steering.turn,nextYaw=steering.yaw;if(steering.original&&steeringEffect)steeringEffect(int(g),yaw,steering.target);std::vector<int> saved;for(int id:c.stacks[g])saved.push_back(c.pieces[id].spinYaw);bool turnClear=true;
    //4b3580 commits native yaw through485510 before the physical contact phase.
    //Keep portable route preview separate; native turns resolve actual overlaps in physics.
