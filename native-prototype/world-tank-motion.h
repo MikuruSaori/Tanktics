@@ -36,7 +36,7 @@ struct NativeTurretMotion {
 //Generic wrapper buoyancy/contact/pose are later phases, never repeated here.
 struct NativeTrackedPropulsion {
  using Vec=std::array<int32_t,3>;
- struct Input {Vec velocity{},forward{0,0,65536};int32_t mass=0,limit=0,desired=0,impulse=0;uint16_t mode=0;int resistance=0;bool idle=false,amphibious=false;};
+ struct Input {Vec velocity{},forward{0,0,65536};int32_t mass=0,limit=0,desired=0,impulse=0;uint16_t mode=0;int resistance=0;bool idle=false,amphibious=false,hover=false;};
  struct Result {Vec velocity{};int32_t impulse=0,current=0,slope=0;uint8_t trackBits=0;};
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
  static int32_t neg(int32_t a){return int32_t(0u-uint32_t(a));}
@@ -53,11 +53,11 @@ struct NativeTrackedPropulsion {
   if(input.idle){next.velocity={};next.impulse=0;}
   const Vec flat{input.forward[0],0,input.forward[2]},horizontal{next.velocity[0],0,next.velocity[2]};const int facing=angle(flat,horizontal);if(facing<0||facing>4096)return false;
   if(facing!=4096){const auto x=product(next.velocity[0],next.velocity[0]);const long double z=float(next.velocity[2]);const auto zz=nativeFloatCallInteger(z*z/65536.0L);const auto speed=int32_t(nativeIntegerSquareRoot(uint32_t(add(x,zz)))<<8);next.current=facing?product(speed,sine[1024+(facing&4095)]):speed;}
-  if(!free){const int tilt=angle(input.forward,flat);if(tilt<0||tilt>4096)return false;const auto down=product(sine[tilt&4095],-8192);next.slope=input.forward[1]>0?down:neg(down);}
+  if(!free&&!input.hover){const int tilt=angle(input.forward,flat);if(tilt<0||tilt>4096)return false;const auto down=product(sine[tilt&4095],-8192);next.slope=input.forward[1]>0?down:neg(down);}
   if(!input.idle){if(next.current<input.desired)next.impulse=requested(input.mass,input.limit,add(input.desired,neg(next.current)));else if(input.desired<next.current)next.impulse=neg(requested(input.mass,input.limit,add(next.current,neg(input.desired))));next.trackBits=next.current>0?0x40:0;}
   //4b38b0 shares3520/10e0/37e0/33f0 with31a0; amphibious acceleration also admits free+wet.
-  int32_t acceleration=0;if((!free||(input.amphibious&&(input.mode&2u)))&&next.impulse){const auto magnitude=next.impulse<0?neg(next.impulse):next.impulse;const auto ratio=nativeFloatCallInteger(static_cast<long double>(magnitude)/(input.mass>>1)*65536.0L);acceleration=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);if(next.impulse<0)acceleration=neg(acceleration);}
-  const auto speed=add(add(next.current,next.slope),acceleration);next.velocity[0]=product(input.forward[0],speed);next.velocity[2]=product(input.forward[2],speed);if(free)next.velocity[1]=add(next.velocity[1],-8192);if(input.idle&&!free)next.velocity={};out=next;return true;
+  int32_t acceleration=0;if((!free||input.hover||(input.amphibious&&(input.mode&2u)))&&next.impulse){const auto magnitude=next.impulse<0?neg(next.impulse):next.impulse;const auto ratio=nativeFloatCallInteger(static_cast<long double>(magnitude)/(input.mass>>1)*65536.0L);acceleration=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);if(next.impulse<0)acceleration=neg(acceleration);}
+  const auto speed=add(add(next.current,next.slope),acceleration);next.velocity[0]=product(input.forward[0],speed);next.velocity[2]=product(input.forward[2],speed);if(free||input.hover)next.velocity[1]=add(next.velocity[1],-8192);if(input.idle&&!free&&!input.hover)next.velocity={};out=next;return true;
  }
 };
 
