@@ -31,6 +31,31 @@ struct NativeTurretMotion {
  }
 };
 
+//4B31A0/4B10E0/4B37E0/4B33F0: the land-track actor force phase.
+//The caller supplies the CURRENT applied forward column after4B3520 steering.
+//Generic wrapper buoyancy/contact/pose are later phases, never repeated here.
+struct NativeTrackedPropulsion {
+ using Vec=std::array<int32_t,3>;
+ struct Input {Vec velocity{},forward{0,0,65536};int32_t mass=0,limit=0,desired=0,impulse=0;uint16_t mode=0;int resistance=0;bool idle=false;};
+ struct Result {Vec velocity{};int32_t impulse=0,current=0,slope=0;uint8_t trackBits=0;};
+ static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
+ static int32_t neg(int32_t a){return int32_t(0u-uint32_t(a));}
+ static int32_t half(int32_t a){return a>=0?a/2:int32_t(-((-int64_t(a)+1)/2));}
+ static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
+ static int32_t requested(int32_t mass,int32_t limit,int32_t difference){const auto square=product(difference,difference),weighted=product(mass,square);return std::min(half(weighted),limit);}
+ template<class Angle> static bool plan(const Input& input,const std::array<int,5120>& sine,Angle angle,Result& out){
+  if(input.mass<2||input.resistance<0||input.resistance>65536)return false;Result next;next.velocity=input.velocity;next.impulse=input.impulse;const bool free=(input.mode&1u)!=0,wet=(input.mode&2u)!=0;const int drag=wet?input.resistance:free?0x666:0;if(drag)for(auto& v:next.velocity)v=product(v,65536-drag);
+  //A real tracked actor supplies non-NULL param2 to4B3520; idle clears b7/XYZ.
+  if(input.idle){next.velocity={};next.impulse=0;}
+  const Vec flat{input.forward[0],0,input.forward[2]},horizontal{next.velocity[0],0,next.velocity[2]};const int facing=angle(flat,horizontal);if(facing<0||facing>4096)return false;
+  if(facing!=4096){const auto x=product(next.velocity[0],next.velocity[0]);const long double z=float(next.velocity[2]);const auto zz=nativeFloatCallInteger(z*z/65536.0L);const auto speed=int32_t(nativeIntegerSquareRoot(uint32_t(add(x,zz)))<<8);next.current=facing?product(speed,sine[1024+(facing&4095)]):speed;}
+  if(!free){const int tilt=angle(input.forward,flat);if(tilt<0||tilt>4096)return false;const auto down=product(sine[tilt&4095],-8192);next.slope=input.forward[1]>0?down:neg(down);}
+  if(!input.idle){if(next.current<input.desired)next.impulse=requested(input.mass,input.limit,add(input.desired,neg(next.current)));else if(input.desired<next.current)next.impulse=neg(requested(input.mass,input.limit,add(next.current,neg(input.desired))));next.trackBits=next.current>0?0x40:0;}
+  int32_t acceleration=0;if(!free&&next.impulse){const auto magnitude=next.impulse<0?neg(next.impulse):next.impulse;const auto ratio=nativeFloatCallInteger(static_cast<long double>(magnitude)/(input.mass>>1)*65536.0L);acceleration=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);if(next.impulse<0)acceleration=neg(acceleration);}
+  const auto speed=add(add(next.current,next.slope),acceleration);next.velocity[0]=product(input.forward[0],speed);next.velocity[2]=product(input.forward[2],speed);if(free)next.velocity[1]=add(next.velocity[1],-8192);if(input.idle&&!free)next.velocity={};out=next;return true;
+ }
+};
+
 // Original4b82d0 heading and4b3580 turning, independent of force/contact owners.
 struct NativeTankSteering {
  struct Turn {int difference=0,step=0;uint16_t yaw=0;bool marks=false;};
