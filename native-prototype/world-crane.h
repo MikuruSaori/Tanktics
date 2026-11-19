@@ -121,7 +121,7 @@ struct Crane {
  ContactBox rigBox(ContactVector delta={},int heading=-1)const{return contactBounds(ContactVector{x,y,z}+delta,rigBounds,heading<0?yaw:heading);}
  bool rigSceneClear(ContactVector delta={},int heading=-1)const{return physics&&art.mass>0&&physics->sceneClear(rigBox(delta,heading),attached?c.pieces[held].group:-1);}
  PartAngularAngles loadAnglesAt(int heading)const{const auto& part=c.pieces[held];return heading==yaw?PartAngularAngles{part.pitch,(part.yaw+part.turn*256+part.spinYaw+part.localYaw)&4095,part.roll}:partRotationAngles(multiplyPartRotation(partRotation(0,heading,0),loadLocalRotation),*c.meshes);}
- ContactSweep physicalSweep(ContactVector destination,int heading,bool recoverInitial=false)const{
+ ContactSweep physicalSweep(ContactVector destination,int heading,bool recoverInitial=false,bool mapOnly=false)const{
   if(!physics||!art.mass||(attached&&!loadFrame))return {true,true,0,{}};
   for(double value:{destination.x,destination.y,destination.z})if(!std::isfinite(value)||std::abs(value)>32768)return {true,true,0,{}};
   destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;const int excluded=attached?c.pieces[held].group:-1;
@@ -131,17 +131,17 @@ struct Crane {
    // rejection is distinct from an actual translational contact.
    const double radius=std::hypot(std::max(std::abs(rigBounds[0]),std::abs(rigBounds[1]))/65536.0,std::max(std::abs(rigBounds[4]),std::abs(rigBounds[5]))/65536.0);
    const ContactBox turn{{x,y+(rigBounds[2]+rigBounds[3])/131072.0,z},{radius,(rigBounds[3]-rigBounds[2])/131072.0,radius},{1,0,0},{0,0,1}};
-   auto hit=physics->worldSweep(turn,{},excluded);if(hit.hit){hit.turnOnly=true;return hit;}
+   auto hit=physics->worldSweep(turn,{},excluded,false,false,mapOnly,{},true,{},mapOnly);if(hit.hit){hit.turnOnly=true;return hit;}
   }
   const ContactPhysics::ObstacleAdmission admit=sceneObstacleAdmission&&attached&&c.pieces[held].entityType==9&&heading==yaw?ContactPhysics::ObstacleAdmission([&](const ContactObstacle* obstacle){return sceneObstacleAdmission(destination,heading,obstacle);}):ContactPhysics::ObstacleAdmission{};
   const ContactPhysics::SweepAdmission bodies=bodySweepAdmission&&held>=0&&!attached?ContactPhysics::SweepAdmission([&](int group,const ContactObstacle*){return group<0||bodySweepAdmission(destination,heading,group);}):ContactPhysics::SweepAdmission{};
-  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial,false,false,bodies,true,admit);
-  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial,false,false,{},true,admit);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
+  const auto delta=destination-ContactVector{x,y,z};auto hit=physics->worldSweep(rigBox({},heading),delta,excluded,recoverInitial,false,false,bodies,true,admit,mapOnly);
+  if(attached){const auto angles=loadAnglesAt(heading);const auto load=contactBounds({x,y+loadLocalY,z},physics->world.parts[held].bounds,angles.yaw);const auto child=physics->worldSweep(load,delta,excluded,recoverInitial,false,false,{},true,admit,mapOnly);if(child.hit&&(!hit.hit||child.fraction<hit.fraction))hit=child;}
   return hit;
  }
  // Backend only: the accepted pointer adapter never enters this path.
- bool tryPhysicalPose(ContactVector destination,int heading,bool recoverInitial=false){
-  sync();if(!motion.commanded||physicalSweep(destination,heading,recoverInitial).hit)return false;
+ bool tryPhysicalPose(ContactVector destination,int heading,bool recoverInitial=false,bool mapOnly=false){
+  sync();if((!motion.commanded&&!mapOnly)||physicalSweep(destination,heading,recoverInitial,mapOnly).hit)return false;
   destination={ContactPhysics::quant(destination.x),ContactPhysics::quant(destination.y),ContactPhysics::quant(destination.z)};heading&=4095;
   const auto loadAngles=attached?loadAnglesAt(heading):PartAngularAngles{};const int previousYaw=yaw;x=destination.x;y=destination.y;z=destination.z;yaw=heading;
   if(attached){auto& part=c.pieces[held];attachmentPoint={x,y+loadLocalY,z};physics->translate(part.group,attachmentPoint-physics->position(held));if(yaw!=previousYaw){part.pitch=loadAngles.pitch;part.roll=loadAngles.roll;part.localYaw=0;part.spinYaw=(loadAngles.yaw-part.yaw-part.turn*256)&4095;}}
@@ -154,18 +154,18 @@ struct Crane {
   sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;
   motion.commanded=true;motion.tick(motion.contacted,disabled);motion.contacted=motion.boundaryContact=false;return true;
  }
- bool stepPhysical(int birdYaw,bool disabled=false,bool controlPrepared=false){
+ bool stepPhysical(int birdYaw,bool disabled=false,bool controlPrepared=false,bool mapOnly=false,const int32_t* sourceHeight=nullptr){
   if(!controlPrepared){if(!preparePhysicalTick(disabled))return false;}else{sync();if(!physics||!art.mass||(attached&&!loadFrame))return false;}
   motion.velocity.y=0;
-  const ContactVector origin{x,y,z};ContactVector destination{x+motion.velocity.x,physics->world.height(x,z)/65536.0+504480/65536.0,z+motion.velocity.z};
+  const ContactVector origin{x,y,z};ContactVector destination{x+motion.velocity.x,(sourceHeight?*sourceHeight:physics->world.height(x,z))/65536.0+504480/65536.0,z+motion.velocity.z};
   int heading=(birdYaw+1024)&4095;
   //Requested control modernization: consume the remaining step along map edges.
   //Each leg still sweeps the complete rig/load; object contacts retain their
   //existing response. At most two boundary planes can constrain X/Z movement.
   for(int leg=0;leg<3;leg++){
-   const ContactVector start{x,y,z};auto hit=physicalSweep(destination,heading);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading);}
-   for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading);
-   if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading);return moved||(ContactVector{x,y,z}-origin).length()>0;}
+   const ContactVector start{x,y,z};auto hit=physicalSweep(destination,heading,false,mapOnly);if(hit.turnOnly){heading=yaw;hit=physicalSweep(destination,heading,false,mapOnly);}
+   for(size_t tries=0;tries<physics->world.obstacles.size()&&physics->activateContact(hit);tries++)hit=physicalSweep(destination,heading,false,mapOnly);
+   if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading,false,mapOnly);return moved||(ContactVector{x,y,z}-origin).length()>0;}
    //Map sliding is a requested modernization: do not feed its projected
    //velocity into next tick's original solid-impact acceleration/rebound.
    //Steady tangent input must retain its commanded speed along the wall.
@@ -173,11 +173,11 @@ struct Crane {
    physics->contacts++;bool recovering=hit.initial;
    if(recovering){
     //Never rotate an existing overlap; admit only checked separating travel.
-    heading=yaw;hit=physicalSweep(destination,heading,true);
-    if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading,true);return moved||(ContactVector{x,y,z}-origin).length()>0;}
+    heading=yaw;hit=physicalSweep(destination,heading,true,mapOnly);
+    if(!hit.hit){const bool moved=tryPhysicalPose(destination,heading,true,mapOnly);return moved||(ContactVector{x,y,z}-origin).length()>0;}
    }
    const auto delta=destination-start;const double fraction=std::max(0.0,hit.fraction-(delta.length()?3/65536.0/delta.length():0));
-   if(fraction>0&&!tryPhysicalPose(start+delta*fraction,heading,recovering))return (ContactVector{x,y,z}-origin).length()>0;
+   if(fraction>0&&!tryPhysicalPose(start+delta*fraction,heading,recovering,mapOnly))return (ContactVector{x,y,z}-origin).length()>0;
    if(hit.group>=0&&c.stacks[hit.group].size()>1){physics->carrierTankImpulse(hit.group,rigMass,motion.velocity,{x,y,z});return (ContactVector{x,y,z}-origin).length()>0;}
    const auto other=hit.group>=0?physics->states[hit.group].velocity:ContactVector{};
    if((motion.velocity-other).dot(hit.normal)<0){
@@ -282,7 +282,7 @@ struct Crane {
  // original type5 packets carry no part identity and toggle magnet state.
  bool queueClick(double px,double py){if(!std::isfinite(px)||!std::isfinite(py)||(tutorial&&!training.control))return false;pendingClick=true;clickX=px;clickY=py;return true;}
  bool consumeClick(){if(!pendingClick)return false;const double px=clickX,py=clickY;pendingClick=false;return click(px,py);}
- void step(bool magnetPrepared=false,int preparedNativeAttraction=-1){if(!magnetPrepared)magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
+ void step(bool magnetPrepared=false,int preparedNativeAttraction=-1,bool nativeRigContacts=false){if(!magnetPrepared)magnetStreaks.clear();consumeClick();if(!magnetPrepared)prepareMagnet();sync();if(physics){physics->tutorial=tutorial;int seeking=-1;ContactVector seek;
   if(held>=0&&!attached&&(!tutorial||training.control)){
    const int nativeAttraction=held==preparedNativeAttraction?1:attractionOwner?attractionOwner(held):-1;if(nativeAttraction<0){
    // 0x477d50 attracts a free part at half the remaining distance. Once
@@ -299,8 +299,8 @@ struct Crane {
   // Physical carriers own a captured load's response. Pointer-only Training
   // has no simulated flying root and keeps its accepted contact adapter.
   if(seeking>=0)physics->requestRootMotion(c.pieces[seeking].group,true);
-  auto parent=[this](){return attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
-  if(magnetControl)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
+  auto parent=[this,nativeRigContacts](){return !nativeRigContacts&&attached&&loadFrame&&motion.commanded?ContactParentBody{c.pieces[held].group,rigMass,{x,y,z},&motion.velocity,&motion.contacted}:ContactParentBody{};};
+  if(magnetControl&&!nativeRigContacts)physics->step(held,seeking,seek,[this,&parent](int id){if(!captureMagnet(id))return false;physics->parentBody=parent();return true;},parent());else physics->step(held,seeking,seek,{},parent());
   sync();if(seeking>=0&&c.pieces[seeking].active&&!attached){const auto difference=attachmentPoint-physics->position(seeking);
    // The level inspection carrier aligns the part's visual top to the magnet
    // bottom. Exact original magnet collision bounds/0x496750 transforms remain
