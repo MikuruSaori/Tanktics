@@ -10,7 +10,8 @@ struct GameplayPausePanel {
   if(page==1){if(index==4){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:ToggleZoom;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
   #ifdef __ANDROID__
-  if(index==2){confirmMainMenu=true;return None;}
+  if(index==2){page=3;selected=0;tankticsMobileLayoutEditor(true);return None;}
+  if(index==3){confirmMainMenu=true;return None;}
 #else
   if(index==3){confirmMainMenu=true;return None;}
 #endif
@@ -25,6 +26,9 @@ struct GameplayPausePanel {
  static bool contains(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
  void opened(){highlight=true;page=0;confirmMainMenu=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
  Action keyAction(SDL_Keycode k,bool paused){
+#ifdef __ANDROID__
+  if(paused&&page==3){if(k==SDLK_ESCAPE||k==SDLK_P||k==SDLK_RETURN||k==SDLK_KP_ENTER||k==SDLK_SPACE){tankticsMobileLayoutEditor(false);page=0;selected=2;feedback(1);}return None;}
+#endif
   highlight=true;
   if(paused&&confirmMainMenu){if(k==SDLK_Y){confirmMainMenu=false;feedback(1);return MainMenu;}if(k==SDLK_N||k==SDLK_ESCAPE){confirmMainMenu=false;feedback(1);}return None;}
   if(k==SDLK_ESCAPE&&paused&&page){selected=page==2?2:1;page=0;feedback(1);return None;}
@@ -41,9 +45,10 @@ struct GameplayPausePanel {
  Action handle(SDL_Renderer* renderer,const SDL_Event& event,bool paused){
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pressed=false;highlight=false;pointerPressedSelection=-1;controllerPressedKey=SDLK_UNKNOWN;return None;}
   #ifdef __ANDROID__
+  if(paused&&page==3){if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)return keyAction(event.key.key,true);return None;}
   if(paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
    auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;int hit=-1;for(int i=0;i<2;i++)if(contains(SDL_FRect{float(170+i*170+(W-640)/2),320,130,38},x,y))hit=i;highlight=hit>=0;if(hit>=0)selected=hit;
-   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){confirmMainMenu=false;selected=2;return hit==0?MainMenu:None;}}return None;
+   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){confirmMainMenu=false;selected=3;return hit==0?MainMenu:None;}}return None;
   }
 #endif
   if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT&&pressed){pressed=false;feedback(1);if(!paused||!renderer)return None;SDL_Event logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const int target=pointerPressedSelection;pointerPressedSelection=-1;int hit=-1;for(int i=0;i<GameplayPauseArt::optionCount(page);i++)if(contains(button(i,page),logical.button.x,logical.button.y)){hit=i;break;}highlight=hit>=0;if(hit>=0)selected=hit;if(target>=0&&target==hit)return activate(target);return None;}
@@ -54,6 +59,9 @@ struct GameplayPausePanel {
   if(!paused||!renderer||(event.type!=SDL_EVENT_MOUSE_MOTION&&event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN))return None;SDL_Event logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;for(int i=0;i<GameplayPauseArt::optionCount(page);i++)if(contains(button(i,page),x,y)){highlight=true;if(selected!=i){selected=i;feedback(3);}if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT){pressed=true;pointerPressedSelection=i;feedback(0);return None;}return None;}highlight=false;return None;
  }
  void draw(SDL_Renderer* renderer,bool smoothMotion=true,bool widescreen=false,bool ten=false,bool full=false,const ModernizationSettings* settings=nullptr)const{
+#ifdef __ANDROID__
+  if(page==3)return;
+#endif
   SDL_BlendMode old;SDL_GetRenderDrawBlendMode(renderer,&old);SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);SDL_SetRenderDrawColor(renderer,0,0,0,128);SDL_FRect shade{0,0,float(W),float(H)};SDL_RenderFillRect(renderer,&shade);if(!art)art=std::make_unique<GameplayPauseArt>(renderer);art->draw(int((SDL_GetTicks()-animationStarted)/75%10),highlight?selected:-1,smoothMotion,widescreen,ten,full,confirmMainMenu,page,settings,(pressed&&selected==pointerPressedSelection)||controllerPressedKey!=SDLK_UNKNOWN);SDL_SetRenderDrawBlendMode(renderer,old);
  }
 };
@@ -63,7 +71,13 @@ void gameplayPausePanelTests(){
  const bool previous=tankticsControllerLastInput;tankticsControllerLastInput=false;
  check(key(SDLK_RETURN,false)==GameplayPausePanel::None,"Unpaused Enter remains dialogue input");check(key(SDLK_P,false)==GameplayPausePanel::Toggle,"P opens pause");panel.opened();
  panel.activate(1);check(panel.page==1&&panel.selected==0,"New Stuff opens the four-feature submenu");
- for(auto expected:{GameplayPausePanel::ToggleHighlight,GameplayPausePanel::ToggleSmoothMotion,GameplayPausePanel::ToggleSkyboxes,GameplayPausePanel::ToggleZoom}){check(key(SDLK_RETURN)==expected,"Each modern checkbox reaches its distinct host action");key(SDLK_DOWN);}check(panel.selected==4,"Down reaches modern submenu Back");key(SDLK_RETURN);check(panel.page==0&&panel.selected==1,"Back returns to original pause selection");key(SDLK_DOWN);key(SDLK_RETURN);check(panel.page==2,"Display opens independently of Modern options");check(key(SDLK_RETURN)==GameplayPausePanel::ToggleWidescreen,"Display first aspect controls16:9");key(SDLK_RIGHT);check(key(SDLK_RETURN)==GameplayPausePanel::Toggle1610,"Display adjacent aspect controls16:10");key(SDLK_DOWN);check(key(SDLK_RETURN)==GameplayPausePanel::ToggleFullscreen,"Display bottom setting controls fullscreen");check(key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Esc returns from submenu without unpausing");
+ for(auto expected:{GameplayPausePanel::ToggleHighlight,GameplayPausePanel::ToggleSmoothMotion,GameplayPausePanel::ToggleSkyboxes,GameplayPausePanel::ToggleZoom}){check(key(SDLK_RETURN)==expected,"Each modern checkbox reaches its distinct host action");key(SDLK_DOWN);}check(panel.selected==4,"Down reaches modern submenu Back");key(SDLK_RETURN);check(panel.page==0&&panel.selected==1,"Back returns to original pause selection");
+#ifdef __ANDROID__
+ key(SDLK_DOWN);key(SDLK_RETURN);check(panel.page==3,"Controls replaces Display on Android");check(key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0&&panel.selected==2,"Controls back keeps game paused and returns selection");
+#else
+ key(SDLK_DOWN);key(SDLK_RETURN);check(panel.page==2,"Display opens independently of Modern options");check(key(SDLK_RETURN)==GameplayPausePanel::ToggleWidescreen,"Display first aspect controls16:9");key(SDLK_RIGHT);check(key(SDLK_RETURN)==GameplayPausePanel::Toggle1610,"Display adjacent aspect controls16:10");key(SDLK_DOWN);check(key(SDLK_RETURN)==GameplayPausePanel::ToggleFullscreen,"Display bottom setting controls fullscreen");check(key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Esc returns from submenu without unpausing");
+#endif
+
  panel.selected=3;key(SDLK_RETURN);check(panel.confirmMainMenu,"Main Menu asks confirmation");key(SDLK_N);check(!panel.confirmMainMenu,"N cancels without leaving");key(SDLK_RETURN);check(key(SDLK_Y)==GameplayPausePanel::MainMenu,"Y confirms menu return");
  tankticsControllerLastInput=true;panel.opened();panel.selected=1;check(key(SDLK_RETURN)==GameplayPausePanel::None&&panel.page==0&&sounds.back()==0,"Controller press shows down state and waits");check(key(SDLK_RETURN,true,true)==GameplayPausePanel::None&&panel.page==1&&sounds.back()==1,"Controller release opens submenu with release sound");check(GamepadCarrierInput::pauseKey(SDL_GAMEPAD_BUTTON_EAST,false)==SDLK_ESCAPE&&key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Circle goes back within pause menus");panel.selected=3;key(SDLK_RETURN);key(SDLK_RETURN,true,true);check(panel.confirmMainMenu,"Cross opens confirmation after release");key(SDLK_N);key(SDLK_N,true,true);check(!panel.confirmMainMenu,"Circle cancels confirmation after release");tankticsControllerLastInput=previous;
  panel.toggle();check(panel.elapsed(.1,false)==0&&panel.milliseconds()==0,"Transition discards paused wall time");check(panel.elapsed(.049,false)==.049&&panel.elapsed(30,true)==0&&panel.milliseconds()==49,"Paused menus freeze the simulation clock");

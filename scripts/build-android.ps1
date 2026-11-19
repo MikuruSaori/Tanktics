@@ -11,6 +11,7 @@ if(!$JdkRoot){throw 'Isolated JDK17 is missing'}
 if(!$SkipAssets){& node (Join-Path $PSScriptRoot 'prepare-android.cjs') $RuntimeRoot;if($LASTEXITCODE -ne 0){throw 'Asset staging failed'}}
 & node (Join-Path $PSScriptRoot 'prepare-android-icon.cjs') $RuntimeRoot (Join-Path $SourceRoot 'android/app/build/generated-icon-res')
 if($LASTEXITCODE -ne 0){throw 'Android icon preparation failed'}
+& (Join-Path $PSScriptRoot 'prepare-android-controls.ps1') -RuntimeRoot $RuntimeRoot
 $localProperties='sdk.dir='+($SdkRoot.Replace('\','/'))+[Environment]::NewLine
 [IO.File]::WriteAllText((Join-Path $SourceRoot 'android/local.properties'),$localProperties)
 $env:JAVA_HOME=$JdkRoot

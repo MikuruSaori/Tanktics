@@ -11,6 +11,8 @@ void tankticsMobilePaused(bool);
 bool tankticsMobileControllerMode();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
+bool tankticsMobileGroupAssignment();
+void tankticsMobileLayoutEditor(bool);
 void tankticsMobileMapRect(float,float,float,float);
 bool tankticsMobileMapTap(double&,double&);
 void tankticsMobileFlyTo(double,double,bool=false);
@@ -29,6 +31,8 @@ inline int tankticsMobileViewportWidth(){return 1040;}
 inline void tankticsMobilePaused(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
+inline bool tankticsMobileGroupAssignment(){return false;}
+inline void tankticsMobileLayoutEditor(bool){}
 inline void tankticsMobileMapRect(float,float,float,float){}
 inline bool tankticsMobileMapTap(double&,double&){return false;}
 inline void tankticsMobileFlyTo(double,double,bool=false){}

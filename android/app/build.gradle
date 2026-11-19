@@ -18,7 +18,7 @@ android {
     }
     sourceSets.main {
         java.srcDirs += "${sdlSource}/android-project/app/src/main/java"
-        assets.srcDirs = [updateOnly ? 'build/update-only-assets' : 'build/runtime-assets']
+        assets.srcDirs = [updateOnly ? 'build/update-only-assets' : 'build/runtime-assets', 'build/shared-ui-assets']
         res.srcDirs += 'build/generated-icon-res'
     }
     externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.31.6' } }

@@ -9,7 +9,7 @@ struct GameplayPauseArt {
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
  static int optionCount(int page){
 #ifdef __ANDROID__
- if(page==0)return 3;
+ if(page==0)return 4;
 #endif
  return page==1?5:4;}
  static bool checkbox(int index,int page){return page==1?index<4:page==2?index<3:false;}
@@ -17,7 +17,7 @@ struct GameplayPauseArt {
   if(page==1)return index<4?SDL_FRect{112,200.0f+index*40,416,32}:SDL_FRect{130,364,380,32};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
   #ifdef __ANDROID__
-  if(page==0)return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,264,380,48}:SDL_FRect{130,330,380,48};
+  if(page==0)return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
 #endif
   return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
  }
@@ -101,7 +101,7 @@ struct GameplayPauseArt {
 #endif
  return pixels;}
   #ifdef __ANDROID__
-  const std::array<std::string,3> rootLabels{{"RESUME","NEW STUFF","MAIN MENU"}};
+  const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","CONTROLS","MAIN MENU"}};
 #else
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
   #endif

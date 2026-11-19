@@ -281,6 +281,7 @@
     "android/app/src/main/java/org/tanktics/prototype/TankticsActivity.java",
     "android/tests/mobile-input.cpp",
     "native-prototype/platform-mobile.h",
+    "scripts/prepare-android-controls.ps1",
     "scripts/prepare-android.cjs",
     "scripts/build-android.ps1",
     "docs/ANDROID-PROTOTYPE.md",

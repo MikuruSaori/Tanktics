@@ -304,6 +304,7 @@
 !/scripts/inspect-scene-models.cjs
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
+!/scripts/prepare-android-controls.ps1
 !/scripts/prepare-android-icon.cjs
 !/scripts/prepare-android-media.cjs
 !/scripts/prepare-android.cjs

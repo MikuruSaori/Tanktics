@@ -31,14 +31,16 @@ SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad* current){
 MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new MobileTouchControls(window)){refreshControllerMode();}
 MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
 void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
-bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->controllerMode&&!c->paused&&(c->cameraOwned||c->gesture.anchoring(MobileTouchControls::now()));}
+bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->cameraOwned;}
+void tankticsMobileLayoutEditor(bool value){if(auto* c=MobileTouchControls::current)c->layoutEditor(value);}
+bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}
 bool tankticsPollEvent(SDL_Event* e){refreshControllerMode();while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current)if(c->consume(*e))continue;return true;}return false;}
 bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
 
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}
-bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::current;if(!c||c->controllerMode||!c->mapPending)return false;c->mapPending=false;x=c->mapX;y=c->mapY;return true;}
+bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::current;if(!c||!c->mapPending)return false;c->mapPending=false;x=c->mapX;y=c->mapY;return true;}
 
 void tankticsMobileFlyTo(double x,double z,bool magnet){if(auto* c=MobileTouchControls::current)c->flyTo(x,z,magnet);}
 bool tankticsMobileGroundTouch(double& x,double& y){auto* c=MobileTouchControls::current;return c&&c->groundTouch(x,y);}
