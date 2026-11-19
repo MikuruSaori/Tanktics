@@ -418,3 +418,5 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 2026-11-18 installed native resource-block ownership: reviewed bfd3be46/EXE1189B43A is now the normal Tanktics copy, with52 optimized suites passed and independent installed hashes verified. The recovered current-category eligibility above now governs ordinary class28 input in the installed host; no invented neutral-block magnet capture is retained for this adopted path. Main acceptance is still pending; broader crane/capture boundaries remain as recorded.
 
 - TKT-211 (2026-11-18, user requested): show a green idle border on the training category icon after all eight lesson completion bits are set. Native hover/pressed art remains unchanged. The original game does not have this category completion marker.
+
+- TKT-211 shade correction (2026-11-18): use the existing completed-lesson outline palette index209 (RGB96/212/0), replacing the approximate pure-green mapping.
