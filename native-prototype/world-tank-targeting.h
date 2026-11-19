@@ -99,8 +99,8 @@ struct TankOrderPhases {
 };
 struct TankOrderModes {
  uint32_t flags=0x40040010u;bool routeInitialized=false;
- //Native private+b7,38/44,48/54; constructor storage is zeroed.
- int32_t idleAccumulator=0;uint16_t currentTargetUid=0,nextTargetUid=0;uint8_t currentTargetMode=0,nextTargetMode=0;
+ //Native private+b7/bb/ea,38/44,48/54; constructor storage is zeroed.
+ int32_t idleAccumulator=0,desiredSpeed=0;uint16_t desiredHeading=0;uint16_t currentTargetUid=0,nextTargetUid=0;uint8_t currentTargetMode=0,nextTargetMode=0;
  struct Events {bool supported=true,cancelMovement=false,resetTarget=false,startMovement=false;};
  void requestMove(){flags|=0x400000u;routeInitialized=false;}
  void requestAttack(){flags|=0x10000u;}
