@@ -43,7 +43,7 @@ void tankticsMobileLayoutEditor(bool value,bool fullSize){if(auto* c=MobileTouch
 bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}
-bool tankticsPollEvent(SDL_Event* e){refreshControllerMode();while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current)if(c->consume(*e))continue;return true;}return false;}
+bool tankticsPollEvent(SDL_Event* e){refreshControllerMode();while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current){SDL_Event translated{};if(c->consumeAndTranslate(*e,translated)){if(translated.type==SDL_EVENT_MOUSE_MOTION){*e=translated;return true;}continue;}}return true;}return false;}
 bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
 
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}

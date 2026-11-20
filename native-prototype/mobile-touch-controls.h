@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <fstream>
 struct MobileTouchControls {
+ SDL_Event* translatedMotion=nullptr;
  SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool magnetActive=false,paused=false,controllerMode=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,magnetOnArrival=false,steering=false,stopPending=false,groupPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
  std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
@@ -34,7 +35,7 @@ struct MobileTouchControls {
  }
  void controller(bool value){if(value==controllerMode)return;reset();controllerMode=value;SDL_Log("Mobile input mode: %s",value?"PC controller":"touch");}
  void pause(bool value){if(value!=paused){paused=value;if(!value)editing=false;reset();}}
- void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);SDL_PushEvent(&e);}
+ void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);if(translatedMotion)*translatedMotion=e;else SDL_PushEvent(&e);}
  void click(Uint8 button,float x=-1,float y=-1){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
  static bool inside(SDL_FRect r,float x,float y){return r.w>0&&r.h>0&&x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
  float buttonX(const Button& b,int width,int height)const{const auto i=size_t(&b-buttons);const float x=positions[i][0];const double left=editing?168:worldLeft;return x<0?float((left-x)*height/480):x*width;}
@@ -82,6 +83,14 @@ struct MobileTouchControls {
 
  bool controlsKey(const SDL_Event& e){if(!editing)return false;SDL_Keycode key=SDLK_UNKNOWN;bool down=false,up=false;if(e.type==SDL_EVENT_KEY_DOWN||e.type==SDL_EVENT_KEY_UP){key=e.key.key;down=e.type==SDL_EVENT_KEY_DOWN;up=!down;}else if(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN||e.type==SDL_EVENT_GAMEPAD_BUTTON_UP){down=e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN;up=!down;switch(e.gbutton.button){case SDL_GAMEPAD_BUTTON_DPAD_UP:key=SDLK_UP;break;case SDL_GAMEPAD_BUTTON_DPAD_DOWN:key=SDLK_DOWN;break;case SDL_GAMEPAD_BUTTON_DPAD_LEFT:key=SDLK_LEFT;break;case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:key=SDLK_RIGHT;break;case SDL_GAMEPAD_BUTTON_SOUTH:key=SDLK_RETURN;break;case SDL_GAMEPAD_BUTTON_EAST:key=SDLK_ESCAPE;break;default:return false;}}else return false;
  if(key==SDLK_ESCAPE){if(down)editorDone();return true;}if(arranging)return false;if(key==SDLK_UP||key==SDLK_DOWN){if(down){controlsNavigation=true;controlsFocus=(controlsFocus+(key==SDLK_UP?2:1))%3;}return true;}if(key==SDLK_LEFT||key==SDLK_RIGHT){if(down){controlsNavigation=true;controlsFocus=0;touchGain=std::clamp(touchGain+(key==SDLK_LEFT?-.075:.075),minTouchGain,maxTouchGain);saveLayout();}return true;}if(key==SDLK_RETURN||key==SDLK_SPACE){controlsNavigation=true;if(down){controlsPressed=true;if(controlsSound&&controlsFocus)controlsSound(0);}else if(up&&controlsPressed){controlsPressed=false;if(controlsSound&&controlsFocus)controlsSound(1);if(controlsFocus==1){reset();arranging=true;}else if(controlsFocus==2)editorDone();}return true;}return false;
+ }
+ // Deliver converted movement within the current SDL polling batch. Re-queuing
+ // it would place it behind SDL's end-of-batch sentinel and add a full frame.
+ bool consumeAndTranslate(const SDL_Event& e,SDL_Event& output){
+  struct Reset{SDL_Event*& slot;~Reset(){slot=nullptr;}} resetTranslation{translatedMotion};
+  translatedMotion=&output;const bool consumed=consume(e);
+  if(output.type==SDL_EVENT_MOUSE_MOTION)output.common.timestamp=e.common.timestamp;
+  return consumed;
  }
  bool consume(const SDL_Event& e){
   if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST||e.type==SDL_EVENT_WILL_ENTER_BACKGROUND){reset();return false;}
