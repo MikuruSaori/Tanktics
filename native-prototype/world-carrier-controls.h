@@ -10,12 +10,13 @@ struct CarrierRenderMotion {
  void reset(){valid=false;}
  void shiftView(double x,double y){if(valid){previous.cameraX+=x;current.cameraX+=x;previous.cameraY+=y;current.cameraY+=y;}}
  void tick(const Pose& before,const Pose& after){previous=before;current=after;valid=before.visible==after.visible&&std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256;}
+ static double movementAlpha(double alpha){return tankticsMobileImmediateMovement()?1.0:alpha;}
  static double blend(double a,double b,double alpha){return a+(b-a)*std::clamp(alpha,0.0,1.0);}
  bool matches(const Camera& camera,const Crane& crane)const{return valid&&camera.x==current.cameraX&&camera.y==current.cameraY&&crane.x==current.x&&crane.y==current.y&&crane.z==current.z&&crane.held==current.held&&crane.visible==current.visible;}
  static bool sameBodyIdentity(const BodyPose& a,const BodyPose& b){return a.active&&b.active&&a.model==b.model&&a.type==b.type&&a.birth==b.birth&&a.flags==b.flags&&a.overrideMesh==b.overrideMesh;}
  static bool sameBody(const BodyPose& a,const BodyPose& b){return sameBodyIdentity(a,b)&&a.group==b.group&&a.topology==b.topology;}
  ContactVector bodyPosition(const Components& c,int id,double alpha)const{
-  if(id<0||id>=int(c.pieces.size()))return {};const auto& part=c.pieces[id];const ContactVector point{part.x+part.offsetX,part.y,part.z+part.offsetZ};
+  if(id<0||id>=int(c.pieces.size()))return {};if(current.held>=0&&current.held<int(c.pieces.size())&&(id==current.held||(c.pieces[current.held].group>=0&&c.pieces[id].group==c.pieces[current.held].group)))alpha=movementAlpha(alpha);const auto& part=c.pieces[id];const ContactVector point{part.x+part.offsetX,part.y,part.z+part.offsetZ};
   if(!valid||id>=int(previous.bodies.size())||id>=int(current.bodies.size()))return point;const auto& a=previous.bodies[id];const auto& b=current.bodies[id];const auto now=body(c,id,b.flags);
   const bool cargoHandoff=previous.held!=current.held&&(id==previous.held||id==current.held)&&b.group>=0&&b.group<int(c.stacks.size())&&c.stacks[b.group]==std::vector<int>{id}&&sameBodyIdentity(a,b);
   if((!sameBody(a,b)&&!cargoHandoff)||!sameBody(b,now)||now.x!=b.x||now.y!=b.y||now.z!=b.z||std::abs(a.x-b.x)>=16||std::abs(a.y-b.y)>=16||std::abs(a.z-b.z)>=16)return point;
@@ -25,11 +26,11 @@ struct CarrierRenderMotion {
   if(id<0||id>=int(c.pieces.size()))return {};const auto at=bodyPosition(c,id,alpha);const auto& part=c.pieces[id];const double x=at.x-part.x-part.offsetX,y=at.y-part.y,z=at.z-part.z-part.offsetZ;return {int(std::lround((x-z)*24)),int(std::lround((x+z)*12-y*(6*7.9289566e-05*65536)))};
  }
  std::vector<SceneryInstance> selectionInstances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,int id,double alpha,const std::vector<int>* owners=nullptr)const{auto out=scene.instances;if(!matches(camera,bird.crane))return out;for(size_t i=0;i<out.size();i++){const auto offset=bodyOffset(bird.crane.c,owners&&i<owners->size()?(*owners)[i]:id,alpha);out[i].x+=offset[0];out[i].y+=offset[1];}return out;}
- ContactVector position(const Camera& camera,const Crane& crane,double alpha)const{if(!matches(camera,crane))return {crane.x,crane.y,crane.z};return {blend(previous.x,current.x,alpha),blend(previous.y,current.y,alpha),blend(previous.z,current.z,alpha)};}
- Camera view(const Camera& camera,const Crane& crane,double alpha)const{Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
+ ContactVector position(const Camera& camera,const Crane& crane,double alpha)const{alpha=movementAlpha(alpha);if(!matches(camera,crane))return {crane.x,crane.y,crane.z};return {blend(previous.x,current.x,alpha),blend(previous.y,current.y,alpha),blend(previous.z,current.z,alpha)};}
+ Camera view(const Camera& camera,const Crane& crane,double alpha)const{alpha=movementAlpha(alpha);Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
  std::vector<SceneryInstance> instances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,double alpha)const{
   auto out=scene.instances;const auto& crane=bird.crane;if(!matches(camera,crane))return out;
-  const double dx=blend(previous.x,current.x,alpha)-current.x,dy=blend(previous.y,current.y,alpha)-current.y,dz=blend(previous.z,current.z,alpha)-current.z;
+  const double carrierAlpha=movementAlpha(alpha);const double dx=blend(previous.x,current.x,carrierAlpha)-current.x,dy=blend(previous.y,current.y,carrierAlpha)-current.y,dz=blend(previous.z,current.z,carrierAlpha)-current.z;
   const int px=int(std::lround((dx-dz)*24)),py=int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536)));std::vector<int> sprites;if(bird.enabled)sprites.assign(bird.slots.begin(),bird.slots.end());
   struct Shift {SceneryInstance pose;std::array<int,2> offset;};std::vector<Shift> shifts;const auto& c=crane.c;
   for(int id=0;id<int(c.pieces.size());id++)if(c.pieces[id].active){const auto offset=bodyOffset(c,id,alpha);if(offset[0]||offset[1])shifts.push_back({c.pose(id),offset});}

@@ -21,6 +21,7 @@ bool touchController(SDL_JoystickID id){if(auto* c=MobileTouchControls::current)
 void refreshControllerMode(){int count=0;auto* ids=SDL_GetGamepads(&count);SDL_JoystickID preferred=0;for(int i=0;i<count;i++)if(!touchController(ids[i])){if(!preferred)preferred=ids[i];if(ids[i]==physicalController){preferred=physicalController;break;}}SDL_free(ids);physicalController=preferred;if(auto* c=MobileTouchControls::current)c->controller(preferred!=0);}
 }
 bool tankticsMobileControllerMode(){return physicalController!=0;}
+bool tankticsMobileImmediateMovement(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->immediateMovement;}
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad* current){
  refreshControllerMode();const auto previous=current&&SDL_GamepadConnected(current)?SDL_GetGamepadID(current):0;
  if(previous&&(!physicalController||previous==physicalController))return current;

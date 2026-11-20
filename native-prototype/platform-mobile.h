@@ -11,6 +11,7 @@ int tankticsMobileViewportWidth();
 void tankticsMobilePaused(bool);
 void tankticsMobileMagnetState(bool);
 bool tankticsMobileControllerMode();
+bool tankticsMobileImmediateMovement();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
 bool tankticsMobileGroupAssignment();
@@ -41,6 +42,7 @@ inline int tankticsMobileViewportWidth(){return 1040;}
 inline void tankticsMobilePaused(bool){}
 inline void tankticsMobileMagnetState(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
+inline bool tankticsMobileImmediateMovement(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}
 inline void tankticsMobileLayoutEditor(bool,bool=false){}
