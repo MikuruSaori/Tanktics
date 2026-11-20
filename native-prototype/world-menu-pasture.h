@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include "menu-pasture-framing.h"
 // Included after the normal world implementation. This is an intentional menu
 // modernization: original terrain, grazing program401b, model raster and shadows.
 // It does not construct a mission, alter saves, or run a second gameplay system.
@@ -19,23 +20,9 @@ struct MenuPastureBackdrop::State {
  Uint64 clock=0,painted=~Uint64(0);
  ~State(){if(texture)SDL_DestroyTexture(texture);}
 
- bool green(int x,int y)const {
-  const auto c=world.rgb[size_t(y)*world.w+x];const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
-  return g>35&&g>r*1.15&&g>b*1.2;
- }
  void layout(int nextWidth){
   width=nextWidth;pixels.resize(size_t(width)*480);flock.clear();
-  // Use one genuine contiguous grass area, not a repeated texture or painted field.
-  int best=std::numeric_limits<int>::min();
-  // Frame a genuine small water region in the original hilly grass map.
-  for(const auto& water:waters)if(water.type==1)for(const auto& pool:water.focus)for(int edge=0;edge<2;edge++)for(int dx=-24;dx<=24;dx+=24)for(int dy=-48;dy<=48;dy+=24){
-   const int side=(width-640)/2,x=pool[0]-(edge?width-side/2:side/2)+dx,y=pool[1]-260+dy;
-   if(x<0||y<0||x+width>world.w||y+480>world.h)continue;
-   int score=0;for(int yy=6;yy<480;yy+=12)for(int xx=6;xx<width;xx+=12){if(xx>=side&&xx<width-side)continue;const auto pixel=world.rgb[size_t(y+yy)*world.w+x+xx];score+=green(x+xx,y+yy)?1:0;if((pixel&0xffffffu)==0)score-=1000;}
-   double low=1e9,high=-1e9;for(int gx=1;gx<ground.dimension;gx+=2)for(int gz=1;gz<ground.dimension;gz+=2){const double h=ground.height(gx,gz)/65536.0;const int px=int((gx-gz)*24+(ground.dimension-1)*24+48-x),py=int((gx+gz)*12+234-h*(6*7.9289566e-05*65536)-y);if(px<0||px>=width||py<0||py>=480||(px>=side&&px<width-side))continue;low=std::min(low,h);high=std::max(high,h);}if(high>=low)score+=std::min(100,int((high-low)*20));
-   if(score>best){best=score;camera.x=x;camera.y=y;}
-  }
-  if(best==std::numeric_limits<int>::min())throw std::runtime_error("No original grassy pool fits menu pasture");
+  const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;
   // Seed the whole field, including behind the opaque menu, so animals can
   // naturally disappear behind it and return. Jitter is within real grass cells.
   std::vector<std::pair<uint32_t,Grazer>> candidates;
