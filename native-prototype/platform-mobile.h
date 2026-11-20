@@ -9,6 +9,7 @@ void tankticsMobileInitialize();
 std::filesystem::path tankticsHome(const char*);
 int tankticsMobileViewportWidth();
 void tankticsMobilePaused(bool);
+void tankticsMobileZoomEnabled(bool);
 void tankticsMobileMagnetState(bool);
 bool tankticsMobileControllerMode();
 bool tankticsMobileImmediateMovement();
@@ -40,6 +41,7 @@ inline void tankticsMobileInitialize(){}
 inline std::filesystem::path tankticsHome(const char* executable){return std::filesystem::absolute(executable).parent_path().parent_path();}
 inline int tankticsMobileViewportWidth(){return 1040;}
 inline void tankticsMobilePaused(bool){}
+inline void tankticsMobileZoomEnabled(bool){}
 inline void tankticsMobileMagnetState(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
 inline bool tankticsMobileImmediateMovement(){return false;}

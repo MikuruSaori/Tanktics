@@ -23,6 +23,7 @@ void refreshControllerMode(){int count=0;auto* ids=SDL_GetGamepads(&count);SDL_J
 bool tankticsMobileControllerMode(){return physicalController!=0;}
 // User restored original interpolation for all mobile movement.
 bool tankticsMobileImmediateMovement(){return false;}
+void tankticsMobileZoomEnabled(bool value){if(auto* c=MobileTouchControls::current)c->setZoomEnabled(value);}
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad* current){
  refreshControllerMode();const auto previous=current&&SDL_GamepadConnected(current)?SDL_GetGamepadID(current):0;
  if(previous&&(!physicalController||previous==physicalController))return current;
