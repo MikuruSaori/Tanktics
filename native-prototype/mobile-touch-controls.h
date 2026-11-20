@@ -7,6 +7,9 @@
 #include <fstream>
 struct MobileTouchControls {
  SDL_Event* translatedMotion=nullptr;
+#ifdef __ANDROID__
+ unsigned touchTimingCount=0;double touchTimingTotal=0,touchTimingMax=0;
+#endif
  SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool magnetActive=false,paused=false,controllerMode=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,magnetOnArrival=false,steering=false,stopPending=false,groupPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
  struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
  std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
@@ -14,7 +17,7 @@ struct MobileTouchControls {
  std::function<void(int)> controlsSound;int controlsFocus=0;bool controlsPressed=false,controlsNavigation=false;bool editing=false,arranging=false,fullSizeControls=false;int editIndex=-1,editAction=-1;SDL_FingerID editFinger=-1;float editOffsetX=0,editOffsetY=0;SDL_Texture* preview=nullptr;SDL_Renderer* previewRenderer=nullptr;SDL_Texture* magnetIcon=nullptr;SDL_Renderer* magnetRenderer=nullptr;std::filesystem::path iconRoot=std::filesystem::current_path().parent_path()/"assets";std::filesystem::path layoutPath;std::array<std::array<float,2>,7> positions{};
  struct Button{float x,y;int code;const char* label;};
  inline static constexpr Button buttons[]={
-  {.93f,.085f,0,"Pause"}, {-146.8f,.71f,1,"Attack"}, {-55.6f,.52f,2,"Assign"}, {-120.088f,.57565f,3,"Multi-Click"}, {-55.6f,.71f,4,"Magnet"}, {.94f,.83f,5,"Home"}, {.865f,.71f,6,""}
+  {.929755807f,.0952610299f,0,"Pause"}, {-146.8f,.71f,1,"Attack"}, {-55.6f,.52f,2,"Assign"}, {-120.088f,.57565f,3,"Multi-Click"}, {-55.6f,.71f,4,"Magnet"}, {.94f,.83f,5,"Home"}, {.865f,.71f,6,""}
  };
  inline static MobileTouchControls* current=nullptr;
  explicit MobileTouchControls(SDL_Window* w):window(w){
@@ -89,7 +92,11 @@ struct MobileTouchControls {
  bool consumeAndTranslate(const SDL_Event& e,SDL_Event& output){
   struct Reset{SDL_Event*& slot;~Reset(){slot=nullptr;}} resetTranslation{translatedMotion};
   translatedMotion=&output;const bool consumed=consume(e);
-  if(output.type==SDL_EVENT_MOUSE_MOTION)output.common.timestamp=e.common.timestamp;
+  if(output.type==SDL_EVENT_MOUSE_MOTION){output.common.timestamp=e.common.timestamp;
+#ifdef __ANDROID__
+   const auto clock=SDL_GetTicksNS();if(e.common.timestamp&&clock>=e.common.timestamp){const double age=(clock-e.common.timestamp)/1e6;touchTimingTotal+=age;touchTimingMax=std::max(touchTimingMax,age);if(++touchTimingCount==120){SDL_Log("TouchTiming native queue: samples=%u average=%.2fms max=%.2fms",touchTimingCount,touchTimingTotal/touchTimingCount,touchTimingMax);touchTimingCount=0;touchTimingTotal=touchTimingMax=0;}}
+#endif
+  }
   return consumed;
  }
  bool consume(const SDL_Event& e){

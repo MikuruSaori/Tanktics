@@ -10,6 +10,27 @@ import java.nio.file.StandardCopyOption;
 
 /** App-private extracted data lets the existing C++ file readers remain unchanged. */
 public final class TankticsActivity extends SDLActivity {
+    // Bounded timing summaries from real play; no input injection or frame scheduling changes.
+    @Override protected org.libsdl.app.SDLSurface createSDLSurface(android.content.Context context) {
+        return new org.libsdl.app.SDLSurface(context) {
+            private int samples;
+            private long totalAge, maxAge;
+            @Override public boolean onTouch(android.view.View view, android.view.MotionEvent event) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+                    long age = Math.max(0, android.os.SystemClock.uptimeMillis() - event.getEventTime());
+                    totalAge += age;
+                    maxAge = Math.max(maxAge, age);
+                    if (++samples == 120) {
+                        Log.i("TankticsTouchTiming", "Android delivery: samples=" + samples
+                            + " average=" + (totalAge / (double)samples) + "ms max=" + maxAge + "ms");
+                        samples = 0;
+                        totalAge = maxAge = 0;
+                    }
+                }
+                return super.onTouch(view, event);
+            }
+        };
+    }
     private final TankticsMedia movieMedia=new TankticsMedia(this);
     public int startTankticsMovie(String path,int volume,boolean fill){return movieMedia.start(path,volume,fill);}
     public int tankticsMovieStatus(int id){return movieMedia.status(id);}
