@@ -46,6 +46,7 @@ void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=Mobi
 bool tankticsPollEvent(SDL_Event* e){refreshControllerMode();while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;if(auto* c=MobileTouchControls::current){SDL_Event translated{};if(c->consumeAndTranslate(*e,translated)){if(translated.type==SDL_EVENT_MOUSE_MOTION){*e=translated;return true;}continue;}}return true;}return false;}
 bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
 
+void tankticsMobileSupplyRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->supplyRect={x,y,w,h};}
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}
 bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::current;if(!c||!c->mapPending)return false;c->mapPending=false;x=c->mapX;y=c->mapY;return true;}
 

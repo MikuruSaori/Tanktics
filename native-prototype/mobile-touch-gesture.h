@@ -6,6 +6,7 @@
 #include <functional>
 // Coordinates are logical screen pixels at a480px height, independent of DPI.
 struct MobileTouchGesture {
+ static constexpr double dragThreshold=4;
  enum Kind{Motion,Command,Magnet};struct Action{Kind kind;double x=0,y=0;};
  std::function<void(Action)> emit;
  std::set<SDL_FingerID> fingers;SDL_FingerID primary=-1;
@@ -22,7 +23,7 @@ struct MobileTouchGesture {
   if(!fingers.count(id))return;
   if(type==SDL_EVENT_FINGER_MOTION&&id==primary){
    const double dx=px-x,dy=py-y;
-   const bool starting=!dragged&&std::hypot(px-startX,py-startY)>=6;
+   const bool starting=!dragged&&std::hypot(px-startX,py-startY)>=dragThreshold;
    dragged|=starting;
    if(dragged){if(emit)emit({Motion,starting?px-startX:dx,starting?py-startY:dy});}
    x=px;y=py;return;
@@ -30,7 +31,7 @@ struct MobileTouchGesture {
   if(type==SDL_EVENT_FINGER_UP||type==SDL_EVENT_FINGER_CANCELED){
    if(id==primary){
     const bool normal=type==SDL_EVENT_FINGER_UP;
-    if(normal&&!multiple&&!dragged&&now-down<=.30&&std::hypot(px-startX,py-startY)<6){if(emit)emit({Command,px,py});}
+    if(normal&&!multiple&&!dragged&&now-down<=.30&&std::hypot(px-startX,py-startY)<dragThreshold){if(emit)emit({Command,px,py});}
     primary=-1;
    }
    fingers.erase(id);

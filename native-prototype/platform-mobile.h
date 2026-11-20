@@ -23,6 +23,7 @@ int tankticsMobileControlsSelection();
 bool tankticsMobileControlsPressed();
 bool tankticsMobileOpenControls(SDL_Window*,SDL_Renderer*,const std::function<void()>&,const std::function<void(int)>&);
 void tankticsMobileMapRect(float,float,float,float);
+void tankticsMobileSupplyRect(float,float,float,float);
 bool tankticsMobileMapTap(double&,double&);
 void tankticsMobileFlyTo(double,double,bool=false);
 bool tankticsMobileGroundTouch(double&,double&);
@@ -50,6 +51,7 @@ inline int tankticsMobileSensitivityPercent(){return 100;}
 inline int tankticsMobileControlsSelection(){return -1;}
 inline bool tankticsMobileControlsPressed(){return false;}
 inline void tankticsMobileMapRect(float,float,float,float){}
+inline void tankticsMobileSupplyRect(float,float,float,float){}
 inline bool tankticsMobileMapTap(double&,double&){return false;}
 inline void tankticsMobileFlyTo(double,double,bool=false){}
 inline bool tankticsMobileGroundTouch(double&,double&){return false;}
@@ -73,6 +75,7 @@ inline void tankticsMobileIntroPause(SDL_Event& event,bool intro){
 template<class Sidebar>inline void tankticsMobileSwatches(SDL_Renderer* r,const Sidebar& sidebar,bool visible){
 #ifdef __ANDROID__
  for(int i=0;i<6;i++){const auto& s=sidebar.image(i);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(s.x),float(s.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(s.x+s.width),float(s.y+s.height),&x2,&y2))tankticsMobileSwatch(i,x,y,x2-x,y2-y);else tankticsMobileSwatch(i,0,0,0,0);}
+ const auto& supply=sidebar.image(12);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(supply.x),float(supply.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(supply.x+supply.width),float(supply.y+supply.height),&x2,&y2))tankticsMobileSupplyRect(x,y,x2-x,y2-y);else tankticsMobileSupplyRect(0,0,0,0);
 #else
  (void)r;(void)sidebar;(void)visible;
 #endif
