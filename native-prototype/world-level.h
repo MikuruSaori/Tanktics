@@ -4075,9 +4075,11 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  }
  //Only class0/2 coarse roots can pass442dd0. Fine occupancy and
  //unrelated device/resource parent providers are not attraction inputs.
+ //485ab0 calls484fa0: a genuine new wrapper owns an empty FFFF rectangle
+ //until its first placement. Known unindexed roots contribute no search nodes.
  bool nativeComponentAttractionSpatialReady()const{
   if(!physicalLinksReady||&nativeContactSpatial.ledger!=&actors)return false;
-  for(int slot=0;slot<512;slot++){const auto actor=actors.handle(slot);if(!actors.valid(actor)||!(actors.slots[slot].nativeSpatialFlags&1u)||(actors.slots[slot].nativeClass!=0&&actors.slots[slot].nativeClass!=2))continue;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))return false;if(uint16_t(parent.slot)==65535){if(!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[slot].root||(!nativeContactSpatial.coarse.root(actor)&&!nativeContactSpatial.entries[slot].coarseExcluded))return false;}else if(nativeContactSpatial.tracked(actor)&&nativeContactSpatial.entries[slot].root)return false;}
+  for(int slot=0;slot<512;slot++){const auto actor=actors.handle(slot);if(!actors.valid(actor)||!(actors.slots[slot].nativeSpatialFlags&1u)||(actors.slots[slot].nativeClass!=0&&actors.slots[slot].nativeClass!=2))continue;WorldActorLedger::Handle parent;if(!nativePhysicalParent(actor,parent))return false;if(uint16_t(parent.slot)==65535){if(!nativeContactSpatial.tracked(actor)||!nativeContactSpatial.entries[slot].root||(!nativeContactSpatial.coarse.root(actor)&&!nativeContactSpatial.entries[slot].coarseExcluded&&nativeContactSpatial.entries[slot].rectangle!=std::array<int16_t,4>{-1,-1,-1,-1}))return false;}else if(nativeContactSpatial.tracked(actor)&&nativeContactSpatial.entries[slot].root)return false;}
   return true;
  }
  struct NativeComponentAttractionPlan {WorldActorLedger::Handle target;std::array<int32_t,3> velocity{};};
