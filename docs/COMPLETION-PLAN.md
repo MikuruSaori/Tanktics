@@ -52,6 +52,8 @@ Two specific retained limitations require attention during package 5:
 
 - Two additional Nov20 baseline limitations: standalone --world-powerup-test loses a protected-switch constructor pose/common, and powerup-normal-contact does not complete its arranged commanded movement. Both fail identically on installed ff8d9cd0 and the factory newborn candidate; normal factory/root/magnet checks pass. Reconcile the real routes during the final reachable-system audit rather than count these suites as passing.
 
+- Nov20 factory regression limitation: native-sheep-input stock-delta assertion fails identically on installed d6919fba and the TKT229 candidate; seven adjacent focused routes and full combat/cleanup pass. The generic SA2 high +X drop setup also misses its treadmill, while the captured-position normal worker drop passes. Reconcile test placement and stock/production accounting before final full-game certification; do not label these baseline assertions passing.
+
 Use final exact-artifact results, normal gameplay logs and the original source contracts. A failed test-player strategy must be repaired without weakening the required original outcome.
 
 ## Completion gate
