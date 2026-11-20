@@ -10,7 +10,7 @@ The main known unfinished integration is shared native object-depth drawing, inc
 
 The full native crane/rig update is ALREADY INSTALLED. Earlier pending notes are superseded by d2340fc1 and its verified 2026-11-19 installation. Basic/hover/boat/turret tank roots, boulder/loose-object liquid work, native scenery and factory graphics also have later installed milestones. Do not budget their reconstruction again. Individual regressions and reachable gaps remain legitimate work.
 
-Normal installed baseline now independently verified: source ff8d9cd0a47c1dde8890c8f0fa5ef885014c075f, EXE 7B3037B169E890ED79AE1F58EB1E0BE9F274CEFB4826A0395E81D4D18B42C1BF. This adds automatic common-failure diagnostics; TKT-227 remains unfinished. The planning audit originally read source 6352d828 / EXE 2CE34C4C, which is preserved as rollback. Active reviewed continuation is codex/native-tank-root-continuation in .worktrees/playable-cannon-launch. Source-only cursor/owner checkpoint 572f3d8a is not an installed visual update. Main remains the accepted recovery point.
+Normal installed baseline now independently verified: source afa4adbd2fe5bbb8770651de4d9ef2033d814681, EXE 8E118F70105BB51D12D54A9FBC62BEF604EF270D30B789AC98580C60C3A0AA77. This adds source-backed factory powerup newborn ordering to the earlier common-failure diagnostics; captured TKT-227 remains unfinished. The planning audit originally read source 6352d828 / EXE 2CE34C4C, which is preserved as rollback. Active reviewed continuation is codex/native-tank-root-continuation in .worktrees/playable-cannon-launch. Source-only cursor/owner checkpoint 572f3d8a is not an installed visual update. Main remains the accepted recovery point.
 
 ## Remaining work and order
 
