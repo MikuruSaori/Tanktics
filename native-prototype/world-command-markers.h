@@ -1,4 +1,5 @@
 #pragma once
+#include "world-native-number.h"
 // 43f570/43f710/43f8b0: world context is independent of raster picking and
 // magnet eligibility. Candidates retain their adapter/source identity.
 struct BodyTargetCandidate {
@@ -90,7 +91,9 @@ CommandMarkerData loadCommandMarkers(){std::ifstream f(std::string(SDL_GetBasePa
 //47b250 type11: shared half-wave size phase, per-context Y rotation.
 struct CommandCursorMotion {
  int phase=0,yaw=0,scale=65536;
- void step(int kind,const std::array<int,4096>& sine){if(kind>=0&&kind<8){const int value=sine[phase&4095],half=value>=0?value/2:-int((-int64_t(value)+1)/2);scale=std::abs(half)+(kind<6?32768:49152);yaw=(yaw+(kind<6?136:113))&4095;}else scale=65536;phase+=256;if(phase>2048)phase-=2048;}
+ //47b2d6..47b356: two4227b0 spills, then signed fixed-angle conversion.
+ static int phaseStep(){const int factor=nativeFloatCallInteger(745654.0625f);const int scaled=nativeFloatCallInteger(static_cast<long double>(factor)*22.5f);return (scaled/65536)&4095;}
+ void step(int kind,const std::array<int,4096>& sine){if(kind>=0&&kind<8){const int value=sine[phase&4095],half=value>=0?value/2:-int((-int64_t(value)+1)/2);scale=std::abs(half)+(kind<6?32768:49152);yaw=(yaw+(kind<6?136:113))&4095;}else scale=65536;phase+=phaseStep();if(phase>2048)phase-=2048;}
  PartRotation matrix(const std::array<int,4096>& sine)const{const int s=sine[yaw&4095],c=sine[(yaw+1024)&4095];PartRotation r{{{{c,0,s}},{{0,65536,0}},{{-s,0,c}}}};auto shift=[](int n){return n>=0?n/256:-int((-int64_t(n)+255)/256);};for(auto& row:r)for(auto& v:row)v=shift(v)*shift(scale);return r;}
 };
 struct CommandMarkers {
@@ -190,8 +193,8 @@ void commandMarkerTests(CommandMarkers& markers){
  }
  check(markers.instances().empty(),"Command markers begin hidden");
  {
-  CommandCursorMotion motion;constexpr int scales[]={32768,45307,55938,63041,65536,63041,55938,45307,32768};for(int i=0;i<9;i++){motion.step(1,markers.data.sine);check(motion.yaw==(i+1)*136&&motion.scale==scales[i]&&motion.phase==(i<8?(i+1)*256:256),"Original selection cursor spins136 units and follows the pinned half-wave scale/phase");}
-  motion={};motion.step(6,markers.data.sine);check(motion.yaw==113&&motion.scale==49152&&motion.phase==256,"Alternate cursor contexts rotate113 units with three-quarter-unit minimum size");motion.step(7,markers.data.sine);check(motion.yaw==226&&motion.scale==61691,"Changing cursor context preserves its original shared pulse phase and accumulated heading");motion={};motion.step(0,markers.data.sine);check(motion.matrix(markers.data.sine)[1][1]==32768,"Cursor scale enters the original fixed coefficient matrix");motion.phase=3072;motion.step(0,markers.data.sine);check(motion.scale==65536,"Negative half-wave uses signed arithmetic before absolute size");
+  CommandCursorMotion motion;constexpr int scales[]={32768,45261,55867,62983,65535,63136,56150,45632,33170};for(int i=0;i<9;i++){motion.step(1,markers.data.sine);check(motion.yaw==(i+1)*136&&motion.scale==scales[i]&&motion.phase==(i<8?(i+1)*255:247),"Original selection cursor spins136 units and follows the pinned half-wave scale/phase");}
+  motion={};motion.step(6,markers.data.sine);check(motion.yaw==113&&motion.scale==49152&&motion.phase==255,"Alternate cursor contexts rotate113 units with three-quarter-unit minimum size");motion.step(7,markers.data.sine);check(motion.yaw==226&&motion.scale==61645,"Changing cursor context preserves its original shared pulse phase and accumulated heading");motion={};motion.step(0,markers.data.sine);check(motion.matrix(markers.data.sine)[1][1]==32768,"Cursor scale enters the original fixed coefficient matrix");motion.phase=3072;motion.step(0,markers.data.sine);check(motion.scale==65536,"Negative half-wave uses signed arithmetic before absolute size");
  }
  const auto original=markers.data.meshes.parts;
  for(int selector=0x400e;selector<=0x4015;selector++){
