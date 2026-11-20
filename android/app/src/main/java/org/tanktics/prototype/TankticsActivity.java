@@ -31,6 +31,11 @@ public final class TankticsActivity extends SDLActivity {
             }
         };
     }
+    private TankticsCrashReporter crashReporter;
+    @Override protected void onCreate(android.os.Bundle saved){
+        try{crashReporter=new TankticsCrashReporter(this,true);}catch(Exception e){Log.e("TankticsCrashReports","Reporting setup unavailable; game still starts",e);}
+        super.onCreate(saved);
+    }
     private final TankticsMedia movieMedia=new TankticsMedia(this);
     public int startTankticsMovie(String path,int volume,boolean fill){return movieMedia.start(path,volume,fill);}
     public int tankticsMovieStatus(int id){return movieMedia.status(id);}
@@ -39,7 +44,7 @@ public final class TankticsActivity extends SDLActivity {
     public int[] tankticsMovieThumbnail(String path){return movieMedia.thumbnail(path);}
     @Override protected void onPause(){movieMedia.foreground(false);super.onPause();}
     @Override protected void onResume(){super.onResume();movieMedia.foreground(true);}
-    @Override protected void onDestroy(){movieMedia.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(crashReporter!=null)crashReporter.close();movieMedia.destroy();super.onDestroy();}
     @Override protected void main() {
         try {
             File runtime = new File(getFilesDir(), "runtime");

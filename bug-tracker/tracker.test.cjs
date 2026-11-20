@@ -134,8 +134,12 @@ test('original-game comparisons are assigned to the user and completion records 
   let r=await call('/api/items','POST',{title:'Original comparison',details:'Question',level:'Training 4',notes:'Evidence',status:'compare',priority:'normal'});const id=r.body.id;assert.equal(r.body.assignee,'development');
   r=await call('/api/items/'+id+'/validation','POST',{revision:1,purpose:'comparison',steps:'Watch the original patrol.',expected:'Report the boulder placement.',build:'Original game'});assert.equal(r.status,200);assert.equal(r.body.assignee,'user');assert.equal(r.body.status,'ready');assert.equal(r.body.validation.purpose,'comparison');
   r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved'});assert.equal(r.status,400);
-  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved',reason:'The patrol enters acid after the southern drop.'});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'completed');assert.equal(r.body.validation.findings,'The patrol enters acid after the southern drop.');assert.equal(r.body.history.at(-1).note,r.body.validation.findings);assert.equal(r.body.assignee,'user');
-  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'ready',restoreValidation:true});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.assignee,'user');
+  r=await call('/api/items/'+id,'PATCH',{revision:2,status:'resolved',reason:'The patrol enters acid after the southern drop.'});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'completed');assert.equal(r.body.validation.findings,'The patrol enters acid after the southern drop.');assert.equal(r.body.history.at(-1).note,r.body.validation.findings);assert.equal(r.body.assignee,'development');assert.equal(r.body.status,'open');assert.equal(r.body.history.at(-1).action,'findings_received');
+  r=await call('/api/items/'+id+'/validation','POST',{revision:3,purpose:'comparison',steps:'Another observation',expected:'Report it',build:'Original game'});assert.equal(r.status,200);assert.equal(r.body.validation.outcome,'pending');assert.equal(r.body.assignee,'user');
+  r=await call('/api/items/'+id,'PATCH',{revision:4,status:'open',submitFindings:true,reason:''});assert.equal(r.status,400);
+  r=await call('/api/items/'+id,'PATCH',{revision:3,status:'open',submitFindings:true,reason:'Stale'});assert.equal(r.status,409);
+  r=await call('/api/items/'+id,'PATCH',{revision:4,status:'open',submitFindings:true,reason:'New details for AI'});assert.equal(r.status,200);assert.equal(r.body.status,'open');assert.equal(r.body.validation.outcome,'completed');assert.equal(r.body.validation.findings,'New details for AI');assert.equal(r.body.assignee,'development');
+  r=await call('/api/items/'+id,'PATCH',{revision:5,status:'open',submitFindings:true,reason:'Duplicate'});assert.equal(r.status,400);
  }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('tanktics-tracker-'));await fs.rm(dir,{recursive:true,force:true});}
 });
 
@@ -150,12 +154,59 @@ test('crash outbox imports offline reports, attaches full evidence, deduplicates
   let data=await state();assert.equal(data.items.length,1);const item=data.items[0];assert.equal(item.status,'open');assert.equal(item.priority,'high');assert.match(item.details,/test-build/);assert.equal(item.attachments[0].type,'application/json');
   const attached=await fetch(app.origin+item.attachments[0].url);assert.equal(attached.headers.get('content-type'),'application/json');assert.equal((await attached.json()).diagnostics,report('').diagnostics);
   await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].attachments.length,2);assert.equal(data.items[0].history.at(-1).action,'crash_repeated');
+  const check=await fetch(app.origin+'/api/items/'+item.id+'/validation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.items[0].revision,steps:'No manual reproduction',expected:'No recurrence',build:'fixed-build'})});assert.equal(check.status,200);assert.equal((await check.json()).status,'monitoring');
+  await write(report('1794175200000-6',{build:'new-build'}));await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].status,'open');assert.equal(data.items[0].assignee,'development');assert.equal(data.items[0].attachments.length,3);
   // Replaying the same report cannot add an occurrence, including after deletion.
-  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items[0].attachments.length,2);
+  await write(report('1794175200000-4'));await app.importCrashes();data=await state();assert.equal(data.items[0].attachments.length,3);
   const deleted=await fetch(app.origin+'/api/items/'+item.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.items[0].revision,confirmTicketId:item.ticketId})});assert.equal(deleted.status,200);
   await write(report('1794175200000-1'));await app.importCrashes();assert.equal((await state()).items.length,0);
   await write(report('1794175200000-5',{error:'Different failure'}));await app.importCrashes();assert.equal((await state()).items.length,1);
   await new Promise(resolve=>app.server.close(resolve));app=null;
   app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});assert.equal((await state()).items.length,1);
  }finally{if(app)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});
+
+test('phone alerts persist deduplication, exclude crashes, batch new requests, and retry failed delivery',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-phone-'));const {createPhoneAlerts}=require('./server.cjs');let items=[],sent=[],fail=false;const read=async()=>({items});const publish=async p=>{if(fail)throw Error('offline');sent.push(p);};
+ const ready=(id,at,extra={})=>({id,ticketId:'TKT-'+id,title:'PRIVATE TITLE',status:'ready',validation:{outcome:'pending',requestedAt:at},...extra});
+ try{let phone=await createPhoneAlerts({dataDir:dir,read,publish});items=[ready('1','old')];await phone.configure(true);await phone.scan();assert.equal(sent.length,0);items.push(ready('2','new'),ready('3','new',{crashFingerprint:'crash'}));await phone.scan();assert.equal(sent.length,1);assert.match(sent[0].message,/TKT-2/);assert.doesNotMatch(sent[0].message,/TKT-3|PRIVATE/);await phone.scan();assert.equal(sent.length,1);
+ phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,1);items[1].validation.requestedAt='again';fail=true;await phone.scan();assert.match(phone.status().lastError,/offline/);fail=false;phone=await createPhoneAlerts({dataDir:dir,read,publish});await phone.scan();assert.equal(sent.length,2);await phone.configure(false);items.push(ready('4','new'));await phone.scan();assert.equal(sent.length,2);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('check results retain exact installed build snapshots and original comparisons keep reference identity',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-build-record-'));let app;try{
+ const executable=path.join(root,'native-prototype','bin','tanktics.exe');await fs.mkdir(path.dirname(executable),{recursive:true});await fs.writeFile(executable,'build-one');app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),port:0});
+ const call=async(route,method,data)=>{const r=await fetch(app.origin+route,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});assert.ok(r.ok);return r.json();};
+ let item=await call('/api/items','POST',{title:'Check build',details:'',level:'',notes:'',status:'open',priority:'normal'});const route='/api/items/'+item.id;
+ const request=async purpose=>item=await call(route+'/validation','POST',{revision:item.revision,purpose,steps:'Check',expected:'Observe',build:'Original reference or requested port build'});
+ await request('fix');item=await call(route,'PATCH',{revision:item.revision,status:'open',reason:'Still wrong'});const first=item.validation.buildRecord;assert.equal(first.status,'identified');assert.equal(first.sha256,require('node:crypto').createHash('sha256').update('build-one').digest('hex'));assert.deepEqual(item.history.at(-1).buildRecord,first);
+ await fs.writeFile(executable,'build-two');await request('fix');assert.equal(item.validation.buildRecord,undefined);item=await call(route,'PATCH',{revision:item.revision,status:'resolved'});assert.notEqual(item.validation.buildRecord.sha256,first.sha256);assert.deepEqual(item.history.find(h=>h.buildRecord?.sha256===first.sha256).buildRecord,first);
+ item=await call(route,'PATCH',{revision:item.revision,status:'ready',restoreValidation:true});assert.equal(item.validation.buildRecord,undefined);await fs.unlink(executable);item=await call(route,'PATCH',{revision:item.revision,status:'open'});assert.equal(item.validation.buildRecord.status,'unavailable');
+ await request('comparison');item=await call(route,'PATCH',{revision:item.revision,status:'resolved',reason:'Original observation'});assert.equal(item.validation.buildRecord.scope,'original-reference');assert.equal(item.validation.buildRecord.label,'Original reference or requested port build');assert.equal(item.validation.buildRecord.sha256,undefined);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});
+
+test('raw MP4 uploads avoid base64 limits and larger recordings compress locally without altering the source',async t=>{
+ const ffmpeg=path.resolve(__dirname,'..','tools','bug-tracker-video','ffmpeg.exe');try{await fs.access(ffmpeg);}catch{t.skip('Optional local FFmpeg tool is not installed');return;}
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-video-'));let app;try{
+ const source=path.join(root,'recording.mp4');const exec=require('node:util').promisify(require('node:child_process').execFile);
+ await exec(ffmpeg,['-hide_banner','-loglevel','error','-nostdin','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=10','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t','1','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',source],{windowsHide:true});
+ const original=await fs.readFile(source);app=await createTracker({dataDir:path.join(root,'data'),projectRoot:path.resolve(__dirname,'..'),crashDir:path.join(root,'none'),port:0});
+ const upload=async data=>{const r=await fetch(app.origin+'/api/videos?name=recording.mp4',{method:'POST',headers:{'Content-Type':'video/mp4'},body:data,duplex:'half'});return {status:r.status,body:await r.json()};};
+ let r=await upload(original);assert.equal(r.status,201);assert.equal(r.body.compressed,false);assert.equal(r.body.size,original.length);
+ const handle=await fs.open(source,'r+');await handle.truncate(101*1024*1024);await handle.close();
+ r=await upload(require('node:fs').createReadStream(source));assert.equal(r.status,201);assert.equal(r.body.compressed,true);assert.equal(r.body.originalSize,101*1024*1024);assert.ok(r.body.size<100*1024*1024);assert.equal((await fs.stat(source)).size,101*1024*1024);const unchanged=await fs.open(source,'r');const head=Buffer.alloc(original.length);await unchanged.read(head,0,head.length,0);await unchanged.close();assert.deepEqual(head,original);
+ const attached=await fetch(app.origin+r.body.url);assert.equal(attached.headers.get('content-type'),'video/mp4');const output=path.join(root,'output.mp4');await fs.writeFile(output,Buffer.from(await attached.arrayBuffer()));
+ let metadata='';try{await exec(ffmpeg,['-hide_banner','-nostdin','-i',output],{windowsHide:true});}catch(error){metadata=error.stderr;}assert.match(metadata,/320x180/);assert.match(metadata,/Audio: aac/);assert.match(metadata,/Duration: 00:00:01/);assert.match(metadata,/10 fps/);
+ const remaining=await fs.readdir(path.join(root,'data','attachments'));assert.equal(remaining.some(n=>n.endsWith('.upload')||n.endsWith('.compressed.mp4')),false);
+ r=await upload(Buffer.from('invalid'));assert.equal(r.status,400);
+ }finally{if(app?.server.listening)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
+});
+
+
+test('cosmetic omissions identify continued play, deduplicate separately from crashes and reopen monitoring',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'tanktics-cosmetic-import-'));const inbox=path.join(root,'crash-reports');await fs.mkdir(inbox);let app;
+ const write=async(id,recovered)=>fs.writeFile(path.join(inbox,id+'.json'),JSON.stringify({schema:1,id,timestampMs:1794175200000,level:'L:0',error:'Invalid displacement sprite',build:'fixture',diagnostics:'cosmetic snapshot',recoveredCosmetic:recovered}));
+ try{await write('1794175200000-21',true);app=await createTracker({projectRoot:root,dataDir:path.join(root,'data'),crashDir:inbox,port:0});const state=async()=>await(await fetch(app.origin+'/api/state')).json();let data=await state();let item=data.items[0];assert.equal(item.priority,'normal');assert.equal(item.status,'open');assert.equal(item.recoveredCosmetic,true);assert.match(item.title,/Cosmetic omission.*game continued/);assert.match(item.details,/Game continued/);assert.equal(item.history.at(-1).action,'cosmetic_omission_detected');await write('1794175200000-22',true);await app.importCrashes();data=await state();assert.equal(data.items.length,1);assert.equal(data.items[0].attachments.length,2);assert.equal(data.items[0].history.at(-1).action,'cosmetic_omission_repeated');await write('1794175200000-23',false);await app.importCrashes();data=await state();assert.equal(data.items.length,2);assert.match(data.items[1].title,/Automatic crash:/);assert.equal(data.items[1].priority,'high');item=data.items[0];let response=await fetch(app.origin+'/api/items/'+item.id+'/validation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:item.revision,steps:'Already checked',expected:'No recurrence',build:'fixture'})});assert.equal((await response.json()).status,'monitoring');await write('1794175200000-24',true);await app.importCrashes();data=await state();assert.equal(data.items.find(i=>i.id===item.id).status,'open');}finally{if(app)await new Promise(resolve=>app.server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
 });

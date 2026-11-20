@@ -12,6 +12,10 @@ if(!$SkipAssets){& node (Join-Path $PSScriptRoot 'prepare-android.cjs') $Runtime
 & node (Join-Path $PSScriptRoot 'prepare-android-icon.cjs') $RuntimeRoot (Join-Path $SourceRoot 'android/app/build/generated-icon-res')
 if($LASTEXITCODE -ne 0){throw 'Android icon preparation failed'}
 & (Join-Path $PSScriptRoot 'prepare-android-controls.ps1') -RuntimeRoot $RuntimeRoot
+$Revision=& git -C $SourceRoot rev-parse HEAD
+if($LASTEXITCODE -ne 0){throw 'Cannot identify Android source revision'}
+$BuildIdentity=@{schema=1;sourceRevision=$Revision.Trim();builtAtUtc=[DateTime]::UtcNow.ToString('o')}
+[IO.File]::WriteAllText((Join-Path $SourceRoot 'android/app/build/shared-ui-assets/android-build.json'),($BuildIdentity | ConvertTo-Json -Compress))
 $localProperties='sdk.dir='+($SdkRoot.Replace('\','/'))+[Environment]::NewLine
 [IO.File]::WriteAllText((Join-Path $SourceRoot 'android/local.properties'),$localProperties)
 $env:JAVA_HOME=$JdkRoot

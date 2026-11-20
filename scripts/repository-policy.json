@@ -301,6 +301,14 @@
     "android/tests/soundtrack.cpp",
     "android/tests/mobile-controls-art.cpp",
     "scripts/check-water-culling.cjs",
-    "native-prototype/mobile-outcome-touch.h"
+    "native-prototype/mobile-outcome-touch.h",
+    "bug-tracker/video-upload.cjs",
+    "bug-tracker/mobile-crashes.cjs",
+    "bug-tracker/mobile-crashes.test.cjs",
+    "android/app/src/main/java/org/tanktics/prototype/MobileCrashOutbox.java",
+    "android/app/src/main/java/org/tanktics/prototype/TankticsCrashReporter.java",
+    "android/app/src/main/java/org/tanktics/prototype/TankticsCrashJobService.java",
+    "android/tests/CrashOutboxTest.java",
+    "android/app/src/main/java/org/tanktics/prototype/AndroidTombstoneSummary.java"
   ]
 }

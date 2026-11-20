@@ -8,8 +8,10 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const os = require('node:os');
 const {createCrashImporter}=require('./crash-import.cjs');
+const {createMobileCrashInbox}=require('./mobile-crashes.cjs');
+const {createVideoUploader}=require('./video-upload.cjs');
 const {execFile} = require('node:child_process');
-const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'resolved']);
+const STATUSES = new Set(['open', 'in_progress', 'compare', 'ready', 'deferred', 'monitoring', 'resolved']);
 const PRIORITIES = new Set(['normal', 'high', 'low']);
 const MARKER = 'tanktics-local-bug-tracker-v1';
 
@@ -39,6 +41,26 @@ function accessPolicy(port,lan,interfaces=os.networkInterfaces()){
   const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port,...nets.map(i=>i.address+':'+port)]);
   return {lanUrls:nets.map(i=>'http://'+i.address+':'+port),allows(host,origin,peer){peer=peer.replace(/^::ffff:/,'');const n=ipv4(peer);const local=peer==='127.0.0.1'||peer==='::1';const allowed=local||(n!==null&&privateIp(peer)&&nets.some(i=>(n&ipv4(i.netmask))===(ipv4(i.address)&ipv4(i.netmask))));return allowed&&hosts.has(host)&&(!origin||origin==='http://'+host);}};
 }
+
+async function captureInstalledBuild(executable){
+ const capturedAt=new Date().toISOString();
+ try{const before=await fs.stat(executable),bytes=await fs.readFile(executable),after=await fs.stat(executable);if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||bytes.length!==after.size)return {scope:'installed-at-result',status:'changed',capturedAt};return {scope:'installed-at-result',status:'identified',sha256:crypto.createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,modifiedAt:after.mtime.toISOString(),capturedAt};}catch{return {scope:'installed-at-result',status:'unavailable',capturedAt};}
+}
+async function createPhoneAlerts({dataDir,read,publish=async payload=>{const response=await fetch('https://ntfy.sh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Phone service returned '+response.status);}}){
+ const file=path.join(dataDir,'phone-alerts.json');let config;
+ try{config=JSON.parse(await fs.readFile(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;config={enabled:false,topic:'tanktics-'+crypto.randomBytes(24).toString('hex'),sent:[]};await atomicWrite(file,config);}
+ if(typeof config.enabled!=='boolean'||!/^tanktics-[a-f0-9]{48}$/.test(config.topic)||!Array.isArray(config.sent))throw Error('Invalid phone preferences; preserved for recovery.');
+ let running=false,lastError='',lastSentAt=null,retryAfter=0;
+ const pending=state=>state.items.filter(i=>i.status==='ready'&&i.validation?.outcome==='pending'&&!i.crashFingerprint);
+ const key=i=>i.id+':'+i.validation.requestedAt;
+ const status=()=>({enabled:config.enabled,topic:config.topic,lastError,lastSentAt});
+ async function configure(enabled){if(typeof enabled!=='boolean')throw failure(400,'Choose on or off.');if(enabled&&!config.enabled)config.sent=[...new Set([...config.sent,...pending(await read()).map(key)])];config.enabled=enabled;await atomicWrite(file,config);return status();}
+ async function deliver(items,test=false){await publish({topic:config.topic,title:test?'Tanktics - phone connected':'Tanktics - ready to check',message:test?'Test alert. New check requests will ping this phone.':items.map(i=>i.ticketId).join(', ')+' ready in Waiting on you.',tags:['video_game']});lastSentAt=new Date().toISOString();lastError='';}
+ async function scan(){if(running||!config.enabled||Date.now()<retryAfter)return;running=true;try{const items=pending(await read()).filter(i=>!config.sent.includes(key(i)));if(items.length){await deliver(items);config.sent.push(...items.map(key));await atomicWrite(file,config);}}catch(error){lastError=error.message;retryAfter=Date.now()+60000;}finally{running=false;}}
+ async function test(){try{await deliver([],true);return status();}catch(error){lastError=error.message;throw failure(502,'Could not send phone alert. Check the internet connection and try again.');}}
+ return {status,configure,scan,test};
+}
+
 async function createTracker({projectRoot = path.resolve(__dirname, '..'), port = 43179, dataDir = path.join(projectRoot, 'bug-tracker-data'), crashDir = path.join(projectRoot, 'crash-reports'), lan = false} = {}) {
   await fs.mkdir(path.join(dataDir, 'attachments'), {recursive: true});
   const file = path.join(dataDir, 'issues.json');
@@ -126,6 +148,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
     }
     return out;
   }
+  let mobileImport;
+  const mobile=await createMobileCrashInbox({directory:crashDir,dataDir,read,importCrashes:async()=>{if(!mobileImport)throw failure(503,'Tracker is starting. Retry shortly.');return mobileImport();}});
+  const phone=await createPhoneAlerts({dataDir,read});
+  const uploadVideo=createVideoUploader({dataDir,projectRoot});
   const server = http.createServer(async (req, res) => {
     try {
       if(!access.allows(req.headers.host,req.headers.origin,req.socket.remoteAddress))throw failure(403,'Only this tracker on the local computer or enabled home network can make requests.');
@@ -136,6 +162,14 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
       if(req.method==='GET'&&url.pathname==='/branding/icon.png')return send(res,200,(await originalTrackerIcon()).png,'image/png');
       if(req.method==='GET'&&(url.pathname==='/branding/icon.ico'||url.pathname==='/favicon.ico'))return send(res,200,(await originalTrackerIcon()).ico,'image/x-icon');
       if(req.method==='GET'&&url.pathname==='/branding/title.svg')return send(res,200,await originalMenuTitle(),'image/svg+xml; charset=utf-8');
+      if(url.pathname.startsWith('/api/phone')){if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))throw failure(403,'Set up phone alerts on this computer.');
+        if(req.method==='GET'&&url.pathname==='/api/phone')return send(res,200,phone.status());
+        if(req.method==='POST'&&url.pathname==='/api/phone')return send(res,200,await phone.configure((await body(req)).enabled));
+        if(req.method==='POST'&&url.pathname==='/api/phone/test')return send(res,200,await phone.test());
+      }
+      if(req.method==='GET'&&url.pathname==='/api/mobile/config'){if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))throw failure(403,'Pair mobile reporting on this computer.');return send(res,200,mobile.configuration(access.lanUrls[0]||origin));}
+      if(req.method==='GET'&&url.pathname==='/api/mobile/health'){if(!mobile.authorized(req.headers['x-tanktics-mobile-key']))throw failure(401,'Mobile pairing is required.');return send(res,200,{app:MARKER,mobileCrashUpload:true});}
+      if(req.method==='POST'&&url.pathname==='/api/mobile/crashes')return send(res,201,await mobile.receive(req));
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await read());
       if (['GET','HEAD'].includes(req.method) && url.pathname.startsWith('/attachments/')) {
         const id = url.pathname.slice('/attachments/'.length);
@@ -158,9 +192,10 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
         }
         return send(res, 200, await fs.readFile(path.join(dataDir, 'attachments', id)), mime);
       }
+      if(req.method==='POST'&&url.pathname==='/api/videos'){if(req.headers['content-type']!=='video/mp4')throw failure(415,'Choose an MP4 recording.');return send(res,201,await uploadVideo(req,string(url.searchParams.get('name'),200,true)));}
       if (req.method === 'POST' && url.pathname === '/api/attachments') {
         const input = await body(req);
-        const bytes = Buffer.from(string(input.data, 17 * 1024 * 1024), 'base64');
+        const bytes = Buffer.from(string(input.data, 136 * 1024 * 1024), 'base64');
         if (!bytes.length || bytes.length > 100 * 1024 * 1024) throw failure(413, 'Maximum video size is 100 MB.');
         let ext;
         if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext = 'png';
@@ -196,6 +231,7 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if(input.revision!==item.revision)throw failure(409,'This ticket changed elsewhere. Reload before requesting a check.');
           if(item.status==='resolved')throw failure(400,'Reopen the ticket before requesting a new check.');
           const now=new Date().toISOString(),previous=item.status;
+          if(item.crashFingerprint&&purpose==='fix'){item.status='monitoring';item.assignee='development';if(item.validation?.outcome==='pending'){item.validation.outcome='withdrawn';item.validation.closedAt=now;}item.monitoring={at:now,build:request.build,note:request.expected};item.updatedAt=now;item.revision++;item.history||=[];item.history.push({at:now,action:'monitoring',previousStatus:previous,status:'monitoring',note:'Fix installed; watch for recurrence. '+request.expected,build:request.build});return item;}
           item.validation={...request,requestedAt:now,outcome:'pending'};item.assignee='user';item.status='ready';item.updatedAt=now;item.revision++;
           item.history||=[];item.history.push({at:now,action:'validation_requested',previousStatus:previous,status:'ready',validation:{...item.validation}});return item;
         });return send(res,200,updated);
@@ -221,19 +257,22 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
           if (!item) throw failure(404, 'Report not found.');
           if (input.revision !== item.revision) throw failure(409, 'This report changed elsewhere. Reload it before saving, so no notes are overwritten.');
           const previous = item.status;
+          if(input.submitFindings===true&&(previous!=='ready'||item.validation?.purpose!=='comparison'||item.validation?.outcome!=='pending'||input.status!=='open'))throw failure(400,'This ticket is not waiting for comparison findings.');
           if(input.editDetails===true){
             item.title=string(input.title,200,true);item.details=string(input.details,20000);item.level=string(input.level,120);item.attachments=await attachments(input.attachments||[]);
           }
           else if (input.title !== undefined) { Object.assign(item, fields(input)); item.attachments = await attachments(input.attachments || []); }
           else { if (!STATUSES.has(input.status)) throw failure(400, 'Unknown status.'); item.status = input.status; }
+          if(item.crashFingerprint&&item.status==='ready'){item.status='monitoring';item.assignee='development';item.monitoring={at:new Date().toISOString(),note:'Fix addressed; watch for automatic recurrence.'};}
           if(item.status==='deferred'&&input.editDetails!==true)item.deferral=deferral(input);
           if(item.validation){
-            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;}
-            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(item.status==='resolved'&&item.validation.purpose==='comparison'){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
+            if(input.restoreValidation===true){if(previous!=='resolved'||item.status!=='ready'||!['passed','completed'].includes(item.validation.outcome))throw failure(400,'This validation cannot be restored.');item.validation.outcome='pending';item.assignee='user';delete item.validation.closedAt;delete item.validation.buildRecord;}
+            else if(item.validation.outcome==='pending'&&item.status!=='ready'){if(['resolved','open'].includes(item.status)){item.validation.buildRecord=item.validation.purpose==='comparison'?{scope:'original-reference',label:item.validation.build,capturedAt:new Date().toISOString()}:{...await captureInstalledBuild(path.join(projectRoot,'native-prototype','bin','tanktics.exe')),launchReference:'Tanktics.lnk',launchBasis:'user-confirmed-normal-shortcut'};}if(item.validation.purpose==='comparison'&&(item.status==='resolved'||input.submitFindings===true)){item.validation.findings=string(input.reason,4000,true);item.validation.outcome='completed';item.status='open';}else item.validation.outcome=item.status==='resolved'?'passed':item.status==='open'?'failed':'withdrawn';item.assignee=item.status==='resolved'?'user':'development';item.validation.closedAt=new Date().toISOString();}
           }
           item.updatedAt = new Date().toISOString(); item.revision++;
           const returned = previous === 'ready' && item.status === 'open';
-          const entry = {at: item.updatedAt, action: input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          const entry = {at: item.updatedAt, action: item.validation?.purpose==='comparison'&&item.validation.outcome==='completed'&&previous==='ready'&&item.status==='open' ? 'findings_received' : input.editDetails===true ? 'updated' : item.status==='deferred' ? 'deferred' : previous==='deferred' ? 'resumed' : returned ? 'returned' : 'updated', previousStatus: previous, status: item.status};
+          if(previous==='ready'&&['open','resolved'].includes(item.status)&&item.validation?.buildRecord)entry.buildRecord={...item.validation.buildRecord};
           if (input.reason !== undefined) entry.note = string(input.reason, 4000);
           if(item.status==='deferred'&&input.editDetails!==true){entry.note=item.deferral.reason;entry.revisit=item.deferral.revisit;}
           item.history ||= []; item.history.push(entry);
@@ -247,9 +286,11 @@ async function createTracker({projectRoot = path.resolve(__dirname, '..'), port 
   await new Promise((resolve, reject) => {server.once('error', reject); server.listen(port, lan?'0.0.0.0':'127.0.0.1', resolve);});
   origin = 'http://127.0.0.1:' + server.address().port;
   access=accessPolicy(server.address().port,lan);
-  const crashImporter=createCrashImporter({directory:crashDir,dataDir,change,executable:path.join(projectRoot,'native-prototype','bin','tanktics-world.exe')});
+  const crashImporter=createCrashImporter({directory:crashDir,dataDir,change,executable:path.join(projectRoot,'native-prototype','bin','tanktics.exe')});
   const importCrashes=()=>crashImporter.scan().catch(error=>console.error('Crash report import deferred:',error.message));
+  mobileImport=()=>crashImporter.scan();
   await importCrashes();const crashTimer=setInterval(importCrashes,2000);crashTimer.unref();server.once('close',()=>clearInterval(crashTimer));
+  const phoneTimer=setInterval(()=>phone.scan(),5000);phoneTimer.unref();server.once('close',()=>clearInterval(phoneTimer));
   return {server, origin, file, lanUrls:access.lanUrls, importCrashes};
 }
 function openBrowser(url) {
@@ -265,4 +306,4 @@ if (require.main === module) {
     console.error(error.message); process.exitCode = 1;
   });
 }
-module.exports = {createTracker,accessPolicy};
+module.exports = {createTracker,accessPolicy,createPhoneAlerts,captureInstalledBuild};
