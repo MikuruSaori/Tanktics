@@ -10,7 +10,7 @@ The main known unfinished integration is shared native object-depth drawing, inc
 
 The full native crane/rig update is ALREADY INSTALLED. Earlier pending notes are superseded by d2340fc1 and its verified 2026-11-19 installation. Basic/hover/boat/turret tank roots, boulder/loose-object liquid work, native scenery and factory graphics also have later installed milestones. Do not budget their reconstruction again. Individual regressions and reachable gaps remain legitimate work.
 
-Normal installed baseline independently rehashed during this audit: source 6352d82843ab3b442be2432d5b64d4c8b31dfcb8, EXE 2CE34C4CB930BCA763816EC8D2E315AEB249ADBF9346D488903C0B78045AA7AD. Active reviewed continuation is codex/native-tank-root-continuation in .worktrees/playable-cannon-launch. Source-only cursor/owner checkpoint 572f3d8a is not an installed visual update. Main remains the accepted recovery point.
+Normal installed baseline now independently verified: source ff8d9cd0a47c1dde8890c8f0fa5ef885014c075f, EXE 7B3037B169E890ED79AE1F58EB1E0BE9F274CEFB4826A0395E81D4D18B42C1BF. This adds automatic common-failure diagnostics; TKT-227 remains unfinished. The planning audit originally read source 6352d828 / EXE 2CE34C4C, which is preserved as rollback. Active reviewed continuation is codex/native-tank-root-continuation in .worktrees/playable-cannon-launch. Source-only cursor/owner checkpoint 572f3d8a is not an installed visual update. Main remains the accepted recovery point.
 
 ## Remaining work and order
 
@@ -92,7 +92,7 @@ Specific retained references:
 - Original profile map: sourcePlayableMissionProfile in native-prototype/world-source-mission.h.
 - Actual native normal startup: initializePlayableLevelEffects and SourceMissionSystems.
 - Installed crane milestone: d2340fc1; native-prototype/bin/build-archive/before-native-rig-uid-d2340fc1-20261119/installation-record.json.
-- Current install: native-prototype/bin/build-archive/before-tkt226-factory-birth-6352d828-20261120/installation-record.json.
+- Current diagnostic install: native-prototype/bin/build-archive/before-tkt227-common-diagnostics-ff8d9cd0-20261120/installation-record.json.
 - Renderer/owner checkpoint: 572f3d8a and current docs/PROGRESS.md.
 - Whole-campaign construction integration: fb279335 and its installed 2026-11-16 record.
 - Final cursor-owner focused manifest: native-prototype/bin/tkt133-command-owners-v4-focused-results.json.
