@@ -312,6 +312,7 @@
     "android/app/src/main/java/org/tanktics/prototype/AndroidTombstoneSummary.java",
     "native-prototype/world-menu-pasture.h",
     "native-prototype/menu-pasture-framing.h",
-    "android/tests/menu-pasture-framing.cpp"
+    "android/tests/menu-pasture-framing.cpp",
+    "android/tests/menu-pasture-scene.cpp"
   ]
 }

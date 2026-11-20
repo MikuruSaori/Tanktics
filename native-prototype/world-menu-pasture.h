@@ -6,7 +6,7 @@
 // It does not construct a mission, alter saves, or run a second gameplay system.
 struct MenuPastureBackdrop::State {
  World world=load("training2");
- ContactWorld ground=decodeContact(levelBytes("training2","-contact.bin"));
+ ContactWorld ground=decodeContact(levelBytes("training2","-contact.bin"),levelDefinition("L:25").index,levelDefinition("L:25").dimension);
  std::vector<Water> waters=decodeWaterLayers(levelBytes("training2","-water-layers.bin"),world);
  SheepAnimations sheep=decodeSheepAnimations(levelBytes("shared","-sheep-animations.bin"));
  struct Grazer {double x,z;int px,py,yaw;ModelAnimationClock clock;double previousX=0,previousZ=0;SheepNavigation::Choice goal;int mode=8,timer=50,speed=6553,direction=0;uint32_t seed=1;};
@@ -28,7 +28,7 @@ struct MenuPastureBackdrop::State {
   std::vector<std::pair<uint32_t,Grazer>> candidates;
   for(int x=0;x<ground.dimension;x++)for(int z=0;z<ground.dimension;z++){
    const uint32_t hash=(uint32_t(x)*73856093u)^(uint32_t(z)*19349663u);
-   const double wx=x+.2+((hash>>8)&7)*.075,wz=z+.2+((hash>>16)&7)*.075;if(ground.material(wx,wz)!=1)continue;
+   const double wx=x+.2+((hash>>8)&7)*.075,wz=z+.2+((hash>>16)&7)*.075;if(ground.material(wx,wz)!=1||ground.cells[ground.cell(wx,wz)].water)continue;
    const int px=int(std::lround((wx-wz)*24+(ground.dimension-1)*24+48-camera.x));
    const int py=int(std::lround((wx+wz)*12+234-ground.height(wx,wz)/65536.0*(6*7.9289566e-05*65536)-camera.y));
    if(py<20||py>470||px<16||px>width-16)continue;
@@ -48,7 +48,7 @@ struct MenuPastureBackdrop::State {
  uint32_t random(Grazer& g){g.seed^=g.seed<<13;g.seed^=g.seed>>17;g.seed^=g.seed<<5;return g.seed;}
  void program(Grazer& g,int index){if(!g.clock.selected(index))g.clock.start(index,sheep.programs[index]);}
  bool openGrass(double x,double z,const Grazer* self=nullptr)const{
-  if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2||ground.material(x,z)!=1)return false;
+  if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2||ground.material(x,z)!=1||ground.cells[ground.cell(x,z)].water)return false;
   for(const auto& other:flock)if(&other!=self&&std::hypot(x-other.x,z-other.z)<.7)return false;return true;
  }
  int bearing(double dx,double dz)const{const int x=int(std::trunc(dx*65536)),z=int(std::trunc(dz*65536)),ax=std::abs(x),az=std::abs(z);int angle=ax>az?1024-terrainAlignmentAngle(az,ax,sheep.meshes.terrainAtan):terrainAlignmentAngle(ax,az,sheep.meshes.terrainAtan);if(x<0)return (z<0?angle+2048:-angle)&4095;return (z<0?2048-angle:angle)&4095;}

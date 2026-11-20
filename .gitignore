@@ -50,6 +50,7 @@
 !/android/tests/MovieStateTest.java
 !/android/tests/TankticsTouchDriver.java
 !/android/tests/menu-pasture-framing.cpp
+!/android/tests/menu-pasture-scene.cpp
 !/android/tests/mobile-controls-art.cpp
 !/android/tests/mobile-input.cpp
 !/android/tests/soundtrack.cpp
