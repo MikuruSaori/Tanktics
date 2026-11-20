@@ -27,7 +27,7 @@ struct CarrierRenderMotion {
  }
  std::vector<SceneryInstance> selectionInstances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,int id,double alpha,const std::vector<int>* owners=nullptr)const{auto out=scene.instances;if(!matches(camera,bird.crane))return out;for(size_t i=0;i<out.size();i++){const auto offset=bodyOffset(bird.crane.c,owners&&i<owners->size()?(*owners)[i]:id,alpha);out[i].x+=offset[0];out[i].y+=offset[1];}return out;}
  ContactVector position(const Camera& camera,const Crane& crane,double alpha)const{alpha=movementAlpha(alpha);if(!matches(camera,crane))return {crane.x,crane.y,crane.z};return {blend(previous.x,current.x,alpha),blend(previous.y,current.y,alpha),blend(previous.z,current.z,alpha)};}
- Camera view(const Camera& camera,const Crane& crane,double alpha)const{alpha=movementAlpha(alpha);Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
+ Camera view(const Camera& camera,const Crane& crane,double alpha)const{Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
  std::vector<SceneryInstance> instances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,double alpha)const{
   auto out=scene.instances;const auto& crane=bird.crane;if(!matches(camera,crane))return out;
   const double carrierAlpha=movementAlpha(alpha);const double dx=blend(previous.x,current.x,carrierAlpha)-current.x,dy=blend(previous.y,current.y,carrierAlpha)-current.y,dz=blend(previous.z,current.z,carrierAlpha)-current.z;
