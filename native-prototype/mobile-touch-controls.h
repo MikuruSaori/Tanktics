@@ -11,8 +11,8 @@ struct MobileTouchControls {
  unsigned touchTimingCount=0;double touchTimingTotal=0,touchTimingMax=0;
 #endif
  SDL_Window* window;SDL_Joystick* joystick=nullptr;SDL_JoystickID id=0;bool magnetActive=false,paused=false,controllerMode=false,cameraOwned=false,shiftHeld=false,attackHeld=false,flying=false,magnetOnArrival=false,steering=false,stopPending=false,groupPending=false;double goalX=0,goalZ=0,flightStarted=0,flightSampleX=0,flightSampleZ=0;bool flightSample=false;int settledTicks=0;SDL_Keymod inheritedMods=SDL_KMOD_NONE;
- struct Finger{int role;float x,y;bool moved=false;};std::map<SDL_FingerID,Finger> fingers;
- std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{},supplyRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
+ struct Finger{int role;float x,y;bool moved=false;float currentX=0,currentY=0;};std::map<SDL_FingerID,Finger> fingers;
+ std::array<SDL_FRect,6> swatches{};SDL_FRect mapRect{},supplyRect{};bool mapPending=false;double mapX=0,mapY=0;MobileTouchGesture gesture;bool pinchBlocked=false;double pinchDistance=0;double anchorClock=0,panX=0,panY=0,worldLeft=168,worldRight=1032,worldTop=8,worldBottom=472;
  static constexpr double defaultTouchGain=1.5,minTouchGain=.375,maxTouchGain=3.;double touchGain=defaultTouchGain;float stickX=0,stickY=0;
  std::function<void(int)> controlsSound;int controlsFocus=0;bool controlsPressed=false,controlsNavigation=false;bool editing=false,arranging=false,fullSizeControls=false;int editIndex=-1,editAction=-1;SDL_FingerID editFinger=-1;float editOffsetX=0,editOffsetY=0;SDL_Texture* preview=nullptr;SDL_Renderer* previewRenderer=nullptr;SDL_Texture* magnetIcon=nullptr;SDL_Renderer* magnetRenderer=nullptr;std::filesystem::path iconRoot=std::filesystem::current_path().parent_path()/"assets";std::filesystem::path layoutPath;std::array<std::array<float,2>,7> positions{};
  struct Button{float x,y;int code;const char* label;};
@@ -32,13 +32,16 @@ struct MobileTouchControls {
  ~MobileTouchControls(){reset();SDL_DestroyTexture(preview);SDL_DestroyTexture(magnetIcon);current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
  void modifiers(){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods|(shiftHeld?SDL_KMOD_SHIFT:0)|(attackHeld?SDL_KMOD_CTRL:0)));}
- void reset(){immediateMovement=false;controlsPressed=false;if(shiftHeld||attackHeld){shiftHeld=attackHeld=false;modifiers();}fingers.clear();gesture.reset();stickX=stickY=0;editIndex=editAction=-1;editFinger=-1;flying=steering=magnetOnArrival=flightSample=groupPending=cameraOwned=false;settledTicks=0;stopPending=false;mapPending=false;anchorClock=panX=panY=0;
+ void reset(){immediateMovement=false;controlsPressed=false;if(shiftHeld||attackHeld){shiftHeld=attackHeld=false;modifiers();}fingers.clear();gesture.reset();pinchBlocked=false;pinchDistance=0;stickX=stickY=0;editIndex=editAction=-1;editFinger=-1;flying=steering=magnetOnArrival=flightSample=groupPending=cameraOwned=false;settledTicks=0;stopPending=false;mapPending=false;anchorClock=panX=panY=0;
   SDL_FilterEvents([](void* context,SDL_Event* e){const auto* self=static_cast<MobileTouchControls*>(context);return !((e->type==SDL_EVENT_MOUSE_MOTION&&e->motion.which==0xfffffffdu&&e->motion.windowID==SDL_GetWindowID(self->window))||((e->type==SDL_EVENT_MOUSE_BUTTON_DOWN||e->type==SDL_EVENT_MOUSE_BUTTON_UP)&&e->button.which==0xfffffffdu&&e->button.windowID==SDL_GetWindowID(self->window)));},this);
   if(!joystick)return;for(int i=0;i<SDL_GAMEPAD_BUTTON_COUNT;i++)SDL_SetJoystickVirtualButton(joystick,i,false);for(int i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)SDL_SetJoystickVirtualAxis(joystick,i,i>=SDL_GAMEPAD_AXIS_LEFT_TRIGGER?-32768:0);SDL_UpdateJoysticks();
  }
  void controller(bool value){if(value==controllerMode)return;reset();controllerMode=value;SDL_Log("Mobile input mode: %s",value?"PC controller":"touch");}
  void pause(bool value){if(value!=paused){paused=value;if(!value)editing=false;reset();}}
  void motion(double dx,double dy){if(!dx&&!dy)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window);e.motion.which=0xfffffffdu;e.motion.x=e.motion.y=-1;e.motion.xrel=float(dx);e.motion.yrel=float(dy);if(translatedMotion)*translatedMotion=e;else SDL_PushEvent(&e);}
+ int worldFingerCount()const{int count=0;for(const auto& entry:fingers)if(entry.second.role<0)++count;return count;}
+ double worldPinchDistance()const{const Finger* first=nullptr;for(const auto& entry:fingers)if(entry.second.role<0){if(first)return std::hypot(double(entry.second.currentX-first->currentX),double(entry.second.currentY-first->currentY));first=&entry.second;}return 0;}
+ void pinchWheel(double ratio){if(!std::isfinite(ratio)||ratio<=0||ratio==1)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=SDL_GetWindowID(window);e.wheel.which=0xfffffffdu;e.wheel.y=float(5*std::log2(ratio));e.wheel.direction=SDL_MOUSEWHEEL_NORMAL;if(translatedMotion)*translatedMotion=e;else SDL_PushEvent(&e);}
  void pressKey(SDL_Keycode key){for(auto type:{SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP}){SDL_Event e{};e.type=type;e.key.windowID=SDL_GetWindowID(window);e.key.which=0xfffffffdu;e.key.key=key;e.key.down=type==SDL_EVENT_KEY_DOWN;SDL_PushEvent(&e);}}
  void click(Uint8 button,float x=-1,float y=-1){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
  static bool inside(SDL_FRect r,float x,float y){return r.w>0&&r.h>0&&x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
@@ -93,7 +96,7 @@ struct MobileTouchControls {
  bool consumeAndTranslate(const SDL_Event& e,SDL_Event& output){
   struct Reset{SDL_Event*& slot;~Reset(){slot=nullptr;}} resetTranslation{translatedMotion};
   translatedMotion=&output;const bool consumed=consume(e);
-  if(output.type==SDL_EVENT_MOUSE_MOTION){output.common.timestamp=e.common.timestamp;
+  if(output.type==SDL_EVENT_MOUSE_MOTION||output.type==SDL_EVENT_MOUSE_WHEEL){output.common.timestamp=e.common.timestamp;
 #ifdef __ANDROID__
    const auto clock=SDL_GetTicksNS();if(e.common.timestamp&&clock>=e.common.timestamp){const double age=(clock-e.common.timestamp)/1e6;touchTimingTotal+=age;touchTimingMax=std::max(touchTimingMax,age);if(++touchTimingCount==120){SDL_Log("TouchTiming native queue: samples=%u average=%.2fms max=%.2fms",touchTimingCount,touchTimingTotal/touchTimingCount,touchTimingMax);touchTimingCount=0;touchTimingTotal=touchTimingMax=0;}}
 #endif
@@ -107,6 +110,7 @@ struct MobileTouchControls {
   if(controlsKey(e))return true;
   if(editing){if((e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which==SDL_TOUCH_MOUSEID)||((e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP)&&e.button.which==SDL_TOUCH_MOUSEID))return true;if(e.type>=SDL_EVENT_FINGER_DOWN&&e.type<=SDL_EVENT_FINGER_CANCELED)return editorTouch(e);}
   if(paused)return false;
+  if(e.type==SDL_EVENT_PINCH_BEGIN||e.type==SDL_EVENT_PINCH_UPDATE||e.type==SDL_EVENT_PINCH_END)return true;
   if((e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which==SDL_TOUCH_MOUSEID)||((e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP)&&e.button.which==SDL_TOUCH_MOUSEID))return true;
   if(e.type!=SDL_EVENT_FINGER_DOWN&&e.type!=SDL_EVENT_FINGER_MOTION&&e.type!=SDL_EVENT_FINGER_UP&&e.type!=SDL_EVENT_FINGER_CANCELED)return false;
   const auto& t=e.tfinger;if(!std::isfinite(t.x)||!std::isfinite(t.y))return true;int width=0,height=0;SDL_GetWindowSize(window,&width,&height);if(width<=0||height<=0)return true;
@@ -120,12 +124,16 @@ struct MobileTouchControls {
    if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
 
    if(role>=0&&gesture.primary!=-1)gesture.multiple=true;
-   fingers[t.fingerID]={role,x,y,false};
+   fingers[t.fingerID]={role,x,y,false,x,y};
+   if(role<0&&worldFingerCount()>=2){pinchBlocked=true;pinchDistance=worldFingerCount()==2?worldPinchDistance():0;gesture.reset();}
    if(role==4){bool held=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==4)held=true;if(!held)button(4,true);}
   }
   auto f=fingers.find(t.fingerID);if(f==fingers.end())return true;auto& finger=f->second;
   if(std::hypot(x-finger.x,y-finger.y)>=height*.0125f)finger.moved=true;
   const bool release=e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED;
+  finger.currentX=x;finger.currentY=y;
+  if(finger.role<0&&pinchBlocked){const int count=worldFingerCount();if(e.type==SDL_EVENT_FINGER_MOTION&&count==2){const double distance=worldPinchDistance(),minimum=height*.025;if(distance>=minimum&&pinchDistance>=minimum)pinchWheel(distance/pinchDistance);pinchDistance=distance;}else if(count!=2)pinchDistance=0;if(release){fingers.erase(f);pinchDistance=0;if(worldFingerCount()==0)pinchBlocked=false;}return true;}
+
   if(finger.role==6){if(release)stopStick();else updateStick(x,y,width,height);}
   else if(finger.role<0)gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);
   else if(release&&finger.role<100&&finger.role!=4){bool another=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)another=true;if(!another&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&buttonContains(finger.role,x,y,width,height))button(finger.role,true);}
