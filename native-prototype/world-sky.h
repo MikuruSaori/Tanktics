@@ -51,11 +51,13 @@ struct WorldSky {
   }
   if(p.night()){uint32_t seed=p.seed;const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};const auto glow=[&](int x,int y,double alpha,const std::array<int,3>& color){auto& dst=out[(y&511)*512+(x&511)];std::array<int,3> rgb{};for(int c=0;c<3;c++)rgb[c]=int(((dst>>((2-c)*8))&255)*(1-alpha)+color[c]*alpha);dst=0xff000000u|(rgb[0]<<16)|(rgb[1]<<8)|rgb[2];};for(int i=0;i<340;i++){const int x=int(random()%512),y=int(random()%512);const double light=.35+double(random()%66)/100;const std::array<int,3> color=i%4==0?std::array<int,3>{255,236,202}:std::array<int,3>{215,234,255};glow(x,y,light,color);if(i%13==0)for(int d:{-1,1}){glow(x+d,y,.14,color);glow(x,y+d,.14,color);}if(i%61==0)for(int d:{-2,2}){glow(x+d,y,.08,color);glow(x,y+d,.08,color);}}}
   return out;}
- static const std::vector<uint32_t>& indexedTexture(const std::vector<uint32_t>& palette,int level=-1){
-  static std::vector<uint32_t> previous,result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;if(palette.size()!=256)throw std::runtime_error("Sky requires original terrain palette");
-  std::vector<uint32_t> lookup(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int distance=INT_MAX;uint32_t best=0;for(auto color:palette){const int dr=r-int((color>>16)&255),dg=g-int((color>>8)&255),db=b-int(color&255),d=dr*dr+dg*dg+db*db;if(d<distance){distance=d;best=color;}}lookup[i]=best;}
+ static const std::vector<uint8_t>& indexedTextureIndices(const std::vector<uint32_t>& palette,int level=-1){
+  static std::vector<uint32_t> previous;static std::vector<uint8_t> result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;if(palette.size()!=256)throw std::runtime_error("Sky requires original terrain palette");
+  std::vector<uint8_t> lookup(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int distance=INT_MAX;uint8_t best=0;for(int slot=0;slot<256;++slot){const auto color=palette[slot];const int dr=r-int((color>>16)&255),dg=g-int((color>>8)&255),db=b-int(color&255),d=dr*dr+dg*dg+db*db;if(d<distance){distance=d;best=uint8_t(slot);}}lookup[i]=best;}
   const auto& source=texture(level);result.resize(512*512);for(size_t i=0;i<result.size();i++){const auto color=source[i];result[i]=lookup[((color>>19)&31)*1024+((color>>11)&31)*32+((color>>3)&31)];}previous=palette;previousLevel=level;return result;
  }
+ static const std::vector<uint32_t>& indexedTexture(const std::vector<uint32_t>& palette,int level=-1){static std::vector<uint32_t> previous,result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;const auto& indices=indexedTextureIndices(palette,level);result.resize(indices.size());for(size_t i=0;i<indices.size();++i)result[i]=palette[indices[i]];previous=palette;previousLevel=level;return result;}
+
  struct Pan {
   bool valid=false;double lastX=0,lastY=0,x=0,y=0;
   void anchor(double cx,double cy){lastX=cx;lastY=cy;valid=true;}
@@ -68,6 +70,8 @@ struct WorldSky {
   int displayX(int x)const{return displayAxis(x,left,width,sourceWidth);}
   int displayY(int y)const{return displayAxis(y,top,height,sourceHeight);}
  };
- static uint32_t pixel(int x,int y,double motionX,double motionY,const std::vector<uint32_t>* colors=nullptr,bool fixed=false){if(fixed)motionX=motionY=0;const int sx=int(std::floor((x+motionX*.08)/4))&511,sy=int(std::floor((y+motionY*.04)/4))&511;return (colors?*colors:texture())[sy*512+sx];}
+ static size_t texel(int x,int y,double motionX,double motionY,bool fixed){if(fixed)motionX=motionY=0;const int sx=int(std::floor((x+motionX*.08)/4))&511,sy=int(std::floor((y+motionY*.04)/4))&511;return size_t(sy)*512+sx;}
+ static uint32_t pixel(int x,int y,double motionX,double motionY,const std::vector<uint32_t>* colors=nullptr,bool fixed=false){return (colors?*colors:texture())[texel(x,y,motionX,motionY,fixed)];}
+ static uint8_t sampleIndex(int x,int y,const View& view,const std::vector<uint8_t>& colors,bool fixed){return colors[texel(view.displayX(x),view.displayY(y),view.motionX,view.motionY,fixed)];}
  static uint32_t sample(int x,int y,const View& view,const std::vector<uint32_t>& colors,bool fixed){return pixel(view.displayX(x),view.displayY(y),view.motionX,view.motionY,&colors,fixed);}
 };
