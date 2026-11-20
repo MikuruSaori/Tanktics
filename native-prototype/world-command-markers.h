@@ -120,10 +120,10 @@ struct CommandMarkers {
   // 489f10/48a8c0: only weapon members (kind2); range fields are Q8 shorts.
   for(int id:group){const auto& p=c.pieces[id];if(!p.active||p.kind!=2)continue;const auto& r=data.ranges.at(p.variant);inner=std::min(inner,(r[0]/256)*256);outer=std::max(outer,(r[1]/256)*256);}return {inner==INT32_MAX?0:inner,outer};
  }
- void step(){
+ void step(bool nativeCursor=false){
   if(!enabled){reset();return;}
-  cursorMotion.step(mode<0?0:mode-0x400e,data.sine);
-  if(mode>=0){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
+  if(!nativeCursor)cursorMotion.step(mode<0?0:mode-0x400e,data.sine);
+  if(!nativeCursor&&mode>=0){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
   if(hover>=0&&!physics.c.pieces[hover].active)hover=-1;
   if(hover>=0){previousHover=hover;ringShade=8;}else if(ringShade> -16)ringShade--;else previousHover=-1;
   ringCount=0;if(previousHover>=0){const auto ranges=weaponRange(previousHover);if(ranges[1]){ringOrigin=physics.position(previousHover);const int inner=ranges[0]?ranges[0]:ranges[1];const int center=(ranges[1]+inner)/2,amplitude=(ranges[1]-inner)/2;const int radial=center+int(std::nearbyint(float(data.sine[pulse&4095])*float(amplitude)/65536.0f));
