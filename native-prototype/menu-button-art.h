@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -12,6 +13,12 @@ inline uint8_t nearest(const std::vector<uint8_t>& palette,int r,int g,int b){
  int best=0,error=std::numeric_limits<int>::max();
  for(int i=1;i<256;i++){const int dr=palette[i*3]-r,dg=palette[i*3+1]-g,db=palette[i*3+2]-b,e=dr*dr+dg*dg+db*db;if(e<error){error=e;best=i;}}
  return uint8_t(best);
+}
+// Intentional completion marker: keep native hover and pressed artwork.
+inline void completedOutline(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette){
+ if(frames.size()<2||frames[0].size()!=frames[1].size()||palette.size()!=768)throw std::runtime_error("Invalid completion outline artwork");
+ auto& normal=frames[0];const auto& hover=frames[1];
+ for(size_t i=0;i<normal.size();i++){const int n=normal[i]*3,h=hover[i]*3;const int red=palette[n],green=palette[n+1],blue=palette[n+2];if(red>64&&red>green*2&&red>blue*2&&palette[h]>64&&palette[h+1]>64&&std::abs(int(palette[h])-int(palette[h+1]))<35)normal[i]=209; /* Original completed-lesson outline: index209 (96,212,0). */}
 }
 inline void normalizeX(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette,uint8_t blue){
  constexpr int width=40,height=40;const auto normal=frames.at(0);

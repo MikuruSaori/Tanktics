@@ -382,14 +382,14 @@ struct ContactPhysics {
  // Source height() is piecewise constant on 1/32-unit sample columns. Sweep
  // those columns exactly, pruning entire tiles below the swept body's bottom.
  // This is the portable height field, not a recovered original triangle solver.
- ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false,const SweepAdmission& admit={},bool includeMapBounds=true,const ObstacleAdmission& obstacleAdmit={})const{
-  auto result=sceneSweep(body,delta,excludedGroup,recoverInitial,projectile,admit,obstacleAdmit);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
+ ContactSweep worldSweep(const ContactBox& body,ContactVector delta,int excludedGroup=-1,bool recoverInitial=false,bool projectile=false,bool groundFollowing=false,const SweepAdmission& admit={},bool includeMapBounds=true,const ObstacleAdmission& obstacleAdmit={},bool mapOnly=false)const{
+  auto result=mapOnly?ContactSweep{}:sceneSweep(body,delta,excludedGroup,recoverInitial,projectile,admit,obstacleAdmit);auto consider=[&](ContactSweep hit){if(hit.hit&&(!result.hit||hit.fraction<result.fraction))result=hit;};
   const double ex=std::abs(body.axisX.x)*body.half.x+std::abs(body.axisZ.x)*body.half.z,ez=std::abs(body.axisX.z)*body.half.x+std::abs(body.axisZ.z)*body.half.z;
   // Existing boundary overlap permits tangent/falling motion during recovery.
   // Blocking zero normal speed traps a rotated load outside a corner forever.
   // Movement that worsens any boundary penetration still refuses at fraction0.
   if(includeMapBounds)for(auto boundary:{std::array<double,4>{body.center.x-ex,delta.x,1,0},{world.dimension-1-body.center.x-ex,-delta.x,-1,0},{body.center.z-ez,delta.z,0,1},{world.dimension-1-body.center.z-ez,-delta.z,0,-1}}){const double distance=boundary[0],speed=boundary[1];if(distance<0){if(!recoverInitial||speed<0){ContactSweep hit{true,true,0,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}else if(speed<0&&distance+speed<0){ContactSweep hit{true,false,distance/-speed,{boundary[2],0,boundary[3]}};hit.mapBoundary=true;consider(hit);}}
-  if(groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
+  if(mapOnly||groundFollowing)return result; //49af60 supplies terrain height; scene/bounds remain swept.
   //49d9b0 samples class20 and migrated boulders at the applied destination.
   //49c670 visits pair/scenery before strict terrain penetration; a swept
   //floor fraction0 must not cancel their full lateral root integration.

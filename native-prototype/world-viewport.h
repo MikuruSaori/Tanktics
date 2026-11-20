@@ -3,6 +3,13 @@
 // 854x480 is the nearest even whole-pixel canvas to16:9 at the original height.
 inline int W=640;
 inline int H=480;
+// Original distortion texels store signed byte offsets at736-byte pitch.
+// Preserve the spatial offset in the already-approved variable world canvas.
+struct NativeRasterDisplacement {
+ static constexpr int sourcePitch=736;
+ static std::array<int,2> decode(int16_t offset){const int rows=int(std::lround(double(offset)/sourcePitch));return {int(offset)-rows*sourcePitch,rows};}
+ static int64_t atPitch(int16_t offset,int pitch){const auto point=decode(offset);return int64_t(point[1])*pitch+point[0];}
+};
 struct GameplayViewport {
  static int width(bool widescreen,bool ten=false){
 #ifdef __ANDROID__
