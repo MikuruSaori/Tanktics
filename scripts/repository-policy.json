@@ -309,6 +309,7 @@
     "android/app/src/main/java/org/tanktics/prototype/TankticsCrashReporter.java",
     "android/app/src/main/java/org/tanktics/prototype/TankticsCrashJobService.java",
     "android/tests/CrashOutboxTest.java",
-    "android/app/src/main/java/org/tanktics/prototype/AndroidTombstoneSummary.java"
+    "android/app/src/main/java/org/tanktics/prototype/AndroidTombstoneSummary.java",
+    "native-prototype/world-menu-pasture.h"
   ]
 }

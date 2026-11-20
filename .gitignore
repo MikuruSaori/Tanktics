@@ -253,6 +253,7 @@
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
 !/native-prototype/world-magnet-effects.h
+!/native-prototype/world-menu-pasture.h
 !/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h

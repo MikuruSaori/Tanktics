@@ -772,3 +772,5 @@ bool tankticsMobileOpenControls(SDL_Window* window,SDL_Renderer* renderer,const 
  }tankticsMobileLayoutEditor(false);return quit;
 }
 #endif
+
+#include "world-menu-pasture.h"

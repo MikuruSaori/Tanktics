@@ -8,6 +8,17 @@
 #include <cmath>
 #include <stdexcept>
 #include <iostream>
+#include <memory>
+
+// Ambient menu presentation shares the gameplay terrain/model renderer.
+struct MenuPastureBackdrop {
+ struct State;
+ std::unique_ptr<State> state;
+ bool unavailable=false;
+ MenuPastureBackdrop();
+ ~MenuPastureBackdrop();
+ void draw(SDL_Renderer* renderer);
+};
 
 // Shared between the frontend and both gameplay scenes for the optional
 // controller trial's software mouse cursor visibility.
