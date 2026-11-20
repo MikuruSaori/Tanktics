@@ -22,7 +22,7 @@
 
 namespace {
 #include "world-viewport.h"
-struct World {int w=0,h=0,startX=0,startY=0;std::vector<uint32_t> rgb,palette;std::vector<uint8_t> skyCoverage;uint32_t terrainHash=0;int skyLevel=-1;};
+struct World {int w=0,h=0,startX=0,startY=0;std::vector<uint32_t> rgb,palette;std::vector<uint8_t> indexed,skyCoverage;uint32_t terrainHash=0;int skyLevel=-1;};
 uint32_t le32(const uint8_t* p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
 #include "world-sky.h"
 World decode(const std::vector<uint8_t>& b){
@@ -36,6 +36,7 @@ World decode(const std::vector<uint8_t>& b){
  if(startX>w-W||startY>h-H)throw std::runtime_error("Invalid starting camera position");
  v.startX=int(startX);v.startY=int(startY);
  for(int i=0;i<256;i++){const size_t p=paletteOffset+size_t(i)*3;v.palette.push_back(0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2]);}
+ v.indexed.assign(b.begin()+pixelOffset,b.end());
  for(size_t i=0;i<v.rgb.size();i++){const size_t p=paletteOffset+size_t(b[pixelOffset+i])*3;v.rgb[i]=0xff000000u|(uint32_t(b[p])<<16)|(uint32_t(b[p+1])<<8)|b[p+2];}
  v.terrainHash=WorldSky::fingerprint(b.data()+pixelOffset,v.rgb.size());return v;
 }
@@ -122,6 +123,13 @@ void sceneryFocus(const World& world,const Scenery& scene,Camera& camera,int typ
  for(const auto& o:scene.instances)if(o.sprite==type){const auto& s=scene.sprites[type];camera.x=o.x+s.width/2-W/2;camera.y=o.y+s.height/2-H/2;camera.move(world,0,0);return;}
  throw std::runtime_error("Scenery type has no instance");
 }
+//Retain original palette identity for shared native blending. This copies only
+//an actual in-map terrain viewport; sky/liquid composition is a separate owner.
+bool terrainIndexedFrame(const World& world,int x,int y,int width,int height,std::vector<uint8_t>& out,int stride){
+ if(width<=0||height<=0||stride<width||x<0||y<0||int64_t(x)+width>world.w||int64_t(y)+height>world.h||world.indexed.size()!=size_t(world.w)*world.h||out.size()!=size_t(stride)*height)return false;
+ for(int row=0;row<height;++row)std::memcpy(out.data()+size_t(row)*stride,world.indexed.data()+size_t(y+row)*world.w+x,size_t(width));return true;
+}
+
 void frame(const World& world,const Camera& camera,void* pixels,int pitch,const WorldSky::View* skyView=nullptr,bool skyEnabled=true){
  const int x=int(camera.x),y=int(camera.y);
  if(skyEnabled&&!world.skyCoverage.empty()){const auto& sky=world.palette.size()==256?WorldSky::indexedTexture(world.palette,world.skyLevel):WorldSky::texture(world.skyLevel);WorldSky::View view;if(skyView)view=*skyView;else{view.motionX=camera.x;view.motionY=camera.y;}const bool fixed=WorldSky::profile(world.skyLevel).night();if(world.skyCoverage.size()!=world.rgb.size())throw std::runtime_error("Invalid sky terrain coverage");for(int row=0;row<H;row++){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);const int sy=y+row;for(int col=0;col<W;col++){const int sx=x+col;const bool inside=sx>=0&&sx<world.w&&sy>=0&&sy<world.h;const size_t index=inside?size_t(sy)*world.w+sx:0;target[col]=inside&&world.skyCoverage[index]?world.rgb[index]:WorldSky::sample(col,row,view,sky,fixed);}}return;}
