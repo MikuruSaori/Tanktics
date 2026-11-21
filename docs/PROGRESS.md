@@ -1,3 +1,7 @@
+## TKT-247 universal radar group-colour report — open (2026-11-21)
+
+User initially reported mobile-only radar group colour, then corrected that it affects PC universally and requested a ticket. Created TKT-247/internal238/rev1 open/normal. Cause, exact colours/groups and reproduction sequence remain unconfirmed; distinguish tank radar artwork from minimap markers during investigation. No fix work or source change made; latest installed Android remains97bb8ecb/APKA77EF4A1. Core notified for normal tracker triage; this is not a mobile-specific regression conclusion.
+
 ## Complete verified core sync plus palette refinements — INSTALLED (2026-11-21)
 
 Actual phone now runs clean merge source97bb8ecb013c128dc69fb3767591f5968c9c8c78, complete verified coreb3afd1c13a1a87239caed610ae52f24170725206 ancestry. ARM64/Java build SUCCESS3m22s, signature verified. Installed base.apk readback A77EF4A14D60736FE3929DC60E453AD67DBBE03F6B24FEA64507739357E9103F matches candidate. Exact packaged native19B882259BB681414E523CE9D53B97C7DDC64B62959B20903E0A1AD1634B14C1 and symbols4522AB7595C5B9B7AB68C15DC52A1BC0B0930291030CB1F02DE7A53FE2E46516 retained with build/source/signature/readback/private verification records under excluded android/build-archive/mobile-core-palette-97bb8ecb-20261121. Prior actual d8397532/APK6BA03298 preserved. Fresh seven-file/two-save tar byte/hash verification and unchanged files after install and after COLD launch Statusok/PID24518; no own startup fatal lines. No game-control takeover or new human acceptance claimed.
