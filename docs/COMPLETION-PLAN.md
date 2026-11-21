@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 core now owns both PC/Android delivery by explicit user handoff. Verified original zero-filled64K shade-tail restoration fixes reproduced SA1 catapult impact rendering failure (TKT250); exact O2candidate3B31DE2A passes11gates, guarded installation pending. AndroidTimeTrial2 report251 remains separately under investigation, mobile circular top-right Pause requested. Full completion still unproven; Trial1/7/8 and final natural/menu/persistence certification remain unfinished.
+
 2026-11-21 installed35e1fa9b/EXE87F162F4 restores native radar group prefix colours and sole native enemy-rank/authored-marker presentation.13same optimized candidate gates and independent install audit pass;246/247user visual checks pending. Android automatic user-ticket batch is in progress with single Sandbox owner. No new full-game completion claim; Trial7 point/cargo route boundary and Trials1/8 still remain.
 
 2026-11-21 Trial2 complete actual crane/cargo/upgrades/flame/checkpoints/victory+timeout now passes O0trial2-local-parking-v2(17394checks,43ticks remaining). Fixture-only local parking avoids unnecessary return trips; no gameplay rule change/new install. Current completed Trial supporting routes2/3/4/5/6;1/7/8remain to reconcile. Trial7 cargo-upgrade scope on current native-overload baseline next.
