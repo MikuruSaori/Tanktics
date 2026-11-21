@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 timed status: source5d13389d/EXED14F0141is installed in normal PCcopy after13optimized checks and independent rollback/profile/40geometry audit. Native-owner display gate now restores slowdown/speed/Cease Fire indicator after real radar reattachment. All3timed lifecycles11245checks and partial native assembly pass optimized. Whole powerup aggregate reaches next sourcePlayablePowerupSlopeTests(true) missing normal constructor media; still not a whole-suite passing certificate. Android updates only on request; main unchanged.
+
 2026-11-21 generated graphics: O0normal factory repair output100checks now passes exact common owner, source12ejection particles/74RNGdraws, sprite clock, pause, cleanup, generation reuse and full-pool refusal. The old global+1/two-draw assertion omitted genuine43c200smoke. Complete powerup suite now reaches timed-status helper with stale carried location/unbound mission prefix; still an incomplete aggregate. No production change/test-only installation.
 
 2026-11-21 ring validation: actual StoneAge2factory-delay677ring normal and full-pool cases now PASS158O0checks, including native birth, cue/credit/RNG, two-aspect/all-palette pixels, pause, growth/fade and cleanup. Whole powerup aggregate passes earlier55/147plus direct factory66/root2301then stops at generated graphic ownership helper lacking normal constructor media. No test-only installation or production ring change.
