@@ -1,3 +1,15 @@
+## VERIFIED: powerup/crane contact footprint with persistent command effects (2026-11-21)
+
+O0native-powerup-crane-footprint-v1 native-powerup-crane-contacts EXIT0, stderr empty. Actual momentum both root orders, magnet-off rigid response, enabled capture, native carried health/UI events, hierarchy/mass/velocity/bounds, read-only unknown-owner guards, source release and generic pair response all pass. Updated only two empty-transient-pool test assumptions to unchanged initialized baseline; native cursor+40range owners are not collision-created effects. All RNG/health/cue/actor-count/scheduling/hierarchy assertions retained. No production contact/capture/effect behavior change.
+
+Normal PCremains91993682/56CBF216installed with19optimized checks; source-only contact fixture checkpoint is not a new installed feature. Next same artifact full aggregate to reach remaining actual cases; optimized coverage for this last fixture reconciliation waits next production candidate/final consolidation. Full goal active; Androidunchanged/onrequest, mainunmerged.
+
+## Next validation: preserve initialized command effects during crane contacts (2026-11-21)
+
+Fresh tracker197rev7/214rev6unchanged. Installed91993682/56CBF216same optimized artifact full aggregate reaches and passes authored repair105then fails sourceNativePowerupCraneMomentumTests no-allocation check requiring context.transients.count==0. Source initializeNativeCommandEffects explicitly creates41persistent effects (cursor plus40range lights) at sidebar resource startup; no contact should assume an empty pool. Matching stale zero assumption also appears in following capture fixture. Generic pair already compares its actual baseline.
+
+Test-only change captures initialized transient count and requires it unchanged across actual momentum and capture/refusal responses. Preserve RNG, actor count, health, cue silence, hierarchy, source velocity/free modes, before/after preflight, UI callbacks and natural release assertions. Focused native-powerup-crane-contacts group runs momentum/capture/generic together via existing test runner. No production contact, effect allocation or normal build change. First group result identifies any distinct missing producer; no whole-suite passing claim. Sourceinstalled919and Android unchanged.
+
 ## INSTALLED: original repair/sidebar refresh and optimized powerup consolidation (2026-11-21)
 
 Normal Tanktics.lnk -> native-prototype/bin/tanktics.exe --lock-campaign now source919936827071abd7790219341bcbf22dad370ad3, EXE56CBF216A7C00DB74833114B23F7ECDE1FD6C9C6B41C4FC179043DB9CE059B71, world54241A060251EFDF7220B045DA304462E95ACA52AF5AB1E15CACE35A6B6E81E2. Accepted main F421B6D725909B73392F20428DC58EBC0945A692D463292B457E50CF74659D7A/frontend14d9ab0f unchanged. Only new production behavior since5d13389dis original40d0e0->41a100redraw after repair1/11. No physics, health metric, damage, rank, timer or approved controls change.
