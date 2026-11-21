@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 installed35e1fa9b/EXE87F162F4 restores native radar group prefix colours and sole native enemy-rank/authored-marker presentation.13same optimized candidate gates and independent install audit pass;246/247user visual checks pending. Android automatic user-ticket batch is in progress with single Sandbox owner. No new full-game completion claim; Trial7 point/cargo route boundary and Trials1/8 still remain.
+
 2026-11-21 Trial2 complete actual crane/cargo/upgrades/flame/checkpoints/victory+timeout now passes O0trial2-local-parking-v2(17394checks,43ticks remaining). Fixture-only local parking avoids unnecessary return trips; no gameplay rule change/new install. Current completed Trial supporting routes2/3/4/5/6;1/7/8remain to reconcile. Trial7 cargo-upgrade scope on current native-overload baseline next.
 
 2026-11-21 Trial5 full normal crane/cargo/production/assembly/combat victory and timeout now pass on O0trial5-course-final-v3 (4994checks,547ticks remaining), paired with unchanged serial227overload regression(3649checks). Fixture-only concurrent tank/crane strategy and nearest-enemy order; installed PC remainsb3afd1c1/B25AEAF9. Remaining failed Trial gates1/2/7/8; Trial2 final cargo/checkpoint/clock evidence next. These are not yet all exact optimized-artifact final certifications.
