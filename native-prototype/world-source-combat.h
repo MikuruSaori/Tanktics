@@ -873,10 +873,10 @@ struct NativeActorContactSelection {
  //are not team IDs. A subtype7 droplet has a separate saved emitter parent.
  static Status admission(const Node& query,const Node& other){
   if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(query.nativeClass==10){if(other.nativeClass!=1)return Miss;if(query.localPlayer<0||other.projectileOwner<0)return Unresolved;return query.localPlayer!=other.projectileOwner?Hit:Miss;}if(other.nativeClass==10)return Miss;
-  //499a70 sorts class bytes. Class20 against a tank/member follows the
-  //ordinary default/zero cases; the separate class19 low-byte result remains
-  //unbound for a powerup query instead of inheriting the component rule.
-  if(query.nativeClass==20&&other.nativeClass==19)return Unresolved;
+  //499a70 sorts class bytes, but499bc8 returns the ORIGINAL first
+  //argument address byte when the lower class is19. Use the powerup
+  //query UID here, not the droplet UID or the lower-class parent rule.
+  if(query.nativeClass==20&&other.nativeClass==19){if(query.actor.slot<0||query.actor.slot>=WorldActorLedger::Capacity)return Unresolved;return NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,other.nativeClass,query.parent,other.parent)?Hit:Miss;}
   if(query.nativeClass==19){if(query.liquidSubtype<0||query.liquidSubtype>255)return Unresolved;if(other.nativeClass==1)return Hit;if(other.nativeClass<19)return query.liquidSubtype==7&&query.parent==other.parent?Miss:Hit;return NativeLiquidDripRegistry::pairAdmitted(query.actor.slot,other.nativeClass,query.parent,other.parent)?Hit:Miss;}
   if(other.nativeClass==19){if(other.liquidSubtype<0||other.liquidSubtype>255)return Unresolved;if(other.liquidSubtype==7&&other.emitterParent==query.parent)return Miss;}return Hit;
  }
