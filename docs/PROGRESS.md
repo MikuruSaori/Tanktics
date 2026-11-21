@@ -1,3 +1,11 @@
+## VERIFIED: armed activation/recontact and crush native host tests (2026-11-21)
+
+O0native-armed-crush-host-v1 focused native-armed-powerup/native-powerup-crush BOTH EXIT0, stderr empty. Real normal media/constructor/response/projection/factory-cache bootstrap replaces old partial startup; authored protection/receiver release is explicit supporting setup. Native contact placement/selection remains controlled source-kernel test coverage, not a human full mission run.
+
+Armed case retains read-only backout/coarse/fine preflight, actual pending16/one queued retirement, source application and cleanup. Transparent actual delivery observer identifies5copies/model/applied contact matrix per real call; initial native indicator is counted separately from persistent41command effects. Explicit qualifying recontact adds another5copies/cue/status reset, preserves one indicator generation and one queued removal, and allocates no actors. This matches installed3adper-contact policy and fresh40d2b0initial-indicator evidence; old refusal-after-mark expectation was obsolete. Ordinary actor/private retirement and exact copy-life/frame cleanup pass; unrelated ordinary frame births are not conflated with activation allocation.
+
+Crush armed/unarmed cases retain B2precedence, read-only preflight, actual backout/witnesses, one newly born squash with exact model/matrix/scale/life, status/RNG/cue isolation, pending duplicate guard and natural graphic/source cleanup. Startup command effects remain separate; no empty-whole-pool assumption. No production changes or new PCinstallation. Normal91993682/56CBF216and Androidunchanged; latest test corrections O0-only until next production/final consolidation. Preserve reviewed source-only checkpoint, then same-artifact full aggregate to identify remaining actual mission/training boundary. Full goal active/incomplete.
+
 ## Current handoff: installed repair fix; armed/crush fixture startup next (2026-11-21)
 
 PCnormal build91993682/56CBF216remains installed and independently audited with19optimized scopes; source branch codex/native-tank-root-continuation additionally has verified O0test-only crane-contact7f1686b5and independent-scenery45c994e7checkpoints, privately backed up. No later production changes. Android unchanged/onrequest; mainunmerged.
