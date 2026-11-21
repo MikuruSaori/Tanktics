@@ -20,23 +20,39 @@ Uint64 nativeTicks=0,nextCameo=918,lastCameo=0,cameoStarted=0,nextGrazeSound=0;
 uint32_t cameoRandom=0x74616e6bu;bool cameoActive=false;int cameoPasses=0,cameoShots=0,cameoIgnitions=0;
 int cameoDuration=245,cameoCooldown=0,cameoTarget=-1,cameoBodyYaw=1536,cameoGunYaw=1536,cameoPitch=0;
 double cameoSum=0,cameoX=0,cameoZ=0,previousCameoX=0,previousCameoZ=0;
+bool cameoVertical=false,cameoReverse=false;int cameoVerticalPasses=0;
+std::array<double,2> cameoFrom{},cameoTo{};
 ModelAnimationClock cameoTreads,cameoFlame;ContactVector flamePoint{};PartRotation flameRotation{};
 uint32_t cameoRoll(){cameoRandom^=cameoRandom<<13;cameoRandom^=cameoRandom>>17;cameoRandom^=cameoRandom<<5;return cameoRandom;}
 std::array<int,2> project(ContactVector p)const{return {int(std::lround((p.x-p.z)*24+(ground.dimension-1)*24+48-camera.x)),int(std::lround((p.x+p.z)*12+234-p.y*(6*7.9289566e-05*65536)-camera.y))};}
 void configureAudio(int value){value=std::clamp(value,0,100);if(value&&!ambientAudio.ready()&&!ambientAudioFailed)ambientAudioFailed=!ambientAudio.open();if(value!=ambientVolume){ambientVolume=value;if(ambientAudio.ready())ambientAudio.setVolume(value);}if(!value)ambientAudio.stopLoop(0);}
 void quietSound(int bank,int sample,ContactVector p,float gain){if(!ambientVolume||!ambientAudio.ready())return;const auto at=project(p);if(at[0]<-80||at[0]>width+80||at[1]<-80||at[1]>560)return;ambientAudio.play(bank,sample,gain,std::clamp(int(at[0]*127.0/std::max(1,width)),0,127));}
 void grazeSound(const Grazer& g){if(nativeTicks<nextGrazeSound)return;const auto at=project({g.x,ground.height(g.x,g.z)/65536.0,g.z});const int side=(width-640)/2;if(at[0]>=side&&at[0]<width-side)return;nextGrazeSound=nativeTicks+50;quietSound(4,47,{g.x,ground.height(g.x,g.z)/65536.0,g.z},.08f);}
+std::array<double,2> cameoRoutePoint(bool vertical,double line,double t)const{
+ if(!vertical){const double px=-96+(width+192)*t,diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0;return {(line+diff)/2,(line-diff)/2};}
+ const double py=-96+672*t;double sum=(py+camera.y-234)/12.0,x=0,z=0;
+ for(int i=0;i<6;i++){x=(sum+line)/2;z=(sum-line)/2;sum=(py+camera.y-234+ground.height(x,z)/65536.0*(6*7.9289566e-05*65536))/12.0;}
+ return {x,z};
+}
 void startCameo(){
  if(!cameoAssets)cameoAssets=std::make_unique<CameoAssets>();const auto& a=*cameoAssets;
- double best=-1e9;for(const auto& g:flock){const double sum=g.x+g.z;const auto at=project({g.x,ground.height(g.x,g.z)/65536.0,g.z});double score=-std::abs(at[1]-150.0);for(int n=0;n<=32;n++){const double px=-80+(width+160)*n/32.0,diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0,x=(sum+diff)/2,z=sum-x;if(x<1||z<1||x>=ground.dimension-1||z>=ground.dimension-1||ground.cells[ground.cell(x,z)].water)score-=1000;}for(const auto& p:plants)if(std::abs(p.x+p.z-sum)<(p.radius+1.3)*1.4142135623730951)score-=1000;if(score>best){best=score;cameoSum=sum;}}
- cameoActive=true;lastCameo=cameoStarted=nativeTicks;++cameoPasses;nextCameo=nativeTicks+918+cameoRoll()%409;cameoCooldown=5;cameoTarget=-1;cameoBodyYaw=(cameoPasses&1)?1536:3584;cameoGunYaw=cameoBodyYaw;cameoPitch=0;cameoTreads.start(4,a.track.programs[4]);
- const double px=(cameoPasses&1)?-96:width+96,diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0;cameoX=previousCameoX=(cameoSum+diff)/2;cameoZ=previousCameoZ=cameoSum-cameoX;
+ cameoVertical=cameoPasses%3==1;cameoReverse=(cameoRoll()&1)!=0;double best=-1e9;const double previousLine=cameoSum;
+ const int side=(width-640)/2;const double preferred=cameoVertical?(cameoRoll()&1?side*.5:width-side*.5):100+double(cameoRoll()%200);
+ std::vector<double> lanes;for(const auto& g:flock)lanes.push_back(cameoVertical?g.x-g.z:g.x+g.z);if(cameoVertical)for(int px=24;px<=width-24;px+=8)if(px<side-8||px>width-side+8)lanes.push_back((px+camera.x-(ground.dimension-1)*24-48)/24.0);
+ for(double line:lanes){const auto middle=cameoRoutePoint(cameoVertical,line,.5);const auto at=project({middle[0],ground.height(middle[0],middle[1])/65536.0,middle[1]});if(cameoVertical&&(at[0]<24||at[0]>width-24||(at[0]>side-8&&at[0]<width-side+8)))continue;
+  const auto from=cameoRoutePoint(cameoVertical,line,0),to=cameoRoutePoint(cameoVertical,line,1);bool clear=true;
+  for(int n=0;n<=64&&clear;n++){const double t=n/64.0,x=from[0]+(to[0]-from[0])*t,z=from[1]+(to[1]-from[1])*t;if(x<1||z<1||x>=ground.dimension-1||z>=ground.dimension-1){clear=false;break;}const auto sample=project({x,ground.height(x,z)/65536.0,z});if(sample[0]<-32||sample[0]>width+32||sample[1]<-32||sample[1]>512)continue;if(ground.cells[ground.cell(x,z)].water){clear=false;break;}for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.4){clear=false;break;}}
+  if(!clear)continue;double score=-std::abs((cameoVertical?at[0]:at[1])-preferred);if(std::abs(line-previousLine)<1.5)score-=150;if(score>best){best=score;cameoSum=line;cameoFrom=from;cameoTo=to;}
+ }
+ if(best==-1e9){nextCameo=nativeTicks+100;return;}
+ if(cameoReverse)std::swap(cameoFrom,cameoTo);cameoActive=true;lastCameo=cameoStarted=nativeTicks;++cameoPasses;if(cameoVertical)++cameoVerticalPasses;nextCameo=nativeTicks+918+cameoRoll()%409;cameoCooldown=5;cameoTarget=-1;cameoBodyYaw=bearing(cameoTo[0]-cameoFrom[0],cameoTo[1]-cameoFrom[1]);cameoGunYaw=cameoBodyYaw;cameoPitch=0;cameoTreads.start(4,a.track.programs[4]);
+ cameoX=previousCameoX=cameoFrom[0];cameoZ=previousCameoZ=cameoFrom[1];
 }
 PartRotation gunRotation()const{return multiplyPartRotation(partRotation(0,cameoGunYaw,0),partRotation(cameoPitch,0,0));}
 void advanceCameo(){
  if(cameoFlame.active&&cameoAssets)cameoFlame.step(cameoAssets->flame.programs[4]);
  if(!cameoActive){if(nativeTicks>=nextCameo)startCameo();return;}
- previousCameoX=cameoX;previousCameoZ=cameoZ;const double t=std::min(1.0,double(nativeTicks-cameoStarted)/cameoDuration);double px=-96+(width+192)*t;if(!(cameoPasses&1))px=width-px;const double diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0;cameoX=(cameoSum+diff)/2;cameoZ=cameoSum-cameoX;
+ previousCameoX=cameoX;previousCameoZ=cameoZ;const double t=std::min(1.0,double(nativeTicks-cameoStarted)/cameoDuration);cameoX=cameoFrom[0]+(cameoTo[0]-cameoFrom[0])*t;cameoZ=cameoFrom[1]+(cameoTo[1]-cameoFrom[1])*t;
  if(t>=1){cameoActive=false;cameoTarget=-1;ambientAudio.stopLoop(0);return;}cameoTreads.step(cameoAssets->track.programs[4]);
  if(cameoCooldown)--cameoCooldown;double best=7.0;cameoTarget=-1;for(size_t i=0;i<flock.size();i++){const auto& g=flock[i];if(g.burnTicks)continue;const double distance=std::hypot(g.x-cameoX,g.z-cameoZ);if(distance<best){best=distance;cameoTarget=int(i);}}
  if(cameoTarget>=0){auto& g=flock[size_t(cameoTarget)];const int wanted=bearing(g.x-cameoX,g.z-cameoZ),difference=SheepNavigation::angleDistance(wanted,cameoGunYaw);if(difference>341)cameoGunYaw=(cameoGunYaw+341*SheepNavigation::turnSign(wanted,cameoGunYaw,[&](){return cameoRoll();}))&4095;else cameoGunYaw=wanted;
@@ -61,7 +77,7 @@ PartMeshImage& tankImage(){auto& a=*cameoAssets;const int body=((cameoBodyYaw+32
 }
 void renderCameo(double alpha){
  if(cameoActive&&cameoAssets){const double x=previousCameoX+(cameoX-previousCameoX)*alpha,z=previousCameoZ+(cameoZ-previousCameoZ)*alpha,y=ground.height(x,z)/65536.0-cameoAssets->parts[0].contact.bounds[2]/65536.0;const auto at=project({x,y,z});auto& image=tankImage();objectGroundShadowFrame(ground,134,cameoAssets->parts[0].contact.bounds,{x,y,z},cameoBodyYaw,world.palette,int(camera.x),int(camera.y),pixels.data(),width*4);Scenery scene;scene.sprites.push_back(image.sprite);scene.instances.push_back({at[0]+image.x,at[1]+image.y,0});sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);
-  if(ambientVolume&&ambientAudio.ready()){const float fade=float(std::clamp((at[0]+96)/96.0,0.0,1.0)*std::clamp((width+96-at[0])/96.0,0.0,1.0));ambientAudio.setLoop(0,1,13,.08f*fade,std::clamp(int(at[0]*127.0/width),0,127));}
+  if(ambientVolume&&ambientAudio.ready()){const float fade=float(std::clamp((at[0]+96)/96.0,0.0,1.0)*std::clamp((width+96-at[0])/96.0,0.0,1.0)*std::clamp((at[1]+96)/96.0,0.0,1.0)*std::clamp((576-at[1])/96.0,0.0,1.0));ambientAudio.setLoop(0,1,13,.08f*fade,std::clamp(int(at[0]*127.0/width),0,127));}
  }
  if(cameoFlame.active&&cameoAssets){auto& a=*cameoAssets;const int frame=20+cameoFlame.frame;const std::array<int,3> key{{frame,cameoGunYaw,cameoPitch}};auto found=a.muzzles.find(key);if(found==a.muzzles.end()){auto image=rasterPartMesh(a.flame.meshes,frame,0,0,0,{1,1,1},false,512,&flameRotation);for(auto& color:image.sprite.pixels)color=a.effects.shade[16*256+color];image.sprite.paletteBlend=&a.effects.muzzleBlend;found=a.muzzles.emplace(key,std::move(image)).first;}const auto at=project(flamePoint);Scenery scene;scene.sprites.push_back(found->second.sprite);scene.instances.push_back({at[0]+found->second.x,at[1]+found->second.y,0});sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);}
  if(ambientAudio.ready())ambientAudio.pumpLoops();
