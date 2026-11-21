@@ -46,11 +46,11 @@ std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int
 }
 double waterEdge(const WaterVertex& a,const WaterVertex& b,double x,double y){return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);}
 bool waterTopLeft(const WaterVertex& a,const WaterVertex& b){return b.y<a.y||(b.y==a.y&&b.x>a.x);}
-bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0){
+bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr){
  a.x-=cameraX;a.y-=cameraY;b.x-=cameraX;b.y-=cameraY;c.x-=cameraX;c.y-=cameraY;
  double area=waterEdge(a,b,c.x,c.y);if(area==0)return false;if(area<0){std::swap(b,c);area=-area;}
- const int xmin=std::max(0,int(std::floor(std::min({a.x,b.x,c.x})))),xmax=std::min(W-1,int(std::ceil(std::max({a.x,b.x,c.x}))));
- const int ymin=std::max(0,int(std::floor(std::min({a.y,b.y,c.y})))),ymax=std::min(H-1,int(std::ceil(std::max({a.y,b.y,c.y}))));
+ const int xmin=std::max(clip?std::max(0,(*clip)[0]):0,int(std::floor(std::min({a.x,b.x,c.x})))),xmax=std::min(clip?std::min(W,(*clip)[2])-1:W-1,int(std::ceil(std::max({a.x,b.x,c.x}))));
+ const int ymin=std::max(clip?std::max(0,(*clip)[1]):0,int(std::floor(std::min({a.y,b.y,c.y})))),ymax=std::min(clip?std::min(H,(*clip)[3])-1:H-1,int(std::ceil(std::max({a.y,b.y,c.y}))));
  bool visible=false;for(int y=ymin;y<=ymax;y++){auto row=pixels?reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch):nullptr;auto indexRow=indexed?indexed+size_t(y)*indexedPitch:nullptr;for(int x=xmin;x<=xmax;x++){
   const double e0=waterEdge(b,c,x+0.5,y+0.5),e1=waterEdge(c,a,x+0.5,y+0.5),e2=waterEdge(a,b,x+0.5,y+0.5);
   if((e0<0||(e0==0&&!waterTopLeft(b,c)))||(e1<0||(e1==0&&!waterTopLeft(c,a)))||(e2<0||(e2==0&&!waterTopLeft(a,b))))continue;
@@ -59,7 +59,7 @@ bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVert
  }}
  return visible;
 }
-void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr,const std::function<void(int)>* observe=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0){
+void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr,const std::function<void(int)>* observe=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr){
  if((indexed&&indexedPitch<W)||(!indexed&&!pixels)||palette.size()!=256||(!w.blend.empty()&&w.blend.size()!=65536))throw std::runtime_error("Invalid water raster destination");
  const int shapes[][4]={{0,0,0,0},{3,0,2,0},{1,2,0,0},{0,1,3,0},{2,3,1,0},{0,1,2,3}};
  std::unordered_map<uint32_t,uint8_t> indices;if(!indexed&&!w.blend.empty()){if(w.blend.size()!=65536)throw std::runtime_error("Invalid water blend table");for(size_t i=0;i<palette.size();i++)indices.emplace(palette[i],uint8_t(i));}
@@ -68,5 +68,5 @@ void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,
  // negative arithmetic shift in waterWave. Visible pixels and pool observation
  // retain the same triangle path; offscreen waves need no trigonometry.
  int waveBound=0;for(const auto& profile:w.profiles)waveBound=std::max(waveBound,int(std::ceil((std::abs(profile[6])+std::abs(profile[7]))*.5))+1);
- for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;if(cx+24<cameraX||cx-24>cameraX+W||cy+12+waveBound<cameraY||cy-12-waveBound>cameraY+H)continue;const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];bool visible=waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch);if(p.shape==5)visible=waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch)||visible;if(visible&&observe)(*observe)(p.group);}
+ for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;if(cx+24<cameraX||cx-24>cameraX+W||cy+12+waveBound<cameraY||cy-12-waveBound>cameraY+H)continue;if(clip&&(cx+24<cameraX+(*clip)[0]||cx-24>cameraX+(*clip)[2]||cy+12+waveBound<cameraY+(*clip)[1]||cy-12-waveBound>cameraY+(*clip)[3]))continue;const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];bool visible=waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip);if(p.shape==5)visible=waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip)||visible;if(visible&&observe)(*observe)(p.group);}
 }
