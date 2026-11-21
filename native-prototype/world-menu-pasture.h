@@ -25,7 +25,7 @@ struct MenuPastureBackdrop::State {
  #include "world-menu-pasture-terrain.h"
  ~State(){if(texture)SDL_DestroyTexture(texture);}
 
- void layout(int nextWidth){
+ [[gnu::noinline, clang::optnone]] void layout(int nextWidth){
   width=nextWidth;pixels.resize(size_t(width)*480);flock.clear();
   const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;dressTerrain();plantPasture();
   // Continuous screen-space darts avoid the old cell/hash lattice. Choosing
