@@ -1,7 +1,5 @@
 // Members of the ambient menu scene. Original terrain fragments/edge rules and
 // scenery sprites; only this authored menu's material placement is changed.
-// Cold composition stays separate from the large optimized game renderer.
-// Per-frame drawing and all gameplay retain normal optimization.
 std::vector<uint32_t> dressedTerrain;
 std::vector<uint8_t> pastureKind;
 Scenery pastureScenery;
@@ -9,7 +7,7 @@ struct Plant {double x,z,radius;int sprite;};
 std::vector<Plant> plants;
 int sandCells=0,rockCells=0;
 bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.7)return false;return true;}
-[[gnu::noinline, clang::optnone]] void dressTerrain(){
+void dressTerrain(){
  const int n=ground.dimension;pastureKind.assign(size_t(n)*n,1);sandCells=rockCells=0;
  const auto& source=sharedNativeTerrainStartup().levels[25];const auto& limits=sharedNativeTerrainThresholds().levels[25];NativeTerrainMaterials materials(true);
  if(source.rows!=n||source.columns!=n||!materials.initializeBase(limits,[&](int x,int z,uint8_t& value){value=source.packed[x*n+z];return true;}))throw std::runtime_error("Unresolved original pasture material grid");
@@ -32,12 +30,12 @@ bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x
 }
 // Project only the requested decoration positions back onto the unchanged
 // native terrain. Placement is authored against the user's annotated menu.
-[[gnu::noinline, clang::optnone]] bool pasturePoint(double sx,double sy,double& x,double& z)const{
+bool pasturePoint(double sx,double sy,double& x,double& z)const{
  const double difference=(sx+camera.x-(ground.dimension-1)*24-48)/24.0;double sum=(sy+camera.y-234)/12.0;
  for(int i=0;i<6;i++){x=(sum+difference)/2;z=(sum-difference)/2;if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2)return false;sum=(sy+camera.y-234+ground.height(x,z)/65536.0*(6*7.9289566e-05*65536))/12.0;}
  return pastureKind[ground.cell(x,z)]==1&&!ground.cells[ground.cell(x,z)].water&&ground.material(x,z)==1;
 }
-[[gnu::noinline, clang::optnone]] void plantPasture(){
+void plantPasture(){
  pastureScenery=loadScenery(world,"training2");pastureScenery.instances.clear();plants.clear();const int side=(width-640)/2;
  auto addAt=[&](double sx,double sy,int sprite){double x=0,z=0;if(!pasturePoint(sx,sy,x,z))return false;plants.push_back({x,z,sprite==0||sprite==9?1.2:.5,sprite});return true;};
  // Four flowers in the upper-left blue circle, with naturally staggered feet.
