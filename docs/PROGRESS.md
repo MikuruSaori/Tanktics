@@ -1,3 +1,9 @@
+## Reachable-hook ledger begun after all40render delivery (2026-11-20)
+
+New source inspection establishes ordinary effect startup and SourceMissionSystems require resource/boulder/crate/tread/radar/motor/tank force/root owners for matching profiles0..39. LevelSimulation::step explicitly visits native roots and one mission callback; ContactPhysics::integrateGroup excludes native-owned tanks/independent bodies/cargo. Existing compatibility crushBody is not proof of missing original squash; initial trace does not prove every old contact unreachable, so no global conversion/removal. Concise family ledger and limits now in docs/COMPLETION-PLAN.md. This is researched source ownership evidence, not another installed feature or full action-level proof.
+
+Next bounded action: compare profile-scoped guided/ballistic/sheep constructor admissions against authored Training/Trial weapon families and tutorial/Trial activation. A real missing reachable owner becomes the next delivery candidate. If already covered, continue concrete full-course gaps rather than reconstructing working systems. Current source clean except handoff/plan updates; installed254c01d7/FD412EC5 retained, no C++ change after verified installation. Fresh tracker still only197and214open; no new higher-priority report.
+
 ## INSTALLED: original native world composition across all40normal profiles (2026-11-20)
 
 Normal Tanktics shortcut now source254c01d7cfb20c8bce5cc1fb4b89faf567e5bae7/EXEFD412EC5A565DC71AD02F349F9BE33F7585786DA8781842509B39B943DE4BD25/world1D1F02CEC5B1A158B33EE3DADB1E8FA1984B9A4271505BD32DB6CFF108F7A66B. Frontend14d9ab0f/mainF421B6D7 unchanged. Native drawing now CONNECTED/INSTALLED in all40ordinary campaign/training/time-trial profiles through one shared normal gate. Existing source physics/effects/squash/old Smooth Motion, controls, media and buttons preserved. Full faithful completion is NOT claimed.

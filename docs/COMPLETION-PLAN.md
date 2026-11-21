@@ -57,6 +57,27 @@ Two specific retained limitations require attention during package 5:
 
 Use final exact-artifact results, normal gameplay logs and the original source contracts. A failed test-player strategy must be repaired without weakening the required original outcome.
 
+## Reachable-system ledger: first normal-host pass (2026-11-20)
+
+This is a source ownership audit against installed254c01d7, not a claim that every behavior or late mission is certified. New inspection used the ordinary levelPreview startup, initializePlayableLevelEffects, SourceMissionSystems constructor, LevelSimulation::step, ContactPhysics::integrateGroup and stepNativePoseAndDripRoots. Dynamic evidence is the installed23check candidate plus retained campaign host/slice checks; no new research into already recovered routines.
+
+| Family | Actual ordinary owner/hook | Current evidence and remaining scope |
+|---|---|---|
+| Surface drawing | levelPreview nativeWorldDestination0..39, renderNativeWorldObjectPixels | All40normal gates connected;16new actual hosts/long scenes; representative visual acceptance remains pending. |
+| Shared effects and destruction | initializePlayableTransientFrame; initializePlayableComponentDeathPresentation binds nativeLeafSquashEmitter | Bound at ordinary startup; earlier actual Industrial squash birth/lifetime/cleanup retained. No repeated recovery. |
+| Liquid graphics/contact | liquid transition/root/ground initializers, stepNativeLiquidDripGraphics and class19root visit | Startup and normal step hook exist; late/drop/transfer routes still require final reachable-case audit. Do not infer absence from old handoffs. |
+| Loose resources/crates | SourceMissionSystems requires resource class visits plus boulder/crate physical roots for matching profiles0..39 | Actual normal startup rejects missing owners. Native independent roots explicitly visit once; ownership includes classes0/9/20 and class28with private state. Runtime births remain relevant to deferred crash reports. |
+| Tank components | SourceMissionSystems requires tread/radar/motor class visits0..39 | Ordinary callback binding exists. Motor/radar/tread behavior still needs final action-level coverage, not reconstruction assumed missing. |
+| Tank roots/turrets | matching-profile tank force limits and physical roots; eligible route OR native turret pose | Native-owned groups excluded by compatibility integrateGroup. Native tank physical root visited in actor traversal. Trace reachable ownership exceptions before changing old helpers. |
+| Crane/held objects | carrier.step and native class/physical root path | Existing installed native rig/input recovery retained; physical fallback gated by native ownership. No duplicate crane recovery or rejected Smooth Motion change. |
+| Factory/receivers/structures | shared startup binds factory/receiver contact and structure motion; root dispatcher has class13/16factory, class30receiver, gate/panel/static/finale cases | Bound paths exist; authored source/profile admission still needs final route coverage and audio-order verification. |
+| Weapons | profile-scoped guided/ballistic/sheep projectile constructors plus combat actor phase and native projectile roots | Actual campaign checks retained. Remaining ledger action: compare profile-scoped constructor admission with authored weapon/projectile families, especially Training/Trials, before assuming no missing handler. |
+| Missions/cleanup | one bound missionStep at frame end; deferred root cleanup; factory/receiver/scripted flushes |16new scenes show180mission callbacks/180updates and no render-time callbacks. Full success/failure/retry/return paths remain separate gates. |
+
+Compatibility crushBody/resourceContact remain in source. The initial source trace proves native-owned tank/independent groups do not integrate through that compatibility movement pass; it does NOT prove all compatibility contacts unreachable. Preserve their existing regression coverage. Do not globally replace/remove them without a specific reachable case.
+
+Next bounded audit: compare ordinary profile-scoped combat constructor admission to authored weapon/projectile families and the matching tutorial/Trial enable path. If coverage is already complete, retain that evidence and move to concrete full-course limitations (Training6strategy, Future4trajectory, baseline powerup/sheep assertions), rather than invent a new subsystem. A demonstrated missing reachable owner becomes the next normal-playable candidate; no guessed combat rewrite or broad original-code rediscovery.
+
 ## Completion gate
 
 Development is ready for final acceptance when:
