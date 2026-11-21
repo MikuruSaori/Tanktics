@@ -16,7 +16,7 @@ struct CameoAssets {
 };
 std::unique_ptr<CameoAssets> cameoAssets;
 WorldAudio ambientAudio;bool ambientAudioFailed=false;int ambientVolume=0;
-Uint64 nativeTicks=0,nextCameo=1225,lastCameo=0,cameoStarted=0,nextGrazeSound=0;
+Uint64 nativeTicks=0,nextCameo=918,lastCameo=0,cameoStarted=0,nextGrazeSound=0;
 uint32_t cameoRandom=0x74616e6bu;bool cameoActive=false;int cameoPasses=0,cameoShots=0,cameoIgnitions=0;
 int cameoDuration=245,cameoCooldown=0,cameoTarget=-1,cameoBodyYaw=1536,cameoGunYaw=1536,cameoPitch=0;
 double cameoSum=0,cameoX=0,cameoZ=0,previousCameoX=0,previousCameoZ=0;
@@ -29,7 +29,7 @@ void grazeSound(const Grazer& g){if(nativeTicks<nextGrazeSound)return;const auto
 void startCameo(){
  if(!cameoAssets)cameoAssets=std::make_unique<CameoAssets>();const auto& a=*cameoAssets;
  double best=-1e9;for(const auto& g:flock){const double sum=g.x+g.z;const auto at=project({g.x,ground.height(g.x,g.z)/65536.0,g.z});double score=-std::abs(at[1]-150.0);for(int n=0;n<=32;n++){const double px=-80+(width+160)*n/32.0,diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0,x=(sum+diff)/2,z=sum-x;if(x<1||z<1||x>=ground.dimension-1||z>=ground.dimension-1||ground.cells[ground.cell(x,z)].water)score-=1000;}if(score>best){best=score;cameoSum=sum;}}
- cameoActive=true;lastCameo=cameoStarted=nativeTicks;++cameoPasses;nextCameo=nativeTicks+1225+cameoRoll()%613;cameoCooldown=5;cameoTarget=-1;cameoBodyYaw=(cameoPasses&1)?1536:3584;cameoGunYaw=cameoBodyYaw;cameoPitch=0;cameoTreads.start(4,a.track.programs[4]);
+ cameoActive=true;lastCameo=cameoStarted=nativeTicks;++cameoPasses;nextCameo=nativeTicks+918+cameoRoll()%409;cameoCooldown=5;cameoTarget=-1;cameoBodyYaw=(cameoPasses&1)?1536:3584;cameoGunYaw=cameoBodyYaw;cameoPitch=0;cameoTreads.start(4,a.track.programs[4]);
  const double px=(cameoPasses&1)?-96:width+96,diff=(px+camera.x-(ground.dimension-1)*24-48)/24.0;cameoX=previousCameoX=(cameoSum+diff)/2;cameoZ=previousCameoZ=cameoSum-cameoX;
 }
 PartRotation gunRotation()const{return multiplyPartRotation(partRotation(0,cameoGunYaw,0),partRotation(cameoPitch,0,0));}

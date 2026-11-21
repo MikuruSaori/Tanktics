@@ -18,28 +18,29 @@ struct MenuPastureBackdrop::State {
  Camera camera;
  int width=0;
  Uint64 clock=0,painted=~Uint64(0);
+ uint32_t flockRandom=uint32_t(SDL_GetPerformanceCounter())|1u;
+ uint32_t flockRoll(){flockRandom^=flockRandom<<13;flockRandom^=flockRandom>>17;flockRandom^=flockRandom<<5;return flockRandom;}
+ double flockUnit(){return (flockRoll()>>8)/16777216.0;}
  #include "world-menu-pasture-cameo.h"
+ #include "world-menu-pasture-terrain.h"
  ~State(){if(texture)SDL_DestroyTexture(texture);}
 
  void layout(int nextWidth){
   width=nextWidth;pixels.resize(size_t(width)*480);flock.clear();
-  const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;
-  // Seed the whole field, including behind the opaque menu, so animals can
-  // naturally disappear behind it and return. Jitter is within real grass cells.
-  std::vector<std::pair<uint32_t,Grazer>> candidates;
-  for(int x=0;x<ground.dimension;x++)for(int z=0;z<ground.dimension;z++){
-   const uint32_t hash=(uint32_t(x)*73856093u)^(uint32_t(z)*19349663u);
-   const double wx=x+.2+((hash>>8)&7)*.075,wz=z+.2+((hash>>16)&7)*.075;if(ground.material(wx,wz)!=1||ground.cells[ground.cell(wx,wz)].water)continue;
-   const int px=int(std::lround((wx-wz)*24+(ground.dimension-1)*24+48-camera.x));
-   const int py=int(std::lround((wx+wz)*12+234-ground.height(wx,wz)/65536.0*(6*7.9289566e-05*65536)-camera.y));
-   if(py<20||py>470||px<16||px>width-16)continue;
-   candidates.push_back({hash,{wx,wz,px,py,int(hash%8)*512,{}}});
-  }
-  std::sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){return a.first<b.first;});
-  for(const auto& candidate:candidates){auto grazer=candidate.second;
-   bool close=false;for(const auto& other:flock)if(std::hypot(double(grazer.px-other.px),double(grazer.py-other.py))<42)close=true;
-   if(close)continue;grazer.seed=candidate.first|1u;grazer.previousX=grazer.x;grazer.previousZ=grazer.z;grazer.direction=int(candidate.first%8);grazer.timer=10+int(candidate.first%66);
-   grazer.clock.start(4,sheep.programs[4]);for(size_t phase=0;phase<flock.size()%7;phase++)grazer.clock.step(sheep.programs[4]);flock.push_back(grazer);if(flock.size()>=48)break;
+  const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;dressTerrain();plantPasture();
+  // Continuous screen-space darts avoid the old cell/hash lattice. Choosing
+  // among a small random batch spreads the flock without imposing rows.
+  for(int n=0;n<48;n++){
+   Grazer chosen{};double best=-1;bool found=false;
+   for(int attempt=0;attempt<192;attempt++){
+    const double sx=16+flockUnit()*(width-32),sy=20+flockUnit()*450,difference=(sx+camera.x-(ground.dimension-1)*24-48)/24.0;
+    double sum=(sy+camera.y-234)/12.0,wx=0,wz=0;for(int refine=0;refine<4;refine++){wx=(sum+difference)/2;wz=(sum-difference)/2;if(wx<2||wz<2||wx>=ground.dimension-2||wz>=ground.dimension-2)break;sum=(sy+camera.y-234+ground.height(wx,wz)/65536.0*(6*7.9289566e-05*65536))/12.0;}
+    if(wx<2||wz<2||wx>=ground.dimension-2||wz>=ground.dimension-2||ground.material(wx,wz)!=1||ground.cells[ground.cell(wx,wz)].water||pastureKind[ground.cell(wx,wz)]!=1||!clearPlant(wx,wz))continue;
+    const int px=int(std::lround((wx-wz)*24+(ground.dimension-1)*24+48-camera.x)),py=int(std::lround((wx+wz)*12+234-ground.height(wx,wz)/65536.0*(6*7.9289566e-05*65536)-camera.y));if(px<16||px>width-16||py<20||py>470)continue;
+    double nearest=1e6;for(const auto& other:flock)nearest=std::min(nearest,std::hypot(double(px-other.px),double(py-other.py)));if(nearest<65)continue;
+    const double score=nearest*(.55+flockUnit()*.9);if(score>best){best=score;chosen={wx,wz,px,py,int(flockRoll()&4095),{}};found=true;}if(attempt>=24&&found)break;
+   }
+   if(!found)break;chosen.seed=flockRoll()|1u;chosen.previousX=chosen.x;chosen.previousZ=chosen.z;chosen.direction=int(flockRoll()%8);chosen.timer=int(flockRoll()%181);chosen.clock.start(4,sheep.programs[4]);for(unsigned phase=flockRoll()%61;phase;--phase)chosen.clock.step(sheep.programs[4]);flock.push_back(chosen);
   }
   std::sort(flock.begin(),flock.end(),[](const auto& a,const auto& b){return a.py<b.py;});
   if(flock.empty())throw std::runtime_error("No original grass cells visible beside menu");
@@ -49,7 +50,7 @@ struct MenuPastureBackdrop::State {
  uint32_t random(Grazer& g){g.seed^=g.seed<<13;g.seed^=g.seed>>17;g.seed^=g.seed<<5;return g.seed;}
  void program(Grazer& g,int index){if(!g.clock.selected(index))g.clock.start(index,sheep.programs[index]);}
  bool openGrass(double x,double z,const Grazer* self=nullptr)const{
-  if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2||ground.material(x,z)!=1||ground.cells[ground.cell(x,z)].water)return false;
+  if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2||ground.material(x,z)!=1||ground.cells[ground.cell(x,z)].water||pastureKind[ground.cell(x,z)]!=1||!clearPlant(x,z))return false;
   for(const auto& other:flock)if(&other!=self&&std::hypot(x-other.x,z-other.z)<.7)return false;return true;
  }
  int bearing(double dx,double dz)const{const int x=int(std::trunc(dx*65536)),z=int(std::trunc(dz*65536)),ax=std::abs(x),az=std::abs(z);int angle=ax>az?1024-terrainAlignmentAngle(az,ax,sheep.meshes.terrainAtan):terrainAlignmentAngle(ax,az,sheep.meshes.terrainAtan);if(x<0)return (z<0?angle+2048:-angle)&4095;return (z<0?2048-angle:angle)&4095;}
@@ -68,13 +69,14 @@ struct MenuPastureBackdrop::State {
   if(steps){for(Uint64 n=0;n<steps;n++)stepBackground();clock=now-(now-clock)%49;}
   if(painted==now)return;
   struct RestoreWidth {int previous=W;~RestoreWidth(){W=previous;}} restore;
-  W=width;frame(world,camera,pixels.data(),width*4,nullptr,false);
+  W=width;pixels=dressedTerrain;
   for(const auto& water:waters)if(water.type==1)waterFrame(water,world.palette,int(camera.x),int(camera.y),int(now/49),pixels.data(),width*4);
   const double alpha=std::clamp(double(now-clock)/49.0,0.0,1.0);
   std::vector<size_t> order(flock.size());for(size_t i=0;i<order.size();i++)order[i]=i;std::sort(order.begin(),order.end(),[&](size_t a,size_t b){return flock[a].x+flock[a].z<flock[b].x+flock[b].z;});
-  bool tankDrawn=false;
+  bool tankDrawn=false;size_t nextPlant=0;
+  auto sceneryThrough=[&](double depth){while(nextPlant<plants.size()&&plants[nextPlant].x+plants[nextPlant].z<=depth){if(cameoActive&&!tankDrawn&&cameoX+cameoZ<=plants[nextPlant].x+plants[nextPlant].z){renderCameo(alpha);tankDrawn=true;}renderPlant(plants[nextPlant++]);}if(cameoActive&&!tankDrawn&&cameoX+cameoZ<=depth){renderCameo(alpha);tankDrawn=true;}};
   for(size_t index:order){const auto& grazer=flock[index];const double x=grazer.previousX+(grazer.x-grazer.previousX)*alpha,z=grazer.previousZ+(grazer.z-grazer.previousZ)*alpha;const int yaw=((grazer.yaw+32)&4095)&~63;
-   if(cameoActive&&!tankDrawn&&x+z>=cameoX+cameoZ){renderCameo(alpha);tankDrawn=true;}
+   sceneryThrough(x+z);
    const double height=ground.height(x,z)/65536.0+grazer.previousHopY+(grazer.hopY-grazer.previousHopY)*alpha;const int px=int(std::lround((x-z)*24+(ground.dimension-1)*24+48-camera.x)),py=int(std::lround((x+z)*12+234-height*(6*7.9289566e-05*65536)-camera.y));const int margin=(width-640)/2;
    if(px < -128||px>width+128||py < -128||py>608||(px>margin+128&&px<width-margin-128))continue;
    const int mesh=sheep.frames[grazer.clock.program][grazer.clock.frame];const auto key=std::make_pair(mesh,yaw);
@@ -86,7 +88,7 @@ struct MenuPastureBackdrop::State {
    Scenery scene;scene.sprites.push_back(found->second.sprite);scene.instances.push_back({px+found->second.x,py+found->second.y,0});
    sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);renderBurning(grazer,x,z,grazer.previousHopY+(grazer.hopY-grazer.previousHopY)*alpha);
   }
-  if(!tankDrawn)renderCameo(alpha);
+  sceneryThrough(std::numeric_limits<double>::infinity());if(!tankDrawn)renderCameo(alpha);
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());painted=now;
  }
  void draw(SDL_Renderer* renderer,int canvas){

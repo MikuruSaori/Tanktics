@@ -490,3 +490,7 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-20 user requests burning menu sheep bounce like gameplay and reports footer notch. Shared original423870 panic launch/spin arithmetic now serves native gameplay and ambient sheep; menu adapter integrates visible hops/fire following. Main-only symmetric footer contour restores16 dark pixels, accepted pause silhouette retained. Source verified, phone rebuild/install pending.
 
 2026-11-20 footer/hop refinement installed source8d87734c/APKACF9BA47. Exact phone package identity verified and saved layout/report pairing preserved; phone asleep, human visual acceptance pending.
+
+2026-11-20 user requests more spread/random initial pasture flock and slightly more frequent tank. Candidate48-sheep continuous random placement with65px separation, varied headings/timing, per-session seed; tank interval45–65seconds. Intentional ambient menu presentation; source validation/install pending.
+
+2026-11-20 user adds original-art sandy shoreline, rocky raised patch, sparse trees/plants. Menu-only cached terrain reuses native original material transitions/raster fragments and source heights;8 original Training2 tree/plant sprites are placed in depth order outside tank corridor, sheep remain on grass. No campaign material/contact/RNG changes.26 actual menu checks across5 seeds plus3014 native panic checks pass; native visuals inspected, build/install next.
