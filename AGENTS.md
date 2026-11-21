@@ -66,3 +66,7 @@ Keep shared Android changes accumulated with core development, preserving Androi
 
 ## Retire superseded placeholders (user 2026-11-21)
 When a native implementation is connected and verified, remove superseded placeholder implementations and their unused hooks, assets and tests. Preserve historical evidence/checkpoints and shared code still required by unmigrated paths; explicitly track any remaining compatibility dependency instead of silently retaining competing owners.
+
+
+## Sandbox coordination authority (user 2026-11-21)
+The user authorizes free direct communication with the Tanktics Sandbox chat for project coordination. Coordinate shared worktree edits, builds and installs before overlapping them; preserve each chat's authorized work.
