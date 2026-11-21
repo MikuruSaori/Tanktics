@@ -77,3 +77,6 @@ When a verified fix for a user-created ticket is ready in the normal PC build, a
 
 ## Core owns PC and Android delivery (user 2026-11-21)
 Core now owns all coordinated PC and Android source synchronization, release builds, packaging, guarded installation and installed-identity records, including updates previously handled by Sandbox. Sandbox may work on mobile-specific controls/layout only through coordination; it must not independently build/install during core delivery. Preserve all accepted mobile controls, palette, haptics and private state. Batch eligible shared ticket fixes and validate each platform; a platform-specific blocker need not unnecessarily delay the other. Existing user-only acceptance/main-merge rules and explicit pauses remain binding. This supersedes earlier single-Sandbox Android delivery ownership and request-only cadence; automatic next-available user-ticket Android delivery still applies.
+
+## Coordination frequency (user 2026-11-21)
+Core owns both update paths. Do not send routine milestones or delivery/status updates to Sandbox. Contact that chat only for a concrete coordination need, such as overlapping edits, ownership or mobile-specific work requested there.
