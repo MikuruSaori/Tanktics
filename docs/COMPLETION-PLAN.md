@@ -4,7 +4,7 @@ Updated 2026-11-20. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
-2026-11-21: normal PCe341aa7b/EXE15EA761C installed with new-template radar removal cache correction;12read-only/newborn assertions and controlled Future4full outcome/template path pass. Eight normal scopes+2shared pass; Training2pickup fixture has now been reconciled using real native contact/media setup (O0full aggregate PASS; optimized coverage follows next production candidate). Sticky68yaw remains the next separate candidate. No Android rebuild/install or main merge.
+2026-11-21: normal PCe341aa7b/EXE15EA761C installed with new-template radar removal cache correction;12read-only/newborn assertions and controlled Future4full outcome/template path pass. Eight normal scopes+2shared pass; Training2pickup fixture has now been reconciled using real native contact/media setup (O0full aggregate PASS; optimized coverage follows next production candidate). Sticky68yaw now passes original descendant composition and complete cleanup on optimized11-scope candidate; installation follows, then remaining real course validation. No Android rebuild/install or main merge.
 
 2026-11-20 late checkpoint: Training6full real success/loss routes verified; Future4controlled target placement corrected and original class28carried-crate death integrated/tested on optimized candidateB11698D3 with11exact scopes, normal host and native electrical pixels. Guarded PCinstallation completed: source5734e6e0/EXEB11698D3; no Android rebuild scheduled. Remaining Future4sticky-yaw and outcome/template radar-retirement failures are baseline-identical and remain separate unfinished boundaries, not a missing electrical trajectory implementation.
 
