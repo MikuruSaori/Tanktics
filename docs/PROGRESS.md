@@ -1,3 +1,11 @@
+### Android merge build follow-up (2026-11-20)
+
+First ARM64 attempt stopped at a compile-time merge error: highlight refresh had been inserted at the top-level loop instead of the pause-action handler. Corrected to the exact PC handler context; no gameplay redesign. No APK produced or installed by that attempt. One candidate rebuild follows this concrete source correction; future Android rebuilds remain on user request.
+
+## Android updates on request — current synchronization candidate (2026-11-20)
+
+User clarified that Android should accumulate shared fixes and be rebuilt/updated on request, not after every PC change. The already-running ARM64 build at source58722916 is being preserved as a candidate only; no phone installation, stop, launch or wake is planned. Existing phone source9df2218f/APK05FF3D13… remains installed. New merged-source input regression passed390 real SDL gesture/touch/modifier/minimap checks plus55 tank control-group checks; initial two compiler invocations only corrected local dependency paths/link inputs, and the first executable run used the wrong preview-asset working directory before the successful supplied-asset run. No source changes were made during ARM compilation. TKT-240 is not an installed fix and must not be marked monitoring yet.
+
 ## Android / PC shared-core synchronization — IMPLEMENTED, build pending (2026-11-20)
 
 User assigned this core-development workstream ownership of keeping Android current with PC; Android-only interface changes remain exceptional. Active branch codex/android-core-sync combines protected Android fa61925d24c01061b29ef2d13b8db996dd5bd304 with verified PC e597f6c3b6d096f151313c4d059278cacba4e385. Original Android worktree remains untouched; main remains the accepted recovery point. Delivery candidate: TKT-240 shared quicksand contact/lifetime fix in ordinary Stone Age 2, actual amphibious-tread movement through pool15 near(56,93), with consistent attached-part lifetime instead of the captured marked-component back-out. Normal Android LevelSimulation material contact uses the real sourcePlayableQuicksandContact callback, removal and discovered-pool routing. Minimum missing connection was Android's older shared source; no new physics approximation or engine dependency.
