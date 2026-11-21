@@ -1,3 +1,15 @@
+## VERIFIED: full address-checked powerup aggregate (2026-11-21)
+
+Native-guided-birth-asan-v3 O1 address-checked --world-powerup-test EXIT0 through final Training3 assisted course156; focused resource72/guided68934 also EXIT0. Full result/log native-prototype/bin/native-guided-birth-asan-v3-full-results.json. No AddressSanitizer error after source selector guards; deliberate negative component/projectile refusal diagnostics and downhill witness remain in stderr. Coverage is actual aggregate sections, not every29 modified selector function or all40missions. Main object/SDL/external DLL internals are not claimed instrumented; source world object is.
+
+This resolves the demonstrated fixture negative-index read. Initial optimized later guided-area0xC0000005 remains a distinct not-yet-attributed observation: focused guided under ASan and full ASan now pass; absence does not prove causal identity or a normal gameplay fix. Preserve initial failure/debugger/passing-repeat evidence. Next ordinary optimized consolidation on same guarded source to verify without memory checker; source frozen during compiler. No new normal PC/mobile install or gameplay change.
+
+## Matching test selectors guarded as one finite batch (2026-11-21)
+
+After ASan-verified1ac62d08 checkpoint, apply sourceIndex bounds plus entities.at to29 exact matching test-only slot scans. Automated edit verifies every enclosing function name ends Tests/Checks and exact reviewed count29; no production path modified. Cases include projection, liquid/shadow/residue/burn, shared common/damage, root/force/terrain/boundary, scenery and pair selection/backout/crush. Genuine original boulder/member/sheep role/subtype selection and all response assertions remain.
+
+ASan v3 compile session41258 currently live; source frozen. The matched-selector batch is not yet validated. Source review of analogous normal paths finds explicit source bounds in resource pair dispatch and sheep prey source admission; no speculative normal guard rewrite. Next focused pair/guided and full memory-checked aggregate on same artifact. Installed91993682/56CBF216 unchanged; Android on request.
+
 ## VERIFIED: source-provenance guard under address checking (2026-11-21)
 
 O1 ASan native-guided-birth-asan-v2 focused native-resource-pair-sequence and native-guided-birth BOTH EXIT0. Resource fixture keeps original coarse/fine/special contact ordering, restitution, no-dedup cues, history/spatial/free-motion and no-allocation/RNG guards; guided68934 checks retain source area/retirement/muzzle/cleanup. No sanitizer error; source guard prevents the v1 demonstrated negative-index read while preserving real original candidates. No normal production behavior or installed change.
