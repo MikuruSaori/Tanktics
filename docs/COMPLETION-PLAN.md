@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 isolated powerup group: all10constructor/liquid/terrain/force/pose/scenery/live-contact cases now pass O0after distinguishing actual pose access from scheduler registration and supplying real shared context for scenery backout. No production or installed change; aggregate continuation and optimized final consolidation remain.
+
 2026-11-21 aggregate continuation: animation593, factory disposal68and receiver separation36pass; isolated physical visit now passes focused O0after correcting old null-pose expectation to exact identity while preserving no normal-scheduler registration. Full aggregate continuation remains needed, with optimized test consolidation later. No production/installed change from these test-only repairs.
 
 2026-11-21 slope validation reconciled: actual pair trace proved stationary crane contact, then ordinary crane movement lets early-release factory repair powerup land with exact source bounce and roll downhill. Both complete-capture and slope cases pass O0same artifact; no physics changes. Prior unresolved slope entries below are historical. Installed PC5d13389d/D14F0141unchanged; full powerup aggregate continuation next, optimized test consolidation later.
