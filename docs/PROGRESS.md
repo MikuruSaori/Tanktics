@@ -1,3 +1,8 @@
+## Paused field teardown corrected; final optimized consolidation next (2026-11-21)
+
+First optimized86a50774 candidate passed new378shadow/field pixel checks, common135, constructor, forcefield pickup, world pixels, hover, render-motion, full assistedIndustrial6 and protectedunrecorded lifecycle plus shared combat/cleanup. Its three actual normal-host menu-return gates correctly exposed paused teardown: prepareNativeActorCommonRelease rejects paused gameplay cleanup, while the host deliberately leaves pause set when exiting. Candidate NOT installed.
+
+SourceMissionSystems teardown now temporarily clears pause only while releasing existing world-owned field/common pools and restores it afterwards; it executes no actor/simulation update. O0v5 TKT243378checks and actual normalL0host now both pass (all zooms/aspects/sidebar, pause and menu return). Final optimized rebuild required on this exact source before installation. All production source frozen while compiler/test live. PC remains08ac605f/4CB36C19. Sandbox notified of earlier shared source; final patch identity will follow after optimized verification.
 ## TKT-243/244 native presentation corrected and tested O0 (2026-11-21)
 
 Reproduced normal StoneAge1: animated bird model73 becomes81 while shadow selected from current model wrongly changes2to1; five actual class27field shells had graphicKnown=false throughout ordinary updates. Original468090 stores graphic+2f once, and474740 reads that stored style. Native node now retains constructor shadowStyle; normal geometry consumes it, preserving bird silhouette through animation. Evidence retained at world-research/tickets243-244-shadow-original-20261121.json (original efb9650f).
