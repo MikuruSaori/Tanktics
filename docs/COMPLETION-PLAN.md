@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 TKT214 measured optimization implemented/tested, not installed yet: scoped same-choice reuse of native sheep spatial readiness preserves192 paired navigation results/RNG on original L5/L23 sheep. Exact optimized normal hosts L5/L23/L27 pass; max simulation step10.8677/8.8284/1.5356ms versus baseline67.834/47.1041/1.3796ms. Full powerup/effect aggregate passes. Existing L5 treadmill-placement assertion fails identically on installed baseline and candidate; preserved separately for bounded fixture/gameplay follow-up. Shared combat/cleanup also EXIT0. Next checkpoint and guarded normal PC installation. No full60FPS or late crowded-acid resolution claimed; Android shared changes retained, rebuild only on request.
+
+
 2026-11-21 attribution correction: installed4b904c90 repairs an older independent-selector helper; normal class20 pair selection already used correct nativeCompoundLeafAdmission. Prior claimed new observable integration is superseded, while actual hashes/tests/profile audit remain valid. Saved-emitter-parent rules also already handled by respective normal/independent callers. Next priority TKT214: measure representative actual normal-host acid/parts workloads and optimize only demonstrated cost without changing original behavior.
 
 2026-11-21 source4b904c90/EXE68DCD93D installed normal PC after10optimized exact checks and independent profile/rollback/geometry/shortcut audit. Recovered original powerup-query/droplet admission now runs in real L0 wet pickup/release/coarse lookup. All prior fixture safety work included; no other gameplay redesign. Next bounded audit is saved-emitter-parent versus physical-parent droplet admission; prove actual normal fields/caller first. Android unchanged/on request; main unmerged, full-game gates incomplete.
