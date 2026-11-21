@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 retained-tail original cleanup installed normal PCsource43a8703a/EXE782F5651after7optimized gates and independent3binary/6fresh-profile/3rollback/40geometry audit. No games closed, profile reset, main merge or Androidrebuild. Next bounded normal-game slice is Stage6UID55physical refusal during real transmitter collection, reproduced on old production with identical fixture; full Stage6success remains incomplete.
+
+
 2026-11-21 final optimized retained-tail cleanup candidate passes37exact original L0lifetime/UID-reuse/normal-frame/capture/topology checks,183adjacent physical/common/body/tank checks, normal hostL0/L5, full6585Stage1mission and original projectile/combat/common cleanup. Source-backed raw-parent lifetime gap now implemented/tested/connected; guarded normal installation next. Stage6fullsuccess still blocked by UID55physical contact at collection37, proven identical on previous production header and same corrected fixture; no regression or completed course claim.
 
 
