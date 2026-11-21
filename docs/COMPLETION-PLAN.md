@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 StoneAge1/2and3/4now have optimized current-engine schedule/deployment/mission-route checks across recorded artifacts; Stage3actual lava cue passes after correcting only native fixture placement. Unchanged optimized Stage5full patrol/reinforcement/paired-combat/outcome suite also passes. Stage6next: first thrown error is static physical UID329unavailable in older fixture missing normal startup owners; second protected-switch teardown error masks it. All final natural-route/UI/persistence/40same-candidate requirements remain.
+
+
 2026-11-21 StoneAge1full mission now passes O1through actual native scheduled two-tank deployment, landing, first-wave-attributed factory projectile damage and controlled receiver/hostile cleanup/victory plus factory-loss timer. StoneAge2O0now passes real-map movement/unknown-and-known-quicksand planning, actual strict liquid boundary/pause/detachment/deferred retirement and complete mission graph deployment/terminal gates. Both required test-owner/lifetime observer corrections, not production AI/physics changes. Same-source optimized consolidation is underway; natural human routes and final menu/persistence/all40same-candidate remain unfinished.
 
 
