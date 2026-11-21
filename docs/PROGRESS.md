@@ -1,3 +1,13 @@
+## Stage6remaining refusal narrowed to genuine native contacts (2026-11-21)
+
+O0stoneage6-current-root-stage-v1 exact --stoneage6-mission-test again passes original13startup/rectangle/pause,15scheduled pair/landing/travel and both actual failure routes, then success collection37reports nativeTankStage=contacts at original UID55/group30. Existing root admission, wrapper motion, physical history/animation, root-access/forces/velocity and pose/member preparation have therefore advanced to the actual contact pass. No original owner/guard was bypassed; the only test change prints an existing diagnostic field. Full success remains FAIL.
+
+Next bounded action: refine actual contact-pass failure stage(pair lookup/dispatch, scenery, terrain, boundary or mode/liquid refresh), capturing the original refused target only from the callback actually executed, then resolve its demonstrated owner/dependency. Avoid replaying mutating contact phases or guessed gameplay. Prior production comparison already reproduced same UID/frame; it did not print this narrower stage, so only current candidate contact-stage attribution is new evidence. Installed normal source43a8703a/782F5651and Android35a1ecd7remain unchanged. No compiler/test process live.
+
+## Next Stage6root-stage probe compiling after installed checkpoint (2026-11-21)
+
+Normal43a8703a/782F5651remains installed and protected by installed/optimized tags. Continuing actual Stage6transmitter course: add only existing nativeTankPhysicalFailureDetail to its failure diagnostic; no physical callback, guard, state or schedule change. O0stoneage6-current-root-stage-v1compile live/source frozen. Next exact --stoneage6-mission-test locates its first root-stage refusal; preserve identical old-production comparison and source success/failure assertions. This diagnostic candidate is not a new installed feature.
+
 ## Installed checkpoint preserved; diagnostic build cleanup complete (2026-11-21)
 
 Source43a8703a/normal782F5651installation remains independently verified above. Archived98closed superseded tail/prefix/baseline test executables, objects and logs under bin/build-archive/retained-tail-investigation-20261121with per-file SHA256relocation-index.json; original absolute paths in historical result records resolve through that index. Current optimized-v3candidate/logs, normal game, immediately preceding rollback and original recovery evidence remain accessible. Temporary baseline checkout already removed with source patch and exact mission-function hashes retained(now in that archive). No unique source work or original Downloads evidence deleted.
