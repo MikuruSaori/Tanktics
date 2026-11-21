@@ -549,3 +549,8 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-21 user requests slightly quicker touch Multi-click:250ms instead of300ms; minimap Backspace remains400ms. Verification/install pending.
 2026-11-21 requested250ms Multi-click verified and packaged source1b95f252/APK6B6B3ADF; installation failed after Wi-Fi loss. User explicitly paused delivery/save for later. Last verified phone retains accepted300ms source33f93ab1/APK3363C7EC; do not resume until user requests.
 2026-11-21 user approves two-finger stationary tap toggling original Attack/Ctrl and removing Attack button, queued with250ms Multi-click. No single-tap wait added; only overlapping fresh contacts form chord, motion/drag/pinch cancels. Assign swatch-hold proposal not approved; keep Assign button. Installation paused.
+
+
+## Android circular Pause control (user 2026-11-21)
+
+The user requested a small circular Pause control with a two-bar symbol, corrected from top-right to bottom-right. This is an intentional mobile presentation modernization. Preserve ordinary pause/intro behavior and other touch controls; migrate only the Pause position once, retaining later layout customizations.
