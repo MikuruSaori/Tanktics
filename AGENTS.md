@@ -62,3 +62,7 @@ When investigating play reports, inspect relevant recent play-logs/session-N.jso
 
 ## Android delivery cadence (user 2026-11-20)
 Keep shared Android changes accumulated with core development, preserving Android-specific controls and menu work. Do not rebuild or install Android for every PC update; build/update the phone version when the user requests it. Preserve source/build identities and distinguish prepared source or an archived candidate from the installed phone copy.
+
+
+## Retire superseded placeholders (user 2026-11-21)
+When a native implementation is connected and verified, remove superseded placeholder implementations and their unused hooks, assets and tests. Preserve historical evidence/checkpoints and shared code still required by unmigrated paths; explicitly track any remaining compatibility dependency instead of silently retaining competing owners.
