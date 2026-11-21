@@ -1,3 +1,15 @@
+## TKT-214: sheep class preparation repeats expensive work (2026-11-21)
+
+Resource-profile-v1 optimized L5/L23 actual hosts both EXIT0. Slow resource time is class logic, not graphic/common/publication: later L5max class preflight20.8747ms + commit40.5728ms versus common0.1111ms max; L23max preflight15.4542ms + commit30.9031ms. Existing context wrapper calls independent class once for shared preflight, again for context commit admission, then for commit; no original state is committed by the first two reads. This accounts for three repetitions but is not permission to remove atomic admission or change RNG/AI.
+
+Prepared source records show the slow original sheep use state4 (fully converted/hunting), unlike ordinary white sheep. Read-only navigation/prey/scenery/spatial checks are the remaining cost candidate; time those three exact query helpers before choosing scoped caching or another semantics-preserving optimization. Preserve current diagnostic checkpoint; no gameplay optimization or installed change claimed. Evidence world-research/tkt214-native-resource-profile-20261121.json.
+
+## TKT-214 resource substage diagnostic compiling (2026-11-21)
+
+After e02046fc verified actor-identity checkpoint, finite opt-in timers now split original class9 work into snapshot admission, sheep graphic ownership import, class preflight, class commit/snapshot, shared common processing, and output publication. Each wrapper calls the actual original method once with unchanged short-circuit ordering/results; no skipped AI/effects or invented callback. Six per-step totals reset only when profiling is enabled; disabled path reads no counters. Existing per-class/slow-UID timing remains.
+
+O2 tkt214-native-resource-profile-v1 compile session70991 live; source frozen. Next actual L5/L23 host profiles identify which sheep operation owns measured21-60ms spikes. No optimization yet, no installation; installed4b904c90/68DCD93D is still helper-only correction with scope correction preserved. TKT214 open/rev7.
+
 ## TKT-214: measured slow actors are original sheep (2026-11-21)
 
 Optimized native-actor-profile-v1 actual normal L5/L23/L27 all EXIT0. Class9 owns the large callbacks: L5source70/71/72 UIDs11/12/13 take42.47/45.49/60.18ms; L23source135..138 UIDs38..41take~21..22.6ms, class9aggregate max44.21ms. Original prepared level records independently identify all these actors as role9/subtype4/model593sheep, not inferred from UID/class name. L5tank class2total max4.815ms; L27has no >2ms slow callback. Per-class instrumentation thus identifies sheep update work as the current startup-scene spike source, not a general tank/physics cause.
