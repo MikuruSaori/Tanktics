@@ -1,4 +1,5 @@
 #pragma once
+#include "platform-mobile.h"
 #include <SDL3/SDL.h>
 #include <array>
 #include <algorithm>
@@ -27,7 +28,7 @@ public:
  static bool load(const std::filesystem::path&p,SDL_AudioSpec&spec,std::vector<Uint8>&bytes){Uint8*buf=nullptr;Uint32 n=0;if(!SDL_LoadWAV(p.string().c_str(),&spec,&buf,&n))return false;bool ok=spec.format==SDL_AUDIO_S16LE&&spec.channels==1&&spec.freq>=4000&&spec.freq<=48000&&n>0&&n%2==0;if(ok)bytes.assign(buf,buf+n);SDL_free(buf);return ok;}
  bool open(const std::filesystem::path&p){close();seed=uint32_t(SDL_GetTicks());policy={};for(int i=0;i<7;i++){clips[i]={};if(!load(p/("menu_"+std::to_string(i)+".wav"),clips[i].spec,clips[i].bytes))std::cerr<<"Audio unavailable: menu_"<<i<<".wav: "<<SDL_GetError()<<'\n';}
   if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){std::cerr<<"Audio disabled: "<<SDL_GetError()<<'\n';return false;}
-  audioInitialized=true;SDL_AudioSpec spec{SDL_AUDIO_S16LE,1,22050};stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(!stream){std::cerr<<"Audio disabled: "<<SDL_GetError()<<'\n';return false;}
+  audioInitialized=true;SDL_AudioSpec spec{SDL_AUDIO_S16LE,1,22050};stream=tankticsOpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(!stream){std::cerr<<"Audio disabled: "<<SDL_GetError()<<'\n';return false;}
   // Sample volume 100/127; original tank.ini FXVOL=75 -> master floor(75*127/100)=95.
   if(!setVolume(fxVolume)||!SDL_ResumeAudioStreamDevice(stream)){std::cerr<<"Audio disabled: "<<SDL_GetError()<<'\n';close();return false;}return true;
  }

@@ -4,6 +4,27 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+inline constexpr float tankticsAudioOutputLimit(){
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+ return .5f;
+#else
+ return 1.f;
+#endif
+}
+inline SDL_AudioDeviceID tankticsOpenAudioDevice(SDL_AudioDeviceID id,const SDL_AudioSpec* spec){
+ auto device=SDL_OpenAudioDevice(id,spec);
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+ if(device&&!SDL_SetAudioDeviceGain(device,tankticsAudioOutputLimit())){SDL_CloseAudioDevice(device);return 0;}
+#endif
+ return device;
+}
+inline SDL_AudioStream* tankticsOpenAudioDeviceStream(SDL_AudioDeviceID id,const SDL_AudioSpec* spec,SDL_AudioStreamCallback callback,void* userdata){
+ auto* stream=SDL_OpenAudioDeviceStream(id,spec,callback,userdata);
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+ if(stream&&!SDL_SetAudioDeviceGain(SDL_GetAudioStreamDevice(stream),tankticsAudioOutputLimit())){SDL_DestroyAudioStream(stream);return nullptr;}
+#endif
+ return stream;
+}
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
 void tankticsMobileInitialize();
 void tankticsMobileHaptic();

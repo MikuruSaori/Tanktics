@@ -88,7 +88,7 @@ struct MobileTouchControls {
  void stopStick(){stickX=stickY=0;if(!joystick)return;SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,0);SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,0);SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,false);SDL_UpdateJoysticks();}
  void updateStick(float x,float y,int w,int h){immediateMovement=true;flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;const float radius=h*.105f;float nx=(x-buttonX(buttons[6],w,h))/radius,ny=(y-buttonY(6,h))/radius;const float length=std::hypot(nx,ny);if(length<.12f){stopStick();return;}if(length>1){nx/=length;ny/=length;}stickX=nx;stickY=ny;SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,Sint16(std::lround(nx*32767)));SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,Sint16(std::lround(ny*32767)));SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,true);SDL_UpdateJoysticks();}
 
- void defaults(){for(size_t i=0;i<std::size(buttons);i++)positions[i]={buttons[i].x,buttons[i].y};}
+ void alignPauseEdges(){int width=0,height=0;SDL_GetWindowSize(window,&width,&height);if(width>0&&height>0)positions[0][1]=std::clamp(1.f-(1.f-positions[0][0])*width/height,buttonRadius(0),1.f-buttonRadius(0));} void defaults(){for(size_t i=0;i<std::size(buttons);i++)positions[i]={buttons[i].x,buttons[i].y};alignPauseEdges();}
  void alignRadials(){
   int w=0,h=0;SDL_GetWindowSize(window,&w,&h);if(w<=0||h<=0)return;
   const float mx=buttonX(buttons[4],w,h),my=buttonY(4,h),radius=h*.20f,edge=h*buttonRadius(1),left=float(worldLeft*h/480),bottom=h*.93f;
@@ -98,13 +98,13 @@ struct MobileTouchControls {
   }
  }
  bool loadLayout(){
-  if(layoutPath.empty())return false;std::ifstream file(layoutPath);std::string magic;int version=0;if(!(file>>magic>>version)||magic!="TANKTICS_TOUCH_LAYOUT"||version<1||version>5)return false;
+  if(layoutPath.empty())return false;std::ifstream file(layoutPath);std::string magic;int version=0;if(!(file>>magic>>version)||magic!="TANKTICS_TOUCH_LAYOUT"||version<1||version>6)return false;
   double gain=defaultTouchGain;if(version>=3){std::string key;if(!(file>>key>>gain)||key!="sensitivity"||!std::isfinite(gain)||gain<minTouchGain||gain>maxTouchGain)return false;}
   auto next=positions;std::array<bool,7> found{};const size_t count=version==1?6:next.size();
   for(size_t n=0;n<count;n++){int i;float x,y;if(!(file>>i>>x>>y)||i<0||i>=int(count)||found[i]||!std::isfinite(x)||!std::isfinite(y)||y<0||y>1||(x<0&&!(version>=4&&i>=1&&i<=4&&x>=-640)&&x!=buttons[i].x&&!(i>=1&&i<=4&&(x==-50.4f||x==-55.6f||x==-146.8f))&&!(version==1&&((i==2&&x==-215)||(i>=1&&i<=4&&x==-64))))||x>1)return false;found[i]=true;next[i]={x,y};}
-  positions=next;touchGain=gain;if(version<4)alignRadials();if(version<5){positions[0]={buttons[0].x,buttons[0].y};saveLayout();}return true;
+  positions=next;touchGain=gain;if(version<4)alignRadials();if(version<5)positions[0]={buttons[0].x,buttons[0].y};if(version<6){alignPauseEdges();saveLayout();}return true;
  }
- bool saveLayout()const{if(layoutPath.empty())return false;const auto temporary=layoutPath.string()+".tmp";{std::ofstream f(temporary);if(!f)return false;f.precision(9);f<<"TANKTICS_TOUCH_LAYOUT 5\nsensitivity "<<touchGain<<'\n';for(size_t i=0;i<positions.size();i++)f<<i<<' '<<positions[i][0]<<' '<<positions[i][1]<<'\n';if(!f)return false;}std::error_code error;std::filesystem::rename(temporary,layoutPath,error);if(error){error.clear();std::filesystem::copy_file(temporary,layoutPath,std::filesystem::copy_options::overwrite_existing,error);if(!error){std::error_code cleanup;std::filesystem::remove(temporary,cleanup);}}if(error)SDL_Log("Mobile touch layout save failed: %s",error.message().c_str());return !error;}
+ bool saveLayout()const{if(layoutPath.empty())return false;const auto temporary=layoutPath.string()+".tmp";{std::ofstream f(temporary);if(!f)return false;f.precision(9);f<<"TANKTICS_TOUCH_LAYOUT 6\nsensitivity "<<touchGain<<'\n';for(size_t i=0;i<positions.size();i++)f<<i<<' '<<positions[i][0]<<' '<<positions[i][1]<<'\n';if(!f)return false;}std::error_code error;std::filesystem::rename(temporary,layoutPath,error);if(error){error.clear();std::filesystem::copy_file(temporary,layoutPath,std::filesystem::copy_options::overwrite_existing,error);if(!error){std::error_code cleanup;std::filesystem::remove(temporary,cleanup);}}if(error)SDL_Log("Mobile touch layout save failed: %s",error.message().c_str());return !error;}
  void layoutEditor(bool value,bool fullSize=false){if(editing==value)return;if(!value)saveLayout();reset();editing=value;fullSizeControls=fullSize;arranging=false;controlsFocus=0;controlsNavigation=controllerMode;}
  void editorDone(){if(arranging){saveLayout();reset();arranging=false;return;}layoutEditor(false);for(auto type:{SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP}){SDL_Event e{};e.type=type;e.key.windowID=SDL_GetWindowID(window);e.key.key=SDLK_ESCAPE;e.key.down=type==SDL_EVENT_KEY_DOWN;SDL_PushEvent(&e);}}
  static int toolbar(float x,float y,int w,int h){if(y<h*.93f)return -1;if(x>w*.86f)return 0;if(x>w*.65f&&x<w*.84f)return 1;return -1;}

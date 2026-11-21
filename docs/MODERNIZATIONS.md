@@ -554,3 +554,8 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 ## Android circular Pause control (user 2026-11-21)
 
 The user requested a small circular Pause control with a two-bar symbol, corrected from top-right to bottom-right. This is an intentional mobile presentation modernization. Preserve ordinary pause/intro behavior and other touch controls; migrate only the Pause position once, retaining later layout customizations.
+
+
+## Android audio ceiling and Pause padding (user 2026-11-21)
+
+Cap mobile playback output at half amplitude across SDL gameplay/music/menu/outcome/native-movie devices and Java movie playback, retaining full-range sliders and the original relative mix. PC audio is unchanged. Preserve Pause's right-edge distance and move it upward so bottom padding matches; migrate only Pause Y once, keeping later custom layout edits.

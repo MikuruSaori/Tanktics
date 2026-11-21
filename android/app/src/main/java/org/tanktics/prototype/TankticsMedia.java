@@ -74,7 +74,7 @@ final class TankticsMedia {
         try {
             s.surface=new Surface(texture);s.player=new MediaPlayer();
             s.player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
-            s.player.setSurface(s.surface);float gain=(s.volume*127/100)/127f;s.player.setVolume(gain,gain);
+            s.player.setSurface(s.surface);float gain=.5f*(s.volume*127/100)/127f;s.player.setVolume(gain,gain);
             s.player.setOnErrorListener((p,what,extra)->{if(s.player==p)finish(s,MoviePlaybackState.FAILED,"Movie decoder error "+what+"/"+extra);return true;});
             s.player.setOnCompletionListener(p->{if(s.player==p)finish(s,MoviePlaybackState.FINISHED,"");});
             s.player.setOnVideoSizeChangedListener((p,w,h)->{if(s.player==p)layout(s);});

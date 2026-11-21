@@ -1,4 +1,5 @@
 #pragma once
+#include "platform-mobile.h"
 #include "crash-report.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -44,7 +45,7 @@ public:
  WorldAudio()=default;WorldAudio(const WorldAudio&)=delete;WorldAudio& operator=(const WorldAudio&)=delete;~WorldAudio(){close();}
  static float gainFor(int percent){return float(std::clamp(percent,0,100)*127/100)/127.0f;}
  static int settingsVolume(const std::string& filename){std::ifstream f(filename);std::string line;int value=75;while(std::getline(f,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();if(line.rfind("FXVOL=",0)!=0)continue;try{size_t used=0;const auto text=line.substr(6);int n=std::stoi(text,&used);if(used==text.size()&&n>=0&&n<=100)value=n;}catch(...) {}}return value;}
- bool open(WorldAudioData cache,const std::string& settings=""){close();data=std::move(cache);fxVolume=settingsVolume(settings.empty()?std::string(SDL_GetBasePath()?SDL_GetBasePath():"")+"../native-settings.ini":settings);if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){warning("disabled");return false;}audioInitialized=true;SDL_AudioSpec output{SDL_AUDIO_S16LE,2,22050};device=SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&output);if(!device){warning("disabled");close();return false;}
+ bool open(WorldAudioData cache,const std::string& settings=""){close();data=std::move(cache);fxVolume=settingsVolume(settings.empty()?std::string(SDL_GetBasePath()?SDL_GetBasePath():"")+"../native-settings.ini":settings);if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){warning("disabled");return false;}audioInitialized=true;SDL_AudioSpec output{SDL_AUDIO_S16LE,2,22050};device=tankticsOpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&output);if(!device){warning("disabled");close();return false;}
   SDL_AudioSpec input{SDL_AUDIO_S16LE,2,22050};std::array<SDL_AudioStream*,16> streams{};size_t next=0;for(auto& voice:voices){voice.stream=SDL_CreateAudioStream(&input,&output);if(!voice.stream){warning("stream creation failed");close();return false;}streams[next++]=voice.stream;}for(auto& loop:loops){loop.stream=SDL_CreateAudioStream(&input,&output);if(!loop.stream){warning("loop stream creation failed");close();return false;}if(!SDL_SetAudioStreamGetCallback(loop.stream,loopDemand,&loop)){warning("loop callback failed");close();return false;}streams[next++]=loop.stream;}response.stream=SDL_CreateAudioStream(&input,&output);if(!response.stream){warning("response stream creation failed");close();return false;}streams[next++]=response.stream;if(!SDL_BindAudioStreams(device,streams.data(),int(streams.size()))||!SDL_ResumeAudioDevice(device)){warning("device setup failed");close();return false;}nativePlayback.initialize(true);return true;
  }
  //Native response timing reads the real sample metadata even without a playback device.
