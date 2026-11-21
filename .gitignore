@@ -129,6 +129,7 @@
 !/native-prototype/menu-audio-findings.md
 !/native-prototype/menu-audio.h
 !/native-prototype/menu-button-art.h
+!/native-prototype/menu-frame-mask.h
 !/native-prototype/menu-options.h
 !/native-prototype/menu-pasture-framing.h
 !/native-prototype/mission-results-menu.h
@@ -256,6 +257,7 @@
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
 !/native-prototype/world-magnet-effects.h
+!/native-prototype/world-menu-pasture-cameo.h
 !/native-prototype/world-menu-pasture.h
 !/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h

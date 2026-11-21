@@ -1,5 +1,6 @@
 #pragma once
 #include "menu-button-art.h"
+#include "menu-frame-mask.h"
 // User-accepted default pause menu. Uses original frontend assets;
 // its layout, silhouette mask and shadows are presentation modernizations.
 struct GameplayPauseArt {
@@ -59,13 +60,8 @@ struct GameplayPauseArt {
    for(int y=0;y<40;y++)for(int x=0;x<466;x++)source[size_t(y+424)*640+x+90]=helpBackground[size_t(y)*466+x];
    // Explicit scanline silhouette follows the original colored outer contour.
    // Fill its interior regardless of pixel darkness; never flood through shadows.
-   std::array<int,480> left,right,footerLeft,footerRight;left.fill(640);right.fill(-1);footerLeft.fill(640);footerRight.fill(-1);
-   for(int y=0;y<480;y++)for(int x=0;x<640;x++){const int k=background[size_t(y)*640+x]*3;const int r=palette[k],g=palette[k+1],b=palette[k+2];if(std::max({r,g,b})>32){left[y]=std::min(left[y],x);right[y]=std::max(right[y],x);}if(y>=417&&r>32&&r>g*2&&r>b*2){footerLeft[y]=std::min(footerLeft[y],x);footerRight[y]=std::max(footerRight[y],x);}}
-   for(int y=40;y<418;y++)right[y]=std::max(right[y],631);
-   // Carry the same three dark edge pixels around the original lower-right
-   // blue rail curve until it disappears behind the red footer label.
-   for(int y=418;y<=448;y++){int railEdge=-1;for(int x=580;x<640;x++){const int k=background[size_t(y)*640+x]*3;if(palette[k+1]>palette[k]&&palette[k+2]>palette[k]&&std::max(palette[k+1],palette[k+2])>32)railEdge=x;}if(railEdge>=0)right[y]=std::max(right[y],std::min(639,railEdge+3));}
-   auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(int y=0;y<480;y++)for(int x=0;x<640;x++){const bool body=x>=left[y]&&x<=right[y];const bool footerShadow=y>=3&&x>=footerLeft[y-3]+2&&x<=footerRight[y-3]+2;if(body||footerShadow)pixels[size_t(y)*640+x]=color(source[size_t(y)*640+x]);}
+   const auto frameCoverage=MenuFrameMask::coverage(background,palette);
+   auto& pixels=surroundArt[size_t(frame)];pixels.assign(640*480,0);for(size_t i=0;i<pixels.size();i++)if(frameCoverage[i])pixels[i]=color(source[i]);
 
    // User-marked one-pixel cutout beneath the lower-left rail curve.
    pixels[435*640+10]=0;

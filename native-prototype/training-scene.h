@@ -17,7 +17,8 @@ struct MenuPastureBackdrop {
  bool unavailable=false;
  MenuPastureBackdrop();
  ~MenuPastureBackdrop();
- void draw(SDL_Renderer* renderer);
+ void draw(SDL_Renderer* renderer,int fxVolume=0);
+ void suspend();
 };
 
 // Shared between the frontend and both gameplay scenes for the optional

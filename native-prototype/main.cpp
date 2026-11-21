@@ -26,6 +26,7 @@
 #include "audio-tests.h"
 #include "training-scene.h"
 #include "menu-button-art.h"
+#include "menu-frame-mask.h"
 #include "crash-report.h"
 #include "startup-movie.h"
 #include "startup-movie-tests.h"
@@ -469,6 +470,9 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  bool startupPlayed=false;
  if(interactive&&!previewRequested&&!flamethrowerDemo&&!toolboxCheck&&!iceBlasterCheck){const auto result=playStartup(window,renderer,home,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);if(GameplayWindow::fullscreenKey(event)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);menu.saveSettings(home/"native-settings.ini");}return false;});if(result==StartupResult::Quit)menu.quit=true;startupPlayed=true;}
  if(interactive&&!menu.quit)soundtrack.frontend();
+ #ifdef __ANDROID__
+ const auto menuFrameCoverage=MenuFrameMask::coverage(Menu::read(home/"assets/base.idx",640*480),menu.palette);SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+#endif
  std::vector<unsigned char>rgba(640*480*4),cursorRGBA(36*36*4);Uint64 lastTitle=SDL_GetTicks(),lastCursor=lastTitle,lastHeld=lastTitle,lastCredits=lastTitle;int verifyStep=0;bool capture=false;
  fs::create_directories(captures);
   if(levelTest){const int result=levelIntegrationTests(menu,audio,home,window,renderer);SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();return result;}
@@ -481,18 +485,38 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  MenuGamepadNavigation menuPad(startupPlayed);MenuStartupHandoff startupHandoff(startupPlayed,SDL_GetTicks());bool textInput=false;
  menu.galleryLoadingFrame=[&](){const auto panel=Menu::read(home/"assets/gallery-loading.idx",640*480);for(size_t i=0;i<panel.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[panel[i]*3+c];rgba[i*4+3]=255;}require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
 #ifdef __ANDROID__
- pasture.draw(renderer);
+ pasture.draw(renderer,menu.fxVolume);
 #endif
- SDL_RenderTexture(renderer,texture,nullptr,nullptr);tankticsRenderPresent(renderer);menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());};
- while(!menu.quit){SDL_Event e;while(tankticsPollEvent(&e)){tankticsObserveInputDevice(e);if(menu.confirm)menu.help=tankticsControllerLastInput?"ARE YOU SURE? X/O":originalText(346);if(startupHandoff.consume(e))continue;if(menuPad.event(e,menu,window))continue;if(e.type==SDL_EVENT_TEXT_INPUT){menu.saveEditText(e.text.text);continue;}if(e.type==SDL_EVENT_KEY_DOWN&&menu.saveEditKey(e.key.key))continue;if(menu.activateKey(e)||menu.navigateKey(e))continue;if(GameplayWindow::fullscreenKey(e)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");continue;}require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN)menu.cursorClicked();menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST)menuPad.cancel(menu);else if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_Y)menu.answer(true);if(e.key.key==SDLK_N)menu.answer(false);if(!interactive&&e.key.key==SDLK_F12)capture=true;if(e.key.key==SDLK_F8&&!previewLevel.empty())previewRequested=true;}}if(startupHandoff.waiting){int count=0;const bool* keys=SDL_GetKeyboardState(&count);bool held=SDL_GetMouseState(nullptr,nullptr)!=0;for(int i=0;i<count;i++)held|=keys[i];if(menuPad.pad)for(int button=0;button<SDL_GAMEPAD_BUTTON_COUNT;button++)held|=SDL_GetGamepadButton(menuPad.pad,SDL_GamepadButton(button));startupHandoff.drained(SDL_GetTicks(),held);}else menuPad.tick(menu,window);if(textInput!=(menu.editingSaveSlot>=0||menu.editingHighScore>=0)){textInput=menu.editingSaveSlot>=0||menu.editingHighScore>=0;if(textInput)SDL_StartTextInput(window);else SDL_StopTextInput(window);}menu.advanceResults();audio.pump();if(interactive){if(menu.screen!=31)soundtrack.pump();else if(soundtrack.nextMenu.exchange(false)){soundtrack.stop();menu.galleryPlaying=0;}}
+ SDL_RenderTexture(renderer,texture,nullptr,nullptr);tankticsRenderPresent(renderer);
+#ifdef __ANDROID__
+ pasture.suspend();
+#endif
+ menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());};
+ while(!menu.quit){SDL_Event e;while(tankticsPollEvent(&e)){tankticsObserveInputDevice(e);if(menu.confirm)menu.help=tankticsControllerLastInput?"ARE YOU SURE? X/O":originalText(346);if(startupHandoff.consume(e))continue;if(menuPad.event(e,menu,window))continue;if(e.type==SDL_EVENT_TEXT_INPUT){menu.saveEditText(e.text.text);continue;}if(e.type==SDL_EVENT_KEY_DOWN&&menu.saveEditKey(e.key.key))continue;if(menu.activateKey(e)||menu.navigateKey(e))continue;if(GameplayWindow::fullscreenKey(e)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");continue;}require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN)menu.cursorClicked();menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menuPad.cancel(menu);
+#ifdef __ANDROID__
+ pasture.suspend();
+#endif
+ }else if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_Y)menu.answer(true);if(e.key.key==SDLK_N)menu.answer(false);if(!interactive&&e.key.key==SDLK_F12)capture=true;if(e.key.key==SDLK_F8&&!previewLevel.empty())previewRequested=true;}}if(startupHandoff.waiting){int count=0;const bool* keys=SDL_GetKeyboardState(&count);bool held=SDL_GetMouseState(nullptr,nullptr)!=0;for(int i=0;i<count;i++)held|=keys[i];if(menuPad.pad)for(int button=0;button<SDL_GAMEPAD_BUTTON_COUNT;button++)held|=SDL_GetGamepadButton(menuPad.pad,SDL_GamepadButton(button));startupHandoff.drained(SDL_GetTicks(),held);}else menuPad.tick(menu,window);if(textInput!=(menu.editingSaveSlot>=0||menu.editingHighScore>=0)){textInput=menu.editingSaveSlot>=0||menu.editingHighScore>=0;if(textInput)SDL_StartTextInput(window);else SDL_StopTextInput(window);}menu.advanceResults();audio.pump();if(interactive){if(menu.screen!=31)soundtrack.pump();else if(soundtrack.nextMenu.exchange(false)){soundtrack.stop();menu.galleryPlaying=0;}}
   if(menu.displaySettingsDirty){GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");menu.displaySettingsDirty=false;}
   if(menu.requestedMusic>=0){const int track=menu.requestedMusic;menu.requestedMusic=-1;try{if(track)soundtrack.play(track);else soundtrack.stop();}catch(const std::exception& error){menu.notice="This music track could not be opened.";menu.galleryPlaying=0;std::cerr<<error.what()<<std::endl;}}
 #ifdef __ANDROID__
-  if(menu.requestedControls){menu.requestedControls=false;menu.quit=tankticsMobileOpenControls(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);});menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+  if(menu.requestedControls){pasture.suspend();menu.requestedControls=false;menu.quit=tankticsMobileOpenControls(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);});menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
 #endif
-  if(menu.requestedMovie>=0){const int movie=menu.requestedMovie;menu.requestedMovie=-1;const int track=soundtrack.track;const bool half=soundtrack.half;soundtrack.stop();const auto soundDeadline=SDL_GetTicks()+audio.duration(0)+audio.duration(1)+20;do{audio.pump();if(!audio.busy())break;SDL_Delay(1);}while(SDL_GetTicks()<soundDeadline);if(menu.galleryLoadingFrame)menu.galleryLoadingFrame();try{const auto result=playMediaMovie(window,renderer,home,movie,menu.fxVolume,[&](const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");return true;});if(result==StartupResult::Quit)menu.quit=true;else if(result==StartupResult::Unavailable)menu.notice="This animation could not be opened.";}catch(const std::exception& error){menu.notice="This animation could not be opened.";std::cerr<<error.what()<<std::endl;}if(track>=0)soundtrack.play(track,half);menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
-  if(previewRequested){enterScene(menu,audio,home,window,renderer,false,false,previewLevel,menu.smoothMotion,interactive?&soundtrack:nullptr);previewRequested=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
-  if(menu.requestedLevel>=0){enterScene(menu,audio,home,window,renderer,false,flamethrowerDemo,"",menu.smoothMotion,interactive?&soundtrack:nullptr,toolboxCheck,iceBlasterCheck);flamethrowerDemo=false;toolboxCheck=false;iceBlasterCheck=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+  if(menu.requestedMovie>=0){
+#ifdef __ANDROID__
+ pasture.suspend();
+#endif
+ const int movie=menu.requestedMovie;menu.requestedMovie=-1;const int track=soundtrack.track;const bool half=soundtrack.half;soundtrack.stop();const auto soundDeadline=SDL_GetTicks()+audio.duration(0)+audio.duration(1)+20;do{audio.pump();if(!audio.busy())break;SDL_Delay(1);}while(SDL_GetTicks()<soundDeadline);if(menu.galleryLoadingFrame)menu.galleryLoadingFrame();try{const auto result=playMediaMovie(window,renderer,home,movie,menu.fxVolume,[&](const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");return true;});if(result==StartupResult::Quit)menu.quit=true;else if(result==StartupResult::Unavailable)menu.notice="This animation could not be opened.";}catch(const std::exception& error){menu.notice="This animation could not be opened.";std::cerr<<error.what()<<std::endl;}if(track>=0)soundtrack.play(track,half);menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+  if(previewRequested){
+#ifdef __ANDROID__
+ pasture.suspend();
+#endif
+ enterScene(menu,audio,home,window,renderer,false,false,previewLevel,menu.smoothMotion,interactive?&soundtrack:nullptr);previewRequested=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+  if(menu.requestedLevel>=0){
+#ifdef __ANDROID__
+ pasture.suspend();
+#endif
+ enterScene(menu,audio,home,window,renderer,false,flamethrowerDemo,"",menu.smoothMotion,interactive?&soundtrack:nullptr,toolboxCheck,iceBlasterCheck);flamethrowerDemo=false;toolboxCheck=false;iceBlasterCheck=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
  Uint64 now=SDL_GetTicks();if(!verifyMenus)menu.advanceCredits(now-lastCredits);lastCredits=now;if(now-lastTitle>=75){menu.advanceEmblem();lastTitle=now;}if(now-lastCursor>=75){menu.cursor=(menu.cursor+1)%10;lastCursor=now;}
  if(now-lastHeld>=20){menu.heldTick();lastHeld=now;}
  if(verify){menu.emblem=0;menu.cursor=0;if(verifyStep==0)menu.motion(320,240);if(verifyStep==1)menu.motion(60,150);if(verifyStep==2)menu.button(true);if(verifyStep==3){menu.motion(0,0);menu.button(false);menu.motion(400,150);menu.button(true);menu.button(false);}if(verifyStep==4){menu.motion(260,350);menu.button(false);}capture=true;}
@@ -500,10 +524,16 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(verifyMenus){static constexpr int order[]={1,2,3,4,5,6,21,24,21,8,9,11,30,31};menu.loadScreen(order[verifyStep]);menu.emblem=0;menu.cursor=0;menu.motion(320,240);if(verifyStep==8)menu.advanceCredits(10000);capture=true;}
 
 
- auto indexed=menu.compose();for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];rgba[i*4+3]=255;}
+ auto indexed=menu.compose();for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];
+#ifdef __ANDROID__
+ rgba[i*4+3]=menuFrameCoverage[i]?255:0;
+#else
+ rgba[i*4+3]=255;
+#endif
+ }
  require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
 #ifdef __ANDROID__
- pasture.draw(renderer);
+ pasture.draw(renderer,menu.fxVolume);
 #endif
  SDL_RenderTexture(renderer,texture,nullptr,nullptr);
  if(!menu.notice.empty()){SDL_SetRenderDrawColor(renderer,0,0,0,240);SDL_FRect strip{0,464,640,16};SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,252,252,252,255);SDL_RenderDebugText(renderer,8,468,menu.notice.c_str());}

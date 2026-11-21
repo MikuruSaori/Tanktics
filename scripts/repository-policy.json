@@ -313,6 +313,8 @@
     "native-prototype/world-menu-pasture.h",
     "native-prototype/menu-pasture-framing.h",
     "android/tests/menu-pasture-framing.cpp",
-    "android/tests/menu-pasture-scene.cpp"
+    "android/tests/menu-pasture-scene.cpp",
+    "native-prototype/menu-frame-mask.h",
+    "native-prototype/world-menu-pasture-cameo.h"
   ]
 }

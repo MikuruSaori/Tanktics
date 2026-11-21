@@ -9,7 +9,7 @@ struct MenuPastureBackdrop::State {
  ContactWorld ground=decodeContact(levelBytes("training2","-contact.bin"),levelDefinition("L:25").index,levelDefinition("L:25").dimension);
  std::vector<Water> waters=decodeWaterLayers(levelBytes("training2","-water-layers.bin"),world);
  SheepAnimations sheep=decodeSheepAnimations(levelBytes("shared","-sheep-animations.bin"));
- struct Grazer {double x,z;int px,py,yaw;ModelAnimationClock clock;double previousX=0,previousZ=0;SheepNavigation::Choice goal;int mode=8,timer=50,speed=6553,direction=0;uint32_t seed=1;};
+ struct Grazer {double x,z;int px,py,yaw;ModelAnimationClock clock;double previousX=0,previousZ=0;SheepNavigation::Choice goal;int mode=8,timer=50,speed=6553,direction=0;uint32_t seed=1;int burnTicks=0;double panicX=1,panicZ=0;};
  std::vector<Grazer> flock;
  std::map<std::pair<int,int>,PartMeshImage> images;
  std::vector<uint32_t> pixels;
@@ -18,6 +18,7 @@ struct MenuPastureBackdrop::State {
  Camera camera;
  int width=0;
  Uint64 clock=0,painted=~Uint64(0);
+ #include "world-menu-pasture-cameo.h"
  ~State(){if(texture)SDL_DestroyTexture(texture);}
 
  void layout(int nextWidth){
@@ -38,7 +39,7 @@ struct MenuPastureBackdrop::State {
   for(const auto& candidate:candidates){auto grazer=candidate.second;
    bool close=false;for(const auto& other:flock)if(std::hypot(double(grazer.px-other.px),double(grazer.py-other.py))<42)close=true;
    if(close)continue;grazer.seed=candidate.first|1u;grazer.previousX=grazer.x;grazer.previousZ=grazer.z;grazer.direction=int(candidate.first%8);grazer.timer=10+int(candidate.first%66);
-   grazer.clock.start(4,sheep.programs[4]);for(size_t phase=0;phase<flock.size()%7;phase++)grazer.clock.step(sheep.programs[4]);flock.push_back(grazer);if(flock.size()>=72)break;
+   grazer.clock.start(4,sheep.programs[4]);for(size_t phase=0;phase<flock.size()%7;phase++)grazer.clock.step(sheep.programs[4]);flock.push_back(grazer);if(flock.size()>=48)break;
   }
   std::sort(flock.begin(),flock.end(),[](const auto& a,const auto& b){return a.py<b.py;});
   if(flock.empty())throw std::runtime_error("No original grass cells visible beside menu");
@@ -53,23 +54,27 @@ struct MenuPastureBackdrop::State {
  }
  int bearing(double dx,double dz)const{const int x=int(std::trunc(dx*65536)),z=int(std::trunc(dz*65536)),ax=std::abs(x),az=std::abs(z);int angle=ax>az?1024-terrainAlignmentAngle(az,ax,sheep.meshes.terrainAtan):terrainAlignmentAngle(ax,az,sheep.meshes.terrainAtan);if(x<0)return (z<0?angle+2048:-angle)&4095;return (z<0?2048-angle:angle)&4095;}
  void step(Grazer& g){
+  if(g.burnTicks){stepBurned(g);return;}const int before=g.mode;
   g.previousX=g.x;g.previousZ=g.z;auto rng=[&](){return random(g);};
   const SheepNavigation::Queries queries{[&](int x,int z){return openGrass(x+.5,z+.5,&g);},[&](int x,int z){return ground.material(x/65536.0,z/65536.0);},[](int){return false;}};
   if(g.mode==8){if(g.timer)--g.timer;else{g.goal=SheepNavigation::initialize(int32_t(g.x*65536),int32_t(g.z*65536),ground.dimension,g.direction,0,queries,rng);if(g.goal.valid()){g.direction=g.goal.direction;g.mode=2;g.timer=g.goal.timer;program(g,g.goal.animation-0x4017);}else g.timer=30;}}
   else if(g.mode==2){if(g.timer)--g.timer;else{const int target=bearing(g.goal.x/65536.0-g.x,g.goal.z/65536.0-g.z);if(SheepNavigation::angleDistance(target,g.yaw)>61){g.yaw=(g.yaw+SheepNavigation::turnStep(target,g.yaw,rng))&4095;program(g,0);}else{g.yaw=target;g.speed=6553+int(rng()%3278);g.mode=1;g.timer=80;program(g,0);}}}
   else{const double dx=g.goal.x/65536.0-g.x,dz=g.goal.z/65536.0-g.z,d=std::hypot(dx,dz),speed=g.speed/65536.0;if(d<.15||!g.timer){g.mode=8;g.timer=50+int(rng()%26);program(g,4);}else{--g.timer;const double scale=std::min(speed,d)/d,nx=g.x+dx*scale,nz=g.z+dz*scale;if(openGrass(nx,nz,&g)){g.yaw=bearing(dx,dz);g.x=std::round(nx*65536)/65536;g.z=std::round(nz*65536)/65536;}else{g.mode=8;g.timer=10+int(rng()%20);program(g,4);}}}
+  if(before!=8&&g.mode==8)grazeSound(g);
   g.clock.step(sheep.programs[g.clock.program]);
  }
  void paint(Uint64 now){
   if(!clock)clock=now;const auto steps=std::min<Uint64>(20,(now-clock)/49);
-  if(steps){for(Uint64 n=0;n<steps;n++)for(auto& grazer:flock)step(grazer);clock=now-(now-clock)%49;}
+  if(steps){for(Uint64 n=0;n<steps;n++)stepBackground();clock=now-(now-clock)%49;}
   if(painted==now)return;
   struct RestoreWidth {int previous=W;~RestoreWidth(){W=previous;}} restore;
   W=width;frame(world,camera,pixels.data(),width*4,nullptr,false);
   for(const auto& water:waters)if(water.type==1)waterFrame(water,world.palette,int(camera.x),int(camera.y),int(now/49),pixels.data(),width*4);
   const double alpha=std::clamp(double(now-clock)/49.0,0.0,1.0);
   std::vector<size_t> order(flock.size());for(size_t i=0;i<order.size();i++)order[i]=i;std::sort(order.begin(),order.end(),[&](size_t a,size_t b){return flock[a].x+flock[a].z<flock[b].x+flock[b].z;});
+  bool tankDrawn=false;
   for(size_t index:order){const auto& grazer=flock[index];const double x=grazer.previousX+(grazer.x-grazer.previousX)*alpha,z=grazer.previousZ+(grazer.z-grazer.previousZ)*alpha;const int yaw=((grazer.yaw+32)&4095)&~63;
+   if(cameoActive&&!tankDrawn&&x+z>=cameoX+cameoZ){renderCameo(alpha);tankDrawn=true;}
    const double height=ground.height(x,z)/65536.0;const int px=int(std::lround((x-z)*24+(ground.dimension-1)*24+48-camera.x)),py=int(std::lround((x+z)*12+234-height*(6*7.9289566e-05*65536)-camera.y));const int margin=(width-640)/2;
    if(px < -128||px>width+128||py < -128||py>608||(px>margin+128&&px<width-margin-128))continue;
    const int mesh=sheep.frames[grazer.clock.program][grazer.clock.frame];const auto key=std::make_pair(mesh,yaw);
@@ -79,8 +84,9 @@ struct MenuPastureBackdrop::State {
    const ContactVector position{x,ground.height(x,z)/65536.0,z};
    objectGroundShadowFrame(ground,model.model,bounds,position,yaw,world.palette,int(camera.x),int(camera.y),pixels.data(),width*4);
    Scenery scene;scene.sprites.push_back(found->second.sprite);scene.instances.push_back({px+found->second.x,py+found->second.y,0});
-   sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);
+   sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);renderBurning(grazer,x,z);
   }
+  if(!tankDrawn)renderCameo(alpha);
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());painted=now;
  }
  void draw(SDL_Renderer* renderer,int canvas){
@@ -98,8 +104,9 @@ struct MenuPastureBackdrop::State {
 };
 MenuPastureBackdrop::MenuPastureBackdrop()=default;
 MenuPastureBackdrop::~MenuPastureBackdrop()=default;
-void MenuPastureBackdrop::draw(SDL_Renderer* renderer){
+void MenuPastureBackdrop::suspend(){if(state)state->configureAudio(0);}
+void MenuPastureBackdrop::draw(SDL_Renderer* renderer,int fxVolume){
  int w=0,h=0;if(unavailable||!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0||w*3<=h*4)return;
- try{if(!state)state=std::make_unique<State>();state->draw(renderer,std::clamp(int(std::lround(w*480.0/h)),641,1600));}
+ try{if(!state)state=std::make_unique<State>();state->configureAudio((SDL_GetWindowFlags(SDL_GetRenderWindow(renderer))&SDL_WINDOW_INPUT_FOCUS)?fxVolume:0);state->draw(renderer,std::clamp(int(std::lround(w*480.0/h)),641,1600));}
  catch(const std::exception& error){unavailable=true;state.reset();SDL_Log("Optional menu pasture unavailable; menu continues: %s",error.what());}
 }
