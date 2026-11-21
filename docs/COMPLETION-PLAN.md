@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 guarded-source full ordinary optimized and full AddressSanitizer powerup aggregates both EXIT0. Demonstrated test-only negative-index read is fixed; original later AV is non-reproduced and retained without causal closure. Next reachable shared gap candidate is actual class20-vs19 admission: use retained original first-argument pointer-byte evidence, prove normal wet-powerup/drop encounter and response readiness before binding. No new install, PC91993682/56CBF216 unchanged.
+
 2026-11-21 address checking found and fixed a test-only negative level-record index in resource pair selection; matching29 fixture selectors now guard provenance too. Focused pair72/guided68934 and full ASan powerup aggregate EXIT0. Initial later optimized AV still not causally attributed; ordinary optimized guarded-source consolidation next. No production or installed change; PC91993682/56CBF216 and Android unchanged.
 
 2026-11-21 optimized full powerup aggregate repeat1 EXIT0 on source093289e4, through final Training3 course. Latest legacy/adapter fixtures now have optimized coverage. First same-artifact run had unexplained0xC0000005 near guided area/retirement; debugger target and independent ordinary repeat both exited0, so retain unresolved diagnostic and capture exact stage/location if it recurs. No normal installation, full-game certification or crash fix inferred. Next bounded diagnosis before broader route audit; PC91993682/56CBF216 unchanged.
