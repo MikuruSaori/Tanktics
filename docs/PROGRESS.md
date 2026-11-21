@@ -1,4 +1,12 @@
-## TKT-246/247 native presentation sync — merged/tested, packaging next (2026-11-21)
+## Pink/White palette labels — tested, quick package follow-up next (2026-11-21)
+
+User requests Purple labelled Pink and Grey labelled White. Labels now Blue/White/Yellow/Red/Pink/Green; actual native group numbers, artwork, face colours and membership are unchanged. Fresh3255 SDL/touch/artwork-extent plus55 original group checks PASS. Build/install label-only follow-up over verified3100eaa0 native presentation fix below; preserve exact rollback/private state. No separate validation ticket for label wording.
+
+## TKT-246/247 native presentation sync — INSTALLED (2026-11-21)
+
+Clean merge3100eaa0f81c1ce6953be49b29db63745fc7c377 contains full verified35e1fa9b ancestry. ARM64/Java build SUCCESS3m39s, signature verified. Actual phone base.apk B3F7FC8D2E2869721B7DA5949A422795E33C532DE829C18433AD28668E7A593A readback matches signed package. Packaged native9D952FFC7679EBE4F1EEA89431391F7A6857C5AB1AC9ED68574D71BEE424D8BC and exact symbolsBB728498082B867AC758643D325E8CF9918CE796A77411C08064AE37719A02E4 archived under excluded android/build-archive/mobile-native-presentation-3100eaa0-20261121 with source/build/signature/rollback/private backup/readback. Prior actualA77EF4A1 preserved. Seven private files/two saves byte/hash backed up and unchanged after install and COLD launch Statusok/PID10459; no own startup fatal lines. No actual-phone visual acceptance inferred.
+
+Appended exact Android delivery to existing TKT246ready/rev4 and247ready/rev5; verified validation objects unchanged, preserving pending PC steps/build snapshots and user-only verdicts. Fresh3255 SDL host/touch/artwork-extent+55group checks are new; core13optimized engine gates remain historical PC evidence. No main/PC merge. User immediately requests label-only follow-up above; keep one Android owner through that quick package, then release shared freeze.
 
 Core GO received:35e1fa9b797f9cee09157f002fc751b1be55a82c verified with13 exact optimized gates and installed/audited normal PC. Primary Android delivery candidate current installed97bb8ecb/APKA77EF4A1 plus full35e1 ancestry. Ordinary StoneAge1 assigns/recalls all six groups and ungroups: original per-instance radar colours must reach genuine native face-colour setter before staging. Ordinary StoneAge2 enemy hover/patrol and authored beacon arrows must render once through native host; friendly hover modernization and nonnative compatibility remain. Source hooks are applyTankGroupColors publish callback, LevelTankSelection.nativeHoverRendered selective images117..122, and SourceMissionHighlights nativeWorldDestination forwarding. Minimum missing dependency was older Android shared source; no new assets, owner model or gameplay rule.
 

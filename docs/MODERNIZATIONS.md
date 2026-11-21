@@ -1,5 +1,7 @@
 ## Mobile gesture simplification (2026-11-21)
 
+User-defined palette terminology now Blue, White, Yellow, Red, Pink, Green (Grey/Purple renamed White/Pink). This is wording only; source group numbering and original colours/artwork remain intact. TKT246/247 native ownership/face-colour corrections are faithful bug fixes; friendly hover modernization remains available.
+
 Current installed97bb8ecb/APKA77EF4A1 includes these palette refinements plus full verified coreb3afd1c1 bug fixes. Shared shadow/field/overload behavior is recovered native correction, not a new modernization. Prior user pass for TKT245 remains attached to its original build; latest minor follow-up delivery does not manufacture a new user verdict.
 
 Latest user refinements: both completed palette tap/hold actions play menu sound0 only (omit click-up); third group label Yellow; entire sidebar gap below minimap and above Part-o-Matic Tab shortcut opens palette, including space around swatches. Minimap/supply targets retain priority and original Q/Tab shortcuts. No changes to group-number mapping or native group membership.
