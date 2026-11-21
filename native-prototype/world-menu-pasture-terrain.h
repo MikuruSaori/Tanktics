@@ -13,7 +13,7 @@ double rockFraction=0,rockY=0,rockRadiusX=0,rockRadiusZ=0;int incidentalPlants=0
 void loadPastureLayout(){
  std::ifstream in(layoutFile);std::string magic,tag;int version=0;
  if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=1)throw std::runtime_error("Invalid pasture layout header");
- if(!(in>>tag>>rockFraction>>rockY>>rockRadiusX>>rockRadiusZ)||tag!="ROCK"||rockFraction<.2||rockFraction>.8||rockY<35||rockY>400||rockRadiusX<1||rockRadiusX>4||rockRadiusZ<1||rockRadiusZ>4)throw std::runtime_error("Invalid pasture rock placement");
+ if(!(in>>tag>>rockFraction>>rockY>>rockRadiusX>>rockRadiusZ)||tag!="ROCK"||rockFraction<.2||rockFraction>.8||rockY<35||rockY>400||rockRadiusX<1||rockRadiusX>8||rockRadiusZ<1||rockRadiusZ>8)throw std::runtime_error("Invalid pasture rock placement");
  for(auto& p:placedPlants)if(!(in>>p.side>>p.fraction>>p.y>>p.sprite)||(p.side!='L'&&p.side!='R')||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=5)))throw std::runtime_error("Invalid pasture vegetation placement");
  if(!(in>>tag>>incidentalPlants)||tag!="EXTRAS"||incidentalPlants<0||incidentalPlants>2||(in>>tag))throw std::runtime_error("Invalid incidental pasture vegetation");
 }
@@ -27,7 +27,7 @@ void dressTerrain(){
   const int cell=ground.cell(x+.5,z+.5);if(ground.cells[cell].water){pastureKind[cell]=3;const auto at=project({x+.5,ground.cells[cell].water/65536.0,z+.5});if(at[0]>=-80&&at[0]<width+80&&at[1]>=20&&at[1]<540&&(at[0]<side+40||at[0]>=width-side-40)){auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);}continue;}if(ground.material(x+.5,z+.5)!=1){pastureKind[cell]=3;continue;}
   bool shore=false;for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)if(dx*dx+dz*dz<=5){const auto& water=ground.cells[ground.cell(x+dx+.5,z+dz+.5)];if(water.water){const auto at=project({x+dx+.5,water.water/65536.0,z+dz+.5});if(at[0]>=0&&at[0]<width&&at[1]>=70&&at[1]<470&&(at[0]<side||at[0]>=width-side))shore=true;}}
   if(shore){pastureKind[cell]=0;++sandCells;auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);continue;}
-  const double h=ground.height(x+.5,z+.5)/65536.0;const auto at=project({x+.5,h,z+.5});if(at[0]<width-side+30||at[0]>width-50||at[1]<35||at[1]>130)continue;
+  const double h=ground.height(x+.5,z+.5)/65536.0;const auto at=project({x+.5,h,z+.5});if(at[0]<width-side+30||at[0]>width||at[1]<35||at[1]>130)continue;
   const double score=-std::hypot(at[0]-(width-side*rockFraction),(at[1]-rockY)*1.1);if(score>best){best=score;rockX=x;rockZ=z;}
  }
  if(rockX<0)throw std::runtime_error("No visible raised pasture for original rock texture");
