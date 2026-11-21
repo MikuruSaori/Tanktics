@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 attribution correction: installed4b904c90 repairs an older independent-selector helper; normal class20 pair selection already used correct nativeCompoundLeafAdmission. Prior claimed new observable integration is superseded, while actual hashes/tests/profile audit remain valid. Saved-emitter-parent rules also already handled by respective normal/independent callers. Next priority TKT214: measure representative actual normal-host acid/parts workloads and optimize only demonstrated cost without changing original behavior.
+
 2026-11-21 source4b904c90/EXE68DCD93D installed normal PC after10optimized exact checks and independent profile/rollback/geometry/shortcut audit. Recovered original powerup-query/droplet admission now runs in real L0 wet pickup/release/coarse lookup. All prior fixture safety work included; no other gameplay redesign. Next bounded audit is saved-emitter-parent versus physical-parent droplet admission; prove actual normal fields/caller first. Android unchanged/on request; main unmerged, full-game gates incomplete.
 
 2026-11-21 guarded-source full ordinary optimized and full AddressSanitizer powerup aggregates both EXIT0. Demonstrated test-only negative-index read is fixed; original later AV is non-reproduced and retained without causal closure. Next reachable shared gap candidate is actual class20-vs19 admission: use retained original first-argument pointer-byte evidence, prove normal wet-powerup/drop encounter and response readiness before binding. No new install, PC91993682/56CBF216 unchanged.
