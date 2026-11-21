@@ -1,3 +1,7 @@
+### Next radar-retirement audit entry (2026-11-20)
+
+Retained current/pre-fix outcome failure identifies group56/wrapperUID133:3/radar138:3, actual path9, controller.states.size78 but stateMatch0. Actual component detach admits all other kinds and rejects radarReady; canonical parent/common/link all133, registration pending0 and shadow known1. prepareNativeRadarRemoval requires real path, roster/control bucket, local UI/voice readiness, model and motor/weapon state. The mismatched derived controller state is a lead, not yet proof of the failed predicate or permission to bypass it. Next inspect sourcePlayableRetirementServices/source radar services and exact path/owner generation admission. No fresh failure rerun or original broad decompilation before identifying the narrow predicate. Installed source5734e6e0/B11698D3 remains protected.
+
 ## INSTALLED: original carried-crate cleanup on electrical tank destruction (2026-11-20)
 
 Normal Tanktics shortcut now uses source5734e6e0b3b44039b9ff89374e55eafbe08e719a, EXEB11698D33AC5990B85198B6C4FDF4559E82C8334F2A7F6EAF2C3BEF75614E1DF/world2C7D2B83C8411D8BCC045EEBAF820DC9706521C6070DFEA51E1BA9313FCEBFA8. Accepted frontend14d9ab0f/mainF421B6D7, all40native rendering, original Smooth Motion, media/controls/buttons retained. Recovered original class28private/common cleanup now handles actual tank-carried crate death and empty-parent orphans without treating crates as tank components.
