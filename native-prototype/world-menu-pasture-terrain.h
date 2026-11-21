@@ -14,9 +14,12 @@ void shapePastureRelief(NativeTerrainStartupCatalog::Entry& terrain){
  const double side=(width-640)/2.0;
  for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){
   const int q=x*n+z;if(reliefProtected[q]||before[q]<0)continue;
-  const auto at=project({x+.5,ground.height(x+.5,z+.5)/65536.0,z+.5});const double sx=at[0],sy=at[1],t=(sy-45)/210.0;
-  double delta=0;
-  if(t>0&&t<1){const double bend=side*(.40+.18*std::sin(t*3.141592653589793)),d=(sx-bend)/52.0,envelope=std::sin(t*3.141592653589793);delta-=2.2*envelope*envelope*std::exp(-d*d);}
+  const auto at=project({x+.5,ground.height(x+.5,z+.5)/65536.0,z+.5});const double sx=at[0],sy=at[1];
+  // A continuous curved channel enters above the crop and leaves to the left.
+  // Both endpoints and their falloff lie outside the visible field.
+  double distanceSquared=1e12;
+  for(int step=0;step<=64;step++){const double t=step/64.0,u=1-t,cx=u*u*side*.48+2*u*t*side*.90-t*t*96,cy=-96*u*u+2*u*t*160+190*t*t;distanceSquared=std::min(distanceSquared,(sx-cx)*(sx-cx)+(sy-cy)*(sy-cy));}
+  double delta=-2.2*std::exp(-distanceSquared/(42*42));
   const double dx=(sx-(width-side*.55))/85.0,dy=(sy-315)/70.0;delta+=1.35*std::exp(-dx*dx-dy*dy);
   heights[q]=std::clamp(before[q]+int(std::lround(delta)),0,31);
  }
@@ -38,14 +41,14 @@ std::vector<Plant> plants;
 int sandCells=0,rockCells=0;
 std::string layoutFile=std::string(SDL_GetBasePath())+"world-assets/menu-pasture-layout.txt";
 struct PlacedPlant {char side;double fraction,y;int sprite;};
-std::array<PlacedPlant,6> placedPlants{};
+std::vector<PlacedPlant> placedPlants;
 double rockFraction=0,rockY=0,rockRadiusX=0,rockRadiusZ=0;int incidentalPlants=0;
 void loadPastureLayout(){
  std::ifstream in(layoutFile);std::string magic,tag;int version=0;
- if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=2)throw std::runtime_error("Invalid pasture layout header");
+ if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=3)throw std::runtime_error("Invalid pasture layout header");
  if(!(in>>tag>>rockFraction>>rockY>>rockRadiusX>>rockRadiusZ)||tag!="ROCK"||rockFraction<.2||rockFraction>.8||rockY<35||rockY>400||rockRadiusX<1||rockRadiusX>8||rockRadiusZ<1||rockRadiusZ>8)throw std::runtime_error("Invalid pasture rock placement");
- for(auto& p:placedPlants)if(!(in>>p.side>>p.fraction>>p.y>>p.sprite)||(p.side!='L'&&p.side!='R')||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=6)))throw std::runtime_error("Invalid pasture vegetation placement");
- if(!(in>>tag>>incidentalPlants)||tag!="EXTRAS"||incidentalPlants<0||incidentalPlants>2||(in>>tag))throw std::runtime_error("Invalid incidental pasture vegetation");
+ placedPlants.clear();while(in>>tag&&tag!="EXTRAS"){PlacedPlant p{};if(placedPlants.size()>=24||tag.size()!=1||(tag[0]!='L'&&tag[0]!='R'))throw std::runtime_error("Invalid pasture scenery record");p.side=tag[0];if(!(in>>p.fraction>>p.y>>p.sprite)||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=6)))throw std::runtime_error("Invalid pasture vegetation placement");placedPlants.push_back(p);}
+ if(tag!="EXTRAS"||!(in>>incidentalPlants)||incidentalPlants<0||incidentalPlants>2||(in>>tag))throw std::runtime_error("Invalid incidental pasture vegetation");
 }
 bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.7)return false;return true;}
 void dressTerrain(){
