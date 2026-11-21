@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 optimized source456d6af8candidate1350762D now passes full Training5plus alternate catapult and full Training6graph/production/assembly/natural factory-defeat/victory/bird-loss routes. Original production code unchanged from installedb06cae36; source-only fixtures corrected and assistance limits retained. Next same-artifact Training7then8; no duplicate normal PC/mobile installation warranted. Final all40same-candidate/UI/persistence/controls gates remain incomplete.
+
+
 2026-11-21 same O1course candidate now passes full Training5VM/destination/reinforcement/normal victory/factory-and-bird failure suite plus alternate catapult normal course. Fixture startup follows actual level27special versus28fresh host branches; side-drop uses genuine base-minus-sheep radius instead of legacy4.71094. No gameplay change. Current Training4also passes on installed O2baseline. New Training5fixture O2consolidation/Training6next; human controls, all40whole-outcome and results/retry/persistence gates remain open.
 
 
