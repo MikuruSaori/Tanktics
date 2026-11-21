@@ -4,6 +4,10 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 optimized full powerup aggregate repeat1 EXIT0 on source093289e4, through final Training3 course. Latest legacy/adapter fixtures now have optimized coverage. First same-artifact run had unexplained0xC0000005 near guided area/retirement; debugger target and independent ordinary repeat both exited0, so retain unresolved diagnostic and capture exact stage/location if it recurs. No normal installation, full-game certification or crash fix inferred. Next bounded diagnosis before broader route audit; PC91993682/56CBF216 unchanged.
+
+2026-11-21 optimized full consolidation exposed0xC0000005 during existing guided-birth test after liquid shadow section; previous optimized prefix passed it. Exact-artifact LLDB backtrace collection underway; no production change or installation. Earlier focused O0tail still passes; full optimized aggregate remains uncertified.
+
 2026-11-21 grouped remaining powerup/Training3 tail EXIT0 O0:324 powerup checks, adapter58, radar failure4, assisted course failures75/108 and assisted success156. Actual normal startup and body/static protection replace obsolete fixture omissions; no production change. Full optimized consolidation currently compiling; installed PC91993682/56CBF216 remains unchanged, Android on request.
 
 2026-11-21 legacy powerup validation: all324 delivery/rank/placed/timed/raster/cache checks pass O0 after genuine cached presentation setup and actual affine expected image. Same grouped process then fails Training3 adapter startup: loaded tank retirement owners unavailable. Preserve scoped fixture checkpoint; investigate actual minimum Training3 prefix next. No production/installed change, no full aggregate pass.
