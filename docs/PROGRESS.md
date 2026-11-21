@@ -1,3 +1,11 @@
+## TKT-214: spatial-readiness predicate is the measured cost (2026-11-21)
+
+Optimized sheep-query-profile-v1 L5/L23 actual hosts both EXIT0. L5largest class9total61.2365ms includes61.0068ms in repeated nativeSheepSpatialReady; scenery lookup max0.0474ms. L23largest class9total44.9409ms includes44.5349ms spatial readiness; scenery max0.0584ms. Prey-query timings include nested readiness and are not additive. Exact CSV/report world-research/tkt214-native-sheep-query-profile-20261121.json. This finally attributes the measured spike to repeated full actor/spatial readiness scans during a pure sheep destination choice.
+
+Next bounded optimization: scoped readiness-result reuse ONLY inside prepareNativeSheepNavigation, for factory-provided stable read-only services with no custom visibility callback, keyed by the exact live/spawn spatial view. Keep the original readiness scan on first use and all fine/coarse/scenery/prey predicates; cache false as false (unresolved), never invent blocked/ready. No cache across choice, actor visits, frames or world mutation. Restore nesting/exception state with RAII. Direct uncached comparison against copied real sheep plans/seeds and same real world is the correctness gate; profile same real hosts to prove changed branch execution and cost reduction. Do not remove preflight or broadly rewrite physical-parent ownership.
+
+No optimization yet at this checkpoint; preserve the verified timing evidence/source before implementation. Installed4b904c90/68DCD93D remains unchanged/helper-only attribution correction stands.
+
 ## TKT-214: sheep class preparation repeats expensive work (2026-11-21)
 
 Resource-profile-v1 optimized L5/L23 actual hosts both EXIT0. Slow resource time is class logic, not graphic/common/publication: later L5max class preflight20.8747ms + commit40.5728ms versus common0.1111ms max; L23max preflight15.4542ms + commit30.9031ms. Existing context wrapper calls independent class once for shared preflight, again for context commit admission, then for commit; no original state is committed by the first two reads. This accounts for three repetitions but is not permission to remove atomic admission or change RNG/AI.
