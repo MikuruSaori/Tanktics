@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 PC b06cae36/EXE86DC76C0 installed after13positive checks and independent3digest/6profile/3rollback/40geometry audit. TKT214 scoped sheep-readiness optimization measured L5/L23 step peaks10.8677/8.8284ms versus67.834/47.1041ms baseline; user normal-workload validation requested rev8. Original behavior/RNG preserved. Existing L5 automated treadmill placement fails on both builds; next bounded investigation, not accepted regression. Android retained/on request, main unmerged.
+
+
 2026-11-21 TKT214 measured optimization implemented/tested, not installed yet: scoped same-choice reuse of native sheep spatial readiness preserves192 paired navigation results/RNG on original L5/L23 sheep. Exact optimized normal hosts L5/L23/L27 pass; max simulation step10.8677/8.8284/1.5356ms versus baseline67.834/47.1041/1.3796ms. Full powerup/effect aggregate passes. Existing L5 treadmill-placement assertion fails identically on installed baseline and candidate; preserved separately for bounded fixture/gameplay follow-up. Shared combat/cleanup also EXIT0. Next checkpoint and guarded normal PC installation. No full60FPS or late crowded-acid resolution claimed; Android shared changes retained, rebuild only on request.
 
 
