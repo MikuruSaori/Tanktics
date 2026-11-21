@@ -27,6 +27,7 @@
 #include "training-scene.h"
 #include "menu-button-art.h"
 #include "menu-frame-mask.h"
+#include "loading-frame-mask.h"
 #include "crash-report.h"
 #include "startup-movie.h"
 #include "startup-movie-tests.h"
@@ -471,7 +472,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(interactive&&!previewRequested&&!flamethrowerDemo&&!toolboxCheck&&!iceBlasterCheck){const auto result=playStartup(window,renderer,home,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);if(GameplayWindow::fullscreenKey(event)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);menu.saveSettings(home/"native-settings.ini");}return false;});if(result==StartupResult::Quit)menu.quit=true;startupPlayed=true;}
  if(interactive&&!menu.quit)soundtrack.frontend();
  #ifdef __ANDROID__
- const auto menuFrameCoverage=MenuFrameMask::coverage(Menu::read(home/"assets/base.idx",640*480),menu.palette,true);SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+ const auto menuFrameCoverage=MenuFrameMask::coverage(Menu::read(home/"assets/base.idx",640*480),menu.palette,true);const auto loadingFrameCoverage=LoadingFrameMask::coverage(Menu::read(home/"assets/gallery-loading.idx",640*480),menu.palette);SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
 #endif
  std::vector<unsigned char>rgba(640*480*4),cursorRGBA(36*36*4);Uint64 lastTitle=SDL_GetTicks(),lastCursor=lastTitle,lastHeld=lastTitle,lastCredits=lastTitle;int verifyStep=0;bool capture=false;
  fs::create_directories(captures);
@@ -483,7 +484,11 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  MenuPastureBackdrop pasture;
 #endif
  MenuGamepadNavigation menuPad(startupPlayed);MenuStartupHandoff startupHandoff(startupPlayed,SDL_GetTicks());bool textInput=false;
- menu.galleryLoadingFrame=[&](){const auto panel=Menu::read(home/"assets/gallery-loading.idx",640*480);for(size_t i=0;i<panel.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[panel[i]*3+c];rgba[i*4+3]=255;}require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
+ menu.galleryLoadingFrame=[&](){const auto panel=Menu::read(home/"assets/gallery-loading.idx",640*480);for(size_t i=0;i<panel.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[panel[i]*3+c];rgba[i*4+3]=255;
+#ifdef __ANDROID__
+ rgba[i*4+3]=loadingFrameCoverage[i]?255:0;
+#endif
+ }require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
 #ifdef __ANDROID__
  pasture.draw(renderer,menu.fxVolume);
 #endif
