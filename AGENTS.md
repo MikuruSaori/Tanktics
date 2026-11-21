@@ -61,7 +61,7 @@ When the user deletes a ticket, remove obsolete ticket-specific investigation co
 When investigating play reports, inspect relevant recent play-logs/session-N.json alongside tracker attachments and crash reports. These are bounded local successful-play histories (eight rotating sessions,128 breadcrumbs and64 recent game inputs), not evidence of a bug or user acceptance by themselves. Use actual session/build/outcome identity; do not infer an already-running process from a newer installed build. Cosmetic omission reports explicitly say game continued; only the implemented safe presentation guards may recover. Gameplay state/physics/damage/mission/cleanup failures retain back-out behavior. Normal successful play logs do not automatically create tickets.
 
 ## Android delivery cadence (user 2026-11-20)
-Keep shared Android changes accumulated with core development, preserving Android-specific controls and menu work. Do not rebuild or install Android for every PC update; build/update the phone version when the user requests it. Preserve source/build identities and distinguish prepared source or an archived candidate from the installed phone copy.
+Keep shared Android changes accumulated with core development, preserving Android-specific controls and menu work. Do not rebuild or install Android for every PC update; build/update the phone version when the user requests it or under the automatic user-ticket delivery policy below. Preserve source/build identities and distinguish prepared source or an archived candidate from the installed phone copy.
 
 
 ## Retire superseded placeholders (user 2026-11-21)
@@ -70,3 +70,6 @@ When a native implementation is connected and verified, remove superseded placeh
 
 ## Sandbox coordination authority (user 2026-11-21)
 The user authorizes free direct communication with the Tanktics Sandbox chat for project coordination. Coordinate shared worktree edits, builds and installs before overlapping them; preserve each chat's authorized work.
+
+## Automatic Android delivery for user tickets (user 2026-11-21)
+When a verified fix for a user-created ticket is ready in the normal PC build, automatically queue its shared changes for the next available coordinated Android update. Do not require another user request for that ticket's mobile delivery. Batch eligible fixes into one coherent tested update when practical; do not build for every intermediate commit. Coordinate with the Android/Sandbox chat as the single mobile build/install owner, preserve its mobile-only controls and settings, and record the exact merged source, installed package and private-state verification. Explicit user pauses and actual device/connectivity availability remain binding; retain a concrete pending handoff until delivery is available. Preserve user-only ticket verification/resolution: shipping a fix or its Android counterpart does not itself resolve the ticket.

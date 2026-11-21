@@ -1,3 +1,9 @@
+## Automatic user-ticket Android delivery policy; TKT-246/247 batch pending (2026-11-21)
+
+Core reports new standing user instruction: verified user-created ticket fixes in normal PC automatically queue the next available coordinated Android batch, without another per-ticket request. Mirrored exact policy into this AGENTS.md and reconciled older request-only wording. Preserve explicit pauses/device availability, one Android owner, mobile controls/private state, exact installed identities and user-only ticket verdicts.
+
+Concrete pending batch: TKT-246 duplicate native/legacy enemy or beacon highlights and TKT-247 native radar group-colour metadata. Core has reproduced both and is testing a source-backed ownership/face-colour fix; no stable verified shared fix commit has been delivered yet. Android source/build/install remains untouched until that checkpoint and focused gates arrive. Latest phone still97bb8ecb/APKA77EF4A1; do not claim these fixes are installed. Single consolidated merge/build/guarded install owned here once eligible and device available.
+
 ## TKT-247 universal radar group-colour report — open (2026-11-21)
 
 User initially reported mobile-only radar group colour, then corrected that it affects PC universally and requested a ticket. Created TKT-247/internal238/rev1 open/normal. Cause, exact colours/groups and reproduction sequence remain unconfirmed; distinguish tank radar artwork from minimap markers during investigation. No fix work or source change made; latest installed Android remains97bb8ecb/APKA77EF4A1. Core notified for normal tracker triage; this is not a mobile-specific regression conclusion.
