@@ -7,7 +7,7 @@
 // Coordinates are logical screen pixels at a480px height, independent of DPI.
 struct MobileTouchGesture {
  static constexpr double dragThreshold=4;
- static constexpr double holdSeconds=.30;
+ static constexpr double holdSeconds=.25;
  enum Kind{Motion,Command,Magnet,MultiClick};struct Action{Kind kind;double x=0,y=0;};
  std::function<void(Action)> emit;
  std::set<SDL_FingerID> fingers;SDL_FingerID primary=-1;
