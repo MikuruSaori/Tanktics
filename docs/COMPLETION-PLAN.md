@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 StoneAge1full mission now passes O1through actual native scheduled two-tank deployment, landing, first-wave-attributed factory projectile damage and controlled receiver/hostile cleanup/victory plus factory-loss timer. StoneAge2O0now passes real-map movement/unknown-and-known-quicksand planning, actual strict liquid boundary/pause/detachment/deferred retirement and complete mission graph deployment/terminal gates. Both required test-owner/lifetime observer corrections, not production AI/physics changes. Same-source optimized consolidation is underway; natural human routes and final menu/persistence/all40same-candidate remain unfinished.
+
+
 2026-11-21 current early training outcomes now pass: T1O2course/track-loss; T2O2native autofire/full course/radar/prerequisites plus four tread kinds on both difficulties; T3O2resource/CeaseFire/heavy-fire/victory/boulder/promotion/radar failures. T2required canonical publication of controlled test poses, not a firing change. All8training outcomes have current-engine supporting coverage across recorded artifacts; final UI/controls/all40same-candidate remains open. Next existing full StoneAge1schedule/reinforcement/final-cleanup test through normal-host wiring. Androidlatest35a1ecd7installed at request; future builds request-only.
 
 
