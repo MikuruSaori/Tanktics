@@ -124,6 +124,7 @@
 !/native-prototype/high-scores.h
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/level-contact-constructors.cjs
+!/native-prototype/loading-frame-mask.h
 !/native-prototype/main.cpp
 !/native-prototype/media-backend.h
 !/native-prototype/menu-audio-findings.md
