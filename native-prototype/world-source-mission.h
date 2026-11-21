@@ -1459,9 +1459,18 @@ void sourceColdPowerupImmersionTests(){
  }
  check(wet>0&&dry>0,"Actual Medieval6 authored fixtures cover wet and dry untouched powerups");std::cout<<checks<<" actual Medieval6 untouched powerup liquid visibility and ownership checks passed\n";
 }
-void sourcePlayablePowerupImmersionTests(){
+void sourcePowerupDropletAdmissionTests(){
+ using S=NativeActorContactSelection;int checks=0,rejected=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ S::Node query,peer;query.nativeClass=20;peer.nativeClass=19;
+ for(int uid=0;uid<512;++uid){query.actor={uid,1};peer.actor={511-uid,3};const bool expected=uid!=56&&uid!=312;rejected+=!expected;
+  for(int subtype:{-1,0,7,255})for(int parent:{0,65535}){peer.liquidSubtype=subtype;query.parent=peer.parent=uint16_t(parent);check(S::admission(query,peer)==(expected?S::Hit:S::Miss),"Original499bc8 reads the first argument address byte independently of droplet subtype and equal parents");peer.parent=uint16_t(parent^123);check(S::admission(query,peer)==(expected?S::Hit:S::Miss),"Different physical parent does not replace the original min-class19 address-byte branch");}
+ }
+ check(rejected==2,"Original fixed actor stride has two zero-byte query slots among512");query.actor={-1,0};check(S::admission(query,peer)==S::Unresolved,"Unknown original query slot cannot invent its address byte");query.actor={512,1};check(S::admission(query,peer)==S::Unresolved,"Out-of-pool query slot remains unsupported");
+ std::cout<<checks<<" original powerup/droplet first-argument address admission checks passed\n";
+}
+void sourcePlayablePowerupImmersionTests(bool dropletProbe=false){
  int checks=0,tested=0;bool lava=false;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
- for(int index:{0,5}){
+ for(int index:(dropletProbe?std::vector<int>{0}:std::vector<int>{0,5})){
  auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(index));auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;
  sim.initializePlayableLevelEffects();WorldAudio audio;check(audio.open(),"Powerup immersion binds actual muted media backend");audio.setVolume(0);Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();check(scene.bindConstructorAudio(*sim.nativeResources),"Powerup immersion initializes real device constructors before protection wrappers");TankAudio responses(sim.drive,audio);responses.rank=[&](int group,int event){return sim.tankResponseRank(group,event);};check(sim.bindPlayableTankResponses(responses,false),"Powerup immersion binds normal response metadata");SourceMissionSystems systems(sim,sourcePlayableMissionProfile(index));systems.audio.point=[](){return ContactVector{};};sim.physicalInput();
  check(systems.skipCutscene()>0&&systems.control,"Powerup immersion uses actual normal StoneAge1 campaign startup");sim.step();
@@ -1474,6 +1483,7 @@ void sourcePlayablePowerupImmersionTests(){
  auto capture=[&](){if(crane.attached&&crane.held==body)return;const auto at=p.position(body);crane.x=at.x;crane.z=at.z;crane.y=p.world.height(at.x,at.z)/65536.0+504480/65536.0;crane.magnetControl=crane.magnetArmed=true;sim.syncNativeMagnetTransform();check(crane.grab(body,true),"Normal magnet seeks the actual authored powerup");for(int tick=0;tick<180&&!crane.attached;tick++){crane.motion.queue(0,0);sim.step();}check(crane.attached&&crane.held==body,"Actual normal powerup capture completes");};
  capture();
  for(int material:{0,1,2,3,4,5}){
+  if(dropletProbe&&material!=1)continue;
   ContactVector drop{};bool found=false;
   for(int x=3;x<p.world.dimension-3&&!found;x++)for(int z=3;z<p.world.dimension-3&&!found;z++){
    const double px=x+.5,pz=z+.5;const auto& cell=p.world.cells[p.world.cell(px,pz)];if(cell.type!=material||!cell.water||p.world.height(px,pz)>=cell.water)continue;
@@ -1496,6 +1506,24 @@ void sourcePlayablePowerupImmersionTests(){
   sim.paused=true;sim.step();sim.publishPlayablePowerupSprites();sim.render();check(level->nativePowerupImages.at(level->sourceIndices[body]).visible==bool(policy.mode)&&NativeGraphicAnimationPhase::same(clock,context.clocks->owners[actor.slot].sprite),"Pause preserves actual hidden or visible sprite and animation clock");sim.paused=false;
   capture();for(int tick=0;tick<2;tick++){crane.motion.queue(0,0);sim.step();}sim.render();
   check(c.pieces[body].active&&crane.attached&&crane.held==body&&c.pose(body).sprite>=0&&level->nativePowerupImages.at(level->sourceIndices[body]).visible,"Normal pickup lifts and reveals the same powerup after liquid immersion");
+  if(dropletProbe){
+   using S=NativeActorContactSelection;std::set<std::pair<int,uint32_t>> observed;int nearby=0;
+   check(crane.queueMagnet(),"Normal input releases the actually wet recaptured source powerup");
+   for(int tick=0;tick<60&&c.pieces[body].active;++tick){
+    S::Node query;if(sim.nativeActorContactNode(actor,query)&&query.parent==0xffff&&(query.flags&4u)&&sim.nativeContactSpatial.tracked(actor)){
+     const auto queryCell=sim.nativeContactSpatial.entries[actor.slot].rectangle;
+     for(const auto& entry:sim.nativeLiquidDrips.entries){const auto drop=entry.actor;if(!sim.actors.valid(drop)||sim.nativeLiquidDrips.find(drop)<0)continue;observed.insert({drop.slot,drop.generation});S::Node peer;if(!sim.nativeActorContactNode(drop,peer)||peer.parent!=0xffff||!(peer.flags&4u)||!sim.nativeContactSpatial.tracked(drop))continue;const auto peerCell=sim.nativeContactSpatial.entries[drop.slot].rectangle;
+      if(queryCell[0]>peerCell[1]||queryCell[1]<peerCell[0]||queryCell[2]>peerCell[3]||queryCell[3]<peerCell[2])continue;
+      ++nearby;const auto admission=S::admission(query,peer);std::cout<<"Normal wet powerup/drop witness tick="<<tick<<" powerup="<<actor.slot<<" droplet="<<drop.slot<<" material="<<int(entry.data[2])<<" admission="<<int(admission)<<" emitterParent="<<peer.emitterParent<<std::endl;
+      const bool expected=actor.slot!=56&&actor.slot!=312;check(admission==(expected?S::Hit:S::Miss),"Genuine nearby powerup/droplet query uses original first-argument address admission");const auto actual=sim.nativeCoarseContactPair(actor);check(actual.status!=S::Unresolved,"Actual ordinary powerup coarse lookup remains fully admitted with real nearby droplets");
+     }
+    }
+    crane.motion.queue(0,0);sim.step();
+   }
+   check(!observed.empty()&&nearby>0,"Actual normal liquid pickup/release exposes genuine nearby native droplets");
+   check(c.pieces[body].active&&sim.actors.valid(actor)&&sim.nativePowerupPrivate(actor)->piece==body,"Original powerup survives the ordinary droplet encounter with its real identity");
+   std::cout<<checks<<" normal source powerup liquid pickup and droplet-query checks passed\n";return;
+  }
   std::cout<<"Normal powerup liquid L="<<index<<" material="<<material<<" visibleWhileWet="<<bool(policy.mode)<<" restoredOnPickup=1\n";++tested;lava|=material==0;
  }
  }
