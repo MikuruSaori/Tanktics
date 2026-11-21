@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 ring validation: actual StoneAge2factory-delay677ring normal and full-pool cases now PASS158O0checks, including native birth, cue/credit/RNG, two-aspect/all-palette pixels, pause, growth/fade and cleanup. Whole powerup aggregate passes earlier55/147plus direct factory66/root2301then stops at generated graphic ownership helper lacking normal constructor media. No test-only installation or production ring change.
+
 2026-11-21 liquid validation: native recall/canonical target plus two consecutive actual immersed-frame observation reconciles StoneAge1/6powerup147checks (8drops, materials0/1/3/4/5), with Medieval6cold55. Full --world-powerup-test now stops later at the legacy factory-delay ring observer/setup; it is still not a passing aggregate. No gameplay change/install from these test-only reconciliations.
 
 2026-11-21 validation continuation: Future6partial-tankUID334limitation is reconciled in O0v2with actual native contact construction/media,29checks including neutral/local owner and explicit unknown-owner readiness; prior unregistered compatibility wrapper was not a normal constructor. No new install; optimized coverage follows next production candidate. Original40profile audit finds no subtype10among146placed powerups/97factory orders, so no artificial cap integration. Remaining selected test boundary is actual native carried pose versus old liquid-drop coordinates.
