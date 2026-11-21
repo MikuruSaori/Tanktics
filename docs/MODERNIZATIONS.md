@@ -494,3 +494,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-20 user requests more spread/random initial pasture flock and slightly more frequent tank. Candidate48-sheep continuous random placement with65px separation, varied headings/timing, per-session seed; tank interval45–65seconds. Intentional ambient menu presentation; source validation/install pending.
 
 2026-11-20 user adds original-art sandy shoreline, rocky raised patch, sparse trees/plants. Menu-only cached terrain reuses native original material transitions/raster fragments and source heights;8 original Training2 tree/plant sprites are placed in depth order outside tank corridor, sheep remain on grass. No campaign material/contact/RNG changes.26 actual menu checks across5 seeds plus3014 native panic checks pass; native visuals inspected, build/install next.
+
+2026-11-20 user explicitly requires keeping the incline. Original packed heights, contact heights and slope-shape fragment choices retained. Pasture landscape installed source d2b342c3/APK0B9C9C96; exact phone identity and saved settings verified. Phone asleep; human visual acceptance pending.
