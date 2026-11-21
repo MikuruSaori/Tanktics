@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 Trial5 full normal crane/cargo/production/assembly/combat victory and timeout now pass on O0trial5-course-final-v3 (4994checks,547ticks remaining), paired with unchanged serial227overload regression(3649checks). Fixture-only concurrent tank/crane strategy and nearest-enemy order; installed PC remainsb3afd1c1/B25AEAF9. Remaining failed Trial gates1/2/7/8; Trial2 final cargo/checkpoint/clock evidence next. These are not yet all exact optimized-artifact final certifications.
+
 2026-11-21 installed b3afd1c1/EXEB25AEAF9 native overload removal fix, ten optimized gates and independent installation audit pass. TKT227 monitoring revision11. Real Trial5 assembly slice passes; full combat strategy still times out, so next bounded step is fixture waiting/attack-order reconciliation, not invented clock/health changes. Main unmerged; Android remains explicitly delivery-paused.
 
 2026-11-21: Trial5 genuine clear-ground factory/amphibious/weapon assembly reproduces current wrapper55 retirement followed by common stage3/live=false (O0v7). TKT227 resumed in_progress revision10; original491780 raw-pointer post-class tail rules out a guessed liveness skip. Superseded by exact 48a410/480190 evidence: native removal marks the wrapper live for sorted cleanup; the old overload detachTop freed it eagerly. Candidate reuses recovered normal removeNativeComponent and native toss pose/velocity. O0 verification pending; no new install. Trial5 incomplete; supporting all24 campaign and current eight training paths pass on installed ed34c163, while natural/full UI/persistence certification remains open.
