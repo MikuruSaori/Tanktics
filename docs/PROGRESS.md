@@ -1,3 +1,15 @@
+## VERIFIED: isolated native powerup composed visit ownership (2026-11-21)
+
+O0native-powerup-physical-owner-v1 focused native-powerup-physical-visit EXIT0, stderr empty. Exact gravity/drag/XYZ-once, cold/promoted water entry/exposure/ring, dry settle/sleep, missing velocity/unknown transform no-mutation, pause and stale-generation assertions pass, along with unchanged class private flags/remaining/armed, actor count and sprite clock. Source-backed pose accessor returns exactly the actual independent state while normal scheduling remains unregistered for this isolated context. Only obsolete test predicate changed; no production code or installed update.
+
+Preserve source-only checkpoint, then same artifact full aggregate continuation. Prior same-artifact receiver/disposal/animation results remain historical from slope-input-v2until current full run reaches them. Whole suite not yet certified. PC5d13389d/D14F0141and Android unchanged; main/user acceptance unchanged. Next actual failure, if any, determines next bounded step rather than presuming other helpers need reconstruction.
+
+## Next validation: isolated native powerup pose versus scheduler ownership (2026-11-21)
+
+Same slope-input-v2full aggregate passes both slope80/229, animation593, factory disposal68and receiver separation36after prior full timed11245; stops in NEXT sourceNativePowerupPhysicalVisitTests final ownership assertion. Actual nativeIndependentContactPose source explicitly admits unparented classes0/9/20/28 independent of normal scheduler registration. Old test still required class20pose accessor null from an earlier incomplete migration.
+
+Preserve private flags/remaining/armed, actor count, sprite clock identity, all exact gravity/water/ring/settle/sleep/unknown-owner/transform/pause/generation assertions and !nativeIndependentPhysicalOwned (separate isolated context must not register ordinary scheduler). Replace obsolete null-pose predicate with exact accessor==actual state identity. Add focused existing test-runner scope native-powerup-physical-visit; no production change or new player control. First focused run will determine whether all remaining private/scheduler predicates actually pass; no suite-wide success inferred. PC5d13389d/D14F0141and phone unchanged.
+
 ## VERIFIED: real factory powerup lift/release/hill bounce (2026-11-21)
 
 O0native-powerup-slope-input-v2 focused BOTH EXIT0: complete-capture/release and early-release source slope drop on same artifact. Ordinary empty-crane movement removes its proven physical obstruction; powerup remains untouched after release. Actual slope6frame44incoming(0,-154083,0)responds(0,18569,-45162), exactly source restitution; then3.32083downhill travel andlowerY1.16658. All original force-policy bits and actual arming preserved; only documented transient common clock/contact/pulse bits may change. Source test bootstrap/canonical supporting placement is explicit, not a complete human playthrough.
