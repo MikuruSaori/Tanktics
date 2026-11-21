@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 current early training outcomes now pass: T1O2course/track-loss; T2O2native autofire/full course/radar/prerequisites plus four tread kinds on both difficulties; T3O2resource/CeaseFire/heavy-fire/victory/boulder/promotion/radar failures. T2required canonical publication of controlled test poses, not a firing change. All8training outcomes have current-engine supporting coverage across recorded artifacts; final UI/controls/all40same-candidate remains open. Next existing full StoneAge1schedule/reinforcement/final-cleanup test through normal-host wiring. Androidlatest35a1ecd7installed at request; future builds request-only.
+
+
 2026-11-21 source456d6af8/O2EXE1350762D now passes six same-artifact complete automated course scopes: Training4,Training5normal+catapult,Training6,Training7,Training8. Actual script victory/natural factory-defeat/registered bird-loss and runtime-born native tank/weapon/cargo paths observed; source/test assistance remains explicitly classified. Consolidated evidence world-research/training4-8-current-native-consolidation-20261121.json. InstalledPC86DC76C0unchanged since genuine performance update; no extra mobile build. Next current-artifact Training1then2/3coverage; full40and final UI/controls/persistence still unfinished.
 
 
