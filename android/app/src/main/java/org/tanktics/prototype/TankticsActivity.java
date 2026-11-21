@@ -10,6 +10,12 @@ import java.nio.file.StandardCopyOption;
 
 /** App-private extracted data lets the existing C++ file readers remain unchanged. */
 public final class TankticsActivity extends SDLActivity {
+    public void tankticsHaptic() {
+        runOnUiThread(() -> {
+            if (!isFinishing() && hasWindowFocus())
+                getWindow().getDecorView().performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        });
+    }
     // Bounded timing summaries from real play; no input injection or frame scheduling changes.
     @Override protected org.libsdl.app.SDLSurface createSDLSurface(android.content.Context context) {
         return new org.libsdl.app.SDLSurface(context) {

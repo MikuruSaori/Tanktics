@@ -6,6 +6,9 @@
 #include <functional>
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
 void tankticsMobileInitialize();
+void tankticsMobileHaptic();
+void tankticsMobileSwatchArtwork(int,int,int,int,const uint8_t*);
+void tankticsMobileSwatchPalette(const uint32_t*);
 std::filesystem::path tankticsHome(const char*);
 int tankticsMobileViewportWidth();
 void tankticsMobilePaused(bool);
@@ -38,6 +41,9 @@ bool tankticsRenderPresent(SDL_Renderer*);
 struct MobileGameplayScope{void* controls=nullptr;explicit MobileGameplayScope(SDL_Window*);~MobileGameplayScope();MobileGameplayScope(const MobileGameplayScope&)=delete;};
 #else
 inline void tankticsMobileInitialize(){}
+inline void tankticsMobileHaptic(){}
+inline void tankticsMobileSwatchArtwork(int,int,int,int,const uint8_t*){}
+inline void tankticsMobileSwatchPalette(const uint32_t*){}
 inline std::filesystem::path tankticsHome(const char* executable){return std::filesystem::absolute(executable).parent_path().parent_path();}
 inline int tankticsMobileViewportWidth(){return 1040;}
 inline void tankticsMobilePaused(bool){}
@@ -76,12 +82,13 @@ inline void tankticsMobileIntroPause(SDL_Event& event,bool intro){
 #endif
 }
 // Genuine sidebar artwork provides all hit rectangles; no guessed mobile swatch grid.
-template<class Sidebar>inline void tankticsMobileSwatches(SDL_Renderer* r,const Sidebar& sidebar,bool visible){
+template<class Sidebar,class Palette>inline void tankticsMobileSwatches(SDL_Renderer* r,const Sidebar& sidebar,bool visible,const Palette& palette){
 #ifdef __ANDROID__
- for(int i=0;i<6;i++){const auto& s=sidebar.image(i);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(s.x),float(s.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(s.x+s.width),float(s.y+s.height),&x2,&y2))tankticsMobileSwatch(i,x,y,x2-x,y2-y);else tankticsMobileSwatch(i,0,0,0,0);}
+ if(palette.size()==256)tankticsMobileSwatchPalette(palette.data());
+ for(int i=0;i<6;i++){const auto& s=sidebar.image(i);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(s.x),float(s.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(s.x+s.width),float(s.y+s.height),&x2,&y2)){tankticsMobileSwatch(i,x,y,x2-x,y2-y);if(!s.states.empty()&&s.states[0].size()==size_t(s.width*s.height))tankticsMobileSwatchArtwork(sidebar.era,i,s.width,s.height,s.states[0].data());}else tankticsMobileSwatch(i,0,0,0,0);}
  const auto& supply=sidebar.image(12);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(supply.x),float(supply.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(supply.x+supply.width),float(supply.y+supply.height),&x2,&y2))tankticsMobileSupplyRect(x,y,x2-x,y2-y);else tankticsMobileSupplyRect(0,0,0,0);
 #else
- (void)r;(void)sidebar;(void)visible;
+ (void)r;(void)sidebar;(void)visible;(void)palette;
 #endif
 }
 

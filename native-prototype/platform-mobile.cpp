@@ -1,7 +1,21 @@
 #include "mobile-touch-controls.h"
 #ifdef __ANDROID__
 #include <unistd.h>
+#include <jni.h>
 #endif
+void tankticsMobileHaptic(){
+#ifdef TANKTICS_MOBILE_INPUT_TEST
+ if(auto* c=MobileTouchControls::current)++c->hapticCount;
+#endif
+#ifdef __ANDROID__
+ auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());if(!env)return;if(env->PushLocalFrame(4)<0){if(env->ExceptionCheck())env->ExceptionClear();return;}
+ auto activity=static_cast<jobject>(SDL_GetAndroidActivity());auto type=activity?env->GetObjectClass(activity):nullptr;
+ auto method=type?env->GetMethodID(type,"tankticsHaptic","()V"):nullptr;if(method)env->CallVoidMethod(activity,method);
+ if(env->ExceptionCheck())env->ExceptionClear();env->PopLocalFrame(nullptr);
+#endif
+}
+void tankticsMobileSwatchArtwork(int era,int i,int w,int h,const uint8_t* pixels){if(auto* c=MobileTouchControls::current)c->swatchArtwork(era,i,w,h,pixels);}
+void tankticsMobileSwatchPalette(const uint32_t* palette){if(auto* c=MobileTouchControls::current)if(palette){bool changed=false;for(int i=0;i<256;i++)if(c->swatchPalette[i]!=palette[i]){changed=true;break;}if(changed){std::copy(palette,palette+256,c->swatchPalette.begin());for(auto& art:c->swatchArt){SDL_DestroyTexture(art.texture);art.texture=nullptr;}}}}
 void tankticsMobileInitialize(){
 #ifdef __ANDROID__
  const char* storage=SDL_GetAndroidInternalStoragePath();if(!storage)throw std::runtime_error("Android private storage unavailable");const auto directory=std::filesystem::path(storage)/"runtime/native-prototype/bin";if(chdir(directory.c_str())!=0)throw std::runtime_error("Android game data not prepared");SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON,"1");
@@ -45,7 +59,7 @@ void tankticsMobileControlsSound(const std::function<void(int)>& sound){if(auto*
 void tankticsMobileLayoutEditor(bool value,bool fullSize){if(auto* c=MobileTouchControls::current)c->layoutEditor(value,fullSize);}
 bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
-void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6)c->swatches[i]={x,y,w,h};}
+void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6){c->swatches[i]={x,y,w,h};if(i==5&&c->swatchStrip().w<=0)c->closePalette();}}
 bool tankticsPollEvent(SDL_Event* e){
  if(auto* c=MobileTouchControls::current)c->finishEvent();refreshControllerMode();
  for(;;){while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;

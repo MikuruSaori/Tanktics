@@ -6,7 +6,7 @@ struct GameplayPausePanel {
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
  enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom};int page=0,selected=0;mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
- Action activate(int index){
+ Action activate(int index){tankticsMobileHaptic();
   if(page==1){if(index==4){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:ToggleZoom;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
   #ifdef __ANDROID__
@@ -48,7 +48,7 @@ struct GameplayPausePanel {
   if(paused&&page==3){if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)return keyAction(event.key.key,true);return None;}
   if(paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
    auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;int hit=-1;for(int i=0;i<2;i++)if(contains(SDL_FRect{float(170+i*170+(W-640)/2),320,130,38},x,y))hit=i;highlight=hit>=0;if(hit>=0)selected=hit;
-   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){confirmMainMenu=false;selected=3;return hit==0?MainMenu:None;}}return None;
+   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){tankticsMobileHaptic();confirmMainMenu=false;selected=3;return hit==0?MainMenu:None;}}return None;
   }
 #endif
   if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT&&pressed){pressed=false;feedback(1);if(!paused||!renderer)return None;SDL_Event logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const int target=pointerPressedSelection;pointerPressedSelection=-1;int hit=-1;for(int i=0;i<GameplayPauseArt::optionCount(page);i++)if(contains(button(i,page),logical.button.x,logical.button.y)){hit=i;break;}highlight=hit>=0;if(hit>=0)selected=hit;if(target>=0&&target==hit)return activate(target);return None;}

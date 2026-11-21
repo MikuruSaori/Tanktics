@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <algorithm>
 #include "menu-button-art.h"
+#include "platform-mobile.h"
 struct MobileOutcomeTouch {
  enum Result{None,Prompt,Retry,Leave};SDL_Rect viewport{0,0,640,480};int buttonHeight=42,hover=-1,pressed=-1;bool dismissHeld=false;
  SDL_FRect button(int i)const{return {float(viewport.x+viewport.w/2-152+i*164),float(viewport.y+viewport.h/2+12),140,float(buttonHeight)};}
@@ -13,7 +14,7 @@ struct MobileOutcomeTouch {
   if(source.type==SDL_EVENT_WINDOW_FOCUS_LOST){pressed=hover=-1;dismissHeld=false;return None;}if(!audioFinished){pressed=hover=-1;dismissHeld=false;return None;}
   if(source.type!=SDL_EVENT_MOUSE_MOTION&&source.type!=SDL_EVENT_MOUSE_BUTTON_DOWN&&source.type!=SDL_EVENT_MOUSE_BUTTON_UP)return None;if(source.type!=SDL_EVENT_MOUSE_MOTION&&source.button.button!=SDL_BUTTON_LEFT)return None;auto event=source;if(renderer&&!SDL_ConvertEventToRenderCoordinates(renderer,&event))return None;const float x=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.x:event.button.x,y=event.type==SDL_EVENT_MOUSE_MOTION?event.motion.y:event.button.y;if(x<0||y<0)return None;
   const bool down=event.type==SDL_EVENT_MOUSE_BUTTON_DOWN,up=event.type==SDL_EVENT_MOUSE_BUTTON_UP;if(won||!prompt){if(down)dismissHeld=true;if(up){const bool fresh=dismissHeld;dismissHeld=false;return fresh?(won?Leave:Prompt):None;}return None;}
-  hover=-1;for(int i=0;i<2;i++){const auto b=button(i);if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)hover=i;}if(down)pressed=hover;if(up){const int before=pressed;pressed=-1;dismissHeld=false;if(before>=0&&before==hover)return before?Leave:Retry;}return None;
+  hover=-1;for(int i=0;i<2;i++){const auto b=button(i);if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)hover=i;}if(down)pressed=hover;if(up){const int before=pressed;pressed=-1;dismissHeld=false;if(before>=0&&before==hover){tankticsMobileHaptic();return before?Leave:Retry;}}return None;
  }
  template<class Font>void draw(const Font& font,const std::vector<uint32_t>& worldPalette,void* target,int pitch,int width,int height)const{
   struct Art{std::array<std::vector<uint8_t>,3> frames;std::vector<uint8_t> palette;Art(){const auto root=std::filesystem::path(SDL_GetBasePath())/"../assets";auto read=[](const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);return std::vector<uint8_t>(std::istreambuf_iterator<char>(f),{});};palette=read(root/"palette.rgb");if(palette.size()!=768){palette.clear();return;}for(int i=0;i<3;i++){frames[i]=read(root/"screen-21"/("widget_302_"+std::to_string(i)+".idx"));if(frames[i].size()!=1600){palette.clear();return;}}std::vector<std::vector<uint8_t>> normalized(frames.begin(),frames.end());MenuButtonArt::normalizeX(normalized,palette,MenuButtonArt::nearest(palette,0,66,104));for(int i=0;i<3;i++)frames[i]=std::move(normalized[i]);}};static const Art art;
