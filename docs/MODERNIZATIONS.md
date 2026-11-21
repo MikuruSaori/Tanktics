@@ -1,3 +1,7 @@
+## Mobile gesture simplification (2026-11-21)
+
+User-authorized intentional touchscreen modernization:250ms stationary world hold for scoped Shift/Multi-click; fresh stationary two-finger tap toggles Attack and replaces Attack button. Implemented/tested/packaged in9818ffcf, not installed due explicit Wi-Fi pause. Existing tap/drag/pinch safeguards and physical modifiers retained. Enlarged colour-strip palette to replace Assign is review-only mockup, not approved or queued for implementation. Exact delivery state in PROGRESS.md.
+
 ## Shared Android / PC delivery ownership (2026-11-20)
 
 User requested that core development keep Android current with PC, preserving occasional Android-specific controls/menu changes. Shared fixes are integrated on codex/android-core-sync; platform delivery remains separate from main acceptance. Original Smooth Motion remains selected on both platforms.
