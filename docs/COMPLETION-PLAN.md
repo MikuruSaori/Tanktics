@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 installed repair redraw: normal PC91993682/EXE56CBF216restores original40d0e0->41a100sidebar refresh for repair/toolbox.19optimized exact-candidate checks consolidate all earlier O0-only presentation/electrical/slope/isolated ownership plus timed/recipient/native factory/magnet/commands/retirement/Training3/normal host/combat/cleanup; independent installed/profile/rollback/40geometry audit passes. Full powerup aggregate still needs continuation beyond newly passing authored repair helper; whole-game acceptance not implied. Android unchanged/onrequest; mainunmerged.
+
 2026-11-21 isolated powerup group: all10constructor/liquid/terrain/force/pose/scenery/live-contact cases now pass O0after distinguishing actual pose access from scheduler registration and supplying real shared context for scenery backout. No production or installed change; aggregate continuation and optimized final consolidation remain.
 
 2026-11-21 aggregate continuation: animation593, factory disposal68and receiver separation36pass; isolated physical visit now passes focused O0after correcting old null-pose expectation to exact identity while preserving no normal-scheduler registration. Full aggregate continuation remains needed, with optimized test consolidation later. No production/installed change from these test-only repairs.
