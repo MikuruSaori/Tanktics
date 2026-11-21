@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 Stage6normal startup, scheduled pair/landing/travel and two real failure routes pass O0after supplying normal fixture owners. Success collection now demonstrates a genuine shared retirement boundary: neutral3motor/2weapon tank [0,1,1,1,2,2]has original deferred destruction live-tail3and refuses unimplemented surviving-parent ownership. Next candidate is this exact shared lifecycle case through normal Stage6damage/cleanup, preserving original retained recovery and refusing invented orphan/deletion behavior. Full Stage6success and optimized latest6coverage remain open; PC/Androidunchanged.
+
+
 2026-11-21 StoneAge1/2and3/4now have optimized current-engine schedule/deployment/mission-route checks across recorded artifacts; Stage3actual lava cue passes after correcting only native fixture placement. Unchanged optimized Stage5full patrol/reinforcement/paired-combat/outcome suite also passes. Stage6next: first thrown error is static physical UID329unavailable in older fixture missing normal startup owners; second protected-switch teardown error masks it. All final natural-route/UI/persistence/40same-candidate requirements remain.
 
 
