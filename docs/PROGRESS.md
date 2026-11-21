@@ -1,3 +1,9 @@
+## Android requested batch update delivered (2026-11-21)
+
+At user request, accumulated shared changes through PCf428816eplus latest Android loading presentatione3183b33are installed on the phone from codex/android-core-sync source35a1ecd766b8a10f56b9fae3a257f3fe6d66b14a. Actual installed APK readback040AC2EB5015FA40274B2BFF04D2418E79680C0993BFAA8431FCD5243CD73D43matches signed candidate; ARM64O2build3m10s,390mobile-input/55group checks pass, native cold startup/window observed. Seven private save/record/settings/layout/report-pairing files backed up and unchanged after install/startup. TKT240now monitoring/rev7, not resolved; no routine reproduction request. No fresh on-phone campaign/visual acceptance claimed.
+
+Current mobile source and full deployment/symbols/rollback records: .worktrees/android-core-sync/docs/PROGRESS.md and its excluded android/build-archive/requested-sync-35a1ecd7-20261121. Prior installed loading-trim APK/private state retained. Future mobile builds remain request-only; new shared fixes accumulate until then. PCnormal b06cae36/86DC76C0unchanged. Mainunmerged. Core next priority remains current-artifact Training1then2/3course coverage after verified Training4-8; Android request did not replace the full native-port objective.
+
 # Current handoff — 2026-11-21
 
 Full native port remains active/incomplete. Actual development worktree is .worktrees/playable-cannon-launch, branch codex/native-tank-root-continuation. Main remains the accepted recovery point; no merge/release promotion. Latest development after ff6eb846 contains fixture-only native side-drop radius/diagnostics, now validated through both Training5weapon branches and full failure suite. Historical entries below are retained context, not current pending-state instructions.
@@ -30,7 +36,7 @@ O1training5-native-side-radius-v1 normal-input EXIT0:124,447checks covering actu
 
 TKT197id188rev7original comparison is completed, development findings already establish movement-triggered capture/rigid lock; its open record preserves user-only closure. No repeated research, renewed comparison or redundant user request is needed. Last tracker read found no new critical report. Other deferred/paused reports retain their existing boundaries; read tracker before next core selection.
 
-User decision2026-11-21: accumulate shared PC/Android source and retain Android-specific work, but rebuild/install mobile only on user request. PC updates do not require a mobile build. Android unchanged this session.
+User decision2026-11-21: accumulate shared PC/Android source and retain Android-specific work, but rebuild/install mobile only on user request. PC updates do not require a mobile build. Requested batch update subsequently installed; see latest Android delivery entry above.
 
 Source456d6af8and immutable O1Training5course tag are privately backed up. Optimized training-current-course-consolidation-v1 compile/link and all3serial scopes EXIT0: training5-full, training5-catapult, training6-full. Exact hashes above and manifest rows are preserved; no running compiler/test remains. Training6reports3627graph/reinforcement checks,10881natural factory-defeat checks,11989cargo/production/assembly,36513initial defensive-combat,113117assisted-crane full success and7registered bird-loss checks; real17delayed factory generations and runtime tracks observed. These are actual current-engine outcomes, not full human controls certification.
 
