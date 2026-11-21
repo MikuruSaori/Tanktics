@@ -1,3 +1,11 @@
+### Android merge build follow-up (2026-11-20)
+
+First ARM64 attempt stopped at a compile-time merge error: highlight refresh had been inserted at the top-level loop instead of the pause-action handler. Corrected to the exact PC handler context; no gameplay redesign. No APK produced or installed by that attempt. One candidate rebuild follows this concrete source correction; future Android rebuilds remain on user request.
+
+## Android shared-core synchronization / user-requested delivery cadence (2026-11-20)
+
+User assigned shared Android synchronization to core development, then explicitly clarified: accumulate shared changes; rebuild/install Android only on request. Isolated branch codex/android-core-sync combines Android fa61925d with verified PCe597f6c3 as source58722916, preserving phone controls/menu/statue/diagnostics and old Smooth Motion. ARM64 candidate compilation already started before the cadence clarification; it will be preserved without installing. Android installed9df2218f/APK05FF3D13… and PC installede597f6c3/EXE556088FE… remain unchanged. Merged-source mobile input390+55 checks passed. Original Android worktree untouched; no main merge or acceptance inferred. TKT-240 captured pool15 targeted PC regression remains abec22f0 PASS; actual Android installation is outstanding, so no monitoring/fix-delivered claim. Full candidate outcome recorded in the Android integration handoff after build completes. Core Training6 investigation is preserved, not discarded.
+
 ## TKT-240 targeted regression PASS; mobile production patch ready (2026-11-20)
 
 Optimizedv9compile/link and TKT240scope PASS, no stderr. The actual loaded UID49:3/parent48/body20 tread at health1024 preserves all flags/health/topology/queue on genuine quicksand-material preflight+commit while parented. Actual original region15 then completes both1200update controlled-source driving/drop scenarios using full normal SA2owners and physics (56.5,94.5 and57.5,92.5); one released radar survives correctly above the surface. This validates the relevant callback and pool with real original actors, not a replay of the entire4149frame Android session or an Android installation. Production code remains installede597.

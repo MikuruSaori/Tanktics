@@ -59,3 +59,6 @@ When the user deletes a ticket, remove obsolete ticket-specific investigation co
 
 ## Proactive diagnostic history (user2026-11-11)
 When investigating play reports, inspect relevant recent play-logs/session-N.json alongside tracker attachments and crash reports. These are bounded local successful-play histories (eight rotating sessions,128 breadcrumbs and64 recent game inputs), not evidence of a bug or user acceptance by themselves. Use actual session/build/outcome identity; do not infer an already-running process from a newer installed build. Cosmetic omission reports explicitly say game continued; only the implemented safe presentation guards may recover. Gameplay state/physics/damage/mission/cleanup failures retain back-out behavior. Normal successful play logs do not automatically create tickets.
+
+## Android delivery cadence (user 2026-11-20)
+Keep shared Android changes accumulated with core development, preserving Android-specific controls and menu work. Do not rebuild or install Android for every PC update; build/update the phone version when the user requests it. Preserve source/build identities and distinguish prepared source or an archived candidate from the installed phone copy.
