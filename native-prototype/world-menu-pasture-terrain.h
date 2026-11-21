@@ -13,12 +13,11 @@ void dressTerrain(){
  if(source.rows!=n||source.columns!=n||!materials.initializeBase(limits,[&](int x,int z,uint8_t& value){value=source.packed[x*n+z];return true;}))throw std::runtime_error("Unresolved original pasture material grid");
  int rockX=-1,rockZ=-1;double best=-1e9;const int side=(width-640)/2;
  for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){
-  const int cell=ground.cell(x+.5,z+.5);if(ground.material(x+.5,z+.5)!=1||ground.cells[cell].water){pastureKind[cell]=3;continue;}
+  const int cell=ground.cell(x+.5,z+.5);if(ground.cells[cell].water){pastureKind[cell]=3;const auto at=project({x+.5,ground.cells[cell].water/65536.0,z+.5});if(at[0]>=-80&&at[0]<width+80&&at[1]>=20&&at[1]<540&&(at[0]<side+40||at[0]>=width-side-40)){auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);}continue;}if(ground.material(x+.5,z+.5)!=1){pastureKind[cell]=3;continue;}
   bool shore=false;for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)if(dx*dx+dz*dz<=5){const auto& water=ground.cells[ground.cell(x+dx+.5,z+dz+.5)];if(water.water){const auto at=project({x+dx+.5,water.water/65536.0,z+dz+.5});if(at[0]>=0&&at[0]<width&&at[1]>=70&&at[1]<470&&(at[0]<side||at[0]>=width-side))shore=true;}}
   if(shore){pastureKind[cell]=0;++sandCells;auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);continue;}
-  const double h=ground.height(x+.5,z+.5)/65536.0;const auto at=project({x+.5,h,z+.5});if(at[0]<85||at[0]>width-85||at[1]<100||at[1]>390||(at[0]>side-20&&at[0]<width-side+20))continue;
-  double slope=0;for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)slope=std::max(slope,h-ground.height(x+dx+.5,z+dz+.5)/65536.0);
-  const double score=h*100+slope*35-std::abs(at[1]-260)*.03;if(score>best){best=score;rockX=x;rockZ=z;}
+  const double h=ground.height(x+.5,z+.5)/65536.0;const auto at=project({x+.5,h,z+.5});if(at[0]<width-side+30||at[0]>width-50||at[1]<35||at[1]>130)continue;
+  const double score=-std::hypot(at[0]-(width-side*.45),(at[1]-70)*1.1);if(score>best){best=score;rockX=x;rockZ=z;}
  }
  if(rockX<0)throw std::runtime_error("No visible raised pasture for original rock texture");
  for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){const int cell=ground.cell(x+.5,z+.5);const double dx=(x-rockX)/2.8,dz=(z-rockZ)/2.1;if(pastureKind[cell]==1&&dx*dx+dz*dz<1){pastureKind[cell]=2;++rockCells;auto& m=materials.cells[x*128+z];m.material.fill(8);m.edge.fill(0x22);}}
@@ -29,12 +28,26 @@ void dressTerrain(){
   for(int q=0;q<4;q++){const auto tile=NativeTerrainTileSelection::select(m.material[q],uint8_t((m.edge[q/2]>>((q%2)*4))&15),true);if(tile.tile<0)throw std::runtime_error("Missing original pasture terrain tile");const auto quadrant=art.shapes[shape][q];const auto fragment=art.fragments[quadrant.fragment];const auto& pixels=art.tiles[era*13+tile.tile];for(unsigned i=0;i<fragment.count;i++){const int point=art.points[fragment.start+i],sx=px+point%736,sy=py+quadrant.dy+point/736;if(sx>=0&&sx<width&&sy>=0&&sy<480)dressedTerrain[size_t(sy)*width+sx]=world.palette[pixels[tile.offset+fragment.source+i]];}}
  }
 }
+// Project only the requested decoration positions back onto the unchanged
+// native terrain. Placement is authored against the user's annotated menu.
+bool pasturePoint(double sx,double sy,double& x,double& z)const{
+ const double difference=(sx+camera.x-(ground.dimension-1)*24-48)/24.0;double sum=(sy+camera.y-234)/12.0;
+ for(int i=0;i<6;i++){x=(sum+difference)/2;z=(sum-difference)/2;if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2)return false;sum=(sy+camera.y-234+ground.height(x,z)/65536.0*(6*7.9289566e-05*65536))/12.0;}
+ return pastureKind[ground.cell(x,z)]==1&&!ground.cells[ground.cell(x,z)].water&&ground.material(x,z)==1;
+}
 void plantPasture(){
  pastureScenery=loadScenery(world,"training2");pastureScenery.instances.clear();plants.clear();const int side=(width-640)/2;
- for(int i=0;i<8;i++)for(int attempt=0;attempt<3000;attempt++){
-  const double x=2+flockUnit()*(ground.dimension-4),z=2+flockUnit()*(ground.dimension-4);const int cell=ground.cell(x,z);if(pastureKind[cell]!=1||ground.material(x,z)!=1||ground.cells[cell].water)continue;const auto at=project({x,ground.height(x,z)/65536.0,z});if(at[0]<28||at[0]>width-28||at[1]<75||at[1]>450||(at[0]>side-28&&at[0]<width-side+28)||(at[1]>105&&at[1]<235))continue;
-  bool close=false;for(const auto& other:plants){const auto p=project({other.x,ground.height(other.x,other.z)/65536.0,other.z});if(std::hypot(double(at[0]-p[0]),double(at[1]-p[1]))<78)close=true;}if(close)continue;
-  const int sprite=i<3?(i&1?9:0):1+int(flockRoll()%5);plants.push_back({x,z,i<3?1.2:.5,sprite});break;
+ auto addAt=[&](double sx,double sy,int sprite){double x=0,z=0;if(!pasturePoint(sx,sy,x,z))return false;plants.push_back({x,z,sprite==0||sprite==9?1.2:.5,sprite});return true;};
+ // Four flowers in the upper-left blue circle, with naturally staggered feet.
+ const std::array<std::array<int,2>,4> offsets{{{{-34,-22}},{{31,-9}},{{-27,33}},{{34,39}}}};
+ for(int i=0;i<4;i++)if(!addAt(side*.5+offsets[i][0],104+offsets[i][1],i+1))throw std::runtime_error("Marked flower cluster lost dry original terrain");
+ // The circled tree moves to the lower right, with a clear gap from the rock.
+ if(!addAt(width-side*.5,392,0))throw std::runtime_error("Marked lower-right tree lost original grass");
+ // Only two incidental accents, outside the three explicitly arranged areas.
+ for(int i=0;i<2;i++)for(int attempt=0;attempt<3000;attempt++){
+  const double sx=(flockUnit()<.5?side*.5:width-side*.5)+(flockUnit()-.5)*std::max(0,side-80),sy=245+flockUnit()*100;double x=0,z=0;if(!pasturePoint(sx,sy,x,z))continue;
+  bool close=false;for(const auto& other:plants){const auto at=project({other.x,ground.height(other.x,other.z)/65536.0,other.z});if(std::hypot(sx-at[0],sy-at[1])<95)close=true;}if(close)continue;
+  const int sprite=i?9:5;plants.push_back({x,z,i?1.2:.5,sprite});break;
  }
  std::sort(plants.begin(),plants.end(),[](const auto& a,const auto& b){return a.x+a.z<b.x+b.z;});
 }
