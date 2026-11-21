@@ -85,7 +85,7 @@ inline void tankticsMobileIntroPause(SDL_Event& event,bool intro){
 template<class Sidebar,class Palette>inline void tankticsMobileSwatches(SDL_Renderer* r,const Sidebar& sidebar,bool visible,const Palette& palette){
 #ifdef __ANDROID__
  if(palette.size()==256)tankticsMobileSwatchPalette(palette.data());
- for(int i=0;i<6;i++){const auto& s=sidebar.image(i);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(s.x),float(s.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(s.x+s.width),float(s.y+s.height),&x2,&y2)){tankticsMobileSwatch(i,x,y,x2-x,y2-y);if(!s.states.empty()&&s.states[0].size()==size_t(s.width*s.height))tankticsMobileSwatchArtwork(sidebar.era,i,s.width,s.height,s.states[0].data());}else tankticsMobileSwatch(i,0,0,0,0);}
+ for(int i=0;i<6;i++){const auto& s=sidebar.image(i);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(s.x),float(s.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(s.x+s.width),float(s.y+s.height),&x2,&y2)){tankticsMobileSwatch(i,x,y,x2-x,y2-y);if(s.states.size()>2&&s.states[2].size()==size_t(s.width*s.height))tankticsMobileSwatchArtwork(sidebar.era,i,s.width,s.height,s.states[2].data());}else tankticsMobileSwatch(i,0,0,0,0);}
  const auto& supply=sidebar.image(12);float x=0,y=0,x2=0,y2=0;if(visible&&SDL_RenderCoordinatesToWindow(r,float(supply.x),float(supply.y),&x,&y)&&SDL_RenderCoordinatesToWindow(r,float(supply.x+supply.width),float(supply.y+supply.height),&x2,&y2))tankticsMobileSupplyRect(x,y,x2-x,y2-y);else tankticsMobileSupplyRect(0,0,0,0);
 #else
  (void)r;(void)sidebar;(void)visible;(void)palette;
