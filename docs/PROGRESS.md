@@ -1,3 +1,9 @@
+## Industrial6 address-checked route reproduces the same state refusal (2026-11-21)
+
+Address-checked O1 `industrial6-native-route-asan-v8` compiled/linked successfully and ran the exact ordinary-return course, source ea1e3e7d. It reproduces frame276/common=true/parent=-1/children=false/cargo0/live transmitter225:g3 and exits through the same intentional safety error. No AddressSanitizer memory-access diagnostic occurred in this run; the stale-pointer hypothesis is not confirmed. All compiler/test sessions are terminal. Logs and result manifest are retained under that stem. Do not describe the high common flags alone as memory corruption.
+
+Next bounded distinction: record the captured root body versus the current stack root/kinds and the exact cargo-count transition, including before/after controlled enemy casualties. Original transmitter contact deliberately attaches before its tread-kind test and only registers cargo when the base kind is0 (`prepareNativeTransmitterTankContact` mirrors retained489130). An unrecorded physically parented class17 child or tread loss must therefore be distinguished from a lost-inventory bug before changing `nativeTankPhysicalChildrenKnown`. Do not widen admission, invent a detach, add resistant treads or clear actors to force the route to pass. The Industrial6 full natural return remains unvalidated; preserve its real failure and original objectives.
+
 ## Industrial6 refusal narrowed to lost cargo inventory (2026-11-21)
 
 Address-checked O1/line-table `industrial6-native-route-asan-v8` is compiling in exec session75628. Source is frozen until it and its course run terminate. No observation timeout justifies restarting it. Link the resulting object with the accepted current main object and `-fsanitize=address`; expose the existing LLVM runtime DLL through PATH, then run only `normal-industrial6-mission` first. Preserve exact sanitizer output and repair a demonstrated lifetime issue before another broad audit.
