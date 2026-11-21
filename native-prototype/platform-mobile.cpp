@@ -56,19 +56,20 @@ int tankticsMobileSensitivityPercent(){auto* c=MobileTouchControls::current;retu
 int tankticsMobileControlsSelection(){auto* c=MobileTouchControls::current;return !c?-1:c->controlsNavigation?c->controlsFocus:c->editAction==2?0:c->editAction==3?1:c->editAction==0?2:-1;}
 bool tankticsMobileControlsPressed(){auto* c=MobileTouchControls::current;return c&&(c->editFinger!=-1||c->controlsPressed);}
 void tankticsMobileControlsSound(const std::function<void(int)>& sound){if(auto* c=MobileTouchControls::current)c->controlsSound=sound;}
+void tankticsMobileAttackSelection(const std::function<bool()>& selected){if(auto* c=MobileTouchControls::current){c->attackSelection=selected;c->refreshAttackSelection();}}
 void tankticsMobileLayoutEditor(bool value,bool fullSize){if(auto* c=MobileTouchControls::current)c->layoutEditor(value,fullSize);}
 bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c||c->paused||!c->groupPending)return false;c->groupPending=false;return true;}
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6){c->swatches[i]={x,y,w,h};if(i==5&&c->swatchStrip().w<=0)c->closePalette();}}
 bool tankticsPollEvent(SDL_Event* e){
- if(auto* c=MobileTouchControls::current)c->finishEvent();refreshControllerMode();
+ if(auto* c=MobileTouchControls::current){c->finishEvent();c->refreshAttackSelection();}refreshControllerMode();
  for(;;){while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;
   if(auto* c=MobileTouchControls::current){SDL_Event translated{};if(c->consumeAndTranslate(*e,translated)){if(translated.type==SDL_EVENT_MOUSE_MOTION||translated.type==SDL_EVENT_MOUSE_WHEEL){*e=translated;return true;}continue;}c->eventModifiers(*e);}return true;
  }
  // Drain queued movement/cancellation before recognizing a stationary hold.
  if(auto* c=MobileTouchControls::current){if(c->advanceHolds(MobileTouchControls::now()))continue;}return false;}
 }
-bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current)c->draw(r);return SDL_RenderPresent(r);}
+bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);}return SDL_RenderPresent(r);}
 
 void tankticsMobileSupplyRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->supplyRect={x,y,w,h};}
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}

@@ -21,6 +21,7 @@ bool tankticsMobileAnchoring();
 bool tankticsMobileGroupAssignment();
 void tankticsMobileLayoutEditor(bool,bool=false);
 void tankticsMobileControlsSound(const std::function<void(int)>&);
+void tankticsMobileAttackSelection(const std::function<bool()>&);
 bool tankticsMobileControlsActive();
 bool tankticsMobileControlsArranging();
 int tankticsMobileSensitivityPercent();
@@ -55,6 +56,7 @@ inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}
 inline void tankticsMobileLayoutEditor(bool,bool=false){}
 inline void tankticsMobileControlsSound(const std::function<void(int)>&){}
+inline void tankticsMobileAttackSelection(const std::function<bool()>&){}
 inline bool tankticsMobileControlsActive(){return false;}
 inline bool tankticsMobileControlsArranging(){return false;}
 inline int tankticsMobileSensitivityPercent(){return 100;}
@@ -73,6 +75,11 @@ inline bool tankticsPollEvent(SDL_Event* e){return SDL_PollEvent(e);}
 inline bool tankticsRenderPresent(SDL_Renderer* r){return SDL_RenderPresent(r);}
 struct MobileGameplayScope{explicit MobileGameplayScope(SDL_Window*){}};
 #endif
+struct MobileAttackSelectionScope{
+ explicit MobileAttackSelectionScope(const std::function<bool()>& selected){tankticsMobileAttackSelection(selected);}
+ ~MobileAttackSelectionScope(){tankticsMobileAttackSelection({});}
+ MobileAttackSelectionScope(const MobileAttackSelectionScope&)=delete;
+};
 // The touch Pause key uses the same full-intro skip as Enter while dialogue owns input.
 inline void tankticsMobileIntroPause(SDL_Event& event,bool intro){
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)

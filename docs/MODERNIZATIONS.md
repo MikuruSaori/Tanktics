@@ -1,5 +1,7 @@
 ## Mobile gesture simplification (2026-11-21)
 
+User-authorized touch Attack refinement: remove ATTACK text near Magnet, require live local-tank selection to latch two-finger Attack, auto-clear latch when selection becomes empty, and clear selection callback before scene teardown. Independent physical controller/keyboard modifiers retained. Tested but not installed; source/build state in PROGRESS.md. Stronger UI and on-screen-weapon confirmed-damage haptics (including factory targets) separately requested and pending source-hook integration.
+
 User-defined palette terminology now Blue, White, Yellow, Red, Pink, Green (Grey/Purple renamed White/Pink). This is wording only; source group numbering and original colours/artwork remain intact. TKT246/247 native ownership/face-colour corrections are faithful bug fixes; friendly hover modernization remains available.
 
 Current installed97bb8ecb/APKA77EF4A1 includes these palette refinements plus full verified coreb3afd1c1 bug fixes. Shared shadow/field/overload behavior is recovered native correction, not a new modernization. Prior user pass for TKT245 remains attached to its original build; latest minor follow-up delivery does not manufacture a new user verdict.
