@@ -2,6 +2,36 @@
 // scenery sprites; only this authored menu's material placement is changed.
 std::vector<uint32_t> dressedTerrain;
 std::vector<uint8_t> pastureKind;
+const std::vector<ContactCell> originalPastureGround=ground.cells;
+std::vector<uint8_t> reliefProtected;
+int valleyCells=0,riseCells=0;
+void shapePastureRelief(NativeTerrainStartupCatalog::Entry& terrain){
+ const int n=ground.dimension;ground.cells=originalPastureGround;reliefProtected.assign(size_t(n)*n,0);valleyCells=riseCells=0;
+ // Protect the pond, shoreline and all slope vertices that could affect them.
+ for(int x=0;x<n;x++)for(int z=0;z<n;z++)if(originalPastureGround[x*n+z].water)for(int dx=-5;dx<=5;dx++)for(int dz=-5;dz<=5;dz++)if(x+dx>=0&&z+dz>=0&&x+dx<n&&z+dz<n)reliefProtected[(x+dx)*n+z+dz]=1;
+ std::vector<int> before(size_t(n)*n),heights(size_t(n)*n);
+ for(int x=0;x<n;x++)for(int z=0;z<n;z++){const int q=x*n+z,raw=terrain.packed[q]&63;before[q]=heights[q]=raw&32?raw-64:raw;}
+ const double side=(width-640)/2.0;
+ for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){
+  const int q=x*n+z;if(reliefProtected[q]||before[q]<0)continue;
+  const auto at=project({x+.5,ground.height(x+.5,z+.5)/65536.0,z+.5});const double sx=at[0],sy=at[1],t=(sy-45)/210.0;
+  double delta=0;
+  if(t>0&&t<1){const double bend=side*(.40+.18*std::sin(t*3.141592653589793)),d=(sx-bend)/52.0,envelope=std::sin(t*3.141592653589793);delta-=2.2*envelope*envelope*std::exp(-d*d);}
+  const double dx=(sx-(width-side*.55))/85.0,dy=(sy-315)/70.0;delta+=1.35*std::exp(-dx*dx-dy*dy);
+  heights[q]=std::clamp(before[q]+int(std::lround(delta)),0,31);
+ }
+ // Stay within the original gentle slope vocabulary; soften authored offsets
+ // toward the source height if an existing incline would make an abrupt step.
+ for(int pass=0;pass<n*2;pass++){bool changed=false;for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){
+  const int q=x*n+z;if(heights[q]==before[q])continue;
+  const int neighbors[]{q-n,q+n,q-1,q+1};bool steep=false;for(int neighbor:neighbors)steep|=std::abs(heights[q]-heights[neighbor])>1;
+  if(steep){heights[q]+=heights[q]<before[q]?1:-1;changed=true;}
+ }if(!changed)break;}
+ NativeTerrainShapes shapes(true);for(int x=0;x<n;x++)for(int z=0;z<n;z++)shapes.cells[x*128+z].value=uint8_t(originalPastureGround[x*n+z].shape);
+ for(size_t q=0;q<heights.size();q++){terrain.packed[q]=uint8_t((terrain.packed[q]&192)|(heights[q]&63));valleyCells+=heights[q]<before[q];riseCells+=heights[q]>before[q];}
+ if(!shapes.apply(n,n,[&](int x,int z,uint8_t& out){out=terrain.packed[x*n+z];return true;}))throw std::runtime_error("Unresolved original menu relief shapes");
+ for(int x=0;x<n-1;x++)for(int z=0;z<n-1;z++){const int q=x*n+z;if(reliefProtected[q])continue;const bool touched=heights[q]!=before[q]||heights[q+n]!=before[q+n]||heights[q+1]!=before[q+1]||heights[q+n+1]!=before[q+n+1];if(touched){ground.cells[q].base=heights[q];ground.cells[q].shape=shapes.cells[x*128+z].value&63;}}
+}
 Scenery pastureScenery;
 struct Plant {double x,z,radius;int sprite;};
 std::vector<Plant> plants;
@@ -20,8 +50,8 @@ void loadPastureLayout(){
 bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.7)return false;return true;}
 void dressTerrain(){
  const int n=ground.dimension;pastureKind.assign(size_t(n)*n,1);sandCells=rockCells=0;
- const auto& source=sharedNativeTerrainStartup().levels[25];const auto& limits=sharedNativeTerrainThresholds().levels[25];NativeTerrainMaterials materials(true);
- if(source.rows!=n||source.columns!=n||!materials.initializeBase(limits,[&](int x,int z,uint8_t& value){value=source.packed[x*n+z];return true;}))throw std::runtime_error("Unresolved original pasture material grid");
+ const auto& original=sharedNativeTerrainStartup().levels[25];auto source=original;shapePastureRelief(source);const auto& limits=sharedNativeTerrainThresholds().levels[25];NativeTerrainMaterials materials(true);
+ if(source.rows!=n||source.columns!=n||!materials.initializeBase(limits,[&](int x,int z,uint8_t& value){value=original.packed[x*n+z];return true;}))throw std::runtime_error("Unresolved original pasture material grid");
  int rockX=-1,rockZ=-1;double best=-1e9;const int side=(width-640)/2;
  for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){
   const int cell=ground.cell(x+.5,z+.5);if(ground.cells[cell].water){pastureKind[cell]=3;const auto at=project({x+.5,ground.cells[cell].water/65536.0,z+.5});if(at[0]>=-80&&at[0]<width+80&&at[1]>=20&&at[1]<540&&(at[0]<side+40||at[0]>=width-side-40)){auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);}continue;}if(ground.material(x+.5,z+.5)!=1){pastureKind[cell]=3;continue;}
