@@ -1,3 +1,15 @@
+## TKT-214: measured slow actors are original sheep (2026-11-21)
+
+Optimized native-actor-profile-v1 actual normal L5/L23/L27 all EXIT0. Class9 owns the large callbacks: L5source70/71/72 UIDs11/12/13 take42.47/45.49/60.18ms; L23source135..138 UIDs38..41take~21..22.6ms, class9aggregate max44.21ms. Original prepared level records independently identify all these actors as role9/subtype4/model593sheep, not inferred from UID/class name. L5tank class2total max4.815ms; L27has no >2ms slow callback. Per-class instrumentation thus identifies sheep update work as the current startup-scene spike source, not a general tank/physics cause.
+
+Evidence world-research/tkt214-native-actor-profile-20261121.json and raw CSVs, existing native host passing logs. This does not attribute all user deep-campaign acid/many-parts slowdowns or count as an optimization. Next bounded dependency is sheep class preflight/commit versus common/graphic ownership cost. Preserve diagnostic checkpoint, add six finite resource substage timers around the actual methods without changing work/order, run L5/L23 again, then optimize only proven redundant work while validating sheep state/RNG/destination equivalence. No new normal installation; source70b6c0c1plus this diagnostic only.
+
+## TKT-214 finer actor attribution pending (2026-11-21)
+
+After verified70b6c0c1 seven-stage checkpoint, add opt-in per-class elapsed actor callbacks and one slowest actor UID/class/original source record per fixed step. Timing is RAII around the genuine actors.visit callback, including early returns; captured identity remains valid even if that actor retires inside its visit. Class samples aggregate actual callbacks, not replacement updates. Slow records use existing CSV columns, >2ms threshold, max128per level, so capture stays bounded. Disabled profiling performs no counter reads and no timing output; original callbacks still run once. Paused profile storage resets to zero.
+
+O2tkt214-native-actor-profile-v1 compiler session52860 live; source frozen. Next same3actual normal host scenes, compare class totals with actor-phase time to distinguish callback work from command/route pre/post overhead, and inspect slow UID/source before an optimization. No normal installation or performance improvement claimed. TKT214 remains open/rev7; installed4b904c90/68DCD93D unchanged with corrected helper-only attribution.
+
 ## TKT-214: actor phase owns the measured spikes (2026-11-21)
 
 Optimized tkt214-native-step-profile-v1 normal-host L5/L23/L27 all EXIT0. Same hidden actual normal-host exercise with opt-in timing: L5 actor phase max64.2516ms of66.5354ms step; L23 actor max46.7949ms of47.6267ms step. Physical roots max1.5049ms across these cases; world/planning segment max3.018ms. L27step remains ~0.8ms mean/max1.365ms. Thus measured startup-scene spikes are in actor/route/device phase, not the standalone physical-root or ordinary liquid raster stage. This does not yet identify user deep-campaign many-part workload or an FPS fix.
