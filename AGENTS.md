@@ -70,3 +70,6 @@ When a native implementation is connected and verified, remove superseded placeh
 
 ## Sandbox coordination authority (user 2026-11-21)
 The user authorizes free direct communication with the Tanktics Sandbox chat for project coordination. Coordinate shared worktree edits, builds and installs before overlapping them; preserve each chat's authorized work.
+
+## Automatic Android delivery for user tickets (user 2026-11-21)
+When a verified fix for a user-created ticket is ready in the normal PC build, automatically queue its shared changes for the next available coordinated Android update. Do not require another user request for that ticket's mobile delivery. Batch eligible fixes into one coherent tested update when practical; do not build for every intermediate commit. Coordinate with the Android/Sandbox chat as the single mobile build/install owner, preserve its mobile-only controls and settings, and record the exact merged source, installed package and private-state verification. Explicit user pauses and actual device/connectivity availability remain binding; retain a concrete pending handoff until delivery is available. Preserve user-only ticket verification/resolution: shipping a fix or its Android counterpart does not itself resolve the ticket.

@@ -416,6 +416,6 @@ bool driveMouseEvent(TankDrive& drive,const SDL_Event& event,double cameraX,doub
  return event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&mouseX>=viewLeft&&mouseX<viewRight&&mouseY>=viewTop&&mouseY<messageTop&&drive.click(mouseX+cameraX,mouseY+cameraY);
 }
 
-void applyTankGroupColors(TankDrive& drive,const std::function<int(int)>& ownerColor={}){
- const auto& art=tankGroupArtwork();auto& c=drive.c;for(size_t id=0;id<c.pieces.size();id++){auto& part=c.pieces[id];if(!part.active||part.kind!=3||part.model<0||part.model>=int(art.prefixes.size()))continue;int color=0;const auto& members=c.stacks.at(part.group);if(members.size()>1){const int owner=part.variant;if(owner==drive.controlGroups.localOwner)color=art.colors[drive.controlGroups.group(part.group)];else if(ownerColor)color=ownerColor(owner);else if(owner>=0&&owner<int(art.owners.size()))color=art.owners[owner];}part.instanceColorFaces=art.prefixes[part.model];part.instanceColor=color;}
+void applyTankGroupColors(TankDrive& drive,const std::function<int(int)>& ownerColor={},const std::function<void(int,int)>& publish={}){
+ const auto& art=tankGroupArtwork();auto& c=drive.c;for(size_t id=0;id<c.pieces.size();id++){auto& part=c.pieces[id];if(!part.active||part.kind!=3||part.model<0||part.model>=int(art.prefixes.size()))continue;int color=0;const auto& members=c.stacks.at(part.group);if(members.size()>1){const int owner=part.variant;if(owner==drive.controlGroups.localOwner)color=art.colors[drive.controlGroups.group(part.group)];else if(ownerColor)color=ownerColor(owner);else if(owner>=0&&owner<int(art.owners.size()))color=art.owners[owner];}part.instanceColorFaces=art.prefixes[part.model];part.instanceColor=color;if(publish)publish(int(id),color);}
 }

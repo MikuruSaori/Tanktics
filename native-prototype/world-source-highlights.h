@@ -32,7 +32,7 @@ struct SourceMissionHighlights {
   if(body>=0){if(!c.pieces.at(body).active)return false;const auto* worker=sim.worker(body);out.pose=worker&&worker->factory>=0?c.meshPose(body):c.pose(body);const auto& sprite=c.artwork.sprites.at(out.pose.sprite);out.width=sprite.width;out.height=sprite.height;out.centerX=c.focus(body)[0];return true;}
   const int source=r.target.source;if(source<0||level.sourceRetired(source))return false;const auto custom=level.sceneOverrides.find(source);out.pose=custom==level.sceneOverrides.end()?level.poses.at(source):custom->second;if(out.pose.sprite<0)return false;const auto& sprite=level.scene.sprites.at(out.pose.sprite);out.width=sprite.width;out.height=sprite.height;auto at=level.data.entities.at(source).source;if(sim.actors.slots[r.target.actor.slot].nativeClass==17){if(!sim.nativeResources)return false;const auto* applied=sim.nativeActorAppliedPose(*sim.nativeResources,r.target.actor);if(!applied)return false;at={applied->world[3],applied->world[7],applied->world[11]};}out.centerX=int((at[0]/65536.0-at[2]/65536.0)*24+(level.def.dimension-1)*24+48);return true;
  }
- void update(int cameraX,int cameraY){arrows.update(cameraX,cameraY,[this](int slot,MissionHighlightTarget& out){return target(slot,out);});}
+ void update(int cameraX,int cameraY,bool nativeWorldDestination=false){arrows.update(cameraX,cameraY,[this,nativeWorldDestination](int slot,MissionHighlightTarget& out){return !(nativeWorldDestination&&requests.at(slot).nativeMarker)&&target(slot,out);});}
 };
 
 void sourceMissionHighlightTests(){
