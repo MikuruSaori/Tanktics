@@ -9,7 +9,7 @@ struct MenuPastureBackdrop::State {
  ContactWorld ground=decodeContact(levelBytes("training2","-contact.bin"),levelDefinition("L:25").index,levelDefinition("L:25").dimension);
  std::vector<Water> waters=decodeWaterLayers(levelBytes("training2","-water-layers.bin"),world);
  SheepAnimations sheep=decodeSheepAnimations(levelBytes("shared","-sheep-animations.bin"));
- struct Grazer {double x,z;int px,py,yaw;ModelAnimationClock clock;double previousX=0,previousZ=0;SheepNavigation::Choice goal;int mode=8,timer=50,speed=6553,direction=0;uint32_t seed=1;int burnTicks=0;double panicX=1,panicZ=0;};
+ struct Grazer {double x,z;int px,py,yaw;ModelAnimationClock clock;double previousX=0,previousZ=0;SheepNavigation::Choice goal;int mode=8,timer=50,speed=6553,direction=0;uint32_t seed=1;int burnTicks=0;double panicX=1,panicZ=0,hopY=0,previousHopY=0,hopVelocity=0;int panicSpin=0,hops=0;};
  std::vector<Grazer> flock;
  std::map<std::pair<int,int>,PartMeshImage> images;
  std::vector<uint32_t> pixels;
@@ -54,7 +54,7 @@ struct MenuPastureBackdrop::State {
  }
  int bearing(double dx,double dz)const{const int x=int(std::trunc(dx*65536)),z=int(std::trunc(dz*65536)),ax=std::abs(x),az=std::abs(z);int angle=ax>az?1024-terrainAlignmentAngle(az,ax,sheep.meshes.terrainAtan):terrainAlignmentAngle(ax,az,sheep.meshes.terrainAtan);if(x<0)return (z<0?angle+2048:-angle)&4095;return (z<0?2048-angle:angle)&4095;}
  void step(Grazer& g){
-  if(g.burnTicks){stepBurned(g);return;}const int before=g.mode;
+  if(g.burnTicks||g.hopY>0){stepBurned(g);return;}const int before=g.mode;
   g.previousX=g.x;g.previousZ=g.z;auto rng=[&](){return random(g);};
   const SheepNavigation::Queries queries{[&](int x,int z){return openGrass(x+.5,z+.5,&g);},[&](int x,int z){return ground.material(x/65536.0,z/65536.0);},[](int){return false;}};
   if(g.mode==8){if(g.timer)--g.timer;else{g.goal=SheepNavigation::initialize(int32_t(g.x*65536),int32_t(g.z*65536),ground.dimension,g.direction,0,queries,rng);if(g.goal.valid()){g.direction=g.goal.direction;g.mode=2;g.timer=g.goal.timer;program(g,g.goal.animation-0x4017);}else g.timer=30;}}
@@ -75,7 +75,7 @@ struct MenuPastureBackdrop::State {
   bool tankDrawn=false;
   for(size_t index:order){const auto& grazer=flock[index];const double x=grazer.previousX+(grazer.x-grazer.previousX)*alpha,z=grazer.previousZ+(grazer.z-grazer.previousZ)*alpha;const int yaw=((grazer.yaw+32)&4095)&~63;
    if(cameoActive&&!tankDrawn&&x+z>=cameoX+cameoZ){renderCameo(alpha);tankDrawn=true;}
-   const double height=ground.height(x,z)/65536.0;const int px=int(std::lround((x-z)*24+(ground.dimension-1)*24+48-camera.x)),py=int(std::lround((x+z)*12+234-height*(6*7.9289566e-05*65536)-camera.y));const int margin=(width-640)/2;
+   const double height=ground.height(x,z)/65536.0+grazer.previousHopY+(grazer.hopY-grazer.previousHopY)*alpha;const int px=int(std::lround((x-z)*24+(ground.dimension-1)*24+48-camera.x)),py=int(std::lround((x+z)*12+234-height*(6*7.9289566e-05*65536)-camera.y));const int margin=(width-640)/2;
    if(px < -128||px>width+128||py < -128||py>608||(px>margin+128&&px<width-margin-128))continue;
    const int mesh=sheep.frames[grazer.clock.program][grazer.clock.frame];const auto key=std::make_pair(mesh,yaw);
    auto found=images.find(key);if(found==images.end())found=images.emplace(key,rasterNativePartMesh(sheep.meshes,sharedNativeMeshShading(),sheep.meshes.parts[mesh],partRotation(0,yaw,0))).first;
@@ -84,7 +84,7 @@ struct MenuPastureBackdrop::State {
    const ContactVector position{x,ground.height(x,z)/65536.0,z};
    objectGroundShadowFrame(ground,model.model,bounds,position,yaw,world.palette,int(camera.x),int(camera.y),pixels.data(),width*4);
    Scenery scene;scene.sprites.push_back(found->second.sprite);scene.instances.push_back({px+found->second.x,py+found->second.y,0});
-   sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);renderBurning(grazer,x,z);
+   sceneryFrame(scene,world.palette,0,0,pixels.data(),width*4);renderBurning(grazer,x,z,grazer.previousHopY+(grazer.hopY-grazer.previousHopY)*alpha);
   }
   if(!tankDrawn)renderCameo(alpha);
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());painted=now;

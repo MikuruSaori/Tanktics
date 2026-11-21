@@ -486,3 +486,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-20 menu pasture refinement: user requests48-sheep quieter flock, original medieval flame-tank drive-through roughly once per minute and quiet grazing/engine/fire/sheep audio following Effects beneath the OST. This is an authored ambient non-lethal menu gag using recovered artwork/clocks, not campaign combat behavior. Main-menu exterior now shares the exact accepted pause contour; all interior dark/black shading remains opaque, asymmetric lighting is preserved and bilateral rail shape guides extent. Phone installation pending candidate build.
 
 2026-11-20 refined pasture installed source654f2304/APKADBB0A2C; native integration verified, phone visual acceptance pending.
+
+2026-11-20 user requests burning menu sheep bounce like gameplay and reports footer notch. Shared original423870 panic launch/spin arithmetic now serves native gameplay and ambient sheep; menu adapter integrates visible hops/fire following. Main-only symmetric footer contour restores16 dark pixels, accepted pause silhouette retained. Source verified, phone rebuild/install pending.

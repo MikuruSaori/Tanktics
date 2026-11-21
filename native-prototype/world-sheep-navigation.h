@@ -1,4 +1,13 @@
 #pragma once
+//423870: shared original grounded hop / airborne spin arithmetic. Callers own
+//their actual ground contact, velocity integration and random stream.
+struct SheepPanicMotion {
+ struct Result {int spin,yaw;std::array<int32_t,3> velocity{};};
+ template<class Random,class Forward> static Result step(bool grounded,int yaw,int spin,Random random,Forward forward){
+  Result out{spin,yaw};if(grounded){out.spin=int(random()&1u)+1;const int32_t speed=int32_t(((random()%5u)<<16)/20u+0xcccu);const auto horizontal=forward(yaw&4095,speed);out.velocity[0]=horizontal[0];out.velocity[2]=horizontal[1];out.velocity[1]=int32_t(((random()%3u)<<16)/4u+0x4000u);}
+  else{const int turn=(int(random()%3u)+1)*128;if(uint8_t(spin)==1)out.yaw+=turn;else if(uint8_t(spin)==2)out.yaw-=turn;out.yaw&=4095;}return out;
+ }
+};
 //4230a0: directional coarse-bucket search. The scene callback supplies the
 //first eligible white sheep in native bucket-link order; it must reject self,
 //non-resource/private-category/subtype mismatches and nonzero conversion.

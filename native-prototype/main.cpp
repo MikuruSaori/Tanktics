@@ -471,7 +471,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  if(interactive&&!previewRequested&&!flamethrowerDemo&&!toolboxCheck&&!iceBlasterCheck){const auto result=playStartup(window,renderer,home,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);if(GameplayWindow::fullscreenKey(event)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);menu.saveSettings(home/"native-settings.ini");}return false;});if(result==StartupResult::Quit)menu.quit=true;startupPlayed=true;}
  if(interactive&&!menu.quit)soundtrack.frontend();
  #ifdef __ANDROID__
- const auto menuFrameCoverage=MenuFrameMask::coverage(Menu::read(home/"assets/base.idx",640*480),menu.palette);SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+ const auto menuFrameCoverage=MenuFrameMask::coverage(Menu::read(home/"assets/base.idx",640*480),menu.palette,true);SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
 #endif
  std::vector<unsigned char>rgba(640*480*4),cursorRGBA(36*36*4);Uint64 lastTitle=SDL_GetTicks(),lastCursor=lastTitle,lastHeld=lastTitle,lastCredits=lastTitle;int verifyStep=0;bool capture=false;
  fs::create_directories(captures);
