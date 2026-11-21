@@ -79,14 +79,15 @@ int campaignCreditsTests(const fs::path&home){
  bool last=false,wrapped=false;for(int i=0;i<10000&&!wrapped;i++){m.advanceCredits(50);for(const auto&r:m.creditRows)last=last||r.id==545;if(last&&m.nextCredit==360)wrapped=true;}
  check(last&&wrapped,"Credits include final source string and loop");
  m.advanceCredits(500);click(302);check(m.screen==0&&m.tough,"Credits return");auto stopped=m.creditRows;m.advanceCredits(1000);check(m.creditRows[0].id==stopped[0].id&&m.creditRows[0].y==stopped[0].y,"Credits timer stops off screen");click(4);check(m.nextCredit==360&&m.creditElapsed==0,"Credits restart on reentry");click(302);
- std::vector<int>events;m.sound=[&](int id){events.push_back(id);};click(0);events.clear();auto d=m.widget(12).d;m.progress={0,0,0,0,8,0};m.loadScreen(1);m.motion(float(d.x+1),float(d.y+1));m.button(true);m.button(false);check(events==std::vector<int>{2}&&m.screen==1,"Locked choice release produces the original denial event without navigation");
+ std::vector<int>events;m.sound=[&](int id){events.push_back(id);};click(0);m.progress={0,0,0,0,8,0};m.loadScreen(1);auto d=m.widget(12).d;m.motion(float(d.x+1),float(d.y+1));events.clear();m.button(true);check(events.empty(),"Locked choice press stays silent after ordinary hover feedback");m.button(false);check(events==std::vector<int>{2}&&m.screen==1,"Locked choice release produces the original denial event without navigation");
  // Hover may change only the yellow outline, including gray uncompleted levels.
  // Exercise fresh locks and completed/unlocked artwork on every selection layout.
  for(bool completed:{false,true})for(int screen:{1,2,3,4,5,6,24}){
   Menu probe(home/"assets");if(completed)probe.progress={6,6,6,6,0x11111111,0x11111111};probe.loadScreen(screen);
   for(const auto&entry:probe.widgets){if(entry.d.type!=12&&entry.d.type!=13)continue;
    const auto d=entry.d;probe.motion(-1,-1);probe.help.clear();const auto before=probe.compose();probe.motion(float(d.x+d.w/2),float(d.y+d.h/2));probe.help.clear();const auto hovered=probe.compose();
-   if(!entry.enabled){check(hovered==before,"Locked icon cannot highlight or depress on hover");continue;}
+   const bool lockedEra=!entry.enabled&&screen==1&&entry.d.type==13;
+   if(!entry.enabled&&!lockedEra){check(hovered==before,"Locked level cannot highlight or depress on hover");continue;}
    bool outline=false,onlyOutline=true,maskIsYellow=true;
    for(size_t i=0;i<before.size();i++){int x=int(i%640)-d.x,y=int(i/640)-d.y;unsigned char mask=x>=0&&x<d.w&&y>=0&&y<d.h?entry.frames[1][y*d.w+x]:0;
     if(mask){outline=true;auto p=mask*3;maskIsYellow=maskIsYellow&&probe.palette[p]>=230&&probe.palette[p+1]>=240&&probe.palette[p+2]==0;}
@@ -97,6 +98,7 @@ int campaignCreditsTests(const fs::path&home){
    probe.motion(-1,-1);const auto restored=probe.compose();bool interiorRestored=true;
    for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++)if(entry.frames[entry.normalFrame][y*d.w+x])interiorRestored=interiorRestored&&restored[(d.y+y)*640+d.x+x]==before[(d.y+y)*640+d.x+x];
    check(interiorRestored,"Leaving hover restores the normal icon artwork");
+   if(lockedEra){const auto progress=probe.progress;const int selected=probe.selectedCampaign;probe.motion(float(d.x+d.w/2),float(d.y+d.h/2));probe.help.clear();probe.button(true);check(entry.frame==entry.normalFrame&&probe.compose()==hovered,"Locked era retains hover outline without depressed artwork");probe.button(false);check(probe.screen==screen&&probe.requestedLevel<0&&probe.selectedCampaign==selected&&probe.progress==progress&&entry.frame==entry.normalFrame,"Locked era release cannot activate or change progression");continue;}
    // A real press must use the separate depressed artwork, retaining gray levels.
    probe.motion(float(d.x+d.w/2),float(d.y+d.h/2));probe.button(true);
    const int pressedFrame=entry.d.type==12&&entry.normalFrame==4?5:2;
