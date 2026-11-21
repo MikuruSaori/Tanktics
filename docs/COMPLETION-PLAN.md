@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 latest normal PC sourceed34c163/EXE84701426 installs original persistent crane shadow and native forcefield graphics/lifetime. All14 exact optimized render/host/field/Industrial6/combat/cleanup gates and independent installation audit pass. TKT239/241 are user-passed; new243/244visual verification requested. Same-candidate all40 final consolidation remains next after tracker priority. Android queued controls remain Sandbox-owned; phone delivery paused.
+
 2026-11-21: Industrial6 O0 v22 now passes145 assisted actual collection/return/victory/two-loss checks plus protected unrecorded lifecycle; fixture-only route correction, no new install. New rendering reports TKT-243 crane shadow and TKT-244 forcefields now precede all40 optimized consolidation. Natural combat/full UI/persistence acceptance remains open.
 
 2026-11-21 latest installed PC08ac605f/4CB36C19includes sole native selected-rank owner and verified disabled-rig geometry;10focused same-candidate gates plus prior23geometry-candidate gates remain distinct. Android33f93ab1/APK3363C7ECnow installed with shared core and approved new touch controls. User confirms flat Medieval1 cannon matches original, no physics fix. Package5Industrial6 full return strategy is being reconciled with authored hover recipe18after proving basic-tread route crosses acid/quicksand; no movement defect inferred. Final natural all40/UI/persistence/acceptance gates remain incomplete.
