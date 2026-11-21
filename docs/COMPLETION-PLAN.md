@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 same O1course candidate now passes full Training5VM/destination/reinforcement/normal victory/factory-and-bird failure suite plus alternate catapult normal course. Fixture startup follows actual level27special versus28fresh host branches; side-drop uses genuine base-minus-sheep radius instead of legacy4.71094. No gameplay change. Current Training4also passes on installed O2baseline. New Training5fixture O2consolidation/Training6next; human controls, all40whole-outcome and results/retry/persistence gates remain open.
+
+
 2026-11-21 PC b06cae36/EXE86DC76C0 installed after13positive checks and independent3digest/6profile/3rollback/40geometry audit. TKT214 scoped sheep-readiness optimization measured L5/L23 step peaks10.8677/8.8284ms versus67.834/47.1041ms baseline; user normal-workload validation requested rev8. Original behavior/RNG preserved. Existing L5 automated treadmill placement fails on both builds; next bounded investigation, not accepted regression. Android retained/on request, main unmerged.
 
 
