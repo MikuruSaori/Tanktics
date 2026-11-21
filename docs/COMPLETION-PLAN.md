@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 slope validation reconciled: actual pair trace proved stationary crane contact, then ordinary crane movement lets early-release factory repair powerup land with exact source bounce and roll downhill. Both complete-capture and slope cases pass O0same artifact; no physics changes. Prior unresolved slope entries below are historical. Installed PC5d13389d/D14F0141unchanged; full powerup aggregate continuation next, optimized test consolidation later.
+
 2026-11-21 latest validation: normal PC5d13389d/D14F0141is unchanged and verified. O0standalone electrical119+13passes; factory repair complete-capture/release80passes. Early release while attraction is active still fails terrain descent; exact native state retained and speculative placement changes removed. Observe actual pre-backout contact event next; no physics defect or whole powerup-suite pass inferred. Test-only source is separate from installed artifact; no Android rebuild.
 
 2026-11-21 timed status: source5d13389d/EXED14F0141is installed in normal PCcopy after13optimized checks and independent rollback/profile/40geometry audit. Native-owner display gate now restores slowdown/speed/Cease Fire indicator after real radar reattachment. All3timed lifecycles11245checks and partial native assembly pass optimized. Whole powerup aggregate reaches next sourcePlayablePowerupSlopeTests(true) missing normal constructor media; still not a whole-suite passing certificate. Android updates only on request; main unchanged.

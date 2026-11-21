@@ -1,3 +1,27 @@
+## VERIFIED: real factory powerup lift/release/hill bounce (2026-11-21)
+
+O0native-powerup-slope-input-v2 focused BOTH EXIT0: complete-capture/release and early-release source slope drop on same artifact. Ordinary empty-crane movement removes its proven physical obstruction; powerup remains untouched after release. Actual slope6frame44incoming(0,-154083,0)responds(0,18569,-45162), exactly source restitution; then3.32083downhill travel andlowerY1.16658. All original force-policy bits and actual arming preserved; only documented transient common clock/contact/pulse bits may change. Source test bootstrap/canonical supporting placement is explicit, not a complete human playthrough.
+
+No production gravity/cancellation/terrain/rig collision change; temporary pair tracing removed. Normal installed PC5d13389d/D14F0141and phone unchanged; no test-only install or user acceptance inferred. Exact focused logs/results native-prototype/bin/native-powerup-slope-input-v2-*. Preserve reviewed source-only checkpoint/tag before widening; next run SAME artifact full --world-powerup-test, which can now reach its next actual helper. Whole aggregate remains uncertified until that actual result. Optimized electrical/slope coverage follows next production candidate/final consolidation. Full goal active; tracker197/214unchanged.
+
+### Ordinary crane input exposes actual original hill response (2026-11-21)
+
+O0native-powerup-slope-input-v1: complete-capture case still PASS80; early-release case now reaches slope6atframe44after moving empty crane via ordinary local packets. Native incoming(0,-154083,0), actual bounce(0,18569,-45162)EXACTLY equals recovered source landing calculation. Then120normal visits descend fromY1.2628to1.16658andtravel3.32083. Only final old p.world.parts.flags whole-word equality fails. Native publication now includes documented dynamic wake/contact/forced-pose/dirty/boundary/pickup-pulse bits; their changes are not altered force policy.
+
+V2retains every other flag bit and exact original armed byte, allowing only source-owned transient bits1/20/400/1000/4000/1000000to evolve. Actual force/drag/gravity/buoyancy/speed/radius/rolling policy flags remain compared unchanged; no physics/state mutation or extra contact. Both cases rerun same artifact, then preserve verified source-only checkpoint before full aggregate continuation. Temporary pair instrumentation is removed from world-level.h. PC/Androidunchanged.
+
+## Confirmed: slope fixture is contacting stationary crane (2026-11-21)
+
+O0native-powerup-slope-contact-trace-v1 reproduced actual failure and recorded8real committed pair selections before backout: query UID182, root49class11, selected leaves182/52, rigY548622; proposed itemY543876through582629. This proves ongoing crane/magnet contact, which end-of-frame MISSqueries did not show. No gravity, terrain, animation or cancellation defect demonstrated. Exact stderr/results retained in native-prototype/bin; instrumented artifact expected EXIT1.
+
+Temporary dispatcher logging removed entirely before next candidate. Minimum faithful fixture correction submits ordinary sim.relative(24,0) for first64landing-wait frames, then neutral input, moving the empty crane out of the released item trajectory via real native input/rig contacts. No powerup pose/velocity changes after release, physics mutation, fake callback, collision bypass or diagnostic player control. Supporting original factory/canonical hill placement remains explicit. Keep original native slope restitution/landing/downhill/arming checks. Run both full-capture and early-release slope cases on same O0artifact; retain stationary-crane case as historical contact evidence, not a failing pure-terrain requirement after separating its obstruction. PC5d13389d/D14F0141and Android unchanged.
+
+## Active diagnostic: real proposed-position powerup pair (2026-11-21)
+
+Previous goal turn was progress: installed native-owner timed display5d13389d/D14F0141with13optimized checks, preserved electrical O0coverage and exact unresolved slope fixture. Fresh tracker197rev7/214rev6unchanged. Before any new physics change, diagnostic v1records at most8actual committed pair selections inside existing stepNativePowerupPairSequence dispatcher for native-powerup-slope test scope only. It observes actual actor/root/leaf/class and current proposed Y; does not rerun lookup/dispatch, preflight a substitute, change callbacks/objects/forces or introduce player controls. Diagnostic instrumentation is temporary and must be removed before source milestone/installation.
+
+Run same actual slope case once, use exact selected contact to choose next action. If pair trace has no hit, inspect real scenery/terrain/boundary event in place rather than another placement hypothesis. Installed normal PC/Androidunchanged. This observation is a prerequisite for deciding whether the fixture or production contact path needs correction; not a new gameplay feature or success claim.
+
 ## Current checkpoint: PC timed fix installed; partial-attraction hill drop unresolved (2026-11-21)
 
 Installed normal PCremains5d13389d/D14F0141with original-native-owner timed effect correction and13optimized passing checks/independent installation audit. Active source codex/native-tank-root-continuation now additionally retains test-only normal host setup for slope checks. Android unchanged; rebuild/install only on request; main unmerged. No new gameplay code since installed owner-byte gate.
