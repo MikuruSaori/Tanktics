@@ -4,6 +4,10 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 legacy powerup validation: all324 delivery/rank/placed/timed/raster/cache checks pass O0 after genuine cached presentation setup and actual affine expected image. Same grouped process then fails Training3 adapter startup: loaded tank retirement owners unavailable. Preserve scoped fixture checkpoint; investigate actual minimum Training3 prefix next. No production/installed change, no full aggregate pass.
+
+2026-11-21 full O0aggregate passes armed/crush, Training4 opening/lifetime and body retirement28; terminal cached model image refusal is next older levelPowerupTests fixture without real cached presentation owner. Focused minimum genuine cached-resource setup next; no production change or new installation. Whole aggregate not yet passing.
+
 2026-11-21 armed/crush validation: both focused O0cases pass with actual normal media prefix and separate persistent-command/copy/initial-indicator accounting. Recontact applies original effects while retaining one pending retirement; armed/unarmed B2crush and natural cleanup pass. No production or installed change; next full aggregate remaining mission/training checks, latest fixtures still need optimized consolidation.
 
 2026-11-21 latest aggregate: independent scenery76now passes on actual full O0run; next armed/crush normal tests omit constructor audio. Fresh original40d2b0confirms immediate initial indicator birth is already correct; retain it and correct fixture bootstrap/footprint accounting, not frame timing. Full aggregate and later training routes still unfinished. PC91993682/56CBF216with19optimized scopes remains installed; no Android rebuild or main merge.

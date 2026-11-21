@@ -1,3 +1,37 @@
+## VERIFIED: remaining legacy powerup checks; Training3 startup next (2026-11-21)
+
+O0 v5 grouped tail passes all324 powerup checks: delivery25, persistent rank40, placed/animation/source73, timed exact raster/cache81, graphic write/topology27, timed delivery/expiry78. Temporary raster witness was removed after proving actual affine versus angle-rebuilt reference mismatch; all retained color/coverage/cache/damage/topology/clock/health/actor/RNG checks pass with actual applied transform. No production behavior change.
+
+Same grouped process then exits1 at training3MissionAdapterTests with Actual loaded tank retirement owners unavailable before any adapter pass. The324 check results are partial successful sections, NOT a passing full tail/suite. Preserve reviewed source-only fixture checkpoint before investigating this distinct Training3 bootstrap dependency. Last optimized v2 prefix passed through delivery25/rank40; latest scene/timed reference fixes have O0 coverage only pending final optimized consolidation. Normal PC91993682/56CBF216 and Android remain unchanged; main unmerged.
+
+Next bounded action inspect Training3 adapter/radar/course fixture startup and retained normal Training3 coverage; supply genuine missing owners if its old setup omitted them, without weakening real script-removal or mission requirements. Full faithful-port objective remains active/incomplete.
+
+## Timed raster reference uses actual applied transform (2026-11-21)
+
+Focused v3 tail passes delivery25, rank40 and placed/animation/source73, then fails timed raster exact pixels. v4 witness narrows first mismatch to slowdown body32/basic treads: actual/requested/rendered mode4, same76x50 footprint, actual affine [512,0,65280;0,65536,0;-65536,0,512]. Existing expected helper instead reconstructed orientation from portable angles, omitting the actual canonical fixed-point member transform. Production updateMeshImages already correctly uses actorMeshTransform.
+
+Correct only reference raster input: shade requested bank against actual applied orientation, transform vertices by actual affine including animation displacement, then existing raster primitive. Retain angle path when no native affine, full pixel/coverage/cache checks, mode-overwrite, independent damage strength, detach/reattach, clocks/RNG/position and expiry/recovery. Temporary mismatch print removed after evidence. No production or installed rendering change. Focused v5 pending; do not claim pass until actual result.
+
+## Optimized aggregate advanced; remaining compatibility presentation group (2026-11-21)
+
+Optimized v2 full run passes all earlier sections including latest crane/scenery/armed/crush fixture corrections, Training4 opening/lifetime, body retirement28, delivery25 and rank40. Terminal cached model image refusal is next levelScenePowerupTests, whose sim.render similarly omitted real cached presentation startup. No normal gameplay defect demonstrated.
+
+Apply same genuine cold sidebar/cached-image owner to scene fixture and timed fixture that directly calls effects->instances; preserve compatibility scheduler and all actual assertions. Group remaining delivery/rank/scene/timed/Training3 adapter/radar/course in focused powerup-legacy-tail to avoid repeating expensive prefix while correcting old startup assumptions. Optimized v2 aggregate is still EXIT1, not full-suite certification; current source adds these two fixture owners and group. No production or PC installation change.
+
+## VERIFIED: legacy powerup cached-image setup (2026-11-21)
+
+Focused O0 native-powerup-legacy-presentation-v1 powerup-legacy-delivery EXIT0, stderr empty:25 pickup/delivery/repair checks plus159 catalogue checks. Real sidebarNativeResources at cold startup supplies original cached sprites/pixels for later effect rendering; no production callback, collision, scheduling or gameplay changes. Retained generated factory provenance, native component health/assembly repair, enemy permissions, actual magnet pickup/drop, attraction and status assertions.
+
+Optimized v2 compilation is the next consolidation of latest test-only crane/scenery/armed/crush/cached-presentation corrections, followed by same-artifact full powerup aggregate. Earlier full O0 run remains failed at now-focused-passing cached image boundary; no full-suite claim yet. Normal PC91993682/56CBF216 remains installed, Android unchanged/on request, main unmerged.
+
+## Current validation: legacy delivery cached presentation (2026-11-21)
+
+Actual native-armed-crush-host-v1 full O0 run exited1 after passing armed/crush, Training4 foundation/predicate/opening (10969 and10674 checks), and body retirement28. Terminal Unresolved original cached model effect image occurs in subsequent levelPowerupTests, an older compatibility-kernel fixture; earlier deliberate service-refusal diagnostics were not terminal. This is not evidence of a normal-play crash.
+
+Bounded candidate: give that existing compatibility delivery fixture the genuine sidebar/cached-resource presentation owner before generated effects; retain its source factory, contact, pickup/release, repair/enemy/attraction/status checks and compatibility scheduling. Focused powerup-legacy-delivery selector before repeating aggregate. No production behavior or installed change. PC91993682/56CBF216 unchanged; Android updates only on request. Fresh tracker197rev7/214rev6 unchanged; documented deferrals and user verification preserved. Full goal active/incomplete.
+
+Read-only host audit also confirms floating score awards ALREADY run through awardScore/scoreAwards.step and normal drawScoreAwards host pass; corrected stale unconnected-feature comment, no feature reconstruction needed.
+
 ## VERIFIED: armed activation/recontact and crush native host tests (2026-11-21)
 
 O0native-armed-crush-host-v1 focused native-armed-powerup/native-powerup-crush BOTH EXIT0, stderr empty. Real normal media/constructor/response/projection/factory-cache bootstrap replaces old partial startup; authored protection/receiver release is explicit supporting setup. Native contact placement/selection remains controlled source-kernel test coverage, not a human full mission run.
