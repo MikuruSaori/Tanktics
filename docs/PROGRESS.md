@@ -1,3 +1,15 @@
+## VERIFIED: independent component/boulder/sheep scenery backout (2026-11-21)
+
+O0native-independent-scenery-context-v1 native-independent-scenery EXIT0, stderr empty. Existing original response goldens and actual component/boulder/sheep backout, source velocity/cues, logical/applied/history/angles, spatial/contact witnesses, health/private/actor/RNG and fire-transfer/pause checks pass after fixture owns genuine shared context for common translation. Ordinary root scheduling remains explicitly unbound. No production collision/physics update or new normal installation.
+
+Source-only checkpoint/private backup before same-artifact full aggregate continuation. Installed PC91993682/56CBF216retains19optimized checks; latest crane-footprint and independent-scenery fixture reconciliations have O0coverage only until next production candidate/final consolidation. Full native-port goal remains incomplete; whole aggregate not yet certified. Phone unchanged/onrequest; mainunmerged.
+
+## Next validation: ordinary independent scenery test shared context (2026-11-21)
+
+Crane-footprint-v1full O0aggregate advances through crane/capture/generic plus all powerup/scenery/pose/force/root/liquid sections; actual terminal failure is levelNativeIndependentSceneryContactTests first backout assertion. It creates bare compatible Sim without nativeResources. Existing real stepNativeIndependentSceneryContact requires owned shared context for translateNativePhysicalRoot, exactly the minimum dependency already proven by passing powerup scenery fixture. Earlier projectile/component refusal diagnostics did not stop the run; do not treat them as a gameplay crash.
+
+Supply genuine NativeResourceStartupContext owned by sim, preserving explicitly unregistered normal root scheduling. Keep original golden response vectors, actual component/boulder/sheep/scenery, history/angles/spatial/cues/fire/private/RNG and pause guards. Add focused native-independent-scenery runner entry. No production contact/physics or installed change; PC91993682/56CBF216and Androidunchanged. First focused O0result before another full aggregate; preserve reviewed checkpoint if passing.
+
 ## VERIFIED: powerup/crane contact footprint with persistent command effects (2026-11-21)
 
 O0native-powerup-crane-footprint-v1 native-powerup-crane-contacts EXIT0, stderr empty. Actual momentum both root orders, magnet-off rigid response, enabled capture, native carried health/UI events, hierarchy/mass/velocity/bounds, read-only unknown-owner guards, source release and generic pair response all pass. Updated only two empty-transient-pool test assumptions to unchanged initialized baseline; native cursor+40range owners are not collision-created effects. All RNG/health/cue/actor-count/scheduling/hierarchy assertions retained. No production contact/capture/effect behavior change.

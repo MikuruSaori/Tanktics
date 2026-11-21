@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 later primitive validation: independent component/boulder/sheep scenery golden/contact/backout case now passes focused O0with actual shared context, matching earlier powerup scenery dependency. No production/installed change. Whole aggregate continuation and newest-fixture optimized coverage remain pending.
+
 2026-11-21 contact validation: O0powerup/crane momentum/capture/generic group passes after replacing old zero-effects assumptions with unchanged actual startup baseline (cursor+40range). No new gameplay change or install. PC91993682/56CBF216remains current; full aggregate continuation and latest-fixture optimized coverage still pending.
 
 2026-11-21 installed repair redraw: normal PC91993682/EXE56CBF216restores original40d0e0->41a100sidebar refresh for repair/toolbox.19optimized exact-candidate checks consolidate all earlier O0-only presentation/electrical/slope/isolated ownership plus timed/recipient/native factory/magnet/commands/retirement/Training3/normal host/combat/cleanup; independent installed/profile/rollback/40geometry audit passes. Full powerup aggregate still needs continuation beyond newly passing authored repair helper; whole-game acceptance not implied. Android unchanged/onrequest; mainunmerged.
