@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 source456d6af8/O2EXE1350762D now passes six same-artifact complete automated course scopes: Training4,Training5normal+catapult,Training6,Training7,Training8. Actual script victory/natural factory-defeat/registered bird-loss and runtime-born native tank/weapon/cargo paths observed; source/test assistance remains explicitly classified. Consolidated evidence world-research/training4-8-current-native-consolidation-20261121.json. InstalledPC86DC76C0unchanged since genuine performance update; no extra mobile build. Next current-artifact Training1then2/3coverage; full40and final UI/controls/persistence still unfinished.
+
+
 2026-11-21 optimized source456d6af8candidate1350762D now passes full Training5plus alternate catapult and full Training6graph/production/assembly/natural factory-defeat/victory/bird-loss routes. Original production code unchanged from installedb06cae36; source-only fixtures corrected and assistance limits retained. Next same-artifact Training7then8; no duplicate normal PC/mobile installation warranted. Final all40same-candidate/UI/persistence/controls gates remain incomplete.
 
 
