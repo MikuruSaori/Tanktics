@@ -1,3 +1,39 @@
+## Current timed-status validation checkpoint (2026-11-21)
+
+O0v6 compiles/links successfully. Full --world-powerup-test still exits1: prior liquid55/147, ring158, factory66, native-root2301and generated-graphic100sections pass; timed fixture reaches genuine pickup/status/indicator, removal and native radar reattachment with correct owner/parent, but radarPresent remains false even after the next ordinary frame. The prior next-frame-refresh hypothesis was disproved: refresh() updates activation views, while radarPresent is written by tankChanged(), not refresh(). Preserve this as an unresolved native registration/presentation connection, not a passing timed suite or installed change. Exact logs native-prototype/bin/timed-powerup-native-host-v6-full-{results.json,out.log,err.log}.
+
+Next bounded action: compare original40d760 status/radar lookup and retained native attachment completion against stepTankTimedStatus/preparePlayableTimedPowerup. Determine whether presentation must read actual native owner/radar rather than legacy radarPresent, or whether normal attachment completion needs its existing view publication. Keep actual status clocks, pool pressure/retry, pause/expiry assertions; no manual cache override, invented registration or expanded subsystem rewrite. No additional production changes in this checkpoint. PC remains3ad87116/52B86C98; phone unchanged; Android rebuild/install only on request. Tracker197/214unchanged, no user validation/resolution inferred.
+
+### Timed-status radar native registration and next-frame view (2026-11-21)
+
+O0v5 clears actual pickup cooldown and successfully commits radar reattachment: result Prepared, real stack contains4members. Immediate radarPresent remains false until normal step refresh(), which precedes timed-status visits. Old immediate compatibility-cache assertion was premature. v6 asserts native attachment owner and physical parent immediately, then radarPresent after the ordinary next frame. All remaining-duration, pool exhaustion/retry, status sprite, pause and expiry checks retained. No production registration/cache/status changes. Full aggregate pending; normal PC3ad87116and phone unchanged.
+
+### Timed-status fixture radar cooldown (2026-11-21)
+
+O0v4 full aggregate retains prior sections through generated graphics100, then refuses the controlled radar reattachment preflight. Actual Crane::grab deliberately sets state bit1 and12 assembly-lock visits on a removed component; world-components.h clears that lock in ordinary component visits. The old fixture attempted immediate reattachment after one visit. v5 waits at most16 normal visits for the actual lock to clear before controlled canonical contact/reassembly. No state-bit override, changed assembly rule or powerup lifetime relaxation. Full aggregate result pending; installed PC and Android unchanged.
+
+## Android delivery cadence clarified (2026-11-21)
+
+User confirms shared mobile changes should accumulate with the core source; do not rebuild or install Android for each PC update. Rebuild/update the mobile version only when requested. Preserve the current phone build and Android-specific work.
+
+### Timed route reaches real indicator; later radar setup needs native events/poses (2026-11-21)
+
+O0v3full suite now gets beyond subtype0fall/indicator birth, preflight, frame/render and pause assertions. Failure is later direct radar detach/compatibility translate: unparented radar UID72/body35 remains canonical(99,4.37,101)inside tank despite p.translate+3, causing native component-pair refusal at tick32. This is the same known controlled setup mismatch as Training2/Future6, not yet a timed-status logic discrepancy.
+
+Use actual magnet removal, canonical native detached pose/zero-velocity publication for its supporting3-unit park, one ordinary unowned visit, real magnet-off release and native component-contact preflight/commit for radar reassembly. Preserve existing effect teardown/remaining-duration/reacquisition/pressure assertions. No direct status activation, private registration mutation or production collision bypass. v4full aggregate next; normal PCunchanged.
+
+### Timed indicator fixture reaches target XZ; lower from travel height before release (2026-11-21)
+
+V1compile-only attempt had new tick-lambda shadowed by existing loop variable; renamed advanceFrame. O0v2full suite retains all previous sections through generated graphics100, then subtype0drop now correctly reaches targetXZ(99,101)but remains atY10.6666above tanktopY4.49683after240frames (craneY10.0071), no status. The setup only moved its held load at high40transport height and never lowered it. This is not proof of a status/timer bug.
+
+Reuse the already passing ordinary recipient fixture checked high travel then final lower pose: derive actual carried offset, use current top native contact box plus powerup lower bound and0.25clearance, commit canonical carrier bases before normal release. No object/physics mutation after release or manual status activation. Keep exact original indicator/timeline assertions. Next v3full aggregate; PCunchanged.
+
+## Primary validation candidate: actual timed-powerup frame/indicator route (2026-11-21)
+
+Preserved generated graphic726d3138checkpoint before widening. Baseline PC3ad87116/52B86C98unchanged. Existing sourcePlayableTimedPowerupFrameTests has no mission/media host and uses checked compatibility crane poses then magnet-off without canonical native carried-base publication; the item remains old(56,25)while target/crane are(99,101). The actual native recipient test already supplies normal SourceMissionSystems/media and commitNativeCarrierBasePoses before that controlled release.
+
+Use same genuine host/constructor/response/projection/audio-position suppliers, real original receiver release for any receiver-held authored subtype0/4/8, and canonical carrier-base commit after its existing controlled high checked poses. Preserve actual magnet arming/capture/release, native general indicator constructor fields/parent, read-only preflight, status/effect timeline, renderer/paused/expiry/retirement/pool pressure assertions. Receiver damage and high checked poses are explicit supporting setup; no ordinary campaign-completion claim, raw private/health boost, manual status application, fake event or production behavior change. First full-suite attempt will identify next exact predicate before any engine rewrite.
+
 ## VERIFIED: generated powerup common graphic, ejection, clock and reuse (2026-11-21)
 
 O0generated-powerup-native-prefix-v2passes100checks after normal constructor/media/projection bootstrap and explicit factory-ejection accounting. Actual repair output owns exactly one live kind0graphic for its actor generation, with12separate original smoke transient graphics and total+13; original43c200two launch draws plus6per12particle(74total) preserved. Fresh original43c200assembly confirms literal0xcounter at43c3c4/DEC43c493/JNZ43c498;47a7a0sprite helper evidence retained. No production particle/graphic/RNGchange.
