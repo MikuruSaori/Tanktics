@@ -1,5 +1,7 @@
 ## Mobile gesture simplification (2026-11-21)
 
+Latest user refinements: both completed palette tap/hold actions play menu sound0 only (omit click-up); third group label Yellow; entire sidebar gap below minimap and above Part-o-Matic Tab shortcut opens palette, including space around swatches. Minimap/supply targets retain priority and original Q/Tab shortcuts. No changes to group-number mapping or native group membership.
+
 User requested highlighted original swatch colours in the expanded palette: normal sidebar publishes state2 rather than dim state0, preserving each era's artwork and actual world palette. Installed d8397532/APK6BA03298; human touch/haptic/gesture validation TKT-245 pending. No change to native sidebar's selection rules or group ownership semantics.
 
 Palette follow-up: user requests original menu click feedback on both short-tap group recall and long-hold assignment; completed actions emit existing menu0/1 sounds, canceled/outside touches silent. Normal frontend binds sound at gameplay entry and pumps existing queued release audio during play. No new sound design or group-state semantics.

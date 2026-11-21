@@ -155,7 +155,7 @@ struct MobileTouchControls {
    if(!controllerMode)for(int i=int(std::size(buttons))-1;i>=0;i--)if(buttonContains(i,x,y,width,height)){role=i;break;}
    if(role<0&&inside(mapRect,x,y))role=200;
    if(role<0&&inside(supplyRect,x,y))role=201;
-   if(role<0&&inside(swatchStrip(),x,y))role=100;
+   if(role<0&&inside(groupOpener(height),x,y))role=100;
    if(role<0&&(x<worldLeft*height/480||x>=worldRight*height/480||y<worldTop*height/480||y>=worldBottom*height/480))role=300;
    if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
 
@@ -180,7 +180,7 @@ struct MobileTouchControls {
   if(finger.role==6){if(release)stopStick();else updateStick(x,y,width,height);}
   else if(finger.role<0){gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(worldFingerCount()!=int(fingers.size()))gesture.cancelChord();}
   else if(release&&finger.role<100&&finger.role!=4){bool another=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)another=true;if(!another&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&buttonContains(finger.role,x,y,width,height))button(finger.role,true);}
-  else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role==100&&inside(swatchStrip(),x,y)){openPalette();return true;}
+  else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role==100&&inside(groupOpener(height),x,y)){openPalette();return true;}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&(finger.role==200||finger.role==201)&&inside(finger.role==200?mapRect:supplyRect,x,y)){if(finger.role==200){minimapHold(finger,time);if(!finger.holdFired)pressKey(SDLK_Q);}else pressKey(SDLK_TAB);}
   if(release)fingers.erase(f);return true;
  }
@@ -205,6 +205,7 @@ struct MobileTouchControls {
  bool anchor(double,double,double left,double top,double right,double bottom,double& dx,double& dy){worldLeft=left;worldRight=right;worldTop=top;worldBottom=bottom;dx=dy=panX=panY=0;return false;}
  bool buttonHighlighted(size_t index)const{if(index==4)return magnetActive;bool held=index==1?attackHeld:index==3?shiftHeld:false;for(const auto& finger:fingers)held|=finger.second.role==int(index);return held;}
  SDL_FRect swatchStrip()const{SDL_FRect r{};for(const auto& s:swatches)if(s.w>0&&s.h>0){if(!r.w)r=s;else{const float right=std::max(r.x+r.w,s.x+s.w),bottom=std::max(r.y+r.h,s.y+s.h);r.x=std::min(r.x,s.x);r.y=std::min(r.y,s.y);r.w=right-r.x;r.h=bottom-r.y;}}return r;}
+ SDL_FRect groupOpener(int height)const{const auto strip=swatchStrip();if(strip.w<=0)return {};const float top=mapRect.y+mapRect.h,bottom=supplyRect.y;if(mapRect.w>0&&supplyRect.w>0&&bottom>top)return {0,top,float(worldLeft*height/480),bottom-top};return strip;}
  SDL_FRect paletteRect(int w,int h)const{const float scale=h/480.f,width=std::min(344.f*scale,w-16.f),height=248.f*scale;return {std::clamp(swatchStrip().x+swatchStrip().w+10*scale,8.f,std::max(8.f,w-width-8)),std::clamp(swatchStrip().y-48*scale,8.f,std::max(8.f,h-height-8)),width,height};}
  SDL_FRect paletteTile(int i,int w,int h)const{const auto r=paletteRect(w,h);const float s=h/480.f,pad=12*s,gap=8*s,cw=(r.w-2*pad-2*gap)/3;return {r.x+pad+(i%3)*(cw+gap),r.y+42*s+(i/3)*78*s,cw,70*s};}
  void closePalette(){paletteOpen=false;for(auto& entry:fingers)entry.second.role=300;}
