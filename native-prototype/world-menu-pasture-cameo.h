@@ -25,6 +25,7 @@ std::array<double,2> cameoFrom{},cameoTo{};
 ModelAnimationClock cameoTreads,cameoFlame;ContactVector flamePoint{};PartRotation flameRotation{};
 uint32_t cameoRoll(){cameoRandom^=cameoRandom<<13;cameoRandom^=cameoRandom>>17;cameoRandom^=cameoRandom<<5;return cameoRandom;}
 std::array<int,2> project(ContactVector p)const{return {int(std::lround((p.x-p.z)*24+(ground.dimension-1)*24+48-camera.x)),int(std::lround((p.x+p.z)*12+234-p.y*(6*7.9289566e-05*65536)-camera.y))};}
+bool pastureSheepVisible(const Grazer& g)const{const auto at=project({g.x,ground.height(g.x,g.z)/65536.0+g.hopY,g.z});const int side=(width-640)/2;return at[0]>=0&&at[0]<width&&at[1]>=0&&at[1]<480&&(at[0]<side||at[0]>=width-side);}
 void configureAudio(int value){value=std::clamp(value,0,100);if(value&&!ambientAudio.ready()&&!ambientAudioFailed)ambientAudioFailed=!ambientAudio.open();if(value!=ambientVolume){ambientVolume=value;if(ambientAudio.ready())ambientAudio.setVolume(value);}if(!value)ambientAudio.stopLoop(0);}
 void quietSound(int bank,int sample,ContactVector p,float gain){if(!ambientVolume||!ambientAudio.ready())return;const auto at=project(p);if(at[0]<-80||at[0]>width+80||at[1]<-80||at[1]>560)return;ambientAudio.play(bank,sample,gain,std::clamp(int(at[0]*127.0/std::max(1,width)),0,127));}
 void grazeSound(const Grazer& g){if(nativeTicks<nextGrazeSound)return;const auto at=project({g.x,ground.height(g.x,g.z)/65536.0,g.z});const int side=(width-640)/2;if(at[0]>=side&&at[0]<width-side)return;nextGrazeSound=nativeTicks+50;quietSound(4,47,{g.x,ground.height(g.x,g.z)/65536.0,g.z},.08f);}
@@ -54,7 +55,7 @@ void advanceCameo(){
  if(!cameoActive){if(nativeTicks>=nextCameo)startCameo();return;}
  previousCameoX=cameoX;previousCameoZ=cameoZ;const double t=std::min(1.0,double(nativeTicks-cameoStarted)/cameoDuration);cameoX=cameoFrom[0]+(cameoTo[0]-cameoFrom[0])*t;cameoZ=cameoFrom[1]+(cameoTo[1]-cameoFrom[1])*t;
  if(t>=1){cameoActive=false;cameoTarget=-1;ambientAudio.stopLoop(0);return;}cameoTreads.step(cameoAssets->track.programs[4]);
- if(cameoCooldown)--cameoCooldown;double best=7.0;cameoTarget=-1;for(size_t i=0;i<flock.size();i++){const auto& g=flock[i];if(g.burnTicks)continue;const double distance=std::hypot(g.x-cameoX,g.z-cameoZ);if(distance<best){best=distance;cameoTarget=int(i);}}
+ if(cameoCooldown)--cameoCooldown;double best=7.0;cameoTarget=-1;for(size_t i=0;i<flock.size();i++){const auto& g=flock[i];if(g.burnTicks||!pastureSheepVisible(g))continue;const double distance=std::hypot(g.x-cameoX,g.z-cameoZ);if(distance<best){best=distance;cameoTarget=int(i);}}
  if(cameoTarget>=0){auto& g=flock[size_t(cameoTarget)];const int wanted=bearing(g.x-cameoX,g.z-cameoZ),difference=SheepNavigation::angleDistance(wanted,cameoGunYaw);if(difference>341)cameoGunYaw=(cameoGunYaw+341*SheepNavigation::turnSign(wanted,cameoGunYaw,[&](){return cameoRoll();}))&4095;else cameoGunYaw=wanted;
   const double rootY=ground.height(cameoX,cameoZ)/65536.0-cameoAssets->parts[0].contact.bounds[2]/65536.0,gunY=rootY+cameoAssets->offsets[2],targetY=ground.height(g.x,g.z)/65536.0+.3;
   cameoPitch=std::clamp(int(std::lround(std::atan2(gunY-targetY,std::max(.1,best))*4096/6.283185307179586)),-512,512);

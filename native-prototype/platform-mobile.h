@@ -7,6 +7,10 @@
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
 void tankticsMobileInitialize();
 void tankticsMobileHaptic();
+void tankticsMobileImpactHaptic(int);
+void tankticsMobileProjectileDamageAt(int,double,double,double);
+void tankticsMobileRockDestroyedAt(double,double,double);
+void tankticsMobileDamageView(double,double,double,double,double);
 void tankticsMobileSwatchArtwork(int,int,int,int,const uint8_t*);
 void tankticsMobileSwatchPalette(const uint32_t*);
 std::filesystem::path tankticsHome(const char*);
@@ -43,6 +47,10 @@ struct MobileGameplayScope{void* controls=nullptr;explicit MobileGameplayScope(S
 #else
 inline void tankticsMobileInitialize(){}
 inline void tankticsMobileHaptic(){}
+inline void tankticsMobileImpactHaptic(int){}
+inline void tankticsMobileProjectileDamageAt(int,double,double,double){}
+inline void tankticsMobileRockDestroyedAt(double,double,double){}
+inline void tankticsMobileDamageView(double,double,double,double,double){}
 inline void tankticsMobileSwatchArtwork(int,int,int,int,const uint8_t*){}
 inline void tankticsMobileSwatchPalette(const uint32_t*){}
 inline std::filesystem::path tankticsHome(const char* executable){return std::filesystem::absolute(executable).parent_path().parent_path();}

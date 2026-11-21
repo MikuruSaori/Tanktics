@@ -13,7 +13,24 @@ public final class TankticsActivity extends SDLActivity {
     public void tankticsHaptic() {
         runOnUiThread(() -> {
             if (!isFinishing() && hasWindowFocus())
-                getWindow().getDecorView().performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                getWindow().getDecorView().performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+    }
+    public void tankticsImpactHaptic(int strength) {
+        runOnUiThread(() -> {
+            if (isFinishing() || !hasWindowFocus()
+                || android.provider.Settings.System.getInt(getContentResolver(),
+                    android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) return;
+            android.os.Vibrator vibrator = getSystemService(android.os.Vibrator.class);
+            if (vibrator == null || !vibrator.hasVibrator()) return;
+            int amplitude = Math.max(1, Math.min(255, strength));
+            android.os.VibrationEffect effect = android.os.VibrationEffect.createOneShot(12 + amplitude / 16, amplitude);
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                vibrator.vibrate(effect, new android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_MEDIA).build());
+            else vibrator.vibrate(effect, new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         });
     }
     // Bounded timing summaries from real play; no input injection or frame scheduling changes.

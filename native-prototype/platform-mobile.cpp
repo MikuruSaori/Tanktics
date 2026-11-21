@@ -4,6 +4,7 @@
 #include <jni.h>
 #endif
 void tankticsMobileHaptic(){
+ if(auto* c=MobileTouchControls::current)c->impactLast=MobileTouchControls::now();
 #ifdef TANKTICS_MOBILE_INPUT_TEST
  if(auto* c=MobileTouchControls::current)++c->hapticCount;
 #endif
@@ -14,6 +15,18 @@ void tankticsMobileHaptic(){
  if(env->ExceptionCheck())env->ExceptionClear();env->PopLocalFrame(nullptr);
 #endif
 }
+void tankticsMobileImpactHaptic(int strength){
+#ifdef TANKTICS_MOBILE_INPUT_TEST
+ if(auto* c=MobileTouchControls::current){++c->impactHapticCount;c->impactLastStrength=strength;}
+#endif
+#ifdef __ANDROID__
+ auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());if(!env)return;if(env->PushLocalFrame(4)<0){if(env->ExceptionCheck())env->ExceptionClear();return;}
+ auto activity=static_cast<jobject>(SDL_GetAndroidActivity());auto type=activity?env->GetObjectClass(activity):nullptr;auto method=type?env->GetMethodID(type,"tankticsImpactHaptic","(I)V"):nullptr;if(method)env->CallVoidMethod(activity,method,jint(std::clamp(strength,1,255)));if(env->ExceptionCheck())env->ExceptionClear();env->PopLocalFrame(nullptr);
+#endif
+}
+void tankticsMobileProjectileDamageAt(int damage,double x,double y,double z){if(auto* c=MobileTouchControls::current)c->projectileDamageAt(damage,x,y,z);}
+void tankticsMobileRockDestroyedAt(double x,double y,double z){if(auto* c=MobileTouchControls::current)c->projectileDamageAt(512,x,y,z);}
+void tankticsMobileDamageView(double left,double top,double right,double bottom,double offset){if(auto* c=MobileTouchControls::current)c->damageView={left,top,right,bottom,offset};}
 void tankticsMobileSwatchArtwork(int era,int i,int w,int h,const uint8_t* pixels){if(auto* c=MobileTouchControls::current)c->swatchArtwork(era,i,w,h,pixels);}
 void tankticsMobileSwatchPalette(const uint32_t* palette){if(auto* c=MobileTouchControls::current)if(palette){bool changed=false;for(int i=0;i<256;i++)if(c->swatchPalette[i]!=palette[i]){changed=true;break;}if(changed){std::copy(palette,palette+256,c->swatchPalette.begin());for(auto& art:c->swatchArt){SDL_DestroyTexture(art.texture);art.texture=nullptr;}}}}
 void tankticsMobileInitialize(){
@@ -69,7 +82,7 @@ bool tankticsPollEvent(SDL_Event* e){
  // Drain queued movement/cancellation before recognizing a stationary hold.
  if(auto* c=MobileTouchControls::current){if(c->advanceHolds(MobileTouchControls::now()))continue;}return false;}
 }
-bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);}return SDL_RenderPresent(r);}
+bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);c->pumpImpact(MobileTouchControls::now());}return SDL_RenderPresent(r);}
 
 void tankticsMobileSupplyRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->supplyRect={x,y,w,h};}
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}

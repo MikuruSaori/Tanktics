@@ -1,3 +1,7 @@
+## Confirmed-hit mobile feedback and menu visibility (2026-11-21)
+
+User-requested mobile haptics observe actual projectile damage while the firing weapon is visible, plus on-screen rock destruction. Feedback is bounded and coalesced; UI presses use a firmer system effect. This is presentation modernization, not a recovered damage rule. Menu cameo tanks target only exposed sheep instead of animals covered by the menu. Source/build/validation state is recorded in PROGRESS.md; hardware feel requires the installed phone update.
+
 ## Mobile gesture simplification (2026-11-21)
 
 User-authorized touch Attack refinement: remove ATTACK text near Magnet, require live local-tank selection to latch two-finger Attack, auto-clear latch when selection becomes empty, and clear selection callback before scene teardown. Independent physical controller/keyboard modifiers retained. Tested but not installed; source/build state in PROGRESS.md. Stronger UI and on-screen-weapon confirmed-damage haptics (including factory targets) separately requested and pending source-hook integration.

@@ -53,6 +53,7 @@
 !/android/tests/menu-pasture-scene.cpp
 !/android/tests/mobile-controls-art.cpp
 !/android/tests/mobile-input.cpp
+!/android/tests/mobile-projectile-feedback.cpp
 !/android/tests/soundtrack.cpp
 !/architectural-overview.md
 !/archive-findings.md
