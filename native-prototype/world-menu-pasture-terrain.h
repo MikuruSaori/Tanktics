@@ -8,13 +8,13 @@ std::vector<Plant> plants;
 int sandCells=0,rockCells=0;
 std::string layoutFile=std::string(SDL_GetBasePath())+"world-assets/menu-pasture-layout.txt";
 struct PlacedPlant {char side;double fraction,y;int sprite;};
-std::array<PlacedPlant,5> placedPlants{};
+std::array<PlacedPlant,6> placedPlants{};
 double rockFraction=0,rockY=0,rockRadiusX=0,rockRadiusZ=0;int incidentalPlants=0;
 void loadPastureLayout(){
  std::ifstream in(layoutFile);std::string magic,tag;int version=0;
- if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=1)throw std::runtime_error("Invalid pasture layout header");
+ if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=2)throw std::runtime_error("Invalid pasture layout header");
  if(!(in>>tag>>rockFraction>>rockY>>rockRadiusX>>rockRadiusZ)||tag!="ROCK"||rockFraction<.2||rockFraction>.8||rockY<35||rockY>400||rockRadiusX<1||rockRadiusX>8||rockRadiusZ<1||rockRadiusZ>8)throw std::runtime_error("Invalid pasture rock placement");
- for(auto& p:placedPlants)if(!(in>>p.side>>p.fraction>>p.y>>p.sprite)||(p.side!='L'&&p.side!='R')||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=5)))throw std::runtime_error("Invalid pasture vegetation placement");
+ for(auto& p:placedPlants)if(!(in>>p.side>>p.fraction>>p.y>>p.sprite)||(p.side!='L'&&p.side!='R')||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=6)))throw std::runtime_error("Invalid pasture vegetation placement");
  if(!(in>>tag>>incidentalPlants)||tag!="EXTRAS"||incidentalPlants<0||incidentalPlants>2||(in>>tag))throw std::runtime_error("Invalid incidental pasture vegetation");
 }
 bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.7)return false;return true;}
@@ -41,15 +41,15 @@ void dressTerrain(){
 }
 // Project only the requested decoration positions back onto the unchanged
 // native terrain. Placement is authored against the user's annotated menu.
-bool pasturePoint(double sx,double sy,double& x,double& z)const{
+bool pasturePoint(double sx,double sy,double& x,double& z,bool stone=false)const{
  const double difference=(sx+camera.x-(ground.dimension-1)*24-48)/24.0;double sum=(sy+camera.y-234)/12.0;
  for(int i=0;i<6;i++){x=(sum+difference)/2;z=(sum-difference)/2;if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2)return false;sum=(sy+camera.y-234+ground.height(x,z)/65536.0*(6*7.9289566e-05*65536))/12.0;}
- return pastureKind[ground.cell(x,z)]==1&&!ground.cells[ground.cell(x,z)].water&&ground.material(x,z)==1;
+ return pastureKind[ground.cell(x,z)]==(stone?2:1)&&!ground.cells[ground.cell(x,z)].water&&ground.material(x,z)==1;
 }
 void plantPasture(){
  pastureScenery=loadScenery(world,"training2");pastureScenery.instances.clear();plants.clear();const int side=(width-640)/2;
- auto addAt=[&](double sx,double sy,int sprite){double x=0,z=0;if(!pasturePoint(sx,sy,x,z))return false;plants.push_back({x,z,sprite==0||sprite==9?1.2:.5,sprite});return true;};
- for(const auto& p:placedPlants)if(!addAt(p.side=='L'?side*p.fraction:width-side*p.fraction,p.y,p.sprite))throw std::runtime_error("Configured pasture vegetation lost original grass");
+ auto addAt=[&](double sx,double sy,int sprite){double x=0,z=0;if(!pasturePoint(sx,sy,x,z,sprite==6))return false;plants.push_back({x,z,sprite==0||sprite==9?1.2:sprite==6?.7:.5,sprite});return true;};
+ for(const auto& p:placedPlants)if(!addAt(p.side=='L'?side*p.fraction:width-side*p.fraction,p.y,p.sprite))throw std::runtime_error("Configured pasture scenery lost its terrain material");
  // Only two incidental accents, outside the three explicitly arranged areas.
  for(int i=0;i<incidentalPlants;i++)for(int attempt=0;attempt<3000;attempt++){
   const double sx=(flockUnit()<.5?side*.5:width-side*.5)+(flockUnit()-.5)*std::max(0,side-80),sy=245+flockUnit()*100;double x=0,z=0;if(!pasturePoint(sx,sy,x,z))continue;
