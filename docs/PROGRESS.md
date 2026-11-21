@@ -1,3 +1,31 @@
+## VERIFIED: source-provenance guard under address checking (2026-11-21)
+
+O1 ASan native-guided-birth-asan-v2 focused native-resource-pair-sequence and native-guided-birth BOTH EXIT0. Resource fixture keeps original coarse/fine/special contact ordering, restitution, no-dedup cues, history/spatial/free-motion and no-allocation/RNG guards; guided68934 checks retain source area/retirement/muzzle/cleanup. No sanitizer error; source guard prevents the v1 demonstrated negative-index read while preserving real original candidates. No normal production behavior or installed change.
+
+Static review finds29 additional exact matching source-array selectors in test-only functions still using pose access as record-index proof (liquid/root/force/projection/scenery/contact fixtures). Apply the same source bounds contract to this finite matching set before the next memory-checked aggregate, rather than repeat one failed full run per occurrence. Preserve reviewed checkpoint before widening. Tests not yet rerun after those planned matching guards; do not claim their pass now. Original later intermittent optimized AV still not explained by a mere earlier read finding.
+
+## AddressSanitizer finding: contact-order fixture read before source array (2026-11-21)
+
+Full asan-v1 aggregate EXIT1 with actual heap-buffer-overflow READ4 at world-level.h:15153:219 in levelNativeResourcePairSequenceTests; address80bytes before LevelEntity allocation. Exact report retained native-guided-birth-asan-v1-full.err.log. The selector used nativeIndependentContactPose as if it implied provenance.source>=0, then indexed level.data.entities[provenance.source]. Native shared crane/rig actors can have a valid physical pose and source=-1; pose availability is not original-record provenance.
+
+Fix only fixture source selection: require sourceIndex in [0,entities.size()) before at(sourceIndex), then retain role/subtype/model selection of genuine original boulders/loose part. No native collision/pose/provenance implementation changed. Add existing-runner native-resource-pair-sequence scope to run its actual original coarse/fine/special response checks independently. Rebuild same O1 ASan/line/framepointer settings as v2, session57999; source frozen. Focused resource-pair/guided cases first, then memory-checked aggregate to discover any subsequent fault.
+
+This proves one earlier invalid test read; it does NOT yet prove the cause of the later original optimized guided-area access violation, which remains unresolved until evidence connects it. Installed PC91993682/56CBF216 and Android unchanged.
+
+## Guided memory-check diagnosis: focused test passed (2026-11-21)
+
+O1 AddressSanitizer plus line tables/frame pointers build native-guided-birth-asan-v1 compiled and linked successfully. Focused native-guided-birth EXIT0,68934 actual source guided spatial/muzzle/contact/retirement/cleanup checks plus159 catalogue. Imports verify real libclang_rt.asan_dynamic-x86_64.dll and __asan_init instrumentation. No sanitizer error; four stderr refusal messages are retained deliberate negative-admission cases, not ignored sanitizer failures. This does NOT explain the earlier optimized access violation.
+
+One full --world-powerup-test run on this same sanitized artifact now runs under session87384 to catch earlier-test corruption before guided birth. ASAN_OPTIONS=symbolize=1:detect_leaks=0:halt_on_error=1; Windows leak analysis is outside this address-check scope. Runtime path is child-process environment only, no dependency copied/installed. Source remains frozen until terminal. No production or normal playable update.
+
+## Active candidate: bounded guided-birth memory diagnosis (2026-11-21)
+
+Fresh tracker TKT197rev7/TKT214rev6 unchanged; source53a7ee2f clean before this diagnostic. Previous goal turn made progress: actual full optimized aggregate passed after fixture corrections, with one unexplained earlier0xC0000005 retained. Current Windows Application Error lookup and existing dump lookup yielded no relevant saved fault record; no address/backtrace available from first failure.
+
+Selected test candidate: existing real L3 guided-birth/native area/retirement fixture, independently selected via native-guided-birth in existing automated startup runner. Build O1 with AddressSanitizer, line tables and frame pointers using bundled compiler/runtime; this is automated memory diagnosis, not a new player-visible feature or normal installation. Actual failing source093289e4 and installed91993682 are preserved. No native gameplay behavior altered. Minimum missing dependency is precise invalid-access evidence. Run focused scope first; avoid repeated full aggregate or widening into unrelated engine work without evidence.
+
+Compiler session92912 owns current sanitized build; C++ source frozen. Mobile remains batched/on request. If no reproducible diagnostic in a bounded focused run, retain it for recurrence and proceed to next demonstrated completion gap rather than treating absence as a fix.
+
 ## Current handoff: full optimized powerup aggregate passed; intermittent test AV remains (2026-11-21)
 
 Source093289e4 (C++ unchanged after its checkpoint), native-powerup-complete-consolidation-v1 optimized artifact: actual repeat1 --world-powerup-test EXIT0 through final Training3 assisted course156. Results/logs native-prototype/bin/native-powerup-complete-consolidation-v1-repeat1-results.json and matching out/err. Whole aggregate now executes all its registered sections including latest crane/scenery/armed/crush fixtures, original powerup presentation/ownership/timed/repair, guided roots/liquids, Training4 foundation/predicate/opening, retirement and remaining legacy/Training3 tail. This supplies optimized coverage for all latest fixture corrections. It does not certify all40missions or full-game performance, nor replace retained real-input course checks with assisted coverage.
