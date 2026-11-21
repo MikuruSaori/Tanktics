@@ -488,3 +488,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-20 refined pasture installed source654f2304/APKADBB0A2C; native integration verified, phone visual acceptance pending.
 
 2026-11-20 user requests burning menu sheep bounce like gameplay and reports footer notch. Shared original423870 panic launch/spin arithmetic now serves native gameplay and ambient sheep; menu adapter integrates visible hops/fire following. Main-only symmetric footer contour restores16 dark pixels, accepted pause silhouette retained. Source verified, phone rebuild/install pending.
+
+2026-11-20 footer/hop refinement installed source8d87734c/APKACF9BA47. Exact phone package identity verified and saved layout/report pairing preserved; phone asleep, human visual acceptance pending.
