@@ -1,3 +1,15 @@
+## VERIFIED: grouped powerup and Training3 tail (2026-11-21)
+
+O0 native-training3-adapter-prefix-v2 powerup-legacy-tail EXIT0, stderr empty. Earlier324 powerup checks plus Training3 adapter58, normal intact-radar failure4, assisted premature-boulder failure75/missing-promotion failure108 and assisted complete resource/sheep/powerup/cargo course156 all pass. These adapter/assisted course results support, but do not replace, previously retained real-input Training3 course validation or certify every whole-game route.
+
+Exact native body/static protection ownership, all nine authored shell/wrapper pairs, protected pickup/promotion refusal, highlight targets, pause and opcode52 release/actor occupancy remain asserted. No production behavior changes; no PC/mobile installation. Source-only checkpoint/private backup then optimized native-powerup-complete-consolidation-v1 full aggregate; source frozen during compiler/test. Last actual full optimized v2 was EXIT1 before these focused repairs, so full suite remains pending until new terminal result.
+
+## Training3 adapter: genuine normal prefix and exact protection owners (2026-11-21)
+
+After protected287802ae powerup fixture checkpoint, adapter now uses actual initializePlayableLevelEffects, muted normal audio/constructor/tank response metadata and deferred route startup before SourceMissionSystems, as existing normal Training3 radar/course checks already do. v1 grouped run passes earlier324 checks, then reaches obsolete static-only field assertion. Full normal startup adopts some actual source resources as bodies before authored protection; SourceMissionSystems::resolve explicitly protects existing body with bit2 or still-static collider otherwise.
+
+Retain exact original142 actor baseline,335records/81messages,nine shell/wrapper pairs and18actor births. Check protection against canonical level.entityToPiece identity: exact protectedPiece and bit2 plus forbidden carrier selection for existing body; otherwise actual protected obstacle plus refused promotion. Authored opcode52 release must clear that same body/static owner and retire only the actual shell/wrapper generations. No guessed protection rewrite. Focused v2 currently running; no pass inferred. Installed PC91993682/56CBF216 and phone unchanged.
+
 ## VERIFIED: remaining legacy powerup checks; Training3 startup next (2026-11-21)
 
 O0 v5 grouped tail passes all324 powerup checks: delivery25, persistent rank40, placed/animation/source73, timed exact raster/cache81, graphic write/topology27, timed delivery/expiry78. Temporary raster witness was removed after proving actual affine versus angle-rebuilt reference mismatch; all retained color/coverage/cache/damage/topology/clock/health/actor/RNG checks pass with actual applied transform. No production behavior change.

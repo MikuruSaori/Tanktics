@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 grouped remaining powerup/Training3 tail EXIT0 O0:324 powerup checks, adapter58, radar failure4, assisted course failures75/108 and assisted success156. Actual normal startup and body/static protection replace obsolete fixture omissions; no production change. Full optimized consolidation currently compiling; installed PC91993682/56CBF216 remains unchanged, Android on request.
+
 2026-11-21 legacy powerup validation: all324 delivery/rank/placed/timed/raster/cache checks pass O0 after genuine cached presentation setup and actual affine expected image. Same grouped process then fails Training3 adapter startup: loaded tank retirement owners unavailable. Preserve scoped fixture checkpoint; investigate actual minimum Training3 prefix next. No production/installed change, no full aggregate pass.
 
 2026-11-21 full O0aggregate passes armed/crush, Training4 opening/lifetime and body retirement28; terminal cached model image refusal is next older levelPowerupTests fixture without real cached presentation owner. Focused minimum genuine cached-resource setup next; no production change or new installation. Whole aggregate not yet passing.
