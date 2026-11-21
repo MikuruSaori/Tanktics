@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21: Stone Age 6 tank-to-transmitter response is installed in the normal PC copy, source81e314dc/executable9DE6B726. Ten exact optimized gates pass, including full native collection/return/socket/victory and both losses, focused cargo/lifetime protection, four normal hosts and combat/cleanup. Independent installation audit preserves six profiles, three rollback files and forty geometry pairs. Controlled casualties remain assistance; final all40 natural-route/menu/persistence validation remains open. Next existing Medieval1 course coverage against the current native host. Android remains request-only35a1ecd7.
+
 2026-11-21 Stage6actual full native unlock/collect/return/socket unload/movie2and two loss routes now pass O0after connecting tank-initiated class17contact to the existing original49cf30/49d0c0cargo handler.80focused cargo/refusal/preflight/lifetime checks and4native authored crate approaches also pass; broad cargo aggregate later has an unrelated old sourcePlayerDestinationTests startup-owner omission, retained for final audit. Optimized consolidation and normal installation of this new response connection are next; current installed cleanup43a8703aunchanged.
 
 
