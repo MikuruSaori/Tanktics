@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 generated graphics: O0normal factory repair output100checks now passes exact common owner, source12ejection particles/74RNGdraws, sprite clock, pause, cleanup, generation reuse and full-pool refusal. The old global+1/two-draw assertion omitted genuine43c200smoke. Complete powerup suite now reaches timed-status helper with stale carried location/unbound mission prefix; still an incomplete aggregate. No production change/test-only installation.
+
 2026-11-21 ring validation: actual StoneAge2factory-delay677ring normal and full-pool cases now PASS158O0checks, including native birth, cue/credit/RNG, two-aspect/all-palette pixels, pause, growth/fade and cleanup. Whole powerup aggregate passes earlier55/147plus direct factory66/root2301then stops at generated graphic ownership helper lacking normal constructor media. No test-only installation or production ring change.
 
 2026-11-21 liquid validation: native recall/canonical target plus two consecutive actual immersed-frame observation reconciles StoneAge1/6powerup147checks (8drops, materials0/1/3/4/5), with Medieval6cold55. Full --world-powerup-test now stops later at the legacy factory-delay ring observer/setup; it is still not a passing aggregate. No gameplay change/install from these test-only reconciliations.

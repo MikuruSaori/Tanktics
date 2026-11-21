@@ -1,3 +1,25 @@
+## VERIFIED: generated powerup common graphic, ejection, clock and reuse (2026-11-21)
+
+O0generated-powerup-native-prefix-v2passes100checks after normal constructor/media/projection bootstrap and explicit factory-ejection accounting. Actual repair output owns exactly one live kind0graphic for its actor generation, with12separate original smoke transient graphics and total+13; original43c200two launch draws plus6per12particle(74total) preserved. Fresh original43c200assembly confirms literal0xcounter at43c3c4/DEC43c493/JNZ43c498;47a7a0sprite helper evidence retained. No production particle/graphic/RNGchange.
+
+Actual subtype loop starts at source first image/timing; publication is read-only for clock/revision;24normal visits with deliberate unrelated counter jumps render owner-clock image, pause freezes it, real retirement clears owner/clock/image, reused actor/graphic slots have fresh generations/first frame, stale generation cannot publish and full graphics refuse before body/actor/origin/dispensed/RNGmutation. Counter jumps are supporting unit perturbation, not a natural elapsed-time course certificate.
+
+Same artifact also retains prior cold55/liquid147/ring158/factory66/root2301passes. Entire --world-powerup-test STILL EXIT1at NEXT sourcePlayableTimedPowerupFrameTests: subtype0released item stays(56,1.80284,25), target(99,4.49683,101), crane(99,10.0071,101); no native indicator installed. That helper has no SourceMissionSystems/normal media prefix and moves compatibility crane fields without publishing actual native carried base before release. Next inspect/correct exact genuine host+controlled placement, preserve indicator/timer/parent/expiry/pressure assertions; no guessed status system rewrite. Logs native-prototype/bin/generated-powerup-native-prefix-v2-full-{results.json,out.log,err.log}.
+
+Test-only source milestone; no new PCinstallation, normal3ad87116/52B86C98and Android unchanged. Optimized coverage follows next production candidate/final consolidation. Main/user acceptance unchanged; full goal active.
+
+### Generated graphic assertion must distinguish factory ejection owners (2026-11-21)
+
+O0v1with full normal media still fails old global graphics+1assertion; source inspection identifies native appendOutput ->43c200ejection, which adds12shared smoke particles as well as the one powerup common graphic. Fresh original43c200/47a7a0evidence retained in world-research/factory-ejection-43c200-original-20261121.json: two direction RNGdraws, then12successful particle allocations with6position/velocity draws each. No additional powerup implementation needed.
+
+Correct test accounting: require exactly one live kind0graphic for the actual actor generation, separately12new transient/graphics and total+13with capacity available, and original2+6*12RNGdraws. Preserve initial sprite-clock/read-only/pause/render/retirement/reuse/capacity assertions. Diagnostic lists exact owner/source/count if any remaining predicate fails. No production birth/ejection behavior changed or extra callback invoked. Next O0v2full suite.
+
+## Primary validation candidate: generated native powerup graphic ownership (2026-11-21)
+
+Fresh tracker unchanged197/214open. Preserved native factory ringab4ccc5acheckpoint before widening; installed PC3ad87116/52B86C98unchanged. SourcePlayableGeneratedPowerupGraphicTests expects immediate real common graphic/owner-clock at appendOutput but omits normal constructorAudio; actual native factory/root tests with that supplier already pass. Minimum next connection is full test bootstrap, not another graphic allocation implementation.
+
+Bind real muted SceneAudio/constructor/TankAudio before mission, normal cached body projection owner and per-frame factory audio-position scan. Keep actual factory repair output, one new graphic/sourceUID, original first sprite frame and2launch RNGdraws, read-only publication, owner-clock rendered image independent of deliberately jumped elapsed counter, pause, retirement, warm slot generation reuse and full-graphics no-mutation refusal assertions. Counter jumps remain explicit unit perturbation; no complete ordinary-time course claim. No extra birth callback/graphic owner, production code change or test-only installation. First full-suite run identifies exact next predicate.
+
 ## VERIFIED: native factory-delay ring normal/pressure lifecycle (2026-11-21)
 
 O0factory-delay-native-visit-v2full aggregate passes prior55/147liquid sections and ring158checks. Both cases use actual StoneAge2factory delay5output, real magnet capture/carry/release and normal native root/intake continuation. Normal birth/drop7visits; source ring grows/fades/cleans naturally over16further frames with7rendered samples. Exact native677matrix/increment/lifetime0/fade1/palette4009/mode1/1.5growth, source factory position, no stock/credit/RNGchange, one4:85cue, no legacy duplicate, full-pool visual suppression, viewport16:9/16:10/all-background palette/camera-edge pixels and paused clock/matrix freeze all PASS. No manual ring birth/extra dispatcher or production effect change.
