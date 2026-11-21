@@ -1,5 +1,7 @@
 ## Mobile gesture simplification (2026-11-21)
 
+Current installed97bb8ecb/APKA77EF4A1 includes these palette refinements plus full verified coreb3afd1c1 bug fixes. Shared shadow/field/overload behavior is recovered native correction, not a new modernization. Prior user pass for TKT245 remains attached to its original build; latest minor follow-up delivery does not manufacture a new user verdict.
+
 Latest user refinements: both completed palette tap/hold actions play menu sound0 only (omit click-up); third group label Yellow; entire sidebar gap below minimap and above Part-o-Matic Tab shortcut opens palette, including space around swatches. Minimap/supply targets retain priority and original Q/Tab shortcuts. No changes to group-number mapping or native group membership.
 
 User requested highlighted original swatch colours in the expanded palette: normal sidebar publishes state2 rather than dim state0, preserving each era's artwork and actual world palette. Installed d8397532/APK6BA03298; human touch/haptic/gesture validation TKT-245 pending. No change to native sidebar's selection rules or group ownership semantics.
