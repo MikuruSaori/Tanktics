@@ -124,12 +124,19 @@ struct SourceNativeCombat {
   auto& c=sim.level.components;const auto composition=tankComposition(c,sim.drive.data,group);
   if(uint8_t(composition.load)<=uint8_t(composition.power)||c.stacks[group].empty())return;
   if(!sim.carrierInputTables.ready)throw std::runtime_error("Missing original overload-ejection trig table");
-  const int body=c.stacks[group].back();if(!c.detachTop(body))throw std::runtime_error("Original overload ejection could not detach top member");
-  auto& part=c.pieces[body];part.y+=0x3333/65536.0;
+  const int body=c.stacks[group].back();const bool native=bool(sim.nativeComponentRemoval);
+  //48a2d0/48a410 retain a dissolved wrapper until sorted death cleanup.
+  //Legacy detachTop instead releases a nonstructural wrapper immediately.
+  if(native?!sim.nativeComponentRemoval(body):!c.detachTop(body))throw std::runtime_error("Original overload ejection could not detach top member");
+  auto& part=c.pieces[body];const auto actor=sim.actorOwners.body(body);
+  if(native){const auto* pose=sim.nativeIndependentContactPose(actor);if(!pose)throw std::runtime_error("Native overload ejection lost detached pose");auto at=pose->pose.logicalPosition;at[1]=NativeActorCachedPose::add(at[1],0x3333);if(!sim.setNativeIndependentContactPose(actor,at,pose->rotationMode,pose->pose.angles))throw std::runtime_error("Native overload ejection lost lifted pose");part.y=at[1]/65536.0;}
+  else part.y+=0x3333/65536.0;
   const int heading=sim.physics.random()&0xfff;int32_t vx=0,vz=0x6666;
   if(heading){vx=nativeFloatCallInteger(static_cast<long double>(sim.carrierInputTables.sine[heading])*0x6666/65536.0L);vz=nativeFloatCallInteger(static_cast<long double>(sim.carrierInputTables.sine[heading+1024])*0x6666/65536.0L);}
-  sim.physics.launch(body,{vx/65536.0,0x6666/65536.0,vz/65536.0});part.state|=1;part.assemblyLockTicks=12;
-  const auto at=sim.physics.position(body);worldSound(sim.physics.sound,4,78,at.x,at.y,at.z);
+  if(native){if(!sim.writeNativeIndependentVelocity(actor,{vx,0x6666,vz}))throw std::runtime_error("Native overload ejection lost velocity owner");}
+  else sim.physics.launch(body,{vx/65536.0,0x6666/65536.0,vz/65536.0});
+  part.state|=1;part.assemblyLockTicks=12;
+  const auto* pose=native?sim.nativeIndependentContactPose(actor):nullptr;const auto at=pose?SourceCombat::worldPoint(pose->pose.logicalPosition):sim.physics.position(body);worldSound(sim.physics.sound,4,78,at.x,at.y,at.z);
  }
  void step(int group){
   if(sim.paused||!valid(group))return;
