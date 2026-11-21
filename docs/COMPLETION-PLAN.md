@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 Stage6actual full native unlock/collect/return/socket unload/movie2and two loss routes now pass O0after connecting tank-initiated class17contact to the existing original49cf30/49d0c0cargo handler.80focused cargo/refusal/preflight/lifetime checks and4native authored crate approaches also pass; broad cargo aggregate later has an unrelated old sourcePlayerDestinationTests startup-owner omission, retained for final audit. Optimized consolidation and normal installation of this new response connection are next; current installed cleanup43a8703aunchanged.
+
+
 2026-11-21 retained-tail original cleanup installed normal PCsource43a8703a/EXE782F5651after7optimized gates and independent3binary/6fresh-profile/3rollback/40geometry audit. No games closed, profile reset, main merge or Androidrebuild. Next bounded normal-game slice is Stage6UID55physical refusal during real transmitter collection, reproduced on old production with identical fixture; full Stage6success remains incomplete.
 
 
