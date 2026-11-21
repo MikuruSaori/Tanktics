@@ -17,15 +17,15 @@ struct MobileTouchControls {
  static constexpr double defaultTouchGain=1.5,minTouchGain=.375,maxTouchGain=3.;double touchGain=defaultTouchGain;float stickX=0,stickY=0;
  std::function<void(int)> controlsSound;int controlsFocus=0;bool controlsPressed=false,controlsNavigation=false;bool editing=false,arranging=false,fullSizeControls=false;int editIndex=-1,editAction=-1;SDL_FingerID editFinger=-1;float editOffsetX=0,editOffsetY=0;SDL_Texture* preview=nullptr;SDL_Renderer* previewRenderer=nullptr;SDL_Texture* magnetIcon=nullptr;SDL_Renderer* magnetRenderer=nullptr;std::filesystem::path iconRoot=std::filesystem::current_path().parent_path()/"assets";std::filesystem::path layoutPath;std::array<std::array<float,2>,7> positions{};
  struct Button{float x,y;int code;const char* label;};
- // Slots3 and5 are reserved for loading old layouts, never drawn or hit-tested.
+ // Slots1,3 and5 are reserved for loading old layouts, never drawn or hit-tested.
  inline static constexpr Button buttons[]={
-  {.929755807f,.0952610299f,0,"Pause"}, {-148.329f,.658236f,1,"Attack"}, {-80.447f,.516815f,2,"Assign"}, {-120.088f,.57565f,3,""}, {-55.6f,.71f,4,"Magnet"}, {.94f,.83f,5,""}, {.865f,.71f,6,""}
+  {.929755807f,.0952610299f,0,"Pause"}, {-148.329f,.658236f,1,""}, {-80.447f,.516815f,2,"Assign"}, {-120.088f,.57565f,3,""}, {-55.6f,.71f,4,"Magnet"}, {.94f,.83f,5,""}, {.865f,.71f,6,""}
  };
  inline static MobileTouchControls* current=nullptr;
  explicit MobileTouchControls(SDL_Window* w):window(w){
   SDL_VirtualJoystickDesc desc{};SDL_INIT_INTERFACE(&desc);desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;desc.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;desc.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;desc.name="Tanktics Touch Controls";
   id=SDL_AttachVirtualJoystick(&desc);if(!id||(joystick=SDL_OpenJoystick(id))==nullptr)throw std::runtime_error(SDL_GetError());current=this;
-  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick);};defaults();
+  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick);else if(a.kind==MobileTouchGesture::AttackToggle)toggleAttack();};defaults();
 #ifdef __ANDROID__
   layoutPath=std::filesystem::current_path().parent_path()/"touch-layout.ini";loadLayout();
 #endif
@@ -33,6 +33,7 @@ struct MobileTouchControls {
  }
  ~MobileTouchControls(){reset();SDL_DestroyTexture(preview);SDL_DestroyTexture(magnetIcon);current=nullptr;if(joystick)SDL_CloseJoystick(joystick);if(id)SDL_DetachVirtualJoystick(id);}
  static double now(){return SDL_GetTicksNS()/1e9;}
+ void toggleAttack(){if(!attackHeld)inheritedMods=SDL_Keymod(SDL_GetModState()&(SDL_KMOD_SHIFT|SDL_KMOD_CTRL));attackHeld=!attackHeld;modifiers();}
  void modifiers(){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~(SDL_KMOD_SHIFT|SDL_KMOD_CTRL))|inheritedMods|(shiftHeld?SDL_KMOD_SHIFT:0)|(attackHeld?SDL_KMOD_CTRL:0)));}
  void finishEvent(){if(scopedShift){SDL_SetModState(SDL_Keymod((SDL_GetModState()&~SDL_KMOD_SHIFT)|(shiftBefore&SDL_KMOD_SHIFT)));scopedShift=false;}}
  // SDL mouse events have no modifier snapshot. Apply Shift only while the
@@ -55,15 +56,15 @@ struct MobileTouchControls {
  void pinchWheel(double ratio){if(!std::isfinite(ratio)||ratio<=0||ratio==1)return;SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=SDL_GetWindowID(window);e.wheel.which=0xfffffffdu;e.wheel.y=float(5*std::log2(ratio));e.wheel.direction=SDL_MOUSEWHEEL_NORMAL;if(translatedMotion)*translatedMotion=e;else SDL_PushEvent(&e);}
  void pressKey(SDL_Keycode key){for(auto type:{SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP}){SDL_Event e{};e.type=type;e.key.windowID=SDL_GetWindowID(window);e.key.which=0xfffffffdu;e.key.key=key;e.key.down=type==SDL_EVENT_KEY_DOWN;SDL_PushEvent(&e);}}
  void click(Uint8 button,float x=-1,float y=-1,bool additive=false){for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}){SDL_Event e{};e.type=type;e.button.windowID=SDL_GetWindowID(window);e.button.which=additive?0xfffffffcu:0xfffffffdu;e.button.button=button;e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.x=x;e.button.y=y;SDL_PushEvent(&e);}}
- static constexpr bool buttonEnabled(size_t i){return i!=3&&i!=5;}
+ static constexpr bool buttonEnabled(size_t i){return i!=1&&i!=3&&i!=5;}
  static bool inside(SDL_FRect r,float x,float y){return r.w>0&&r.h>0&&x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
  float buttonX(const Button& b,int width,int height)const{const auto i=size_t(&b-buttons);const float x=positions[i][0];const double left=editing?168:worldLeft;return x<0?float((left-x)*height/480):x*width;}
  static constexpr float buttonRadius(size_t i){return i==4||i==6?.105f:i==5?.075f:.065f;}
  float buttonY(size_t i,int height)const{return positions[i][1]*height;}
  bool buttonContains(int i,float x,float y,int width,int height)const{if(!buttonEnabled(size_t(i)))return false;const auto& b=buttons[i];const float bx=buttonX(b,width,height),by=buttonY(size_t(i),height);if(i==0)return std::abs(x-bx)<height*.10f&&std::abs(y-by)<height*.035f;return std::hypot(x-bx,y-by)<height*buttonRadius(size_t(i));}
  void button(int index,bool activate){if(!activate||!buttonEnabled(size_t(index)))return;const int code=buttons[index].code;
-  if(code==1){if(!attackHeld)inheritedMods=SDL_Keymod(SDL_GetModState()&(SDL_KMOD_SHIFT|SDL_KMOD_CTRL));attackHeld=!attackHeld;modifiers();}
-  else if(code==4)click(SDL_BUTTON_RIGHT);
+
+  if(code==4)click(SDL_BUTTON_RIGHT);
   else if(code==2)groupPending=true;
   else if(code==0)pressKey(SDLK_P);
  }
@@ -151,7 +152,7 @@ struct MobileTouchControls {
    if(role<0&&(x<worldLeft*height/480||x>=worldRight*height/480||y<worldTop*height/480||y>=worldBottom*height/480))role=300;
    if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
 
-   if(role>=0&&gesture.primary!=-1)gesture.multiple=true;
+   if(role>=0&&gesture.primary!=-1)gesture.cancelChord();
    fingers[t.fingerID]={role,x,y,false,x,y};fingers[t.fingerID].down=time;
    if(role<0){if(pinchBlocked)syncPrimary(height);preparePinch();}
    if(role==4){bool held=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==4)held=true;if(!held)button(4,true);}
@@ -164,13 +165,13 @@ struct MobileTouchControls {
   if(finger.role<0&&release){const bool wasPinch=pinchBlocked;gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);fingers.erase(f);if(wasPinch)syncPrimary(height);preparePinch();return true;}
   if(finger.role<0&&pinchCandidate&&zoomEnabled&&e.type==SDL_EVENT_FINGER_MOTION){
    const double distance=worldPinchDistance(),minimum=height*.025;
-   if(!pinchBlocked){bool intentional=false;for(const auto& entry:fingers)if(entry.second.role<0&&(!pinchStartedWithDrag||entry.first!=gesture.primary)&&std::hypot(entry.second.currentX-entry.second.pinchX,entry.second.currentY-entry.second.pinchY)>=height*.0125)intentional=true;if(intentional&&distance>=minimum&&pinchStartDistance>=minimum&&std::abs(distance-pinchStartDistance)>=minimum){pinchBlocked=true;gesture.multiple=gesture.dragged=true;pinchWheel(distance/pinchStartDistance);pinchDistance=distance;}}
+   if(!pinchBlocked){bool intentional=false;for(const auto& entry:fingers)if(entry.second.role<0&&(!pinchStartedWithDrag||entry.first!=gesture.primary)&&std::hypot(entry.second.currentX-entry.second.pinchX,entry.second.currentY-entry.second.pinchY)>=height*.0125)intentional=true;if(intentional&&distance>=minimum&&pinchStartDistance>=minimum&&std::abs(distance-pinchStartDistance)>=minimum){pinchBlocked=true;gesture.cancelChord();gesture.dragged=true;pinchWheel(distance/pinchStartDistance);pinchDistance=distance;}}
    else{if(distance>=minimum&&pinchDistance>=minimum)pinchWheel(distance/pinchDistance);pinchDistance=distance;}
    if(pinchBlocked){syncPrimary(height);return true;}
   }
 
   if(finger.role==6){if(release)stopStick();else updateStick(x,y,width,height);}
-  else if(finger.role<0)gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);
+  else if(finger.role<0){gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(worldFingerCount()!=int(fingers.size()))gesture.cancelChord();}
   else if(release&&finger.role<100&&finger.role!=4){bool another=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)another=true;if(!another&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&buttonContains(finger.role,x,y,width,height))button(finger.role,true);}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role>=100&&finger.role<106&&inside(swatches[finger.role-100],x,y))click(SDL_BUTTON_LEFT,x,y);
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&(finger.role==200||finger.role==201)&&inside(finger.role==200?mapRect:supplyRect,x,y)){if(finger.role==200){minimapHold(finger,time);if(!finger.holdFired)pressKey(SDLK_Q);}else pressKey(SDLK_TAB);}
@@ -212,6 +213,7 @@ struct MobileTouchControls {
   if(editing)drawEditor(r,width,height,scale);if((!controllerMode||editing)&&(!editing||arranging))loadMagnetIcon(r);
   for(size_t index=0;(!controllerMode||editing)&&(!editing||arranging)&&index<std::size(buttons);index++){if(!buttonEnabled(index))continue;const auto& b=buttons[index];const float x=buttonX(b,width,height),y=buttonY(index,height),radius=height*buttonRadius(index);const bool held=buttonHighlighted(index);SDL_SetRenderDrawColor(r,0,held?110:66,held?155:104,held?245:175);if(index==0){SDL_FRect panel{x-height*.10f,y-height*.035f,height*.20f,height*.07f};SDL_RenderFillRect(r,&panel);SDL_SetRenderDrawColor(r,held?245:40,held?230:180,held?80:230,230);SDL_RenderRect(r,&panel);}else{SDL_Vertex vertices[65]{};int indices[192]{};SDL_FPoint outline[65]{};const SDL_FColor fill{0.f,(held?110.f:66.f)/255,(held?155.f:104.f)/255,(held?245.f:175.f)/255};vertices[0]={{x,y},fill,{0,0}};for(int i=0;i<64;i++){const double angle=i*6.283185307/64;outline[i]={x+radius*float(std::cos(angle)),y+radius*float(std::sin(angle))};vertices[i+1]={outline[i],fill,{0,0}};indices[i*3]=0;indices[i*3+1]=i+1;indices[i*3+2]=(i+1)%64+1;}outline[64]=outline[0];SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);SDL_SetRenderDrawColor(r,held?252:40,held?240:180,held?0:230,255);SDL_RenderLines(r,outline,65);if(held){const float inset=std::max(1.f,height*.0025f);for(int i=0;i<65;i++){const double angle=(i%64)*6.283185307/64;outline[i]={x+(radius-inset)*float(std::cos(angle)),y+(radius-inset)*float(std::sin(angle))};}SDL_RenderLines(r,outline,65);}if(b.code==6){const float kx=x+stickX*radius*.60f,ky=y+stickY*radius*.60f;const SDL_FColor knob{0.f,.48f,.68f,1.f};vertices[0]={{kx,ky},knob,{0,0}};for(int j=0;j<64;j++){const double angle=j*6.283185307/64;vertices[j+1]={{kx+radius*.32f*float(std::cos(angle)),ky+radius*.32f*float(std::sin(angle))},knob,{0,0}};}SDL_RenderGeometry(r,nullptr,vertices,65,indices,192);}}const float textScale=(index>=1&&index<=3)?scale*.78f:scale;SDL_SetRenderScale(r,textScale,textScale);SDL_SetRenderDrawColor(r,252,240,0,255);if(b.code==4&&magnetIcon){SDL_SetRenderScale(r,1,1);SDL_FRect icon{x-radius*.75f,y-radius*.75f,radius*1.5f,radius*1.5f};SDL_RenderTexture(r,magnetIcon,nullptr,&icon);}else if(b.code==6){}else SDL_RenderDebugText(r,x/textScale-float(SDL_strlen(b.label))*4,y/textScale-4,b.label);SDL_SetRenderScale(r,1,1);}
 
+  if(attackHeld&&(!controllerMode||editing)&&(!editing||arranging)){const float cx=buttonX(buttons[4],width,height),cy=buttonY(4,height),textScale=scale*.78f;float y=cy+height*buttonRadius(4)+textScale*3;if(y+textScale*8>height)y=cy-height*buttonRadius(4)-textScale*11;SDL_SetRenderScale(r,textScale,textScale);SDL_SetRenderDrawColor(r,255,100,64,255);SDL_RenderDebugText(r,cx/textScale-24,y/textScale,"ATTACK");SDL_SetRenderScale(r,1,1);}
   if(!editing)drawHoldCue(r,height);
   SDL_SetRenderLogicalPresentation(r,lw,lh,mode);SDL_SetRenderViewport(r,custom?&viewport:nullptr);SDL_SetRenderClipRect(r,clipped?&clip:nullptr);SDL_SetRenderScale(r,sx,sy);SDL_SetRenderDrawBlendMode(r,blend);SDL_SetRenderDrawColor(r,red,green,blue,alpha);
  }
