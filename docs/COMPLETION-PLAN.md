@@ -4,6 +4,9 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 final optimized retained-tail cleanup candidate passes37exact original L0lifetime/UID-reuse/normal-frame/capture/topology checks,183adjacent physical/common/body/tank checks, normal hostL0/L5, full6585Stage1mission and original projectile/combat/common cleanup. Source-backed raw-parent lifetime gap now implemented/tested/connected; guarded normal installation next. Stage6fullsuccess still blocked by UID55physical contact at collection37, proven identical on previous production header and same corrected fixture; no regression or completed course claim.
+
+
 2026-11-21 Stage6normal startup, scheduled pair/landing/travel and two real failure routes pass O0after supplying normal fixture owners. Success collection now demonstrates a genuine shared retirement boundary: neutral3motor/2weapon tank [0,1,1,1,2,2]has original deferred destruction live-tail3and refuses unimplemented surviving-parent ownership. Next candidate is this exact shared lifecycle case through normal Stage6damage/cleanup, preserving original retained recovery and refusing invented orphan/deletion behavior. Full Stage6success and optimized latest6coverage remain open; PC/Androidunchanged.
 
 
