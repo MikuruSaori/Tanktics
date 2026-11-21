@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 latest aggregate: independent scenery76now passes on actual full O0run; next armed/crush normal tests omit constructor audio. Fresh original40d2b0confirms immediate initial indicator birth is already correct; retain it and correct fixture bootstrap/footprint accounting, not frame timing. Full aggregate and later training routes still unfinished. PC91993682/56CBF216with19optimized scopes remains installed; no Android rebuild or main merge.
+
 2026-11-21 later primitive validation: independent component/boulder/sheep scenery golden/contact/backout case now passes focused O0with actual shared context, matching earlier powerup scenery dependency. No production/installed change. Whole aggregate continuation and newest-fixture optimized coverage remain pending.
 
 2026-11-21 contact validation: O0powerup/crane momentum/capture/generic group passes after replacing old zero-effects assumptions with unchanged actual startup baseline (cursor+40range). No new gameplay change or install. PC91993682/56CBF216remains current; full aggregate continuation and latest-fixture optimized coverage still pending.
