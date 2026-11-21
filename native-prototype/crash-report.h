@@ -12,6 +12,17 @@
 #include <unordered_set>
 #include <array>
 
+// Keep the original error text/fingerprint; attach the precise failed check
+// separately, including column for compact source lines with several SDL calls.
+struct GameplayNativeCheckError:std::runtime_error {
+ std::string site;
+ GameplayNativeCheckError(const char* text,const char* file,int line,int column,const char* function):std::runtime_error(text),site(std::string(file)+":"+std::to_string(line)+":"+std::to_string(column)+" "+function){}
+};
+inline void gameplayRequire(bool ok,const char* text,const char* file=__builtin_FILE(),int line=__builtin_LINE(),int column=__builtin_COLUMN(),const char* function=__builtin_FUNCTION()){
+ if(!ok)throw GameplayNativeCheckError(text,file,line,column,function);
+}
+inline std::string gameplayNativeCheckSite()noexcept{try{if(const auto error=std::current_exception())std::rethrow_exception(error);}catch(const GameplayNativeCheckError& error){try{return error.site;}catch(...){}}catch(...){}return {};}
+
 // Diagnostic-only local outbox. The tracker imports completed reports; gameplay
 // never waits for a server or sends data over the network.
 struct GameplayCrashReport {
@@ -23,7 +34,7 @@ struct GameplayCrashReport {
  std::string inputHistory()const{std::string result="\nRecent play history (oldest first):\n";for(const auto& event:breadcrumbs)result+=event+"\n";result+="\nRecent input events (oldest first):\n";for(const auto& event:inputs)result+=event+"\n";return result;}
  std::string save(const std::string& error,bool cosmetic=false)noexcept{try{
   namespace fs=std::filesystem;fs::create_directories(directory);const auto now=std::chrono::system_clock::now();const auto milliseconds=std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();const std::string id=std::to_string(milliseconds)+"-"+std::to_string(SDL_GetPerformanceCounter());const auto target=directory/(id+".json"),temp=directory/(id+".tmp");const auto exe=executable.empty()?fs::path(SDL_GetBasePath())/"tanktics-world.exe":executable;
-  std::error_code ec;const auto size=fs::file_size(exe,ec);const auto stamp=fs::last_write_time(exe,ec).time_since_epoch().count();std::ofstream out(temp,std::ios::binary|std::ios::trunc);out<<"{\n\"schema\":1,\n\"recoveredCosmetic\":"<<(cosmetic?"true":"false")<<",\n\"id\":"<<json(id)<<",\n\"timestampMs\":"<<milliseconds<<",\n\"level\":"<<json(level)<<",\n\"error\":"<<json(error)<<",\n\"build\":"<<json(std::string(__DATE__)+" "+__TIME__)<<",\n\"executableBytes\":"<<(ec?0:size)<<",\n\"executableStamp\":"<<json(std::to_string(static_cast<long long>(stamp)))<<",\n\"diagnostics\":"<<json(std::string("Runtime executable: ")+exe.string()+"\n"+snapshot+inputHistory())<<"\n}\n";out.close();if(!out)throw std::runtime_error("Crash report write failed");fs::rename(temp,target);return target.string();
+  const auto checkSite=gameplayNativeCheckSite();std::error_code ec;const auto size=fs::file_size(exe,ec);const auto stamp=fs::last_write_time(exe,ec).time_since_epoch().count();std::ofstream out(temp,std::ios::binary|std::ios::trunc);out<<"{\n\"schema\":1,\n\"recoveredCosmetic\":"<<(cosmetic?"true":"false")<<",\n\"id\":"<<json(id)<<",\n\"timestampMs\":"<<milliseconds<<",\n\"level\":"<<json(level)<<",\n\"error\":"<<json(error)<<",\n\"nativeCheckSite\":"<<json(checkSite)<<",\n\"build\":"<<json(std::string(__DATE__)+" "+__TIME__)<<",\n\"executableBytes\":"<<(ec?0:size)<<",\n\"executableStamp\":"<<json(std::to_string(static_cast<long long>(stamp)))<<",\n\"diagnostics\":"<<json(std::string("Runtime executable: ")+exe.string()+"\n"+snapshot+inputHistory()+(checkSite.empty()?"":"\nNative check site: "+checkSite+"\n"))<<"\n}\n";out.close();if(!out)throw std::runtime_error("Crash report write failed");fs::rename(temp,target);return target.string();
  }catch(...){return {};}}
 };
 struct GameplayCrashSnapshot {

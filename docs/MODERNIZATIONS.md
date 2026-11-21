@@ -500,3 +500,5 @@ User replaces mobile ground-target/command-mode navigation with relative mouse-s
 2026-11-20 annotated placement request supersedes random flora arrangement:4 flowers clustered upper-left, rock surface upper-right, original tree BOTTOM RIGHT, exactly2 incidental accents, continuous sand to water. All elevation areas stay unchanged. Intentional ambient menu composition; candidate in validation.
 
 2026-11-20 marked arrangement source verified:26 actual menu checks across5 seeds include pinned positions, red-area rock centroid and exact unchanged base-height/slope signature; native image confirms continuous sand/water edge.3014 native panic checks and accepted pause coverage retained. Rebuild/install next.
+
+2026-11-20 final user refinement:three clustered upper-left flowers and fourth near pond; enlarge upper-right rock to marked blue area. Coordinates/material footprint are authored in native-prototype/menu-pasture-layout.txt so vegetation/rock tuning can repackage content without native edits; original elevation/camera unchanged. Source verified, installation pending.

@@ -27,7 +27,7 @@ struct MenuPastureBackdrop::State {
 
  void layout(int nextWidth){
   width=nextWidth;pixels.resize(size_t(width)*480);flock.clear();
-  const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;dressTerrain();plantPasture();
+  const auto view=chooseMenuPastureFraming(world.rgb,world.w,world.h,world.palette,waters,width);camera.x=view.x;camera.y=view.y;loadPastureLayout();dressTerrain();plantPasture();
   // Continuous screen-space darts avoid the old cell/hash lattice. Choosing
   // among a small random batch spreads the flock without imposing rows.
   for(int n=0;n<48;n++){

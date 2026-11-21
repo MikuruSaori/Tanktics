@@ -6,6 +6,17 @@ Scenery pastureScenery;
 struct Plant {double x,z,radius;int sprite;};
 std::vector<Plant> plants;
 int sandCells=0,rockCells=0;
+std::string layoutFile=std::string(SDL_GetBasePath())+"world-assets/menu-pasture-layout.txt";
+struct PlacedPlant {char side;double fraction,y;int sprite;};
+std::array<PlacedPlant,5> placedPlants{};
+double rockFraction=0,rockY=0,rockRadiusX=0,rockRadiusZ=0;int incidentalPlants=0;
+void loadPastureLayout(){
+ std::ifstream in(layoutFile);std::string magic,tag;int version=0;
+ if(!(in>>magic>>version)||magic!="TANKTICS_PASTURE_LAYOUT"||version!=1)throw std::runtime_error("Invalid pasture layout header");
+ if(!(in>>tag>>rockFraction>>rockY>>rockRadiusX>>rockRadiusZ)||tag!="ROCK"||rockFraction<.2||rockFraction>.8||rockY<35||rockY>400||rockRadiusX<1||rockRadiusX>4||rockRadiusZ<1||rockRadiusZ>4)throw std::runtime_error("Invalid pasture rock placement");
+ for(auto& p:placedPlants)if(!(in>>p.side>>p.fraction>>p.y>>p.sprite)||(p.side!='L'&&p.side!='R')||p.fraction<.1||p.fraction>.9||p.y<60||p.y>450||!(p.sprite==0||p.sprite==9||(p.sprite>=1&&p.sprite<=5)))throw std::runtime_error("Invalid pasture vegetation placement");
+ if(!(in>>tag>>incidentalPlants)||tag!="EXTRAS"||incidentalPlants<0||incidentalPlants>2||(in>>tag))throw std::runtime_error("Invalid incidental pasture vegetation");
+}
 bool clearPlant(double x,double z)const{for(const auto& p:plants)if(std::hypot(x-p.x,z-p.z)<p.radius+.7)return false;return true;}
 void dressTerrain(){
  const int n=ground.dimension;pastureKind.assign(size_t(n)*n,1);sandCells=rockCells=0;
@@ -17,10 +28,10 @@ void dressTerrain(){
   bool shore=false;for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)if(dx*dx+dz*dz<=5){const auto& water=ground.cells[ground.cell(x+dx+.5,z+dz+.5)];if(water.water){const auto at=project({x+dx+.5,water.water/65536.0,z+dz+.5});if(at[0]>=0&&at[0]<width&&at[1]>=70&&at[1]<470&&(at[0]<side||at[0]>=width-side))shore=true;}}
   if(shore){pastureKind[cell]=0;++sandCells;auto& m=materials.cells[x*128+z];m.material.fill(0);m.edge.fill(0x22);continue;}
   const double h=ground.height(x+.5,z+.5)/65536.0;const auto at=project({x+.5,h,z+.5});if(at[0]<width-side+30||at[0]>width-50||at[1]<35||at[1]>130)continue;
-  const double score=-std::hypot(at[0]-(width-side*.45),(at[1]-70)*1.1);if(score>best){best=score;rockX=x;rockZ=z;}
+  const double score=-std::hypot(at[0]-(width-side*rockFraction),(at[1]-rockY)*1.1);if(score>best){best=score;rockX=x;rockZ=z;}
  }
  if(rockX<0)throw std::runtime_error("No visible raised pasture for original rock texture");
- for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){const int cell=ground.cell(x+.5,z+.5);const double dx=(x-rockX)/2.8,dz=(z-rockZ)/2.1;if(pastureKind[cell]==1&&dx*dx+dz*dz<1){pastureKind[cell]=2;++rockCells;auto& m=materials.cells[x*128+z];m.material.fill(8);m.edge.fill(0x22);}}
+ for(int x=2;x<n-2;x++)for(int z=2;z<n-2;z++){const int cell=ground.cell(x+.5,z+.5);const double dx=(x-rockX)/rockRadiusX,dz=(z-rockZ)/rockRadiusZ;if(pastureKind[cell]==1&&dx*dx+dz*dz<1){pastureKind[cell]=2;++rockCells;auto& m=materials.cells[x*128+z];m.material.fill(8);m.edge.fill(0x22);}}
  uint32_t seed=0;NativeRandomCounter counter(true);if(!NativeTerrainTransitions::apply(materials,limits,seed,counter))throw std::runtime_error("Unresolved original pasture material transitions");
  dressedTerrain.resize(size_t(width)*480);for(int y=0;y<480;y++)std::copy_n(world.rgb.begin()+size_t(int(camera.y)+y)*world.w+int(camera.x),width,dressedTerrain.begin()+size_t(y)*width);
  const auto& art=sharedNativeTerrainPixels();const int era=sharedNativeModelBankStartup().era[25];
@@ -38,13 +49,9 @@ bool pasturePoint(double sx,double sy,double& x,double& z)const{
 void plantPasture(){
  pastureScenery=loadScenery(world,"training2");pastureScenery.instances.clear();plants.clear();const int side=(width-640)/2;
  auto addAt=[&](double sx,double sy,int sprite){double x=0,z=0;if(!pasturePoint(sx,sy,x,z))return false;plants.push_back({x,z,sprite==0||sprite==9?1.2:.5,sprite});return true;};
- // Four flowers in the upper-left blue circle, with naturally staggered feet.
- const std::array<std::array<int,2>,4> offsets{{{{-34,-22}},{{31,-9}},{{-27,33}},{{34,39}}}};
- for(int i=0;i<4;i++)if(!addAt(side*.5+offsets[i][0],104+offsets[i][1],i+1))throw std::runtime_error("Marked flower cluster lost dry original terrain");
- // The circled tree moves to the lower right, with a clear gap from the rock.
- if(!addAt(width-side*.5,392,0))throw std::runtime_error("Marked lower-right tree lost original grass");
+ for(const auto& p:placedPlants)if(!addAt(p.side=='L'?side*p.fraction:width-side*p.fraction,p.y,p.sprite))throw std::runtime_error("Configured pasture vegetation lost original grass");
  // Only two incidental accents, outside the three explicitly arranged areas.
- for(int i=0;i<2;i++)for(int attempt=0;attempt<3000;attempt++){
+ for(int i=0;i<incidentalPlants;i++)for(int attempt=0;attempt<3000;attempt++){
   const double sx=(flockUnit()<.5?side*.5:width-side*.5)+(flockUnit()-.5)*std::max(0,side-80),sy=245+flockUnit()*100;double x=0,z=0;if(!pasturePoint(sx,sy,x,z))continue;
   bool close=false;for(const auto& other:plants){const auto at=project({other.x,ground.height(other.x,other.z)/65536.0,other.z});if(std::hypot(sx-at[0],sy-at[1])<95)close=true;}if(close)continue;
   const int sprite=i?9:5;plants.push_back({x,z,i?1.2:.5,sprite});break;

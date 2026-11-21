@@ -209,7 +209,7 @@ void viewportTests(){worldSkyTests();gameplayZoomTests();int checks=0;auto check
 #include "world-switches.h"
 #include "world-level.h"
 #include "world-training-carrier.h"
-void require(bool value,const char* text){if(!value)throw std::runtime_error(text);}
+void require(bool value,const char* text,const char*file=__builtin_FILE(),int line=__builtin_LINE(),int column=__builtin_COLUMN(),const char*function=__builtin_FUNCTION()){gameplayRequire(value,text,file,line,column,function);}
 void tests(const World& world){
  int checks=0;auto check=[&](bool v,const char* msg){require(v,msg);checks++;};
  check(world.w==3120&&world.h==1794,"First Training map dimensions");

@@ -12,6 +12,7 @@ if($SourceImage){
 if(!(Test-Path -LiteralPath $RetainedSource)){throw 'Controls preview source is missing. Run scripts/prepare-android-controls.ps1 -SourceImage with a Stone Age 1 spawn screenshot.'}
 $OutputFolder=Join-Path $ProjectRoot 'android/app/build/shared-ui-assets'
 New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $ProjectRoot 'native-prototype/menu-pasture-layout.txt') -Destination (Join-Path $OutputFolder 'menu-pasture-layout.txt')
 Add-Type -AssemblyName System.Drawing
 $PreviewImage=[System.Drawing.Image]::FromFile($RetainedSource)
 try {$PreviewImage.Save((Join-Path $OutputFolder 'controls-preview.bmp'),[System.Drawing.Imaging.ImageFormat]::Bmp)} finally {$PreviewImage.Dispose()}

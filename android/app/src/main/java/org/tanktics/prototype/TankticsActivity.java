@@ -72,6 +72,8 @@ public final class TankticsActivity extends SDLActivity {
                 copyTree("original-hstable.bin", scoreSeed);
                 if (scoreSeed.length() < 360000) throw new IOException("Original score baseline is truncated");
             }
+            // Authored menu content updates independently of commercial game data.
+            copyTree("menu-pasture-layout.txt", new File(runtime, "native-prototype/bin/world-assets/menu-pasture-layout.txt"));
             super.main();
         } catch (Exception e) {
             Log.e("Tanktics", "Preparing game data failed", e);

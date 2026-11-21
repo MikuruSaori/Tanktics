@@ -316,6 +316,7 @@
     "android/tests/menu-pasture-scene.cpp",
     "native-prototype/menu-frame-mask.h",
     "native-prototype/world-menu-pasture-cameo.h",
-    "native-prototype/world-menu-pasture-terrain.h"
+    "native-prototype/world-menu-pasture-terrain.h",
+    "native-prototype/menu-pasture-layout.txt"
   ]
 }
