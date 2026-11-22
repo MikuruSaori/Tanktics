@@ -1,5 +1,6 @@
 #pragma once
 #include "mission-results.h"
+#include "indexed-font-scale.h"
 // Original font4, mission-clock/20 HH:MM:SS and score. No wall-clock timer.
 struct NativeMissionScore {
  uint32_t value=0;
@@ -10,6 +11,7 @@ struct NativeMissionScore {
 struct GameplayHud {
  struct Glyph {int width=0,height=0;uint32_t offset=0;};
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> pixels;
+ GameplayHud enlarged(int numerator=8,int denominator=7)const{auto out=*this;scaleIndexedFont(out.glyphs,out.pixels,numerator,denominator);return out;}
  uint16_t textWidth(const std::string& label)const{uint16_t width=0;for(unsigned char c:label)width=uint16_t(width+glyphs[c].width);return width;}
  static std::string clockText(uint32_t ticks){const uint32_t seconds=ticks/20;auto two=[](uint32_t n){return (n<10?std::string("0"):std::string{})+std::to_string(n);};return two(seconds/3600)+":"+two(seconds/60%60)+":"+two(seconds%60);}
  void text(const std::string& label,int left,int top,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height)const{

@@ -54,6 +54,7 @@
 !/android/tests/mobile-controls-art.cpp
 !/android/tests/mobile-input.cpp
 !/android/tests/mobile-projectile-feedback.cpp
+!/android/tests/mobile-training-text.cpp
 !/android/tests/soundtrack.cpp
 !/architectural-overview.md
 !/archive-findings.md
@@ -123,6 +124,7 @@
 !/native-prototype/contact-terrain.cjs
 !/native-prototype/crash-report.h
 !/native-prototype/high-scores.h
+!/native-prototype/indexed-font-scale.h
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/level-contact-constructors.cjs
 !/native-prototype/loading-frame-mask.h

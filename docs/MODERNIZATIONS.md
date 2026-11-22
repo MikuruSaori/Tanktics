@@ -1,3 +1,9 @@
+## Mobile instruction wording and readability (user2026-11-22)
+
+User requested touch-accurate training instructions and modest MOBILE-only enlargement of training text, group palette text, timer, score and bottom object labels. All eight original training text tables are retained; touch-only presentation translates ten control lines. Keyboard/controller wording and original dialogue timing remain intact. Instructions describe real existing touch targets/gestures: Magnet button; crane placement followed by play-area tap; on-screen joystick for fast flight; two-finger forced-attack toggle; Part-o-Matic supply-panel tap for health/line mode. This is approved presentation modernization, not recovered original input wording.
+
+Training and normal bottom readout glyphs retain indexed colours/transparency and grow8/7; palette title/colour/help text grows proportionally, with the exact hold-to-assign-selected-tanks-to-group instruction on two lines and the tap reminder removed. PC presentation remains unchanged. Development/build/install/acceptance states are in PROGRESS.md; source tests alone do not claim phone acceptance.
+
 ## Confirmed-hit mobile feedback and menu visibility (2026-11-21)
 
 User-requested mobile haptics observe actual projectile damage while the firing weapon is visible, plus on-screen rock destruction. Feedback is bounded and coalesced; UI presses use a firmer system effect. This is presentation modernization, not a recovered damage rule. Menu cameo tanks target only exposed sheep instead of animals covered by the menu. Source/build/validation state is recorded in PROGRESS.md; hardware feel requires the installed phone update.

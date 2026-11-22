@@ -2,11 +2,13 @@
 // Original normal font3, highlighted cursor font7 and top-left message rectangle.
 // Panel mode starts at x170; full-width inspection starts at x10.
 #include <functional>
+#include "indexed-font-scale.h"
 struct TrainingGlyph {int width=0,height=0;uint32_t offset=0;};
 struct TrainingTextLine {std::string text;int x=0,y=0,width=0;};
 struct TrainingTextRect {int x=0,y=0,width=0,height=0;bool contains(double px,double py)const{return px>=x&&py>=y&&px<x+width&&py<y+height;}};
 struct TrainingFont {
  std::array<TrainingGlyph,256> glyphs{},cursorGlyphs{};std::vector<uint8_t> pixels,cursorPixels;int lineHeight=0;
+ TrainingFont enlarged(int numerator=8,int denominator=7)const{auto out=*this;scaleIndexedFont(out.glyphs,out.pixels,numerator,denominator);scaleIndexedFont(out.cursorGlyphs,out.cursorPixels,numerator,denominator);out.lineHeight=(lineHeight*numerator+denominator/2)/denominator;return out;}
  int width(const std::string& text)const{int n=0;for(unsigned char c:text)n+=glyphs[c].width;return n;}
  std::vector<TrainingTextLine> layout(const std::string& text,int screenWidth=640,int screenHeight=480,int leftEdge=10)const{
   std::vector<TrainingTextLine> lines;std::string line,word;const int maximum=std::max(1,screenWidth-10-leftEdge);
@@ -34,15 +36,31 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 // contains only printable ASCII, so byte count matches that recovered unit count.
 // The viewer supplies its display clock; original render-rate equivalence is unproved.
 //User-approved controller wording; original script text is retained verbatim.
-std::string trainingControlText(std::string text,bool controller){if(!controller)return text;const auto replace=[&](const std::string& from,const std::string& to){size_t pos=0;while((pos=text.find(from,pos))!=std::string::npos){text.replace(pos,from.size(),to);pos+=to.size();}};replace("Cruise Control 'C' key or the Thrust 'V' key","Thrust R1 button");replace("'TAB' key","R2 button");replace("'CTRL' key","L1 button");replace("clicking the right mouse button","pressing Square");replace("Left-click","Press Cross");replace("left-click","press Cross");return text;}
+std::string mobileTrainingControlText(const std::string& text){
+ const std::pair<const char*,const char*> instructions[]={
+  {"Left-click above your tank to select it.","Move your crane above your tank, then tap the play area to select it."},
+  {"Then left-click above the switch to order your tank to move onto it.","Move your crane above the switch, then tap the play area to order your tank onto it."},
+  {"To speed this process up, use the Cruise Control 'C' key or the Thrust 'V' key.","To move faster, use the on-screen joystick."},
+  {"To burn trees, hold down the 'CTRL' key and left-click above the tree to force your tank to attack.","Select your tank and move your crane above the tree. Tap with two fingers to turn force attack on, then tap the play area to attack. Tap with two fingers again to turn force attack off."},
+  {"Use the magnet to pick up objects, toggle the magnet on and off by clicking the right mouse button.","Tap the Magnet button to turn the magnet on or off. Move your crane above an object to pick it up."},
+  {"When you are above an enemy, your cursor will change to the attack cursor.","Move your crane above an enemy. Your cursor will change to the attack cursor."},
+  {"With the attack cursor displayed, left-click to order your tank to attack.","With the attack cursor displayed, tap the play area to order your tank to attack."},
+  {"By pressing the 'TAB' key you can toggle between HEALTH mode and Part-o-Matic LINE mode.","Tap the Part-o-Matic supply panel to switch between HEALTH mode and Part-o-Matic LINE mode."},
+  {"To move a block, select your tank then move your crane over the resource block.","Select your tank, then slide a finger across the play area to move your crane above the resource block."},
+  {"When the cursor changes to a grabbing claw, left-click to order your tank to pick up the block.","When the cursor changes to a grabbing claw, tap the play area to order your tank to pick up the block."}
+ };
+ for(const auto& instruction:instructions)if(text==instruction.first)return instruction.second;
+ return text;
+}
+std::string trainingControlText(std::string text,bool controller,bool touch=false){if(touch)return mobileTrainingControlText(text);if(!controller)return text;const auto replace=[&](const std::string& from,const std::string& to){size_t pos=0;while((pos=text.find(from,pos))!=std::string::npos){text.replace(pos,from.size(),to);pos+=to.size();}};replace("Cruise Control 'C' key or the Thrust 'V' key","Thrust R1 button");replace("'TAB' key","R2 button");replace("'CTRL' key","L1 button");replace("clicking the right mouse button","pressing Square");replace("Left-click","Press Cross");replace("left-click","press Cross");return text;}
 struct TrainingNarration {
- int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;bool controllerInput=false;std::function<void()> typing;
+ int message=-1,lifetime=0;uint64_t revision=0;size_t shown=0;std::string text,lastValue;bool controllerInput=false,touchInput=false;std::function<void()> typing;
  void reset(){message=-1;revision=0;lifetime=0;shown=0;text.clear();lastValue.clear();}
  // User correction: each dialogue event replaces the previous instruction.
- bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;text=id<0?"":trainingControlText(value,controllerInput);shown=0;lifetime=id<0?0:200;return true;}
+ bool sync(int id,uint64_t nextRevision,const std::string& value){if(message==id&&revision==nextRevision&&lastValue==value)return false;message=id;revision=nextRevision;lastValue=value;text=id<0?"":trainingControlText(value,controllerInput,touchInput);shown=0;lifetime=id<0?0:200;return true;}
  bool complete()const{return text.empty()||shown>=lastValue.size();}
  size_t visible()const{return lastValue.empty()?0:std::min(text.size(),shown*text.size()/lastValue.size());}
- void refreshControls(bool controller){if(controllerInput==controller)return;controllerInput=controller;if(!text.empty())text=trainingControlText(lastValue,controllerInput);}
+ void refreshControls(bool controller,bool touch=false){if(controllerInput==controller&&touchInput==touch)return;controllerInput=controller;touchInput=touch;if(!text.empty())text=trainingControlText(lastValue,controllerInput,touchInput);}
  void finish(){shown=lastValue.size();}
  bool step(){if(text.empty())return false;if(lifetime<=0){text.clear();shown=0;return false;}lifetime--;if(complete())return false;if(typing)typing();shown=std::min(lastValue.size(),shown+2);return true;}
 };

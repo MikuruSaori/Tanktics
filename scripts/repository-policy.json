@@ -320,6 +320,8 @@
     "native-prototype/world-menu-pasture-terrain.h",
     "native-prototype/menu-pasture-layout.txt",
     "android/tests/mobile-projectile-feedback.cpp",
-    "scripts/check-android-window.cjs"
+    "scripts/check-android-window.cjs",
+    "native-prototype/indexed-font-scale.h",
+    "android/tests/mobile-training-text.cpp"
   ]
 }

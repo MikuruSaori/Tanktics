@@ -31,6 +31,12 @@ int main(){int checks=0;auto check=[&](bool b,const char* why){++checks;if(!b)th
  auto clicks=[](const auto& events,int button){return std::count_if(events.begin(),events.end(),[&](const auto& e){return e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.which==0xfffffffdu&&e.button.button==button;});};
  auto tap=[&](float x,float y){finger(SDL_EVENT_FINGER_DOWN,1,x,y);finger(SDL_EVENT_FINGER_UP,1,x,y);};
  auto tapButton=[&](int i){tap(touch.buttonX(MobileTouchControls::buttons[i],960,480),touch.buttonY(i,480));};auto attackTap=[&](){finger(SDL_EVENT_FINGER_DOWN,950,600,200);finger(SDL_EVENT_FINGER_DOWN,951,800,200);finger(SDL_EVENT_FINGER_UP,950,600,200);finger(SDL_EVENT_FINGER_UP,951,800,200);};drain();
+ // Instruction wording follows physical input; translated touch keys keep touch wording.
+ SDL_Event instructionInput{};instructionInput.type=SDL_EVENT_KEY_DOWN;instructionInput.key.which=0;instructionInput.key.key=SDLK_A;touch.consume(instructionInput);check(!tankticsMobileTouchInstructions(),"Physical keyboard selects original training instructions");
+ instructionInput.key.which=0xfffffffdu;touch.consume(instructionInput);check(!tankticsMobileTouchInstructions(),"Generated touch key does not pretend to be a new physical input mode");
+ finger(SDL_EVENT_FINGER_DOWN,990,5,475);finger(SDL_EVENT_FINGER_UP,990,5,475);check(tankticsMobileTouchInstructions(),"Real touch restores mobile instructions");drain();
+ instructionInput.type=SDL_EVENT_MOUSE_MOTION;instructionInput.motion.which=0;instructionInput.motion.xrel=1;touch.consume(instructionInput);check(!tankticsMobileTouchInstructions(),"Physical mouse selects original training wording");
+ finger(SDL_EVENT_FINGER_DOWN,991,5,475);finger(SDL_EVENT_FINGER_UP,991,5,475);check(tankticsMobileTouchInstructions(),"Returning to touch restores gesture/button wording");drain();
  // Exercise actual four-era sidebar pixels and the same native key route used by normal play.
  const char* eras[]={"training1","medieval","industrial","future"};std::vector<uint8_t> firstEra;
  std::vector<int> paletteSounds;tankticsMobileControlsSound([&](int sound){paletteSounds.push_back(sound);});

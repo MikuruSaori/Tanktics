@@ -4,6 +4,13 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+inline constexpr bool tankticsMobilePresentationText(){
+#if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+ return true;
+#else
+ return false;
+#endif
+}
 inline constexpr float tankticsAudioOutputLimit(){
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
  return .5f;
@@ -40,6 +47,7 @@ void tankticsMobilePaused(bool);
 void tankticsMobileZoomEnabled(bool);
 void tankticsMobileMagnetState(bool);
 bool tankticsMobileControllerMode();
+bool tankticsMobileTouchInstructions();
 bool tankticsMobileImmediateMovement();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
@@ -80,6 +88,7 @@ inline void tankticsMobilePaused(bool){}
 inline void tankticsMobileZoomEnabled(bool){}
 inline void tankticsMobileMagnetState(bool){}
 inline bool tankticsMobileControllerMode(){return false;}
+inline bool tankticsMobileTouchInstructions(){return false;}
 inline bool tankticsMobileImmediateMovement(){return false;}
 inline bool tankticsMobileAnchoring(){return false;}
 inline bool tankticsMobileGroupAssignment(){return false;}

@@ -20,6 +20,7 @@ struct MobileTouchControls {
  std::array<uint32_t,256> swatchPalette{};
  std::vector<uint8_t> fontGlyphs,fontPixels;std::map<std::string,SDL_Texture*> labelArt;bool fontTried=false;
  SDL_Event* translatedMotion=nullptr;bool immediateMovement=false;
+ bool touchInstructions=true;
 #ifdef __ANDROID__
  unsigned touchTimingCount=0;double touchTimingTotal=0,touchTimingMax=0;
 #endif
@@ -147,6 +148,13 @@ struct MobileTouchControls {
   return consumed;
  }
  bool consume(const SDL_Event& e){
+  // Generated virtual mouse/keyboard/gamepad events must not hide touch instructions.
+  if(e.type==SDL_EVENT_FINGER_DOWN)touchInstructions=true;
+  else if((e.type==SDL_EVENT_KEY_DOWN&&e.key.which!=0xfffffffdu)||
+          (e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.which!=0xfffffffdu&&e.button.which!=SDL_TOUCH_MOUSEID)||
+          (e.type==SDL_EVENT_MOUSE_MOTION&&(e.motion.xrel||e.motion.yrel)&&e.motion.which!=0xfffffffdu&&e.motion.which!=SDL_TOUCH_MOUSEID)||
+          (e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.gbutton.which!=id)||
+          (e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&e.gaxis.which!=id&&std::abs(int(e.gaxis.value))>1966))touchInstructions=false;
   if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST||e.type==SDL_EVENT_WILL_ENTER_BACKGROUND){reset();return false;}
   if((e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&e.gaxis.which!=id&&std::abs(int(e.gaxis.value))>1966)||(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.gbutton.which!=id)||(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_Q)){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
   if((e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION&&e.gaxis.which!=id&&std::abs(int(e.gaxis.value))>1966)||(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&e.gbutton.which!=id)||(e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which!=0xfffffffdu&&e.motion.which!=SDL_TOUCH_MOUSEID))immediateMovement=false;
@@ -237,9 +245,9 @@ struct MobileTouchControls {
  void paletteBox(SDL_Renderer* r,SDL_FRect box,bool held,float scale){SDL_Vertex vertices[25]{};int indices[72]{};SDL_FPoint outline[25];const float radius=8*scale;const SDL_FColor color{0,(held?95.f:53.f)/255,(held?137.f:83.f)/255,1};vertices[0]={{box.x+box.w/2,box.y+box.h/2},color,{0,0}};for(int corner=0;corner<4;corner++)for(int step=0;step<6;step++){const int i=corner*6+step;const float cx=corner==0||corner==3?box.x+radius:box.x+box.w-radius,cy=corner<2?box.y+radius:box.y+box.h-radius;const double angle=3.141592653589793+(corner+step/5.0)*1.5707963267948966;outline[i]={cx+radius*float(std::cos(angle)),cy+radius*float(std::sin(angle))};vertices[i+1]={outline[i],color,{0,0}};indices[i*3]=0;indices[i*3+1]=i+1;indices[i*3+2]=(i+1)%24+1;}outline[24]=outline[0];SDL_RenderGeometry(r,nullptr,vertices,25,indices,72);SDL_SetRenderDrawColor(r,held?252:220,held?240:0,0,255);SDL_RenderLines(r,outline,25);}
  void drawPalette(SDL_Renderer* r,int w,int h){if(!paletteOpen)return;const auto panel=paletteRect(w,h);const float scale=h/480.f;SDL_SetRenderDrawColor(r,0,30,46,255);SDL_FRect shadow{panel.x+4*scale,panel.y+4*scale,panel.w,panel.h};SDL_RenderFillRect(r,&shadow);SDL_SetRenderDrawColor(r,4,65,101,255);SDL_RenderFillRect(r,&panel);SDL_SetRenderDrawColor(r,0,162,205,255);SDL_RenderRect(r,&panel);
   if(!paletteRgbLoaded){std::ifstream f(iconRoot/"palette.rgb",std::ios::binary);paletteRgbLoaded=bool(f.read(reinterpret_cast<char*>(paletteRgb.data()),paletteRgb.size()));}if(paletteRenderer!=r){for(auto& a:swatchArt){SDL_DestroyTexture(a.texture);a.texture=nullptr;}for(auto& label:labelArt)SDL_DestroyTexture(label.second);labelArt.clear();paletteRenderer=r;}
-  paletteLabel(r,"GROUPS",{panel.x+12*scale,panel.y+12*scale,100*scale,18*scale});
-  const char* names[]={"BLUE","WHITE","YELLOW","RED","PINK","GREEN"};for(int i=0;i<6;i++){auto box=paletteTile(i,w,h);bool held=false;for(const auto& entry:fingers)held|=entry.second.role==500+i&&!entry.second.moved;paletteBox(r,box,held,scale);auto& a=swatchArt[i];if(!a.texture&&paletteRgbLoaded&&!a.pixels.empty()){auto* s=SDL_CreateSurface(a.w,a.h,SDL_PIXELFORMAT_RGBA32);if(s){for(int y=0;y<a.h;y++)for(int x=0;x<a.w;x++){auto index=a.pixels[y*a.w+x];auto* p=static_cast<uint8_t*>(s->pixels)+y*s->pitch+x*4;const auto color=swatchPalette[index];p[0]=uint8_t(color>>16);p[1]=uint8_t(color>>8);p[2]=uint8_t(color);p[3]=index?255:0;}a.texture=SDL_CreateTextureFromSurface(r,s);SDL_DestroySurface(s);if(a.texture){SDL_SetTextureBlendMode(a.texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(a.texture,SDL_SCALEMODE_NEAREST);}}}if(a.texture){const float zoom=std::min((box.w-16*scale)/a.w,40*scale/a.h);SDL_FRect dest{box.x+(box.w-a.w*zoom)/2,box.y+5*scale,a.w*zoom,a.h*zoom};SDL_RenderTexture(r,a.texture,nullptr,&dest);}paletteLabel(r,names[i],{box.x+4*scale,box.y+box.h-19*scale,box.w-8*scale,12*scale});}
-  paletteLabel(r,"HOLD TO ASSIGN SELECTED TANKS TO GROUP",{panel.x+12*scale,panel.y+219*scale,panel.w-24*scale,11*scale});
+  paletteLabel(r,"GROUPS",{panel.x+12*scale,panel.y+12*scale,100*scale,21*scale});
+  const char* names[]={"BLUE","WHITE","YELLOW","RED","PINK","GREEN"};for(int i=0;i<6;i++){auto box=paletteTile(i,w,h);bool held=false;for(const auto& entry:fingers)held|=entry.second.role==500+i&&!entry.second.moved;paletteBox(r,box,held,scale);auto& a=swatchArt[i];if(!a.texture&&paletteRgbLoaded&&!a.pixels.empty()){auto* s=SDL_CreateSurface(a.w,a.h,SDL_PIXELFORMAT_RGBA32);if(s){for(int y=0;y<a.h;y++)for(int x=0;x<a.w;x++){auto index=a.pixels[y*a.w+x];auto* p=static_cast<uint8_t*>(s->pixels)+y*s->pitch+x*4;const auto color=swatchPalette[index];p[0]=uint8_t(color>>16);p[1]=uint8_t(color>>8);p[2]=uint8_t(color);p[3]=index?255:0;}a.texture=SDL_CreateTextureFromSurface(r,s);SDL_DestroySurface(s);if(a.texture){SDL_SetTextureBlendMode(a.texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(a.texture,SDL_SCALEMODE_NEAREST);}}}if(a.texture){const float zoom=std::min((box.w-16*scale)/a.w,40*scale/a.h);SDL_FRect dest{box.x+(box.w-a.w*zoom)/2,box.y+5*scale,a.w*zoom,a.h*zoom};SDL_RenderTexture(r,a.texture,nullptr,&dest);}paletteLabel(r,names[i],{box.x+4*scale,box.y+box.h-21*scale,box.w-8*scale,14*scale});}
+  paletteLabel(r,"HOLD TO ASSIGN SELECTED",{panel.x+12*scale,panel.y+208*scale,panel.w-24*scale,13*scale});paletteLabel(r,"TANKS TO GROUP",{panel.x+12*scale,panel.y+226*scale,panel.w-24*scale,13*scale});
  }
  void drawHoldCue(SDL_Renderer* r,int height){
   const double time=now();for(const auto& entry:fingers){const auto& finger=entry.second;double progress=-1;
