@@ -1,3 +1,7 @@
+## Mobile palette terminology follow-up (user2026-11-22)
+
+User requested CYAN instead of BLUE for the first mobile palette label. This is a display-name modernization only; original group index, swatch artwork, radar colour mapping and native membership are unchanged. All-caps styling is preserved.
+
 ## Mobile instruction wording and readability (user2026-11-22)
 
 User requested touch-accurate training instructions and modest MOBILE-only enlargement of training text, group palette text, timer, score and bottom object labels. All eight original training text tables are retained; touch-only presentation translates ten control lines. Keyboard/controller wording and original dialogue timing remain intact. Instructions describe real existing touch targets/gestures: Magnet button; crane placement followed by play-area tap; on-screen joystick for fast flight; two-finger forced-attack toggle; Part-o-Matic supply-panel tap for health/line mode. This is approved presentation modernization, not recovered original input wording.

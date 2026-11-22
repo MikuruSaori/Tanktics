@@ -1,3 +1,7 @@
+## User follow-up: mobile swatch label CYAN (2026-11-22)
+
+Changed ONLY mobile palette label BLUE->CYAN, retaining all-caps styling and original group index/artwork/colour mapping. User continues refining the prepared mobile batch while Training1 remains open; prior signedec1/12E20 remains ready-only/uninstalled and is superseded by this requested label follow-up. Final incremental package will preserve full training/readability/crash-fix ancestry and all private state; no PC label or presentation change. Existing capitalization remains original, not newly transformed.
+
 ## Existing capitalization explicitly preserved (user2026-11-22)
 
 User clarified ALL CAPS must remain as before, including TANK (YOURS) and other object labels. Normal production identity text is already uppercase (retained native identity assertions confirm TANK (YOURS), BOULDER); palette title/colour/help strings already uppercase. NO capitalization transform/change added to shipping source. Corrected only the new visual-test sample from mixed-case literal to actual uppercase label and reran186949checks successfully. Supplemental post-build uppercase test/capture recorded separately; exact ready APKec1/12E20 remains valid and does not need rebuilding for a test-only literal correction. Phone Training1 still playing; optional session-completion question pending, no update interruption.
