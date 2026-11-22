@@ -1,3 +1,6 @@
+## Reusing retained kernel for current native attack-route evidence (2026-11-22)
+
+Core owns this bounded follow-up, not a resumed wholesale trial/engine switch. Installed corePC53b832c3/C2F191C2 and phone7e8c56d9/C9EDD543 stay unchanged. Retained route-api/route-kernel already implement descriptor91/95range and avoidance, original17function code/SoftFloat objects preserved. Current normal snow-pair fixture gains exact pre/post planning capture; runner TRPI2extends header to80bytes with min/max/avoid-count/expected status, then masks/admission/avoidance/nodes. Version1format and old runner artifact preserved; no game assets/generatedcode are committed. Fresh original4a43e0REAev_e31d73617c0e1949c22a5df394f57cdd14dbd12cccdfc8768a36f8c537b37a8b confirms inclusive91/95range. This is implemented TESTONLY/UNVERIFIED until current capture/original replay and changed-runner compatibility pass. Actual grid comes from reconstructed current host, so solver parity will not establish original startup/runtime input equivalence. Do not redo completed trial research, adopt bridge into production, or broaden actor wrapper by default. Corehandoff records full delivery candidate/minimum dependencies; source-only preservation follows actual validation.
 # Tanktics project record
 
 ## Bounded static-recompilation trial completed (2026-11-11)
