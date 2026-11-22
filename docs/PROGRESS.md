@@ -1,3 +1,7 @@
+## Shared sky optimization synchronized for Android packaging (2026-11-22)
+
+Merged full verified PC53b832c3 ancestry, preserving both platform histories and the existing Android desktop-test wrapper. Production change is only exact frame-local sky texel-axis reuse; no mobile input, audio, physics or settings changes. Installed phone remains ef0f746b/APK9EBBB727; package preparation does not imply installation. Last observed phone session is user L0 play; do not force-stop it. PC46 optimized gates remain PC evidence. Next: policy review, retained unchanged mobile input fixture, clean ARM64/signature/source package verification; guarded delivery only when session/device permits. TKT254 original comparison remains pending, no AI fix included.
+
 ## Pending shared sky optimization; user session must be preserved (2026-11-22)
 
 Current installed phone ef0f746b/APK9EBBB727 unchanged. Core verified/installed PC source53b832c3133c9177c362f5e59fce965bbff1e3d7/EXEC2F191C2 (exact within-frame sky-axis sampling, samepixels). Queue full5353merge only for next coherent mobile batch, retain all accepted touch/palette/haptics/audio/pause state and existing desktop fixture wrappers.46optimized PCgates retained asPCevidence, not Androidruntime. No mobile merge/build/install begun for5353. Last read-onlyphonejournal session5L0playing/frame147; preserve it and re-check actual device/session before delivery. No force-stop/install into active player level. Exactef0rollback/private7files2saves evidence remainsvalid.
@@ -14,6 +18,29 @@ Fresh7privatefiles/2saves tar/hashbackup verified, all byte-identical after inst
 ## Terrain-span Android sync in progress (2026-11-21)
 
 PC exact source d68f4e15/DBD59408 installed after46optimized scopes. Merging full shared source here; phone remains23e71cb4/D52F3321 until guarded package readback. Preserve all mobile controls/private files and pending user verdicts. Shared pixel output unchanged; actual measured improvement is terrain-only, no phone FPS claim.
+## Normal installed Future5 pacing sample completed (2026-11-21)
+
+Actual installedd68f4e15/DBD59408 normalmenu->loadexistingAllLevels->Futureera->Future5->Entertour completion->mousewheel50%->normalpause/menu/quit, allviaWindowsCUA. Initial mistakenSA5selection exited normally and is excluded; analyzed CSV headerL22only. No compiler was running. One settled sample:100%windows720..3600 averages60.0003FPS;50%windows3960..7380 covers3600frames,18.33799ms/54.5316FPS, terrain3.16888ms/scenery9.55872ms/nativepixels3.58023ms. Earlier retained equivalent-view samples45-48FPS are indicative comparisons with differing simulation/machine state, not an identical-frame paired benchmark. Not stable60wide/deepcombat/flight/phone certification.
+
+Archive native-prototype/bin/build-archive/steady-performance-terrain-spans-20261121-231449 retains exact source/EXE/PID27988,rawFuture5CSV/playhistory/analysis/stdout/stderr and4profile backups; game exited normally and all4byte-identical. Playhistory records actual50%zoom. No repeated GUIrun scheduled. Source/installed copies unchanged. TrackerTKT197readyrev8comparison completed: retained latest history explicitly establishes actual movement-only rigid capture; no repeat geometry investigation/manual comparison needed. No new open/in-progress higher-priority report.
+
+Next bounded candidate: frame-local exposed-sky sampling arithmetic on normal indexedWorldFrame, baseline d68f4e15, Future5normal50%view; expected identical original approved skybox pixels with reduced measured3.17ms terrain phase. Inspect current sampleIndex and existing exact palette/camera tests first. No new game-system dependency established; preserve every sky index/rounding/UV coordinate and fallback/failure behavior. Stop if there is no short exact route; avoid broad renderer/simulation rewrite. Requires exact original sampler parity plus optimized current pipeline tests before installation; current PC/Android remain current installed identities above.
+
+## Coordinated terrain-rendering delivery complete (2026-11-21)
+
+Normal PC source d68f4e15/EXEDBD59408 and actual phone ef0f746b/APK9EBBB727 are installed with full shared ancestry. Phone signed build3m58s/readback/private7files2saves/coldmenuPID3795/zero own fatal verified; exact archive .worktrees/android-core-sync/android/build-archive/mobile-terrain-spans-ef0f746b-20261121. Retained mobile controls unchanged, no reset. Immutable Android tag and source-only history pushed; core sole release owner.
+
+Current source byte-parity:46optimized PCscopes pass, including all40terrain/sky/liquid profiles, native40short and current252/253 regressions; unchanged compiled mobile input fixture rerun3322+55group passes. Terrain-only same-frame desktop cost1.73438ms->0.100217ms is not a full-frame/phone-FPS claim. Full40outcomes remain historicalDD37. User252/253visual verdicts still pending; no main merge/acceptance inferred.
+
+Next bounded validation: one ordinary installed Future5 wide-view pacing sample after compilers stop, using existing normal host profiling and retained same-view baseline. Purpose is whole-frame contribution of the now-installed exact-output optimization, not another renderer rewrite or bot-tactic loop. Preserve private state, distinguish machine/simulation variation and stop sampling once resolved. Then reassess the remaining natural campaign/persistence certificate and deferred dependencies against current tracker; no new missing gameplay dependency established by this rendering slice. Full goal remains active/incomplete.
+
+## Opaque terrain-span optimization INSTALLED on PC (2026-11-21)
+
+Exact source d68f4e151af25cec9d1413d9bc0a56eb1fa6e0f9/EXEDBD59408D866276680374752EE5CD2CD0D91CA894CE8AEBA10610DE45A47EE69; world5B375B9F, frontendB9C144E3unchanged. Normal indexedWorldFrame now copies opaque ground spans; retains original per-pixel sky sampling only in exposed/outer regions. No cache/gameplay/timing/model changes. Both main and four padded-border callers use this path. Existing old scalar loop survives only as regression reference; no competing production owner.
+
+Fresh optimized compile/link and46scopes PASS:40actual terrain/sky/liquid profiles, each includes72clip/off-map/stride/sky-offset byte-parity cases; Future5adds39wide-view admission/parity checks, canvas1518, prepared-plan40, opening253315, wet-shadow252243, all40short-native8001 and world-self. Future5wide1708x960same frame36iterations/path scalar1.73438ms vs span0.100217ms. This measures terrain-only cost, NOT overall FPS/deepcombat/phone guarantee. No repeat GUI timing run claimed.
+
+Normal PCshortcut installed with7profile/shortcut files,3rollbacks and40geometrypairs preserved. Separate readback independently checks3artifact identities/7profile pairs/3rollback hashes. Archive native-prototype/bin/build-archive/before-terrain-spans-20261121. No game process was running/closed. Full outcomes remain historicalDD37; main unmerged and user252/253verdicts unchanged. Source reviewed; next coordinate this shared renderer change into Android without altering mobile controls/private state, then resume remaining full-game completion gates.
 
 ## TKT-253 PC and Android delivery complete; user visual verdict pending (2026-11-21)
 
