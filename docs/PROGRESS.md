@@ -1,3 +1,6 @@
+## Historical diagnostic checkout only — 2026-11-22
+
+This branch codex/tkt234-historical-reproduction intentionally uses old Android native source d9256ca7 (core68eef63c), not the current playable source. Only the original c2f47ed2 StoneAge2 two-crate ordinary route and a CLI entry were added. A pre-contact lifetime witness logs rather than prevents the old native failure. Purpose: compare recorded TKT234against the old actual Android source; compile a Windows backend only, never install or overwrite a normal executable/phone. Current development and full-goal handoff remain .worktrees/playable-cannon-launch/docs/PROGRESS.md. Normal PCa8/Android6aa unchanged. Preserve original historical source and reports; no guessed gameplay fixes or report source certainty beyond the documented corroboration.
 ## Current playable build — 2026-11-17
 
 The normal **Tanktics** shortcut now includes the Time Trial 2 cargo reconstruction fix and the native muddy-tread carry graphics connection. Installed world source: **b2d3faa9**; preserved frontend: **d0f7e178**. TKT-212 is in automatic crash monitoring (revision2), not waiting for manual reproduction. TKT-210 sheep-goo recovery remains installed and awaiting the user’s existing verification. Main has not been merged or promoted.
