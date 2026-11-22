@@ -4,6 +4,8 @@ Updated 2026-11-22. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-22 latest: TKT-254 exact live range requests now match retained original code for both NoRoute outcomes, endpoints/nodes/RNG; original-runtime comparison remains pending. No gameplay change or installation. New TKT-255 reports sideways momentum on release before full magnet capture, directly compared by user against original; inspect/reproduce the genuine release path next before unrelated validation. Optional performance remains stopped. Existing deferred/acceptance obligations below remain open.
+
 Normal PC source53b832c3/EXEC2F191C2 and Android source7e8c56d9(full53b832c3 ancestry)/APKC9EDD543 are installed and independently audited. They include native bottom-only tank shadow/common visibility, bounded pixel-plan reuse and exact-output opaque terrain-span composition. PC46optimized scopes (all40terrain/sky/liquid exact-byte profiles plus six native/world scopes) and preserved seven profiles/three rollbacks/forty geometry pairs pass; Android3322SDL+55group, signed ARM64 package/readback/cold menu and seven protected files/two saves pass. TKT252 andTKT253 are now user-resolved; TKT254awaits an original-game snow-pair movement comparison. Main remains unmerged.
 
 TKT253 receiver-opening arrows are now installed in normal PC. Actual opening reproduces core33 targeting; original488650private+2 is animated shell32. O0 corrected target/native marker admission and actual opening/tutorial/presentation/canvas checks pass; optimized candidate5dff278f passes six focused/native gates and installation/private audit. Both platforms include253; the user has now resolved252and253. See PROGRESS.md for exact ongoing state.
