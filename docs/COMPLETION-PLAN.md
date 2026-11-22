@@ -1,3 +1,7 @@
+## Current mobile delivery and field comparison boundary (2026-11-22)
+
+Mobile-only readability/accurate touch training/CYANsource75d00228/APKBD3AA212 installed and fresh-start verified with7privatefiles/2saves unchanged; TKT258phone review pending. PC6bc/432BF756 remains unchanged. TKT257investigation verifies actual native produced-part contact flash and pixel blend; pre-existing part contact flag is recorded but cleared under original class/root order. User placeholder hypothesis has no demonstrated extra legacy blocker in that native-owned route. Original Training1 starting-motor comparison requested under257/id248/rev4 before any nonnative behavior change. Preserve source-backed native scheduling and full objective, continue unaffected audit without repeating current40outcome suite or broad weapon recovery.
+
 ## User clarification: separate Stone Age 2 quicksand pool (2026-11-22)
 
 User identified the collection route enters a DIFFERENT pool from the one already disturbed, and correctly swallows the resource crate. This resolves the prior user-session routing concern; do not spend more effort reproducing supposed known-pool avoidance failure or change discovery/pathfinding rules on that premise. The genuine teardown service-readiness crash remains separately corrected/installed on PC6bc/432BF756 and Android7f1/CBDAAAAC, TKT256monitoring/rev9, not user-resolved. Full objective active/main unmerged. New TKT257forcefield contact-brightness report now takes the next tracker look before the pending ownership audit.
