@@ -1,3 +1,7 @@
+## Training6 whole-course native drawing verified (2026-11-22)
+
+Same sourcec90ead82 O1artifactE989B274 passes complete victory113867 and deliberate actual player withdrawal -> enemy-caused original factory defeat92537 checks, native terrain/water/object/effect queues painted each update;7privatefiles preserved. Victory retains assisted crane placement, failure uses ordinary movement/assembly. Earlier chance-loss strategy and overrequired immediate retirement were fixture assumptions, not production changes. Actual new263radar-disassembly target-ID collision takes priority before further core QA; original262squash confirmed/userrequested cosmetic exception remains queued.
+
 ## Remaining collision fallback reachability narrowed (2026-11-22)
 
 40normal profiles x32updates: zero compatibility physical roots/legacy outcomes,1441startup/frame checks. Later actual black-sheep crush and SA2double-crate/seven-output/native-assembly course also assertzero fallback,6395assembly-route checks over5481updates;7privatefiles unchanged. Corrected only stale test bootstrap, not gameplay. Retain legacy helpers required by nonnative tests; this does not prove all rare/deferred branches or newborn powerups (none born here). The ledger no longer supports treating ordinary crushing as an unintegrated native system; next use a concrete whole-course/native-render gap. Exact artifacts/limits in PROGRESS.

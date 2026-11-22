@@ -1358,8 +1358,8 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   std::vector<NativeActorCommonReleasePlan> common;
   if(playableReceiverPosesBound){if(!nativeResources)throw std::runtime_error("Receiver retirement lost native resource owner");auto& context=*nativeResources;const auto cleanup=nativeSharedTransientCleanupServices(context);for(int role:{9,11,12,1}){const auto actor=actorOwners.staticActor(r.source,role);NativeActorCommonReleasePlan plan;if(!prepareNativeActorCommonRelease(context,actor,cleanup,plan,false,true))throw std::runtime_error("Receiver retirement lost common graphic admission");common.push_back(plan);}for(const auto& plan:common){commitNativeActorCommonRelease(context,plan,cleanup);context.receiverPoses[plan.actor.slot].constructorOwner.reset();context.receiverProtectionKnown[plan.actor.slot]=false;context.receiverPrivateKnown[plan.actor.slot]=false;}r.state.clock.nativeOwner.reset();r.state.nativeRotationOwner.reset();}
   for(int role:{9,11,12,1}){const auto actor=actorOwners.staticActor(r.source,role);if(actors.valid(actor)&&nativeContactSpatial.tracked(actor)&&!nativeContactSpatial.canErase(actor))throw std::runtime_error("Native receiver removal lost collision-grid admission");}for(int role:{9,11,12,1}){const auto actor=actorOwners.staticActor(r.source,role);if(actors.valid(actor)&&nativeContactSpatial.tracked(actor)&&!nativeContactSpatial.erase(actor))throw std::runtime_error("Native receiver lost admitted collision-grid removal");if(actor.slot>=0&&actor.slot<int(nativeDeviceMotion.size())&&NativePhysicalLinks::same(nativeDeviceMotion[actor.slot].actor,actor))nativeDeviceMotion[actor.slot]={};}physics.obstacleAlive[r.obstacle]=false;actorOwners.retireStatic(r.source,{9,11,12,1});level.retireStaticGroup(r.source);}}
- int contextFactory()const{const int obstacle=context.id-int(level.components.pieces.size());if(context.kind!=1||obstacle<0)return -1;for(size_t i=0;i<factories.size();i++)if(factories[i].registered()&&(factories[i].obstacle==obstacle||factories[i].outputObstacle==obstacle))return int(i);return -1;}
- int contextReceiver()const{const int obstacle=context.id-int(level.components.pieces.size());if(context.kind!=1||obstacle<0||obstacle>=int(physics.world.sourceObstacles.size()))return -1;const auto& b=physics.world.sourceObstacles[obstacle];return b[0]==1&&receiver(b[1])?b[1]:-1;}
+ int contextFactory()const{const int obstacle=context.id-sceneContextBase();if(context.kind!=1||obstacle<0)return -1;for(size_t i=0;i<factories.size();i++)if(factories[i].registered()&&(factories[i].obstacle==obstacle||factories[i].outputObstacle==obstacle))return int(i);return -1;}
+ int contextReceiver()const{const int obstacle=context.id-sceneContextBase();if(context.kind!=1||obstacle<0||obstacle>=int(physics.world.sourceObstacles.size()))return -1;const auto& b=physics.world.sourceObstacles[obstacle];return b[0]==1&&receiver(b[1])?b[1]:-1;}
 
  void updateReceiverVisuals(){for(auto& r:receivers){if(level.sourceRetired(r.source))continue;const auto& binding=receiverModels.bindings.at(r.binding);const int program=r.state.clock.program>=0?r.state.clock.program:(r.state.closed?binding.open:binding.close),frame=r.state.clock.program>=0?r.state.clock.frame:0;const int shellMesh=receiverMeshBase+receiverModels.frameMeshes.at(program*10+frame);std::array<int,3> rows{},banks{6,6,6};for(int child=0;child<3;++child){const auto actor=actorOwners.staticActor(r.source,child==0?9:child==1?11:12);rows[child]=nativeActorFeedbackRow(actor,r.health.children[child].flash.row());NativeActorFeedbackAccess access;if(nativeActorFeedbackAccess(actor,access)&&access.feedbackOwned()&&access.graphic->current(access.health->flash)==0&&(access.flags()&0x1000000u)){rows[child]=1+std::clamp(24+int(access.graphic->shade),0,31);banks[child]=0;}}const std::array<int,9> key{shellMesh,r.state.shellYaw,r.state.coreYaw,rows[0],rows[1],rows[2],banks[0],banks[1],banks[2]};if(r.cached==key)continue;r.cached=key;std::vector<CompoundMeshPart> parts;for(int child:{r.base,r.shell,r.core}){const auto& e=level.data.entities[child];auto angles=e.angles;if(child==r.shell)angles[1]=(angles[1]+r.state.shellYaw)&4095;if(child==r.core)angles[1]=(angles[1]+r.state.coreYaw)&4095;parts.push_back({child==r.shell?shellMesh:e.mesh,{e.source[0]/65536.0,e.source[1]/65536.0,e.source[2]/65536.0},angles,uint8_t(rows[child==r.base?0:child==r.shell?1:2]),uint8_t(banks[child==r.base?0:child==r.shell?1:2])});}const auto mesh=compoundPartMesh(level.meshes,parts);const auto& e=level.data.entities[r.source];auto image=rasterPartMeshGeometry(level.meshes,mesh,e.angles[0],e.angles[1],e.angles[2],{1,1,1},false,512);const double x=e.source[0]/65536.0,y=e.source[1]/65536.0,z=e.source[2]/65536.0;r.pose={int(std::floor((x-z)*24+(level.def.dimension-1)*24+48))+image.x,int(std::floor((x+z)*12+234-y*(6*7.9289566e-05*65536)))+image.y,r.sprite};level.scene.sprites.at(r.sprite)=std::move(image.sprite);level.sceneOverrides[r.source]=r.pose;
   }}
@@ -1384,7 +1384,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  int cargoGoalObstacle(int group)const{const int source=cargoGoalSource(group);if(source<0)return -1;for(size_t i=0;i<physics.world.sourceObstacles.size();i++)if(physics.world.sourceObstacles[i][0]==1&&physics.world.sourceObstacles[i][1]==source&&(crateObstacle(int(i))||transmitterCollider(source)==int(i)))return int(i);return -1;}
  int cargoGoalBody(int group)const{const int source=cargoGoalSource(group);return source>=0?level.entityToPiece[source]:-1;}
  int contextCrate()const{
-  if(context.kind!=1||context.id<0)return -1;const auto& c=level.components;const int count=int(c.pieces.size());
+  if(context.kind!=1||context.id<0)return -1;const auto& c=level.components;const int count=sceneContextBase();
   if(context.id<count){if(context.id>=int(c.stacks.size())||c.stacks[context.id].size()!=1)return -1;const int body=c.stacks[context.id].front();return c.pieces[body].entityType==28?level.sourceIndices[body]:-1;}
   const int obstacle=context.id-count;if(crateObstacle(obstacle))return physics.world.sourceObstacles[obstacle][1];if(obstacle>=0&&obstacle<int(physics.world.sourceObstacles.size())){const auto& binding=physics.world.sourceObstacles[obstacle];if(binding[0]==1&&transmitterCollider(binding[1])==obstacle)return binding[1];}return -1;
  }
@@ -9874,7 +9874,7 @@ sounds.push_back(enabled);}}
  bool canAttackContext()const{
   bool armed=false;for(int group:drive.selectedGroups())armed|=selectedArmed(group);if(!armed)return false;if(context.kind==0)return true;if(context.kind==2)return context.id>=0&&context.id<int(physics.world.obstacles.size())&&physics.obstacleAlive[context.id]&&sceneryObstacle(physics.world.obstacles[context.id])>=0;if(context.kind!=1)return false;
   const int source=contextReceiver();if(source>=0)return combat->targetable(SourceCombat::SceneTargetBase+source);
-  const int count=int(level.components.pieces.size());
+  const int count=sceneContextBase();
   if(context.id>=0&&context.id<int(level.components.stacks.size()))return combat->targetable(combat->targetMember(context.id));
   return context.id>=count&&resourceObstacle(context.id-count);
  }
@@ -9887,7 +9887,7 @@ sounds.push_back(enabled);}}
  }
  bool applyContext(){
   if(attackPending&&(context.kind==0||context.kind==2)){attackPending=false;return canAttackContext()&&commandSelectedPointAttack(pointAttackContext());}
-  if(attackPending||((contextReceiver()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=int(level.components.pieces.size());const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
+  if(attackPending||((contextReceiver()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=sceneContextBase();const int target=contextReceiver()>=0?SourceCombat::SceneTargetBase+contextReceiver():context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
   if(context.kind==0||context.kind==2){const auto at=movementContext();return commandSelectedMove(at.x,at.z);}
   if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())){const auto& members=level.components.stacks[context.id];return !members.empty()&&drive.selectClick(members.back(),shiftPending);}
@@ -9897,7 +9897,7 @@ sounds.push_back(enabled);}}
  // TKT-155 requested presentation: acquisition remains read-only until the player grabs.
  void updatePickupHover(){pickupHoverActor={};pickupHoverBody=pickupHoverSource=pickupHoverObstacle=-1;if(!physicalControls||context.kind!=1||context.id<0||carrier.held>=0)return;auto& c=level.components;
   if(context.id<int(c.stacks.size())&&!c.stacks[context.id].empty()){const int root=carrier.nearestMagnetPart();if(root<0||c.pieces[root].group!=context.id)return;const int body=c.stacks[context.id].back();if(!carrier.allowed(body))return;pickupHoverBody=body;pickupHoverActor=actorOwners.body(body);return;}
-  const int obstacle=context.id-int(c.pieces.size());if(!resourceObstacle(obstacle)&&!powerupObstacle(obstacle))return;const auto& o=physics.world.obstacles[obstacle];int distance;if(!carrier.magnetDistance({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},distance))return;int source=physics.world.sourceObstacles[obstacle][1];if(powerupObstacle(obstacle)){const auto it=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[&](const auto& item){return item.obstacle==obstacle;});if(it==level.scenePowerups.end())return;source=it->source;pickupHoverActor=actorOwners.originalPowerupActor(level.data.entities[source].offset);}else pickupHoverActor=actorOwners.resourceActor(source);if(actors.valid(pickupHoverActor)){pickupHoverSource=source;pickupHoverObstacle=obstacle;}
+  const int obstacle=context.id-sceneContextBase();if(!resourceObstacle(obstacle)&&!powerupObstacle(obstacle))return;const auto& o=physics.world.obstacles[obstacle];int distance;if(!carrier.magnetDistance({o.position[0]/65536.0,o.position[1]/65536.0,o.position[2]/65536.0},distance))return;int source=physics.world.sourceObstacles[obstacle][1];if(powerupObstacle(obstacle)){const auto it=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[&](const auto& item){return item.obstacle==obstacle;});if(it==level.scenePowerups.end())return;source=it->source;pickupHoverActor=actorOwners.originalPowerupActor(level.data.entities[source].offset);}else pickupHoverActor=actorOwners.resourceActor(source);if(actors.valid(pickupHoverActor)){pickupHoverSource=source;pickupHoverObstacle=obstacle;}
  }
  WorldActorLedger::Handle publishedPickupHoverActor;
  void publishPickupHover(){publishedPickupHoverActor={};level.scene.colorOverrides.clear();if(!pickupHighlightEnabled||!actors.valid(pickupHoverActor)||carrier.held>=0)return;SceneryInstance pose{};if(pickupHoverBody>=0){const int body=pickupHoverBody;if(!carrier.allowed(body)||!NativePhysicalLinks::same(actorOwners.body(body),pickupHoverActor)||level.components.pieces[body].damageRow())return;const auto& part=level.components.pieces[body];if(part.entityType==0)pose=level.components.pose(body);else{const int source=level.sourceIndices[body];if(source<0||source>=int(level.poses.size()))return;pose=level.poses[source];}}else{if(!resourceObstacle(pickupHoverObstacle)&&!powerupObstacle(pickupHoverObstacle))return;const int source=pickupHoverSource;if(source<0||source>=int(level.poses.size())||level.sourceRetired(source))return;if(source<int(nativeResourceHealth.size())&&nativeResourceHealth[source].health.flash.row())return;const int body=actorOwners.bodyForActor(pickupHoverActor);if(body>=0&&!carrier.allowed(body))return;pose=level.poses[source];}
@@ -9911,7 +9911,7 @@ sounds.push_back(enabled);}}
  void stepEnemyHover(){hoverVisitActive=false;for(auto& part:level.components.pieces)part.hoverShade=0;if(hoveredEnemyRadar()<0){clearEnemyHover();}else if(hoverTicks){hoverVisitActive=true;const int shade=std::abs(int(int64_t(sharedNativeMeshShading().sine[hoverPhase])*6/65536));--hoverTicks;for(int id:level.components.stacks[hoveredEnemy])if(level.components.pieces[id].active){auto& part=level.components.pieces[id];part.hoverShade=hoverTicks?shade:0;part.graphic.setShade(uint8_t(part.hoverShade));}}hoverPhase=(hoverPhase+163)&4095;}
  std::string describeHoverIdentity(const BodyTarget& context)const{
   if(context.kind!=1||context.id<0)return {};
-  const auto& names=contextMarkers->data.names;const int count=int(level.components.pieces.size());
+  const auto& names=contextMarkers->data.names;const int count=sceneContextBase();
   if(context.id<int(level.components.stacks.size())){const int group=context.id;const auto& members=level.components.stacks[group];if(members.empty())return {};const int root=members.front();const auto& part=level.components.pieces[root];if(!part.active)return {};
    if(group<int(tanks.size())&&tanks[group].live&&actors.valid(actorOwners.wrapper(group))){const int radar=tankComposition(level.components,drive.data,group).radar;const int owner=radar>=0?level.components.pieces[radar].variant:255;return owner==255?std::string{}:names.common(owner==playerCarrier.owner?33:34);}
    if(part.entityType==0)return names.component(part.kind,part.variant,playerCarrier.owner);
@@ -9973,7 +9973,7 @@ sounds.push_back(enabled);}}
    const auto wrapper=actorOwners.wrapper(context.id);if(actors.valid(wrapper))return wrapper;
    return actorOwners.body(members.front());
   }
-  const int obstacle=context.id-int(level.components.pieces.size());
+  const int obstacle=context.id-sceneContextBase();
   if(obstacle<0||obstacle>=int(physics.world.sourceObstacles.size())||!physics.obstacleAlive[obstacle])return {};
   const auto& binding=physics.world.sourceObstacles[obstacle];if(binding[0]!=1&&binding[0]!=3)return {};
   const int source=binding[1];if(source<0||source>=int(level.data.entities.size()))return {};
@@ -10018,6 +10018,9 @@ sounds.push_back(enabled);}}
   return selector;
  }
  void follow(Camera& camera){if(!paused)CarrierControls::follow(level.world,camera,carrier,bird,physics,&cameraShake);}
+ // UI target ranges are disjoint even after split stacks append new groups.
+ int sceneContextBase()const{return int(std::max(level.components.pieces.size(),level.components.stacks.size()));}
+ int sceneContextId(int obstacle)const{return sceneContextBase()+obstacle;}
  std::vector<BodyTargetCandidate> bodyCandidates(bool inspectProtected=false)const{
   auto out=CarrierControls::componentTargets(carrier,physics);const auto& c=level.components;
   for(size_t id=0;id<physics.world.obstacles.size();id++){
@@ -10027,14 +10030,14 @@ sounds.push_back(enabled);}}
    // The supported source scene wrappers are targetable separately from their
    // solidity. Raw readers still lack entity-type/context adapters; do not
    // infer those from a visible model or collision box.
-   if(binding[0]!=1&&binding[0]!=3){if(binding[0]==2&&(powerupObstacle(int(id))||(inspectProtected&&id<physics.protectedObstacles.size()&&physics.protectedObstacles[id]&&std::any_of(level.scenePowerups.begin(),level.scenePowerups.end(),[id](const auto& item){return item.obstacle==int(id);}))))out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});continue;}
-   out.push_back({1,int(c.pieces.size()+id),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});
+   if(binding[0]!=1&&binding[0]!=3){if(binding[0]==2&&(powerupObstacle(int(id))||(inspectProtected&&id<physics.protectedObstacles.size()&&physics.protectedObstacles[id]&&std::any_of(level.scenePowerups.begin(),level.scenePowerups.end(),[id](const auto& item){return item.obstacle==int(id);}))))out.push_back({1,sceneContextId(int(id)),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});continue;}
+   out.push_back({1,sceneContextId(int(id)),p,point,BodyTargetQuery::radius(o.bounds),(o.flags&4)!=0});
   }
   // Requested modernization: protection only broadens the read-only HUD-name
   // query. Ordinary cursor, click, targeting and pickup eligibility are unchanged.
   if(inspectProtected)for(auto& candidate:out)if(candidate.kind==1&&!candidate.eligible){
    if(candidate.id<int(c.stacks.size())){for(int body:c.stacks[candidate.id])if(body<int(physics.protectedParts.size())&&(physics.protectedParts[body]&2u)){candidate.eligible=true;break;}}
-   else{const int obstacle=candidate.id-int(c.pieces.size());if(obstacle>=0&&obstacle<int(physics.protectedObstacles.size())&&physics.protectedObstacles[obstacle])candidate.eligible=true;}
+   else{const int obstacle=candidate.id-sceneContextBase();if(obstacle>=0&&obstacle<int(physics.protectedObstacles.size())&&physics.protectedObstacles[obstacle])candidate.eligible=true;}
   }
   return out;
  }
