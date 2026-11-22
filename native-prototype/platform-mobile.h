@@ -60,7 +60,7 @@ bool tankticsMobileControlsArranging();
 int tankticsMobileSensitivityPercent();
 int tankticsMobileControlsSelection();
 bool tankticsMobileControlsPressed();
-bool tankticsMobileOpenControls(SDL_Window*,SDL_Renderer*,const std::function<void()>&,const std::function<void(int)>&);
+bool tankticsMobileOpenControls(SDL_Window*,SDL_Renderer*,const std::function<void()>&,const std::function<void(int)>&,const std::function<void()>&);
 void tankticsMobileMapRect(float,float,float,float);
 void tankticsMobileSupplyRect(float,float,float,float);
 bool tankticsMobileMapTap(double&,double&);

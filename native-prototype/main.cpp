@@ -505,7 +505,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
   if(menu.displaySettingsDirty){GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");menu.displaySettingsDirty=false;}
   if(menu.requestedMusic>=0){const int track=menu.requestedMusic;menu.requestedMusic=-1;try{if(track)soundtrack.play(track);else soundtrack.stop();}catch(const std::exception& error){menu.notice="This music track could not be opened.";menu.galleryPlaying=0;std::cerr<<error.what()<<std::endl;}}
 #ifdef __ANDROID__
-  if(menu.requestedControls){pasture.suspend();menu.requestedControls=false;menu.quit=tankticsMobileOpenControls(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);});menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+  if(menu.requestedControls){pasture.suspend();menu.requestedControls=false;menu.quit=tankticsMobileOpenControls(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);},[&](){pasture.draw(renderer,menu.fxVolume);});menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
 #endif
   if(menu.requestedMovie>=0){
 #ifdef __ANDROID__
