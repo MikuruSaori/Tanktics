@@ -42,7 +42,7 @@ Widget makeOptionButton(int id,int x,int y,int width,int height,bool checkbox=fa
  }return widget;
 }
 void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){widgets.push_back(makeOptionButton(id,x,y,width,height,checkbox));}
-void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height)const{for(int y=0;y<height;y++){int first=width,last=-1;for(int x=0;x<width;x++){const int k=normal[size_t(y)*width+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=std::max(last,x);}}for(int x=0;x<width;x++){const int k=pixels[size_t(y)*width+x]*3;if(x<first-1||x>last+1||((x<first||x>last)&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16))pixels[size_t(y)*width+x]=0;}}}
+void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height)const{MenuButtonArt::maskArrowCorners(pixels,normal,width,height,palette);}
 bool optionButtonCutout(int id)const{return id==302||(screen==11&&(id==102||id==103||id==106||id==107||(id>=410&&id<=413)))||(screen==30&&id>=500&&id<507)||(screen==31&&((id>=600&&id<611)||id==620));}
 // Options and its four submenus share one rim, preserving original silhouettes.
 void uniformOptionBorder(int id,bool){MenuButtonArt::normalizeX(widget(id).frames,palette,base[200*640+40]);}
@@ -119,7 +119,7 @@ text="Controls";
 #else
 text="Display";
 #endif
-}else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Tanks Push Parts and Powerups";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
+}else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Tanks Push Parts";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
 bool optionsAction(int id){
  if(!optionsScreen())return false;
  if(id==109||id==302){if(screen==11)displaySettingsDirty=true;loadScreen(screen==11?0:11);return true;}
@@ -130,7 +130,7 @@ requestedControls=true;
 loadScreen(33);
 #endif
 }if(id==410)loadScreen(30);if(id==411)loadScreen(31);return true;}
- if(screen==32&&id>=710&&id<=713){if(id==710)highlight=!highlight;if(id==711)smoothMotion=!smoothMotion;if(id==712)skyboxes=!skyboxes;if(id==713)zoom=!zoom;displaySettingsDirty=true;return true;}
+ if(screen==32&&id>=710&&id<=714){if(id==710)highlight=!highlight;if(id==711)smoothMotion=!smoothMotion;if(id==712)skyboxes=!skyboxes;if(id==713)zoom=!zoom;if(id==714)tankPartPushing=!tankPartPushing;displaySettingsDirty=true;return true;}
  if(screen==33){if(id==402){widescreen=!(widescreen&&!wide1610);wide1610=false;}if(id==403){widescreen=!(widescreen&&wide1610);wide1610=true;}if(id==404)fullscreen=!fullscreen;displaySettingsDirty=true;return true;}
  if(screen==30&&id>=500&&id<507){requestedMovie=galleryMovies[id-500];return true;}
  if(screen==31){if(id>=600&&id<611){galleryPlaying=id-599;requestedMusic=galleryPlaying;}if(id==620){galleryPlaying=0;requestedMusic=0;}}return true;

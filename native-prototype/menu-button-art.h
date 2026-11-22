@@ -9,6 +9,9 @@
 // Shared indexed artwork for frontend and pause buttons. Only straight edge
 // runs stretch; native corners, thickness and pressed shading stay unchanged.
 namespace MenuButtonArt {
+// Original volume-arrow silhouette; shared with mobile sensitivity arrows.
+inline void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height,const std::vector<uint8_t>& palette){for(int y=0;y<height;y++){int first=width,last=-1;for(int x=0;x<width;x++){const int k=normal[size_t(y)*width+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=std::max(last,x);}}for(int x=0;x<width;x++){const int k=pixels[size_t(y)*width+x]*3;if(x<first-1||x>last+1||((x<first||x>last)&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16))pixels[size_t(y)*width+x]=0;}}}
+
 inline uint8_t nearest(const std::vector<uint8_t>& palette,int r,int g,int b){
  int best=0,error=std::numeric_limits<int>::max();
  for(int i=1;i<256;i++){const int dr=palette[i*3]-r,dg=palette[i*3+1]-g,db=palette[i*3+2]-b,e=dr*dr+dg*dg+db*db;if(e<error){error=e;best=i;}}
