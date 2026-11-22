@@ -55,6 +55,7 @@
 !/android/tests/mobile-input.cpp
 !/android/tests/mobile-projectile-feedback.cpp
 !/android/tests/mobile-training-text.cpp
+!/android/tests/outcome-audio.cpp
 !/android/tests/soundtrack.cpp
 !/architectural-overview.md
 !/archive-findings.md
@@ -274,6 +275,7 @@
 !/native-prototype/world-native-path.h
 !/native-prototype/world-native-reservations.h
 !/native-prototype/world-native-shading.h
+!/native-prototype/world-outcome-audio.h
 !/native-prototype/world-outcomes.h
 !/native-prototype/world-part-meshes.h
 !/native-prototype/world-pause-art.h

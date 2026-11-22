@@ -322,6 +322,8 @@
     "android/tests/mobile-projectile-feedback.cpp",
     "scripts/check-android-window.cjs",
     "native-prototype/indexed-font-scale.h",
-    "android/tests/mobile-training-text.cpp"
+    "android/tests/mobile-training-text.cpp",
+    "native-prototype/world-outcome-audio.h",
+    "android/tests/outcome-audio.cpp"
   ]
 }
