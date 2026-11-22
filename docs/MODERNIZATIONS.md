@@ -455,3 +455,6 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 ## Android window ownership compatibility (2026-11-22)
 
 The existing phone-native canvas and removal of desktop Display controls remain the approved mobile presentation policy. TKT-232 exposed a platform adaptation error: Android SDL supports changing fullscreen style but has no desktop SetWindowSize hook. GameplayWindow::fit now leaves Android geometry to the platform; supported fullscreen transitions and the desktop aspect/fullscreen implementation are preserved. This is a compatibility correction to that existing mobile modernization, not recovered1999game behavior or a new gameplay rule.
+
+## Controller first-swatch selection continuity (2026-11-22; candidate)
+The existing user-requested first-controller swatch initialization now has a tested candidate that runs once per level and preserves an already explicit tank selection. This is input modernization continuity, not recovered original behavior. Twelve actual original tank composition/selection/force-command checks pass; no full pickup reproduction, optimized delivery or installed change yet.

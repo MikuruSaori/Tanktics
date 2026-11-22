@@ -135,7 +135,7 @@ struct ControllerZoomSwipe {
 };
 struct GamepadCarrierInput {
  ControllerZoomSwipe zoomSwipe;
- SDL_Gamepad* pad=nullptr;bool initialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,flightX=0,flightY=0;
+ SDL_Gamepad* pad=nullptr;bool initialized=false,swatchInitialized=false,leftTriggerDown=false,rightTriggerDown=false;int highlighted=0;double fastRamp=0,flightX=0,flightY=0;
  GamepadCarrierInput(){initialized=SDL_InitSubSystem(SDL_INIT_GAMEPAD);if(initialized)scan();}
  ~GamepadCarrierInput(){if(pad)SDL_CloseGamepad(pad);if(initialized)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);}
  void scan(){if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullptr;}leftTriggerDown=rightTriggerDown=false;int count=0;SDL_JoystickID* ids=SDL_GetGamepads(&count);for(int i=0;i<count&&!pad;i++)pad=SDL_OpenGamepad(ids[i]);SDL_free(ids);}
@@ -161,6 +161,9 @@ struct GamepadCarrierInput {
  double zoomStick(double dt)const{return connected()?zoomStickAmount(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY),dt):0;}
  void resetFlight(){fastRamp=flightX=flightY=0;}
  void steer(CarrierControls& controls){controls.analogActive=false;if(!connected()){resetFlight();return;}const auto axes=chooseStick(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY)/32767.0);const auto movement=flightVector(axes[0],axes[1],fast(),fastRamp,flightX,flightY);if(movement[0]==0&&movement[1]==0)return;controls.analogHorizontal=int32_t(std::lround(movement[0]*65536));controls.analogVertical=int32_t(std::lround(movement[1]*65536));controls.analogActive=true;tankticsControllerLastInput=true;}
+ // A controller's initial swatch choice must not run again after a manual
+ // tank selection. Explicit selection also takes precedence over first recall.
+ static void initializeSwatch(TankDrive& drive,bool& initialized,int& current){if(initialized)return;initialized=true;if(drive.controlGroups.recalled<0){current=0;if(drive.selectedGroups().empty())drive.groupAction({TankGroupInput::Recall,0});}}
  static TankGroupInput swatchInput(int button,bool /*shifted*/,int recalled,int& current){
   if(recalled<0){current=0;if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT)return {TankGroupInput::Recall,0};}
   if(recalled>=0&&recalled<6)current=recalled;
@@ -171,13 +174,13 @@ struct GamepadCarrierInput {
  static SDL_Keycode pauseKey(int button,bool confirm){if(confirm)return button==SDL_GAMEPAD_BUTTON_SOUTH?SDLK_Y:button==SDL_GAMEPAD_BUTTON_EAST?SDLK_N:SDLK_UNKNOWN;return button==SDL_GAMEPAD_BUTTON_DPAD_UP?SDLK_UP:button==SDL_GAMEPAD_BUTTON_DPAD_DOWN?SDLK_DOWN:button==SDL_GAMEPAD_BUTTON_DPAD_LEFT?SDLK_LEFT:button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT?SDLK_RIGHT:button==SDL_GAMEPAD_BUTTON_SOUTH?SDLK_RETURN:button==SDL_GAMEPAD_BUTTON_EAST?SDLK_ESCAPE:SDLK_UNKNOWN;}
  bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive,bool confirm=false){
   if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED){scan();return true;}
-  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTX||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTY)return true;if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER){if(!connected()||event.gaxis.which!=SDL_GetGamepadID(pad))return true;const bool allowed=controls&&!paused&&!dialogue&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS);if(!sidebarTrigger(event.gaxis.value,rightTriggerDown,allowed))return true;SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_TAB;event=mapped;return false;}if(controls&&!paused&&connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&std::abs(int(event.gaxis.value))>1966&&drive.controlGroups.recalled<0){highlighted=0;drive.groupAction({TankGroupInput::Recall,0});}if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER)leftTriggerDown=triggerPressed(event.gaxis.value,leftTriggerDown);return true;}
+  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTX||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTY)return true;if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER){if(!connected()||event.gaxis.which!=SDL_GetGamepadID(pad))return true;const bool allowed=controls&&!paused&&!dialogue&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS);if(!sidebarTrigger(event.gaxis.value,rightTriggerDown,allowed))return true;SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_TAB;event=mapped;return false;}if(controls&&!paused&&connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&std::abs(int(event.gaxis.value))>1966){initializeSwatch(drive,swatchInitialized,highlighted);}if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER)leftTriggerDown=triggerPressed(event.gaxis.value,leftTriggerDown);return true;}
   if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP){if(paused&&connected()&&event.gbutton.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)){const auto key=pauseKey(event.gbutton.button,confirm);if(key==SDLK_RETURN||key==SDLK_Y||key==SDLK_N){SDL_Event released{};released.type=SDL_EVENT_KEY_UP;released.key.windowID=SDL_GetWindowID(window);released.key.key=key;event=released;return false;}}return true;}
   if(event.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN)return false;
   if(!connected()||event.gbutton.which!=SDL_GetGamepadID(pad))return true;
   if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;
   const auto button=event.gbutton.button;
-  if(controls&&!paused&&button!=SDL_GAMEPAD_BUTTON_DPAD_LEFT&&button!=SDL_GAMEPAD_BUTTON_DPAD_RIGHT&&drive.controlGroups.recalled<0){highlighted=0;drive.groupAction({TankGroupInput::Recall,0});}
+  if(controls&&!paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT)swatchInitialized=true;else initializeSwatch(drive,swatchInitialized,highlighted);}
   SDL_Event mapped{};mapped.key.windowID=SDL_GetWindowID(window);
   if(dialogue&&!paused){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_START?SDLK_RETURN:SDLK_SPACE;}
   else if(button==SDL_GAMEPAD_BUTTON_START){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_P;}
