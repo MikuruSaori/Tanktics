@@ -11,7 +11,7 @@ struct NativePowerupDelivery {
  static constexpr PartRotation increment(){return {{{{0xcccc,0,0}},{{0,0xcccc,0}},{{0,0,0xcccc}}}};}
 };
 // 40d0e0 restores model maxima for every member, including off-era components.
-bool repairableAssembly(const Components& c,int group){return group>=0&&group<int(c.stacks.size())&&c.stacks[group].size()>1&&std::all_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){const auto& p=c.pieces[id];return p.active&&p.entityType==0&&p.health.known&&p.health.maximum>0;});}
+bool repairableAssembly(const Components& c,int group,bool allowSingleton=false){return group>=0&&group<int(c.stacks.size())&&c.stacks[group].size()>(allowSingleton?0u:1u)&&std::all_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){const auto& p=c.pieces[id];return p.active&&p.entityType==0&&p.health.known&&p.health.maximum>0;});}
 void repairAssemblyHealth(Components& c,int group){for(int id:c.stacks.at(group)){auto& h=c.pieces[id].health;h.value=h.maximum;}}
 // 408c80: staged fixed XZ squares, integer square root, strict radius gates.
 int powerupDistance(ContactVector delta){
