@@ -246,7 +246,7 @@ Stone Age 1 normal opening now passes 1749 O0 checks across 579 actual updates, 
 | 5: persistence/presentation/controls | Actual frontend save/load UI/files, original codec, results/progression/media/controller tests pass; actual native result snapshots pass before teardown. | Historical user passes TKT056/161/201 establish Save/Load, ordinary victory/results/progression and controller entry on their recorded builds. Fresh174statistics+938save chains+102arithmetic+44retry checks pass current candidate. No fresh current-native natural win/save certificate is claimed; deep crowded PC/phone pacing remains uncertified. |
 | 6: installed delivery | PC53b832c3/C2F191C2 normal shortcut and Android7e8c56d9/C9EDD543 installed with independently verified profiles/private state, rollback and immutable source backups. TKT253 shell-target correction is installed on both. | Concrete final acceptance package and explicit acceptance/main merge remain pending. No release promotion inferred. |
 
-Fresh weapon audit: normal-weapon-profiles and normal-weapon-profiles-tough each pass 336561 checks, forty profiles and 65160 actual weapon visits on installed source. Source dispatch equality covers all 35 nonzero original callbacks; native-weapon-batches passes 54485 checks. See newest PROGRESS entry for exact evidence/limits. No production behavior changed. Retained original campaign win/results acceptance is TKT161; do not repeat accepted UI/save recovery or restart stopped SA1 rank-strategy tuning. Current-native ordinary-route coverage remains a stated evidence limit. Next bounded delivery candidate is a measured residual normal-render cost; see current PROGRESS for the actual starting-view53.24FPS wide sample and fidelity/benchmark conditions.
+Fresh weapon audit: normal-weapon-profiles and normal-weapon-profiles-tough each pass 336561 checks, forty profiles and 65160 actual weapon visits on installed source. Source dispatch equality covers all 35 nonzero original callbacks; native-weapon-batches passes 54485 checks. See newest PROGRESS entry for exact evidence/limits. No production behavior changed. Retained original campaign win/results acceptance is TKT161; do not repeat accepted UI/save recovery or restart stopped SA1 rank-strategy tuning. Current-native ordinary-route coverage remains a stated evidence limit. User2026-11-22priority is native-game completion. Optional rendering optimization is stopped; the two measured candidates were slower and removed. Next select from remaining native progression/mission integration and final cross-game validation gaps, preserving current evidence and avoiding duplicate accepted UI/save work.
 ## Completion gate
 
 Development is ready for final acceptance when:
@@ -260,6 +260,9 @@ Development is ready for final acceptance when:
 This gate targets complete faithful behavior and required native systems. Recovering every unused function in the commercial executable is not a separate completion requirement.
 
 ## Estimate and assumptions
+
+2026-11-22schedule review: December4–18remains the historical working window below; no concrete extension has been established. It is not a measured on-track guarantee. Reconcile remaining native critical-path work and completed package evidence before offering a fresh date;24/7availability does not itself establish productive throughput. Optional optimization has been stopped at the user's instruction, and must not silently expand delivery. Continue explicit20:00review/reporting.
+
 
 Base allowance: 86–160 focused hours. Add approximately 25 percent for defects exposed by integration and validation: 22–40 hours. Rounded working budget: **110–200 focused development/validation hours**.
 
