@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+2026-11-21 installed consolidation: normal PC ac00c542/EXE DD37C65A now installed, independently audited (60 scopes, six unchanged profiles, three rollback artifacts, forty geometry pairs). Fresh installed world self-test passes native result snapshots and outcome contracts. Android 1cd2c5f9/AB433F5E unchanged. Gate 6 installation is satisfied; final acceptance/main merge remain pending. Other gate evidence retains assisted-route, deferred-report and deep-performance limits; see newest PROGRESS entry. No full completion claim.
+
 Latest2026-11-21combinedoptimizedcandidateac00/DD37C65A passes60/60plannedscopes, covering40existingprofilemission/outcome suites,14sharednative/host gatesand10CLItraining/frontend/media/save/controller/combat/cleanup. All8Trialscopespassonsameartifact. CandidateNOTinstalled; PC661/DA3B2FF6unchanged. Androidmobile-onlymenuvariation1cd2c5f9/AB433F5Einstalled/auditedwith7privatefilespreserved. Finalrequirementauditstillmustaccountforassistedcampaign/training setup, actualreturnpaths, deferredcomparison dispositions anduncertifieddeepperformance; no completion/mainmergeclaimfromtestcounts.
 
 Latest2026-11-21Trial7completefoundation10559O0andcapcontract1053pass withactualprojectilevictory530ticksremaining; legaldrywaypointavoidsoriginalmudpenalty andnormalcrane/tankparallelwork. Trial8normalinputvictory/timeout780O0passes31ticksremaining. No gamecodechange/newinstall. Nextoneoptimizedcandidate consolidatesexistingall40mission/outcome, sharednativeandfrontendchecks; assistantsetup/evidenceboundsstayexplicit. Fullnativeport/finalacceptance unproven.
