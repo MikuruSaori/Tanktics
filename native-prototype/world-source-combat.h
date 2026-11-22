@@ -285,6 +285,22 @@ struct NativeComponentAttachmentMotion {
   if(previousCount)out.childPosition[1]=NativeActorCachedPose::add(NativeActorCachedPose::add(topMaximum,int32_t(0u-uint32_t(childMinimum))),topLocalY);return out;
  }
 };
+//43d2f0/43d350/43d470: shared on-screen text FIFO. Twenty storage slots
+//use one empty slot to distinguish full from empty. These are UTF-16 code
+//units, not UTF-8 bytes; source length words survive text truncation.
+struct NativeMessageQueue {
+ struct Message {std::u16string text,caption;uint16_t textLength=0,captionLength=0;};
+ std::array<Message,20> entries{};unsigned write=0,read=0;
+ void initialize(){entries={};write=read=0;}
+ bool push(const std::u16string& text,uint16_t textLength,const std::u16string& caption,uint16_t captionLength){
+  const auto next=(write+1)%entries.size();if(next==read)return false;
+  Message message;message.text=text.substr(0,text.find(char16_t(0)));message.caption=caption.substr(0,caption.find(char16_t(0)));
+  if(textLength>=150&&message.text.size()>149)message.text.resize(149);
+  if(captionLength>=10&&message.caption.size()>9)message.caption.resize(9);
+  message.textLength=textLength;message.captionLength=captionLength;entries[write]=std::move(message);write=unsigned(next);return true;
+ }
+ bool pop(Message& message){if(read==write)return false;message=entries[read];read=unsigned((read+1)%entries.size());return true;}
+};
 //48c940/489c10/489ba0: eight special-build recognition records. These
 //are cheat callbacks, not mission-objective or reinforcement templates.
 struct NativeConstructionRecognition {

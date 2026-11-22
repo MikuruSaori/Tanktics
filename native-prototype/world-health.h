@@ -1,7 +1,11 @@
 #pragma once
 // Recovered model health/armor and seven-channel damage arithmetic.
+using HealthFactorMatrix=std::array<std::array<int,7>,7>;
+constexpr HealthFactorMatrix HealthFactors={{{{65536,65536,65536,65536,65536,65536,0}},{{98304,49152,32768,81920,65536,65536,0}},{{32768,81920,98304,49152,65536,65536,0}},{{32768,49152,98304,81920,65536,65536,0}},{{98304,81920,32768,49152,65536,65536,0}},{{32768,32768,32768,32768,32768,32768,0}},{{0,0,0,0,0,0,65536}}}};
 struct ModelHealth {int maximum=0,armor=0,kind=0;};
-struct HealthData {std::array<ModelHealth,982> models;};
+//41ec80 initializes one writable matrix per game. Health copies retain that
+//owner so existing and subsequently constructed actors observe48cae0 together.
+struct HealthData {std::array<ModelHealth,982> models;std::shared_ptr<HealthFactorMatrix> factors=std::make_shared<HealthFactorMatrix>(HealthFactors);};
 //482bc0/491890: damage strength refreshes a private timer; actor phase sets shade before decrement.
 struct DamageFlash {uint8_t remaining=0,shade=0;uint64_t revision=0;void hit(int damage){const int signedDamage=healthShortValue(damage);const int n=signedDamage?std::min(31,(signedDamage>>5)+1):0;if(n>0){remaining=uint8_t(n);if(!++revision)++revision;}}static int16_t healthShortValue(int n){const uint16_t v=uint16_t(n);return v<32768?int16_t(v):int16_t(int(v)-65536);}void step(){if(remaining){shade=remaining;if(!--remaining)shade=0;}}int row()const{return remaining?1+std::min(31,16+int(shade)):0;}};
 //476520 bank writes and482bc0 damage requests share one graphic mode byte.
@@ -17,7 +21,7 @@ struct ActorGraphicFeedback {
 };
 std::vector<uint8_t> decodeDamageShade(const std::vector<uint8_t>& b){if(b.size()!=8208||std::memcmp(b.data(),"TNHF",4)||le32(b.data()+4)!=1||le32(b.data()+8)!=6||le32(b.data()+12)!=8192)throw std::runtime_error("Invalid original damage shade");return {b.begin()+16,b.end()};}
 const std::vector<uint8_t>& damageShade(){static const auto shade=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-damage-shade.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original damage shade; run prepare-health.cjs");return decodeDamageShade(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return shade;}
-struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};};
+struct PartHealth {int value=0,maximum=0,armor=0,kind=0,temporary=0;bool known=false;DamageFlash flash{};std::shared_ptr<HealthFactorMatrix> factors;};
 //482f70 /442a60: signed-short armor replaces its previous value; time does
 //not consume it. Damage owns subtraction; the component visit clears state2.
 struct NativeTemporaryArmor {
@@ -98,19 +102,17 @@ HealthData decodeHealth(const std::vector<uint8_t>& b){
  for(size_t i=0;i<data.models.size();i++){const auto p=b.data()+12+i*12;auto& m=data.models[i];m={int32_t(le32(p)),int32_t(le32(p+4)),int32_t(le32(p+8))};if(m.maximum<=0||m.maximum>32767||m.armor<0||m.armor>65536||m.kind<0||m.kind>6)throw std::runtime_error("Invalid model health/armor");}return data;
 }
 HealthData loadHealth(){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-health.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing shared health data; run prepare-health.cjs");return decodeHealth(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}
-PartHealth initializeHealth(const HealthData& data,int model){const auto& m=data.models.at(model);return {m.maximum,m.maximum,m.armor,m.kind,0,true};}
+PartHealth initializeHealth(const HealthData& data,int model){const auto& m=data.models.at(model);PartHealth health{m.maximum,m.maximum,m.armor,m.kind,0,true};health.factors=data.factors;return health;}
 // 487b90/487d30/487e90/488090 halve initial component health across eras
 // when437920's alternate-mode byte is zero. Model maximum stays unchanged.
 PartHealth initializeComponentHealth(const HealthData& data,int model,int componentEra,int playerEra,bool alternateMode){if(componentEra<0||componentEra>5||playerEra<0||playerEra>4)throw std::runtime_error("Invalid component health era");auto h=initializeHealth(data,model);if(!alternateMode&&componentEra!=playerEra)h.value>>=1;return h;}
 int16_t healthShort(int64_t n){const auto v=uint16_t(uint64_t(n)&65535);return v<32768?int16_t(v):int16_t(int(v)-65536);}
-// 41ec80 initializes these fixed-point class/channel multipliers.
-constexpr int HealthFactors[7][7]={{65536,65536,65536,65536,65536,65536,0},{98304,49152,32768,81920,65536,65536,0},{32768,81920,98304,49152,65536,65536,0},{32768,49152,98304,81920,65536,65536,0},{98304,81920,32768,49152,65536,65536,0},{32768,32768,32768,32768,32768,32768,0},{0,0,0,0,0,0,65536}};
 int applyHealthDamage(PartHealth& health,uint32_t flags,bool temporary,DamagePacket& packet){
  if(!health.known||(flags&0x40000))return 0;
  if(flags&0x800000){packet[0]=healthShort(int(packet[0])*4);packet[1]=healthShort(int(packet[1])*2);}
  if(temporary){int sum=0;for(auto value:packet)sum+=value;health.temporary=healthShort(health.temporary-healthShort(sum));return 0;}
  int total=0;for(int channel=0;channel<7;channel++){
-  const int factor=std::max(0,HealthFactors[health.kind][channel]-health.armor);
+  const auto& factors=health.factors?*health.factors:HealthFactors;const int factor=std::max(0,factors[health.kind][channel]-health.armor);
   const float scaled=float(float(int(packet[channel])*65536)*float(factor))*float(1.0/65536);
   // Current source values fit the original signed conversion. Refuse a
   // future unsupported packet instead of invoking a native conversion UB.
