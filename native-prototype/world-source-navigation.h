@@ -524,6 +524,16 @@ bool sourceNavigationCaptureFailedRoute(LevelSimulation& sim,const SourceMission
  std::ofstream output(file,std::ios::binary);output.write(reinterpret_cast<const char*>(bytes.data()),std::streamsize(bytes.size()));if(!output)throw std::runtime_error("Could not preserve original route comparison input");return true;
 }
 
+// Test-only exact live-query export. Version2 retains original range and avoidance
+// inputs; replay must match the committed host result and RNG before writing.
+void sourceNavigationWriteCapturedRoute(const SourceNavigationSnapshot& snapshot,const NativePathDescriptor& input,const NativeGridPath::Result& actual,uint32_t seed,uint32_t after,int track,int owner,int privateIndex,uint8_t attached,bool enemy,bool fresh,const char* file){
+ if(!snapshot.completeAlternate()||snapshot.grid.width!=snapshot.grid.height||snapshot.grid.width>127)throw std::runtime_error("Incomplete original route capture");
+ auto descriptor=input;NativeGridPath solver(snapshot.grid.width,snapshot.grid.height);uint32_t random=seed;const auto result=nativeSolveDescriptor(descriptor,solver,snapshot.grid,track,owner,privateIndex,attached,enemy,fresh,[&](){return NativeWeaponTailRandom::draw(random);});
+ if(result.status!=actual.status||result.start!=actual.start||result.goal!=actual.goal||result.nodes!=actual.nodes||random!=after)throw std::runtime_error("Live route capture does not reproduce committed request/result/RNG");
+ const size_t avoid=descriptor.avoidance.count;std::vector<uint8_t> bytes(80+128*128*5+avoid*2+actual.nodes.size()*2);std::memcpy(bytes.data(),"TRPI",4);const auto word=[&](int index,uint32_t value){std::memcpy(bytes.data()+4+index*4,&value,4);};word(0,2);word(1,snapshot.grid.width);word(2,input.start[0]);word(3,input.start[1]);word(4,NativePathDescriptor::coordinate(input.x));word(5,NativePathDescriptor::coordinate(input.z));word(6,seed);word(7,actual.ready());word(9,after);word(10,actual.nodes.size());word(11,actual.start[0]);word(12,actual.start[1]);word(13,actual.goal[0]);word(14,actual.goal[1]);word(15,uint32_t(input.minimumSquared));word(16,uint32_t(input.maximumSquared));word(17,avoid);word(18,uint32_t(actual.status));
+ for(int z=0;z<128;++z)for(int x=0;x<128;++x){const int at=z*128+x;const bool inside=snapshot.grid.contains(x,z);const uint32_t mask=inside?snapshot.grid.mask(x,z):0;std::memcpy(bytes.data()+80+at*4,&mask,4);bytes[80+128*128*4+at]=inside&&snapshot.grid.admit(x,z,track,owner,privateIndex,attached,enemy,NativeNavigationPolicy::Request::Alternate)==NativeNavigationGrid::Admission::Accepted;}
+ size_t at=80+128*128*5;for(size_t i=0;i<avoid;++i){bytes[at++]=descriptor.avoidance.cells[i][0];bytes[at++]=descriptor.avoidance.cells[i][1];}for(const auto node:actual.nodes){bytes[at++]=uint8_t(node[0]);bytes[at++]=uint8_t(node[1]);}std::ofstream output(file,std::ios::binary);output.write(reinterpret_cast<const char*>(bytes.data()),std::streamsize(bytes.size()));if(!output)throw std::runtime_error("Could not preserve live original route input");
+}
 // Observational comparison only. Preserve the requested presentation-only skip behavior.
 void sourcePatrolOpeningTimingTests(int index){
  const char* name=index==7||index==10||index==16?"etank3":index==11||index==17?"ebt4":nullptr;if(!name)throw std::runtime_error("Opening comparison requires a retained refusal case");
