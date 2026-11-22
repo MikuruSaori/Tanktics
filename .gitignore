@@ -320,6 +320,7 @@
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
 !/scripts/build-android.ps1
+!/scripts/check-android-window.cjs
 !/scripts/check-water-culling.cjs
 !/scripts/configure-git.ps1
 !/scripts/inspect-mission-briefing.cjs

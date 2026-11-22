@@ -319,6 +319,7 @@
     "native-prototype/world-menu-pasture-cameo.h",
     "native-prototype/world-menu-pasture-terrain.h",
     "native-prototype/menu-pasture-layout.txt",
-    "android/tests/mobile-projectile-feedback.cpp"
+    "android/tests/mobile-projectile-feedback.cpp",
+    "scripts/check-android-window.cjs"
   ]
 }

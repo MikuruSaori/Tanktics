@@ -563,3 +563,7 @@ Cap mobile playback output at half amplitude across SDL gameplay/music/menu/outc
 2026-11-21 user requests varied mobile menu sheep activities at boot. Mobile pasture now seeds grazing/turning/walking through its existing menu navigation/animation logic, preserves initial positions, and staggers actual program phases. Menu-only intentional modernization; campaign/native sheep/RNG and PC menu unchanged. Verification and delivery pending.
 
 2026-11-21 startup activity variation installed source1cd2c5f9/APKAB433F5E. Actual menu firstdraw16visible sheep/3activities/4programs;29scenechecks pass; sevenprivatefiles/twosaves preserved, cold menu initialization verified. Mobile-only, no native campaign or PC behavior change.
+
+## Android window ownership compatibility (2026-11-22)
+
+Existing phone-native canvas and removed desktop Display roots remain approved mobile policy. TKT-232 platform correction makes all desktop aspect/resize fitting unavailable onAndroid, preserving supported fullscreen/style and actual phone geometry. This replaces the insufficient aspect-only guard; no game physics, settings, controls or rejected smoothing changes. It is platform compatibility for the existing modernization, not recovered1999behavior.
