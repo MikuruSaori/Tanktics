@@ -1,3 +1,7 @@
+## User clarification: separate Stone Age 2 quicksand pool (2026-11-22)
+
+User identified the collection route enters a DIFFERENT pool from the one already disturbed, and correctly swallows the resource crate. This resolves the prior user-session routing concern; do not spend more effort reproducing supposed known-pool avoidance failure or change discovery/pathfinding rules on that premise. The genuine teardown service-readiness crash remains separately corrected/installed on PC6bc/432BF756 and Android7f1/CBDAAAAC, TKT256monitoring/rev9, not user-resolved. Full objective active/main unmerged. New TKT257forcefield contact-brightness report now takes the next tracker look before the pending ownership audit.
+
 ## TKT-256 genuine native startup failure corrected and delivered (2026-11-22)
 
 Actual normal callback-before-response startup reproduces stale cached service readiness during quicksand first-track/radar removal. Resolve genuine current services at operation time in both quicksand and scripted retirement; preserve all native guards/terrain/damage/cargo behavior. Normal PC now6bc664cc/432BF756 and Android7f1e0ecb/CBDAAAAC installed/readback verified. Exact optimized unknown18/known19/refusal24 plus all40existing outcome suites355.968s pass;7PC profiles/3rollback/40geometry audit and7mobile privatefiles/2saves preserved after cold launch PID29999/zero own fatal lines.256monitoring/rev9; no routine user reproduction request or main merge.
