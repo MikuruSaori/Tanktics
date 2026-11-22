@@ -1,3 +1,11 @@
+## MOBILE instruction/readability update READY, active user lesson preserved (2026-11-22)
+
+Frozen sourceec1f88025bd6dfc19e7fdfbe2496f40743b707d7 ARM64/Java build succeeded2m32s; v2signature/embedded source exact. Ready APK12E20FD6E0DCDCC44EA2D3BD19F4EB7449AC3A46DA056BF1042688E291B40221, packaged native254D6F93C208DE4035106733D0B5F532F8ACD80783EA886ADFC915F2C6CFD067, exact symbols55648FE14D85A75C4A2BAAECC0D354045D860286ED6F134AD22B786E6FAE446F; matching buildID1c6957f0f00c40245dceb8f282355a7efe8129f0. Archive android/build-archive/mobile-readability-ec1f8802-20261122 contains exact signed artifacts, build/signature/source records, fresh3331+55input/group and186949eight-course/font test logs plus actual inspected palette/font captures.
+
+NOT INSTALLED: actual current phone remains7f1e0ecb/APKCBDAAAAC, containing the prior TKT256fix. Latest actual journal session4, Training1L24, started1795356572795 still playing. Asked user asynchronously to return to main menu when finished; no force-stop/restart/install/private-state mutation attempted for this new package. Guarded ready helper android/app/build/install-mobile-readability.cjs expects actual previousCBDA, preserves active/uncertain sessions, backs up dynamic saves+five settings/report files with binary tar/hash, installs/readbacks exact newAPK, and only cold-launches if phone already Awake. Run backup/install/verify/launch/finish sequentially after actual terminal/menu evidence; update structured mobile readability validation only AFTER installation. Do not ask user to reproduce captured crashes.
+
+Phone readability/wording acceptance pending, no new ticket requested yet while payload not installed. PC6bc/432BF756 and its presentation unchanged. TKT257 remains next core investigation; source-only ready checkpoint/private backup preserved, main unmerged/fullgoalactive.
+
 ## Selected mobile delivery: accurate training controls and readable overlay text (2026-11-22)
 
 User explicitly limits all new wording/size requests to MOBILE. Existing actual phone baseline7f1e0ecb/APKCBDAAAAC includes the installed TKT256correction; PC6bc/432BF756 remains unchanged. Prior0c6c754elabel-only package built3seconds but was NEVER installed; superseded by this requested consolidated mobile batch.
