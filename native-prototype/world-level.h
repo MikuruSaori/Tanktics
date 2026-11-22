@@ -8842,7 +8842,7 @@ sounds.push_back(enabled);}}
  //4b50b0->440ce0/466330. The normal group registry supplies the real
  //relative swatch; capture and native program use the same G0..G6 atlas.
  const NativeObjectMarkerClock* playableObjectMarkerState(WorldActorLedger::Handle actor)const{
-  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return nullptr;const int cls=actors.slots[actor.slot].nativeClass;if(cls==0||cls==9||cls==20||cls==28)return nativeBodyContactPose(actor);if(cls==25)return nativeDeviceCommon(*nativeResources,actor);if(cls==33)return nativeReceiverContactCommon(*nativeResources,actor);return nullptr;
+  if(bodyDynamics!=BodyDynamics::Compatibility||!nativeResources||!actors.valid(actor))return nullptr;const int cls=actors.slots[actor.slot].nativeClass;if(cls==0||cls==9||cls==20||cls==28)return nativeBodyContactPose(actor);if(cls==25)return nativeDeviceCommon(*nativeResources,actor);if(cls==32)return nativeReceiverContactCommon(*nativeResources,actor);return nullptr;
  }
  NativeObjectMarkerClock* playableObjectMarkerState(WorldActorLedger::Handle actor){return const_cast<NativeObjectMarkerClock*>(static_cast<const LevelSimulation&>(*this).playableObjectMarkerState(actor));}
  bool playableObjectMarkerEligible(WorldActorLedger::Handle actor)const{return playableObjectMarkerState(actor)&&nativeResources->graphicKnown[actor.slot];}
@@ -10371,7 +10371,9 @@ struct SourceMissionActors {
   if(gateRefs[ref]>=0){const int gate=gateRefs[ref];for(size_t i=0;i<level.structures.parts.size();i++){const auto& part=level.structures.parts[i];if(part.gate==gate&&part.runtime==int(level.structures.gates[gate].runtime)+3){const auto actor=simulation.actors.handle(part.runtime);if(simulation.actors.valid(actor)&&simulation.actors.slots[actor.slot].nativeClass==23)return {actor,-1,-1,-1,int(i)};}}return {};}
   if(structureRefs[ref]>=0){const int index=structureRefs[ref];const auto& part=level.structures.parts.at(index);const auto actor=simulation.actors.handle(part.runtime);if(simulation.actors.valid(actor)&&simulation.actors.slots[actor.slot].nativeClass==24)return {actor,-1,-1,-1,index};return {};}
   const int source=sources.at(ref);if(data.named.at(ref).type==6){const int group=tankGroup(ref);if(group<0||level.components.stacks[group].empty())return {};const int body=level.components.stacks[group].back();return {simulation.actorOwners.body(body),level.sourceIndices.at(body),body,-1};}
-  if(simulation.receiver(source))return {simulation.actorOwners.staticActor(source,12),source,-1,source};
+  //488650 stores the animated class32 shell UID at receiver private+2;
+  //4bc040 reads that field, not the prepended class33 physical-list head.
+  if(simulation.receiver(source))return {simulation.actorOwners.staticActor(source,11),source,-1,source};
   //43cc30 stores the class14 intake UID at private+48 for class13 factories.
   if(level.data.entities.at(source).role==5){for(const auto& f:simulation.factories)if(f.source==source&&f.registered())return {simulation.actorOwners.staticActor(source,8),f.intakeSource};return {};}
   //4bc040 leaves class17 as the actual named transmitter actor.
