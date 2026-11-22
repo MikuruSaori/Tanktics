@@ -1,5 +1,9 @@
 #define TANKTICS_WORLD_LIBRARY
+#if __has_include("world-preview.cpp")
+#include "world-preview.cpp"
+#else
 #include "../../native-prototype/world-preview.cpp"
+#endif
 
 int main(){try{
  using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
