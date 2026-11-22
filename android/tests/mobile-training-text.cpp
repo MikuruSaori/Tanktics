@@ -57,12 +57,12 @@ int main(){try{
  verifyScale(original.glyphs,font.glyphs,original.pixels,font.pixels);verifyScale(original.cursorGlyphs,font.cursorGlyphs,original.cursorPixels,font.cursorPixels);verifyScale(hudOriginal.glyphs,hud.glyphs,hudOriginal.pixels,hud.pixels);
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i)*0x010101u;
  constexpr int width=1040,height=480,pitch=1045;constexpr uint32_t sentinel=0x12345678u;std::vector<uint32_t> pixels(size_t(pitch)*height,sentinel);
- hud.draw(12345,12345678,palette,pixels.data(),pitch*4,width,height,true);hud.text("Tank (yours)",180,410,palette,pixels.data(),pitch*4,width,height);
+ hud.draw(12345,12345678,palette,pixels.data(),pitch*4,width,height,true);hud.text("TANK (YOURS)",180,410,palette,pixels.data(),pitch*4,width,height);
  for(int y=0;y<height;y++)for(int x=width;x<pitch;x++)check(pixels[size_t(y)*pitch+x]==sentinel,"Enlarged readouts preserve actual padded row boundaries");
  for(const auto& glyph:hud.glyphs)check(440+glyph.height<=472&&410+glyph.height<=440,"Timer/score fit frame and object name clears the timer row");
  const auto terrain=read(assets/"training1.bin");check(terrain.size()>=792,"Actual training world palette is available");const size_t paletteAt=terrain[4]==2?24:16;
  for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(terrain[paletteAt+i*3])<<16|uint32_t(terrain[paletteAt+i*3+1])<<8|terrain[paletteAt+i*3+2];
- std::fill(pixels.begin(),pixels.end(),0xff044165u);font.draw(trainingControlText(magnet,false,true),palette,pixels.data(),pitch*4,width,height,std::string::npos,170);hud.draw(12345,12345678,palette,pixels.data(),pitch*4,width,height,true);hud.text("Tank (yours)",180,410,palette,pixels.data(),pitch*4,width,height);
+ std::fill(pixels.begin(),pixels.end(),0xff044165u);font.draw(trainingControlText(magnet,false,true),palette,pixels.data(),pitch*4,width,height,std::string::npos,170);hud.draw(12345,12345678,palette,pixels.data(),pitch*4,width,height,true);hud.text("TANK (YOURS)",180,410,palette,pixels.data(),pitch*4,width,height);
  auto* image=SDL_CreateSurfaceFrom(width,height,SDL_PIXELFORMAT_ARGB8888,pixels.data(),pitch*4);check(image&&SDL_SaveBMP(image,(std::filesystem::path(SDL_GetBasePath())/"mobile-training-readability.bmp").string().c_str()),"Actual enlarged indexed training/HUD rendering captured for visual check");SDL_DestroySurface(image);
  std::cout<<checks<<" mobile instruction/font checks passed; ten control lines, eight courses, max640-width lines="<<maxLines<<"\n";
  SDL_Quit();return 0;

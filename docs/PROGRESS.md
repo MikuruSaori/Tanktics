@@ -1,3 +1,7 @@
+## Existing capitalization explicitly preserved (user2026-11-22)
+
+User clarified ALL CAPS must remain as before, including TANK (YOURS) and other object labels. Normal production identity text is already uppercase (retained native identity assertions confirm TANK (YOURS), BOULDER); palette title/colour/help strings already uppercase. NO capitalization transform/change added to shipping source. Corrected only the new visual-test sample from mixed-case literal to actual uppercase label and reran186949checks successfully. Supplemental post-build uppercase test/capture recorded separately; exact ready APKec1/12E20 remains valid and does not need rebuilding for a test-only literal correction. Phone Training1 still playing; optional session-completion question pending, no update interruption.
+
 ## MOBILE instruction/readability update READY, active user lesson preserved (2026-11-22)
 
 Frozen sourceec1f88025bd6dfc19e7fdfbe2496f40743b707d7 ARM64/Java build succeeded2m32s; v2signature/embedded source exact. Ready APK12E20FD6E0DCDCC44EA2D3BD19F4EB7449AC3A46DA056BF1042688E291B40221, packaged native254D6F93C208DE4035106733D0B5F532F8ACD80783EA886ADFC915F2C6CFD067, exact symbols55648FE14D85A75C4A2BAAECC0D354045D860286ED6F134AD22B786E6FAE446F; matching buildID1c6957f0f00c40245dceb8f282355a7efe8129f0. Archive android/build-archive/mobile-readability-ec1f8802-20261122 contains exact signed artifacts, build/signature/source records, fresh3331+55input/group and186949eight-course/font test logs plus actual inspected palette/font captures.
