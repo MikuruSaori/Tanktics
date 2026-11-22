@@ -108,7 +108,7 @@ void drawOptions(std::vector<unsigned char>& image)const{
 #endif
  optionButtonText(image,410,"Animation",445,301,210,18);optionButtonText(image,410,"Gallery",445,321,210,18);optionButtonText(image,411,"Music",445,365,210,18);optionButtonText(image,411,"Gallery",445,385,210,18);}
  else if(screen==30){for(int i=0;i<7;i++){const auto& d=const_cast<Menu*>(this)->widget(500+i).d;const int offset=const_cast<Menu*>(this)->widget(500+i).frame==2?1:0;if(!galleryThumbs[i].empty())blit(image,galleryThumbs[i],d.x+16+offset,d.y+4+offset,128,44,true);optionButtonCaption(image,500+i,movieLabel(i),d.x+d.w/2,d.y+49,148);}}
- else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom","Friendly Part Pushing"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom,friendlyPartPushing};for(int i=0;i<5;i++)drawOptionCheck(image,710+i,labels[i],checks[i]);}
+ else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom","Tanks push parts"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom,tankPartPushing};for(int i=0;i<5;i++)drawOptionCheck(image,710+i,labels[i],checks[i]);}
  else if(screen==33){drawOptionCheck(image,402,"16:9",widescreen&&!wide1610);drawOptionCheck(image,403,"16:10",widescreen&&wide1610);drawOptionCheck(image,404,"Borderless Fullscreen",fullscreen);}
  else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,190,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,384,174,18);}
 
@@ -119,7 +119,7 @@ text="Controls";
 #else
 text="Display";
 #endif
-}else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Friendly Tanks Push Loose Parts";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
+}else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Tanks Push Parts and Powerups";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
 bool optionsAction(int id){
  if(!optionsScreen())return false;
  if(id==109||id==302){if(screen==11)displaySettingsDirty=true;loadScreen(screen==11?0:11);return true;}

@@ -5,9 +5,9 @@
 struct GameplayPausePanel {
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
- enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleFriendlyPartPushing};int page=0,selected=0;mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
+ enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing};int page=0,selected=0;mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
  Action activate(int index){tankticsMobileHaptic();
-  if(page==1){if(index==5){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:index==3?ToggleZoom:ToggleFriendlyPartPushing;}
+  if(page==1){if(index==5){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:index==3?ToggleZoom:ToggleTankPartPushing;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
   #ifdef __ANDROID__
   if(index==2){page=3;selected=0;tankticsMobileControlsSound(sound);tankticsMobileLayoutEditor(true);return None;}
@@ -71,7 +71,7 @@ void gameplayPausePanelTests(){
  const bool previous=tankticsControllerLastInput;tankticsControllerLastInput=false;
  check(key(SDLK_RETURN,false)==GameplayPausePanel::None,"Unpaused Enter remains dialogue input");check(key(SDLK_P,false)==GameplayPausePanel::Toggle,"P opens pause");panel.opened();
  panel.activate(1);check(panel.page==1&&panel.selected==0,"New Stuff opens the five-feature submenu");
- for(auto expected:{GameplayPausePanel::ToggleHighlight,GameplayPausePanel::ToggleSmoothMotion,GameplayPausePanel::ToggleSkyboxes,GameplayPausePanel::ToggleZoom,GameplayPausePanel::ToggleFriendlyPartPushing}){check(key(SDLK_RETURN)==expected,"Each modern checkbox reaches its distinct host action");key(SDLK_DOWN);}check(panel.selected==5,"Down reaches modern submenu Back");key(SDLK_RETURN);check(panel.page==0&&panel.selected==1,"Back returns to original pause selection");
+ for(auto expected:{GameplayPausePanel::ToggleHighlight,GameplayPausePanel::ToggleSmoothMotion,GameplayPausePanel::ToggleSkyboxes,GameplayPausePanel::ToggleZoom,GameplayPausePanel::ToggleTankPartPushing}){check(key(SDLK_RETURN)==expected,"Each modern checkbox reaches its distinct host action");key(SDLK_DOWN);}check(panel.selected==5,"Down reaches modern submenu Back");key(SDLK_RETURN);check(panel.page==0&&panel.selected==1,"Back returns to original pause selection");
 #ifdef __ANDROID__
  key(SDLK_DOWN);key(SDLK_RETURN);check(panel.page==3,"Controls replaces Display on Android");check(key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0&&panel.selected==2,"Controls back keeps game paused and returns selection");
 #else
@@ -82,7 +82,7 @@ void gameplayPausePanelTests(){
  tankticsControllerLastInput=true;panel.opened();panel.selected=1;check(key(SDLK_RETURN)==GameplayPausePanel::None&&panel.page==0&&sounds.back()==0,"Controller press shows down state and waits");check(key(SDLK_RETURN,true,true)==GameplayPausePanel::None&&panel.page==1&&sounds.back()==1,"Controller release opens submenu with release sound");check(GamepadCarrierInput::pauseKey(SDL_GAMEPAD_BUTTON_EAST,false)==SDLK_ESCAPE&&key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Circle goes back within pause menus");panel.selected=3;key(SDLK_RETURN);key(SDLK_RETURN,true,true);check(panel.confirmMainMenu,"Cross opens confirmation after release");key(SDLK_N);key(SDLK_N,true,true);check(!panel.confirmMainMenu,"Circle cancels confirmation after release");tankticsControllerLastInput=previous;
  panel.toggle();check(panel.elapsed(.1,false)==0&&panel.milliseconds()==0,"Transition discards paused wall time");check(panel.elapsed(.049,false)==.049&&panel.elapsed(30,true)==0&&panel.milliseconds()==49,"Paused menus freeze the simulation clock");
  ModernizationSettings choices;choices.skyboxes=true;choices.smoothMotion=false;const auto saved=choices.bits();choices.readModernization("MODERN=0");check(choices.bits()==saved&&choices.activeSkyboxes()&&!choices.activeSmoothMotion(),"Legacy mode cannot override individual saved choices");
- check(!choices.activeFriendlyPartPushing()&&choices.readModernization("FRIENDLYPARTPUSH=1")&&choices.activeFriendlyPartPushing(),"Friendly part pushing is opt-in and reads its own saved preference");ModernizationSettings loaded;std::istringstream savedChoices(choices.serializeModernizations());std::string line;while(std::getline(savedChoices,line))loaded.readModernization(line);check(loaded.bits()==choices.bits(),"All five independent preferences survive serialization");
+ check(!choices.activeTankPartPushing()&&choices.readModernization("FRIENDLYPARTPUSH=1")&&choices.activeTankPartPushing(),"Friendly part pushing is opt-in and reads its own saved preference");ModernizationSettings loaded;std::istringstream savedChoices(choices.serializeModernizations());std::string line;while(std::getline(savedChoices,line))loaded.readModernization(line);check(loaded.bits()==choices.bits(),"All five independent preferences survive serialization");
  std::cout<<checks<<" New Stuff pause navigation and preservation checks passed\n";
 }
 
