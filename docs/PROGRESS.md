@@ -1,3 +1,9 @@
+## Coordinated Android selection sync INSTALLED (2026-11-22)
+
+Actual phone installed/readback source d98f9187c4ce596f2a2948f565ac18cdef3ed006 / APK49ECEAAD2B5ACD57DF19E3C19A2C53A7B36486095B60359DC67DB28A362D1B04, native8BC7C589/symbolsEBAF493B full hashes in archive mobile-selection-sync-d98f9187-20261122. ARM64/Java success2m58s/signaturev2; actual installed APK source metadata checked. Fresh3387SDL/input+55group PASS. Full PC8228 ancestry, exact changed initializeSwatch/remap region; retained Android-specific pad selection/motion outside changed region, momentary gesture/touch/training owners byte-identical to9b. No native combat/physics change. Fresh7private files/2saves binary tar/hash backed up and unchanged. Actual app absent; no close/launch/wake, startup deliberately unverified. PriorD7E7D17A rollback retained.
+
+PC remains8228/5FDCA9F8. TKT263 has explicit PC-only fix validation (known initial-selection correction; full sticky sequence not reproduced); TKT265 Android-only gesture validation retains original9b request snapshot and newer equivalent d98 installed evidence, neither resolved. Later core ff690cdb result/save consolidation is separate, not included in this Android package; merged-source O1check currently running, olda95186+17PASS remains distinct. Mainunmerged/fullobjectiveactive.
+
 ## Shared PC selection fix merged for next Android batch (2026-11-22)
 
 Merged full verified PC8228f314 ancestry; retain mobile momentary attack, bright palette/touch/haptics/training and disabled PC vibration. Conflicts are documentation/Android menu help and desktop-only test wrappers/signatures/scopes, reconciled mechanically; new selection/pickup tests guarded, retained deferred pile test arguments supported. No new gameplay physics/combat change. Fresh mobile input check/build/readback next; installed phone still9b18679a/D7E7D17A until delivery.
