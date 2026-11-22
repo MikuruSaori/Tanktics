@@ -1,3 +1,11 @@
+## Opaque terrain-span optimization INSTALLED on PC (2026-11-21)
+
+Exact source d68f4e151af25cec9d1413d9bc0a56eb1fa6e0f9/EXEDBD59408D866276680374752EE5CD2CD0D91CA894CE8AEBA10610DE45A47EE69; world5B375B9F, frontendB9C144E3unchanged. Normal indexedWorldFrame now copies opaque ground spans; retains original per-pixel sky sampling only in exposed/outer regions. No cache/gameplay/timing/model changes. Both main and four padded-border callers use this path. Existing old scalar loop survives only as regression reference; no competing production owner.
+
+Fresh optimized compile/link and46scopes PASS:40actual terrain/sky/liquid profiles, each includes72clip/off-map/stride/sky-offset byte-parity cases; Future5adds39wide-view admission/parity checks, canvas1518, prepared-plan40, opening253315, wet-shadow252243, all40short-native8001 and world-self. Future5wide1708x960same frame36iterations/path scalar1.73438ms vs span0.100217ms. This measures terrain-only cost, NOT overall FPS/deepcombat/phone guarantee. No repeat GUI timing run claimed.
+
+Normal PCshortcut installed with7profile/shortcut files,3rollbacks and40geometrypairs preserved. Separate readback independently checks3artifact identities/7profile pairs/3rollback hashes. Archive native-prototype/bin/build-archive/before-terrain-spans-20261121. No game process was running/closed. Full outcomes remain historicalDD37; main unmerged and user252/253verdicts unchanged. Source reviewed; next coordinate this shared renderer change into Android without altering mobile controls/private state, then resume remaining full-game completion gates.
+
 ## TKT-253 PC and Android delivery complete; user visual verdict pending (2026-11-21)
 
 Normal PC5dff278f/EXE8FFC638E and actual phone23e71cb4/APKD52F3321 now both installed/audited. Android signed build3m57s, unchanged mobile SDL fixture rerun3322+55group PASS, source/signature/native/symbols archived;7private files/2saves byte-identical through cold menu startup/PID2926/no own fatal. Archive .worktrees/android-core-sync/android/build-archive/mobile-receiver-shell-23e71cb4-20261121; immutable installed tag pushed. TKT253ready rev5 mobile note preserves exact pending PC validation. TKT252ready rev11 likewise user-only. No main merge or full-game completion claim. Six optimized current PC gates and previous full DD37 outcome evidence remain distinguished.
