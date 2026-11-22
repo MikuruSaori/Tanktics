@@ -1,3 +1,11 @@
+## Coordinated terrain-rendering delivery complete (2026-11-21)
+
+Normal PC source d68f4e15/EXEDBD59408 and actual phone ef0f746b/APK9EBBB727 are installed with full shared ancestry. Phone signed build3m58s/readback/private7files2saves/coldmenuPID3795/zero own fatal verified; exact archive .worktrees/android-core-sync/android/build-archive/mobile-terrain-spans-ef0f746b-20261121. Retained mobile controls unchanged, no reset. Immutable Android tag and source-only history pushed; core sole release owner.
+
+Current source byte-parity:46optimized PCscopes pass, including all40terrain/sky/liquid profiles, native40short and current252/253 regressions; unchanged compiled mobile input fixture rerun3322+55group passes. Terrain-only same-frame desktop cost1.73438ms->0.100217ms is not a full-frame/phone-FPS claim. Full40outcomes remain historicalDD37. User252/253visual verdicts still pending; no main merge/acceptance inferred.
+
+Next bounded validation: one ordinary installed Future5 wide-view pacing sample after compilers stop, using existing normal host profiling and retained same-view baseline. Purpose is whole-frame contribution of the now-installed exact-output optimization, not another renderer rewrite or bot-tactic loop. Preserve private state, distinguish machine/simulation variation and stop sampling once resolved. Then reassess the remaining natural campaign/persistence certificate and deferred dependencies against current tracker; no new missing gameplay dependency established by this rendering slice. Full goal remains active/incomplete.
+
 ## Opaque terrain-span optimization INSTALLED on PC (2026-11-21)
 
 Exact source d68f4e151af25cec9d1413d9bc0a56eb1fa6e0f9/EXEDBD59408D866276680374752EE5CD2CD0D91CA894CE8AEBA10610DE45A47EE69; world5B375B9F, frontendB9C144E3unchanged. Normal indexedWorldFrame now copies opaque ground spans; retains original per-pixel sky sampling only in exposed/outer regions. No cache/gameplay/timing/model changes. Both main and four padded-border callers use this path. Existing old scalar loop survives only as regression reference; no competing production owner.
