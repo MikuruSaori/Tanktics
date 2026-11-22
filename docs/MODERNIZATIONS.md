@@ -561,3 +561,5 @@ The user requested a small circular Pause control with a two-bar symbol, correct
 Cap mobile playback output at half amplitude across SDL gameplay/music/menu/outcome/native-movie devices and Java movie playback, retaining full-range sliders and the original relative mix. PC audio is unchanged. Preserve Pause's right-edge distance and move it upward so bottom padding matches; migrate only Pause Y once, keeping later custom layout edits.
 
 2026-11-21 user requests varied mobile menu sheep activities at boot. Mobile pasture now seeds grazing/turning/walking through its existing menu navigation/animation logic, preserves initial positions, and staggers actual program phases. Menu-only intentional modernization; campaign/native sheep/RNG and PC menu unchanged. Verification and delivery pending.
+
+2026-11-21 startup activity variation installed source1cd2c5f9/APKAB433F5E. Actual menu firstdraw16visible sheep/3activities/4programs;29scenechecks pass; sevenprivatefiles/twosaves preserved, cold menu initialization verified. Mobile-only, no native campaign or PC behavior change.
