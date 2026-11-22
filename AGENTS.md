@@ -84,3 +84,6 @@ The user wants to avoid Tanktics restarting while left in the background. Treat 
 
 ## Menu-only update closure policy (user 2026-11-22; supersedes blanket process rule)
 The user explicitly permits closing Tanktics for updates without asking when it is not currently in a level. A running menu/options/gallery/save-selection session, including backgrounded, may be closed after current host/window evidence establishes that state. Active levels, paused levels, loading/uncertain scenes and still-visible level outcomes remain protected unless the user explicitly confirms finished. Do not infer menu state from process age, phone sleep, a stale prior journal, or an old installed build. Verify the actual current process/state immediately before closure. Preserve saves/settings and rollback as usual; do not launch or wake the app merely to verify installation. Explicit current-session finished confirmation continues to authorize its closure.
+
+## PC controller vibration paused (user 2026-11-22)
+Disable PC controller vibration. Do not investigate, tune, fix or re-enable it until the user explicitly asks to revisit it. Preserve ordinary controller input and Android phone haptics, which are separate and remain enabled. Preserve the backend/history as paused work; future source merges must retain the disabled gate.
