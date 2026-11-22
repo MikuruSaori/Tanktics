@@ -211,6 +211,18 @@ Compatibility crushBody/resourceContact remain in source. The initial source tra
 
 Next bounded audit: compare ordinary profile-scoped combat constructor admission to authored weapon/projectile families and the matching tutorial/Trial enable path. If coverage is already complete, retain that evidence and move to concrete full-course limitations (Future4trajectory, baseline powerup/sheep assertions; Training6strategy is now reconciled), rather than invent a new subsystem. A demonstrated missing reachable owner becomes the next normal-playable candidate; no guessed combat rewrite or broad original-code rediscovery.
 
+## Current six-gate evidence audit (2026-11-21)
+
+| Gate | Current evidence | Remaining obligation |
+|---|---|---|
+| 1: forty real profiles/outcomes | Same installed optimized artifact passes all forty existing course suites; all eight Trial strategies have genuine native wins and timeouts. | Campaign/training controlled setups remain supporting evidence. Audit ordinary-player campaign completion next, starting with Stone Age 1; no claim of forty natural walkthroughs. |
+| 2: reachable systems | Ordinary host ledger, all forty navigation owners, all 35 original weapon callback families and Standard/Tough weapon visits verified. | Continue from demonstrated route gaps; this source audit does not prove every late birth or rare interaction. No unbound required weapon family found in this pass. |
+| 3: defects/comparisons | No open/in-progress items at current tracker read; installed crash fixes monitored. | Fourteen deferred records remain unfinished with concrete revisit conditions; two ready user checks retain user-only verdicts. Final disposition is not inferred from green tests. |
+| 4: shared ownership/lifetime | Combined native render/physics/cargo/contact/cleanup gates, normal exact-once navigation and weapon visits, prepared emission capacity/refusal checks pass. | Whole natural campaign route and representative crowded play remain narrower than subsystem contracts. |
+| 5: persistence/presentation/controls | Actual frontend save/load UI/files, original codec, results/progression/media/controller tests pass; actual native result snapshots pass before teardown. | Native result producer/frontend consumer contracts are not a natural end-to-end campaign win/save certificate. Deep crowded PC/phone frame consistency remains uncertified. |
+| 6: installed delivery | Exact ac00c542/DD37C65A normal shortcut installed; fresh profiles/rollback/geometry independently audited; private source/tag backed up. Android 1cd2c5f9/AB433F5E installed with preserved private state. | Concrete final acceptance package and explicit acceptance/main merge remain pending. No release promotion inferred. |
+
+Fresh weapon audit: normal-weapon-profiles and normal-weapon-profiles-tough each pass 336561 checks, forty profiles and 65160 actual weapon visits on installed source. Source dispatch equality covers all 35 nonzero original callbacks; native-weapon-batches passes 54485 checks. See newest PROGRESS entry for exact evidence/limits. No production behavior changed. Next primary validation candidate is normal-input Stone Age 1 combat-to-victory, replacing controlled-damage evidence only where stronger ordinary-route coverage is missing.
 ## Completion gate
 
 Development is ready for final acceptance when:
