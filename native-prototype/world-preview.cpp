@@ -738,7 +738,7 @@ int trainingSceneBoatNavigationTest(){try{require(SDL_Init(0),SDL_GetError());
  SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
 int trainingSceneTankAudioTest(){try{if(const char* scope=SDL_getenv("TANKTICS_AUDIO_CASE")){require(SDL_Init(0),SDL_GetError());const std::string name(scope);require(name=="medieval-carrier"||name=="industrial-carrier"||name=="future-carrier"||name=="carrier-eras","Unsupported audio case");sourceCarrierEraAudioTests(name=="medieval-carrier"?1:name=="industrial-carrier"?2:name=="future-carrier"?3:-1);SDL_Quit();return 0;}sourceCarrierEraAudioTests();continuousLoopRefillTests();sourceMapWideWarningTests();levelFactoryAudioTests();sourceSceneListenerAudioTests();}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}char name[]="tanktics",mode[]="--tank-audio-self-test";char* args[]={name,mode,nullptr};return worldMain(2,args);}
 #ifndef TANKTICS_WORLD_LIBRARY
-int main(int argc,char** argv){return worldMain(argc,argv);}
+int main(int argc,char** argv){if(const char* scope=SDL_getenv("TANKTICS_STARTUP_LEVEL"))if(std::string(scope)=="TKT-234-historical")return trainingSceneMedieval1StartupTest();return worldMain(argc,argv);}
 #endif
 
 int trainingSceneForeignExpiryTest(){try{require(SDL_Init(0),SDL_GetError());sourceEnemyScrapExpiryTests();SDL_Quit();return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
