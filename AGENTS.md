@@ -80,3 +80,6 @@ Core now owns all coordinated PC and Android source synchronization, release bui
 
 ## Coordination frequency (user 2026-11-21)
 Core owns both update paths. Do not send routine milestones or delivery/status updates to Sandbox. Contact that chat only for a concrete coordination need, such as overlapping edits, ownership or mobile-specific work requested there.
+
+## Background game sessions remain active (user 2026-11-22)
+The user wants to avoid Tanktics restarting while left in the background. Treat a running normal PC or Android process as an active user session even when backgrounded, the phone is asleep, or the latest mission journal says menu/victory/defeat. Before an update, check the actual identified normal game process. Do not force-stop, replace its executable/package, uninstall, restart or otherwise interrupt a running/background copy until the user explicitly confirms they have finished that session. Terminal journal state, elapsed time or sleeping display is not permission. Prepare source/tests/packages without interrupting it; keep a concrete pending delivery. If no normal app process is running, existing verified-install authorization still applies. Do not launch/wake the app merely to verify installation unless separately authorized. Hidden development test processes are distinct from the user's normal app.
