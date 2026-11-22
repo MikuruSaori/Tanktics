@@ -34,6 +34,14 @@ User-authorized intentional touchscreen modernization:250ms stationary world hol
 
 User requested that core development keep Android current with PC, preserving occasional Android-specific controls/menu changes. Shared fixes are integrated on codex/android-core-sync; platform delivery remains separate from main acceptance. Original Smooth Motion remains selected on both platforms.
 
+
+## Friendly tanks push loose tank parts — implemented candidate (2026-11-22)
+
+User replaces pass-through proposal with physical pushing. Opt-in FRIENDLY PART PUSHING in both New Stuff menus; default off. Only local friendly route queries omit dry grounded singleton tank parts, leaving genuine original native contact response to push them. Original occupancy stays authoritative for enemies and noneligible objects; held/falling/carried/assembled/protected parts remain obstacles. All four part kinds complete actual StoneAge1 controlled-placement route without health loss in O0 checks. Final optimized validation and installation pending; no user acceptance/main merge claimed.
+
+## Friendly part pushing — user requested, candidate only (2026-11-22)
+
+Friendly tanks should route through loose grounded tank-part clutter and physically push it aside. This supersedes the same user's initial request to ignore those collisions entirely; no pass-through code was implemented. Optional New Stuff control, initially opt-in; original navigation/collision mode retained. Use genuine contact response where suitable; preserve construction/magnet/cargo, falling-part interactions, enemies, rocks/resources, terrain/water and combat. Eligibility, physical viability, implementation and normal-level tests are still pending. Do not present this as original behavior or an installed feature. Current running/background apps must not be interrupted for delivery without user's finished-session confirmation.
 2026-11-20 native world-canvas prerequisite (tested, not installed): approved smooth redraws retain one native chrome progression per real game tick using a port-only graphic-allocation-owned redraw stamp. Native reveal program/percentages and explicit raw clock stepping remain unchanged. Training1/StoneAge1 repeated-frame and viewport tests verify stable source anchors/reveal state; padding does not expose offscreen water. This implements the existing smooth-presentation convention rather than a new gameplay rule.
 
 2026-11-20 TKT133 renderer integration prerequisite (implemented/tested, not installed): preserve user-accepted TKT155 final-color palette pulse through original cached/polygon queues by exact live graphic/packet ownership and one post-shading remap. Native shade/mode bytes and physical pickup eligibility are unchanged. Training1 actual mission objects exercise37 main packets/1956 covered changed pixels; cached/polygon blend, opaque overwrite, distortion and stale-generation checks pass. Normal playable identity remains6352d828 until full object-host activation is verified.
@@ -577,3 +585,7 @@ Cap mobile playback output at half amplitude across SDL gameplay/music/menu/outc
 ## Android window ownership compatibility (2026-11-22)
 
 Existing phone-native canvas and removed desktop Display roots remain approved mobile policy. TKT-232 platform correction makes all desktop aspect/resize fitting unavailable onAndroid, preserving supported fullscreen/style and actual phone geometry. This replaces the insufficient aspect-only guard; no game physics, settings, controls or rejected smoothing changes. It is platform compatibility for the existing modernization, not recovered1999behavior.
+
+## Android window ownership compatibility (2026-11-22)
+
+The existing phone-native canvas and removal of desktop Display controls remain the approved mobile presentation policy. TKT-232 exposed a platform adaptation error: Android SDL supports changing fullscreen style but has no desktop SetWindowSize hook. GameplayWindow::fit now leaves Android geometry to the platform; supported fullscreen transitions and the desktop aspect/fullscreen implementation are preserved. This is a compatibility correction to that existing mobile modernization, not recovered1999game behavior or a new gameplay rule.

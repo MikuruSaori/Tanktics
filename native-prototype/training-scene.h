@@ -76,6 +76,7 @@ struct TrainingSceneHost {
  void toggleSmoothMotion(){modernizations.smoothMotion=!modernizations.smoothMotion;changedModernizations();if(smoothMotionChanged)smoothMotionChanged(smoothMotion);}
  void toggleHighlight(){modernizations.highlight=!modernizations.highlight;changedModernizations();}
  void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
+ void toggleFriendlyPartPushing(){modernizations.friendlyPartPushing=!modernizations.friendlyPartPushing;changedModernizations();}
  void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
  bool widescreen=false,wide1610=false;
  std::function<void(bool,bool)> widescreenChanged{};
