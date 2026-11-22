@@ -42,12 +42,21 @@ struct MenuPastureBackdrop::State {
    }
    if(!found)break;chosen.seed=flockRoll()|1u;chosen.previousX=chosen.x;chosen.previousZ=chosen.z;chosen.direction=int(flockRoll()%8);chosen.timer=int(flockRoll()%181);chosen.clock.start(4,sheep.programs[4]);for(unsigned phase=flockRoll()%61;phase;--phase)chosen.clock.step(sheep.programs[4]);flock.push_back(chosen);
   }
+  #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
+  for(auto& grazer:flock)seedStartingActivity(grazer);
+  #endif
   std::sort(flock.begin(),flock.end(),[](const auto& a,const auto& b){return a.py<b.py;});
   if(flock.empty())throw std::runtime_error("No original grass cells visible beside menu");
   painted=~Uint64(0);
   SDL_Log("Menu pasture: actual hilly Training2 grass/water camera=%d,%d canvas=%dx480 original grazing401b sheep=%zu",int(camera.x),int(camera.y),width,flock.size());
  }
  uint32_t random(Grazer& g){g.seed^=g.seed<<13;g.seed^=g.seed>>17;g.seed^=g.seed<<5;return g.seed;}
+ void seedStartingActivity(Grazer& g){
+  const unsigned activity=random(g)%3;
+  if(activity){g.timer=0;step(g);if(activity==2)for(int n=0;n<128&&g.mode==2;++n)step(g);}
+  const auto& animation=sheep.programs[g.clock.program];unsigned cycle=0;for(const auto& frame:animation.frames)cycle+=unsigned(std::max(1,frame[1]&63));
+  for(unsigned phase=random(g)%cycle;phase;--phase)g.clock.step(animation);
+ }
  void program(Grazer& g,int index){if(!g.clock.selected(index))g.clock.start(index,sheep.programs[index]);}
  bool openGrass(double x,double z,const Grazer* self=nullptr)const{
   if(x<2||z<2||x>=ground.dimension-2||z>=ground.dimension-2||ground.material(x,z)!=1||ground.cells[ground.cell(x,z)].water||pastureKind[ground.cell(x,z)]!=1||!clearPlant(x,z))return false;
