@@ -1,3 +1,9 @@
+## TKT-262 INSTALLED in normal PC; Android shared batch next (2026-11-22)
+
+Source3d0fcb0292a780412bb3c8a7a100dfcfb1c58ea6 is installed through the normal Tanktics shortcut: EXE E56037842619629EEE513A0C07B889DE9ACD0B7E64BB38D2C724F00233979FD5, world3F67FD7EB7F6BBAA7A457E4F3FDF2454B33C85DDB6FE04C55EDAE870106B8147, unchanged mainFE73042AE70F2C0FC6CCB6C1F6C2854C03E77A1C9FBA91B4FD16F0BC0831180A. Fresh actual normal PC process absent; no close/launch. Independent audit PASS:3binaries/7privatefiles/3rollback/40geometry pairs. Recovery archive before-boulder-squash-visibility-20261122 preserves prior2d95/BF30010B. Same-candidate optimized focus389+206+80+34+46 PASS, with controlled lethal fixture scope stated below; older seven2d95gates retained historical, not rerun.
+
+TKT262 structured PC cosmetic validation requested, ready/rev7; completed original comparison remains in history. Shipping is not user acceptance. Android currently9a/B6E90C06, next coherent shared sync automatically queued; user returned home, so verify connectivity/actual session state at delivery readiness. No Sandbox overlap or phone operation yet.263/265 remain user-resolved, PC vibration repair remains paused, main unmerged. Full-port goal active; after this delivery use remaining concrete whole-course/native-render evidence gaps, not repeated completed input/velocity/collision recovery.
+
 ## TKT-262 cosmetic connected and optimized-tested; PC installation next (2026-11-22)
 
 Approved intentional modernization implemented at the actual native boulder/member damage boundary: retain original compressed-copy construction, lifetime, source death flags and shared pool pressure, but hide only that created native graphic. No damage, admission, RNG, score, explosion/debris or unrelated crush owner changes. Normal benchmark: Stone Age1, drop a boulder onto a tank until parts die; compressed tank-part copies are hidden while death/debris remain.
