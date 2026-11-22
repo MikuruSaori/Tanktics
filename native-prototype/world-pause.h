@@ -6,7 +6,7 @@ struct GameplayPausePanel {
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
  enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing};int page=0,selected=0;mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
- Action activate(int index){tankticsMobileHaptic();
+ Action activate(int index){tankticsMobileHaptic();if(page||index!=0)ControllerFeedback::ui();
   if(page==1){if(index==5){page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:index==3?ToggleZoom:ToggleTankPartPushing;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
   #ifdef __ANDROID__
@@ -19,7 +19,7 @@ struct GameplayPausePanel {
   return index==0?toggle():None;
  }
 
- Action toggle(){resetClock=true;return Toggle;}
+ Action toggle(){ControllerFeedback::ui();resetClock=true;return Toggle;}
  double elapsed(double dt,bool paused){if(resetClock){resetClock=false;return 0;}if(paused)return 0;activeSeconds+=dt;return dt;}
  Uint64 milliseconds()const{return Uint64(activeSeconds*1000); }
  static SDL_FRect button(int index,int page=0){auto row=GameplayPauseArt::option(index,page);row.x+=(W-640)/2;return row;}
@@ -30,7 +30,7 @@ struct GameplayPausePanel {
   if(paused&&page==3){if(k==SDLK_ESCAPE||k==SDLK_P||k==SDLK_RETURN||k==SDLK_KP_ENTER||k==SDLK_SPACE){tankticsMobileLayoutEditor(false);page=0;selected=2;feedback(1);}return None;}
 #endif
   highlight=true;
-  if(paused&&confirmMainMenu){if(k==SDLK_Y){confirmMainMenu=false;feedback(1);return MainMenu;}if(k==SDLK_N||k==SDLK_ESCAPE){confirmMainMenu=false;feedback(1);}return None;}
+  if(paused&&confirmMainMenu){if(k==SDLK_Y){ControllerFeedback::ui();confirmMainMenu=false;feedback(1);return MainMenu;}if(k==SDLK_N||k==SDLK_ESCAPE){ControllerFeedback::ui();confirmMainMenu=false;feedback(1);}return None;}
   if(k==SDLK_ESCAPE&&paused&&page){selected=page==2?2:1;page=0;feedback(1);return None;}
   if(k==SDLK_P||k==SDLK_ESCAPE){feedback(1);return toggle();}if(!paused)return None;
   if(k==SDLK_UP||k==SDLK_DOWN||k==SDLK_TAB){

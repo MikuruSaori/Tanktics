@@ -123,6 +123,8 @@
 !/native-prototype/campaign-save-tests.h
 !/native-prototype/campaign-save.h
 !/native-prototype/contact-terrain.cjs
+!/native-prototype/controller-feedback-tests.cpp
+!/native-prototype/controller-feedback.h
 !/native-prototype/crash-report.h
 !/native-prototype/high-scores.h
 !/native-prototype/indexed-font-scale.h

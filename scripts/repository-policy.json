@@ -324,6 +324,8 @@
     "native-prototype/indexed-font-scale.h",
     "android/tests/mobile-training-text.cpp",
     "native-prototype/world-outcome-audio.h",
-    "android/tests/outcome-audio.cpp"
+    "android/tests/outcome-audio.cpp",
+    "native-prototype/controller-feedback.h",
+    "native-prototype/controller-feedback-tests.cpp"
   ]
 }
