@@ -1,3 +1,10 @@
+## Coordinated PC/mobile reporting parity and TKT257 user closure (2026-11-22)
+
+Normal PC now installed sourcebdef6f47/EXEEC853ECA after six exact optimized diagnostic/field/moving/result/retirement scopes plus independent7private/3rollback/40geometry audit. This is diagnostic-only; normal game was not launched. Its retained retirement method block is byte/text-equal to this Android code after line normalization, so both platforms retain the same refusal witness. Android package remainsa3b44f5f/APK05228E95, prior7privatefiles/2saves preserved; sleeping-phone fresh startup still pending. No new Android build for core test-only changes.
+
+TKT257original comparison completed: starting motor stays unlit in original too. User explicitly permits closure if trigger already known/correct. Retained365100d7/39BF9F1Cactual produced-later-UID collision2175checks/66bright+native-pixel frames and source two-pass proof establish condition. Closedresolvedrev6under that conditional authority; comparisonoutcomecompleted preserved, not AI fix verification. No production field change, so existing installed Android already contains behavior; no eligible new shared field fix requires packaging. Core regression now correctly expects old-part no-flash and later-UID positive flash.
+
+TKT260deferredrev6remains unfinished/not monitoring, exact missing refusal pending; one essential diagnostic attempt already requested. New witness resumes immediately. Existing258/259userpasses retained. Fullgoal/mainacceptance still open; detailed latest core PROGRESS is authoritative for newPCidentity. No mobile process/private-state operation in this handoff update.
 ## User verdicts and crash dependency reconciled (2026-11-22)
 
 Tracker confirms actual USER passes: TKT258rev3resolved (mobile readability/wording) andTKT259rev3resolved (mobile win/loss music), at15:18UTC. Preserve explicit Android validation build/steps and generic PC-shortcut response snapshots as separate records; do not infer those PC hashes identify the phone. Prior pending-listening text below is historical. This is user acceptance of those fixes, not final port acceptance/main merge.
