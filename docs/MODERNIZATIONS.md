@@ -458,3 +458,6 @@ The existing phone-native canvas and removal of desktop Display controls remain 
 
 ## Controller first-swatch selection continuity (2026-11-22; candidate)
 The existing user-requested first-controller swatch initialization now has a tested candidate that runs once per level and preserves an already explicit tank selection. This is input modernization continuity, not recovered original behavior. Twelve actual original tank composition/selection/force-command checks pass; no full pickup reproduction, optimized delivery or installed change yet.
+
+### Boulder-kill tank-part squash suppression (user TKT-262,2026-11-22; queued)
+User confirmed the original game also emits compressed tank-part copies when boulders destroy a tank, then requested an easy cosmetic change suppressing that squash only for boulder-killed tank parts. Preserve explosion/debris and every other original squash interaction. This is approved intentional modernization, not an original-behavior defect; implementation remains queued after functional TKT-263.
