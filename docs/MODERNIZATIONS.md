@@ -599,3 +599,6 @@ Existing phone-native canvas and removed desktop Display roots remain approved m
 ## Android window ownership compatibility (2026-11-22)
 
 The existing phone-native canvas and removal of desktop Display controls remain the approved mobile presentation policy. TKT-232 exposed a platform adaptation error: Android SDL supports changing fullscreen style but has no desktop SetWindowSize hook. GameplayWindow::fit now leaves Android geometry to the platform; supported fullscreen transitions and the desktop aspect/fullscreen implementation are preserved. This is a compatibility correction to that existing mobile modernization, not recovered1999game behavior or a new gameplay rule.
+
+### Mobile Controls sensitivity arrows (user 2026-11-22)
+User requested native volume-style decrease/increase arrows beside crane sensitivity,5percent per tap, with Button Layout centered between heading and sensitivity. Intentional mobile interface modernization; no gameplay sensitivity curve/default change.

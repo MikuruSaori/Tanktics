@@ -67,7 +67,7 @@ bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c
 bool tankticsMobileControlsActive(){auto* c=MobileTouchControls::current;return c&&c->editing;}
 bool tankticsMobileControlsArranging(){auto* c=MobileTouchControls::current;return c&&c->arranging;}
 int tankticsMobileSensitivityPercent(){auto* c=MobileTouchControls::current;return c?int(std::lround(c->touchGain/c->defaultTouchGain*100)):100;}
-int tankticsMobileControlsSelection(){auto* c=MobileTouchControls::current;return !c?-1:c->controlsNavigation?c->controlsFocus:c->editAction==2?0:c->editAction==3?1:c->editAction==0?2:-1;}
+int tankticsMobileControlsSelection(){auto* c=MobileTouchControls::current;return !c?-1:c->controlsNavigation?c->controlsFocus:c->editAction==2?0:c->editAction==3?1:c->editAction==0?2:c->editAction==4?3:c->editAction==5?4:-1;}
 bool tankticsMobileControlsPressed(){auto* c=MobileTouchControls::current;return c&&(c->editFinger!=-1||c->controlsPressed);}
 void tankticsMobileControlsSound(const std::function<void(int)>& sound){if(auto* c=MobileTouchControls::current)c->controlsSound=sound;}
 void tankticsMobileAttackSelection(const std::function<bool()>& selected){if(auto* c=MobileTouchControls::current){c->attackSelection=selected;c->refreshAttackSelection();}}
