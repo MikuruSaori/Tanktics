@@ -7,10 +7,10 @@ struct GameplayPauseArt {
  std::vector<std::vector<uint8_t>> buttonFrames;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
- static int optionCount(int page){return page==1?5:4;}
- static bool checkbox(int index,int page){return page==1?index<4:page==2?index<3:false;}
+ static int optionCount(int page){return page==1?6:4;}
+ static bool checkbox(int index,int page){return page==1?index<5:page==2?index<3:false;}
  static SDL_FRect option(int index,int page=0){
-  if(page==1)return index<4?SDL_FRect{112,200.0f+index*40,416,32}:SDL_FRect{130,364,380,32};
+  if(page==1)return index<5?SDL_FRect{112,196.0f+index*35,416,32}:SDL_FRect{130,374,380,32};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
   return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
  }
@@ -87,9 +87,9 @@ struct GameplayPauseArt {
   text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",320,168);
   if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);text(controller?"X / O":"Y / N",320,334);text(controller?"O TO CANCEL":"ESC TO CANCEL",footerCenter,footerTop);return pixels;}
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
-  const std::array<std::string,5> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","BACK"}};
+  const std::array<std::string,6> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","FRIENDLY PART PUSHING","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
-  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
+  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.friendlyPartPushing},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
 
   for(int i=0;i<optionCount(page);i++){const auto row=option(i,page);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}
   text(controller?"OPTIONS TO RESUME":"ESC / P TO RESUME",footerCenter,footerTop);return pixels;
