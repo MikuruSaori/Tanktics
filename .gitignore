@@ -260,6 +260,7 @@
 !/native-prototype/world-weapon20.h
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
+!/scripts/check-android-window.cjs
 !/scripts/check-water-culling.cjs
 !/scripts/configure-git.ps1
 !/scripts/inspect-mission-briefing.cjs

@@ -434,3 +434,7 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 2026-11-20 requested responsive Smooth Motion split installed in normal core source96c619ee/EXE697F2F30 after11exact optimized checks. All core inputs use latest resolved crane/magnet/current held-stack positions while camera/free bodies interpolate. TKT231 structured user validation pending. Existing physics, inputs, sensitivities and frame pacing unchanged; no hardware latency measurement/main/release acceptance inferred.
 
 2026-11-20 USER REJECTED responsive Smooth Motion split after testing; explicitly requested old behavior. Restored original camera/crane/held/free interpolation in source and exact normal4ab7651e/DF89B4B3 build. Earlier responsive proposal/installation entries are historical and superseded. TKT231 validation withdrawn/deferred; do not re-enable unless user explicitly requests reconsideration.
+
+## Android window ownership compatibility (2026-11-22)
+
+The existing phone-native canvas and removal of desktop Display controls remain the approved mobile presentation policy. TKT-232 exposed a platform adaptation error: Android SDL supports changing fullscreen style but has no desktop SetWindowSize hook. GameplayWindow::fit now leaves Android geometry to the platform; supported fullscreen transitions and the desktop aspect/fullscreen implementation are preserved. This is a compatibility correction to that existing mobile modernization, not recovered1999game behavior or a new gameplay rule.
