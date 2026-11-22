@@ -211,6 +211,10 @@ Compatibility crushBody/resourceContact remain in source. The initial source tra
 
 Next bounded audit: compare ordinary profile-scoped combat constructor admission to authored weapon/projectile families and the matching tutorial/Trial enable path. If coverage is already complete, retain that evidence and move to concrete full-course limitations (Future4trajectory, baseline powerup/sheep assertions; Training6strategy is now reconciled), rather than invent a new subsystem. A demonstrated missing reachable owner becomes the next normal-playable candidate; no guessed combat rewrite or broad original-code rediscovery.
 
+## Final audio lifecycle evidence reconciled (2026-11-21)
+
+Corrected O0 final-scene-audio-prefix-v1 passes the full --world-tank-audio-test, including genuine camera/boat/sheep playback,46integrated tank stream checks and33win/loss stream ownership checks across all8clips. Only obsolete test startup/crane setup changed; production audio/normal builds unchanged. This is not a fresh pass of the installed binary's old failing CLI; preserve artifact boundaries and dummy-backend/hardware-mix limits. Next inspect existing normal-host profiler/cadence for a faithful steady Future5 measurement, not more autoplay tuning or a fabricated stress scene.
+
 ## Catapult validation boundary reached (2026-11-21)
 
 The one bounded catapult attempt completes the real first-receiver prefix but does not earn rank before its strategy limit. Preserve this unfinished natural-campaign evidence; stop autoplay tuning unless new required integration/comparison/emitter evidence warrants it. Next independent final gate: correct the stale sourceSceneListenerAudioTests startup prefix demonstrated by installed --world-tank-audio-test, then finish actual listener/tank/outcome audio lifecycle checks. No gameplay change, new install, full victory or completion claim.
