@@ -602,3 +602,6 @@ The existing phone-native canvas and removal of desktop Display controls remain 
 
 ### Mobile Controls sensitivity arrows (user 2026-11-22)
 User requested native volume-style decrease/increase arrows beside crane sensitivity,5percent per tap, with Button Layout centered between heading and sensitivity. Intentional mobile interface modernization; no gameplay sensitivity curve/default change.
+
+### Momentary mobile force attack (user 2026-11-22)
+Replaces persistent two-finger Attack mode. Second finger on play area previews native Ctrl targeting; release both to issue one force-attack at the crane current position, then clear owned Ctrl. No separate finger-based aim point. Preserve pinch/drag/control cancellation and touch-specific training wording. PC vibration separately disabled/repair paused by explicit user instruction; phone haptics unaffected.

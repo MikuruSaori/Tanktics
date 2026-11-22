@@ -41,7 +41,7 @@ std::string mobileTrainingControlText(const std::string& text){
   {"Left-click above your tank to select it.","Move your crane above your tank, then tap the play area to select it."},
   {"Then left-click above the switch to order your tank to move onto it.","Move your crane above the switch, then tap the play area to order your tank onto it."},
   {"To speed this process up, use the Cruise Control 'C' key or the Thrust 'V' key.","To move faster, use the on-screen joystick."},
-  {"To burn trees, hold down the 'CTRL' key and left-click above the tree to force your tank to attack.","Select your tank and move your crane above the tree. Tap with two fingers to turn force attack on, then tap the play area to attack. Tap with two fingers again to turn force attack off."},
+  {"To burn trees, hold down the 'CTRL' key and left-click above the tree to force your tank to attack.","Select your tank and move the crane above the tree. Place two fingers on the play area to show the attack cursor. Lift both fingers to order the force attack at the crane."},
   {"Use the magnet to pick up objects, toggle the magnet on and off by clicking the right mouse button.","Tap the Magnet button to turn the magnet on or off. Move your crane above an object to pick it up."},
   {"When you are above an enemy, your cursor will change to the attack cursor.","Move your crane above an enemy. Your cursor will change to the attack cursor."},
   {"With the attack cursor displayed, left-click to order your tank to attack.","With the attack cursor displayed, tap the play area to order your tank to attack."},

@@ -36,7 +36,7 @@ int main(){try{
     if(mobile!=text)check(lines.empty()||lines.back().y+font.lineHeight<=250,"Every rewritten touch instruction fits the original message region");
    }
    if(course==1&&id==64)check(mobile.find("Tap the Magnet button")!=std::string::npos,"Actual magnet lesson names the on-screen button");
-   if(course==1&&id==51)check(mobile.find("two fingers")!=std::string::npos&&mobile.find("off")!=std::string::npos,"Force-attack lesson teaches the actual toggle and exit gesture");
+   if(course==1&&id==51)check(mobile.find("Place two fingers")!=std::string::npos&&mobile.find("Lift both fingers")!=std::string::npos&&mobile.find("at the crane")!=std::string::npos&&mobile.find("turn force attack")==std::string::npos,"Force-attack lesson teaches momentary preview/release at the crane without a toggle");
    if(course==3&&id==11)check(mobile.find("supply panel")!=std::string::npos,"Health/line lesson names the real Tab touch target");
   }
   check(at==bytes.size(),"All actual course messages were audited");

@@ -8,12 +8,13 @@
 struct MobileTouchGesture {
  static constexpr double dragThreshold=4;
  static constexpr double holdSeconds=.25;
- enum Kind{Motion,Command,Magnet,MultiClick,AttackToggle};struct Action{Kind kind;double x=0,y=0;};
+ enum Kind{Motion,Command,Magnet,MultiClick,AttackPreview,AttackCommand,AttackCancel};struct Action{Kind kind;double x=0,y=0;};
  std::function<void(Action)> emit;
  std::set<SDL_FingerID> fingers;SDL_FingerID primary=-1;
  bool dragged=false,multiple=false,held=false,attackCandidate=false;SDL_FingerID secondary=-1;double secondaryX=0,secondaryY=0;double startX=0,startY=0,x=0,y=0,down=0;
- void reset(){fingers.clear();primary=secondary=-1;dragged=multiple=held=attackCandidate=false;}
- void cancelChord(){attackCandidate=false;multiple=true;}
+ void reset(){cancelAttack();fingers.clear();primary=secondary=-1;dragged=multiple=held=attackCandidate=false;}
+ void cancelAttack(){if(attackCandidate){attackCandidate=false;if(emit)emit({AttackCancel});}}
+ void cancelChord(){cancelAttack();multiple=true;}
  bool holdEligible()const{return primary!=-1&&!dragged&&!multiple&&fingers.size()==1;}
  void advance(double now){if(holdEligible()&&!held&&now-down>=holdSeconds){held=true;if(emit)emit({MultiClick,x,y});}}
  bool anchoring(double now)const{return primary!=-1&&dragged;}
@@ -22,13 +23,13 @@ struct MobileTouchGesture {
   if(type==SDL_EVENT_FINGER_DOWN){
    if(fingers.count(id))return;
    if(fingers.empty()){primary=id;secondary=-1;startX=x=px;startY=y=py;down=now;dragged=multiple=held=attackCandidate=false;}
-   else if(fingers.size()==1&&primary!=-1&&secondary==-1){attackCandidate=!dragged&&!held&&!multiple&&now-down<=.15;secondary=id;secondaryX=px;secondaryY=py;multiple=true;}
+   else if(fingers.size()==1&&primary!=-1&&secondary==-1){attackCandidate=!dragged&&!held&&!multiple;secondary=id;secondaryX=px;secondaryY=py;multiple=true;}
    else cancelChord();
-   fingers.insert(id);return;
+   fingers.insert(id);if(attackCandidate&&id==secondary&&emit)emit({AttackPreview});return;
   }
   if(!fingers.count(id))return;
-  if(id==secondary&&std::hypot(px-secondaryX,py-secondaryY)>=dragThreshold)attackCandidate=false;
-  if(id==primary&&std::hypot(px-startX,py-startY)>=dragThreshold)attackCandidate=false;
+  if(id==secondary&&std::hypot(px-secondaryX,py-secondaryY)>=dragThreshold)cancelAttack();
+  if(id==primary&&std::hypot(px-startX,py-startY)>=dragThreshold)cancelAttack();
   if(type==SDL_EVENT_FINGER_MOTION&&id==primary){
    const double dx=px-x,dy=py-y;
    const bool starting=!dragged&&std::hypot(px-startX,py-startY)>=dragThreshold;
@@ -37,14 +38,14 @@ struct MobileTouchGesture {
    x=px;y=py;return;
   }
   if(type==SDL_EVENT_FINGER_UP||type==SDL_EVENT_FINGER_CANCELED){
-   if(type==SDL_EVENT_FINGER_CANCELED)attackCandidate=false;
+   if(type==SDL_EVENT_FINGER_CANCELED)cancelAttack();
    if(id==primary){
     const bool normal=type==SDL_EVENT_FINGER_UP;
     if(normal&&!multiple&&!dragged&&std::hypot(px-startX,py-startY)<dragThreshold){advance(now);if(!held&&emit)emit({Command,px,py});}
     primary=-1;
    }
    fingers.erase(id);
-   if(fingers.empty()){if(attackCandidate&&now-down<=.30&&emit)emit({AttackToggle});attackCandidate=false;secondary=-1;}
+   if(fingers.empty()){const bool commit=attackCandidate;attackCandidate=false;secondary=-1;if(commit&&emit)emit({AttackCommand});}
   }
  }
 };
