@@ -1,3 +1,7 @@
+## Shared PC selection fix merged for next Android batch (2026-11-22)
+
+Merged full verified PC8228f314 ancestry; retain mobile momentary attack, bright palette/touch/haptics/training and disabled PC vibration. Conflicts are documentation/Android menu help and desktop-only test wrappers/signatures/scopes, reconciled mechanically; new selection/pickup tests guarded, retained deferred pile test arguments supported. No new gameplay physics/combat change. Fresh mobile input check/build/readback next; installed phone still9b18679a/D7E7D17A until delivery.
+
 ## First-controller selection correction INSTALLED on PC (2026-11-22)
 
 Normal Tanktics shortcut source8228f314e74efc4e70b5c0758e8de7886a8e19be / EXE5FDCA9F87353528ECFD4440BF77CAAFBD14765BCB5B60060F90C107F2AA46674, world99D2A4C7/main4DC62EBE installed after four fresh optimized scopes: force-attack-selection12, force-attack-pickup785, normal-native-hover and frontend-options203. Independent installed3binary/7private/3rollback/40geometry audit PASS. Actual normal game absent; no close/launch. Archive before-force-attack-input-20261122 retains fd156 rollback and all private profiles. Initial controller swatch initialization now runs once and preserves explicit manual tank selection. PC vibration remains disabled; no force-attack mapping/native damage/pickup changes.

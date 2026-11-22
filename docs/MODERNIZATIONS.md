@@ -605,3 +605,6 @@ User requested native volume-style decrease/increase arrows beside crane sensiti
 
 ### Momentary mobile force attack (user 2026-11-22)
 Replaces persistent two-finger Attack mode. Second finger on play area previews native Ctrl targeting; release both to issue one force-attack at the crane current position, then clear owned Ctrl. No separate finger-based aim point. Preserve pinch/drag/control cancellation and touch-specific training wording. PC vibration separately disabled/repair paused by explicit user instruction; phone haptics unaffected.
+
+### Controller initial selection continuity (2026-11-22)
+Shared PC correction preserves an explicit tank selection on the first controller handoff and initializes the automatic swatch once. Mobile touch gestures/palette remain unchanged. This extends existing input modernization, not original native behavior.
