@@ -1,3 +1,6 @@
+## TKT-260 stationary regression completed; no active build/test handles (2026-11-22)
+
+Same v10 binary captured-guided-lava stationary course also passes: genuine rebuild202visits,46shots/8actual guided shots/one protected native lava impulse witness. Existing stationary assertions retained after normal-host test corrections. Moving wide native-render1800-frame course already passed; both remain non-reproductions, not crash fixes. Handle32860 is terminal. Core source4a5f4ab2 preserves tests; Androida3b44f5f/05228E95 installed diagnostic-only, fresh awake startup pending. Await one requested diagnostic run/new failure capture; TKT260 remains AI-owned in_progress and no user acceptance/monitoring claimed.
 ## TKT-260 user scenario mapped to normal host; moving native-render course passes, crash unresolved (2026-11-22)
 
 User confirms: original StoneAge5 starting tank, remove radar with magnet, add nearby Part-o-Matic loose boulder-roller weapon12, replace radar, force attack other original starting tank, and drive both/change distance. TKT260/id251/rev4 remains in_progress. Prior errors TKT051/059 are genuinely user-resolved; do not reopen them. TKT151 was a distinct L6/type27 protected-tread area-owner fix (20c0edd1), not proof this L4/type7 recurrence is addressed.
