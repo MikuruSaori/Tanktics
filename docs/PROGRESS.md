@@ -1,3 +1,9 @@
+## Bounded drawing-allocation experiment (2026-11-22)
+
+Current installed PC53b832c3/C2F191C2 and Android7e8c56d9/C9EDD543 unchanged. Extracted actual expandWorldIndices benchmark rejects paired-palette lookup:3synthetic index patterns retain exact odd-width/padding pixels but original0.248..0.259ms beats paired0.259..0.395ms. Evidence under native-prototype/bin/build-archive/expansion-pair-experiment-20261122; no production expansion/cache change.
+
+Next measured candidate is bounded reservation of existing native sprite/polygon pixel-job vectors. Existing algorithm/admission/order/palette/addresses remain; reserve at most1024jobs within the input footprint, avoiding repeated vector growth. Existing normal native surface fixture compares allocation0 versus1024 on SAME real Future5packet lists at854/1708width, all pixels/packet mutations/RNG/tick and32MB reuse bound, with alternating timing order. Also measures real frame staging to avoid guessing the residual. Source implemented for experiment, UNVERIFIED/NOTinstalled until measured gain plus focused original raster/normal-host checks. Reject/revert if not useful; no broad native owner rewrite or demonstration scene.
+
 ## Results continuity audit and actual current-PC pacing sample (2026-11-22)
 
 Previous goal turn made progress:60installed-candidate gates and audited Android delivery. Fresh tracker version1383 still has no open/in_progress item;254original comparison remains ready/rev3. Results audit inspected normal playLevelPreview terminal export before teardown, native sourceCaptureMissionResults, enterScene showResults/showTrialResults gates, Menu beginResults/leaveResults, actual high-score store and campaign Save/Load consumer. No missing hook or gameplay defect found; no refactor, duplicate result owner, temporary adapter or new test scene added.
