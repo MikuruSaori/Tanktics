@@ -4,6 +4,8 @@ Updated 2026-11-21. Objective: complete the faithful original game, retain appro
 
 ## Current position
 
+Latest2026-11-21Trial7completefoundation10559O0andcapcontract1053pass withactualprojectilevictory530ticksremaining; legaldrywaypointavoidsoriginalmudpenalty andnormalcrane/tankparallelwork. Trial8normalinputvictory/timeout780O0passes31ticksremaining. No gamecodechange/newinstall. Nextoneoptimizedcandidate consolidatesexistingall40mission/outcome, sharednativeandfrontendchecks; assistantsetup/evidenceboundsstayexplicit. Fullnativeport/finalacceptance unproven.
+
 Latest2026-11-21Trial8normal-inputcourse passes780O0checks withgenuinevictory31ticksremainingandpassivetimeout. Fixture-onlynativeattachmentobservationandnearbydryparkingavoidunnecessarywaits; originalgameunchanged. Trial1..6and8nowhavegenuinesuccess/failure routes, withdistincthistoricalcandidate/evidence limits. Trial7naturalvictoryandfinalsameoptimizedcandidatefullgamecertificationremain. PC661/DA3B2FF6andAndroidc48/591B2EC8unchanged.
 
 Latest2026-11-21: PC661c0668/DA3B2FF6 and Androidc48d8586/591B2EC8 are installed/audited. Trial1 original navigation hookup restored; genuinefour-tankvictory182ticksremaining andidle timeout pass. PC9optimizedgates, Android3322SDL+55groupchecks and signed package/private-state/readback/coldlaunch audits pass. Final frontendmenu audit already passes; no main merge. Trial7/8natural victories and fullfinal certification remain. Pre-existing Trial2carry-observer assertion fails identicallypriorbaseline; fullTrial2genuinevictory/timeout and251damage/render pass, retainthatdistinction.
