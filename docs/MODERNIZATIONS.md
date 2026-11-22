@@ -608,3 +608,6 @@ Replaces persistent two-finger Attack mode. Second finger on play area previews 
 
 ### Controller initial selection continuity (2026-11-22)
 Shared PC correction preserves an explicit tank selection on the first controller handoff and initializes the automatic swatch once. Mobile touch gestures/palette remain unchanged. This extends existing input modernization, not original native behavior.
+
+### TKT-262 boulder-only tank-part squash (user2026-11-22; queued)
+User confirmed original squash and requested an easy cosmetic suppression only for boulder-killed tank parts; preserve debris/explosion and other squash. Approved modernization, not a native fidelity defect; queued after functional TKT-263 delivery.

@@ -1,3 +1,7 @@
+## Verified PC detached-part correction merged for Android (2026-11-22)
+
+Full2d95ec0c ancestry merged, preserving mobile momentary attack/palette/touch/haptics and Android host event/present/magnet/finalization paths. Conflicts resolved in documentation, desktop-only test declarations/scopes and exact equivalent end-of-scene result publication; actual scene target range correction retained. Prior mobile d98f/49ECEAAD remains installed until fresh build/backup/readback. New merged source includes factored result publication and native QA evidence, not additional gameplay rules. Next fresh mobile SDL/input test and ARM64/Java package.
+
 ## TKT263 actual detached-part fix INSTALLED on PC (2026-11-22)
 
 Normal PC source2d95ec0c01b2445d0b2aac0389a20d96b5d4b990 / EXEBF30010BD903584C754A86D05099DBF7AC4F843DC0E9FDFF1D553045A2097653, world19959F46/mainFE73042A installed after7same-candidate optimized gates: detached radar+post-split factory encoding, ordinary pickup, selection continuity, actual native hover, normal crate/factory input, frontend203 and actual native victory/result/save-load86+17. Independent3installedbinary/7private/3rollback/40geometry audit PASS. Actual normal process absent; no close/launch. Archive before-detached-part-targeting-20261122 preserves prior8228/5FD rollback and private state.
