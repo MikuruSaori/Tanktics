@@ -946,7 +946,17 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   carrier.appliedMagnetAttractionPoint=[this](){std::array<int32_t,3> point;if(!nativeMagnetAttractionPoint(nativeCarrierTransformActors[2],point))throw std::runtime_error("Ordinary magnet lost actual applied attraction point");return SourceCombat::worldPoint(point);};
   carrier.attachmentChanged=[this](int id,bool attached){if(!attached&&(NativePhysicalLinks::same(actorOwners.body(id),nativeCarrierLoad)||(nativeCarrierLoad.slot>=0&&!actors.valid(nativeCarrierLoad))))nativeCarrierLoad={};syncNativePhysicalBody(id);nativeCarrierLoadContactBounds(id,attached);if(attached)publishPlayableCarriedBodyPose();};
   carrier.nativeCaptureAdmission=[this](int body){return playableComponentMagnetCaptureAdmission(body);};
-  carrier.magnetToggled=[this](){const int result=cancelNativeMagnetSelection(nativeCarrierTransformActors[2]);if(result!=MagnetSelectionCancelled&&result!=MagnetSelectionNoIndex)throw std::runtime_error("Native magnet toggle lost original477800 cancellation");};
+  carrier.magnetToggled=[this](){
+   const auto magnet=nativeCarrierTransformActors[2];
+   //477750 off:48b060 release precedes4778b0 local-velocity clear,
+   //then477800 forgets the selected UID on BOTH toggle edges.
+   if(!carrier.magnetArmed){
+    if(!nativePlayerTankRosters.countKnown)throw std::runtime_error("Native magnet off lost original player count");
+    const int cleared=zeroNativeMagnetSelectionVelocity(magnet,nativePlayerTankRosters.activeCount);
+    if(cleared!=MagnetSelectionVelocityCleared&&cleared!=MagnetSelectionNeedsCandidate&&cleared!=MagnetSelectionNoIndex)throw std::runtime_error("Native magnet off lost original4778b0 velocity clear");
+   }
+   const int result=cancelNativeMagnetSelection(magnet);if(result!=MagnetSelectionCancelled&&result!=MagnetSelectionNoIndex)throw std::runtime_error("Native magnet toggle lost original477800 cancellation");
+  };
   carrier.sceneObstacleAdmission=[this](ContactVector destination,int heading,const ContactObstacle* obstacle){return nativeCarriedReceiverAdmission(destination,heading,obstacle);};
   carrier.bodySweepAdmission=[this](ContactVector destination,int heading,int group){if(carrier.attached||carrier.held<0||group!=level.components.pieces[carrier.held].group)return true;const auto actor=actorOwners.body(carrier.held);if(!nativeIndependentPhysicalOwned(actor))return true;return nativeCarrierPairAtDestination(destination,heading,actor).status!=NativeActorContactSelection::Miss;};
   physics.anchoredParent=[this](int group)->const ContactObstacle*{if(group<0||group>=int(level.components.stacks.size())||level.components.stacks[group].size()!=1)return nullptr;const auto* s=worker(level.components.stacks[group].front());return s&&s->factory>=0?&physics.world.obstacles[factories[s->factory].obstacle]:nullptr;};
