@@ -137,8 +137,13 @@ bool indexedWorldFrame(const World& world,const Camera& camera,std::vector<uint8
  const int left=clip?std::max(0,(*clip)[0]):0,top=clip?std::max(0,(*clip)[1]):0,right=clip?std::min(width,(*clip)[2]):width,bottom=clip?std::min(height,(*clip)[3]):height;
  if(left>=right||top>=bottom)return true;
  const int groundLeft=int(std::clamp<int64_t>(-int64_t(x),left,right)),groundRight=int(std::clamp<int64_t>(int64_t(world.w)-x,groundLeft,right));
- for(int row=top;row<bottom;++row){auto* target=pixels.data()+size_t(row)*pitch;const int64_t sy=int64_t(y)+row;
-  const auto skySpan=[&](int from,int to){if(!sky)std::fill(target+from,target+to,uint8_t(0));else for(int col=from;col<to;++col)target[col]=WorldSky::sampleIndex(col+skySampleX,row+skySampleY,view,*colors,fixed);};
+ std::vector<uint16_t> skyColumns;
+ for(int row=top;row<bottom;++row){auto* target=pixels.data()+size_t(row)*pitch;const int64_t sy=int64_t(y)+row;size_t skyRow=0;bool skyRowKnown=false;
+  const auto skySpan=[&](int from,int to){if(from>=to)return;if(!sky){std::fill(target+from,target+to,uint8_t(0));return;}
+   // The existing texel mapping separates X and Y. Evaluate each displayed
+   // column once per frame and each exposed row once, retaining its exact rounding.
+   if(skyColumns.empty()){skyColumns.resize(size_t(right-left));for(int col=left;col<right;++col)skyColumns[col-left]=uint16_t(WorldSky::texel(view.displayX(col+skySampleX),0,view.motionX,0,fixed));}
+   if(!skyRowKnown){skyRow=WorldSky::texel(0,view.displayY(row+skySampleY),0,view.motionY,fixed);skyRowKnown=true;}for(int col=from;col<to;++col)target[col]=(*colors)[skyRow+skyColumns[col-left]];};
   if(sy<0||sy>=world.h){skySpan(left,right);continue;}skySpan(left,groundLeft);skySpan(groundRight,right);if(groundLeft==groundRight)continue;
   const size_t source=size_t(sy)*world.w+size_t(int64_t(x)+groundLeft);const int count=groundRight-groundLeft;const auto* ground=world.indexed.data()+source;
   if(!sky){std::copy_n(ground,count,target+groundLeft);continue;}
