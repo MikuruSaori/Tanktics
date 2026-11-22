@@ -1,3 +1,7 @@
+## Remaining collision fallback reachability narrowed (2026-11-22)
+
+40normal profiles x32updates: zero compatibility physical roots/legacy outcomes,1441startup/frame checks. Later actual black-sheep crush and SA2double-crate/seven-output/native-assembly course also assertzero fallback,6395assembly-route checks over5481updates;7privatefiles unchanged. Corrected only stale test bootstrap, not gameplay. Retain legacy helpers required by nonnative tests; this does not prove all rare/deferred branches or newborn powerups (none born here). The ledger no longer supports treating ordinary crushing as an unintegrated native system; next use a concrete whole-course/native-render gap. Exact artifacts/limits in PROGRESS.
+
 ## Latest campaign-result bridge and coordinated delivery (2026-11-22)
 
 Current merged ff690cdb O1source passes actual Medieval6 victory/two-failure86 +17same-result statistics/record/save/fresh-load plus12selection/785normal pickup-force command checks;7private files preserved per scope. This closes the campaign snapshot-to-file boundary with normal host publication factored once, preserving controlled post-combat setup limits. PC8228/5FDCA9F8 and Androidd98f/49ECEAAD have the verified selection correction; Android retains new momentary two-finger attack. Final acceptance and deferred witnesses remain open; source-only refactor not a new installed gameplay feature.
