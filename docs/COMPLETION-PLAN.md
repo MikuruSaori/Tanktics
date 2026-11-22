@@ -1,3 +1,6 @@
+## Ordinary liquid transfer evidence added (2026-11-22)
+
+Sourcefd89f201: one O0 candidate passes actual crane-command pickup, authored liquid1 entry, recapture, native pixel output and normal cleanup for Training1 loose motor (1282checks/294updates,12visible particles/4physical births), StoneAge1 boulder (2258/481,12/3) and StoneAge1 sheep (2288/479,55/8). Seven protected files unchanged per scope. No pose/terrain/RNG/mission/rank/health writes. This closes the identified input-route coverage gap for these families/material, using the existing normal owners; it is not a new installed feature or all-material/all-level/final-game certificate. Original16(non-sheep)/64(sheep) exposure windows are retained; the motor's late capture does not justify extending them. Actual native draw-packet observers replace use of a compatibility provider in this new course; older isolated fixtures retain that explicit dependency. PCa8/Android6aa unchanged, main unmerged. Next inspect actual Trial1 timer/outcome evidence before implementing another certificate, preserving already completed frontend/persistence work.
 # Tanktics completion plan
 
 Updated 2026-11-22. Objective: complete the faithful original game, retain approved modernizations, and deliver the combined normal Tanktics application. This is the current execution plan, not a declaration of completion.
