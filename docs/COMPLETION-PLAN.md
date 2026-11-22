@@ -1,3 +1,7 @@
+## Same actual campaign victory -> results -> persistence boundary closed (2026-11-22)
+
+Retained sourcea951c00f O1objects now executed:86original Medieval6 victory/two failures plus17same actual captured result through normal statistics/leaderboard/Save/fresh Load PASS;7private files unchanged. Controlled post-combat setup retained. This closes the disjoint-snapshot evidence gap, not all natural courses or final acceptance. No new playable behavior or reinstall for refactor alone. Current user-ticket selection candidate remains separate; see PROGRESS.
+
 ## Current coordinated diagnostic delivery and original-field closure (2026-11-22)
 
 Normal PCsourcebdef6f47/EXEEC853ECA installed after six focused optimized scopes and independent7private/3rollback/40geometry audit. FrontendB9unchanged. This is diagnostic-only, matching already installed Androida3b44f5f/APK05228E95; no new gameplay or260fix. Prior6bcall40outcome proof remains historical, newer Training7/8native course and Medieval6result evidence explicitly separate. TKT257user's original no-flash observation matches port and retained later-UID positive flash proof; user conditional resolution authorized, nowresolvedrev6with corrected two-case regression. TKT260remains unfinished/deferred for exact runtime refusal; new capture immediately resumes. Main/final acceptance still open; preserve paused231and pending197user verdict. Detailed exact installed identities/limits in PROGRESS.
