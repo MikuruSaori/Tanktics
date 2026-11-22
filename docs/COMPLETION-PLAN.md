@@ -211,6 +211,9 @@ Compatibility crushBody/resourceContact remain in source. The initial source tra
 
 Next bounded audit: compare ordinary profile-scoped combat constructor admission to authored weapon/projectile families and the matching tutorial/Trial enable path. If coverage is already complete, retain that evidence and move to concrete full-course limitations (Future4trajectory, baseline powerup/sheep assertions; Training6strategy is now reconciled), rather than invent a new subsystem. A demonstrated missing reachable owner becomes the next normal-playable candidate; no guessed combat rewrite or broad original-code rediscovery.
 
+## Ordinary campaign-route continuation (2026-11-21)
+
+Stone Age 1 normal opening now passes 1749 O0 checks across 579 actual updates, reaching the authored amphibious-tread trigger with ordinary movement and retiring original protection. The first full-route attempt attacked a protected receiver prematurely; repeated boulder drops are rejected strategy evidence, not a physics defect. Source mission prerequisites are retained in PROGRESS. Next genuine tread transfer/reassembly and first receiver opening/attack; full normal campaign victory remains unfinished. This does not require new engine recovery unless that actual route demonstrates a missing connection. Installed PC/Android unchanged by test-only work.
 ## Current six-gate evidence audit (2026-11-21)
 
 | Gate | Current evidence | Remaining obligation |
