@@ -1,3 +1,7 @@
+## Latest campaign-result bridge and coordinated delivery (2026-11-22)
+
+Current merged ff690cdb O1source passes actual Medieval6 victory/two-failure86 +17same-result statistics/record/save/fresh-load plus12selection/785normal pickup-force command checks;7private files preserved per scope. This closes the campaign snapshot-to-file boundary with normal host publication factored once, preserving controlled post-combat setup limits. PC8228/5FDCA9F8 and Androidd98f/49ECEAAD have the verified selection correction; Android retains new momentary two-finger attack. Final acceptance and deferred witnesses remain open; source-only refactor not a new installed gameplay feature.
+
 ## Same actual campaign victory -> results -> persistence boundary closed (2026-11-22)
 
 Retained sourcea951c00f O1objects now executed:86original Medieval6 victory/two failures plus17same actual captured result through normal statistics/leaderboard/Save/fresh Load PASS;7private files unchanged. Controlled post-combat setup retained. This closes the disjoint-snapshot evidence gap, not all natural courses or final acceptance. No new playable behavior or reinstall for refactor alone. Current user-ticket selection candidate remains separate; see PROGRESS.
