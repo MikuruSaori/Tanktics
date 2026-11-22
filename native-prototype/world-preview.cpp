@@ -135,7 +135,17 @@ bool indexedWorldFrame(const World& world,const Camera& camera,std::vector<uint8
  if(width<=0||height<=0||pitch<width||pixels.size()!=size_t(pitch)*height||world.w<1||world.h<1||world.indexed.size()!=size_t(world.w)*world.h||world.palette.size()!=256||world.palette[0]!=0xff000000u)return false;
  const bool sky=skyEnabled&&!world.skyCoverage.empty();if(sky&&world.skyCoverage.size()!=world.indexed.size())return false;const auto* colors=sky?&WorldSky::indexedTextureIndices(world.palette,world.skyLevel):nullptr;WorldSky::View view;if(skyView)view=*skyView;else{view.motionX=camera.x;view.motionY=camera.y;}const bool fixed=WorldSky::profile(world.skyLevel).night();const int x=int(camera.x),y=int(camera.y);
  const int left=clip?std::max(0,(*clip)[0]):0,top=clip?std::max(0,(*clip)[1]):0,right=clip?std::min(width,(*clip)[2]):width,bottom=clip?std::min(height,(*clip)[3]):height;
- for(int row=top;row<bottom;++row)for(int col=left;col<right;++col){const int sx=x+col,sy=y+row;const bool inside=sx>=0&&sy>=0&&sx<world.w&&sy<world.h;const size_t source=inside?size_t(sy)*world.w+sx:0;pixels[size_t(row)*pitch+col]=inside&&(!sky||world.skyCoverage[source])?world.indexed[source]:sky?WorldSky::sampleIndex(col+skySampleX,row+skySampleY,view,*colors,fixed):0;}return true;
+ if(left>=right||top>=bottom)return true;
+ const int groundLeft=int(std::clamp<int64_t>(-int64_t(x),left,right)),groundRight=int(std::clamp<int64_t>(int64_t(world.w)-x,groundLeft,right));
+ for(int row=top;row<bottom;++row){auto* target=pixels.data()+size_t(row)*pitch;const int64_t sy=int64_t(y)+row;
+  const auto skySpan=[&](int from,int to){if(!sky)std::fill(target+from,target+to,uint8_t(0));else for(int col=from;col<to;++col)target[col]=WorldSky::sampleIndex(col+skySampleX,row+skySampleY,view,*colors,fixed);};
+  if(sy<0||sy>=world.h){skySpan(left,right);continue;}skySpan(left,groundLeft);skySpan(groundRight,right);if(groundLeft==groundRight)continue;
+  const size_t source=size_t(sy)*world.w+size_t(int64_t(x)+groundLeft);const int count=groundRight-groundLeft;const auto* ground=world.indexed.data()+source;
+  if(!sky){std::copy_n(ground,count,target+groundLeft);continue;}
+  // Preserve original indexed bytes, sampling sky only where the authored
+  // coverage says it is exposed. Contiguous opaque ground needs no per-pixel projection.
+  const auto* coverage=world.skyCoverage.data()+source;int col=0;while(col<count){if(coverage[col]){const int end=int(std::find(coverage+col,coverage+count,uint8_t(0))-coverage);std::copy_n(ground+col,end-col,target+groundLeft+col);col=end;}else{const int start=col;do{++col;}while(col<count&&!coverage[col]);skySpan(groundLeft+start,groundLeft+col);}}
+ }return true;
 }
 void expandWorldIndices(const World& world,const std::vector<uint8_t>& indices,int width,int height,int stride,void* pixels,int pitch){if(width<=0||height<=0||stride<width||indices.size()!=size_t(stride)*height||world.palette.size()!=256||!pixels||pitch<width*4)throw std::runtime_error("Invalid indexed world expansion");for(int row=0;row<height;++row){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);for(int col=0;col<width;++col)target[col]=world.palette[indices[size_t(row)*stride+col]];}}
 
