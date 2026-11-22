@@ -1,3 +1,9 @@
+## Controls visual order follows latest user request (2026-11-22)
+
+Button Layout is now above Crane Sensitivity: button206..262, label304, slider338..379 in inset canvas, with unchanged previous-page border-relative X500,208/36x36. Touch/full-size transforms and controller vertical order follow the new layout; first controller choice is Button Layout. Fresh3331actual SDL+55group checks pass. Final actual background/X capture previously passed and was inspected; fresh final-order capture and ARM64 package still pending, no new install claimed.
+
+Core379d4ace adds bounded PC-only controller rumble plus the already shared native post-commit observer. Source merge will retain existing Android hit/phone feedback owner and all Controls changes. Current phone process was active, so delivery requires user's finished confirmation if it remains running. Current installedc339/ACFD429A, core1f9/B792A05E unchanged. Mainunmerged.
+
 ## Controls backdrop and border-relative X verified; PC feedback sync next (2026-11-22)
 
 Actual hidden SDL1040x480 render passes nonblack native pasture across wide margins and original X pixel checks. Screenshot mobile-controls-backdrop-check.bmp inspected: source40x40 X retained below header at same previous Options border-relative location (Options520,204 -> inset compose500,208/36x36 -> full-size native position), correct hover delta overlays normal glyph instead of replacing it with empty outline. Button Layout centered, existing full-size/pause hit transforms updated. Source utility include moved to global ownership for desktop renderer fixture, and SDL pixel-read function corrected; these were test/portable-header errors, not game fixes. Fixture uses packaged Android layout3 explicitly because normal PC assets use a different layout; no PC menu assets changed. Seven protected PC files unchanged. Source remains uninstalled for this follow-up.
