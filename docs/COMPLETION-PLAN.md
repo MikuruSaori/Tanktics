@@ -1,3 +1,6 @@
+## Campaign victory result-data boundary verified (2026-11-22)
+
+Actual Medieval6transmitter-return victory now admits the same production result snapshot before teardown with stable original bonuses and no gameplay mutation. Existing native outcome cases retain controlled setup limits;43startup/weapon plus79route/failure/result checks pass,7protected files unchanged. This supplements existing frontend supplied-result/persistence proof without inventing training stats or claiming a new UI save certificate. Next assess coherent PC/mobile diagnostic delivery parity; TKT260exact missing refusal remains unresolved priority on recurrence.
 ## Training8 native-render course completed (2026-11-22)
 
 Source092f0c85/O1artifactE6783A07 passes283078actual automated Training8course checks with normal startup and native renderer at initial view/every update,7protected files unchanged. Training7prior native-course/factory-timing evidence remains on its stated artifact. These test-only improvements strengthen full native owner coexistence; no new playable install, manual forty-course walkthrough or main acceptance. Campaign-only statistics boundary is established; do not create training stats work. TKT260exact runtime refusal remains the high-priority missing witness. All current build/test handles terminal; the older running-handle notes below are historical.
