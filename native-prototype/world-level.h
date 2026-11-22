@@ -2969,6 +2969,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  bool prepareNativeGraphicObjects(const NativeResourceStartupContext& context,NativeResourceStartupContext& stage,NativeGraphicFrameFailure* failure,bool normalRedraw=false){const auto fail=[&](const char* why,NativeGraphicPool::Handle graphic=NativeGraphicPool::Handle{}){return failNativeGraphicFrame(context,failure,why,graphic);};std::vector<NativeGraphicPool::Handle> order;if(!context.graphics.activeOrder(order))return fail("graphic active order");stage.shadowGeometry->reset();stage.graphicPacketOwners.clear();const auto viewport=stage.rendererClip->screenClip();
   for(const auto graphic:order){
    auto& metadata=stage.transientGraphicMetadata[graphic.slot];if(!(metadata.flagMask&2u))return fail("graphic visible flag",graphic);if(!(metadata.flagBits&2u))continue;
+   //474ea0/474ec0 writes from assembly and liquid contact already belong to
+   //the ordinary component/resource common. Read that same owner here, as
+   //the former ordinary renderer did, instead of retaining constructor bit10.
+   const auto& shadowActor=stage.graphics.records[graphic.slot];
+   if(shadowActor.kind==0&&actors.valid(shadowActor.owner)){
+    const int cls=actors.slots[shadowActor.owner.slot].nativeClass;
+    if(cls==0||cls==9)if(const auto* common=nativeBodyContactPose(shadowActor.owner);common&&common->liquidShadow.known&&(metadata.flagMask&0x18u)==0x18u&&(metadata.flagBits&8u))metadata.flagBits=uint8_t((metadata.flagBits&~16u)|(common->liquidShadow.graphicFlags&16u));
+   }
    //4744b0/474550 precede even coarse object rejection; the96-entry shadow
    //cursor advances independently of whether402000 has a free packet slot.
    bool generated=false;if(!(metadata.flagMask&8u))return fail("graphic shadow flag",graphic);if(metadata.flagBits&8u){if(!(metadata.flagMask&16u))return fail("graphic shadow mode",graphic);if((metadata.flagBits&16u)&&stage.shadowGeometry->count<96&&!stageNativeGraphicShadowFromRendererClip(stage,graphic,generated))return fail("graphic shadow geometry",graphic);}
@@ -7225,6 +7233,9 @@ sounds.push_back(enabled);}}
    const auto& live=tanks[group].attachment;if(!live.known||!live.pickupKnown||live.owner!=registration.owner||live.capacity!=registration.capacity||live.demand!=registration.demand||live.graphicHealthSum!=registration.graphicHealthSum||live.eraFlags!=registration.eraFlags||live.pickupCategory!=registration.pickupCategory||tanks[group].weaponRange!=range)return refused("live-registration",source,group);
    const auto wrapper=actorOwners.wrapper(group);if(!buckets.constructor(wrapper))return refused("bucket-constructor",source,group);bool radar=false;
    for(int body:level.components.stacks[group]){const auto& entry=level.data.entities[level.sourceIndices[body]];if(entry.kind!=3)continue;if(radar)return refused("duplicate-radar",source,group);radar=true;const int owner=entry.subtype;if(roster.append(owner,wrapper)==NativePlayerTankRosters::Unknown||!buckets.prepend(wrapper,owner*7+6))return refused("roster-append",source,group);}
+   //Adopt the same48a180 bottom/upper visibility as an assembled tank;
+   //do not leave every loaded motor/weapon casting its constructor shadow.
+   if(!refreshNativeTankMemberShadows(wrapper))return refused("member-shadows",source,group);
   }
   nativePlayerTankRosters.players=roster.players;nativePlayerTankRosters.countKnown=roster.countKnown;nativePlayerTankRosters.activeCount=roster.activeCount;nativeTankControlBuckets.heads=buckets.heads;nativeTankControlBuckets.nodes=std::move(buckets.nodes);nativeTankControlBuckets.ready=true;nativeLoadedTankOwnershipInitialized=true;return true;
  }
