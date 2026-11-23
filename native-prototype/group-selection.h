@@ -12,23 +12,23 @@ struct GroupSelection {
  struct Region{double left=0,top=0,right=0,bottom=0;bool contains(Point p)const{return p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom;}};
  enum class Source{None,Keyboard,Controller,Touch};
  enum TouchAction{TouchBegin,TouchMove,TouchEnd,TouchCancel};
- Source source=Source::None;Point anchor{},endpoint{};
+ Source source=Source::None;Point anchor{},endpoint{};bool desktopDragged=false;
  bool active()const{return source!=Source::None;}
  static Point groundPoint(double x,double z,int dimension,int32_t height){return {(x-z)*24+(dimension-1)*24+48,(x+z)*12+234-height/65536.0*(6*7.9289566e-05*65536)};}
  static bool finite(Point p){return std::isfinite(p.x)&&std::isfinite(p.y);}
- bool begin(Source device,Point p){if(active()||device==Source::None||!finite(p))return false;source=device;anchor=endpoint=p;return true;}
- struct ButtonResult{bool consumed=false;std::optional<Region> selected;};
+ bool begin(Source device,Point p){if(active()||device==Source::None||!finite(p))return false;source=device;anchor=endpoint=p;desktopDragged=false;return true;}
+ struct ButtonResult{bool consumed=false;std::optional<Region> selected;bool additiveClick=false;};
  // Desktop drag starts only on a fresh modified primary-button press. The
  // primary button owns completion; releasing the modifier cannot issue a click.
  ButtonResult desktopButton(Source device,bool down,bool modifier,Point p){
   if(device!=Source::Keyboard&&device!=Source::Controller)return {};
-  if(active()){if(source!=device)return {};return {true,down?std::optional<Region>{}:finish()};}
+  if(active()){if(source!=device)return {};if(down)return {true,{}};const bool tap=!desktopDragged;const auto area=finish();return {true,tap?std::optional<Region>{}:area,tap};}
   if(down&&modifier&&begin(device,p))return {true,{}};
   return {};
  }
- void move(Point p){if(active()&&finite(p))endpoint=p;}
+ void move(Point p){if(active()&&finite(p)){endpoint=p;if(std::max(std::abs(p.x-anchor.x),std::abs(p.y-anchor.y))>=4)desktopDragged=true;}}
  Region region()const{return {std::min(anchor.x,endpoint.x),std::min(anchor.y,endpoint.y),std::max(anchor.x,endpoint.x),std::max(anchor.y,endpoint.y)};}
- void cancel(){source=Source::None;}
+ void cancel(){source=Source::None;desktopDragged=false;}
  std::optional<Region> finish(){if(!active())return {};const auto box=region();cancel();if(box.right-box.left<2||box.bottom-box.top<2)return {};return box;}
  template<class Project>void draw(SDL_Renderer* renderer,SDL_Rect clip,Project project)const{
   if(!active()||!renderer)return;const auto a=project(anchor),b=project(endpoint);if(!finite(a)||!finite(b))return;SDL_FRect box{float(std::min(a.x,b.x)),float(std::min(a.y,b.y)),float(std::abs(a.x-b.x)),float(std::abs(a.y-b.y))};
