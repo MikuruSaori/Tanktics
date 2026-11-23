@@ -14,6 +14,7 @@ struct GroupSelection {
  enum TouchAction{TouchBegin,TouchMove,TouchEnd,TouchCancel};
  Source source=Source::None;Point anchor{},endpoint{};
  bool active()const{return source!=Source::None;}
+ static Point groundPoint(double x,double z,int dimension,int32_t height){return {(x-z)*24+(dimension-1)*24+48,(x+z)*12+234-height/65536.0*(6*7.9289566e-05*65536)};}
  static bool finite(Point p){return std::isfinite(p.x)&&std::isfinite(p.y);}
  bool begin(Source device,Point p){if(active()||device==Source::None||!finite(p))return false;source=device;anchor=endpoint=p;return true;}
  void move(Point p){if(active()&&finite(p))endpoint=p;}
