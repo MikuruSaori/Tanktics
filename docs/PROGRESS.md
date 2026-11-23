@@ -1,3 +1,11 @@
+## Native crate targeting installed on Android (2026-11-23)
+
+Exact production source b3ef7d7447ef3e5dc8c1993a7e9ef2cab0c27d71 (full shared17f590 ancestry) INSTALLED/readback verified. APK56C639FFEBB6EF2200759E36ACE7EC7DCB006DB33D436DB1A450E8EA6BEE87AD; native8A4EE73B6FA25E0EDB402C10B378757DD13C8429813187AFEC8BF8D4616D1F01; symbols6C0679C24AE2719D06894BB68A45DB153A04739563C3FC66B7C6940252635EC1. ARM64/Java build3m3s, v2signature and source stamp verified; target-reference header matches PC and mobile host selection/damage/rock haptic hooks retained. Shared optimized9scope evidence from17f590 retained, not claimed rerun on hardware.
+
+Standing user authorization used to close exact org.tanktics.prototype; seven private files/two saves tar/hash-backed up and unchanged after install/readback. Previous7DC1FB8Arollback retained. App left CLOSED, no launch/wake/hardware acceptance. Exact artifacts/private records in android/build-archive/mobile-native-crate-input-b3ef7d74-20261123. Ordinary crate collection unchanged; selected force gesture sends original crate UID and follows its native carried pose. No new damage/cargo/physics rule.
+
+PC49513a/25FCADE remains active user session; crate candidate17f590 is ready pending safe PC delivery. New user-requested PC/controller Group Selection primary-button drag is separate core sourcef56a6a9e, compiling; NOT included in this Android package and mobile gesture remains unchanged. Main untouched, no AI resolution/acceptance.
+
 ## Crate force-input optimized checks passed; UID pose consistency follow-up (2026-11-23)
 
 Source 00e0ef7a passed all nine focused optimized scopes in bin/forced-crate-native-release-checks.json: actual normal Stone Age 1 force order, two-crate pickup/carry/delivery, crate projectile/crane, native attack references, factory/receiver force orders, Future 6 cargo/transmitter and detached radar. Seven private files unchanged in every scope. Not installed; current playable identities remain PC49513a/25FCADE and Android92f967/7DC1FB8A. No hit or damage acceptance inferred from the input test.
