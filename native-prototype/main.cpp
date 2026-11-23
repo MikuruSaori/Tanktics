@@ -448,7 +448,7 @@ int trainingIntegrationTests(Menu& menu,MenuAudio& audio,const fs::path& home,SD
  check(!outcome.recordTrainingResult(2,-1,false)&&!outcome.recordTrainingResult(2,1,false)&&!outcome.recordTrainingResult(2,0,true),"Training3 exit/loss/demo cannot award completion");check(outcome.recordTrainingResult(2,0,false)&&outcome.progress[4]==(initial|0x111u),"Training3 genuine win marks only its original completion bit");outcome.loadScreen(2);check(outcome.widget(23).normalFrame==0,"Training3 completion uses original completed artwork");
  SDL_DestroyTexture(probe);std::cout<<checks<<" menu/Training lifecycle checks passed\n";return 0;
 }
-int nativeVictoryResultSaveTests(const fs::path& home){TrainingSceneHost victory;require(trainingSceneMedieval1StartupTest(&victory)==0,"Actual native campaign outcome fixture failed");require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());actualVictoryResultSaveTests(home/"assets",victory);SDL_Quit();return 0;}
+int nativeVictoryResultSaveTests(const fs::path& home){TrainingSceneHost victory;require(trainingSceneMedieval1StartupTest(&victory)==0,"Actual native campaign outcome fixture failed");require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());const char* scope=SDL_getenv("TANKTICS_STARTUP_LEVEL");if(scope&&std::string(scope)=="training1-native-result-save")actualTrainingVictorySaveTests(home/"assets",victory);else if(scope&&std::string(scope)=="trial1-native-result-save")actualTrialVictoryResultSaveTests(home/"assets",victory);else actualVictoryResultSaveTests(home/"assets",victory);SDL_Quit();return 0;}
 // Interactive launches log locally; test/capture modes retain their piped output.
 struct RuntimeLog {
  std::ofstream file;std::streambuf*out=nullptr,*err=nullptr;

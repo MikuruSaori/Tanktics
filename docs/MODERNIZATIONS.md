@@ -642,3 +642,6 @@ User confirmed the original game also emits compressed tank-part copies when bou
 2026-11-22 Group Selection clarification: use terrain directly beneath the crane, not the hovered-object context marker (which snaps to tanks). Box anchor and endpoint are crane-ground projections; normal mobile crane/camera drag remains active. This supersedes the earlier context-marker-point interpretation.
 
 TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qualified native preview/HEALTH/armor checks and private-state audit pass; explicit user visual validation pending under271. Original resource files remain unchanged.
+
+
+2026-11-23: User-approved Group Selection extension: tanks inside a live drag box preview only the existing translucent green tank material. No per-tank range/rank hover effects; final selection remains unchanged.
