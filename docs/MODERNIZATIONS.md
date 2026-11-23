@@ -1,3 +1,7 @@
+## Group Arrival — requested modernization, activation policy pending (TKT-269, 2026-11-23)
+
+A disabled backend lets followers finish in place when their actual blocked waypoint is obstructed solely by already-arrived tanks from the same admitted group move. Queued arrivals can propagate outside the original group radius. Terrain, trees, unrelated actors/orders and reservations remain blocking; original motor/path cleanup executes. It reuses the original command gesture lifetime and native navigation occupancy; it does not replace pathfinding or collision. User requested this stopping behavior, but optional New Stuff versus always-active remains an unanswered preference. Normal host activation is absent, both installed builds unchanged. Fresh actual Stone Age 3 bottleneck and admission/lifecycle checks plus unchanged disabled baseline are recorded in PROGRESS; no native-fidelity claim or user acceptance.
+
 ## Opaque shield production miniature (user TKT-271,2026-11-23; candidate)
 
 User explicitly requested cosmetic improvement to the original transparent centre in the Part-o-Matic next-up display. Only shield subtype7production miniature remaps source white255to an exact matching non-key palette entry (original palettes102), through the existing native cached-sprite reader. Background scratch key255and source transparent0edges remain. Original textures/palettes, world shield, HEALTH views and all other previews stay native. This is intentional modernization, not a claimed original bug. Candidate validation/promotion recorded in PROGRESS.
