@@ -80,6 +80,7 @@
 !/native-prototype/controller-feedback-tests.cpp
 !/native-prototype/controller-feedback.h
 !/native-prototype/crash-report.h
+!/native-prototype/group-selection.h
 !/native-prototype/high-scores.h
 !/native-prototype/install-local-deps.ps1
 !/native-prototype/level-contact-constructors.cjs
@@ -88,6 +89,7 @@
 !/native-prototype/menu-audio-findings.md
 !/native-prototype/menu-audio.h
 !/native-prototype/menu-button-art.h
+!/native-prototype/menu-list-scroll.h
 !/native-prototype/menu-options.h
 !/native-prototype/mission-results-menu.h
 !/native-prototype/mission-results.h

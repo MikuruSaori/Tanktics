@@ -276,6 +276,8 @@
     "scripts/check-water-culling.cjs",
     "scripts/check-android-window.cjs",
     "native-prototype/controller-feedback.h",
-    "native-prototype/controller-feedback-tests.cpp"
+    "native-prototype/controller-feedback-tests.cpp",
+    "native-prototype/menu-list-scroll.h",
+    "native-prototype/group-selection.h"
   ]
 }
