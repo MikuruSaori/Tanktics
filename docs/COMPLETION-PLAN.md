@@ -23,7 +23,7 @@ Updated 2026-11-23. Objective: complete the faithful native game with approved m
 
 ## Remaining named validation limitation
 
-The normal-runtime-component-graphics failure is now reconciled:711checks plus adjacent174/33common and117native shield checks pass on runtime-component-pool-v2. Its old global graphics baseline omitted twelve real model635ejection particles; the corrected exact-owner oracle retains actual ejection, all96puffs and512UID capacity/cleanup. Production unchanged. Separate old standalone --world-shield-test cached-effect image error remains; assess actual fixture cache/media ownership before altering assertions or game behavior. Existing actual native shield117and normal powerup contact passed, so no shield gameplay defect is established.
+The normal-runtime-component-graphics failure is now reconciled:711checks plus adjacent174/33common and117native shield checks pass on runtime-component-pool-v2. Its old global graphics baseline omitted twelve real model635ejection particles; the corrected exact-owner oracle retains actual ejection, all96puffs and512UID capacity/cleanup. Production unchanged. The second named old failure is now reconciled too: full standalone shield255checks/2.032s, native shield117/.608s and normal powerup contact833/5.562s pass on legacy-shield-cache-v2. Its existing shield fixture requested real startup-only cache at tick1; requiring it at tick0 restores original image path without production changes or skipped checks. Both historical failures remain recorded as historical, not retroactively passing. No further arbitrary test variants justified.
 
 ## Current execution order
 

@@ -16750,7 +16750,7 @@ int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
 
 void levelShieldPowerupTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
- for(int owner:{0,1}){LoadedLevel level("L:1");LevelSimulation sim(level);auto& c=level.components;auto& p=sim.physics;
+ for(int owner:{0,1}){LoadedLevel level("L:1");LevelSimulation sim(level);check(sim.sidebarNativeResources()!=nullptr,"Shield fixture initializes actual cached graphic resources during startup before any level tick");auto& c=level.components;auto& p=sim.physics;
   const auto source=std::find_if(level.scenePowerups.begin(),level.scenePowerups.end(),[](const auto& item){return item.subtype==7;});
   check(source!=level.scenePowerups.end(),"StoneAge2 retains its actual authored shield item");const int item=sim.registerResource(source->obstacle);
   const auto tank=std::find_if(sim.activation.assemblies.begin(),sim.activation.assemblies.end(),[&](const auto& a){return a.owner==owner&&repairableAssembly(c,a.group);});
