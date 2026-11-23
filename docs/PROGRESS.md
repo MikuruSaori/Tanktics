@@ -1,3 +1,11 @@
+## Crate input candidate verified; Android building, PC session protected (2026-11-23)
+
+Production17f590ab3e927bbf4905cc8652d337f7f4890f4e passes all9optimized scopes in bin/forced-crate-native-release-v2-checks.json. Actual carried-crate native weapon UID lookup matches the captured applied pose; two-crate delivery/retirement, ordinary and forced input, crate projectile/crane, factory/receiver and Future6adjacent routes pass. Seven private files unchanged per scope. Original zero-damage/protection behavior retained; input assertion does not promise a projectile hit. Prior source00e nine-pass artifact retained separately.
+
+Guarded PC install stopped BEFORE backup/replacement because a normal Tanktics process started; leave currentPC49513a/25FCADE active. Pending helper bin/forced-crate-native-release-v2-install.ps1 accepts only17f590 nine-scope certificate, preserves current baseline/private files/geometry/rollback and does not launch. User is currently checking Group Selection after enabling New Stuff; actual normal host groupModifiers supports Shift/no selected tanks and controller shift/no selected tanks. No control change requested or made.
+
+Android reviewed merge b3ef7d7447ef3e5dc8c1993a7e9ef2cab0c27d71 retains full17f590 ancestry and existing touch/haptic/typed test wrappers; target-reference header matches PC. ARM64/Java update-only build running under handle85764, log android/app/build/native-crate-input-build.log. Do not restart based on stale logs; verify handle. Current phone remains92f967/7DC1FB8A until exact readback. Standing exact-package update closure authority applies, no finished-session question. Main untouched, no acceptance inferred. Full port ACTIVE; C01natural complete-mission limitation preserved.
+
 ## Crate force-input optimized checks passed; UID pose consistency follow-up (2026-11-23)
 
 Source 00e0ef7a passed all nine focused optimized scopes in bin/forced-crate-native-release-checks.json: actual normal Stone Age 1 force order, two-crate pickup/carry/delivery, crate projectile/crane, native attack references, factory/receiver force orders, Future 6 cargo/transmitter and detached radar. Seven private files unchanged in every scope. Not installed; current playable identities remain PC49513a/25FCADE and Android92f967/7DC1FB8A. No hit or damage acceptance inferred from the input test.
