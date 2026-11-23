@@ -21,6 +21,10 @@ Updated 2026-11-23. Objective: complete the faithful native game with approved m
 |5. Persistence/presentation/input|Actual Medieval6/Future6campaign and Trial1world-result/frontend/save bridges; supplied-result all24campaign Standard/Tough UI/save coverage; accepted media/mobile/controller histories retained.|Actual Training1world winner/completion/Save/freshLoad13checks now pass with2802native-rendered victory frames and1496loss frames; Trial1adjacent passes on same candidate. Final cross-game hardware/user acceptance remains incomplete. Do not repeat accepted codecs or infer missing ending movie from absent supplied/original asset.|
 |6. Coordinated final delivery|PC3224/E4 and phonec681/8819are actual installed/archived with private state/rollback; reviewed source privately backed up, tags immutable.|Final concrete acceptance package/main merge remains pending. Install only eligible production changes with current session protection; tests-only changes do not warrant phone rebuilds.|
 
+## Remaining named validation limitation
+
+The normal-runtime-component-graphics failure is now reconciled:711checks plus adjacent174/33common and117native shield checks pass on runtime-component-pool-v2. Its old global graphics baseline omitted twelve real model635ejection particles; the corrected exact-owner oracle retains actual ejection, all96puffs and512UID capacity/cleanup. Production unchanged. Separate old standalone --world-shield-test cached-effect image error remains; assess actual fixture cache/media ownership before altering assertions or game behavior. Existing actual native shield117and normal powerup contact passed, so no shield gameplay defect is established.
+
 ## Current execution order
 
 1. New/reopened actionable user tickets take priority; inspect tracker first. Crash recurrence uses installed diagnostics and actual session/build identity.
