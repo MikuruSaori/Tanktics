@@ -55,6 +55,7 @@ bool tankticsMobileGroupAssignment();
 void tankticsMobileLayoutEditor(bool,bool=false);
 void tankticsMobileControlsSound(const std::function<void(int)>&);
 void tankticsMobileAttackSelection(const std::function<bool()>&);
+void tankticsMobileGroupSelection(const std::function<bool()>&,const std::function<void(int,double,double)>&);
 bool tankticsMobileControlsActive();
 bool tankticsMobileControlsArranging();
 int tankticsMobileSensitivityPercent();

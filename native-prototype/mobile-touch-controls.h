@@ -9,6 +9,8 @@
 struct MobileTouchControls {
  unsigned hapticCount=0;bool paletteOpen=false;int paletteEra=-1;SDL_Renderer* paletteRenderer=nullptr;
  std::function<bool()> attackSelection;bool attackAvailable=false;
+ std::function<bool()> groupSelectionAvailable;std::function<void(int,double,double)> groupSelectionEvent;
+ void refreshGroupSelection(){const bool enabled=groupSelectionAvailable&&groupSelectionAvailable()&&!paused&&!editing;if(!enabled&&gesture.boxing)gesture.cancelChord();gesture.boxSelection=enabled;}
  unsigned impactHapticCount=0;int impactPending=0,impactLastStrength=0;double impactLast=-1;
  struct DamagePoint{double x=0,y=0,z=0;int damage=0;};std::array<DamagePoint,64> damagePoints{};size_t damagePointCount=0;std::array<double,5> damageView{};
  void projectileDamageAt(int damage,double x,double y,double z){if(damage<=0||paused||editing||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z))return;for(size_t i=0;i<damagePointCount;i++)if(damagePoints[i].x==x&&damagePoints[i].y==y&&damagePoints[i].z==z){damagePoints[i].damage=std::max(damagePoints[i].damage,damage);return;}if(damagePointCount<damagePoints.size())damagePoints[damagePointCount++]={x,y,z,damage};else{auto weakest=std::min_element(damagePoints.begin(),damagePoints.end(),[](const auto& a,const auto& b){return a.damage<b.damage;});if(weakest->damage<damage)*weakest={x,y,z,damage};}}
@@ -39,7 +41,7 @@ struct MobileTouchControls {
  explicit MobileTouchControls(SDL_Window* w):window(w){
   SDL_VirtualJoystickDesc desc{};SDL_INIT_INTERFACE(&desc);desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;desc.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;desc.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;desc.name="Tanktics Touch Controls";
   id=SDL_AttachVirtualJoystick(&desc);if(!id||(joystick=SDL_OpenJoystick(id))==nullptr)throw std::runtime_error(SDL_GetError());current=this;
-  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick);else if(a.kind==MobileTouchGesture::AttackPreview)beginAttackPreview();else if(a.kind==MobileTouchGesture::AttackCancel)endAttackPreview();else if(a.kind==MobileTouchGesture::AttackCommand){refreshAttackSelection();if(attackHeld&&attackAvailable)click(SDL_BUTTON_LEFT,-1,-1,false,true);endAttackPreview();}};defaults();
+  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind>=MobileTouchGesture::BoxBegin&&a.kind<=MobileTouchGesture::BoxCancel){int w=0,h=0;SDL_GetWindowSize(window,&w,&h);if(groupSelectionEvent)groupSelectionEvent(int(a.kind)-int(MobileTouchGesture::BoxBegin),a.x*h/480.0,a.y*h/480.0);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick);else if(a.kind==MobileTouchGesture::AttackPreview)beginAttackPreview();else if(a.kind==MobileTouchGesture::AttackCancel)endAttackPreview();else if(a.kind==MobileTouchGesture::AttackCommand){refreshAttackSelection();if(attackHeld&&attackAvailable)click(SDL_BUTTON_LEFT,-1,-1,false,true);endAttackPreview();}};defaults();
 #ifdef __ANDROID__
   layoutPath=std::filesystem::current_path().parent_path()/"touch-layout.ini";loadLayout();
 #endif
@@ -137,7 +139,7 @@ struct MobileTouchControls {
  // Deliver converted movement within the current SDL polling batch. Re-queuing
  // it would place it behind SDL's end-of-batch sentinel and add a full frame.
  bool minimapHold(Finger& finger,double time){if(finger.role!=200||finger.holdFired||finger.moved||time-finger.down<.40||!inside(mapRect,finger.currentX,finger.currentY))return false;finger.holdFired=true;pressKey(SDLK_BACKSPACE);return true;}
- bool advanceHolds(double time){if(paused||editing)return false;for(auto& entry:fingers){auto& f=entry.second;if(paletteOpen&&f.role>=500&&f.role<506&&!f.moved&&!f.holdFired&&time-f.down>=.40){f.holdFired=true;groupKey(f.role-500,true);closePalette();return true;}}const bool wasHeld=gesture.held;gesture.advance(time);bool emitted=!wasHeld&&gesture.held;for(auto& entry:fingers)emitted=minimapHold(entry.second,time)||emitted;return emitted;}
+ bool advanceHolds(double time){if(paused||editing)return false;for(auto& entry:fingers){auto& f=entry.second;if(paletteOpen&&f.role>=500&&f.role<506&&!f.moved&&!f.holdFired&&time-f.down>=.40){f.holdFired=true;groupKey(f.role-500,true);closePalette();return true;}}const bool wasHeld=gesture.held;refreshGroupSelection();gesture.advance(time);bool emitted=!wasHeld&&gesture.held;for(auto& entry:fingers)emitted=minimapHold(entry.second,time)||emitted;return emitted;}
  bool consumeAndTranslate(const SDL_Event& e,SDL_Event& output){
   struct Reset{SDL_Event*& slot;~Reset(){slot=nullptr;}} resetTranslation{translatedMotion};
   translatedMotion=&output;const bool consumed=consume(e);
@@ -186,7 +188,7 @@ struct MobileTouchControls {
   const bool release=e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED;
   finger.currentX=x;finger.currentY=y;
   // Rebase the retained finger after a pinch so its next movement has no jump.
-  if(finger.role<0&&release){const bool wasPinch=pinchBlocked;gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);fingers.erase(f);if(wasPinch)syncPrimary(height);preparePinch();return true;}
+  if(finger.role<0&&release){const bool wasPinch=pinchBlocked;refreshGroupSelection();gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);fingers.erase(f);if(wasPinch)syncPrimary(height);preparePinch();return true;}
   if(finger.role<0&&pinchCandidate&&zoomEnabled&&e.type==SDL_EVENT_FINGER_MOTION){
    const double distance=worldPinchDistance(),minimum=height*.025;
    if(!pinchBlocked){bool intentional=false;for(const auto& entry:fingers)if(entry.second.role<0&&(!pinchStartedWithDrag||entry.first!=gesture.primary)&&std::hypot(entry.second.currentX-entry.second.pinchX,entry.second.currentY-entry.second.pinchY)>=height*.0125)intentional=true;if(intentional&&distance>=minimum&&pinchStartDistance>=minimum&&std::abs(distance-pinchStartDistance)>=minimum){pinchBlocked=true;gesture.cancelChord();gesture.dragged=true;pinchWheel(distance/pinchStartDistance);pinchDistance=distance;}}
