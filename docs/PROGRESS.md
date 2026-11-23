@@ -1,3 +1,9 @@
+## Native wrapper pointer mismatch reproduced; existing owner connection implemented (2026-11-23)
+
+Fresh tracker240items has no open/in_progress reports. Actual baseline c4626ebe normal StoneAge1 source-derived pointer points reproduce class14UID155 and class16UID157 collapsing to factory root158; protection class26UID181 maps terrain/no actor. All three expected identity assertions fail, seven private files unchanged each; complete certificate/logs bin/native-wrapper-context-baseline-*. No original-runtime observation or damage claim.
+
+Candidate connects existing native14..16/26 applied-pose and saved-bound owners to the same raw UID path used by gates. Global UID query reads actual node flags, parent, native geometry horizontal radius and saved upperY, with no spatial membership filter. Class9/20 retain their already-bound resource/powerup paths. No new actor, physics, damage, health, or admission rule. Typed/script factory-root path remains supported; ordinary wrapper cursor stays hidden by original default behavior. Next validate all wrapper pointer cases, corrected census and neighboring normal input/magnet courses before promotion; installed PC4be/Android0936 unchanged.
+
 ## Source confirms global UID wrapper query; actual pointer baseline next (2026-11-23)
 
 Inventory1582370a ran successfully529checks/.825s, private7unchanged. It finds ordinary represented classes0/2/9/13/17/20/21/22/24/28/30/34, no unknown node/parent fields; class25rank switches and35..37finale children are correctly excluded by current original flags/parent conditions. Unrepresented eligible actors are factory14/15/16 and protection26. Future6has no authored armed starter in this snapshot; force capability there is explicitly untested, not failed.
