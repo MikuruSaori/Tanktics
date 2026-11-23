@@ -9,13 +9,15 @@ struct GameplayPauseArt {
  std::filesystem::path assetRoot;std::vector<uint8_t> controlSlider,controlKnob;std::array<std::array<std::vector<uint8_t>,3>,2> controlArrows;std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
  static int optionCount(int page){
+
 #ifdef __ANDROID__
  if(page==0)return 4;
 #endif
- return page==1?6:4;}
- static bool checkbox(int index,int page){return page==1?index<5:page==2?index<3:false;}
- static SDL_FRect option(int index,int page=0){
-  if(page==1)return index<5?SDL_FRect{112,196.0f+index*35,416,32}:SDL_FRect{130,374,380,32};
+ return page==1?7:4;
+}
+ static bool checkbox(int index,int page){return page==1?index<6:page==2?index<3:false;}
+ static SDL_FRect option(int index,int page=0,float scroll=0){
+  if(page==1)return index<6?SDL_FRect{112,196.0f+index*35-scroll,416,32}:SDL_FRect{130,374,380,32};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
   #ifdef __ANDROID__
   if(page==0)return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
@@ -23,7 +25,7 @@ struct GameplayPauseArt {
   return index==0?SDL_FRect{130,198,380,48}:index==1?SDL_FRect{130,254,380,38}:index==2?SDL_FRect{130,300,380,38}:SDL_FRect{130,346,380,48};
  }
 
- SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;int previousPage=-1;unsigned previousChoices=~0u;bool previousPressed=false,previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
+ SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;int previousPage=-1;float previousScroll=-1;unsigned previousChoices=~0u;bool previousPressed=false,previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
  std::vector<uint8_t> read(const char* name,size_t count)const{std::ifstream file(assetRoot/name,std::ios::binary);std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});if(bytes.size()!=count)throw std::runtime_error(std::string("Invalid original pause/menu asset: ")+name);return bytes;}
  static std::vector<uint32_t> cutout(const std::vector<uint8_t>& source,int width,int height,const std::vector<uint8_t>& palette){
   std::vector<uint8_t> outside(source.size(),0);std::vector<size_t> pending;auto admit=[&](size_t i){if(palette[source[i]*3]<=32&&palette[source[i]*3+1]<=32&&palette[source[i]*3+2]<=32&&!outside[i]){outside[i]=1;pending.push_back(i);}};for(int x=0;x<width;x++){admit(size_t(x));admit(size_t(height-1)*width+x);}for(int y=0;y<height;y++){admit(size_t(y)*width);admit(size_t(y)*width+width-1);}while(!pending.empty()){const size_t i=pending.back();pending.pop_back();const int x=int(i%width),y=int(i/width);if(x)admit(i-1);if(x+1<width)admit(i+1);if(y)admit(i-width);if(y+1<height)admit(i+width);}std::vector<uint32_t> pixels(source.size(),0);for(size_t i=0;i<source.size();i++)if(!outside[i]){const int c=source[i];pixels[i]=0xff000000u|uint32_t(palette[c*3])<<16|uint32_t(palette[c*3+1])<<8|palette[c*3+2];}return pixels;
@@ -74,9 +76,11 @@ struct GameplayPauseArt {
  ~GameplayPauseArt(){SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);}
  GameplayPauseArt(const GameplayPauseArt&)=delete;GameplayPauseArt& operator=(const GameplayPauseArt&)=delete;
  uint32_t color(int index)const{return 0xff000000u|uint32_t(palette[index*3])<<16|uint32_t(palette[index*3+1])<<8|palette[index*3+2];}
+
  bool previousMobileController=false;
- std::vector<uint32_t> compose(int frame,int selected,bool smooth,bool widescreen,bool ten=false,bool full=false,bool confirm=false,bool controller=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false,int sensitivity=100,bool controlsOverlay=false)const{
-  std::vector<uint32_t> pixels(640*480,0);auto pixel=[&](int x,int y,uint32_t rgb){if(x>=0&&y>=0&&x<640&&y<480)pixels[size_t(y)*640+x]=rgb;};
+ std::vector<uint32_t> compose(int frame,int selected,bool smooth,bool widescreen,bool ten=false,bool full=false,bool confirm=false,bool controller=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false,float scroll=0,int sensitivity=100,bool controlsOverlay=false)const{
+
+  std::vector<uint32_t> pixels(640*480,0);int clipTop=0,clipBottom=480;auto pixel=[&](int x,int y,uint32_t rgb){if(x>=0&&y>=clipTop&&x<640&&y<clipBottom)pixels[size_t(y)*640+x]=rgb;};
   auto rect=[&](int x,int y,int w,int h,uint32_t rgb){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)pixel(xx,yy,rgb);};
   auto border=[&](int x,int y,int w,int h,uint32_t rgb){rect(x,y,w,1,rgb);rect(x,y+h-1,w,1,rgb);rect(x,y,1,h,rgb);rect(x+w-1,y,1,h,rgb);};
   auto patch=[&](const std::vector<uint32_t>& source,int stride,int sx,int sy,int sw,int sh,int dx,int dy,int dw,int dh,bool flip=false){for(int y=0;y<dh;y++)for(int x=0;x<dw;x++){const int py=sy+(flip?sh-1-y*sh/dh:y*sh/dh);const auto c=source[size_t(py)*stride+sx+x*sw/dw];if(c>>24)pixel(dx+x,dy+y,c);}};
@@ -103,24 +107,28 @@ struct GameplayPauseArt {
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","CONTROLS","MAIN MENU"}};
 #else
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
-  #endif
-  const std::array<std::string,6> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","BACK"}};
-  const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
-  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.tankPartPushing},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
 
-  for(int i=0;i<optionCount(page);i++){const auto row=option(i,page);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}
+  #endif
+  const std::array<std::string,7> modernLabels{
+{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","BACK"}};
+  const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
+  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.tankPartPushing,choices.groupSelection},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
+
+  for(int i=0;i<optionCount(page);i++){clipTop=page==1&&checkbox(i,page)?190:0;clipBottom=page==1&&checkbox(i,page)?367:480;const auto row=option(i,page,scroll);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}clipTop=0;clipBottom=480;if(page==1){const int thumb=147,at=190+int(30*std::clamp(scroll,0.f,36.f)/36);rect(542,190,2,177,0xff004669);rect(541,at,3,thumb,0xff00a4d4);}
   text(controller?"OPTIONS TO RESUME":"ESC / P TO RESUME",footerCenter,footerTop);return pixels;
  }
+
  // Main-menu Controls borrows the original frame at its native resolution;
  // only inset control content is transformed, matching the existing hit map.
  std::vector<uint32_t> controlsPixels(int frame,int selected,int sensitivity,bool pressed=false,bool fullSize=false)const{
-  auto pixels=compose(frame,selected,false,false,false,false,false,false,3,nullptr,pressed,sensitivity,fullSize);if(!fullSize)return pixels;auto result=surroundArt[size_t(frame)];for(int y=0;y<480;y++)for(int x=0;x<640;x++){const auto c=pixels[size_t(24+y*432/480)*640+32+x*576/640];if(c>>24)result[size_t(y)*640+x]=c;}return result;
+  auto pixels=compose(frame,selected,false,false,false,false,false,false,3,nullptr,pressed,0,sensitivity,fullSize);if(!fullSize)return pixels;auto result=surroundArt[size_t(frame)];for(int y=0;y<480;y++)for(int x=0;x<640;x++){const auto c=pixels[size_t(24+y*432/480)*640+32+x*576/640];if(c>>24)result[size_t(y)*640+x]=c;}return result;
  }
  void drawControls(int frame,int selected,int sensitivity,bool pressed=false,bool fullSize=false){previousPage=3;const auto pixels=controlsPixels(frame,selected,sensitivity,pressed,fullSize);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());int width=640,height=480;SDL_RendererLogicalPresentation mode;SDL_GetRenderLogicalPresentation(renderer,&width,&height,&mode);if(width<=0)width=640;const SDL_FRect target{float((width-640)/2),0,640,480};SDL_RenderTexture(renderer,texture,nullptr,&target);}
 
- void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false){
+ void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false,float scroll=0){
   const unsigned choices=settings?settings->bits():0;
-  if(tankticsMobileControllerMode()!=previousMobileController||pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;previousMobileController=tankticsMobileControllerMode();}
+  if(scroll!=previousScroll||tankticsMobileControllerMode()!=previousMobileController||pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed,scroll);
+if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousScroll=scroll;previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;previousMobileController=tankticsMobileControllerMode();}
   const SDL_FRect target{float((W-640)/2),0,640,480};SDL_RenderTexture(renderer,texture,nullptr,&target);
   // Frontend cursor is a ten-frame75ms animation; its zero index is transparent.
   SDL_HideCursor();

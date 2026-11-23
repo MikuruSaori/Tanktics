@@ -126,6 +126,7 @@
 !/native-prototype/controller-feedback-tests.cpp
 !/native-prototype/controller-feedback.h
 !/native-prototype/crash-report.h
+!/native-prototype/group-selection.h
 !/native-prototype/high-scores.h
 !/native-prototype/indexed-font-scale.h
 !/native-prototype/install-local-deps.ps1
@@ -137,6 +138,7 @@
 !/native-prototype/menu-audio.h
 !/native-prototype/menu-button-art.h
 !/native-prototype/menu-frame-mask.h
+!/native-prototype/menu-list-scroll.h
 !/native-prototype/menu-options.h
 !/native-prototype/menu-pasture-framing.h
 !/native-prototype/menu-pasture-layout.txt
