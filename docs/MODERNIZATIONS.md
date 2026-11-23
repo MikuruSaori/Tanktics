@@ -1,3 +1,9 @@
+## TKT-267 — magnet-drop-only tank powerup activation (2026-11-22)
+
+Explicitly approved intentional modernization, always enabled by the normal PC/mobile host: tank contact alone must not consume/apply a powerup, including items previously selected/armed by magnet. Both tank sides retain the existing native rigid bump/push; Tanks push parts still controls navigation filtering. Deliberate magnet release supplies a separate runtime drop eligibility state; new selection and first ground/liquid/scenery/other-object landing clear it. Eligibility requires a live matching actor, no current magnet selection/parent, and actual clearance above ground. Original private armed byte, native timed effects/repair/rank, delivery particles/audio, deferred retirement and deployment crush are retained. Factory-specific intake remains its own original behavior. There is no new menu setting or invented native provenance claim.
+
+Candidate implemented and final O2three-scope tested: actual friendly/enemy slowdown/ceasefire ground-push and deliberate-drop paths, ordinary promotion recipients, singleton/both-query rigid admission and original adjacent contact/crush cleanup pass. PC/Android installation pending. Existing original-behavior fixtures retain explicit default policy opt-out while the ordinary host always enables the user rule. Core owns coordinated PC/Android delivery; no main merge or user verification inferred.
+
 ## Mobile palette terminology follow-up (user2026-11-22)
 
 User requested CYAN instead of BLUE for the first mobile palette label. This is a display-name modernization only; original group index, swatch artwork, radar colour mapping and native membership are unchanged. All-caps styling is preserved.
