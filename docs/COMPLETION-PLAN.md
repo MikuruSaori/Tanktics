@@ -53,6 +53,19 @@ This register supersedes the former project-wide blocked decision. Deferred non-
 
 Each active item records baseline source, normal level/action, expected original or approved behavior, genuine missing dependency, focused evidence and next delivery step in PROGRESS. A failed automated tactic is not a gameplay bug. Before any repeated check, name changed code/data, a newly observed failure, or a requirement its retained evidence does not cover. If none exists, reuse the result. A non-reproducing ticket cannot stop unrelated implementation; if one task cannot progress, take the next independent register item. No speculative subsystem rewrite or invented feature to produce activity. Update this register when a boundary closes; do not grow another duplicate milestone journal here.
 
+## Final requirements audit — 2026-11-23
+
+This disposition distinguishes real evidence from open validation; it does not declare completion.
+
+| Requirement | Current evidence and disposition | Remaining action |
+|---|---|---|
+|40profiles / mission outcomes|Current installed6e6/55A passed42existing normal-host cases, all40profiles plus Standard/Tough Training2; original graphs/dispatch and assisted limits retained. Supported at that scope.|C01/C02uninterrupted player chains remain unproved. Do not treat an automated courier losing its tread as a native cargo defect or invent game-rule changes to force success.|
+|Reachable native owners|Existing source hooks and C03gate/census classify ordinary tank/component/cargo/resource ownership; no demonstrated required competing owner in normal profiles. Supported by retained focused evidence.|Review any named remaining normal-host approximation against actual reachability before proposing recovery; no unused-original-function completion quota.|
+|Blocking defects / comparisons|Fresh tracker has no open/in_progress reports. Monitoring is not acceptance;9deferred and5ready items retain their exact dispositions.|Keep unresolved/deferred limitations explicit and preserve user-only verdicts. New evidence reopens its specific work, not a whole-game restart.|
+|Combined physics/combat/lifetimes|Fresh current42case certificate plus focused boss/receiver/preview gates and retained source-bound destruction/contact/effect owners. No failure in current consolidation.|Coverage is bounded, not exhaustive physical play. C01/C02remaining natural-chain evidence is separate.|
+|Save/results/media/controls|Retained actual campaign/training/trial result-to-save/fresh-load bridges, clean-profile tests and current private-state guards; approved media/controller/mobile histories preserved.|Cross-platform physical hardware acceptance remains open. No repeated unchanged codec/control tests solely to grow counts.|
+|Coordinated deliverable / acceptance|Current normal PC and Android updates installed/archived, source/checkpoints privately backed up. NEW complete Android installer79eb/12A12AE5is1,395,340,219bytes; all2089assets,7movies/11tracks/signature/source audited, same installed native code.|Full APK is ready-only: actual fresh-device startup unverified, current phone must not be erased. Final hardware/user acceptance and main merge remain separate; no acceptance inferred.|
+
 ## Completion gate
 
 Development is ready for final acceptance when:
