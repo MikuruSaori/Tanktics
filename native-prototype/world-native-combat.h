@@ -13,7 +13,7 @@ struct SourceNativeCombat {
   Goal pendingMove,move,goal;uint64_t propulsionRoute=0;bool automatic=false,path=false,scriptedMove=false;
  };
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
- // Optional Group Arrival setting; original navigation remains the default.
+ // Normal host enables the approved Group Arrival policy; source-fidelity fixtures may retain native stopping.
  bool groupArrivalEnabled=false;
  //Optional recovered navigation owns the same actor path registry and phase.
  std::shared_ptr<void> nativeNavigationOwner;std::function<bool(int,State&)> nativePathStep;std::function<void(int)> nativePathCancel;std::function<bool(int,ContactVector&)> nativeAttackDestination;
