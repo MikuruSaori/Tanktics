@@ -17,6 +17,15 @@ struct GroupSelection {
  static Point groundPoint(double x,double z,int dimension,int32_t height){return {(x-z)*24+(dimension-1)*24+48,(x+z)*12+234-height/65536.0*(6*7.9289566e-05*65536)};}
  static bool finite(Point p){return std::isfinite(p.x)&&std::isfinite(p.y);}
  bool begin(Source device,Point p){if(active()||device==Source::None||!finite(p))return false;source=device;anchor=endpoint=p;return true;}
+ struct ButtonResult{bool consumed=false;std::optional<Region> selected;};
+ // Desktop drag starts only on a fresh modified primary-button press. The
+ // primary button owns completion; releasing the modifier cannot issue a click.
+ ButtonResult desktopButton(Source device,bool down,bool modifier,Point p){
+  if(device!=Source::Keyboard&&device!=Source::Controller)return {};
+  if(active()){if(source!=device)return {};return {true,down?std::optional<Region>{}:finish()};}
+  if(down&&modifier&&begin(device,p))return {true,{}};
+  return {};
+ }
  void move(Point p){if(active()&&finite(p))endpoint=p;}
  Region region()const{return {std::min(anchor.x,endpoint.x),std::min(anchor.y,endpoint.y),std::max(anchor.x,endpoint.x),std::max(anchor.y,endpoint.y)};}
  void cancel(){source=Source::None;}

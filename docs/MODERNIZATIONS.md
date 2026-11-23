@@ -1,3 +1,7 @@
+## Desktop Group Selection gesture revision (user 2026-11-23; implementation pending validation)
+
+User requests L2+Cross then drag on controller instead of modifier alone, so existing selection no longer prevents starting a group box. Keyboard counterpart is Shift+left-click then drag. Fresh modified primary-button down starts from the existing crane ground point with or without selected tanks; primary release consumes/completes the box, stationary press does not replace selection. Modifier alone remains available for ordinary interactions. Mobile long-press gesture unchanged. Host handles genuine controller Cross before normal click remapping, preserving commands outside group drags; focus/pause/disconnect cancels. Tests and delivery are recorded in PROGRESS; no acceptance inferred.
+
 ## Direct hits preserve loose-object motion (user2026-11-23, TKT-272; installed PC and Android)
 
 User requests loose parts/boulders should not bounce on weapon hits, retaining damage and white feedback; confirmed catapult. Original497f70/496130transfer impact momentum. Requested policy retains existing velocity/motion of independent class0components and class9/subtype0boulders during direct projectile response; native damage/flash, projectile response/effects/audio, held loads/tank members and ordinary collisions/drops/rolling/blast forces stay unchanged. Enabled in normal PC/mobile host, no extra setting; original reference fixtures preserve baseline. Validation/delivery in PROGRESS; implementation is not user acceptance or main merge permission.

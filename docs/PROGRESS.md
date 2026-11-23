@@ -1,3 +1,9 @@
+## User-priority desktop Group Selection change implemented; validation next (2026-11-23)
+
+User clarified feature was disabled, then explicitly requests fresh L2+Cross/controller drag rather than L2 alone, usable with existing selection. Implemented Shift+left primary on keyboard and actual matching controller Cross down before normal remapping. Primary release finalizes/consumes, modifier alone never starts a box; removed selectedGroups.empty guard. Mobile long-press recognition unchanged. Added paired device checks for plain press, fresh modified press, repeats, release after modifier, stray release, stationary click and cancellation; existing real level region/green preview tests retained. Next optimized group-selection plus input-adjacent scopes and delivery; PC active user session still protected.
+
+Previous crate candidate17f590 passed9optimized scopes; Android b3ef7d74 build SUCCESS3m3s, not installed yet. Preserve its exact artifacts before further mobile source work. Full goal active.
+
 ## Crate input candidate verified; Android building, PC session protected (2026-11-23)
 
 Production17f590ab3e927bbf4905cc8652d337f7f4890f4e passes all9optimized scopes in bin/forced-crate-native-release-v2-checks.json. Actual carried-crate native weapon UID lookup matches the captured applied pose; two-crate delivery/retirement, ordinary and forced input, crate projectile/crane, factory/receiver and Future6adjacent routes pass. Seven private files unchanged per scope. Original zero-damage/protection behavior retained; input assertion does not promise a projectile hit. Prior source00e nine-pass artifact retained separately.
