@@ -1,3 +1,7 @@
+## Mobile box-capture haptic candidate (2026-11-22)
+
+User requested another command-feel pulse when the box captures tanks. Bounded Android normal-host change: finishGroup returns the actual original selectRegion result; only successful TouchEnd invokes existing tankticsMobileHaptic. Empty/too-small/cancelled box and rejected/stale/nonfriendly candidates return false and produce no capture pulse.250msready pulse remains separate and unchanged. Keyboard/controller behavior and disabled PC vibration remain unchanged. Existing native selection course already covers successful friendly selection, empty-region clearing and invalid/enemy filtering; retain those as historical coverage, not a fresh host hardware test. No new feedback API or competing selection owner. Next ARM64compile/package and guarded delivery of this two-line Android-only addition; user test remains270. Current installed phone3b512b18/D695 and PCf5/B4F3 unchanged until installation.
+
 ## Android selection-ready command haptic installed (2026-11-22)
 
 User specified one pulse at box hold readiness, same feel as normal command. Implemented only Android BoxBegin -> existing tankticsMobileHaptic, no backend/intensity/timing change: threshold250ms. Fresh3404actual SDL/gesture/adapter checks plus55original group checks PASS: no early pulse, exactly one at threshold, no repeat on updates/drag/box release. PC controller vibration remains disabled/paused. Incremental ARM64/Java build3s, v2signature PASS; no world/physics source rebuild was needed for this mobile-only header update.
