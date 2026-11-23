@@ -1,3 +1,9 @@
+## Shared PC final-candidate profile consolidation recorded (2026-11-23)
+
+Core's installed6e6/EXE55A passed42/42 cases across all40original profiles plus genuine Standard/Tough Training2 in528.899s;7private files and normal EXE unchanged. Certificate at ROOT/native-prototype/bin/current-native-targeting-40-20261123-results.json. Controlled/assisted limits remain; not40natural walkthroughs or hardware acceptance. Android installedc92/519106 includes that same production ancestry; no mobile code, build, install or phone operation in this QA/document-only session. Existing touch controls, group preview/arrival and haptics retained.
+
+Bounded Future6real-cargo driven delivery trace loses its tread at tick538 before the objective, then drops cargo; no cargo defect established. Exact diagnostic patch/certificates retained in root excluded world-research/bin; working fixture restored to verified pickup/short-haul. No native health/hazard/navigation/objective rule changed. Full objective remains ACTIVE; next requirements reconciliation uses retained evidence rather than another broad sweep or bot-strategy rewrite.
+
 ## Closed-receiver native targeting installed on PC and Android (2026-11-23)
 
 Original explicit targeting is restored in normal Stone Age1: an armed selected friendly tank hovering a closed receiver gets the red attack cursor and can issue its native actor-root order. Child protection remains intact; no new damage, automatic acquisition or opening rule. Fresh optimized checks passed428 normal interaction checks across82native frames plus132 adjacent targeting checks; seven PC private files unchanged per scope. The test proves actual root order/weapon descriptor and retained closed protection, not projectile impact. Original Evidence is retained under world-research/closed-receiver-original-order-audit-20261123.json.
