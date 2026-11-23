@@ -1,4 +1,4 @@
-## Direct hits preserve loose-object motion (user2026-11-23, TKT-272; PC installed / Android ready)
+## Direct hits preserve loose-object motion (user2026-11-23, TKT-272; installed PC and Android)
 
 User requests loose parts/boulders should not bounce on weapon hits, retaining damage and white feedback; confirmed catapult. Original497f70/496130transfer impact momentum. Requested policy retains existing velocity/motion of independent class0components and class9/subtype0boulders during direct projectile response; native damage/flash, projectile response/effects/audio, held loads/tank members and ordinary collisions/drops/rolling/blast forces stay unchanged. Enabled in normal PC/mobile host, no extra setting; original reference fixtures preserve baseline. Validation/delivery in PROGRESS; implementation is not user acceptance or main merge permission.
 
