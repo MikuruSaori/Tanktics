@@ -1,3 +1,7 @@
+## Training2 actual command/projectile-to-victory boundary verified (2026-11-22)
+
+Final O1same artifact74952C8E passes Standard genuine-control course34198checks/8518nativeframes:15commanded targets/233emissions plus native locked automatic demonstration, original rank/switch/weapon transitions and victory. Controlled complete course and radar/partial prerequisites also pass on that artifact;7private files unchanged,41.419s. Original per-part credit reused; no game arithmetic, ownership or mission flags forced. Assembly/local rank/defend placement assistance retained, promoted alternate branch not exercised. No QA-only install. Next assess same course on actual Tough constructor path and deferred revisit conditions; exact source/evidence/limits in PROGRESS. Full port still requires remaining validation/acceptance.
+
 ## Training1 native-render course boundary verified (2026-11-22)
 
 O1same artifact B1ADED4E passes actual loss1496frames and full victory2802frames with native terrain/water/objects/effects every update,11.844s/7private files unchanged. Source mission/strategy retained; assembly/relocation and lethal failure packet remain controlled setup. Removed obsolete test-only legacy draw; no game change/install. Next assess Training2 normal course/autofire/radar failure rendering gaps; exact scope must preserve compatibility branches and original rank/target prerequisites. Current installed PC054 and Android290,267user check pending; full port not yet accepted/completed. See PROGRESS for retained evidence.
