@@ -1,3 +1,7 @@
+## Opaque shield production miniature (user TKT-271,2026-11-23; candidate)
+
+User explicitly requested cosmetic improvement to the original transparent centre in the Part-o-Matic next-up display. Only shield subtype7production miniature remaps source white255to an exact matching non-key palette entry (original palettes102), through the existing native cached-sprite reader. Background scratch key255and source transparent0edges remain. Original textures/palettes, world shield, HEALTH views and all other previews stay native. This is intentional modernization, not a claimed original bug. Candidate validation/promotion recorded in PROGRESS.
+
 ## Group Selection and scrolling — approved modernization (2026-11-22)
 
 User approved a new OPTIONAL modernization named Group Selection in New Stuff for PC and mobile. Keyboard: holding Shift when no tank is selected anchors the rectangle; controller: L2 when no tank is selected. Existing selected-tank modifier mappings remain unchanged. Proposed/accepted mobile gesture is one-finger hold250ms then drag; immediate drag remains crane movement, chosen mode stays locked until release, stationary hold retains multi-select and a second finger cancels box without firing. The box may begin on empty play area, not necessarily a tank. Release selects friendly selectable tanks in the region through existing native selection/membership/radar-generation/feedback owners, not a parallel control group.
