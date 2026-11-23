@@ -1,3 +1,9 @@
+## Exact installed candidate passes all40 profile checks (2026-11-23)
+
+Current PCa1178ff2/EXE52ECACD0 now passes42/42 retained normal-host cases across all24campaign/8training/8trial profiles plus Training2Standard/Tough, 594.715s total case time. Seven private files and both normal/test EXEs unchanged. Terminal certificate bin/current-native-wrapper-40-20261123-results.json; actual handle78805 finished exit0, no job remains. PC installation record adds this explicitly as post-install consolidation; Android79ccec10/APKBDA7E869 archive retains separate PC evidence, not a phone play claim. This replaces the earlier coverage-pending state for this candidate, not historical evidence.
+
+Existing controlled/assisted setup limits remain;42passes do not prove40uninterrupted player walkthroughs, exhaustive dynamic states or hardware acceptance. C01StoneAge2 and C02Future6natural full-chain evidence remains incomplete, not an established engine defect. Both playable copies are updated, source/checkpoints backed up; full native-port goal ACTIVE/incomplete and main untouched. Fresh tracker still0open/in_progress, user verdicts unchanged. Next work follows the retained finite C01/C02 completion register: inspect the existing genuine production/rank/unlock or finale-route evidence before a bounded normal-game validation, without restarting unchanged losing battle bots, inventing dependencies or changing game rules.
+
 ## Native factory/protection pointer identities delivered on PC and Android (2026-11-23)
 
 PC source a1178ff27014ae787b1a8847d8520701a146a9c2 INSTALLED: EXE52ECACD068BA26B28BD9768FED91EF429DD5EB06C4CBA239BEDCD57217FA5135, world7D8411F2EA3307EC8DF27AE30B68D298ED52D1A342BD13906AF8FB56DA298098, main020C3ABE unchanged. Actual normal process absent at backup/replacement; seven private files,3rollback and40geometry pairs unchanged. No launch. Record native-prototype/bin/build-archive/before-native-wrapper-context-20261123/installation-record.json.
