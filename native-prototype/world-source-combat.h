@@ -1062,7 +1062,8 @@ struct SourceCombat {
  std::function<void(int,int)> orderAccepted;
  std::function<bool(int,int,bool,bool)> pendingOrder; //group,target,actor authority,forced
  std::function<bool(int)> eligible,actorEligible;std::function<ProjectilePayload(int,int)> payload;std::function<bool(const ProjectilePayload&,int)> impact;std::function<void(int)> flameEffects,directEffects,lavaMuzzle,electricMuzzle,heavyMuzzle,heavyShake;std::function<void(const Shot&,int)> electricContact;std::function<void(const Shot&)> rapidTrail,rapidImpact,flameContact,sheepTrail,lavaTrail,catapultTrail,ballisticTrail,shotDeath,cannonTerrain,pebbleObjectContact;std::function<std::pair<std::array<int32_t,3>,PartRotation>(int)> emitterPose;
- static constexpr int SceneTargetBase=65536,PointTargetBase=131072;
+ // Host transport only: the outgoing original packet still carries the UID.
+ static constexpr int SceneTargetBase=65536,PointTargetBase=131072,RawSceneSourceBase=65536-512;
  struct FixedTarget {bool active=false;ContactVector point{};};std::vector<FixedTarget> pointTargets;
  std::function<bool(int)> sceneTargetable;std::function<ContactVector(int)> sceneTargetPosition;std::function<bool(const ProjectilePayload&,const ContactObstacle&)> sceneImpact;
  bool hasTarget(int id)const{if(id>=PointTargetBase)return id-PointTargetBase<int(pointTargets.size())&&pointTargets[id-PointTargetBase].active;return id>=SceneTargetBase?sceneTargetable&&sceneTargetable(id-SceneTargetBase):id>=0&&id<int(components.pieces.size());}

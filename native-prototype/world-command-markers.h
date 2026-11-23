@@ -3,9 +3,9 @@
 // 43f570/43f710/43f8b0: world context is independent of raster picking and
 // magnet eligibility. Candidates retain their adapter/source identity.
 struct BodyTargetCandidate {
- int kind=1,id=-1;ContactVector position{},point{};int radius=0;bool eligible=true;
+ int kind=1,id=-1;ContactVector position{},point{};int radius=0;bool eligible=true;uint64_t generation=0;int registryOrder=0x7fffffff;
 };
-struct BodyTarget {int kind=0,id=-1;ContactVector point{};int distance=0x7fff0000;};
+struct BodyTarget {int kind=0,id=-1;ContactVector point{};int distance=0x7fff0000;uint64_t generation=0;};
 struct BodyTargetQuery {
  static int radius(const std::array<int,6>& bounds){return std::max({std::abs(bounds[0]),std::abs(bounds[1]),std::abs(bounds[4]),std::abs(bounds[5])});}
  static bool entityEligible(uint32_t flags,int type,int parentType=-1){return (flags&4)&&type!=1&&type!=0x13&&type!=10&&type!=11&&type!=3&&(parentType<0||parentType==13);}
@@ -16,12 +16,12 @@ struct BodyTargetQuery {
   // indexing outside the original spatial grid.
   const int x0=std::max(0,int(std::trunc(body.x+bounds[0]/65536.0))),x1=std::min(terrain.dimension-1,int(std::trunc(body.x+bounds[1]/65536.0)));
   const int z0=std::max(0,int(std::trunc(body.z+bounds[4]/65536.0))),z1=std::min(terrain.dimension-1,int(std::trunc(body.z+bounds[5]/65536.0)));
-  for(const auto& c:candidates){if(!c.eligible||c.id<0||(c.kind!=1&&c.kind!=2)||!std::isfinite(c.position.x)||!std::isfinite(c.position.z)||std::abs(c.position.x)>32767||std::abs(c.position.z)>32767)continue;
+  for(const auto& c:candidates){if(!c.eligible||c.id<0||(c.kind!=1&&c.kind!=2&&c.kind!=3)||!std::isfinite(c.position.x)||!std::isfinite(c.position.z)||std::abs(c.position.x)>32767||std::abs(c.position.z)>32767)continue;
    if(c.kind==2&&(int(c.position.x)<x0||int(c.position.x)>x1||int(c.position.z)<z0||int(c.position.z)>z1))continue;
    int dx=0,dz=0,cr=0;
-   if(!square(int64_t(std::trunc(c.position.x*65536))-int64_t(std::trunc(body.x*65536)),dx)||!square(int64_t(std::trunc(c.position.z*65536))-int64_t(std::trunc(body.z*65536)),dz)||!square(c.kind==1?c.radius:0,cr))continue;
-   const int64_t distance=int64_t(dx)+dz;if(distance>=int64_t(rr)+cr)continue;auto& best=c.kind==1?entity:scenery;
-   if(distance<best.distance)best={c.kind,c.id,c.point,int(distance)};
+   if(!square(int64_t(std::trunc(c.position.x*65536))-int64_t(std::trunc(body.x*65536)),dx)||!square(int64_t(std::trunc(c.position.z*65536))-int64_t(std::trunc(body.z*65536)),dz)||!square(c.kind==2?0:c.radius,cr))continue;
+   const int64_t distance=int64_t(dx)+dz;if(distance>=int64_t(rr)+cr)continue;auto& best=c.kind==2?scenery:entity;
+   if(distance<best.distance)best={c.kind,c.id,c.point,int(distance),c.generation};
   }
   // Equal distances across categories choose scenery; within a category the
   // first registry/grid entry survives. There is deliberately no height test.
