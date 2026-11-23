@@ -1,4 +1,4 @@
-## Desktop Group Selection gesture revision (user 2026-11-23; implementation pending validation)
+## Desktop Group Selection gesture revision (user 2026-11-23; installed PC)
 
 User requests L2+Cross then drag on controller instead of modifier alone, so existing selection no longer prevents starting a group box. Keyboard counterpart is Shift+left-click then drag. Fresh modified primary-button down starts from the existing crane ground point with or without selected tanks; primary release consumes/completes the box, stationary press does not replace selection. Modifier alone remains available for ordinary interactions. Mobile long-press gesture unchanged. Host handles genuine controller Cross before normal click remapping, preserving commands outside group drags; focus/pause/disconnect cancels. Tests and delivery are recorded in PROGRESS; no acceptance inferred.
 
