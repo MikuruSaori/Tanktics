@@ -1,3 +1,9 @@
+## Requested BLEMPY save synchronization completed (2026-11-22, 21:41 CST)
+
+User requested PC BLEMPY -> Android. Actual native72-byte SAVE.000 on PC has label Blempy and Stone Age completed counter3; phone previously counter2. Backed up both exact files under native-prototype/bin/build-archive/blempy-pc-to-android-1795405303671, staged and verified the PC bytes, checked neither source nor destination changed during preparation, then atomically renamed only Android SAVE.000. Phone readback SHA204D9C40D60448D1D80FC0ED0497A48AE4485C8884CBD727A124A3A69D4CF8C1 exactly matches unchanged PC source. Original Android SHA1F74F157 retained in backup. SAVE.009, native settings, touch layout and high-score table all hash-unchanged; binary/runtime state excluded from Git.
+
+No app close, launch, wake, package update or gameplay-memory edit. User must LOAD BLEMPY on Android to use the synchronized progress (Stone Age1–3 complete,4available). This save-file request is not release of the running session, permission to install the pending377/D30package, or a request to resume the blocked full-port goal. Future Android installation must freshly back up this newer three-level save rather than restore the older two-level archive.
+
 ## Scheduled daily completion review — November 22 (executed 21:36 CST)
 
 This is the scheduled 20:00 review, executed at the actual heartbeat time 2026-11-23T03:36:04Z. Fresh tracker: 235 items, 187 resolved by user, 38 monitoring, 9 deferred, 1 ready, none open/in_progress. Goal is BLOCKED, not complete; the heartbeat does not revoke session protection or resolve missing evidence. Main remains unmerged. Latest core source c6f35e99 is privately backed up.
