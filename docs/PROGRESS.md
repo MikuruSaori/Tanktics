@@ -1,3 +1,11 @@
+## Mobile Help corrected and gameplay font audit complete — 2026-11-24
+
+Normal Android source 516af039429f8535d3ba09eff533daf8a6c26a6b INSTALLED with exact APK readback 334EA8416D238A8B340038FD13134FBF0A23019C331675E0B562DA6BCA4A6A5D; native 76F0C0EE42257FAC7CA666DC667FD2C4AEF8FA3D87F6BBD24E35ACF81F396750; symbols 2736824FE92F101887195F5CB9B3C280C70ECEDB2F68D5F76EF23E1DE7635C76. Signed update-only ARM64 build completed in 3m17s. Nine private files/two saves backed up and unchanged; app left closed, no launch/wake or hardware acceptance claimed. Exact artifacts and rollback preserved in Android archive mobile-native-help-516af039-20261124.
+
+Main Menu -> Options -> Controls -> Help now overlays native guide pixels directly instead of stretching an already rasterized inset. Pause Help body pixels match at top/middle/bottom scroll; original full-menu surround, X border position and input retained. Fresh 669870 artwork checks and 3450 SDL input +55 group checks pass. Separate 186948-check audit confirms existing 8/7 enlarged mission instructions, timer, score and object labels retain original indexed appearance and transparency without the Help-frame warp. Their production code/sizes were not changed. Actual CPU-rendered Help and gameplay text images inspected; not a phone screenshot.
+
+PC remains c37f38d9/C6B2BBEC unchanged. Standalone Tanktics-To-Go.apk and phone Downloads remain frozen at source3c98124c/BCCDACA2; no full repackaging. Full-game goal remains paused outside separately requested work. No new manual validation request or ticket resolution; no main merge.
+
 ## Main-menu Help font correction; enlarged gameplay text audit — 2026-11-24
 
 User reports main-menu gesture text looks mushed/pixelated compared with Pause Help, then asks to verify enlarged mission instructions and bottom timer/score/object labels while preserving their size. Primary candidate baseline normal Android8d678c26/APK49CE1E1F. Ordinary benchmark Main Menu -> Options -> Controls -> Help versus any level (Training1) -> Pause -> Controls -> Help: same native credits guide pixels/scroll rows, existing native main-menu frame retained. Actual hook GameplayPauseArt::controlsPixels formerly inverse-resampled a composed576x432inset onto640x480, stretching already drawn text; pause did not. All font/art dependencies already present, no gameplay dependency.
