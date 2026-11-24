@@ -65,7 +65,7 @@ struct Menu : ModernizationSettings {
  int sceneReturnScreen(int result,int winner)const{return result==0&&winner>0?(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3):0;}
  static int campaignForScreen(int n){return n==2?4:n==24?5:n>=3&&n<=6?n-3:-1;}
  bool campaignEnabled(int era)const{if(unlockCampaign&&implementedLevel(era,0)>=0)return true;if(era==4||era==5||era==0)return true;for(int i=era-1;i<3;i++)if(progress[i]>5)return true;return false;}
- void setupProgression(){if(screen==1){for(auto&w:widgets)if(w.d.type==13){int era=w.d.id==10?5:w.d.id==15?4:w.d.id-11;w.enabled=campaignEnabled(era);w.normalFrame=w.frame=w.enabled?0:3;if(w.d.id==15&&(progress[4]&0x11111111u)==0x11111111u)MenuButtonArt::completedOutline(w.frames,palette);}}
+ void setupProgression(){if(screen==1){for(auto&w:widgets)if(w.d.type==13){int era=w.d.id==10?5:w.d.id==15?4:w.d.id-11;w.enabled=campaignEnabled(era);w.normalFrame=w.frame=w.enabled?0:3;if((era<4&&progress[era]>=6)||(era>=4&&(progress[era]&0x11111111u)==0x11111111u))MenuButtonArt::completedOutline(w.frames,palette);}}
   int era=campaignForScreen(screen);if(era>=0){selectedCampaign=era;int first=screen==2?21:screen==24?315:41+(screen-3)*10;for(auto&w:widgets)if(w.d.type==12){int level=w.d.id-first;w.enabled=era>=4||unsigned(level)<=progress[era]||(unlockCampaign&&implementedLevel(era,level)>=0);bool complete=era>=4?(progress[era]&(1u<<(level*4)))!=0:unsigned(level)<progress[era];w.normalFrame=w.frame=!w.enabled?3:complete?0:4;}}}
 
  static std::vector<unsigned char> read(const fs::path&p,size_t n){std::ifstream f(p,std::ios::binary);std::vector<unsigned char>b((std::istreambuf_iterator<char>(f)),{});if(b.size()!=n)throw std::runtime_error("Invalid asset: "+p.string());return b;}

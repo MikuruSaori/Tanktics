@@ -519,3 +519,5 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 2026-11-24 User rejects PC original main-menu Exit popup change: restore native footer confirmation. Keep requested save-overwrite and pause-level confirmation hierarchy; mobile unchanged.
 
 2026-11-24 PC New Stuff Back clears footer: row362..396, list ends354, shared clip/hit/focus/scroll geometry retained.
+
+2026-11-24 User explicitly classifies category completion green outlines as a modernization. Extend existing completed-Training outline to Time Trials (all8completion bits) and each campaign era (all6sequential missions); preserve original hover/press artwork, unlock/progression and save semantics.
