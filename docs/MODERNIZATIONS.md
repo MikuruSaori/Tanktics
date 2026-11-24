@@ -693,3 +693,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Correction supersedes blanket disabled-feature hold cancellation: long press still adds/removes friendly tanks with Group Selection OFF; only native movement/attack/collect fallback from that hold is blocked. Ordinary taps, enabled box selection and other controls retained.
 
 2026-11-24 Remove play-area yellow long-press timer cue at user request. With Group Selection OFF, long-press selection haptic occurs only after native friendly add/remove succeeds; empty ground is silent. Preserve long press, enabled box ready/capture pulses, ordinary tap, minimap/palette feedback.
+
+2026-11-24 User explicitly classifies category completion green outlines as a modernization. Extend existing completed-Training outline to Time Trials (all8completion bits) and each campaign era (all6sequential missions); preserve original hover/press artwork, unlock/progression and save semantics.
