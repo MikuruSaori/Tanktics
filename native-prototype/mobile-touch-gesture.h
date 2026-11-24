@@ -18,7 +18,7 @@ struct MobileTouchGesture {
  void cancelAttack(){if(attackCandidate){attackCandidate=false;if(emit)emit({AttackCancel});}}
  void cancelChord(){cancelBox();cancelAttack();multiple=true;}
  bool holdEligible()const{return primary!=-1&&!dragged&&!multiple&&fingers.size()==1;}
- void advance(double now){if(holdEligible()&&!held&&now-down>=holdSeconds){held=true;if(boxSelection){boxGesture=boxing=true;if(emit)emit({BoxBegin,startX,startY});}}}
+ void advance(double now){if(holdEligible()&&!held&&now-down>=holdSeconds){held=true;if(boxSelection){boxGesture=boxing=true;if(emit)emit({BoxBegin,startX,startY});}else if(emit)emit({MultiClick,x,y});}}
  bool anchoring(double now)const{return primary!=-1&&dragged&&!boxGesture;}
  void input(Uint32 type,SDL_FingerID id,double px,double py,double now){
   if(!std::isfinite(px)||!std::isfinite(py)||!std::isfinite(now))return;

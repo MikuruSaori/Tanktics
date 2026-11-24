@@ -97,6 +97,7 @@ void tankticsMobileDragTarget(double,double);
 bool tankticsMobileSteer(double,double,double&,double&,bool&);
 bool tankticsMobileAnchor(double craneX,double craneY,double left,double top,double right,double bottom,double& dx,double& dy);
 void tankticsMobileSwatch(int,float,float,float,float);
+bool tankticsMobileAdditiveEvent();
 bool tankticsPollEvent(SDL_Event*);
 bool tankticsRenderPresent(SDL_Renderer*);
 struct MobileGameplayScope{void* controls=nullptr;explicit MobileGameplayScope(SDL_Window*);~MobileGameplayScope();MobileGameplayScope(const MobileGameplayScope&)=delete;};
@@ -138,6 +139,7 @@ inline void tankticsMobileDragTarget(double,double){}
 inline bool tankticsMobileSteer(double,double,double&,double&,bool&){return false;}
 inline bool tankticsMobileAnchor(double,double,double,double,double,double,double&,double&){return false;}
 inline void tankticsMobileSwatch(int,float,float,float,float){}
+inline bool tankticsMobileAdditiveEvent(){return false;}
 inline bool tankticsPollEvent(SDL_Event* e){return SDL_PollEvent(e);}
 inline bool tankticsRenderPresent(SDL_Renderer* r){return SDL_RenderPresent(r);}
 struct MobileGameplayScope{explicit MobileGameplayScope(SDL_Window*){}};

@@ -689,3 +689,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Consistent native Controls ribbon lettering size on mobile; main-menu New Stuff X matches previous Options position520,204 on both versions. Reserve right column from row/scroll admission so close button remains usable.
 
 2026-11-24 When Group Selection is disabled, stationary world-area holds issue no command/additive click; only ordinary taps select/command. Enabled Group Selection long-press behavior retained.
+
+2026-11-24 Correction supersedes blanket disabled-feature hold cancellation: long press still adds/removes friendly tanks with Group Selection OFF; only native movement/attack/collect fallback from that hold is blocked. Ordinary taps, enabled box selection and other controls retained.
