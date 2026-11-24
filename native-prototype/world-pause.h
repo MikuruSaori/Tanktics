@@ -6,7 +6,7 @@
 struct GameplayPausePanel {
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
- enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection};int page=0,selected=0;MenuListScroll optionsScroll{190,367,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
+ enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection};int page=0,selected=0;MenuListScroll optionsScroll{GameplayPauseArt::modernTop,GameplayPauseArt::modernBottom,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
  Action activate(int index){tankticsMobileHaptic();if(page||index!=0)ControllerFeedback::ui();
   if(page==1){if(index==6){optionsScroll.cancel();page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:index==3?ToggleZoom:index==4?ToggleTankPartPushing:ToggleGroupSelection;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
@@ -25,7 +25,7 @@ struct GameplayPausePanel {
  Uint64 milliseconds()const{return Uint64(activeSeconds*1000); }
  static SDL_FRect button(int index,int page=0,float scroll=0){auto row=GameplayPauseArt::option(index,page,scroll);row.x+=(W-640)/2;return row;}
  static bool contains(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
- void reveal(){if(page==1&&selected<6)optionsScroll.reveal(196+selected*35,32,6);}
+ void reveal(){if(page==1&&selected<6)optionsScroll.reveal(GameplayPauseArt::modernRowTop+selected*35,32,6);}
  SDL_FRect visibleButton(int index)const{return button(index,page,optionsScroll.offset);}
  void opened(){optionsScroll.offset=0;optionsScroll.cancel();highlight=true;page=0;confirmMainMenu=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
  Action keyAction(SDL_Keycode k,bool paused){
@@ -90,7 +90,7 @@ void gameplayPausePanelTests(){
  panel.toggle();check(panel.elapsed(.1,false)==0&&panel.milliseconds()==0,"Transition discards paused wall time");check(panel.elapsed(.049,false)==.049&&panel.elapsed(30,true)==0&&panel.milliseconds()==49,"Paused menus freeze the simulation clock");
  ModernizationSettings choices;check(choices.highlight&&choices.smoothMotion&&choices.skyboxes&&!choices.zoom&&choices.tankPartPushing&&choices.groupSelection,"Fresh shared preferences enable all New Stuff except camera zoom");choices.skyboxes=true;choices.smoothMotion=false;choices.tankPartPushing=false;choices.groupSelection=false;const auto saved=choices.bits();choices.readModernization("MODERN=0");check(choices.bits()==saved&&choices.activeSkyboxes()&&!choices.activeSmoothMotion(),"Legacy mode cannot override individual saved choices");
  check(!choices.activeTankPartPushing()&&choices.readModernization("FRIENDLYPARTPUSH=1")&&choices.activeTankPartPushing(),"Explicit part-pushing override reads its saved preference");ModernizationSettings loaded;std::istringstream savedChoices(choices.serializeModernizations());std::string line;while(std::getline(savedChoices,line))loaded.readModernization(line);check(loaded.bits()==choices.bits(),"All six independent preferences survive serialization");
- panel.opened();panel.activate(1);for(int n=0;n<5;++n)panel.keyAction(SDLK_DOWN,true);const auto groupRow=panel.visibleButton(5);check(panel.selected==5&&panel.optionsScroll.offset>0&&groupRow.y>=190&&groupRow.y+groupRow.h<=367,"D-pad focus scrolls Group Selection fully into view");check(panel.keyAction(SDLK_RETURN,true)==GameplayPausePanel::ToggleGroupSelection,"New group checkbox reaches its own action");check(!loaded.activeGroupSelection()&&loaded.readModernization("GROUPSELECTION=1")&&loaded.activeGroupSelection(),"Explicit Group Selection override reads its saved value");
+ panel.opened();panel.activate(1);for(int n=0;n<5;++n)panel.keyAction(SDLK_DOWN,true);const auto groupRow=panel.visibleButton(5);check(panel.selected==5&&panel.optionsScroll.offset>0&&groupRow.y>=GameplayPauseArt::modernTop&&groupRow.y+groupRow.h<=GameplayPauseArt::modernBottom,"D-pad focus scrolls Group Selection fully into view");check(panel.keyAction(SDLK_RETURN,true)==GameplayPausePanel::ToggleGroupSelection,"New group checkbox reaches its own action");check(!loaded.activeGroupSelection()&&loaded.readModernization("GROUPSELECTION=1")&&loaded.activeGroupSelection(),"Explicit Group Selection override reads its saved value");
  std::cout<<checks<<" New Stuff pause navigation and preservation checks passed\n";
 }
 
