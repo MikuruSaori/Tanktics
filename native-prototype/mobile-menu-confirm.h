@@ -11,9 +11,9 @@ struct MobileMenuConfirmation {
 
 // Temporary user-requested launch greeting. Intentionally not persisted yet.
 struct MobileWelcomePopup {
- inline static constexpr const char* message="Thanks for trying my mobile version of the classic (can I call it that?) Tanktics! I started this pet project to help keep this wonderfully bizarre game from being lost to time. Whoever you are, I hope it brings back some fond memories. Now go pick up some parts.";
+ inline static constexpr const char* paragraphs[]{"Thanks for trying my mobile version of the classic (can I call it that?) Tanktics!", "I started this pet project to help keep this wonderfully bizarre game from being lost to time.", "Whoever you are, I hope it brings back some fond memories. Now go pick up some parts."};
  bool hover=false,pressed=false,keyPressed=false,ready=false;
- static SDL_FRect button(){return {230,374,180,32};}
+ static SDL_FRect button(){return {230,338,180,36};}
  void arm(bool held){if(!held)ready=true;}
  void cancel(){pressed=keyPressed=hover=false;}
  void motion(float x,float y){const auto b=button();hover=x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h;}
