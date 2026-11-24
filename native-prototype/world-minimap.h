@@ -22,6 +22,13 @@ struct Minimap {
   for(int pass=0;pass<2;pass++)for(int row=world.dimension-1;row>=0;row--){std::array<uint8_t,128> line{};for(int i=0;i<world.dimension;i++)line[i]=terrain[pass?row*128+i:i*128+row];for(int i=world.dimension-1;i>=0;i--){const auto a=palette[line[std::max(0,i-1)]],b=palette[line[i]],c=palette[line[std::min(world.dimension-1,i+1)]];std::array<int,3> color{};for(int ch=0;ch<3;ch++){const int shift=(2-ch)*8;color[ch]=int(((a>>shift)&255)+2*((b>>shift)&255)+((c>>shift)&255))/4;}terrain[pass?row*128+i:i*128+row]=uint8_t(nearest(palette,color[0],color[1],color[2]));}}prepared=true;
  }
  void zoomBy(int direction){zoom=std::clamp(zoom+direction*8192,65536,196608);}
+ //42d490 DIK_COMMA/PERIOD ->42dbf0/42dc00 ->46d040. This changes
+ //only the original sidebar map crop, independently of world-camera zoom.
+ bool zoomKey(const SDL_Event& event){
+  if(event.type!=SDL_EVENT_KEY_DOWN)return false;
+  const int direction=event.key.key==SDLK_COMMA?-1:event.key.key==SDLK_PERIOD?1:0;
+  if(!direction)return false;zoomBy(direction);return true;
+ }
  std::array<double,4> crop(double viewX,double viewZ)const{const double size=(world.dimension-1)*65536.0/zoom;return {std::clamp(viewX-size/2,0.0,world.dimension-1-size),std::clamp(viewZ-size/2,0.0,world.dimension-1-size),size,size};}
  static bool unproject(double px,double py,const std::array<double,4>& bounds,double& x,double& z){if(!std::isfinite(px)||!std::isfinite(py)||bounds[2]<=0||bounds[3]<=0)return false;const double a=(px-80)/72,b=(py-8)/72,u=(b+a)/2,v=(b-a)/2;if(u<0||v<0||u>1||v>1)return false;x=bounds[0]+u*bounds[2];z=bounds[1]+v*bounds[3];return true;}
  std::array<int,2> project(double x,double z,const std::array<double,4>& bounds)const{const double px=(std::clamp(std::trunc(x),0.0,double(world.dimension-1))-bounds[0])/bounds[2],pz=(std::clamp(std::trunc(z),0.0,double(world.dimension-1))-bounds[1])/bounds[3];return {80+int(std::floor((px-pz)*72+.5)),8+int(std::floor((px+pz)*72+.5))};}

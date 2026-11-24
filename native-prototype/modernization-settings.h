@@ -3,7 +3,7 @@
 
 // Independent modernization preferences shared by New Stuff in both menus.
 struct ModernizationSettings {
- bool highlight=true,smoothMotion=true,skyboxes=false,zoom=true,tankPartPushing=false,groupSelection=false;
+ bool highlight=true,smoothMotion=true,skyboxes=true,zoom=false,tankPartPushing=true,groupSelection=true;
  bool activeHighlight()const{return highlight;}
  bool activeSmoothMotion()const{return smoothMotion;}
  bool activeSkyboxes()const{return skyboxes;}
