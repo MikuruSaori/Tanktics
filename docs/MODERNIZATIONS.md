@@ -681,3 +681,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 User-requested mobile confirmation hierarchy: action title above centered ARE YOU SURE?; LEAVE GAME, REPLACE SAVED GAME, LEAVE LEVEL. Existing fonts, buttons and confirmation actions retained; desktop unchanged.
 
 2026-11-24 Pause presentation request: PAUSED in bottom red ribbon, remove redundant top PAUSED and resume/cancel footer instructions, including exit confirmation. Preserve submenu titles, button geometry and input actions.
+
+2026-11-24 Pause button stack centered in usable panel interior (root y189..385; shared draw/hit geometry); page ribbon reflects NEW STUFF/DISPLAY/CONTROLS rather than PAUSED, no duplicate top title. Help/Gestures and Welcome retain requested titles. Main-options stale Modernizations label renamed New Stuff.

@@ -113,7 +113,7 @@ void drawOptions(std::vector<unsigned char>& image)const{
  else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,190,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,384,174,18);}
 
 }
-std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"Modernizations":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413){
+std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413){
 #ifdef __ANDROID__
 text="Controls";
 #else
