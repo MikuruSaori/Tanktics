@@ -687,3 +687,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Main-menu Controls draws native frame and control pixels directly, no inset raster enlarged back to full size. Matching native touch coordinates, 40px X/footer placement; retain pause host and Help.
 
 2026-11-24 Consistent native Controls ribbon lettering size on mobile; main-menu New Stuff X matches previous Options position520,204 on both versions. Reserve right column from row/scroll admission so close button remains usable.
+
+2026-11-24 When Group Selection is disabled, stationary world-area holds issue no command/additive click; only ordinary taps select/command. Enabled Group Selection long-press behavior retained.
