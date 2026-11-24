@@ -35,6 +35,7 @@ int main(){try{
     for(const auto& line:lines)check(line.x==170&&line.width<=width-180,"Enlarged instructions wrap inside actual sidebar aperture");
     if(mobile!=text)check(lines.empty()||lines.back().y+font.lineHeight<=250,"Every rewritten touch instruction fits the original message region");
    }
+   if(course==1&&id==9)check(mobile=="Move your crane by dragging your finger anywhere in the play area.\nMove your crane above your tank, then tap the play area to select it.","Mobile Training 1 teaches dragging on a separate line before selecting the tank");
    if(course==1&&id==64)check(mobile.find("Tap the Magnet button")!=std::string::npos,"Actual magnet lesson names the on-screen button");
    if(course==1&&id==51)check(mobile.find("Place two fingers")!=std::string::npos&&mobile.find("Lift both fingers")!=std::string::npos&&mobile.find("at the crane")!=std::string::npos&&mobile.find("turn force attack")==std::string::npos,"Force-attack lesson teaches momentary preview/release at the crane without a toggle");
    if(course==3&&id==11)check(mobile.find("supply panel")!=std::string::npos,"Health/line lesson names the real Tab touch target");

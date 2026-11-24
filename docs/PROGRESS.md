@@ -1,3 +1,7 @@
+## Approved Training 1 mobile movement instruction — 2026-11-24
+
+Primary candidate: installed Android516af039 Help baseline; ordinary Training1 first tank-selection lesson now begins with the user-approved sentence, "Move your crane by dragging your finger anywhere in the play area." A line break separates it from the existing selection instruction (script message9 / displayed list line10). Uses existing mobileTrainingControlText normal narration hook; no mission event, timing trigger, desktop/controller wording or later joystick lesson changes. No missing dependencies. Fresh186956 instruction/font checks PASS across actual eight-course caches and existing enlarged font; exact ordering/newline checked, all rewritten instructions fit message region. Next: reviewed source and update-only normal-phone delivery; standalone testing APK frozen, full-game goal otherwise paused.
+
 ## Mobile Help corrected and gameplay font audit complete — 2026-11-24
 
 Normal Android source 516af039429f8535d3ba09eff533daf8a6c26a6b INSTALLED with exact APK readback 334EA8416D238A8B340038FD13134FBF0A23019C331675E0B562DA6BCA4A6A5D; native 76F0C0EE42257FAC7CA666DC667FD2C4AEF8FA3D87F6BBD24E35ACF81F396750; symbols 2736824FE92F101887195F5CB9B3C280C70ECEDB2F68D5F76EF23E1DE7635C76. Signed update-only ARM64 build completed in 3m17s. Nine private files/two saves backed up and unchanged; app left closed, no launch/wake or hardware acceptance claimed. Exact artifacts and rollback preserved in Android archive mobile-native-help-516af039-20261124.

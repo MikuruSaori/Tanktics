@@ -38,7 +38,7 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 //User-approved controller wording; original script text is retained verbatim.
 std::string mobileTrainingControlText(const std::string& text){
  const std::pair<const char*,const char*> instructions[]={
-  {"Left-click above your tank to select it.","Move your crane above your tank, then tap the play area to select it."},
+  {"Left-click above your tank to select it.","Move your crane by dragging your finger anywhere in the play area.\nMove your crane above your tank, then tap the play area to select it."},
   {"Then left-click above the switch to order your tank to move onto it.","Move your crane above the switch, then tap the play area to order your tank onto it."},
   {"To speed this process up, use the Cruise Control 'C' key or the Thrust 'V' key.","To move faster, use the on-screen joystick."},
   {"To burn trees, hold down the 'CTRL' key and left-click above the tree to force your tank to attack.","Select your tank and move the crane above the tree. Place two fingers on the play area to show the attack cursor. Lift both fingers to order the force attack at the crane."},
