@@ -683,3 +683,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Pause presentation request: PAUSED in bottom red ribbon, remove redundant top PAUSED and resume/cancel footer instructions, including exit confirmation. Preserve submenu titles, button geometry and input actions.
 
 2026-11-24 Pause button stack centered in usable panel interior (root y189..385; shared draw/hit geometry); page ribbon reflects NEW STUFF/DISPLAY/CONTROLS rather than PAUSED, no duplicate top title. Help/Gestures and Welcome retain requested titles. Main-options stale Modernizations label renamed New Stuff.
+
+2026-11-24 Main-menu Controls draws native frame and control pixels directly, no inset raster enlarged back to full size. Matching native touch coordinates, 40px X/footer placement; retain pause host and Help.
