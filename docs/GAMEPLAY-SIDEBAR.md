@@ -1,3 +1,8 @@
+## Original minimap keyboard zoom (2026-11-23)
+
+The original command dispatcher42d490 maps comma/period scan codes33/34 through42dbf0/42dc00 into46d040. Comma subtracts8192 and period adds8192 from the map scale, clamped65536..196608. The existing Minimap owner already implemented that crop and icon-scale range, but normal gameplay had no callers. The shared controlled, unpaused normal-host keyboard path now passes these two keys to that owner. This does not change world-camera zoom, selection, physics, or add mouse/controller/touch gestures. Hidden-sidebar input preserves the map scale for its return; paused input does not change it. Other sidebar-button behavior is not inferred from its artwork.
+
+Evidence: ev_07e7f809a14b141d874e2f25bad72865e295690fea919f833a0c45cb4bc8d53b (dispatcher), ev_12cf629c0082eb4f20145d194343b2c9316b50497eadb0309664086c8fbf707a / ev_23c62011bd4f121af926047a5319dd75af43610b402bc613185d9734af27ce3a (adapters), ev_870e6fa53849c97b8bd414e41b216734ee401085a1749c8ff1ffc7852012480d (scale mutation). Exact original efb9650f; excluded full records native-prototype/world-research/native-minimap-key-input-20261123.json. Actual normal Medieval1 host key-input course passed in2.417s on initial candidate, seven private files unchanged. Final build/install state is recorded in PROGRESS.md; this source result is not installation or human acceptance.
 # Gameplay sidebar reconstruction
 
 ## Four-era panel-hidden borders (2026-11-11)
