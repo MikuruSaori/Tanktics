@@ -10,6 +10,11 @@ import java.nio.file.StandardCopyOption;
 
 /** App-private extracted data lets the existing C++ file readers remain unchanged. */
 public final class TankticsActivity extends SDLActivity {
+    // Developer regression entry only; never a player control or release cheat.
+    @Override protected String[] getArguments() {
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().getBooleanExtra("tankticsTrialOutcomeTest", false)
+            ? new String[]{"--trial-outcome-test"} : super.getArguments();
+    }
     public void tankticsHaptic() {
         runOnUiThread(() -> {
             if (!isFinishing() && hasWindowFocus())
