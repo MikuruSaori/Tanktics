@@ -51,7 +51,7 @@ int main(){try{
  for(int i=0;i<201;i++)narration.step();narration.refreshControls(false,false);check(narration.text.empty(),"Input switch cannot resurrect expired dialogue");
  const auto hudOriginal=decodeGameplayHud(read(assets/"gameplay-hud-font.bin")),hud=hudOriginal.enlarged();
  const auto verifyScale=[&](const auto& before,const auto& after,const auto& source,const auto& scaled){for(size_t i=0;i<before.size();i++){
-  const auto& a=before[i];const auto& b=after[i];check(b.width>=a.width&&b.height>=a.height,"Font grows without reducing glyph extents");
+  const auto& a=before[i];const auto& b=after[i];check(b.width==(a.width*8+3)/7&&b.height==(a.height*8+3)/7,"Mission text and readouts retain their existing eight-sevenths enlarged dimensions");
   for(int y=0;y<b.height;y++)for(int x=0;x<b.width;x++)check(scaled[b.offset+size_t(y)*b.width+x]==source[a.offset+size_t(y*a.height/b.height)*a.width+x*a.width/b.width],"Nearest-neighbour indexed scaling retains exact ink and transparent zero");
  }};
  verifyScale(original.glyphs,font.glyphs,original.pixels,font.pixels);verifyScale(original.cursorGlyphs,font.cursorGlyphs,original.cursorPixels,font.cursorPixels);verifyScale(hudOriginal.glyphs,hud.glyphs,hudOriginal.pixels,hud.pixels);
