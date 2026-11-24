@@ -691,3 +691,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 When Group Selection is disabled, stationary world-area holds issue no command/additive click; only ordinary taps select/command. Enabled Group Selection long-press behavior retained.
 
 2026-11-24 Correction supersedes blanket disabled-feature hold cancellation: long press still adds/removes friendly tanks with Group Selection OFF; only native movement/attack/collect fallback from that hold is blocked. Ordinary taps, enabled box selection and other controls retained.
+
+2026-11-24 Remove play-area yellow long-press timer cue at user request. With Group Selection OFF, long-press selection haptic occurs only after native friendly add/remove succeeds; empty ground is silent. Preserve long press, enabled box ready/capture pulses, ordinary tap, minimap/palette feedback.

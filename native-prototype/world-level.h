@@ -9966,7 +9966,7 @@ sounds.push_back(enabled);}}
   return false;
  }
  bool applyContext(){
-  if(selectionOnlyPending){selectionOnlyPending=false;attackPending=false;const int group=friendlyHoverContext();if(group<0)return false;const auto& members=level.components.stacks[group];return !members.empty()&&drive.selectClick(members.back(),shiftPending);}
+  if(selectionOnlyPending){selectionOnlyPending=false;attackPending=false;const int group=friendlyHoverContext();if(group<0)return false;const auto& members=level.components.stacks[group];const bool accepted=!members.empty()&&drive.selectClick(members.back(),shiftPending);if(accepted)tankticsMobileHaptic();return accepted;}
   if(attackPending&&(context.kind==0||context.kind==2)){attackPending=false;return canAttackContext()&&commandSelectedPointAttack(pointAttackContext());}
   if(attackPending||((contextReceiver()>=0||contextFinaleSource()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=sceneContextBase();const int scene=contextAttackSceneSource();const int target=scene>=0?SourceCombat::SceneTargetBase+scene:context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
