@@ -663,3 +663,5 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 2026-11-23: User requests temporary mobile launch welcome on every fresh app entry (not persisted), rewritten personal greeting in existing menu frame/credits font with bottom DISMISS. Original native game has no such greeting. Hook follows opening movies and precedes main menu; skip/dismiss inputs remain isolated.
 
 Welcome refinement2026-11-23: single centered paragraph, existing starting height, native credits font size, WELCOME in bottom ribbon, DISMISS centered between last text row and ribbon. Every fresh launch until user finalizes.
+
+2026-11-23 supersedes every-launch welcome: persist explicit dismissal in private mobile-welcome.ini; show once per fresh app data, preserve across updates. No layout change.
