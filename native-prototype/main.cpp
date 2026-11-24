@@ -485,6 +485,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true;for(int i=1;i
  {
 #ifdef __ANDROID__
  MenuPastureBackdrop pasture;
+ if(interactive&&!menu.quit){menu.quit=tankticsMobileOpenWelcome(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);},[&](){pasture.draw(renderer,menu.fxVolume);});pasture.suspend();startupPlayed=true;}
 #endif
  MenuGamepadNavigation menuPad(startupPlayed);MenuStartupHandoff startupHandoff(startupPlayed,SDL_GetTicks());bool textInput=false;
  menu.galleryLoadingFrame=[&](){const auto panel=Menu::read(home/"assets/gallery-loading.idx",640*480);for(size_t i=0;i<panel.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[panel[i]*3+c];rgba[i*4+3]=255;

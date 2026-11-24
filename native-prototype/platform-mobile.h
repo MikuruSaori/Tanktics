@@ -86,6 +86,7 @@ float tankticsMobileControlsHelpScroll();
 int tankticsMobileSensitivityPercent();
 int tankticsMobileControlsSelection();
 bool tankticsMobileControlsPressed();
+bool tankticsMobileOpenWelcome(SDL_Window*,SDL_Renderer*,const std::function<void()>&,const std::function<void(int)>&,const std::function<void()>&);
 bool tankticsMobileOpenControls(SDL_Window*,SDL_Renderer*,const std::function<void()>&,const std::function<void(int)>&,const std::function<void()>&);
 void tankticsMobileMapRect(float,float,float,float);
 void tankticsMobileSupplyRect(float,float,float,float);
