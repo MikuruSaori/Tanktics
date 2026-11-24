@@ -34107,3 +34107,6 @@ Completionauditdecision (2026-11-21): gate6has a concrete removablegap: the60-sc
 
 ## Shared pause ribbon label candidate — 2026-11-24
 User requests PC+Android PAUSED in red bottom ribbon with no duplicate top heading/resume instructions, also on exit confirmation. Existing GameplayPauseArt compose hook only, unchanged input/control geometry. Baselines PCb77 and Android1d0b197d; normal action Pause -> optionally Main Menu confirmation. No missing dependency; compiling each platform then guarded installation. Mobile Controls/Help/Welcome retain independent titles. No unrelated core development resumed; current tracker has no open/in_progress tickets.
+
+## Pause centering and page-label consistency candidate — 2026-11-24
+Requested normal PC/mobile Pause root stack centered between logo/content top168 and footer406: stack189..385, equal~21px margins. Existing shared option rectangles update rendering and hitboxes together; sizes/spacing/actions retained. Current-page ribbon labels NEW STUFF/DISPLAY/CONTROLS replace generic PAUSED; remove duplicate top titles, retain GESTURES/HELP and WELCOME. Main options stale Modernizations help renamed New Stuff. Build normal hosts then guarded installations; no open/in_progress tickets at preflight, unrelated development paused.
