@@ -679,3 +679,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-23 supersedes every-launch welcome: persist explicit dismissal in private mobile-welcome.ini; show once per fresh app data, preserve across updates. No layout change.
 
 2026-11-24 User-requested mobile confirmation hierarchy: action title above centered ARE YOU SURE?; LEAVE GAME, REPLACE SAVED GAME, LEAVE LEVEL. Existing fonts, buttons and confirmation actions retained; desktop unchanged.
+
+2026-11-24 Pause presentation request: PAUSED in bottom red ribbon, remove redundant top PAUSED and resume/cancel footer instructions, including exit confirmation. Preserve submenu titles, button geometry and input actions.

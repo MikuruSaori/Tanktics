@@ -35006,3 +35006,6 @@ Phone exact normal-loop trace on installed2ed5dc1d/C677F2A6 proves handoff reach
 
 ## Mobile confirmation hierarchy — 2026-11-24
 Primary delivery candidate: installed Androidd1d6d2bf -> normal menu Exit, occupied Save slot, or paused level Main Menu -> action title on top and ARE YOU SURE? in middle. Existing drawMobileConfirmation and pause-art mobile branch are the actual hooks; no missing runtime dependency. Mobile-only text hierarchy; unchanged button/input/action logic. Build/signature/guarded update next; standalone distribution frozen. New high-priority TKT280 read (automatic reason3); captured investigation next, not silently discarded. Finishing this bounded two-renderer wording change before that existing crash work, no unrelated core development resumed.
+
+## Shared pause ribbon label candidate — 2026-11-24
+User requests PC+Android PAUSED in red bottom ribbon with no duplicate top heading/resume instructions, also on exit confirmation. Existing GameplayPauseArt compose hook only, unchanged input/control geometry. Baselines PCb77 and Android1d0b197d; normal action Pause -> optionally Main Menu confirmation. No missing dependency; compiling each platform then guarded installation. Mobile Controls/Help/Welcome retain independent titles. No unrelated core development resumed; current tracker has no open/in_progress tickets.
