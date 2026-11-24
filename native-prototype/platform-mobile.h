@@ -7,22 +7,24 @@
 #include <array>
 struct MobileGestureGuide {
  static constexpr int top=218,bottom=390,row=26;
- inline static constexpr std::array<const char*,15> lines{{
-  "DRAG: PRECISE FLIGHT",
+ static constexpr bool bullet(size_t i){return i!=5&&i!=7&&i!=9&&i!=14;}
+ inline static constexpr std::array<const char*,16> lines{{
+  "SWIPE IN PLAY AREA: PRECISE FLIGHT",
   "JOYSTICK: FAST FLIGHT",
   "TAP MAGNET: PICK UP / DROP",
-  "TAP: SELECT / COMMAND",
-  "HOLD, THEN DRAG: BOX SELECT",
-  "HOLD, RELEASE: ADD A TANK",
-  "AFTER SELECTING A TANK:",
-  "TWO-FINGER TAP: FORCE ATTACK",
-  "TAP COLOR PALETTE: OPEN GROUPS",
-  "TAP COLOR: RECALL GROUP",
-  "HOLD COLOR: ASSIGN TANKS",
+  "TAP PLAY AREA: SELECT / COMMAND",
+  "LONG PRESS AND DRAG:",
+  "GROUP SELECTION",
+  "LONG PRESS ON TANK:",
+  "ADD / REMOVE FROM GROUP",
+  "TWO FINGER TAP:",
+  "FORCE ATTACK ON OBJECT",
+  "TAP COLOR PALETTE: OPEN GROUPINGS",
   "TAP MINIMAP: RETURN HOME",
-  "HOLD MINIMAP: UNGROUP TANKS",
-  "TAP SUPPLY PANEL: CHANGE VIEW",
-  "PINCH: CAMERA ZOOM IF ENABLED"
+  "HOLD MINIMAP: UNSELECT TANKS",
+  "TAP SUPPLY PANEL:",
+  "SWITCH HEALTH VIEW",
+  "PINCH: CAMERA ZOOM (IF ENABLED)"
  }};
 };
 inline constexpr bool tankticsMobilePresentationText(){
