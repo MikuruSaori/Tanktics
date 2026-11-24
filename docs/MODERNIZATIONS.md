@@ -1,3 +1,7 @@
+## Normal-world shadow storage for modern viewports (TKT-275, 2026-11-24)
+
+The normal renderer extends the original96-shadow scratch buffer to the genuine live graphic count (bounded1424) and retains16-bit host indices. This prevents dense widescreen/zoom views losing visible shadows; canonical original initial storage remains96. Geometry, terrain/water sampling, style, blending and source depth sort remain unchanged. This is a rendering-capacity adaptation to modern viewports, not recovered original capacity or a rule preventing overlapping ground shadows. Delivery and user validation state are recorded in PROGRESS.md.
+
 ## Fresh-install New Stuff defaults (user 2026-11-23)
 
 User explicitly requests every New Stuff preference enabled by default except Camera Zoom. Shared fresh defaults: Part Highlight, Smooth Motion, Skyboxes, Tanks Push Parts and Group Selection ON; Camera Zoom OFF. Existing serialized choices still override defaults individually, without a forced settings migration or user-state rewrite. Applies to fresh PC/Android configurations and the requested standalone Android test APK. This is an approved preference modernization, not recovered 1999 behavior. No new controller/mobile minimap binding is added.
