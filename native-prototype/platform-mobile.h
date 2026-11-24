@@ -4,6 +4,27 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <array>
+struct MobileGestureGuide {
+ static constexpr int top=218,bottom=390,row=26;
+ inline static constexpr std::array<const char*,15> lines{{
+  "DRAG: PRECISE FLIGHT",
+  "JOYSTICK: FAST FLIGHT",
+  "TAP MAGNET: PICK UP / DROP",
+  "TAP: SELECT / COMMAND",
+  "HOLD, THEN DRAG: BOX SELECT",
+  "HOLD, RELEASE: ADD A TANK",
+  "AFTER SELECTING A TANK:",
+  "TWO-FINGER TAP: FORCE ATTACK",
+  "TAP COLOR PALETTE: OPEN GROUPS",
+  "TAP COLOR: RECALL GROUP",
+  "HOLD COLOR: ASSIGN TANKS",
+  "TAP MINIMAP: RETURN HOME",
+  "HOLD MINIMAP: UNGROUP TANKS",
+  "TAP SUPPLY PANEL: CHANGE VIEW",
+  "PINCH: CAMERA ZOOM IF ENABLED"
+ }};
+};
 inline constexpr bool tankticsMobilePresentationText(){
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
  return true;
@@ -58,6 +79,8 @@ void tankticsMobileAttackSelection(const std::function<bool()>&);
 void tankticsMobileGroupSelection(const std::function<bool()>&,const std::function<void(int,double,double)>&);
 bool tankticsMobileControlsActive();
 bool tankticsMobileControlsArranging();
+bool tankticsMobileControlsHelp();
+float tankticsMobileControlsHelpScroll();
 int tankticsMobileSensitivityPercent();
 int tankticsMobileControlsSelection();
 bool tankticsMobileControlsPressed();
@@ -98,6 +121,8 @@ inline void tankticsMobileControlsSound(const std::function<void(int)>&){}
 inline void tankticsMobileAttackSelection(const std::function<bool()>&){}
 inline bool tankticsMobileControlsActive(){return false;}
 inline bool tankticsMobileControlsArranging(){return false;}
+inline bool tankticsMobileControlsHelp(){return false;}
+inline float tankticsMobileControlsHelpScroll(){return 0;}
 inline int tankticsMobileSensitivityPercent(){return 100;}
 inline int tankticsMobileControlsSelection(){return -1;}
 inline bool tankticsMobileControlsPressed(){return false;}
