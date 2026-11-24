@@ -35,6 +35,23 @@ TrainingFont loadTrainingFont(){std::ifstream f(std::string(SDL_GetBasePath())+"
 // 4175c0 advances by two UTF16 units per display call; verified Training English
 // contains only printable ASCII, so byte count matches that recovered unit count.
 // The viewer supplies its display clock; original render-rate equivalence is unproved.
+// Intentional mobile lesson presentation: separate screens and synchronized authored markers.
+// Keep original record identities, objective logic and nonmobile scripts unchanged.
+template<class Program> void mobileTraining1Opening(Program& program){
+ if(program.records.size()!=356||program.text.size()!=66||program.text.at(6)!="Then drop this radar on top of the other two parts to bring your creation to life.")throw std::runtime_error("Unrecognized mobile Training1 opening");
+ const auto has=[&](int record,int opcode,std::vector<int> args){const auto& list=program.records.at(record).yes;return std::any_of(list.begin(),list.end(),[&](const auto& c){return c.opcode==opcode&&c.args==args;});};
+ if(!has(44,73,{64})||!has(47,63,{2,7})||!has(48,73,{6})||!has(51,73,{7})||!has(52,64,{2}))throw std::runtime_error("Unrecognized mobile Training1 marker sequence");
+ // One extra ten-second screen; all earlier countdown intervals remain unchanged.
+ for(int record=25;record<=51;++record){auto& r=program.records[record];for(auto* list:{&r.conditions,&r.yes,&r.no})for(auto& c:*list)if((c.opcode==85||c.opcode==53)&&c.args.size()==2&&c.args[0]==1)c.args[1]+=10;}
+ // Index66 was an unresolved original end-of-course message: retain its empty display.
+ program.text.resize(68);program.text[67]="Move your crane by dragging your finger anywhere in the play area.";
+ program.records[44].yes={{64,false,{1}},{25,false,{2}},{63,false,{2,7}},{73,false,{6}},{18,false,{44}},{18,false,{43}}};
+ program.records[47].yes={{64,false,{2}},{24,false,{}},{18,false,{47}},{18,false,{46}}};
+ program.records[48].yes={{73,false,{67}},{18,false,{48}}};
+ program.records[51].yes={{73,false,{64}},{18,false,{51}},{18,false,{50}}};
+ // Original final six seconds retain the build-wait screen and input/GO handoff.
+ program.records[52].yes={{73,false,{7}},{18,false,{52}}};
+}
 //User-approved controller wording; original script text is retained verbatim.
 std::string mobileTrainingControlText(const std::string& text){
  const std::pair<const char*,const char*> instructions[]={
@@ -42,9 +59,7 @@ std::string mobileTrainingControlText(const std::string& text){
   {"Then left-click above the switch to order your tank to move onto it.","Move your crane above the switch, then tap the play area to order your tank onto it."},
   {"To speed this process up, use the Cruise Control 'C' key or the Thrust 'V' key.","To move faster, use the on-screen joystick."},
   {"To burn trees, hold down the 'CTRL' key and left-click above the tree to force your tank to attack.","Select your tank and move the crane above the tree. Place two fingers on the play area to show the attack cursor. Lift both fingers to order the force attack at the crane."},
-  // Original opening shows engine, magnet tip, radar; mobile order approved by user is engine, radar, movement/magnet.
-  {"Use the magnet to pick up objects, toggle the magnet on and off by clicking the right mouse button.","Then drop this radar on top of the other two parts to bring your creation to life."},
-  {"Then drop this radar on top of the other two parts to bring your creation to life.","Move your crane by dragging your finger anywhere in the play area.\nTo pick up an object, move your crane over it, then tap the Magnet button."},
+  {"Use the magnet to pick up objects, toggle the magnet on and off by clicking the right mouse button.","To pick up an object, move your crane over it, then tap the Magnet button."},
   {"When you are above an enemy, your cursor will change to the attack cursor.","Move your crane above an enemy. Your cursor will change to the attack cursor."},
   {"With the attack cursor displayed, left-click to order your tank to attack.","With the attack cursor displayed, tap the play area to order your tank to attack."},
   {"By pressing the 'TAB' key you can toggle between HEALTH mode and Part-o-Matic LINE mode.","Tap the Part-o-Matic supply panel to switch between HEALTH mode and Part-o-Matic LINE mode."},

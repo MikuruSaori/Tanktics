@@ -1,3 +1,7 @@
+## Mobile Training 1 instruction sequence (user 2026-11-24)
+
+Approved mobile opening teaches construction through radar, then crane dragging and Magnet operation as separate timed screens before the build-wait/GO handoff. Camera focus and the native radar arrow accompany the radar sentence and clear before movement instruction. This is an intentional mobile teaching adaptation; PC/controller original script is unchanged. Uses original mission interpreter and marker/camera actions, with one added ten-second presentation interval; later objective/failure logic unchanged. Exact validation and installed state are recorded in PROGRESS.md.
+
 ## Mobile gesture Help (user 2026-11-23; implemented/tested, not installed)
 
 HELP beside BUTTON LAYOUT in shared mobile Controls opens a concise gesture guide from both the main menu and Pause. Existing menu frame, original button/X artwork and MenuListScroll are reused. Body uses the original credits font; GESTURES and bottom HELP retain the existing menu font. All-caps American spelling, bullets, no line-ending periods; explicit tank selection before two-finger force attack, separate drag/joystick instructions. Help changes no gameplay, preference or layout state, and Back returns to Controls while gameplay remains paused. This is an intentional requested usability addition. User is reviewing wording; Android installer packaging is explicitly paused. Tests/source delivery details are in PROGRESS.md; implementation is not installation or user acceptance.
