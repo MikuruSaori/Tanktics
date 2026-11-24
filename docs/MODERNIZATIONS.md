@@ -515,3 +515,5 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 2026-11-24 Consistent native Controls ribbon lettering size on mobile; main-menu New Stuff X matches previous Options position520,204 on both versions. Reserve right column from row/scroll admission so close button remains usable.
 
 2026-11-24 PC mirrors requested mobile confirmation title/question hierarchy for Exit/Save replacement/level exit. Existing PC keyboard/controller answers retained; action header above ARE YOU SURE?, no duplicate footer question.
+
+2026-11-24 User rejects PC original main-menu Exit popup change: restore native footer confirmation. Keep requested save-overwrite and pause-level confirmation hierarchy; mobile unchanged.
