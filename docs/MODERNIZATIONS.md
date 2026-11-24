@@ -695,3 +695,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Remove play-area yellow long-press timer cue at user request. With Group Selection OFF, long-press selection haptic occurs only after native friendly add/remove succeeds; empty ground is silent. Preserve long press, enabled box ready/capture pulses, ordinary tap, minimap/palette feedback.
 
 2026-11-24 User explicitly classifies category completion green outlines as a modernization. Extend existing completed-Training outline to Time Trials (all8completion bits) and each campaign era (all6sequential missions); preserve original hover/press artwork, unlock/progression and save semantics.
+
+2026-11-24 Cosmetic cleanup of modern mobile sensitivity knob: remove leftover original interior marking using actual body-colour spans, preserve original edge/shadow and all slider behavior.
