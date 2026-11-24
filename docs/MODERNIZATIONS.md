@@ -513,3 +513,5 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 2026-11-24 Pause button stack centered in usable panel interior (root y189..385; shared draw/hit geometry); page ribbon reflects NEW STUFF/DISPLAY/CONTROLS rather than PAUSED, no duplicate top title. Help/Gestures and Welcome retain requested titles. Main-options stale Modernizations label renamed New Stuff.
 
 2026-11-24 Consistent native Controls ribbon lettering size on mobile; main-menu New Stuff X matches previous Options position520,204 on both versions. Reserve right column from row/scroll admission so close button remains usable.
+
+2026-11-24 PC mirrors requested mobile confirmation title/question hierarchy for Exit/Save replacement/level exit. Existing PC keyboard/controller answers retained; action header above ARE YOU SURE?, no duplicate footer question.

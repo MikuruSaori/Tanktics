@@ -85,7 +85,7 @@ struct GameplayPauseArt {
   const SDL_FRect footerLabel{32+90*.9f,24+424*.9f,466*.9f,40*.9f};int fontHeight=0;for(const auto& g:glyphs)fontHeight=std::max(fontHeight,g.height);const int footerCenter=int(std::lround(footerLabel.x+footerLabel.w/2)),footerTop=int(std::lround(footerLabel.y+(footerLabel.h-fontHeight)/2));
   ModernizationSettings choices;if(settings)choices=*settings;else choices.smoothMotion=smooth;
 
-  if(confirm){text("ARE YOU SURE?",320,220);text("RETURN TO MAIN MENU",320,280);text(controller?"X / O":"Y / N",320,334);text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",footerCenter,footerTop);return pixels;}
+  if(confirm){text("LEAVE LEVEL",320,220);text("ARE YOU SURE?",320,280);text(controller?"X / O":"Y / N",320,334);text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",footerCenter,footerTop);return pixels;}
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
   const std::array<std::string,7> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
