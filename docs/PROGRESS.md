@@ -1,3 +1,11 @@
+## Mobile Help corrected and gameplay font audit complete — 2026-11-24
+
+Normal Android source 516af039429f8535d3ba09eff533daf8a6c26a6b INSTALLED with exact APK readback 334EA8416D238A8B340038FD13134FBF0A23019C331675E0B562DA6BCA4A6A5D; native 76F0C0EE42257FAC7CA666DC667FD2C4AEF8FA3D87F6BBD24E35ACF81F396750; symbols 2736824FE92F101887195F5CB9B3C280C70ECEDB2F68D5F76EF23E1DE7635C76. Signed update-only ARM64 build completed in 3m17s. Nine private files/two saves backed up and unchanged; app left closed, no launch/wake or hardware acceptance claimed. Exact artifacts and rollback preserved in Android archive mobile-native-help-516af039-20261124.
+
+Main Menu -> Options -> Controls -> Help now overlays native guide pixels directly instead of stretching an already rasterized inset. Pause Help body pixels match at top/middle/bottom scroll; original full-menu surround, X border position and input retained. Fresh 669870 artwork checks and 3450 SDL input +55 group checks pass. Separate 186948-check audit confirms existing 8/7 enlarged mission instructions, timer, score and object labels retain original indexed appearance and transparency without the Help-frame warp. Their production code/sizes were not changed. Actual CPU-rendered Help and gameplay text images inspected; not a phone screenshot.
+
+PC remains c37f38d9/C6B2BBEC unchanged. Standalone Tanktics-To-Go.apk and phone Downloads remain frozen at source3c98124c/BCCDACA2; no full repackaging. Full-game goal remains paused outside separately requested work. No new manual validation request or ticket resolution; no main merge.
+
 ## TKT-274 correction installed on PC/phone; monitoring, standalone frozen — 2026-11-23
 
 Normal PC sourcec37f38d9c71485090af3df4b78d2fd23158cafee INSTALLED: EXEC6B2BBECA8DF33F32A4AFBA83530C15FB2B39914F54CD0755356818892F991CE, world1EA24C5A8CAE3DFC7FE5DF4D9AC6130E8F8125FF98793F40A9C884FAA4CFE5DB, unchanged main94A33790. Exact normal process absent twice; no game closed/launched. Seven unique private files (ten backup records include duplicate slash representations) and40geometry files unchanged; exact EXE/world/main rollback at bin/build-archive/before-tkt274-native-area-20261123. Do not misreport duplicate snapshot entries as10physical private files.
