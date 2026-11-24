@@ -159,7 +159,7 @@ confirm=false;if(overwriteSaveSlot>=0){const int slot=overwriteSaveSlot;overwrit
   const auto blue=base[200*640+40],red=optionColor(220,0,0),dark=optionColor(0,12,24);
   for(int y=174;y<352;y++)for(int x=154;x<494;x++)image[size_t(y)*640+x]=dark;
   for(int y=170;y<348;y++)for(int x=150;x<490;x++)image[size_t(y)*640+x]=(x==150||x==489||y==170||y==347)?red:blue;
-  optionText(image,"ARE YOU SURE?",320,193,300,26);optionText(image,overwriteSaveSlot>=0?"REPLACE SAVED GAME?":"LEAVE GAME?",320,235,300,22);
+  optionText(image,overwriteSaveSlot>=0?"REPLACE SAVED GAME":"LEAVE GAME",320,193,300,26);optionText(image,"ARE YOU SURE?",320,235,300,22);
   for(int i=0;i<2;i++){const auto r=MobileMenuConfirmation::button(i);const int frame=mobileConfirm.pressed==i?2:mobileConfirm.hover==i?1:0;blit(image,mobileConfirmArt[i].frames[frame],int(r.x),int(r.y),int(r.w),int(r.h),false);optionText(image,i?"NO":"YES",int(r.x+r.w/2),int(r.y+9),110,24);}
  }
 #endif
