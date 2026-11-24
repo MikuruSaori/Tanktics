@@ -19,6 +19,38 @@ inline void Menu::saveEditText(const char* text){
  if(editingHighScore>=0){highScoreEditText(text);return;}if(editingSaveSlot<0||!text)return;char* wide=SDL_iconv_string("UTF-16LE","UTF-8",text,SDL_strlen(text)+1);if(!wide)return;
  const auto* bytes=reinterpret_cast<const unsigned char*>(wide);for(size_t i=0;;i+=2){const char16_t c=char16_t(uint16_t(bytes[i])|(uint16_t(bytes[i+1])<<8));if(!c)break;if(c<32||c==127)continue;if(saveEdit.size()>=19)break;const auto next=saveEdit+std::u16string(1,c);if(saveTextWidth(next+u"*",1)<256)saveEdit=next;}SDL_free(wide);
 }
+// A dismissed Android IME stops SDL text input without closing our editor.
+// Keep its logical session separate from the keyboard, and reopen only on a
+// deliberate tap of the active name field (not every frame after dismissal).
+struct MenuNameInput {
+ int editor=-1;
+ static int active(const Menu& menu){return menu.editingHighScore>=0?100+menu.editingHighScore:menu.editingSaveSlot;}
+ static SDL_Rect field(Menu& menu){const auto d=menu.widget(menu.editingHighScore>=0?151+menu.editingHighScore*3:131+menu.editingSaveSlot).d;return {d.x,d.y,d.w,d.h};}
+ static bool open(Menu& menu,SDL_Window* window){
+  if(active(menu)<0)return false;const auto area=field(menu);SDL_SetTextInputArea(window,&area,area.w);
+  const auto properties=SDL_CreateProperties();if(!properties)return false;
+  SDL_SetNumberProperty(properties,SDL_PROP_TEXTINPUT_TYPE_NUMBER,SDL_TEXTINPUT_TYPE_TEXT_NAME);
+  SDL_SetNumberProperty(properties,SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER,SDL_CAPITALIZE_NONE);
+  SDL_SetBooleanProperty(properties,SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN,false);
+  SDL_SetBooleanProperty(properties,SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN,false);
+  const bool ok=SDL_StartTextInputWithProperties(window,properties);SDL_DestroyProperties(properties);return ok;
+ }
+ void sync(Menu& menu,SDL_Window* window){const int next=active(menu);if(next==editor)return;editor=next;if(next>=0)open(menu,window);else SDL_StopTextInput(window);}
+ bool event(Menu& menu,SDL_Window* window,const SDL_Event& event){
+  if(active(menu)<0)return false;
+  if(event.type==SDL_EVENT_TEXT_INPUT){menu.saveEditText(event.text.text);return true;}
+  if(event.type==SDL_EVENT_KEY_DOWN){
+   if(tankticsMobilePresentationText()&&event.key.key==SDLK_ESCAPE){SDL_StopTextInput(window);return true;}
+   return menu.saveEditKey(event.key.key);
+  }
+  return false;
+ }
+ bool tap(Menu& menu,SDL_Window* window,const SDL_Event& event){
+  if(active(menu)<0||event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_LEFT)return false;
+  const auto area=field(menu);if(event.button.x<area.x||event.button.x>=area.x+area.w||event.button.y<area.y||event.button.y>=area.y+area.h)return false;
+  open(menu,window);return true;
+ }
+};
 inline void Menu::loadCampaignSlot(int slot){NativeCampaignSave record;if(!NativeCampaignSaveStore(saveDirectory).read(slot,record))return;if(!restoreCampaignSave(record)){notice="This save could not be loaded.";return;}loadScreen(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3);}
 inline void Menu::drawSaveSlots(std::vector<unsigned char>& target)const{
  for(size_t index=0;index<widgets.size();index++){const auto& w=widgets[index];if(w.d.type!=14&&w.d.type!=15)continue;const int slot=w.d.id-(w.d.type==14?111:131);if(slot<0||slot>=10)continue;const bool editing=slot==editingSaveSlot;auto text=editing?saveEdit:(slotPresent[slot]?saveSlots[slot].label():std::u16string{});if(editing)text+=u"*";const int font=editing||hover==int(index)?1:0;int left=w.d.x+w.d.w/2-saveTextWidth(text,font)/2;const int top=w.d.y+w.d.h/2-(creditPitch-1)/2;

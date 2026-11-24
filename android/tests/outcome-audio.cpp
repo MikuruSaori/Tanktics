@@ -27,6 +27,7 @@ int main(){try{
   audio.close();check(!audio.stream&&!audio.initialized&&!audio.bytes&&audio.finished(),"Leaving outcome releases its own stream and completion gate cleanly");
   check((SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)!=0,"Outcome teardown preserves the pre-existing frontend audio owner");
  }
+ {OutcomeAudio audio;check(audio.play(0,true,0),"Actual Stone Age victory starts for natural completion check");const auto deadline=SDL_GetTicks()+audio.duration+2000;while(!audio.finished()&&SDL_GetTicks()<deadline){SDL_PumpEvents();SDL_Delay(10);}check(audio.finished(),"Actual victory stream drains naturally and unlocks dismissal after its full clip");check(SDL_GetAudioStreamQueued(audio.stream)==0,"Natural completion consumes all queued victory samples");}
  SDL_QuitSubSystem(SDL_INIT_AUDIO);check(((SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)!=0)==before,"All eight playback cycles balance their SDL audio references");
  std::cout<<checks<<" mobile outcome path/actual WAV/playback/gain/lifetime checks passed for all eight tracks\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
