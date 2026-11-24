@@ -22,6 +22,7 @@ android {
         res.srcDirs += 'build/generated-icon-res'
     }
     externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.31.6' } }
-    androidResources { noCompress += ['bin', 'idx', 'rgb', 'wav'] }
+    // Runtime assets are copied through AssetManager.open before use; allow lossless ZIP compression.
+    // Keep Android defaults for already-compressed media and directly loaded native libraries.
     packaging { jniLibs { useLegacyPackaging false } }
 }
