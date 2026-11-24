@@ -1,3 +1,7 @@
+## Normal-world shadow storage for modern viewports (TKT-275, 2026-11-24)
+
+The normal renderer extends the original96-shadow scratch buffer to the genuine live graphic count (bounded1424) and retains16-bit host indices. This prevents dense widescreen/zoom views losing visible shadows; canonical original initial storage remains96. Geometry, terrain/water sampling, style, blending and source depth sort remain unchanged. This is a rendering-capacity adaptation to modern viewports, not recovered original capacity or a rule preventing overlapping ground shadows. Delivery and user validation state are recorded in PROGRESS.md.
+
 ## Mobile Training 1 screen advance (2026-11-24)
 
 The added Magnet instruction uses the original input predicate and timer commands with the ordinary one-second guard before advancing to build-wait. Natural ten-second display remains. Opening-only rules retire before later lesson timers reuse their registers; desktop/controller source program remains unchanged. Regression checks bound the advance delay rather than merely checking eventual message order.
