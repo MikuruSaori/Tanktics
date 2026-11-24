@@ -1,3 +1,7 @@
+## Mobile Training 1 screen advance (2026-11-24)
+
+The added Magnet instruction uses the original input predicate and timer commands with the ordinary one-second guard before advancing to build-wait. Natural ten-second display remains. Opening-only rules retire before later lesson timers reuse their registers; desktop/controller source program remains unchanged. Regression checks bound the advance delay rather than merely checking eventual message order.
+
 ## Mobile Training 1 instruction sequence (user 2026-11-24)
 
 Approved mobile opening teaches construction through radar, then crane dragging and Magnet operation as separate timed screens before the build-wait/GO handoff. Camera focus and the native radar arrow accompany the radar sentence and clear before movement instruction. This is an intentional mobile teaching adaptation; PC/controller original script is unchanged. Uses original mission interpreter and marker/camera actions, with one added ten-second presentation interval; later objective/failure logic unchanged. Exact validation and installed state are recorded in PROGRESS.md.

@@ -38,4 +38,23 @@ function test(){
  const captures=process.argv.includes('--assets-only')?{}:captureTests(font,messages);
  console.log(JSON.stringify({trainingFontChecks:checks,glyphs:256,messages:messages.length,lineHeight:font.lineHeight,...captures}));return checks;
 }
-if(require.main===module)test();module.exports={test};
+function mobileOpeningTests(file){
+ const {TriggerReplay}=require('../scripts/training-triggers.cjs'),{records}=JSON.parse(fs.readFileSync(file));let checks=0;
+ for(const mode of ['natural','advance','magnet-only']){
+  const vm=new TriggerReplay(records),arrows=new Set(),messages=[];let control=1,camera=-1;
+  const context={inputFlags:0,gone:()=>false,occupied:()=>false,tankCount:()=>0,gateNotClosed:()=>false,switchActive:()=>false,effect(op,a){
+   if(op===63)arrows.add(a[0]);if(op===64)arrows.delete(a[0]);if(op===25)camera=a[0];if(op===24)camera=-1;if(op===27)control=a[0];
+   if(op===73){messages.push({id:a[0],tick:vm.tick});if(a[0]===6){assert(arrows.has(2)&&!arrows.has(1)&&camera===2,'Radar marker and camera accompany radar sentence');++checks;}if([67,64,7].includes(a[0])){assert(!arrows.has(2),'Radar marker clears before separate instructions');++checks;}}
+  }};
+  for(let tick=0;tick<3000;++tick){context.inputFlags=mode==='advance'||(mode==='magnet-only'&&messages.at(-1)?.id===64)?6:0;vm.step(context);if(messages.some(m=>m.id===58)&&control===1)break;}
+  assert.deepStrictEqual(messages.map(m=>m.id),[0,1,2,3,4,5,6,67,64,7,58]);++checks;
+  const time=id=>messages.find(m=>m.id===id).tick,magnetDuration=time(7)-time(64);
+  if(mode==='natural'){for(const pair of [[6,67],[67,64],[64,7]]){assert.equal(time(pair[1])-time(pair[0]),200,'Each timed instruction has its own ten-second interval');++checks;}assert.equal(time(58)-time(7),120);++checks;}
+  else{assert(magnetDuration>=20&&magnetDuration<=21,'Magnet instruction advances after the normal one-second input guard instead of waiting ten seconds');++checks;}
+  assert.equal(control,1);++checks;
+  if(records.length>356){assert(!vm.enabled[356]&&!vm.enabled[357]&&!vm.flags[31],'Opening-only advance rules retire before later lessons');++checks;}
+  console.log(JSON.stringify({mobileOpening:mode,magnetDurationTicks:magnetDuration,messages}));
+ }
+ console.log(JSON.stringify({mobileOpeningChecks:checks}));return checks;
+}
+if(require.main===module){const at=process.argv.indexOf('--mobile-opening');if(at>=0)mobileOpeningTests(process.argv[at+1]);else test();}module.exports={test,mobileOpeningTests};

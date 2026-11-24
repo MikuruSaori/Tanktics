@@ -48,9 +48,14 @@ template<class Program> void mobileTraining1Opening(Program& program){
  program.records[44].yes={{64,false,{1}},{25,false,{2}},{63,false,{2,7}},{73,false,{6}},{18,false,{44}},{18,false,{43}}};
  program.records[47].yes={{64,false,{2}},{24,false,{}},{18,false,{47}},{18,false,{46}}};
  program.records[48].yes={{73,false,{67}},{18,false,{48}}};
- program.records[51].yes={{73,false,{64}},{18,false,{51}},{18,false,{50}}};
+ program.records[51].yes={{73,false,{64}},{15,false,{31}},{17,false,{356}},{17,false,{357}},{18,false,{51}},{18,false,{50}}};
  // Original final six seconds retain the build-wait screen and input/GO handoff.
- program.records[52].yes={{73,false,{7}},{18,false,{52}}};
+ program.records[52].yes={{73,false,{7}},{18,false,{356}},{18,false,{357}},{15,false,{31}},{18,false,{52}}};
+ // New screen uses the original input predicate/timer commands and one-second guard.
+ // Appended records preserve all original record references; cleanup cannot leak into later lessons.
+ auto arm=program.records[53];arm.conditions={{85,false,{1,15}}};arm.yes={{14,false,{31}},{18,false,{356}}};arm.no.clear();program.records.push_back(arm);
+ auto advance=program.records[54];advance.conditions={{36,false,{}},{1,false,{31}}};advance.yes={{56,false,{1}},{53,false,{1,6}},{55,false,{1}},{73,false,{7}},{18,false,{52}},{18,false,{356}},{15,false,{31}},{18,false,{357}}};advance.no.clear();program.records.push_back(advance);
+ program.records[0].yes.push_back({18,false,{356}});program.records[0].yes.push_back({18,false,{357}});
 }
 //User-approved controller wording; original script text is retained verbatim.
 std::string mobileTrainingControlText(const std::string& text){
