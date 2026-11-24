@@ -35,17 +35,18 @@ int main(){try{
     for(const auto& line:lines)check(line.x==170&&line.width<=width-180,"Enlarged instructions wrap inside actual sidebar aperture");
     if(mobile!=text)check(lines.empty()||lines.back().y+font.lineHeight<=250,"Every rewritten touch instruction fits the original message region");
    }
-   if(course==1&&id==9)check(mobile=="Move your crane by dragging your finger anywhere in the play area.\nMove your crane above your tank, then tap the play area to select it.","Mobile Training 1 teaches dragging on a separate line before selecting the tank");
-   if(course==1&&id==64)check(mobile.find("Tap the Magnet button")!=std::string::npos,"Actual magnet lesson names the on-screen button");
+   if(course==1&&id==9)check(mobile=="Move your crane above your tank, then tap the play area to select it.","Mobile tank selection no longer repeats the earlier dragging instruction");
+   if(course==1&&id==64)check(mobile=="Then drop this radar on top of the other two parts to bring your creation to life.","Actual opening magnet-tip slot now displays radar construction before mobile movement instructions");
+   if(course==1&&id==6)check(mobile=="Move your crane by dragging your finger anywhere in the play area.\nTo pick up an object, move your crane over it, then tap the Magnet button.","Following original radar slot displays approved movement then Magnet wording before build wait");
    if(course==1&&id==51)check(mobile.find("Place two fingers")!=std::string::npos&&mobile.find("Lift both fingers")!=std::string::npos&&mobile.find("at the crane")!=std::string::npos&&mobile.find("turn force attack")==std::string::npos,"Force-attack lesson teaches momentary preview/release at the crane without a toggle");
    if(course==3&&id==11)check(mobile.find("supply panel")!=std::string::npos,"Health/line lesson names the real Tab touch target");
   }
   check(at==bytes.size(),"All actual course messages were audited");
  }
- check(changed==10,"Exactly ten original control-action lines receive touch wording");
+ check(changed==11,"Eleven original messages receive mobile wording including approved opening reorder");
  TrainingNarration narration;const std::string magnet="Use the magnet to pick up objects, toggle the magnet on and off by clicking the right mouse button.";
  int sounds=0;narration.typing=[&](){++sounds;};narration.sync(64,1,magnet);narration.step();const auto shown=narration.shown;const auto life=narration.lifetime;
- narration.refreshControls(false,true);check(narration.text.find("Magnet button")!=std::string::npos&&narration.shown==shown&&narration.lifetime==life&&sounds==1,"Touch hot-swap changes presentation only");
+ narration.refreshControls(false,true);check(narration.text=="Then drop this radar on top of the other two parts to bring your creation to life."&&narration.shown==shown&&narration.lifetime==life&&sounds==1,"Touch hot-swap changes presentation only");
  narration.refreshControls(true,false);check(narration.text.find("Square")!=std::string::npos&&narration.shown==shown,"Physical controller restores its actual button wording");
  narration.refreshControls(false,false);check(narration.text==magnet&&narration.shown==shown,"Physical keyboard/mouse restores unchanged original wording");
  narration.refreshControls(false,true);narration.finish();check(narration.visible()==narration.text.size(),"Longer mobile wording completes on original reveal clock");
@@ -65,6 +66,6 @@ int main(){try{
  for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(terrain[paletteAt+i*3])<<16|uint32_t(terrain[paletteAt+i*3+1])<<8|terrain[paletteAt+i*3+2];
  std::fill(pixels.begin(),pixels.end(),0xff044165u);font.draw(trainingControlText(magnet,false,true),palette,pixels.data(),pitch*4,width,height,std::string::npos,170);hud.draw(12345,12345678,palette,pixels.data(),pitch*4,width,height,true);hud.text("TANK (YOURS)",180,410,palette,pixels.data(),pitch*4,width,height);
  auto* image=SDL_CreateSurfaceFrom(width,height,SDL_PIXELFORMAT_ARGB8888,pixels.data(),pitch*4);check(image&&SDL_SaveBMP(image,(std::filesystem::path(SDL_GetBasePath())/"mobile-training-readability.bmp").string().c_str()),"Actual enlarged indexed training/HUD rendering captured for visual check");SDL_DestroySurface(image);
- std::cout<<checks<<" mobile instruction/font checks passed; ten control lines, eight courses, max640-width lines="<<maxLines<<"\n";
+ std::cout<<checks<<" mobile instruction/font checks passed; eleven mobile messages, eight courses, max640-width lines="<<maxLines<<"\n";
  SDL_Quit();return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';SDL_Quit();return 1;}}
