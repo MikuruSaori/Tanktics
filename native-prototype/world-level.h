@@ -1279,7 +1279,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  bool requestTankDelay(int group,int ticks){if(paused||group<0||group>=int(tanks.size())||!tanks[group].live||!actors.valid(tanks[group].actor))return false;auto& state=tanks[group];state.delayBound=true;const int16_t sum=int16_t(uint16_t(uint32_t(uint16_t(state.deployment.remainingDelay))+uint32_t(uint16_t(ticks))));state.deployment.requestDelay(ticks,state.modes.flags);if(sum)state.modes.desiredSpeed=0;syncTankCommandFlags(group);return true;}
  //496b80 applies main-actor recovery separately to every current member,
  //then adds the same duration to the wrapper's existing private delay.
- bool requestTankRecovery(int group,int ticks){if(paused||group<0||group>=int(tanks.size())||!tanks[group].live||!actors.valid(tanks[group].actor))return false;for(int id:level.components.stacks[group])level.components.pieces[id].requestRecovery(physics.world.parts[id].flags,ticks);return requestTankDelay(group,ticks);}
+ bool requestTankRecovery(int group,int ticks){
+  if(paused||group<0||group>=int(tanks.size())||!tanks[group].live||!actors.valid(tanks[group].actor))return false;
+  if(playableTankCommonBound){
+   if(!nativeResources||!nativeTankCommonOwned(*nativeResources,tanks[group].actor))return false;
+   for(int id:level.components.stacks[group])if(!requestNativeActorRecovery(actorOwners.body(id),ticks,true))return false;
+   for(int id:level.components.stacks[group])if(!requestNativeActorRecovery(actorOwners.body(id),ticks))throw std::runtime_error("Native tank recovery lost admitted component feedback");
+  }else for(int id:level.components.stacks[group])level.components.pieces[id].requestRecovery(physics.world.parts[id].flags,ticks);
+  return requestTankDelay(group,ticks);
+ }
  bool playableTankDelayPresentationBound=false;std::weak_ptr<void> playableTankDelayPresentationOwner;
  bool tankDelayEffectOwnerReady(const TankRuntime& state)const{
   if(state.delayEffect< -1)return false;if(state.delayEffect<0)return true;
@@ -8103,11 +8111,12 @@ sounds.push_back(enabled);}}
  //own pose/drop migration is complete. No ordinary pickup caller is switched.
  struct NativeComponentRemovalServices {
   NativeDetachmentServices detach;bool cargoKnown=false;
+  std::function<bool(WorldActorLedger::Handle)> cargoStorageReady;
   std::function<bool(WorldActorLedger::Handle,bool)> cargoReady;
   std::function<void(WorldActorLedger::Handle)> dropCargo,positionCargo;
  };
  NativeAttachmentPreparation removeNativeComponent(WorldActorLedger::Handle wrapper,WorldActorLedger::Handle child,std::array<int32_t,3>& velocity,const NativeComponentRemovalServices& services,bool prepareOnly=false){
-  if(!services.cargoKnown||detachNativeComponent(wrapper,child,velocity,services.detach,true)!=AttachmentPrepared)return AttachmentUnknown;
+  if(!services.cargoKnown||(services.cargoStorageReady&&!services.cargoStorageReady(wrapper))||detachNativeComponent(wrapper,child,velocity,services.detach,true)!=AttachmentPrepared)return AttachmentUnknown;
   const int group=actorOwners.wrapperForActor(wrapper),body=actorOwners.bodyForActor(child);const auto members=level.components.stacks[group];std::vector<int> remaining;for(int member:members)if(member!=body)remaining.push_back(member);
   bool viable=false;for(size_t i=0;i+1<remaining.size();i++){const int a=level.components.pieces[remaining[i]].kind,b=level.components.pieces[remaining[i+1]].kind;if((a==0&&b==1)||(a==1&&b==2)){viable=true;break;}}
   //48a350 searches adjacent class pairs, not motor power, radar or count.
