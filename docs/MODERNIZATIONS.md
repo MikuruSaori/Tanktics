@@ -699,3 +699,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 2026-11-24 Cosmetic cleanup of modern mobile sensitivity knob: remove leftover original interior marking using actual body-colour spans, preserve original edge/shadow and all slider behavior.
 
 - 2026-11-24: user-requested Options presentation uses the bottom ribbon as the sole page heading, including submenu Help. Content groups recentered; close positions retained except gallery close buttons moved up18logical pixels. Existing native fonts, sizes, settings and actions retained.
+
+- 2026-11-24 follow-up: restore Music Gallery X to its prior373px height; Animation Gallery remains355px. Mobile Help ribbon uses the same unscaled native label style as Controls; guide text unchanged.
