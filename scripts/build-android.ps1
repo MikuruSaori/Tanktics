@@ -6,6 +6,8 @@ $RuntimeRoot=[IO.Path]::GetFullPath($RuntimeRoot)
 $ToolsRoot=Join-Path $RuntimeRoot 'native-prototype/deps/android'
 $SdkRoot=Join-Path $ToolsRoot 'sdk'
 $SDLSource=Join-Path $ToolsRoot 'SDL3-3.4.18'
+& node (Join-Path $PSScriptRoot 'prepare-android-audio.cjs') $SDLSource
+if($LASTEXITCODE -ne 0){throw 'Android audio resume preparation failed'}
 $JdkRoot=(Get-ChildItem -LiteralPath (Join-Path $ToolsRoot 'jdk17') -Directory | Select-Object -First 1).FullName
 if(!$JdkRoot){throw 'Isolated JDK17 is missing'}
 if(!$SkipAssets){& node (Join-Path $PSScriptRoot 'prepare-android.cjs') $RuntimeRoot;if($LASTEXITCODE -ne 0){throw 'Asset staging failed'}}

@@ -49,6 +49,7 @@
 !/android/tests/CrashOutboxTest.java
 !/android/tests/MovieStateTest.java
 !/android/tests/TankticsTouchDriver.java
+!/android/tests/audio-resume.cjs
 !/android/tests/menu-pasture-framing.cpp
 !/android/tests/menu-pasture-scene.cpp
 !/android/tests/mobile-controls-art.cpp
@@ -335,6 +336,7 @@
 !/scripts/inspect-scene-models.cjs
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
+!/scripts/prepare-android-audio.cjs
 !/scripts/prepare-android-controls.ps1
 !/scripts/prepare-android-icon.cjs
 !/scripts/prepare-android-media.cjs

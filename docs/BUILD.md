@@ -296,3 +296,9 @@ Choose Standard or Tough in the original main menu before launching a mission. T
 
 
 The original result/high-score frontend also reads the supplied `game/data/hstable` as its initial score table. Keep that owned file alongside the archive; it is not committed. The port saves changes to `native-prototype/saves/hstable`, leaving the supplied table intact. `verify-source-build.cjs` includes this owned data dependency in its local build check.
+
+## Android audio resume recovery
+
+The Android build automatically runs `scripts/prepare-android-audio.cjs` on the extracted SDL3.4.18 source before compiling. It connects synchronous AAudio foreground-start failures to SDL's existing error callback and audio-thread stream reconstruction. The altered dependency source is marked, an unpatched local sidecar is retained, and the preparation is idempotent and rejects unexpected source structure. SDL dependency files remain excluded from Git; the authored preparation and test are tracked.
+
+`node android/tests/audio-resume.cjs` compiles the actual shipped resume/error functions with controlled OS-start failures and real SDL atomics/semaphores. `--baseline` exercises the unpatched dependency and is expected to fail at the missing recovery handoff. Set `TANKTICS_RUNTIME_HOME` when the owned runtime/dependency root is outside the usual worktree layout. This fixture does not operate a phone or substitute for a normal lock/unlock audio check.
