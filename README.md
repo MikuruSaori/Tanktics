@@ -1,6 +1,8 @@
-# Tanktics native reconstruction and research
+# Tanktics native port
 
-Private development repository for the C++17/SDL3 Windows reconstruction and research tools. Newest accepted build: **v0.3.9** on `main`. It includes the existing menus and progression locks plus the first Training terrain/water/scenery, idle structures, tank components, switches/gates, crane pickup/carry/drop, partial contact physics and original action sounds. The opening tutorial is verified; later lessons and full gameplay remain incomplete. Original graphics/audio are generated locally from an owned game copy and are not uploaded. See [current progress](docs/PROGRESS.md) for validation and known limits.
+A native port of **Tanktics** for modern Windows, with a fully featured **Android version of the game**, built in C++17 and SDL3. The Android port includes touch gestures, on-screen controls, mobile menus, and haptic feedback alongside the shared training, campaign, and time trial gameplay. Development and fidelity fixes are ongoing.
+
+Current playable source is backed up on [the PC development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/tree-shadow-layering) and [the Android development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync). Main remains the accepted recovery baseline. Original game graphics, audio, and other commercial data are generated locally from an owned copy and are not uploaded. See [current progress](docs/PROGRESS.md) for exact installed-source checkpoints and known limits.
 
 - [Build from source and an owned game copy](docs/BUILD.md)
 - [Current progress and session handoff](docs/PROGRESS.md)
