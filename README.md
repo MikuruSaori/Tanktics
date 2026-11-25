@@ -1,6 +1,6 @@
 # Tanktics native port
 
-A work-in-progress reconstruction of **Tanktics** for modern Windows, built in C++ and SDL3.
+A native port of **Tanktics** for modern Windows, with a fully featured **Android version of the game**, built in C++ and SDL3.
 
 Tanktics is a strategy game about building tanks from interchangeable parts, moving them with a flying crane, and commanding them through a world powered by sheep. This project aims to preserve the original game's look, sound, missions, and behavior while rebuilding its engine to run natively on modern systems.
 
@@ -11,22 +11,23 @@ The goal is a complete, faithful version of the original game. Development combi
 Current development includes:
 
 - Original menus, music, videos, and in-game artwork.
-- Mouse, keyboard, and DualSense controller support.
+- Mouse, keyboard, and DualSense controller support on PC.
+- A fully featured Android port with touch gestures, on-screen controls, mobile menus, and haptic feedback.
 - Crane movement, magnet pickup, tank assembly, and commands.
-- Training and campaign gameplay, with ongoing work on combat, physics, effects, and mission behavior.
+- Training, campaign, and time trial gameplay, with ongoing fidelity and bug fixes.
 
-**The game is not complete yet.** Support varies by mission and system, and the development build still has bugs. Some recovered systems are tested separately before they are connected to normal gameplay.
+**Development and testing are ongoing.** The Android version brings the shared game content and systems to phones, with controls and presentation adapted for mobile. Bugs and fidelity issues are tracked as the native port is finalized.
 
 ## Getting started
 
 This is a source repository, not a standalone game download. You need your own copy of Tanktics for the original game data. Commercial game files, music, videos, and extracted artwork are not included.
 
-- **[Build instructions](https://github.com/MikuruSaori/Tanktics/blob/codex/playable-integration/docs/BUILD.md)** — local setup and development build notes.
-- **[Current development status](https://github.com/MikuruSaori/Tanktics/blob/codex/playable-integration/docs/PROGRESS.md)** — implemented features, known limitations, and ongoing work.
+- **[Build instructions](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/BUILD.md)** — local setup and development build notes.
+- **[Current development status](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/PROGRESS.md)** — implemented features, known limitations, and ongoing work.
 - **[Project map](docs/PROJECT-MAP.md)** — an overview of the source and tools.
-- **[Modernization notes](https://github.com/MikuruSaori/Tanktics/blob/codex/playable-integration/docs/MODERNIZATIONS.md)** — deliberate changes from the original behavior.
+- **[Modernization notes](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/MODERNIZATIONS.md)** — deliberate changes from the original behavior.
 
-The `main` branch preserves the accepted baseline. Newer playable development lives on [`codex/playable-integration`](https://github.com/MikuruSaori/Tanktics/tree/codex/playable-integration); other branches contain focused experiments and engine research. Development progress does not imply that every change is available on `main`.
+The `main` branch preserves the accepted baseline. The newest playable PC source is on [`codex/tree-shadow-layering`](https://github.com/MikuruSaori/Tanktics/tree/codex/tree-shadow-layering), and the Android port is backed up on [`codex/android-core-sync`](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync). Installed-source checkpoints are preserved with tags. Development progress does not imply that every change is available on `main`.
 
 ## Reporting problems
 
