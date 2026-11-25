@@ -81,7 +81,7 @@ void loadOptionsScreen(int next){
  else{for(int i=0;i<11;i++)addOptionButton(600+i,65+(i%2)*260,195+(i/2)*33,250,29);addOptionButton(620,325,360,194,40);}
  // Keep the complete original label; the original Credits X owns navigation.
  Widget footer;footer.d={332,0,90,424,466,40,3};for(int i=0;i<3;i++)footer.frames.push_back(read(assetRoot/("widget_332_"+std::to_string(i)+".idx"),466*40));widgets.push_back(std::move(footer));
- const int backX=screen==31?535:520,backY=(screen==11||screen==32)?204:(screen==30||screen==31)?355:373;
+ const int backX=screen==31?535:520,backY=(screen==11||screen==32)?204:screen==30?355:373;
  Widget back;back.d={302,0,backX,backY,40,40,3};const auto normalBack=read(assetRoot/"screen-21/widget_302_0.idx",40*40);std::array<int,40> backLeft{},backRight{};for(int y=0;y<40;y++){backLeft[y]=40;backRight[y]=-1;for(int x=0;x<40;x++){const int k=normalBack[size_t(y)*40+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){backLeft[y]=std::min(backLeft[y],x);backRight[y]=std::max(backRight[y],x);}}}
  for(int frame=0;frame<3;frame++){auto pixels=read(assetRoot/"screen-21"/("widget_302_"+std::to_string(frame)+".idx"),40*40);for(int y=0;y<40;y++)for(int x=0;x<40;x++){const int k=pixels[size_t(y)*40+x]*3;const bool beyond=x<backLeft[y]-1||x>backRight[y]+1;const bool background=(x<backLeft[y]||x>backRight[y])&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16;if(beyond||background)pixels[size_t(y)*40+x]=0;}back.frames.push_back(std::move(pixels));}widgets.push_back(std::move(back));
  uniformOptionBorder(302,true);
