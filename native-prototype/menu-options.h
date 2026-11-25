@@ -6,7 +6,7 @@ int optionMusicX=342,optionEffectsX=342;
 static int optionSliderPointer(int x){return 186+int(std::lround((x-115)/.7));}
 int optionSliderX(int id)const{return id==101?optionMusicX:optionEffectsX;}
 void setOptionSliderX(int id,int x){(id==101?optionMusicX:optionEffectsX)=x;widget(id).d.x=115+int(std::lround((x-186)*.7));}
-static int optionSliderY(int id){return id==101?204:246;}
+static int optionSliderY(int id){return id==101?186:228;}
 std::array<std::vector<unsigned char>,7> galleryThumbs;
 static constexpr std::array<int,7> galleryMovies{{7,6,1,2,3,4,8}};
 static const char* movieLabel(int i){static const char* names[]={"Interplay","DMA Design","Introduction","Dragon","Helicopter","Saucer","Demo Outro"};return names[i];}
@@ -74,14 +74,14 @@ void loadOptionsScreen(int next){
  constexpr std::array<int,17> leftCleanup{{122,123,123,123,123,123,124,124,124,124,124,124,124,124,124,124,124}};constexpr std::array<int,21> rightCleanup{{124,124,124,124,124,124,124,124,124,124,124,123,123,123,122,122,122,121,121,120,120}};auto cleanEdge=[&](int first,const auto& contour){for(size_t i=0;i<contour.size();i++){const int x=first+int(i);for(int y=120;y<=126;y++)if(y>bannerBottom[x])base[size_t(y)*640+x]=y<=contour[i]?0:blue;}};cleanEdge(40,leftCleanup);cleanEdge(584,rightCleanup);
  for(int y=126;y<160;y++)for(int x=253;x<386;x++)base[size_t(y)*640+x]=blue;for(int y=120;y<160;y++){int left=640,right=-1;for(int x=250;x<=390;x++){const int k=originalHeader[size_t(y)*640+x]*3;if(palette[k]>0&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){left=std::min(left,x);right=std::max(right,x);}}if(right>=left){for(int x=std::max(253,left-1);x<=std::min(385,right+1);x++)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}else for(int x=300;x<=340;x++)if(originalHeader[size_t(y)*640+x]!=blue)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}widgets.clear();
  Widget emblemWidget;emblemWidget.d=defs[0];for(int i=0;i<10;i++)emblemWidget.frames.push_back(read(assetRoot/("widget_6_"+std::to_string(i)+".idx"),111*127));widgets.push_back(std::move(emblemWidget));
- if(screen==11){for(auto d:soundDefs){if(d.id==110||d.id==332||d.id==109)continue;const bool music=d.id>=101&&d.id<=104;const int oldWidth=d.w,oldHeight=d.h;d.x=115+int(std::lround((d.x-186)*.7));d.y=(music?204:246)+int(std::lround((d.y-(music?178:262))*.7));d.w=int(std::lround(d.w*.7));d.h=int(std::lround(d.h*.7));if(d.type==6)d.x+=5;if(d.type==5)d.x-=5;Widget w;w.d=d;for(int frame=0;frame<d.count;frame++){auto source=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_"+std::to_string(frame)+".idx"),size_t(oldWidth)*oldHeight);if(d.type==5||d.type==6){const auto normal=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_0.idx"),size_t(oldWidth)*oldHeight);maskArrowCorners(source,normal,oldWidth,oldHeight);}std::vector<unsigned char> scaled(size_t(d.w)*d.h);for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++)scaled[size_t(y)*d.w+x]=source[size_t(y*oldHeight/d.h)*oldWidth+x*oldWidth/d.w];w.frames.push_back(std::move(scaled));}widgets.push_back(std::move(w));}setOptionSliderX(101,186+int(208*musicVolume/100.0));setOptionSliderX(105,186+int(208*fxVolume/100.0));addOptionButton(412,80,294,230,52);addOptionButton(413,80,358,230,52);addOptionButton(410,330,294,230,52);addOptionButton(411,330,358,230,52);}
- else if(screen==30){for(int i=0;i<7;i++)addOptionButton(500+i,64+(i%3)*176,202+(i/3)*70,160,68);loadGalleryThumbnails();}
- else if(screen==32){if(screenChanged)optionsScroll.offset=0;optionsScroll.cancel();optionsDragItem=-1;for(int i=0;i<6;i++)addOptionButton(710+i,80,202+i*39-int(std::lround(optionsScroll.offset)),416,34,true);}
- else if(screen==33){addOptionButton(402,80,224,230,34,true);addOptionButton(403,330,224,230,34,true);addOptionButton(404,80,280,480,34,true);}
- else{for(int i=0;i<11;i++)addOptionButton(600+i,65+(i%2)*260,208+(i/2)*33,250,29);addOptionButton(620,325,373,194,40);}
+ if(screen==11){for(auto d:soundDefs){if(d.id==110||d.id==332||d.id==109)continue;const bool music=d.id>=101&&d.id<=104;const int oldWidth=d.w,oldHeight=d.h;d.x=115+int(std::lround((d.x-186)*.7));d.y=(music?186:228)+int(std::lround((d.y-(music?178:262))*.7));d.w=int(std::lround(d.w*.7));d.h=int(std::lround(d.h*.7));if(d.type==6)d.x+=5;if(d.type==5)d.x-=5;Widget w;w.d=d;for(int frame=0;frame<d.count;frame++){auto source=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_"+std::to_string(frame)+".idx"),size_t(oldWidth)*oldHeight);if(d.type==5||d.type==6){const auto normal=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_0.idx"),size_t(oldWidth)*oldHeight);maskArrowCorners(source,normal,oldWidth,oldHeight);}std::vector<unsigned char> scaled(size_t(d.w)*d.h);for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++)scaled[size_t(y)*d.w+x]=source[size_t(y*oldHeight/d.h)*oldWidth+x*oldWidth/d.w];w.frames.push_back(std::move(scaled));}widgets.push_back(std::move(w));}setOptionSliderX(101,186+int(208*musicVolume/100.0));setOptionSliderX(105,186+int(208*fxVolume/100.0));addOptionButton(412,80,276,230,52);addOptionButton(413,80,340,230,52);addOptionButton(410,330,276,230,52);addOptionButton(411,330,340,230,52);}
+ else if(screen==30){for(int i=0;i<7;i++)addOptionButton(500+i,64+(i%3)*176,184+(i/3)*70,160,68);loadGalleryThumbnails();}
+ else if(screen==32){if(screenChanged)optionsScroll.offset=0;optionsScroll.cancel();optionsDragItem=-1;for(int i=0;i<6;i++)addOptionButton(710+i,80,212+i*39-int(std::lround(optionsScroll.offset)),416,34,true);}
+ else if(screen==33){addOptionButton(402,80,244,230,34,true);addOptionButton(403,330,244,230,34,true);addOptionButton(404,80,300,480,34,true);}
+ else{for(int i=0;i<11;i++)addOptionButton(600+i,65+(i%2)*260,195+(i/2)*33,250,29);addOptionButton(620,325,360,194,40);}
  // Keep the complete original label; the original Credits X owns navigation.
  Widget footer;footer.d={332,0,90,424,466,40,3};for(int i=0;i<3;i++)footer.frames.push_back(read(assetRoot/("widget_332_"+std::to_string(i)+".idx"),466*40));widgets.push_back(std::move(footer));
- const int backX=screen==31?535:520,backY=(screen==11||screen==32)?optionSliderY(101):373;
+ const int backX=screen==31?535:520,backY=(screen==11||screen==32)?204:(screen==30||screen==31)?355:373;
  Widget back;back.d={302,0,backX,backY,40,40,3};const auto normalBack=read(assetRoot/"screen-21/widget_302_0.idx",40*40);std::array<int,40> backLeft{},backRight{};for(int y=0;y<40;y++){backLeft[y]=40;backRight[y]=-1;for(int x=0;x<40;x++){const int k=normalBack[size_t(y)*40+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){backLeft[y]=std::min(backLeft[y],x);backRight[y]=std::max(backRight[y],x);}}}
  for(int frame=0;frame<3;frame++){auto pixels=read(assetRoot/"screen-21"/("widget_302_"+std::to_string(frame)+".idx"),40*40);for(int y=0;y<40;y++)for(int x=0;x<40;x++){const int k=pixels[size_t(y)*40+x]*3;const bool beyond=x<backLeft[y]-1||x>backRight[y]+1;const bool background=(x<backLeft[y]||x>backRight[y])&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16;if(beyond||background)pixels[size_t(y)*40+x]=0;}back.frames.push_back(std::move(pixels));}widgets.push_back(std::move(back));
  uniformOptionBorder(302,true);
@@ -99,18 +99,18 @@ void drawOptionCheck(std::vector<unsigned char>& image,int id,const std::string&
 void optionButtonText(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum,int height)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionText(image,label,cx+offset,top+offset,maximum,height);}
 void optionButtonCaption(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionCaption(image,label,cx+offset,top+offset,maximum);}
 void drawOptions(std::vector<unsigned char>& image)const{
- optionText(image,screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display",320,screen==11?164:161,420,30);
- if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?246:204)+1,160,26);}optionButtonText(image,412,"New Stuff",195,308,210,24);
+ // The bottom ribbon names this page; keep the content area free of duplicate headings.
+ if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?228:186)+1,160,26);}optionButtonText(image,412,"New Stuff",195,290,210,24);
 #ifdef __ANDROID__
- optionButtonText(image,413,"Controls",195,372,210,24);
+ optionButtonText(image,413,"Controls",195,354,210,24);
 #else
- optionButtonText(image,413,"Display",195,372,210,24);
+ optionButtonText(image,413,"Display",195,354,210,24);
 #endif
- optionButtonText(image,410,"Animation",445,301,210,18);optionButtonText(image,410,"Gallery",445,321,210,18);optionButtonText(image,411,"Music",445,365,210,18);optionButtonText(image,411,"Gallery",445,385,210,18);}
+ optionButtonText(image,410,"Animation",445,283,210,18);optionButtonText(image,410,"Gallery",445,303,210,18);optionButtonText(image,411,"Music",445,347,210,18);optionButtonText(image,411,"Gallery",445,367,210,18);}
  else if(screen==30){for(int i=0;i<7;i++){const auto& d=const_cast<Menu*>(this)->widget(500+i).d;const int offset=const_cast<Menu*>(this)->widget(500+i).frame==2?1:0;if(!galleryThumbs[i].empty())blit(image,galleryThumbs[i],d.x+16+offset,d.y+4+offset,128,44,true);optionButtonCaption(image,500+i,movieLabel(i),d.x+d.w/2,d.y+49,148);}}
- else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom","Tanks push parts","Group Selection"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom,tankPartPushing,groupSelection};auto layer=image;for(int i=0;i<6;i++)drawOptionCheck(layer,710+i,labels[i],checks[i]);for(int y=197;y<361;y++)std::copy_n(layer.begin()+y*640+80,480,image.begin()+y*640+80);const float extent=164.f,content=6*39.f;const int thumb=int(extent*extent/content),at=197+int((extent-thumb)*optionsScroll.offset/optionsScroll.maximum(6));for(int y=197;y<361;y++)image[y*640+570]=optionColor(0,70,105);for(int y=at;y<at+thumb;y++)for(int x=569;x<572;x++)image[y*640+x]=optionColor(0,164,212);}
+ else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom","Tanks push parts","Group Selection"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom,tankPartPushing,groupSelection};auto layer=image;for(int i=0;i<6;i++)drawOptionCheck(layer,710+i,labels[i],checks[i]);for(int y=207;y<371;y++)std::copy_n(layer.begin()+y*640+80,480,image.begin()+y*640+80);const float extent=164.f,content=6*39.f;const int thumb=int(extent*extent/content),at=207+int((extent-thumb)*optionsScroll.offset/optionsScroll.maximum(6));for(int y=207;y<371;y++)image[y*640+570]=optionColor(0,70,105);for(int y=at;y<at+thumb;y++)for(int x=569;x<572;x++)image[y*640+x]=optionColor(0,164,212);}
  else if(screen==33){drawOptionCheck(image,402,"16:9",widescreen&&!wide1610);drawOptionCheck(image,403,"16:10",widescreen&&wide1610);drawOptionCheck(image,404,"Borderless Fullscreen",fullscreen);}
- else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,190,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,384,174,18);}
+ else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,177,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,371,174,18);}
 
 }
 std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413){
@@ -136,8 +136,8 @@ loadScreen(33);
  if(screen==31){if(id>=600&&id<611){galleryPlaying=id-599;requestedMusic=galleryPlaying;}if(id==620){galleryPlaying=0;requestedMusic=0;}}return true;
 }
 
-void positionModernizations(){for(auto& w:widgets)if(w.d.id>=710&&w.d.id<=715)w.d.y=202+(w.d.id-710)*39-int(std::lround(optionsScroll.offset));}
-void revealModernization(int id){if(screen!=32||id<710||id>715)return;optionsScroll.reveal(202+(id-710)*39,34,6);positionModernizations();}
+void positionModernizations(){for(auto& w:widgets)if(w.d.id>=710&&w.d.id<=715)w.d.y=212+(w.d.id-710)*39-int(std::lround(optionsScroll.offset));}
+void revealModernization(int id){if(screen!=32||id<710||id>715)return;optionsScroll.reveal(212+(id-710)*39,34,6);positionModernizations();}
 bool optionsScrollEvent(const SDL_Event& e){
  if(screen!=32){optionsScroll.cancel();optionsDragItem=-1;return false;}
  if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){optionsScroll.cancel();optionsDragItem=-1;return false;}

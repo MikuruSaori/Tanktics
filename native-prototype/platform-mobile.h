@@ -6,7 +6,7 @@
 #include <functional>
 #include <array>
 struct MobileGestureGuide {
- static constexpr int top=218,bottom=390,row=26;
+ static constexpr int top=203,bottom=375,row=26;
  static constexpr bool bullet(size_t i){return i!=5&&i!=7&&i!=9&&i!=14;}
  inline static constexpr std::array<const char*,16> lines{{
   "SWIPE IN PLAY AREA: PRECISE FLIGHT",
