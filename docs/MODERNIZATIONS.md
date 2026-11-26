@@ -1,6 +1,49 @@
+## Friendly explosive source/target lifetime safety — user approved; installed PC/Android 2026-11-25
+
+Normal friendly-fired damaging area projectiles retain launch collision allegiance after their firing weapon detaches, dies or its raw UID is reused. This preserves existing same-team collision immunity without changing each weapon's object, scenery, terrain or liquid collision response. The genuine shared constructor captures host-only metadata; no native-private layout or saved data changes. Existing type7 stable allegiance for both teams remains; other enemy/neutral projectiles retain original allegiance rules. Friendly airborne explosive target loss cannot request an early explosion: type7 already has approved target-loss survival; type60 now retains flight/fuse when its original seeker finds no target. Original lifetime expiry, prior death flags, blast damage/radius/credit and ordinary detonation triggers remain. No Homing loose-part/tree/scenery collision policy is extended to other weapon families.
+
+User expressly keeps the attached sticky-charge exception: destroying its attached target part also destroys the charge. Original common release, body retirement, tree squash and electrical teardown are unchanged. Airborne sticky charges still benefit from stable firing-source allegiance and retain their original fuse.
+
+Recovered table audit covers all61projectile records:13area types,11with positive damage (7,17,27,37,46,47,48,49,50,51,60);39/54have no damage packet. Only7and60among damaging-area class callbacks have absent-target death paths. Returning55and guided57are nonarea and outside this requested explosive change. Source retention, focused normal-level validation and actual delivery recorded in PROGRESS.md. This is intentional modernization, not recovered native behavior or user implementation acceptance.
+
+## Homing Rocks: only live enemy tank contact detonates friendly rocks — user approved; installed PC/Android 2026-11-25
+
+Friendly-fired type7 Homing Rocks retain native physical collision responses without contact detonation for all admitted objects except actual live enemy tanks. Eligibility follows the contacted leaf's generation-safe physical root: a live class2 tank, not marked dead, with an opposing nonneutral owner. Non-tank structures/devices, boulders/resources, loose or attached nonenemy objects and powerups do not independently trigger contact detonation. Trees/grid scenery retain native backout/reflection without detonation. Existing native contact admission and same-team filtering remain; this adds no obstacle pathfinding. Physical liquid droplets remain nonblocking. Both teams' launch allegiance remains stable. Enemy/neutral fired rocks, other weapons, existing death flags, original lifetime expiry and eventual area damage retain prior rules. Blast damage still affects eligible nearby loose parts. Earlier part-only metadata and exclusions are removed, superseding the narrower policies below. Intentional modernization, not original developer intent; delivery evidence in PROGRESS.md.
+
+## Homing Rocks stable allegiance and nonexplosive incidental contacts — user approved 2026-11-25
+
+Both teams' type7 projectiles retain collision allegiance captured through the genuine emitter ownership reader at birth. Friendly-fired rocks physically collide with independent tank parts and damage-protected loose pickups, but those contacts do not cause detonation. Trees and solid grid scenery retain native backout/reflection without contact detonation for friendly rocks. These are physical deflections, not obstacle pathfinding. Physical liquid droplets are nonblocking for friendly rocks. Enemy/neutral incidental contacts, attached tank members, boulders/resources, structures/devices, ordinary ground, existing death flags, original lifetime, blast damage and damage credit retain their prior rules. The eventual blast still damages eligible nearby loose parts. Normal PC/Android hosts enable these intentional modernizations; source-fidelity fixtures default off. Delivery state is in PROGRESS.md.
+
+The earlier friendly loose-part pass-through implementation is superseded: its admission exclusion and unused hook were removed in favor of genuine native physical response with detonation suppression. Historical installed records remain below/in PROGRESS.md; no competing collision owner is retained.
+
+## Friendly Homing Rocks pass loose tank parts — user approved2026-11-25
+
+Intentional modernization: locally friendly-fired type7 Homing Rocks ignore independent unparented tank-part actors, including detached/falling parts. Capture this exemption once at birth so later firing-weapon destruction/detachment cannot erase this narrow protection. Central actor-pair leaf admission applies it in either query direction before geometry/backout/response; do not mask unrelated contacts after selection. All other native collision/damage/expiry rules and original-fixture default behavior remain. Normal PC/Android hosts enable it without a new menu setting. This is separate from target-loss survival and does not change general projectile allegiance, droplets or powerups. Delivery/validation state is in PROGRESS.md.
+
+## Homing Rocks survive target loss — user approved 2026-11-25
+
+Intentional gameplay modernization requested after original492780 behavior was explained: a deployed Homing Rock does not explode solely because its tracked target becomes invalid/dies. Normal PC/Android hosts enable the same policy for friendly and enemy weapons. Loss clears the copied target to the existing absent reference, leaves current velocity and all existing lifetime/death flags intact, and lets ordinary physics/contact/expiry continue. No retargeting, new collision immunity, changed explosion damage or reset fuse. Original-source fixtures can retain default policy off. Implementation/delivery/validation recorded in PROGRESS.md; this is not claimed native behavior or main acceptance.
+
+## Direct hits preserve loose-object motion (user2026-11-23, TKT-272; installed PC and Android)
+
+User requests loose parts/boulders should not bounce on weapon hits, retaining damage and white feedback; confirmed catapult. Original497f70/496130transfer impact momentum. Requested policy retains existing velocity/motion of independent class0components and class9/subtype0boulders during direct projectile response; native damage/flash, projectile response/effects/audio, held loads/tank members and ordinary collisions/drops/rolling/blast forces stay unchanged. Enabled in normal PC/mobile host, no extra setting; original reference fixtures preserve baseline. Validation/delivery in PROGRESS; implementation is not user acceptance or main merge permission.
+
+
 # Intentional modernizations
 
+2026-11-11 TKT-139 installation: normal sourceb317d40a/SHA9B9FC04F now supplies the sidebar-aware timer/score/name anchor. Optimized build and existing735 HUD,15 sidebar-view/framing and375510 sidebar checks pass. Structured visual validation is pending in TKT-139; no user acceptance or main merge inferred.
+
+2026-11-11 TKT-139 (user-requested; candidate, not installed): hiding the left sidebar shifts the timer and score left by160 logical pixels, retaining the12-pixel inset from the world aperture. The delayed hover name shares the timer anchor. Showing the sidebar restores the original180/400 HUD positions. The existing T/controller view action, mission time, score and original font/palette retain their current owners. This is a requested layout modernization, not observed original behavior.
+
+2026-11-10 approved green-cursor movement improvement (TKT-114): when hovering scenery near a valid travel point, movement uses the ground coordinates under the green cursor instead of snapping to the scenery center. The user explicitly approved this after reviewing that original43f350 snaps scenery clicks to its origin, original4a2790 blocks occupied scenery cells, and43f250 gives one selected tank zero extra arrival radius. This is an intentional interaction modernization, not recovered original leniency. Water/tread admission, original single/group arrival radii, pathfinding and Ctrl point-attack targeting remain unchanged. Installed in normal build1BE96609/source8e1d5d8e after focused and shared navigation/campaign/menu checks; user gameplay validation is pending in TKT-114.
+
+2026-11-10 boulder stacking decision — superseded by TKT-130 native-game observation: the user verified that the lower stationary boulder slides aside while the dropped upper boulder falls almost vertically. Replicate that as native behavior. The earlier isolated exact-center stacking result is retained as historical test evidence, not proof of correct full-game behavior. This is a fidelity correction, not an anti-stacking modernization. The verified incline-jam fix remains.
+
+2026-10-31 media-preservation rule: every upscaling/enhancement workflow must keep the untouched original assets and enhanced outputs in separate, clearly named folders. Never overwrite or delete originals during processing or experiment cleanup; retain source/output provenance so either version can be selected later.
+
 Keep recovered original behavior separate from requested changes and temporary approximations. The user will identify which category they intend for future requests; record that explicitly instead of silently treating a change as original behavior.
+
+2026-10-30 standing approval: exercise engineering judgment to make necessary fixes and well-supported improvements to safety, correctness, reliability and maintainability without requesting individual approval. Incidental visual or gameplay effects do not automatically require approval; preserve the faithful-game objective, verify the change and briefly record material fidelity tradeoffs. Seek input for deliberate redesign, substantial scope changes or unresolved choices with materially different player-facing outcomes. Existing merge/playable-promotion acceptance remains in force.
 
 2026-10-24 decision: the user approved merging the DualSense controller trial into ongoing core development. The controller mappings, menu navigation/click timing, cursor handoff and launch skip described below are accepted input modernizations for the native game. Haptic and adaptive-trigger output remain deferred.
 
@@ -156,6 +199,20 @@ User requests aspect-shaped windows, fullscreen widescreen startup defaults, a16
 
 2026-10-25 user requests geometric pause-option navigation: Smooth Motion Down ->16:9, aspect-row Down ->Borderless Fullscreen, and Left/Right switches16:9/16:10. Keyboard arrows and controller D-pad share the row graph; Tab still visits all six actions. This refines the requested pause/controller modernization.
 
+2026-10-29 movie upscale trial: user requested a conservative example that does not invent detail. A separate12-second comparison uses conventional bicubic scaling with an optional weak deblock pass, preserving original frame timing. Trial only; user preference/classification and any in-game adoption remain pending. Restored original AVIs remain authoritative and untouched; no new game option or playback change was introduced.
+
+2026-10-29 AI movie upscale trial: at the user's request, prepared a separate Real-ESRGAN comparison with original,50% blend and fullAI variants. The model may infer texture and introduce temporal inconsistencies; its output is not recovered original detail. Review only; no adoption/default/game integration is accepted. Restored disc AVIs remain authoritative.
+
+
+2026-10-29 AI movie temporal filtering trial: user requested grass-flicker reduction for the full AI sample. Separate seven-frame adaptive temporal-denoise review clips preserve 25 fps and original excerpt audio. Optional presentation experiment only; temporal smoothing may soften moving texture or leave trails. User acceptance of these settings and in-game adoption remain pending; original disc movies remain authoritative.
+
+
+2026-10-29 RealBasicVSR trial: user requested a free video-specific AI sample for grass shimmer. Prepared a separate original/Real-ESRGAN/RealBasicVSR comparison and standalone12-second video using official EMA weights and overlapping temporal windows. This is optional reconstructed presentation, not recovered original detail. Model choice/settings and in-game adoption remain pending user motion review. Original disc movies remain authoritative and untouched.
+
+
+2026-10-29 user selects Real-ESRGAN and requests all seven movie upscales with final cleanup; explicitly approves1280x960 for all seven for the2560x1600 laptop display. Completed separate enhanced MP4 assets with full AI and gentle temporal filtering, original timing and complete soundtrack. This accepts offline enhanced asset preparation, not a switch in game playback or replacement of authoritative disc AVIs. Reconstruction/smoothing is intentional modernization; game integration remains unrequested.
+
+
 ### 2026-10-29 — Requested enhanced media adoption
 
 The user explicitly requested integrating all seven supplied enhanced animations and the soundtrack into the playable build, superseding the earlier asset-preparation-only scope. Use the approved1280x960 movie artwork with original timing and embedded sound. Preserve native startup and scripted campaign movie events. The supplied exit clip is a promotional outro and is adopted for confirmed program exit; it is distinct from the absent native campaign-ending end.avi. Direct Windows Media Foundation decoding is a platform implementation choice. CD soundtrack content, track assignments and Music-volume linkage are fidelity work, not a musical redesign. Native pause/outcome fade envelopes remain a separate uncompleted detail.
@@ -166,6 +223,80 @@ The user explicitly requested integrating all seven supplied enhanced animations
 The original46a600 polygon renderer reads actor-layout liquid fields from transient/effect owners. For the final two live effect slots910/911, those reads fall beyond the original912-record allocation; their values are undefined and cannot be recovered as stable original behavior. A real native catapult-fragment rendering regression encountered this boundary.
 
 The user-approved correction treats only those two out-of-allocation liquid reads as zero/dry, preventing a native frame failure without inventing liquid state. All in-range reads continue to use actual native memory/history, with the existing unknown-state refusals; invalid/stale owners still refuse. This is a narrowly bounded stability modernization, not recovered original behavior or a general dry fallback. Catapult destruction and17 exact visible redraw comparisons pass with it. The user explicitly accepted this safety fix on2026-10-30. It remains on the feature/integration branch; the normal playable executable and main are unchanged, and this acceptance does not promote unfinished native integration work.
+
+2026-10-31 requested presentation option: user likes the isolated Real-ESRGAN main-menu result and requests a future shared Original/Enhanced toggle for all menu artwork AND seven videos. Complete assets/manifest/native-loader example are prepared externally in C:\Games\Tanktics Menu Experiment\menu-pack-v1, with untouched sources preserved separately. Original video runtime files are source-resolution compatibility transcodes with no AI/denoise, distinct from untouched AVIs. Native toggle, rendering integration and release promotion are not installed by this asset preparation; remaining screens/animation require user review.
+
+
+### 2026-10-31 — Shared original/enhanced presentation selection
+
+User accepted the isolated all-menu artwork and requested one in-game switch, temporarily bound to0, for original/enhanced menus, pause art, animated menu cursor and all seven videos. This is an intentional presentation modernization. Geometry and simulation stay at their existing resolutions/behavior. Runtime menu/cursor changes require no restart; active videos retain their stream and subsequent clips use the selected bank. The preference persists. In-game feature review and promotion remain pending; original media is preserved separately.
+
+
+### 2026-10-31 — Opening-video window fill
+
+User requested removal of the first startup video's black border in the current playable build. Interplay playback now trims the embedded matte and uses aspect-preserving cover of the current window, with centered cropping where necessary. The menu viewport is restored afterward. This is a requested presentation modernization, not original observed scaling behavior. Other clips and original/enhanced source files remain unchanged. The accompanying alternate-menu-theme return fixes a missing context transition without claiming new original-source evidence. HD menu/cursor enhancements remain separate.
+
+
+### 2026-10-31 - Playable exit promo disabled; age-menu return clarified
+
+User accepted the opening border correction, clarified alternate menu music starts upon returning to age selection, and requested removal of the demo outro trigger on normal exit. The promotional video files and slot mapping remain preserved; only automatic exit playback is removed. This supersedes the prior requested exit-video integration. HD presentation remains separate.
+
+
+### 2026-10-31 - Campaign dialogue left-click shortcut
+
+User requested LMB match Space for single-dialogue advancement. During campaign cinematics, a left-button press in the scene window now uses the existing Space input/narration-finish path; it does not trigger the full-scene skip. Mouse release and other buttons are excluded, and gameplay/pause clicks retain their existing handling. This is an intentional input modernization.
+
+
+### 2026-10-31 - Credits font restoration supersedes temporary typography
+
+The normal credits now use original FENDFNT1/FENDFNT2 glyph pixels, advances and palette colours, including normal-mode '*'/'*0' selection. This is recovered original presentation, not a modernization or HD enhancement. Original18px font height now determines19px line pitch, superseding the temporary SDL8px/16px spacing. The previously accepted uniform row-insertion improvement remains; exact original insertion quirks and optional M-key special mode are not claimed reproduced.
+
+
+### 2026-10-31 - Training submenu music exception
+
+User specifically requested returning from Training selection preserve the currently playing menu track without restarting it. Training is excluded from the requested alternate-theme return transition; age selection and Time Trial keep that transition. This is a user-directed menu-music policy, not a new recovered-original timing claim. Actual Training gameplay exit remains outside this submenu change.
+
+
+### 2026-10-31 - Main-menu framed pause overlay (review pending)
+
+User requested an in-play version of the pause mockup with original menu edge graphics, visible surrounding gameplay and clean transparency while keeping original font pixels. Candidate reuses original art as modular frame pieces and native-size NEWHEAD text; new layout/frame/matte treatment and lighter backdrop are intentional presentation modernizations. Pause actions and simulation freezing are retained. Source is isolated on codex/pause-menu-frame and the normal playable is not replaced pending visual acceptance.
+
+### 2026-10-31 - Pause review: original surround proportions and checkbox hover
+
+User authorized replacing the custom assembled border with the complete original640x480 main-menu surround uniformly scaled to576x432, with original footer/help artwork and its label bounds. Original logo/emblem frames and transparent exterior are retained; NEWHEAD letters remain native pixel size. Central controls fit the original proportions; Resume/Main Menu keep their existing button styling. Settings hover changes only the checkbox outline to yellow; full row targets remain interactive. This is a presentation modernization awaiting visual acceptance on codex/pause-menu-frame; normal playable and HD experiment are separate.
+
+### 2026-10-31 - Explicit pause surround mask (review)
+
+User requested preserving black pixels at logo joins and below the footer. The surround now uses a fixed geometric outer rail/footer silhouette with a small drop-shadow allowance, independent of RGB darkness. Original interior black pixels remain opaque. Banner cleanup now follows its original red silhouette per column and retains a two-source-pixel black edge instead of flood-clearing dark edge shading. Bright checkerboard compositor inspected; native font/button styling and full-row settings targets retained. Intentional presentation modernization, awaiting review on codex/pause-menu-frame; no normal playable promotion.
+
+### 2026-10-31 - Pause contour/shadow refinement (review)
+
+User requested removing the left exterior black line, reducing the footer shadow to follow the label curve and restoring missing lower-right emblem black edge pixels using the left side as reference. Replaced approximate rounded surround geometry with explicit filled scanlines derived from the original colored outer silhouette; dark interior pixels remain opaque. Footer alone receives a2px-right/3px-down contour shadow, superseding the broad previous black allowance. Emblem lower shadow uses the symmetric maximum contour about source x320; source red/blue pixels are retained. Original-sized fonts, controls and gameplay targets unchanged. Magenta/checkerboard image inspected. Remains intentional presentation modernization on codex/pause-menu-frame, pending visual acceptance; normal playable not replaced.
+
+
+### 2026-10-31 - Framed pause menu accepted and installed
+
+User accepted the final contour-refined menu and explicitly requested it as the default. Original main-menu art/logo and NEWHEAD font pixels are reused; new pause layout, exterior alpha silhouette, symmetric emblem shadow repair, short contour-following footer shadow and checkbox-only hover are accepted presentation modernizations. Prior pause-review pending statuses are superseded. Normal playable3ABBE337 now includes this menu; original/enhanced HD presentation switch remains separate.
+
+### 2026-10-31 - User-specified pause banner pixel cleanup
+
+User supplied manually cleaned banner-edge pixels in red circles and requested right outer rail/shadow continue behind the logo through the green-circled notch. Matched the straight black lower banner edge on both sides, retained the actual curved corner contour instead of the previous119px minimum, and continued the right rail from the unobscured original source row160 while preserving foreground logo pixels and its two-pixel shadow. Explicit alpha reaches the rail's actual628px edge through source y40..159; no extra outer width is added. Original fonts/buttons/footer remain unchanged. This refines the accepted presentation modernization, not recovered original behavior.
+
+### 2026-10-31 - Two missed red-circle pixel contours
+
+User clarified the prior banner correction matched only the middle red circle. Re-examined all three distinct areas in the supplied edited screenshot. Added explicit local lower-edge pixel contours for left source x40..56 and far-right x584..604: black stepped edge and tapered curved termination, respectively. Retained the already corrected middle edge and green-circle vertical rail continuation. These are user-authored presentation edits, not recovered original art. Fast actual-compositor checks cover black/blue boundaries in both local profiles plus the middle run across all10 emblem frames; checkerboard image inspected. Full build validation and installation receipt to follow.
+
+### 2026-10-31 - Original dark medallion and right-rail pixels
+
+User supplied a replacement original-menu screenshot with both green circles, requesting original darker terminal medallion contour and missing right-trim shadow. Original composed header pixels now restore the medallion's actual red/dark-red/near-black terminal rows through source y159. Row contours exclude neighboring menu-button outlines; a first rectangular crop exposed one border sliver in the fast preview and was replaced before final compilation. This supersedes the approximate mirrored/black medallion repair. The right rail now copies its actual source shading, with alpha retaining original dark columns629..631; the former bright row160 continuation is superseded. Preserved the three user-edited red-circle profiles and original footer/control/font geometry. This is original artwork restoration within the accepted modernized pause layout; no new original pause layout behavior is claimed. Fast compositor checks cover both source regions across10 emblem frames, plus absence of the adjacent button-border sliver; checkerboard inspected. Final build/check/install receipt follows.
+
+### 2026-10-31 - Lower-right pause rail shadow join
+
+User identified the last sharp cutoff at the lower-right rail-to-footer curve. Cause: opaque dark rail restoration ended at source y417 while subsequent scanlines retained only brighter curve pixels. Continued the same three dark source pixels beyond the original cyan edge for rows418..448, until the curve disappears behind the footer. Original pixel colors are preserved; no rectangle or new shadow color is drawn. Left side, footer shadow, medallion restoration and all three user-edited banner profiles remain unchanged. Fast actual-compositor checks cover start, middle and end of the arc across10 frames; checkerboard inspected. Final full build/lifecycle and installation receipt follows.
+
+### 2026-10-31 - Exact lower-left pause curve cutout
+
+User requested making only the yellow-marked square transparent, asking for clarification if uncertain. First screenshot did not show the mark clearly; user supplied the red-circled replacement. Matched screenshot pixel blocks against the actual compositor: yellow display block x422..425/y244..247 is logical menu x41/y416, sampled from source x10/y435. Explicitly clears only that source alpha pixel on all10 emblem frames; neighboring curve colors/alpha remain unchanged. This is the user's intentional artwork cleanup, not an original-game restoration. Added actual rendered pixel and adjacent source pixel checks. Final build and installation receipt follows.
 
 
 ### 2026-10-31 - Input-aware pause resume help
@@ -186,3 +317,49 @@ Consume the opening skip gesture across mouse, keyboard and controller before al
 ### 2026-11-01 - Loss retry input captions
 
 The original common-text5 retry caption is Play Again? Y/N in font4. Under the user-requested controller translation, last-used controller input displays Play Again? X/O and Cross/Circle answers Yes/No; keyboard/mouse restores the original caption. The earlier requested audio-finished Space/face/Options outcome dismissal may reveal the retry prompt, consumes that gesture, and requires a separate Yes/No answer. Original automatic100-visit loss retry timing and the audio-finished admission requirement remain separate. This is controller/input modernization, not claimed original controller behavior.
+
+## User-requested TKT-044 verification setup (2026-11-07)
+
+The user explicitly requested an easy toolbox check without earning rank or unlocking its receiver. Opt-in --toolbox-check on the existing normal executable prepares original StoneAge1: real friendly tank at preset rank2/kill3/experience17, damaged members, and existing authored toolbox unlocked and placed nearby. Original slowdown/speed/weapon items seed their actual delivery handlers; remaining timers are extended to18000 only in this requested setup, giving time to inspect. Normal magnet pickup/drop and original repair/cancellation/copy cleanup remain the behavior under test. Opening is skipped, ordinary controls/controller wording retained, and this setup awards no campaign/training progress. This is a user-authorized verification aid, not recovered native starting conditions or a change to standard missions. No separate executable or shortcut.
+
+
+## Options and media galleries (user-approved 2026-11-10)
+Intentional frontend modernization: Sound Settings renamed Options, pause display controls exposed alongside original sound sliders, and Animation/Music galleries added. Original menu artwork/fonts/media retained; gallery captions use original mixed-case credits font for readable titles. This layout/navigation is user-requested, not recovered original menu behavior. User approved template and pause-control arrangement; implementation acceptance remains pending.
+
+
+## Compact Options and gallery navigation refinement (2026-11-10)
+User-directed layout refinement: compact adjacent sound rows with inward arrows and fixed right-hand icons/labels, settings left, stacked galleries right; original animated Credits X navigates back and original footer help behaviour returns. Original pause-header contours/fonts preserved. Intentional interface modernization; implementation acceptance pending.
+
+
+Options refinement (2026-11-10): latest user direction supersedes detached-icon layout; original note/FX handles are back on the compact sliders. Back X positions are screen-specific and Stop shares its lower row. Original X silhouette and full footer upper contour are restored while hover-help semantics remain.
+
+## 2026-11-11 — Credits direction and L1/L2 swap (user requested)
+
+TKT-141 explicitly requests Right from the main-menu Credits icon to select Options instead of Exit. The existing direction handler applies this to keyboard/controller navigation; original artwork and mouse targets remain. TKT-142 explicitly requests swapping L1 and L2: L1 is now Ctrl/forced targeting and L2 is Shift/additive selection; R1 remains Thrust and R2 remains the sidebar Tab action. Existing controller training translation follows the new binding (Training1 line51 names L1); original keyboard/mouse script wording remains unchanged and hot-swaps by last input. These supersede the older L2=Ctrl/L1=Shift binding decision and are intentional controller/menu modernizations, not recovered original behavior.
+
+
+### Credits horizontal navigation follow-up (2026-11-11)
+
+User TKT-141 send-back requests Left from Credits to behave like Right. Both horizontal directions now select Options in the candidate. This extends the requested menu-navigation modernization; not claimed as original behavior. Installation/validation tracked in PROGRESS.md.
+
+### Options Left to Credits follow-up (2026-11-11)
+
+TKT-141 reopened feedback explicitly requests Options Left to select Credits. The shared keyboard/controller focus graph now provides this reciprocal direction, retaining Credits Left and Right to Options. This is a user-requested navigation modernization, not observed original controller behavior. Optimized controller selection/back tests and existing menu/Options checks pass; user acceptance remains pending.
+
+2026-11-11 installation: reciprocal Options Left to Credits is installed sourcec04a4bab/EXE AAC380F5 with frontendCB35DD25. TKT-141 revision9 has a fresh explicit user verification request for the reciprocal route and retained Credits horizontal routes. Main merge and user acceptance remain pending.
+
+User2026-11-11 approved safe cosmetic omission recovery and bounded local proactive diagnostics. Installed source6519a981; no generic suppression of gameplay failures or network telemetry.
+
+2026-11-24 Mobile confirmation hierarchy requested by user: LEAVE GAME / REPLACE SAVED GAME / LEAVE LEVEL titles at top, ARE YOU SURE? centered below; existing buttons and actions retained. Installed Android1d0b197d/57AA076C; desktop unchanged.
+
+2026-11-24 PAUSED is the bottom red ribbon label on PC/mobile pause and exit confirmation. Remove duplicate top PAUSED and footer resume/cancel instructions; user requested, installed PC200246b8/Androidc050cf1b. Existing interaction and submenu headings retained.
+
+2026-11-24 User requests centered pause stack and consistent page titles in footer: NEW STUFF/DISPLAY/CONTROLS, no duplicate top headings. Root stack189..385 shared draw/hit geometry; retain Help/Welcome. Main-menu mobile Controls direct native overlay replaces raster shrink/enlarge and uses matching native hit map. Installed PC5178845c and Androidc2b1212e; standalone APK unchanged.
+
+2026-11-24 Current accepted-direction corrections: original PC main-menu Exit prompt restored; Save/pause confirmation hierarchy retained. Native mobile CONTROLS footer matches preceding menu size, New Stuff X520,204 reserves right column. PC paused New Stuff Back362..396 clears list354/footer406. Supersede blanket hold disabling: long press still adds/removes tanks, only its order fallback blocked with Group Selection OFF. PC113d0389/Androidb7fe1879 installed; no user acceptance or main merge inferred.
+
+2026-11-24 User requests no yellow play-area hold circle. Group Selection OFF: long press still selects/deselects friendly tanks, haptic only after successful selection; empty ground silent/no order. Group-enabled readiness/capture and other controls retained. Installed Android115956ae/564429A7; PC unchanged.
+
+2026-11-24 Explicit user-approved modernization: extend existing Training category green completion outline to Time Trials(all8) and each campaign era(all6), using native completion data only. Hover/press/locked artwork and progression/save rules retained. Installed PCbfe0e43f/Androiddef3cdd9; no main merge/implementation acceptance inferred.
+
+2026-11-24 Mobile crane sensitivity knob cosmetic cleanup: remove interior black-line remnant using actual blue body spans, preserve native contour/shadow and slider behavior. Installed Android2c026f34/5BABC8A4; PC unchanged.

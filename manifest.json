@@ -149,30 +149,30 @@
     {
         "path":  "data\\movies\\heli.avi",
         "bytes":  5883630,
-        "sha256":  "6F6F57D5108E1AABDCFB30951445C3C0A71922FCC5F449474C6831A7794C5CB3",
+        "sha256":  "C795CB2046B7C3BE5A9982494C367885DA544E03388DB2BEA8DAC1C5433C3C29",
         "copy_verified":  true,
-        "other_matches":  true
+        "other_matches":  false
     },
     {
         "path":  "data\\movies\\inter.avi",
         "bytes":  3829902,
-        "sha256":  "186C487A1FECD2ED267553D8AA3013D87F451FD752DF9CFDC50BF3C4A55A7CD3",
+        "sha256":  "D83AC6C894345BF51CFCE2A676D3B78868747127FD44E5F66F205AC2CDEE92D0",
         "copy_verified":  true,
-        "other_matches":  true
+        "other_matches":  false
     },
     {
         "path":  "data\\movies\\intro.avi",
         "bytes":  21824110,
-        "sha256":  "16D6CFEA359E2E464AC229C4C495A7E26966777F3BB0793790CFD607F5273B8F",
+        "sha256":  "A11DC69516FD4002B54F0102E3B1988BC3116E3FCDC0C66FA00F68D8F86D3EAA",
         "copy_verified":  true,
-        "other_matches":  true
+        "other_matches":  false
     },
     {
         "path":  "data\\movies\\saucer.avi",
         "bytes":  10516626,
-        "sha256":  "DE14707CB68175172D87AC41A96B7C77B3A0F9A98A04C69CAA8BA81AD54474F9",
+        "sha256":  "6F372664E76C9373D431E2CBAABB66F5E9D2C50967981ECEF92D78B44C6BA607",
         "copy_verified":  true,
-        "other_matches":  true
+        "other_matches":  false
     },
     {
         "path":  "saves\\Save.001",
