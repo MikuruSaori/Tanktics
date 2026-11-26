@@ -35175,3 +35175,9 @@ While remaining collision changes were in progress, user clarifies parts should 
 Current refinement fresh O0 result: 180 actual StoneAge5 physical-contact/allegiance/droplet/blast checks PASS, plus159 retained catalogue decode checks. Friendly tree/scenery and loose-object contacts preserve native physical responses without detonation; enemy tree impact still detonates; final actual lifetime blast decreases eligible loose-part HP. Final optimized/platform delivery pending. Earlier134-check pass-through installation is historical and will be superseded, not a concurrent owner.
 
 Android bounded sync of978f2b65 retains all mobile-only hosts/controls/audio; shared180-check O0 result is Windows evidence, ARM64 build pending.
+
+
+## Live-enemy-only contact detonation — delivery candidate 2026-11-25
+User extends installed physical nonexplosive response to every friendly Homing Rocks object contact except actual live enemy tanks; droplets remain nonblocking. Baseline PC978f2b65/E5EC4367 and Androidff74e5b1/DE103637 preserved by immutable tags. StoneAge5 normal firing benchmark; same original native physical pair/scenery hooks, original lifetime/area damage. Resolve actual generation-safe physical root, class2 liveness/death flag and team; no guessed subtype allowlist. Remove superseded narrow part-specific birth metadata/policy. No new engine dependency. Next: focused actual-level test then optimized PC/Android build/install. Other development remains paused.
+
+Fresh O0 actualStoneAge5 extended717checks PASS (159retained catalogue decode checks also pass): classify real loaded leaf/root families, actual live-enemy contact marks death with mutation-free preflight, marked-dead enemy does not, real resource/pickup physical response preserves live rock, terrain/scenery/droplet/allegiance/normal frame/expiry/final loose-part area damage retain passing coverage. No fixture failure in this extension. Final optimized/platform delivery pending.
