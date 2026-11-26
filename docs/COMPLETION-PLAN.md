@@ -1,5 +1,8 @@
 # Tanktics completion plan
 
+## Exact-installed persistence evidence update — 2026-11-26
+Source5bf017a6/current installed EXEB9354928/world61EAC682/main459987BA passes Training1, Trial1, Medieval6 and Future6 world-result-Save-fresh-Load routes using its OWN existing category-aware dispatcher. No differently-linked main is now required for these four cases. Certificate exact-installed-result-save-20261126-results.json records4passes,7privatefiles/save membership unchanged,47.064seconds. Existing controlled/assisted course setup remains; this is not TKT-273 user acceptance, Android hardware proof or every possible mission route. Older test-main limitations below are superseded only for this installed candidate and these four cases. No production code/build/install changed.
+
 ## Treadmill QA limitation disposition — 2026-11-26
 The previously retained native-treadmill-animation failure is now explained and corrected in the fixture only. Portable-bound release distance3.42814 exceeded native maximum3.308594. Canonical geometry placement passes522 normal pickup/drop, nine-frame work/pause checks at O0 (+159catalogue); expected native attachment occurs on visit9. No game behavior/build/private state change. Prior unproven-limitation statements below are historical and superseded for this specific fixture. Original failed and corrected diagnostic artifacts remain excluded under native-prototype/bin. Do not repeat this investigation absent changed code or new evidence.
 
