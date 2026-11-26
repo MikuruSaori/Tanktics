@@ -1,5 +1,8 @@
 # Tanktics completion plan
 
+## Current dependency decision after all permitted preparation — 2026-11-26
+The current full-workstream preflight at the top of PROGRESS supersedes the earlier overbroad hold/preparation assumptions. PC delivery and Android preparation are allowed; latest production is already PC-installed, shared fix source parity is confirmed and both Android artifacts are ready. Three post-full-candidate checks show unchanged pending route/hardware findings, explicit Android installation hold and unverified fresh-device/final acceptance. No newly demonstrated missing implementation or deferred trigger. Request blocked goal status after preserving this handoff; not complete or paused. No future unchanged rebuild/check loop.
+
 ## Full-data candidate preparation completed — 2026-11-26
 Android preparation permission allows a separate candidate without overwriting the frozen delivered APK. Current full candidate source0f7c6ccb/APKF993AFED,588425779bytes, now built43s and signature/source/native/all2089runtimeassets verified. Exact native/SDL match current queued9636/CBCDC094; no unchanged gameplay tests repeated. Archive mobile-full-current-0f7c6ccb-20261126. Frozen50D02E6F and queuedCBCDC094 preserved, phone untouched. Fresh-device startup/user acceptance remain genuinely external; do not describe the new artifact as installed or the prior preflight as having already exhausted this preparation route.
 
