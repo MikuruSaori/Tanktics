@@ -1,4 +1,4 @@
-## Friendly explosive source/target lifetime safety — user approved 2026-11-25
+## Friendly explosive source/target lifetime safety — user approved; installed PC/Android 2026-11-25
 
 Normal friendly-fired damaging area projectiles retain launch collision allegiance after their firing weapon detaches, dies or its raw UID is reused. This preserves existing same-team collision immunity without changing each weapon's object, scenery, terrain or liquid collision response. The genuine shared constructor captures host-only metadata; no native-private layout or saved data changes. Existing type7 stable allegiance for both teams remains; other enemy/neutral projectiles retain original allegiance rules. Friendly airborne explosive target loss cannot request an early explosion: type7 already has approved target-loss survival; type60 now retains flight/fuse when its original seeker finds no target. Original lifetime expiry, prior death flags, blast damage/radius/credit and ordinary detonation triggers remain. No Homing loose-part/tree/scenery collision policy is extended to other weapon families.
 
