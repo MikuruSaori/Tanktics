@@ -9483,6 +9483,7 @@ sounds.push_back(enabled);}}
   //the actual contact leaves. An attached46 leaf is not a free projectile.
   if(actors.slots[actor.slot].nativeClass==9&&!S::same(actor,hit.first)){
    const int cls=actors.slots[hit.root.slot].nativeClass;
+   if(cls==11){if(!nativeResources||!nativeComponentStickyChildrenKnown(actor))return S::Unresolved;const auto carry=nativeCarrierAttachmentServices(*nativeResources,sharedGameplaySidebar(playerCarrier.era),nativeCarrierTransformActors[0]);return dispatchNativePickupCranePair(*nativeResources,actor,hit,carry,preflight);}
    if(cls==13){if(!nativeResources||!nativeComponentStickyChildrenKnown(actor))return S::Unresolved;return dispatchNativeRecyclableFactoryPair(*nativeResources,actor,{S::Hit,hit.root,hit.second},preflight,hit.first);}
    if(cls==16||cls==17||cls==20||cls==21||cls==24||cls==25||cls==26||cls==30||cls==34){if(!nativeResources||!nativeComponentStickyChildrenKnown(actor))return S::Unresolved;return dispatchNativeBoulderSharedPair(*nativeResources,actor,{S::Hit,hit.root,hit.second},preflight,hit.first);}
   }

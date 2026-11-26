@@ -1,5 +1,22 @@
 # Tanktics completion plan
 
+## Enemy interaction follow-on register — 2026-11-26
+
+Current installed PC31ea4886/7011AF65; phone20a2c369/C127 offline; preparedAndroidb7e3c23b/7DEF not installed. Later factory/crane source correction has actual O0 factory32/crane78/cargo70/treadmill380/sticky-root3168 evidence; optimized final gate/delivery pending. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
+
+| Original enemy weapon | Existing normal-path gate newly run in this audit | Distinct interaction limits |
+|---|---|---|
+|64 ->53|StoneAge6 real launch, trail, tank contact, retirement and lifetime30|Not proof of every foreign object contact|
+|65 ->55|Future6 actual firing frames, target, return/death, rendering and cleanup1173|Returning/capture branches rely on retained typed handlers; constructor alone insufficient|
+|66 ->57|Future2 real launch/guidance/retirement and native firing29|Not a cross-object matrix|
+|67 ->58|Future4 four actual cargo targets/contact/effects/cleanup cases51each|Original shrink/descendant paths, not generic explosion admission|
+|68 ->46|StoneAge6 firing11; new class28 cargo attachment orders and held/released fuse70; resource9 panel25/factory32/crane78; retained sticky-root3168 and crate/liquid/removal31|Controlled genuine constructors/poses/handlers, not ordinary flight to already-loaded crate; loaded crate collision bit4 is disabled|
+|69 ->47|Future5 original owner/Standard/Tough firing and outcome gate|Accuracy/firing not exhaustive collision/cleanup proof|
+|70 ->52|Future3 actual launch/contact/retirement/firing24|Not a cross-object matrix|
+
+Demonstrated shared gaps were corrected with original typed roots and true selected leaves, known-sticky child admission and existing recursive pose composer. Distinct resource9+charge ->droplet19/gate22 coverage remains unfinished. Next independently authorized action: identify actual admitted original pair in retained fixtures/level data, compare496bf0 route to existing full-tree adapters, then test/repair only a demonstrated missing path. Do not fabricate a gate/droplet interaction or recover a new engine wholesale. Existing natural native-treadmill-animation setup fails before and after the factory correction at the same falling-worker assertion; retained as separate unproven baseline limitation, not a passing gate or newly diagnosed game defect. No blind repeated route tuning.
+
+
 ## Active concrete follow-on — 2026-11-26
 
 TKT-291 takes priority over the completed reconciliation below. Current PC12456a9b/EXE198201B4; phone20a2c369/APKC127DE39, offline. Enemy sticky/cargo interaction audit found two concrete missing shared connections: selected sticky leaf/resource-root dispatch to panel24, and descendant pose publication when collecting a charged class28 crate. Fresh O0 corrected panel25, held-resource25, two controlled actual-enemy tank-crate sequences24each, retained crate contact31 PASS. Optimized candidate and consolidated Android preparation remain pending. User recollects tank-carried crate; attachment and exact correspondence to saved report are not established. Full seven-family enemy audit remains bounded by distinct reachable callbacks/lifecycle cases, reusing retained coverage rather than repeating every possible object pair. See PROGRESS for exact scopes and limitations. No universal no-future-crash claim or new missing-major-system inference.
