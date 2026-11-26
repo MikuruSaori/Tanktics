@@ -2,9 +2,9 @@
 
 Source imports, original assets, research evidence and unfinished work retain their existing paths. Superseded build artifacts were consolidated on 2026-11-11.
 
-Normal launch: `Tanktics.lnk` -> `native-prototype/bin/tanktics.exe` with `--unlock-campaign`. The former viewer filename in historical records is obsolete; see `docs/PROGRESS.md` for the current installed identity.
+Normal launch: `Tanktics.lnk` -> `native-prototype/bin/tanktics.exe` with `--lock-campaign`. The former viewer filename in historical records is obsolete; see `docs/PROGRESS.md` for the current installed identity.
 The project-root and Start menu Tanktics shortcuts were independently verified on 2026-11-13; the obsolete project-root viewer target was corrected. Ten superseded crate candidate executables/objects are under `native-prototype/bin/build-archive/crate-integration-candidates-20261113`, with a local recovery index; identical installed/canonical duplicates were removed.
-Active normal-build source: `.worktrees/playable-cannon-launch`, branch `codex/playable-integration`. The root checkout and other checked-out worktrees retain distinct recovery or unfinished work; they are not disposable duplicate applications.
+Active normal-build source: `.worktrees/playable-cannon-launch`, branch `codex/tree-shadow-layering`. The root checkout and other checked-out worktrees retain distinct recovery or unfinished work; they are not disposable duplicate applications.
 
 The cleanup archived 81 old executables, 117 compiler objects and 88 generated logs/reports (286 files, 6,976,190,558 bytes) under `native-prototype/bin/build-archive/general-cleanup-20261111/files`. Twelve historical rollback folders and the old separate `native-prototype/build-archive` were consolidated alongside them. The current immediate rollback is `native-prototype/bin/build-archive/before-crate-material-94d56405-20261113`; the older `before-era-interfaces-20261111` checkpoint remains historical. The archive's local `recovery-index.json` maps every moved filename and removed duplicate; historical progress entries keep their original evidence paths and can be resolved through this index.
 
