@@ -1,5 +1,8 @@
 # Tanktics completion plan
 
+## Current whole-goal preflight — 2026-11-26
+The dated full workstream/dependency/alternative audit is at the top of PROGRESS. Current exact-installed four-category persistence gap and treadmill fixture gap are closed; separate root source recovery80f39807 is privately backed without merging. Remaining concrete gates are pending natural-route/hardware reviews, offline Android delivery, frozen-package/fresh-device and user-only final promotion. No new missing required implementation or deferred trigger was demonstrated. Do not manufacture tests/code to remain busy; do not infer whole-goal blocking from one gate. This is the first current external-gate observation, not a three-turn blocked decision. Full completion remains unproved and goal active.
+
 ## Exact-installed persistence evidence update — 2026-11-26
 Source5bf017a6/current installed EXEB9354928/world61EAC682/main459987BA passes Training1, Trial1, Medieval6 and Future6 world-result-Save-fresh-Load routes using its OWN existing category-aware dispatcher. No differently-linked main is now required for these four cases. Certificate exact-installed-result-save-20261126-results.json records4passes,7privatefiles/save membership unchanged,47.064seconds. Existing controlled/assisted course setup remains; this is not TKT-273 user acceptance, Android hardware proof or every possible mission route. Older test-main limitations below are superseded only for this installed candidate and these four cases. No production code/build/install changed.
 
