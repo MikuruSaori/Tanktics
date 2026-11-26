@@ -2,7 +2,7 @@
 
 ## Enemy interaction follow-on register — 2026-11-26
 
-Current installed PC31ea4886/7011AF65; phone20a2c369/C127 offline; preparedAndroidb7e3c23b/7DEF not installed. Later factory/crane source correction has actual O0 factory32/crane78/cargo70/treadmill380/sticky-root3168 evidence; optimized final gate/delivery pending. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
+Current installed PC05d1687a/78EB799D; phone20a2c369/C127 offline; preparedAndroid76b713a5/D376119A not installed. Factory/crane combined correction passes final optimized factory32/crane78/cargo70/treadmill380/sticky-root3168/panel25/crate31/carry15 and is installed on PC; current signed Android archive and guarded helper are ready offline. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
 
 | Original enemy weapon | Existing normal-path gate newly run in this audit | Distinct interaction limits |
 |---|---|---|
