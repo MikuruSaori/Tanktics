@@ -2,7 +2,7 @@
 
 ## Enemy interaction follow-on register — 2026-11-26
 
-Current installed PC05d1687a/78EB799D; phone20a2c369/C127 offline; preparedAndroid76b713a5/D376119A not installed. Factory/crane combined correction passes final optimized factory32/crane78/cargo70/treadmill380/sticky-root3168/panel25/crate31/carry15 and is installed on PC; current signed Android archive and guarded helper are ready offline. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
+Current installed PC5bf017a6/B9354928; phone20a2c369/C127 offline; preparedAndroid9636c2e1/CBCDC094 not installed. Final11optimized scopes pass, including canonical drop85/gate102/tank22/crane78/factory32/cargo70/treadmill380/root3168/panel25/crate31/carry15. Signed pinned archive/helper are ready offline. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
 
 | Original enemy weapon | Existing normal-path gate newly run in this audit | Distinct interaction limits |
 |---|---|---|
@@ -14,7 +14,7 @@ Current installed PC05d1687a/78EB799D; phone20a2c369/C127 offline; preparedAndro
 |69 ->47|Future5 original owner/Standard/Tough firing and outcome gate|Accuracy/firing not exhaustive collision/cleanup proof|
 |70 ->52|Future3 actual launch/contact/retirement/firing24|Not a cross-object matrix|
 
-Demonstrated shared gaps were corrected with original typed roots and true selected leaves, known-sticky child admission and existing recursive pose composer. Distinct resource9+charge ->droplet19/gate22 coverage remains unfinished. Next independently authorized action: identify actual admitted original pair in retained fixtures/level data, compare496bf0 route to existing full-tree adapters, then test/repair only a demonstrated missing path. Do not fabricate a gate/droplet interaction or recover a new engine wholesale. Existing natural native-treadmill-animation setup fails before and after the factory correction at the same falling-worker assertion; retained as separate unproven baseline limitation, not a passing gate or newly diagnosed game defect. No blind repeated route tuning.
+Demonstrated shared gaps were corrected with original typed roots and true selected leaves, known-sticky child admission and existing recursive pose composer. Distinct resource9+charge ->gate22 (actual Medieval6) and canonical shared droplet19 now pass complete focused lifecycles through existing typed adapters. Bounded audit complete within stated scope; phone delivery awaits connectivity, then monitoring. No claim of universal crash freedom. Next independently authorized QA action is comparing existing natural-treadmill target/landing to canonical geometry before any game alteration; source read identified portable-bound target calculation, not a proven game defect. Do not recover a new engine wholesale. Existing natural native-treadmill-animation setup fails before and after the factory correction at the same falling-worker assertion; retained as separate unproven baseline limitation, not a passing gate or newly diagnosed game defect. No blind repeated route tuning.
 
 
 ## Active concrete follow-on — 2026-11-26
