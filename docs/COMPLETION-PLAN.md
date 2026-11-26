@@ -1,5 +1,10 @@
 # Tanktics completion plan
 
+## Active concrete follow-on — 2026-11-26
+
+TKT-291 takes priority over the completed reconciliation below. Current PC12456a9b/EXE198201B4; phone20a2c369/APKC127DE39, offline. Enemy sticky/cargo interaction audit found two concrete missing shared connections: selected sticky leaf/resource-root dispatch to panel24, and descendant pose publication when collecting a charged class28 crate. Fresh O0 corrected panel25, held-resource25, two controlled actual-enemy tank-crate sequences24each, retained crate contact31 PASS. Optimized candidate and consolidated Android preparation remain pending. User recollects tank-carried crate; attachment and exact correspondence to saved report are not established. Full seven-family enemy audit remains bounded by distinct reachable callbacks/lifecycle cases, reusing retained coverage rather than repeating every possible object pair. See PROGRESS for exact scopes and limitations. No universal no-future-crash claim or new missing-major-system inference.
+
+
 ## Bounded reconciliation — 2026-11-26
 
 Conclusion: no demonstrated unimplemented required major subsystem was found in this audit. This is a scope-limited finding, not proof of exhaustive behavioral equivalence or final completion. The full-game goal is ACTIVE; its historical immediate-priority wording about combat AI/Training2 does not reassign already completed work. This current register and PROGRESS are the current scheduling evidence; historical whole-development pause/block prose below prior handoffs is superseded. Explicitly paused/deprioritized tickets remain so. No new completion percentage or delivery date is inferred.
