@@ -1,3 +1,7 @@
+## Homing Rocks survive target loss — user approved 2026-11-25
+
+Intentional gameplay modernization requested after original492780 behavior was explained: a deployed Homing Rock does not explode solely because its tracked target becomes invalid/dies. Normal PC/Android hosts enable the same policy for friendly and enemy weapons. Loss clears the copied target to the existing absent reference, leaves current velocity and all existing lifetime/death flags intact, and lets ordinary physics/contact/expiry continue. No retargeting, new collision immunity, changed explosion damage or reset fuse. Original-source fixtures can retain default policy off. Implementation/delivery/validation recorded in PROGRESS.md; this is not claimed native behavior or main acceptance.
+
 ## Normal-world shadow storage for modern viewports (TKT-275, 2026-11-24)
 
 The normal renderer extends the original96-shadow scratch buffer to the genuine live graphic count (bounded1424) and retains16-bit host indices. This prevents dense widescreen/zoom views losing visible shadows; canonical original initial storage remains96. Geometry, terrain/water sampling, style, blending and source depth sort remain unchanged. This is a rendering-capacity adaptation to modern viewports, not recovered original capacity or a rule preventing overlapping ground shadows. Delivery and user validation state are recorded in PROGRESS.md.
