@@ -1,5 +1,8 @@
 # Tanktics completion plan
 
+## Treadmill QA limitation disposition — 2026-11-26
+The previously retained native-treadmill-animation failure is now explained and corrected in the fixture only. Portable-bound release distance3.42814 exceeded native maximum3.308594. Canonical geometry placement passes522 normal pickup/drop, nine-frame work/pause checks at O0 (+159catalogue); expected native attachment occurs on visit9. No game behavior/build/private state change. Prior unproven-limitation statements below are historical and superseded for this specific fixture. Original failed and corrected diagnostic artifacts remain excluded under native-prototype/bin. Do not repeat this investigation absent changed code or new evidence.
+
 ## Enemy interaction follow-on register — 2026-11-26
 
 Current installed PC5bf017a6/B9354928; phone20a2c369/C127 offline; preparedAndroid9636c2e1/CBCDC094 not installed. Final11optimized scopes pass, including canonical drop85/gate102/tank22/crane78/factory32/cargo70/treadmill380/root3168/panel25/crate31/carry15. Signed pinned archive/helper are ready offline. Saved held-resource report and user's suspected tank-crate event remain separate evidence; do not claim replay of the latter.
