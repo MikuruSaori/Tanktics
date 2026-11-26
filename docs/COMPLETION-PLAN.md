@@ -1,5 +1,8 @@
 # Tanktics completion plan
 
+## Full-data candidate preparation completed — 2026-11-26
+Android preparation permission allows a separate candidate without overwriting the frozen delivered APK. Current full candidate source0f7c6ccb/APKF993AFED,588425779bytes, now built43s and signature/source/native/all2089runtimeassets verified. Exact native/SDL match current queued9636/CBCDC094; no unchanged gameplay tests repeated. Archive mobile-full-current-0f7c6ccb-20261126. Frozen50D02E6F and queuedCBCDC094 preserved, phone untouched. Fresh-device startup/user acceptance remain genuinely external; do not describe the new artifact as installed or the prior preflight as having already exhausted this preparation route.
+
 ## Current whole-goal preflight — 2026-11-26
 The dated full workstream/dependency/alternative audit is at the top of PROGRESS. Current exact-installed four-category persistence gap and treadmill fixture gap are closed; separate root source recovery80f39807 is privately backed without merging. Remaining concrete gates are pending natural-route/hardware reviews, offline Android delivery, frozen-package/fresh-device and user-only final promotion. No new missing required implementation or deferred trigger was demonstrated. Do not manufacture tests/code to remain busy; do not infer whole-goal blocking from one gate. This is the first current external-gate observation, not a three-turn blocked decision. Full completion remains unproved and goal active.
 
