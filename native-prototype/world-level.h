@@ -1018,7 +1018,15 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   //49cc60 suppresses assembly sample27 only for an overloaded newly added radar.
   physics.assemblySoundAllowed=[this](int group,int body){const auto composition=tankComposition(level.components,drive.data,group);return level.components.pieces[body].kind!=3||uint8_t(composition.load)<=uint8_t(composition.power);};
   combat=std::make_unique<SourceCombat>(physics,drive,l.meshes,l.scene,projectileData,carrierInputTables.sine);if(playerCarrier.era==3)combat->installMedievalWeaponModels(true,true,true,true,true,true);else if(playerCarrier.era==1||playerCarrier.era==2)combat->installMedievalWeaponModels(level.def.index==11||playerCarrier.era==2,playerCarrier.era==2,level.def.index==13||level.def.index==14||level.def.index==15||level.def.index==16||level.def.index==17,level.def.index==15||level.def.index==16||level.def.index==17,level.def.index==16||level.def.index==17,level.def.index==17);
-  if(level.def.index>=18&&level.def.index<24)combat->installFutureWeaponModels();
+  // Common-bank weapons also occur in earlier-era authored enemies (e.g. sticky68).
+  // Select recovered cache dependencies from actual content, retaining later scripted births.
+  const auto authoredWeapon=[&](std::initializer_list<int> variants){
+   const auto required=[&](int variant){return std::find(variants.begin(),variants.end(),variant)!=variants.end();};
+   for(const auto& piece:level.components.pieces)if(piece.active&&piece.entityType==0&&piece.kind==2&&required(piece.variant))return true;
+   for(const auto& factory:factories)for(const auto& order:factory.orders)if(order[1]==0&&order[2]==2&&required(order[3]))return true;
+   return false;
+  };
+  if((level.def.index>=18&&level.def.index<24)||authoredWeapon({64,66,68}))combat->installFutureWeaponModels();
   if(level.def.index>=20&&level.def.index<24)combat->installFutureWeapon70Models();
   if(level.def.index>=21&&level.def.index<24)combat->installFutureWeapon67Models();
   if(level.def.index>=22&&level.def.index<24)combat->installFutureWeapon69Models();

@@ -2411,6 +2411,54 @@ void sourceNativeRouteDiagnostic(LevelSimulation&,const SourceMissionSystems&,in
 void sourceTraining4AcidDiagnostic(LevelSimulation&,const SourceMissionSystems&,int,int);
 int sourceTraining4AcidWitnesses(LevelSimulation&,const SourceMissionSystems&,int,bool);
 void sourceNavigationAdmissionDiagnostic(LevelSimulation&,const SourceMissionSystems&,int,double,double);
+// TKT-286: inspect the actual normal-host cache for every authored weapon, including
+// cross-era enemies, and the production queues that may create weapons later.
+TANKTICS_DESKTOP_TEST(sourceAuthoredWeaponModelAuditTests, (), ()){
+ int checks=0,missing=0,weapons=0;std::set<int> variants;
+ auto check=[&](bool ok,const std::string& why){++checks;if(!ok){++missing;std::cerr<<why<<std::endl;}};
+ for(int index=0;index<40;++index){
+  auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(index));auto state=std::make_unique<LevelSimulation>(*level,true);auto& sim=*state;
+  sim.initializePlayableLevelEffects();
+  const auto inspect=[&](int variant,const char* origin){++weapons;variants.insert(variant);const auto& w=sim.combat->data.weapons.at(variant);
+   for(int bit:{2,4})if(w.flags()&bit){const int off=bit==2?14:16,selector=int(w.raw[off])|(int(w.raw[off+1])<<8);int slot=-1;
+    for(int n=0;n<int(sim.combat->weaponModels.programs.size());++n)if(!sim.combat->weaponModels.programs[n].frames.empty()&&sim.combat->weaponModels.programs[n].selector==selector){slot=n;break;}
+    const std::string label="L:"+std::to_string(index)+" "+origin+" weapon="+std::to_string(variant)+" selector="+std::to_string(selector);
+    check(slot>=0,label+" missing model programme");if(slot<0)continue;
+    const auto& programme=sim.combat->weaponModels.programs[slot];const auto* native=sharedNativeModelGraphicCatalog().find(uint16_t(selector),sim.nativeResources->enabledModelBanks);
+    check(native&&native->flags==programme.flags&&native->frames==programme.frames,label+" differs from original catalogue");
+    const auto& frames=sim.combat->weaponModels.frames[slot];check(frames.size()==programme.frames.size(),label+" missing frame geometry");
+    for(size_t frame=0;frame<frames.size();++frame)check(frame<programme.frames.size()&&frames[frame]>=0&&frames[frame]<int(level->meshes.parts.size())&&level->meshes.parts[frames[frame]].model==programme.frames[frame][0],label+" incorrect original frame model");
+   }
+  };
+  for(const auto& p:level->components.pieces)if(p.active&&p.entityType==0&&p.kind==2)inspect(p.variant,"authored");
+  for(const auto& factory:sim.factories)for(const auto& order:factory.orders)if(order[1]==0&&order[2]==2)inspect(order[3],"factory");
+ }
+ std::cout<<checks<<" weapon catalogue/geometry checks; "<<weapons<<" authored/production weapons; "<<variants.size()<<" variants; missing="<<missing<<std::endl;
+ if(missing)throw std::runtime_error("Normal-host authored weapon model audit failed");
+}
+
+TANKTICS_DESKTOP_TEST(sourceNormalStickyAnimationTests, (), ()){
+ using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:5");auto owner=std::make_unique<Sim>(*level,true);auto& sim=*owner;sim.initializePlayableLevelEffects();
+ WorldAudio audio;check(audio.open(),"Original StoneAge6 firing opens ordinary audio owner");audio.setVolume(0);Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();check(scene.bindConstructorAudio(*sim.nativeResources),"Actual enemy constructor sound binds");
+ TankAudio responses(sim.drive,audio);responses.rank=[&](int group,int event){return sim.tankResponseRank(group,event);};check(sim.bindPlayableTankResponses(responses,false),"Actual tank responses bind");
+ SourceMissionSystems systems(sim,sourcePlayableMissionProfile(5));systems.audio.point=[&](){return sourceMissionSoundPoint(sim,camera);};check(systems.skipCutscene()>0&&systems.control,"Actual mission opening gives normal control");
+ int gun=-1;for(int id=0;id<int(level->components.pieces.size());++id){const auto& p=level->components.pieces[id];if(p.active&&p.entityType==0&&p.kind==2&&p.variant==68){gun=id;break;}}
+ check(gun>=0,"Actual StoneAge6 scene supplies the offending enemy weapon68");sim.physicalInput();check(sim.initializePlayableBodyProjections(camera),"Normal applied actor projections bind");
+ const auto actor=sim.actorOwners.body(gun);auto& context=*sim.nativeResources;
+ check(sim.startNativeWeaponGraphic(context,actor,0x400a,true),"Actual original firing graphic preflight admits common selector0x400a");
+ const auto position=sim.physics.position(gun);ContactVector point{position.x+5,position.y,position.z};const int group=level->components.pieces[gun].group;
+ // Keep this controlled enemy target while the ordinary weapon/body frame owners run.
+ const auto controller=sim.tankControllerStep;sim.tankControllerStep=[&](int wrapper){if(wrapper!=group&&controller)controller(wrapper);};
+ check(sim.combat->assignPoint(group,point,true,true),"Actual enemy accepts its native point-attack target");
+ const auto firing=sim.combat->nativeWeaponClassStep;int emitted=0;std::set<int> animated;
+ sim.combat->nativeWeaponClassStep=[&](int body){const int before=sim.combat->fired;const bool ok=firing(body);if(body==gun){emitted+=sim.combat->fired-before;const auto graphic=context.graphicOwners[actor.slot];if(context.graphics.valid(graphic)){const int model=context.graphics.records[graphic.slot].model;if(model>=867&&model<=871)animated.insert(model);}}return ok;};
+ for(int tick=0;tick<300&&(emitted==0||animated.size()<5);++tick){sim.advanceRoutes(256,0);sim.step();sim.render();}
+ sim.combat->nativeWeaponClassStep=firing;if(!emitted){const auto& a=sim.combat->attacks[gun];std::cerr<<"Sticky firing diagnostic target="<<a.target<<" actor="<<a.actor<<" automatic="<<a.automatic<<" ready="<<sim.actorReady(group)<<" frame="<<a.clock.frame<<" progress="<<a.clock.progress<<" firing="<<a.clock.firing<<" models="<<animated.size()<<std::endl;}check(emitted>0,"Normal actor firing sequence emits genuine sticky projectile");check(animated.size()==5,"Original firing clock publishes all five models867..871");
+ check(std::any_of(sim.combat->shots.begin(),sim.combat->shots.end(),[&](const auto& shot){return shot.active&&shot.payload.emitterPiece==gun&&shot.nativeBody.known&&le32(shot.nativeBody.privateData.data())==46;}),"Actual enemy firing retains original type46 projectile ownership");
+ std::cout<<checks<<" actual StoneAge6 enemy sticky model-clock/firing checks passed; models="<<animated.size()<<" emitted="<<emitted<<std::endl;
+}
+
 TANKTICS_DESKTOP_TEST(sourceStickyWeaponFiringTests, (), ()){
  using Sim=LevelSimulation;int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:5");auto state=std::make_unique<Sim>(*level,true);auto& sim=*state;sim.physics.sound=[](const auto&){};check(!sim.combat->weaponReady(68)&&sim.initializePlayableSharedEffects()&&sim.initializePlayableGuidedCombat()&&sim.combat->weaponReady(68),"Original sticky weapon remains unavailable until its genuine callback and projectile owners bind");WorldAudio responseAudio;check(responseAudio.open(),"Sticky friendly-tank blast retains the real ordinary PCM response owner");responseAudio.setVolume(0);TankAudio responses(sim.drive,responseAudio);responses.rank=[&](int group,int event){return sim.tankResponseRank(group,event);};check(sim.bindPlayableTankResponses(responses,false),"Sticky blast binds normal local damage voice and parent feedback without fake readiness");SourceNativeCombat controller(sim);int emitter=-1,target=-1;for(int id=0;id<int(level->components.pieces.size());id++){const auto& piece=level->components.pieces[id];if(!piece.active||piece.entityType||piece.kind!=2)continue;if(piece.variant==68&&emitter<0)emitter=id;const auto parent=sim.physicalLinks.parent(sim.actorOwners.body(id));const int group=sim.actorOwners.wrapperForActor(parent);if(group>=0&&sim.drive.actorStats(group).radar>=0&&level->components.pieces[sim.drive.actorStats(group).radar].variant==0&&target<0)target=id;}check(emitter>=0&&target>=0,"Actual original finale supplies saved sticky emitter and friendly target");auto& context=*sim.nativeResources;const auto weapon=sim.actorOwners.body(emitter);Sim::NativeComponentRenderCapture capture;NativeWeaponTargetReference reference;check(sim.capturePlayableComponentRenderPose(emitter,capture)&&sim.combat->nativeTargetReference(target,reference),"Normal shared component and target readers resolve actual saved actors");NativeWeaponTargetReference::Point point;check(sim.resolveNativeWeaponTarget(context,reference,sim.nativePlayableWeaponTargetServices(),point)==NativeWeaponTargetReference::Resolved,"Original target UID resolves through the production actor reader");std::array<int32_t,6> nominal;check(sim.nativeActorBurnNominalBounds(weapon,nominal),"Actual weapon launch uses original nominal muzzle bounds");
  int reads=0;const auto input=[&](auto& pose,auto& ref){++reads;pose=capture;ref=reference;return true;};sim.physics.randomState=0x12345678u;const int actors=sim.actors.count,graphics=context.graphics.count,fired=sim.combat->fired;Sim::NativeStickyWeaponLaunchPlan plan;check(sim.prepareNativeStickyWeaponLaunch(context,weapon,input,plan)&&plan.allocated&&reads==1&&sim.actors.count==actors&&context.graphics.count==graphics&&sim.physics.randomState==0x12345678u&&sim.combat->fired==fired,"Sticky launch admission preserves actual pools RNG and fired count");for(int axis=0;axis<3;axis++)point[axis]=NativeActorCachedPose::add(point[axis],std::array<int32_t,3>{39968,-54964,-14504}[axis]);const auto expected=NativePreciseProjectileLaunch::prepare(capture.matrix,{0,0,nominal[5]},&point,plan.shot.body.nominal[4],sim.projectileData.definitions[46].field0,sim.combat->data.weapons[68].maximum,nominal[5]);check(plan.after==0x31d62025u&&plan.shot.body.pose.logicalPosition==expected.position&&plan.shot.body.velocity==expected.velocity,"Source precision0 wrapper consumes exactly three original spread draws before shared linear launch");check(plan.shot.type==46&&plan.shot.body.model==573&&plan.shot.body.rotationMode==0&&plan.shot.body.privateData[10]==60&&!plan.shot.body.privateData[11]&&(plan.shot.body.privateData[12]&1)&&plan.shot.body.privateData[37]==255&&plan.shot.body.privateData[38]==255&&(plan.shot.body.flags&0x208000u)==0x200000u,"Original sticky launch retains model descriptor raw target and overrides lifetime to60");
