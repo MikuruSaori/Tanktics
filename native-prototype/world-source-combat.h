@@ -881,17 +881,19 @@ struct NativeBoundaryContactResponse {
 //then test each ordered child before descending after a miss.
 struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false,ignoreLooseTankParts=false;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false,ignoreHomingDroplets=false;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
  using ParentReader=std::function<bool(Handle,uint16_t&)>;
  struct LookupResult {Status status=Unresolved;Handle root,leaf;};
+ // Host policy metadata is separate from the original native class/flag rules.
+ static bool ignoredHomingContact(const Node& first,const Node& second){return (first.ignoreHomingDroplets&&second.nativeClass==19)||(second.ignoreHomingDroplets&&first.nativeClass==19);}
  static bool supportedQuery(int nativeClass){return nativeClass==0||nativeClass==9||nativeClass==10||nativeClass==19||nativeClass==20;}
  //499a70 subset for the migrated independent queries. Physical parent IDs
  //are not team IDs. A subtype7 droplet has a separate saved emitter parent.
  static Status admission(const Node& query,const Node& other){
-  if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(query.nativeClass==10){if(other.nativeClass!=1)return Miss;if(query.localPlayer<0||other.projectileOwner<0)return Unresolved;return query.localPlayer!=other.projectileOwner?Hit:Miss;}if(other.nativeClass==10)return Miss;
+  if(!supportedQuery(query.nativeClass)||other.nativeClass<0||other.nativeClass>255)return Unresolved;if(ignoredHomingContact(query,other))return Miss;if(query.nativeClass==10){if(other.nativeClass!=1)return Miss;if(query.localPlayer<0||other.projectileOwner<0)return Unresolved;return query.localPlayer!=other.projectileOwner?Hit:Miss;}if(other.nativeClass==10)return Miss;
   //499a70 sorts class bytes, but499bc8 returns the ORIGINAL first
   //argument address byte when the lower class is19. Use the powerup
   //query UID here, not the droplet UID or the lower-class parent rule.
@@ -1050,7 +1052,7 @@ struct NativeGuidedProjectileLaunch {
 };
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false,homingIgnoresLooseParts=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false,homingNonExplosiveParts=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;int homingCollisionOwner=-1;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const std::pair<std::array<int32_t,3>,PartRotation>&,const std::array<int32_t,3>&)> nativeSheepFire;
