@@ -881,7 +881,7 @@ struct NativeBoundaryContactResponse {
 //then test each ordered child before descending after a miss.
 struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false,ignoreLooseTankParts=false;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
@@ -1050,7 +1050,7 @@ struct NativeGuidedProjectileLaunch {
 };
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false,homingIgnoresLooseParts=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const std::pair<std::array<int32_t,3>,PartRotation>&,const std::array<int32_t,3>&)> nativeSheepFire;
