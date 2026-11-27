@@ -3722,6 +3722,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   if(!initializePlayableBoulderCommon())throw std::runtime_error("Unresolved original boulder common owner");
   if(!initializePlayablePowerupCommon())throw std::runtime_error("Unresolved original powerup common owner");
   if(!initializePlayableNativeItemCarry())throw std::runtime_error("Unresolved normal native item attachment owner");
+  factoryReturnPresentation=[this](){if(!nativeCarrierDeparture())throw std::runtime_error("Native carrier departure presentation unavailable");};
   //Eligible campaign profiles bind full class9 after their mission projectile owners.
   if(level.def.index==23&&!initializePlayableFinaleConstructors())throw std::runtime_error("Unresolved original Future6 saved native actor constructors");
  }
@@ -4385,6 +4386,14 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  //the current raw UID table, as the original does, not a saved generation.
  //The visibility write precedes the owned-tank pause; zero expires only on
  //the visit AFTER a countdown reaches zero. No immediate actor unlink occurs.
+ //477340: copied current bird mesh, five visits and its exact affine tail; sound is admitted only after allocation.
+ bool nativeCarrierDeparture(bool preflight=false){
+  if(paused||!nativeResources||!nativeCarrierTransformOwnersLive())return false;auto& context=*nativeResources;const auto actor=nativeCarrierTransformActors[1];if(context.source!=&level||!context.graphicKnown[actor.slot])return false;const auto graphic=context.graphicOwners[actor.slot];if(!context.graphics.valid(graphic)||context.graphics.records[graphic.slot].kind||!NativePhysicalLinks::same(context.graphics.records[graphic.slot].owner,actor))return false;
+  NativeSharedTransientConstructionPlan plan;const auto result=prepareNativeGeneralTransientConstruction(context,context.graphics.records[graphic.slot].model,5,65535,nativeGeneralTransientServices(context),context.graphics,context.transients,plan);if(result==SharedTransientUnresolved)return false;if(result==SharedTransientFailed)return true;
+  plan.state.matrix=nativeCarrierPoses[1].world;const std::array<int32_t,12> increment{0xb333,0,0,0,0,0x18000,0,0x12666,0,0,0xb333,0};for(int i=0;i<12;i++)for(int byte=0;byte<4;byte++)plan.state.data[i*4+byte]=uint8_t(uint32_t(increment[i])>>(byte*8));plan.state.data[53]|=1u;
+  if(playerCarrier.era==3){NativeChromeClock::Plan chrome;if(!plan.metadata.chrome.prepareStart(5,[&](uint16_t& count){return nativeGraphicChromeFaceCount(context,graphic,count);},chrome))return false;plan.metadata.flagBits|=4u;plan.metadata.flagMask|=4u;commitNativeChrome(plan.metadata,chrome);}
+  if(preflight)return true;NativeTransientPool::Handle effect;commitNativeSharedTransientConstruction(context,plan,effect);const auto& matrix=plan.state.matrix;worldSound(physics.sound,4,92,matrix[3]/65536.0,matrix[7]/65536.0,matrix[11]/65536.0);return true;
+ }
  bool stepNativeComponentForeignExpiry(NativeResourceStartupContext& context,WorldActorLedger::Handle actor,bool preflight=false,NativeTransientPool::Handle* created=nullptr){
   if(paused||context.source!=&level||!actors.valid(actor)||actors.slots[actor.slot].nativeClass!=0)return false;
   const int body=actorOwners.bodyForActor(actor);auto* state=nativeBodyContactPose(actor);
