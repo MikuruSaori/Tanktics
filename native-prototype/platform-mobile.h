@@ -94,7 +94,7 @@ bool tankticsMobileMapTap(double&,double&);
 void tankticsMobileFlyTo(double,double,bool=false);
 bool tankticsMobileGroundTouch(double&,double&);
 void tankticsMobileDragTarget(double,double);
-bool tankticsMobileSteer(double,double,double&,double&,bool&);
+bool tankticsMobileSteer(double,double,double&,double&,bool&,bool otherMovementQueued=false);
 bool tankticsMobileAnchor(double craneX,double craneY,double left,double top,double right,double bottom,double& dx,double& dy);
 void tankticsMobileSwatch(int,float,float,float,float);
 bool tankticsMobileAdditiveEvent();
@@ -136,7 +136,7 @@ inline bool tankticsMobileMapTap(double&,double&){return false;}
 inline void tankticsMobileFlyTo(double,double,bool=false){}
 inline bool tankticsMobileGroundTouch(double&,double&){return false;}
 inline void tankticsMobileDragTarget(double,double){}
-inline bool tankticsMobileSteer(double,double,double&,double&,bool&){return false;}
+inline bool tankticsMobileSteer(double,double,double&,double&,bool&,bool=false){return false;}
 inline bool tankticsMobileAnchor(double,double,double,double,double,double,double&,double&){return false;}
 inline void tankticsMobileSwatch(int,float,float,float,float){}
 inline bool tankticsMobileAdditiveEvent(){return false;}

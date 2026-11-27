@@ -96,4 +96,4 @@ bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::curr
 void tankticsMobileFlyTo(double x,double z,bool magnet){if(auto* c=MobileTouchControls::current)c->flyTo(x,z,magnet);}
 bool tankticsMobileGroundTouch(double& x,double& y){auto* c=MobileTouchControls::current;return c&&c->groundTouch(x,y);}
 void tankticsMobileDragTarget(double x,double z){if(auto* c=MobileTouchControls::current)c->dragTarget(x,z);}
-bool tankticsMobileSteer(double x,double z,double& h,double& v,bool& magnet){auto* c=MobileTouchControls::current;return c&&c->steer(x,z,h,v,magnet);}
+bool tankticsMobileSteer(double x,double z,double& h,double& v,bool& magnet,bool otherMovementQueued){auto* c=MobileTouchControls::current;return c&&c->steer(x,z,h,v,magnet,otherMovementQueued);}

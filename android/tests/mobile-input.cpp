@@ -44,6 +44,27 @@ int main(){int checks=0;auto check=[&](bool b,const char* why){++checks;if(!b)th
  auto clicks=[](const auto& events,int button){return std::count_if(events.begin(),events.end(),[&](const auto& e){return e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.which==0xfffffffdu&&e.button.button==button;});};
  auto tap=[&](float x,float y){finger(SDL_EVENT_FINGER_DOWN,1,x,y);finger(SDL_EVENT_FINGER_UP,1,x,y);};
  auto tapButton=[&](int i){tap(touch.buttonX(MobileTouchControls::buttons[i],960,480),touch.buttonY(i,480));};auto attackTap=[&](){finger(SDL_EVENT_FINGER_DOWN,950,600,200);finger(SDL_EVENT_FINGER_DOWN,951,800,200);finger(SDL_EVENT_FINGER_UP,950,600,200);finger(SDL_EVENT_FINGER_UP,951,800,200);};drain();
+ {
+  double h=0,v=0;bool magnet=false;
+  for(auto released:{SDL_EVENT_FINGER_UP,SDL_EVENT_FINGER_CANCELED}){
+   touch.reset();drain();finger(SDL_EVENT_FINGER_DOWN,1294,600,200);finger(SDL_EVENT_FINGER_MOTION,1294,1200,-200);
+   check(!tankticsMobileSteer(10,10,h,v,magnet,true),"Held screen drag does not discard queued relative movement");check(tankticsMobileSteer(10,10,h,v,magnet)&&h==0&&v==0&&!magnet,"Holding a dragged finger still explicitly stops boundary momentum");
+   finger(released,1294,1200,-200);const auto events=drain();
+   check(std::any_of(events.begin(),events.end(),[](const auto& e){return e.type==SDL_EVENT_MOUSE_MOTION;}),"Offscreen drag retains its final relative displacement");
+   check(touch.stopPending&&!tankticsMobileSteer(10,10,h,v,magnet,true)&&touch.stopPending,"Drag-end stop waits while the host still has buffered relative or analog movement");
+   check(tankticsMobileSteer(10,10,h,v,magnet)&&h==0&&v==0&&!magnet,"Released or canceled screen drag emits one explicit native neutral stop even beyond a map boundary");
+   check(!tankticsMobileSteer(10,10,h,v,magnet),"Drag stop is a one-shot handoff, not a continuing analog owner");
+  }
+  touch.reset();drain();tap(600,200);check(clicks(drain(),SDL_BUTTON_LEFT)==1&&!touch.stopPending&&!tankticsMobileSteer(10,10,h,v,magnet),"Ordinary command tap does not acquire movement or generate a drag stop");
+  finger(SDL_EVENT_FINGER_DOWN,1295,600,200);finger(SDL_EVENT_FINGER_MOTION,1295,640,220);finger(SDL_EVENT_FINGER_UP,1295,640,220);drain();
+  finger(SDL_EVENT_FINGER_DOWN,1296,650,200);check(touch.stopPending,"A stationary replacement finger cannot discard an earlier pending stop");
+  finger(SDL_EVENT_FINGER_MOTION,1296,680,200);check(!touch.stopPending&&!tankticsMobileSteer(10,10,h,v,magnet,true),"Fresh actual drag movement supersedes the old stop before the next clock");
+  finger(SDL_EVENT_FINGER_UP,1296,680,200);drain();tapButton(4);drain();check(touch.stopPending,"Magnet interaction cannot lose an already queued drag release");check(tankticsMobileSteer(10,10,h,v,magnet)&&h==0&&v==0,"Drag release still stops after an intervening nonmovement touch");
+  const auto sx=touch.buttonX(MobileTouchControls::buttons[6],960,480),sy=touch.buttonY(6,480);
+  finger(SDL_EVENT_FINGER_DOWN,1297,sx+20,sy);check(touch.stickX!=0,"Overlap regression owns actual joystick input");finger(SDL_EVENT_FINGER_DOWN,1298,600,200);finger(SDL_EVENT_FINGER_MOTION,1298,630,200);finger(SDL_EVENT_FINGER_UP,1298,630,200);check(!touch.stopPending&&!tankticsMobileSteer(10,10,h,v,magnet),"Lifting a screen drag cannot stop a still-held joystick");finger(SDL_EVENT_FINGER_UP,1297,sx+20,sy);touch.reset();drain();
+  std::vector<int> phases;tankticsMobileGroupSelection([](){return true;},[&](int phase,double,double){phases.push_back(phase);});finger(SDL_EVENT_FINGER_DOWN,1299,600,200);time+=.30;touch.advanceHolds(time);finger(SDL_EVENT_FINGER_MOTION,1299,650,250);finger(SDL_EVENT_FINGER_UP,1299,650,250);drain();check(phases==std::vector<int>({0,1,2})&&touch.stopPending,"Actual box-drag release keeps selection and queues the same crane stop");check(tankticsMobileSteer(10,10,h,v,magnet)&&h==0&&v==0,"Box release stops crane drift through ordinary neutral handoff");tankticsMobileGroupSelection({},{});
+  touch.stopPending=true;touch.flyTo(100,100);check(tankticsMobileSteer(10,10,h,v,magnet)&&std::hypot(h,v)>0&&!touch.stopPending,"New minimap flight supersedes a stale drag stop");touch.reset();drain();
+ }
  // Instruction wording follows physical input; translated touch keys keep touch wording.
  SDL_Event instructionInput{};instructionInput.type=SDL_EVENT_KEY_DOWN;instructionInput.key.which=0;instructionInput.key.key=SDLK_A;touch.consume(instructionInput);check(!tankticsMobileTouchInstructions(),"Physical keyboard selects original training instructions");
  instructionInput.key.which=0xfffffffdu;touch.consume(instructionInput);check(!tankticsMobileTouchInstructions(),"Generated touch key does not pretend to be a new physical input mode");

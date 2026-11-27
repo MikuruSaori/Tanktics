@@ -42,7 +42,7 @@ struct MobileTouchControls {
  explicit MobileTouchControls(SDL_Window* w):window(w){
   SDL_VirtualJoystickDesc desc{};SDL_INIT_INTERFACE(&desc);desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;desc.naxes=SDL_GAMEPAD_AXIS_COUNT;desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;desc.axis_mask=(1u<<SDL_GAMEPAD_AXIS_COUNT)-1;desc.button_mask=(1u<<SDL_GAMEPAD_BUTTON_COUNT)-1;desc.name="Tanktics Touch Controls";
   id=SDL_AttachVirtualJoystick(&desc);if(!id||(joystick=SDL_OpenJoystick(id))==nullptr)throw std::runtime_error(SDL_GetError());current=this;
-  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind>=MobileTouchGesture::BoxBegin&&a.kind<=MobileTouchGesture::BoxCancel){int w=0,h=0;SDL_GetWindowSize(window,&w,&h);if(a.kind==MobileTouchGesture::BoxBegin)tankticsMobileHaptic();if(a.kind==MobileTouchGesture::BoxMove){immediateMovement=true;const auto mapped=touchDisplacement(a.x-gesture.x,a.y-gesture.y);motion(mapped[0]*h/480,mapped[1]*h/480);}if(groupSelectionEvent)groupSelectionEvent(int(a.kind)-int(MobileTouchGesture::BoxBegin),a.x*h/480.0,a.y*h/480.0);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick,false,a.kind!=MobileTouchGesture::MultiClick||gesture.boxSelection);else if(a.kind==MobileTouchGesture::AttackPreview)beginAttackPreview();else if(a.kind==MobileTouchGesture::AttackCancel)endAttackPreview();else if(a.kind==MobileTouchGesture::AttackCommand){refreshAttackSelection();if(attackHeld&&attackAvailable)click(SDL_BUTTON_LEFT,-1,-1,false,true);endAttackPreview();}};defaults();
+  gesture.emit=[this](auto a){if(a.kind==MobileTouchGesture::Motion){stopPending=false;immediateMovement=true;int w=0,h=0;SDL_GetWindowSize(window,&w,&h);const auto mapped=touchDisplacement(a.x,a.y);motion(mapped[0]*h/480,mapped[1]*h/480);}else if(a.kind>=MobileTouchGesture::BoxBegin&&a.kind<=MobileTouchGesture::BoxCancel){int w=0,h=0;SDL_GetWindowSize(window,&w,&h);if(a.kind==MobileTouchGesture::BoxBegin)tankticsMobileHaptic();if(a.kind==MobileTouchGesture::BoxMove){stopPending=false;immediateMovement=true;const auto mapped=touchDisplacement(a.x-gesture.x,a.y-gesture.y);motion(mapped[0]*h/480,mapped[1]*h/480);}if(groupSelectionEvent)groupSelectionEvent(int(a.kind)-int(MobileTouchGesture::BoxBegin),a.x*h/480.0,a.y*h/480.0);}else if(a.kind==MobileTouchGesture::Command||a.kind==MobileTouchGesture::MultiClick)click(SDL_BUTTON_LEFT,-1,-1,a.kind==MobileTouchGesture::MultiClick,false,a.kind!=MobileTouchGesture::MultiClick||gesture.boxSelection);else if(a.kind==MobileTouchGesture::AttackPreview)beginAttackPreview();else if(a.kind==MobileTouchGesture::AttackCancel)endAttackPreview();else if(a.kind==MobileTouchGesture::AttackCommand){refreshAttackSelection();if(attackHeld&&attackAvailable)click(SDL_BUTTON_LEFT,-1,-1,false,true);endAttackPreview();}};defaults();
 #ifdef __ANDROID__
   layoutPath=std::filesystem::current_path().parent_path()/"touch-layout.ini";loadLayout();
 #endif
@@ -185,7 +185,7 @@ struct MobileTouchControls {
    if(role<0&&inside(supplyRect,x,y))role=201;
    if(role<0&&inside(groupOpener(height),x,y))role=100;
    if(role<0&&(x<worldLeft*height/480||x>=worldRight*height/480||y<worldTop*height/480||y>=worldBottom*height/480))role=300;
-   if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;stopPending=false;}
+   if(role!=300){flying=steering=magnetOnArrival=cameraOwned=false;}
 
    if(role>=0&&gesture.primary!=-1)gesture.cancelChord();
    fingers[t.fingerID]={role,x,y,false,x,y};fingers[t.fingerID].down=time;
@@ -197,7 +197,7 @@ struct MobileTouchControls {
   const bool release=e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED;
   finger.currentX=x;finger.currentY=y;
   // Rebase the retained finger after a pinch so its next movement has no jump.
-  if(finger.role<0&&release){const bool wasPinch=pinchBlocked;refreshGroupSelection();gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);fingers.erase(f);if(wasPinch)syncPrimary(height);preparePinch();return true;}
+  if(finger.role<0&&release){const bool wasPinch=pinchBlocked,endedDrag=t.fingerID==gesture.primary&&gesture.dragged;refreshGroupSelection();gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(endedDrag&&!flying&&!stickX&&!stickY){steering=magnetOnArrival=cameraOwned=false;stopPending=true;}fingers.erase(f);if(wasPinch)syncPrimary(height);preparePinch();return true;}
   if(finger.role<0&&pinchCandidate&&zoomEnabled&&e.type==SDL_EVENT_FINGER_MOTION){
    const double distance=worldPinchDistance(),minimum=height*.025;
    if(!pinchBlocked){bool intentional=false;for(const auto& entry:fingers)if(entry.second.role<0&&(!pinchStartedWithDrag||entry.first!=gesture.primary)&&std::hypot(entry.second.currentX-entry.second.pinchX,entry.second.currentY-entry.second.pinchY)>=height*.0125)intentional=true;if(intentional&&distance>=minimum&&pinchStartDistance>=minimum&&std::abs(distance-pinchStartDistance)>=minimum){pinchBlocked=true;gesture.cancelChord();gesture.dragged=true;pinchWheel(distance/pinchStartDistance);pinchDistance=distance;}}
@@ -216,10 +216,10 @@ struct MobileTouchControls {
  void flyTo(double x,double z,bool magnet=false){if(!std::isfinite(x)||!std::isfinite(z))return;const bool starting=!flying;gesture.reset();flying=steering=true;stopPending=false;magnetOnArrival=magnet;cameraOwned=false;goalX=x;goalZ=z;flightSample=false;settledTicks=0;flightStarted=now();if(starting)SDL_Log("Mobile flight requested %.3f %.3f magnet=%d",x,z,magnet);}
  bool groundTouch(double&,double&)const{return false;}
  void dragTarget(double x,double z){if(controllerMode)return;if(!std::isfinite(x)||!std::isfinite(z))return;steering=true;stopPending=false;goalX=x;goalZ=z;}
- bool steer(double x,double z,double& h,double& v,bool& magnet){
-  h=v=0;magnet=false;if(paused||(controllerMode&&!flying&&!stopPending))return false;
-  if(stopPending){stopPending=false;return true;}
-  if(!steering)return false;const double dx=goalX-x,dz=goalZ-z;const double distance=std::hypot(dx,dz),arrivalTolerance=flying&&magnetOnArrival?1./16:.20;
+ bool steer(double x,double z,double& h,double& v,bool& magnet,bool otherMovementQueued=false){
+  h=v=0;magnet=false;const bool touchDragActive=gesture.primary!=-1&&gesture.dragged;if(paused||(controllerMode&&!flying&&!stopPending&&!touchDragActive))return false;
+  if(stopPending){if(otherMovementQueued)return false;stopPending=false;return true;}
+  if(!steering)return touchDragActive&&!otherMovementQueued;const double dx=goalX-x,dz=goalZ-z;const double distance=std::hypot(dx,dz),arrivalTolerance=flying&&magnetOnArrival?1./16:.20;
   if(flying&&now()-flightStarted>20){SDL_Log("Mobile flight blocked/timed out %.3f %.3f",x,z);flying=steering=magnetOnArrival=false;return true;}
   // A fast pass through the target is not arrival: first stop, then allow
   // two stationary fixed updates so the displayed crane/load can settle too.
