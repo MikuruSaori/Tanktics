@@ -78,8 +78,11 @@ struct CarrierControls {
  void clear(Crane& crane){relativePending=analogActive=analogWasActive=false;relativeX=relativeY=0;analogHorizontal=analogVertical=0;carrierSpeedMode=carrierDirection=0;carrierInput={};crane.motion.pending=false;crane.pendingMagnet=false;}
  static int32_t scaleMovementAxis(int32_t value,double scale){if(!std::isfinite(scale)||scale<1.0||scale>2.0)throw std::runtime_error("Invalid zoom-scaled carrier movement");if(scale==1.0)return value;const auto scaled=std::llround(double(value)*scale);if(scaled<INT32_MIN||scaled>INT32_MAX)throw std::runtime_error("Zoom-scaled carrier movement overflow");return int32_t(scaled);}
  bool queueMovement(Crane& crane,int32_t horizontal,int32_t vertical)const{return acceptsCarrierCommand()&&crane.motion.queueViewVector(scaleMovementAxis(horizontal,movementScale),scaleMovementAxis(vertical,movementScale));}
- void prepare(Crane& crane,int bodyYaw,bool disabled=false){
+ bool idleAtBoundary(const Crane& crane,bool nativeBoundary=false)const{return (nativeBoundary||crane.motion.boundaryContact)&&relativePending&&!relativeX&&!relativeY&&!carrierSpeedMode&&!carrierDirection&&(!analogActive||(!analogHorizontal&&!analogVertical));}
+ void prepare(Crane& crane,int bodyYaw,bool disabled=false,bool nativeBoundary=false){
   if(disabled){clear(crane);crane.motion.velocity={};return;}if(!relativeActive)return;
+  //Approved precise boundary stop: an idle input must not retain contact tangent velocity or thrust-filter history.
+  if(idleAtBoundary(crane,nativeBoundary)&&acceptsCarrierCommand()){carrierInput={};relativePending=false;analogWasActive=false;crane.motion.pending=false;crane.motion.velocity.x=crane.motion.velocity.z=0;return;}
   // Analog neutral is an explicit stop, not the original mouse's absence of
   // a packet. Contact20 intentionally preserves physical velocity for that
   // native idle path; it must not replay the last stick command after release.

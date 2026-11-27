@@ -1,3 +1,7 @@
+## Precise stop at map boundaries — user requested 2026-11-27
+
+Idle mouse input or released mobile input at a known map boundary explicitly stops horizontal rig velocity and clears retained input-filter history. Camera follow stops until fresh movement, preventing boundary contact glide or follow easing after release. Held direction/thrust/cruise or nonzero analog movement retains control, and off-boundary native flight remains unchanged. This is an intentional precision refinement to the native idle/contact behavior, shared by PC/mobile; delivery and focused validation recorded in PROGRESS.md.
+
 ## Assignment activates the full color group — user approved 2026-11-27
 
 PC keyboard/controller and mobile assignment add the current selection to the chosen color, activate its sidebar swatch and select its entire group. Previously assigned tanks remain, moved tanks leave their previous color, focus stays with the assigning tank. Empty assignment recalls existing members. Original replacement/list-order/lifetime primitive is retained under this intentional modernization; one assignment acknowledgment, existing bindings, ownership and radar identity rules remain. Implemented delivery state in PROGRESS.md; no main acceptance inferred.
