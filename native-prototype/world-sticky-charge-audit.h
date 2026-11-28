@@ -1,6 +1,6 @@
 #pragma once
-// Actual native fine search establishes the receiver leaf before testing its
-// sticky contact. This is not a synthetic pair or a forced attachment witness.
+// Actual native coarse/fine/special searches establish the contacted structure
+// leaf. This is not a synthetic pair or a forced attachment witness.
 void sourceStickyReceiverContactAuditTests(){
  using Sim=LevelSimulation;using Actor=WorldActorLedger::Handle;using S=NativeActorContactSelection;
  const int wanted=SDL_getenv("TANKTICS_STICKY_TARGET_CLASS")?std::atoi(SDL_getenv("TANKTICS_STICKY_TARGET_CLASS")):32;
@@ -8,7 +8,7 @@ void sourceStickyReceiverContactAuditTests(){
  int emitter=-1;for(int id=0;id<int(level->components.pieces.size());id++){const auto& p=level->components.pieces[id];if(p.active&&!p.entityType&&p.kind==2&&sim.nativeTankMemberContactPose(id)&&sim.tanks[p.group].attachment.ownerReady()&&sim.tanks[p.group].attachment.owner==sim.playerCarrier.owner){emitter=id;break;}}if(emitter<0)throw std::runtime_error("Structure sticky actual local weapon identity absent");auto& context=*sim.nativeResources;Actor target;for(int uid=0;uid<512;uid++)if(sim.actors.slots[uid].live&&sim.actors.slots[uid].nativeClass==wanted){target=sim.actors.handle(uid);break;}NativeActorGeometry geometry;if(!sim.actors.valid(target)||!sim.nativeActorGeometry(target,geometry))throw std::runtime_error("Structure sticky actual target geometry absent");Actor shot;if(sim.constructNativeStickyProjectile(context,sim.actorOwners.body(emitter),sim.nativeGeneralTransientServices(context),shot)!=Sim::SharedTransientCreated)throw std::runtime_error("Structure sticky projectile constructor refused");auto* body=sim.nativeProjectileBody(context,shot);body->privateData[10]=60;body->privateData[11]=0;body->privateData[12]|=1u;
  S::PairLookupResult found;int probes=0;for(int x=0;x<=6&&found.status!=S::Hit;x++)for(int y=0;y<=6&&found.status!=S::Hit;y++)for(int z=0;z<=6&&found.status!=S::Hit;z++){
   const int samples[]{x,y,z};std::array<int32_t,3> point;for(int axis=0;axis<3;axis++)point[axis]=NativeActorCachedPose::add(geometry.position[axis],geometry.bounds[axis*2]+int32_t((int64_t(geometry.bounds[axis*2+1])-geometry.bounds[axis*2])*samples[axis]/6));
-  if(!sim.setNativeSharedProjectilePosition(context,shot,point))throw std::runtime_error("Structure sticky probe position refused");body->pose.snapshot();const auto hit=sim.nativeFineContactPair(shot);++probes;if(hit.status==S::Hit&&NativePhysicalLinks::same(hit.second,target))found=hit;
+  if(!sim.setNativeSharedProjectilePosition(context,shot,point))throw std::runtime_error("Structure sticky probe position refused");body->pose.snapshot();auto hit=sim.nativeCoarseContactPair(shot);if(hit.status==S::Miss)hit=sim.nativeFineContactPair(shot);if(hit.status==S::Miss)hit=sim.nativeSpecialContactPair(shot);if(hit.status==S::Unresolved)throw std::runtime_error("Structure sticky ordinary query sequence unresolved");++probes;if(hit.status==S::Hit&&NativePhysicalLinks::same(hit.second,target))found=hit;
  }
  std::cout<<"Sticky structure class="<<wanted<<" target="<<target.slot<<" probes="<<probes<<" naturalFine="<<int(found.status)<<" root="<<found.root.slot<<" leaf="<<found.second.slot<<std::endl;
  if(found.status!=S::Hit)throw std::runtime_error("Structure sticky fine-leaf witness not found; no attachment coverage claimed");
