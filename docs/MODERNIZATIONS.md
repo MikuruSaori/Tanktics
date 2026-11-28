@@ -559,3 +559,7 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 - 2026-11-24: user-requested Options presentation uses the bottom ribbon as the sole page heading, including submenu Help. Content groups recentered; close positions retained except gallery close buttons moved up18logical pixels. Existing native fonts, sizes, settings and actions retained.
 
 - 2026-11-24 follow-up: restore Music Gallery X to its prior373px height; Animation Gallery remains355px. Mobile Help ribbon uses the same unscaled native label style as Controls; guide text unchanged.
+
+## Desktop mouse sensitivity — 2026-11-28
+
+User requested default mouse sensitivity increased by50percent. Desktop SDL relative mouse counts are multiplied by1.5 before the existing native filter, for both regular and V flight. Fractional accumulation, zero-motion edge stop and focus handling retained. Native input tables/physics and keyboard/controller vectors unchanged. Android synthetic touch motion retains1.0, preserving its independent user sensitivity controls. Explicitly intentional modernization; no main merge implied.

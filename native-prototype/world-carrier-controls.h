@@ -125,8 +125,13 @@ struct GameplayView {
 };
 void gameplayViewTests(const World& world,BirdMagnet& bird,const ContactPhysics& physics){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};GameplayView view;Camera camera;view.apply(camera);camera.reset(world);const auto& crane=bird.crane;const auto before=ContactVector{crane.x,crane.y,crane.z},velocity=crane.motion.velocity;const int held=crane.held;const bool armed=crane.magnetArmed;const auto point=CarrierControls::cameraTarget(crane,bird,physics);for(int i=0;i<4;i++){view.toggle(world,camera,crane,bird,physics);check(view.sidebarVisible==bool(i%2)&&camera.left==(i%2?168:8)&&camera.top==8&&camera.right==W-8&&camera.bottom==472,"T alternates exact original sidebar/wide apertures");check(camera.x==std::clamp(double(point[0]-(camera.left+camera.right)/2),-double(camera.left),double(world.w-camera.right))&&camera.y==std::clamp(double(point[1]-240),-8.0,double(world.h-472)),"View toggle recenters shared crane framing within terrain bounds");check((ContactVector{crane.x,crane.y,crane.z}-before).length()==0&&(crane.motion.velocity-velocity).length()==0&&crane.held==held&&crane.magnetArmed==armed,"View toggle preserves crane physics and capture state");}SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.key=SDLK_T;check(GameplayView::toggleKey(e),"T keydown requests view toggle");e.key.repeat=true;check(!GameplayView::toggleKey(e),"Held T does not repeatedly toggle");e.key.repeat=false;e.type=SDL_EVENT_KEY_UP;check(!GameplayView::toggleKey(e),"T release leaves view unchanged");std::cout<<checks<<" shared sidebar view and crane framing checks passed\n";}
 struct CarrierDeviceInput {
+#ifdef __ANDROID__
+ static constexpr double mouseSensitivity=1.0;
+#else
+ static constexpr double mouseSensitivity=1.5;
+#endif
  double x=0,y=0;bool followCamera=true,recallFollow=false;
- void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;recallFollow=false;}}
+ void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel*mouseSensitivity,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel*mouseSensitivity,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;recallFollow=false;}}
  std::array<int16_t,2> take(){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;return {dx,dy};}
  void discard(){x=y=0;followCamera=recallFollow=false;}
  // An accepted teleport supersedes the previous-position edge idle decision.
