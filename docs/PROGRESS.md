@@ -1,3 +1,15 @@
+## Raised pause Display Back verified — 2026-11-28
+
+User explicitly wanted a visibly higher Back position after the prior restore looked unchanged. Final pause Display Back is y328 (24px above previous capture), aspect rows208/248, fullscreen288. Main-menu X unchanged. Fresh native artwork capture pc-pause-display-raised-20261128.bmp inspected: larger clear gap above original DISPLAY ribbon, no overlap. Fresh optimized raised candidate passes35pause navigation/6layout-art checks and normal L0/L20 indexed/native1120width ultrawide sweeps with zero interpolation rejection. Existing frontend17setting/window/persistence and1110native/278menu/6sound checks retained from identical unchanged frontend object5E8F6A7D.
+
+Final candidate EXEA15815FEA1901C5D6A6D811351D70149B980C0D693C050B27846A2B523F5925A, worldD8210AD56FC45ED36F03D7C42CDD859CDC0A92B1B0550729E41C3BB6CDDFC794. Guarded replacement of installed cac42027/AB386641 next, no active normal PC process at preflight. PC BLEMPY->Android exact save sync already complete as recorded below. No Android package/full-data APK rebuild. Feature branch remains separate from main/core WIP, preserve installed aspects during later development.
+
+## PC display installed; raised-Back refinement and save sync — 2026-11-28
+
+PC display sourcecac420272324a2a6bc42267baf034adc79b27723 / EXEAB386641 is INSTALLED (receipt native-prototype/bin/build-archive/before-pc-display-aspects-20261128). User finished actualIndustrial1 process19920; guarded closure/replacement preserved private/shortcut and historical geometry hashes, no launch. Aspects4:3/16:9/16:10/21:9 working in normal main/pause hooks;32:9 excluded. User then clarified Back still looked too low despite restoring352: new pause Display layout deliberately raises Back to328, aspect rows208/248 and fullscreen288. New optimized world compiling; higher layout not yet installed. Main X remains unchanged.
+
+Requested PC BLEMPY -> Android sync COMPLETE: exact72native bytes in SAVE.000, source/readback SHA9D6B2E76DB0E67A6E0C9A75C0069862E239D0917B672B76546CB6BEBB33F2F9C. Both source and prior phone save backed up under native-prototype/bin/build-archive/blempy-pc-to-android-2026-11-28T23-50-29-933Z;71other phone private files unchanged. Exact phone/model/package identified, game closed for authorized data update and left closed. Native progress bytes6StoneAge/6Medieval/0Industrial; no score/settings/leaderboard sync. No progress invented. Android package remains38cdd37f/19147C9C; full-data APK unchanged.
+
 ## PC display-aspect candidate verified — 2026-11-28
 
 Explicit4:3 and21:9 choices added beside16:9/16:10 in main and pause Display menus. User excluded32:9; it is absent. Main X unchanged. User requested pause Back restored to original y352; restored, added choices fit above it, final actual artwork inspected with no clipping/overlap. Existing native bottom labels retained.
