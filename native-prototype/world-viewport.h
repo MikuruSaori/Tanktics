@@ -1,6 +1,6 @@
 #pragma once
 // User-requested optional widescreen. World pixels keep their native aspect;
-// 854x480 is the nearest even whole-pixel canvas to16:9 at the original height.
+// Native-height canvases:640x480(4:3),854x480(16:9),768x480(16:10),1120x480(21:9).
 inline int W=640;
 inline int H=480;
 // Original distortion texels store signed byte offsets at736-byte pitch.
@@ -11,9 +11,9 @@ struct NativeRasterDisplacement {
  static int64_t atPitch(int16_t offset,int pitch){const auto point=decode(offset);return int64_t(point[1])*pitch+point[0];}
 };
 struct GameplayViewport {
- static int width(bool widescreen,bool ten=false){return widescreen?(ten?768:854):640;}
- static void recreate(SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,bool ten=false){
-  const int next=width(widescreen,ten);auto* replacement=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,next,H);
+ static int width(bool widescreen,int format=0){return widescreen?(format==2?1120:format==1?768:854):640;}
+ static void recreate(SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,int format=0){
+  const int next=width(widescreen,format);auto* replacement=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,next,H);
   if(!replacement)throw std::runtime_error(SDL_GetError());
   if(!SDL_SetTextureScaleMode(replacement,SDL_SCALEMODE_NEAREST)||!SDL_SetRenderLogicalPresentation(renderer,next,H,SDL_LOGICAL_PRESENTATION_LETTERBOX)){SDL_DestroyTexture(replacement);throw std::runtime_error(SDL_GetError());}
   SDL_DestroyTexture(texture);texture=replacement;W=next;
@@ -21,11 +21,11 @@ struct GameplayViewport {
 };
 struct GameplayViewportScope {
  int previous=W;
- explicit GameplayViewportScope(bool widescreen,bool ten=false){W=GameplayViewport::width(widescreen,ten);}
+ explicit GameplayViewportScope(bool widescreen,int format=0){W=GameplayViewport::width(widescreen,format);}
  ~GameplayViewportScope(){W=previous;}
 };
 
-// Optional world-only zoom. HUD/window dimensions stay640/768/854 x480.
+// Optional world-only zoom. HUD/window dimensions stay640/768/854/1120 x480.
 struct GameplayWorldRasterScope {
  int width=W,height=H;
  GameplayWorldRasterScope(int w,int h){W=w;H=h;}

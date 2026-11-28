@@ -4,14 +4,14 @@
 // CPU timings exclude display presentation and are not a hardware FPS claim.
 void sourceFastPanProfileTests(){
  using Sim=LevelSimulation;
- struct Case {const char* name;int counts,speed,percent;double zoom;};
- const Case cases[]={{"still",0,0,150,1},{"slow",4,0,150,1},{"large",128,0,150,1},{"directional-thrust",0,2,150,1},{"zoomed-large",128,0,200,.5},{"zoomed-directional-thrust",0,2,200,.5},{"zoomed-flick",512,0,200,.5},{"zoomed-cross-map",512,0,200,.5},{"zoomed-reversal",512,0,200,.5},{"normal-flick",512,0,200,1},{"corner-reversal",512,0,200,.5},{"high-sensitivity-sweep",512,0,300,.5},{"high-sensitivity-reversal",512,0,300,.5}};
- const int saved=tankticsMouseSensitivityPercent;GameplayViewportScope viewport(true,true);
+ struct Case {const char* name;int counts,speed,percent;double zoom;int format=1;};
+ const Case cases[]={{"still",0,0,150,1},{"slow",4,0,150,1},{"large",128,0,150,1},{"directional-thrust",0,2,150,1},{"zoomed-large",128,0,200,.5},{"zoomed-directional-thrust",0,2,200,.5},{"zoomed-flick",512,0,200,.5},{"zoomed-cross-map",512,0,200,.5},{"zoomed-reversal",512,0,200,.5},{"normal-flick",512,0,200,1},{"corner-reversal",512,0,200,.5},{"high-sensitivity-sweep",512,0,300,.5},{"high-sensitivity-reversal",512,0,300,.5},{"ultrawide-sweep",128,0,150,1,2}};
+ const int saved=tankticsMouseSensitivityPercent;
  std::ofstream csv(std::string(SDL_GetBasePath())+"fast-pan-profile.csv");
  csv<<"level,case,tick,alpha,crane_delta,camera_delta,interpolated,step_ms,terrain_ms,liquid_ms,objects_ms,cpu_ms,native_setup_ms,native_objects_ms,native_background_ms,native_pixels_ms,native_publish_ms\n";
  const double frequency=double(SDL_GetPerformanceFrequency());const auto ms=[&](uint64_t start){return (SDL_GetPerformanceCounter()-start)*1000.0/frequency;};
  int completed=0;for(int profile:{0,20})for(const auto& sample:cases){
-  if(const char* only=SDL_getenv("TANKTICS_PAN_CASE");only&&std::string(only)!=sample.name)continue;
+  if(const char* only=SDL_getenv("TANKTICS_PAN_CASE");only&&std::string(only)!=sample.name)continue;GameplayViewportScope viewport(true,sample.format);
   auto level=std::make_unique<LoadedLevel>("L:"+std::to_string(profile));auto owner=std::make_unique<Sim>(*level,true);auto& sim=*owner;sim.initializePlayableLevelEffects();WorldAudio audio;if(!audio.open()||!audio.setVolume(0))throw std::runtime_error("Pan profile audio owner unavailable");GameplayView view;view.zoom.value=view.zoom.target=sample.zoom;const auto layout=view.zoom.layout(W,true);Camera camera;view.apply(camera);camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();if(!scene.bindConstructorAudio(*sim.nativeResources))throw std::runtime_error("Pan profile constructor audio unavailable");TankAudio responses(sim.drive,audio);responses.rank=[&](int group,int event){return sim.tankResponseRank(group,event);};if(!sim.bindPlayableTankResponses(responses,false))throw std::runtime_error("Pan profile response owner unavailable");SourceMissionSystems mission(sim,sourcePlayableMissionProfile(profile));mission.audio.point=[&](){return scene.listener();};mission.dialogueInput();mission.skipCutscene();sim.physicalInput();for(int n=0;n<8;n++)sim.step();
   // Center the ordinary carrier once so the measurement has room to fly in
   // either direction. All measured motion then uses real relative input.

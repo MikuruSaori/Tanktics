@@ -36,9 +36,9 @@ inline void tankticsInputModeTests(){const bool saved=tankticsControllerLastInpu
 struct GameplayWindow {
  inline static SDL_WindowID owner=0;inline static int windowedHeight=0;
  static bool fullscreenKey(const SDL_Event& e){return e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat&&(e.key.key==SDLK_F11||((e.key.key==SDLK_RETURN||e.key.key==SDLK_KP_ENTER)&&(e.key.mod&SDL_KMOD_ALT)));}
- static void fit(SDL_Window* window,bool wide,bool ten=false,int restoredHeight=0){
+ static void fit(SDL_Window* window,bool wide,int format=0,int restoredHeight=0){
 #ifndef __ANDROID__
-  if(!window)return;const float ratio=wide?(ten?16.0f/10:16.0f/9):4.0f/3;
+  if(!window)return;const float ratio=wide?(format==2?21.0f/9:format==1?16.0f/10:16.0f/9):4.0f/3;
   int width=0,height=0;if(!SDL_GetWindowSize(window,&width,&height))throw std::runtime_error(SDL_GetError());if(restoredHeight>0)height=restoredHeight;
   if(!SDL_SetWindowAspectRatio(window,ratio,ratio))throw std::runtime_error(SDL_GetError());
   if(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)return;
@@ -46,9 +46,9 @@ struct GameplayWindow {
   width=int(std::lround(height*ratio));if(!SDL_SetWindowSize(window,width,height)||!SDL_SyncWindow(window))throw std::runtime_error(SDL_GetError());owner=SDL_GetWindowID(window);windowedHeight=height;
 #endif
  }
- static void apply(SDL_Window* window,bool fullscreen,bool wide,bool ten=false){
+ static void apply(SDL_Window* window,bool fullscreen,bool wide,int format=0){
   const bool wasFullscreen=(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)!=0;const auto id=SDL_GetWindowID(window);int restore=wasFullscreen&&!fullscreen&&owner==id?windowedHeight:0;if(!wasFullscreen&&fullscreen){int width=0;owner=id;if(!SDL_GetWindowSize(window,&width,&windowedHeight))throw std::runtime_error(SDL_GetError());}
-  if(!SDL_SetWindowFullscreen(window,fullscreen)||!SDL_SyncWindow(window))throw std::runtime_error(SDL_GetError());fit(window,wide,ten,restore);
+  if(!SDL_SetWindowFullscreen(window,fullscreen)||!SDL_SyncWindow(window))throw std::runtime_error(SDL_GetError());fit(window,wide,format,restore);
  }
 };
 
@@ -73,9 +73,10 @@ struct TrainingSceneHost {
  void toggleTankPartPushing(){modernizations.tankPartPushing=!modernizations.tankPartPushing;changedModernizations();}
  void toggleGroupSelection(){modernizations.groupSelection=!modernizations.groupSelection;changedModernizations();}
  void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
- bool widescreen=false,wide1610=false;
- std::function<void(bool,bool)> widescreenChanged{};
- void toggleWidescreen(bool ten=false){const bool enabled=!(widescreen&&wide1610==ten);widescreen=enabled;wide1610=enabled&&ten;if(widescreenChanged)widescreenChanged(widescreen,wide1610);}
+ bool widescreen=false;int wideFormat=0;
+ std::function<void(bool,int)> widescreenChanged{};
+ void toggleWidescreen(int format=0){const bool enabled=!(widescreen&&wideFormat==format);widescreen=enabled;wideFormat=enabled?format:0;if(widescreenChanged)widescreenChanged(widescreen,wideFormat);}
+ void selectClassicAspect(){widescreen=false;wideFormat=0;if(widescreenChanged)widescreenChanged(false,0);}
  std::function<void(int)> pauseSound{};
  std::function<void()> mediaTick{},outcomeStarted{};int movie=-1;
  bool fullscreen=true;bool retryRequested=false;
@@ -83,7 +84,7 @@ struct TrainingSceneHost {
  bool tough=false; // Original campaign profile664040, captured at scene entry.
  NativeMissionResults results{};bool resultsReady=false;
  std::function<void(bool)> fullscreenChanged{};
- void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
+ void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wideFormat);if(fullscreenChanged)fullscreenChanged(fullscreen);}
  bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
 };
 int playTrainingScene(TrainingSceneHost& host);

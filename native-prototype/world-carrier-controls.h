@@ -138,7 +138,7 @@ struct CarrierControls {
 struct GameplayView {
  bool sidebarVisible=true;GameplayZoom zoom;
  SDL_Rect visibleWorldViewport()const{const auto view=zoom.layout(W,sidebarVisible);return {view.left,view.top,view.width,view.height};}
- void aspect(const World& world,Camera& camera,SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,bool ten=false)const{const double centerX=camera.x+(camera.left+camera.right)/2.0,centerY=camera.y+(camera.top+camera.bottom)/2.0;GameplayViewport::recreate(renderer,texture,widescreen,ten);apply(camera);camera.move(world,centerX-camera.x-(camera.left+camera.right)/2.0,centerY-camera.y-(camera.top+camera.bottom)/2.0);}
+ void aspect(const World& world,Camera& camera,SDL_Renderer* renderer,SDL_Texture*& texture,bool widescreen,int format=0)const{const double centerX=camera.x+(camera.left+camera.right)/2.0,centerY=camera.y+(camera.top+camera.bottom)/2.0;GameplayViewport::recreate(renderer,texture,widescreen,format);apply(camera);camera.move(world,centerX-camera.x-(camera.left+camera.right)/2.0,centerY-camera.y-(camera.top+camera.bottom)/2.0);}
  void apply(Camera& camera)const{const auto view=zoom.layout(W,sidebarVisible);camera.left=view.left;camera.top=view.top;camera.right=view.left+view.sourceWidth;camera.bottom=view.top+view.sourceHeight;}
  void resetZoom(const World& world,Camera& camera){const double x=camera.x+(camera.left+camera.right)/2.0,y=camera.y+(camera.top+camera.bottom)/2.0;zoom={};apply(camera);camera.move(world,x-camera.x-(camera.left+camera.right)/2.0,y-camera.y-(camera.top+camera.bottom)/2.0);}
  bool zoomWheel(const World&,Camera&,double y,bool flipped=false){return zoom.wheel(y,flipped);}
