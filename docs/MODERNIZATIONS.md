@@ -1,3 +1,7 @@
+## High-sensitivity crane arithmetic safety — implemented, not yet installed; 2026-11-28
+
+TKT-304 extends the original424870 magnitude calculation to modern sensitivity-scaled mouse samples: float products and truncation remain, squared intermediates use64-bit integers. Valid original-domain output/state is unchanged; larger signed16 device samples no longer lose whole movement updates at the old32-bit overflow boundary. No speed cap, queued input replay, camera-follow formula or native flight gain is added. This is intentional numeric support for the existing modern mouse sensitivity setting, not a claim that original overflowing input had the same behavior. Final focused normal-playable validation/delivery is tracked in PROGRESS.md.
+
 ## Softer home teleport cue — user approved 2026-11-27
 
 Home teleport applies gain0.8 to its own sound event on PC and Android, through the existing positional mixer and FX-volume setting. Other uses of original sample4:92, other effects, the sound asset, pan/distance/pitch and departure graphics retain native behavior. This is an intentional cue-specific volume modernization; default sound-event gain remains1. Delivery state is recorded in PROGRESS.md.

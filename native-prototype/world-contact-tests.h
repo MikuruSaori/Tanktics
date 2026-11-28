@@ -139,6 +139,17 @@ void carrierInputTests(Crane& crane){
  filter.speed=4*65536;filter.heading=0;check(filter.step(tables,0,0,0,horizontal,vertical)&&horizontal==tables.sine[1024]*4&&vertical==0&&filter.speed==157284,"Inherited speed mode decays by the recovered fixed float constant");
  filter={};filter.speed=65536;filter.heading=4096;check(filter.step(tables,0,0,512,horizontal,vertical)&&filter.speed==0&&filter.heading==4096,"Inherited stop uses body-relative fallback heading and original sleep threshold");
  filter={};filter.previousX=filter.previousY=10*65536;const auto unchanged=filter;check(!filter.step(tables,65536,65536,0,horizontal,vertical)&&filter.previousX==unchanged.previousX&&filter.previousY==unchanged.previousY,"Unrecovered out-of-domain inverse lookup fails without partial state mutation");
+ // High-sensitivity samples and their immediate reversals must reach the
+ // existing packet consumer, including both signed descriptor endpoints.
+ for(int counts:{1448,1456,1536,2048,32767,-32768})for(int diagonal:{0,1}){
+  filter={};const int axis=CarrierMotion::relativeAxis(int16_t(counts));const int other=diagonal?axis:0;
+  check(filter.step(tables,axis,other,0,horizontal,vertical),"High-sensitivity mouse sample is admitted beyond the old squared-int limit");
+  check(int64_t(horizontal)*axis>0&&(!diagonal||int64_t(vertical)*other>0),"Large input preserves cardinal and diagonal direction");
+  CarrierMotion packet;check(packet.queueViewVector(horizontal,vertical),"Large input enters the ordinary signed movement packet");packet.tick();
+  check(packet.velocity.x>0||packet.velocity.z>0||packet.velocity.x<0||packet.velocity.z<0,"Large movement packet produces physical velocity");
+  check(filter.step(tables,-axis,-other,0,horizontal,vertical)&&int64_t(horizontal)*axis<0,"Immediate large reversal is admitted without a stalled update");
+  check(filter.step(tables,0,0,0,horizontal,vertical)&&!horizontal&&!vertical,"Large input leaves no queued mouse movement after release");
+ }
  filter={};check(!filter.step(tables,INT32_MAX,INT32_MAX,0,horizontal,vertical)&&filter.speed==0,"Unsupported fixed arithmetic cannot overflow the input state");
  check(CarrierMotion::relativeAxis(0)==0&&CarrierMotion::relativeAxis(7)==0&&CarrierMotion::relativeAxis(8)==65536,"Original descriptor gain8 retains the six-bit positive threshold");
  check(CarrierMotion::relativeAxis(-1)==-65536&&CarrierMotion::relativeAxis(-8)==-65536&&CarrierMotion::relativeAxis(-9)==-131072,"Original negative descriptor masking rounds down rather than toward zero");
