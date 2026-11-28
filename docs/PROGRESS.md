@@ -1,3 +1,7 @@
+## TKT-304 shared high-input support — Android prepared source 2026-11-28
+
+PC49b3f43a/EEF8A025 installed after fresh optimized L0/L20 sweep/reversal/corner,358input/8sensitivity/340edge/124Home checks. Android world-crane.h exactly matches tested PC; only numeric squared-intermediate widening applied, no PC dialog/menu or unfinished finale changes. Preserve all mobile controls/palette/haptics/settings. Build/install next under resumed automatic delivery. Current installed phoneed0feae6/96E51E5B unchanged until exact readback. Frozen full-data APK untouched.
+
 ## Android transmitter correction installed after explicit resume — 2026-11-28
 
 User explicitly resumed Android updates; the old installation hold is superseded in AGENTS.md. Actual phone sourceed0feae6bd4cc89adc90e19fe9684a3990fbfd27 / readback APK96E51E5B8AC692D3DE2856AF6F0184DF7D6DC895000133A15D3A640C9A7D9A10 is now INSTALLED. Exact model/serial/package, old0CB1rollback, certificate, source and runtime assetversion verified.72private files/2saves binary-tar/hash-backed-up and unchanged after installation; app left closed, no wake/launch. Exact native1CD98FEB/symbols50E9FCF6/SDLunchangedBA1EECC6 and receipt in .worktrees/android-core-sync/android/build-archive/mobile-sticky-transmitter-ed0feae6-20261128. PC remains source58913013/B92868E1. Current installed PC and Android both include the verified transmitter correction. Frozen Tanktics-To-Go.apk unchanged; no main/user-acceptance promotion.
