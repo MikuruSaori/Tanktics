@@ -278,6 +278,8 @@
     "native-prototype/controller-feedback.h",
     "native-prototype/controller-feedback-tests.cpp",
     "native-prototype/menu-list-scroll.h",
-    "native-prototype/group-selection.h"
+    "native-prototype/group-selection.h",
+    "docs/CRASH-AUDIT.md",
+    "native-prototype/world-sticky-charge-audit.h"
   ]
 }

@@ -1,0 +1,92 @@
+# Crash-family completeness audit
+
+Work in progress, begun2026-11-28 at the user’s direction. Monitoring is recurrence detection, not proof that every interaction was covered. Preserve individual tickets and user-only acceptance.
+
+## First delivery candidate: complete sticky-charge component lifecycles
+
+Baseline: normal PC1b2283ec /09C52174; Androiddc49cf35 /7395900A. Primary normal-play benchmark: Medieval6, Evil Tank sticky charges hit loose or assembled player tank parts; moving, picking up, rebuilding, damaging and destroying those parts must preserve canonical charge transforms/timers and complete cleanup. Ordinary host already owns type46, physical links, class visits, damage and retirement. Investigate missing adapters and obsolete assumptions in those shared owners; introduce no competing physics or simplified charge behavior. Deliver one coherent tested batch, rather than another single-part fix.
+
+Inventory:81 distinct reachable factory/template component definitions:25tread variants,13motor variants,35weapon variants and8radar era/owner definitions. Census all40profiles’ factory/template banks and1786placed part records; all nonnegative placed models have a catalogue witness. Eight legacy StoneAge1 radar rows use negative model aliases; their kind/variant is covered by the resolved radar definitions. The descriptor validation ranges include unused slots; unused indices are not playable parts. Retained machine inventory: native-prototype/bin/sticky-part-catalogue-20261128.json.
+
+Required matrix columns: loose own-UID/update/render; assembled movement/rotation/articulation; multiple charges and normal selected contact; magnet pickup/recall/release; assembly and detachment while charged; nonlethal damage/burn/status; host destruction; natural charge expiry/retirement; slot reuse and invalid-generation refusal. Report not-run or blocked cells explicitly. The exact original damage, contact and expiry rules, including the distinct host-retirement, tree-squash and attached-charge-expiry paths, remain authoritative.
+
+No claim of exhaustive coverage has yet been made. A model census is not an interaction pass.
+
+## Open/monitoring captured crash review
+
+Captured current tracker snapshot is retained privately at native-prototype/bin/crash-audit-snapshot-20261128.json. These rows are a starting inventory; group by actual shared code and retained fix evidence before choosing new tests. Do not rerun every historical suite or infer fixes from matching error titles.
+
+| Ticket | Status at snapshot | Captured issue | Review disposition |
+|---|---|---|---|
+| TKT-080 | monitoring | Automatic crash: Native transient constructor lost planned free heads | Pending retained-fix review |
+| TKT-082 | monitoring | Automatic crash: Native transient constructor lost planned free heads | Pending retained-fix review |
+| TKT-087 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=33 | Pending retained-fix review |
+| TKT-106 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=185 stage=3 detail=contact search=coarse | Pending retained-fix review |
+| TKT-108 | monitoring | Automatic crash: Invalid displacement sprite | Pending retained-fix review |
+| TKT-109 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=181 stage=3 detail=contact search=coarse | Pending retained-fix review |
+| TKT-125 | monitoring | Automatic crash: Invalid nominal carrier shadow bounds | Pending retained-fix review |
+| TKT-127 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=178 stage=3 detail=contact search=coarse | Pending retained-fix review |
+| TKT-128 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=30 stage=3 detail=contact search=coarse  | Pending retained-fix review |
+| TKT-138 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=49 stage=3 detail=contact search=fine st | Pending retained-fix review |
+| TKT-143 | monitoring | Automatic crash: Unresolved native projectile death uid=203 | Pending retained-fix review |
+| TKT-144 | monitoring | Automatic crash: Unresolved native projectile death uid=21 | Pending retained-fix review |
+| TKT-150 | monitoring | Automatic crash: Unknown ordinary independent-body free-mode owner | Pending retained-fix review |
+| TKT-151 | monitoring | Automatic crash: Unresolved shared native projectile death uid=205 | Pending retained-fix review |
+| TKT-153 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=233 stage=3 detail=contact search=fine s | Pending retained-fix review |
+| TKT-162 | monitoring | Moving crate with an attached sticky projectile returns to menu | Pending retained-fix review |
+| TKT-165 | monitoring | Automatic crash: Unresolved ordinary powerup class/common visit uid=148 | Pending retained-fix review |
+| TKT-181 | monitoring | Automatic crash: Original physical root lost canonical ownership group=117 body=124 | Pending retained-fix review |
+| TKT-212 | monitoring | Automatic crash: Original component/tank lost admitted native response | Pending retained-fix review |
+| TKT-224 | monitoring | Automatic crash: Unresolved native component actor visit uid=8 stage=class/private state=0 temporary=0 ti | Pending retained-fix review |
+| TKT-225 | monitoring | Automatic crash: Native tank physical visit unavailable uid=48 | Pending retained-fix review |
+| TKT-227 | monitoring | Automatic crash: Native tank wrapper shared common unavailable uid=20 | Pending retained-fix review |
+| TKT-229 | monitoring | Automatic crash: Unresolved native independent physical visit uid=3 detail=contact sub=pair target=100 cl | Pending retained-fix review |
+| TKT-232 | monitoring | Android crash: That operation is not supported | Pending retained-fix review |
+| TKT-233 | monitoring | Android crash: Missing original high-score table | Pending retained-fix review |
+| TKT-234 | monitoring | Android crash: Unresolved native independent physical visit uid=96 detail=contact sub=pair target=48 clas | Pending retained-fix review |
+| TKT-235 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
+| TKT-236 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
+| TKT-237 | monitoring | Android crash: Unresolved native independent physical visit uid=37 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
+| TKT-238 | monitoring | Android crash: Unresolved native independent physical visit uid=76 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
+| TKT-240 | monitoring | Android crash: Unresolved native marked tank/component death | Pending retained-fix review |
+| TKT-250 | monitoring | Automatic crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
+| TKT-251 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
+| TKT-256 | monitoring | Android crash: Native tank physical visit unavailable uid=48 | Pending retained-fix review |
+| TKT-266 | monitoring | Automatic crash: Native tank physical visit unavailable uid=129 | Pending retained-fix review |
+| TKT-274 | monitoring | Android crash: Unresolved shared native projectile death uid=147 | Pending retained-fix review |
+| TKT-276 | monitoring | Android crash: Android process crash (reason 3, status 0) | Pending retained-fix review |
+| TKT-280 | monitoring | Android crash: Android process crash (reason 3, status 0) | Pending retained-fix review |
+| TKT-282 | monitoring | Mobile Stone Age5 late-session crash | Pending retained-fix review |
+| TKT-284 | monitoring | Android crash: Unresolved native body retirement admission | Pending retained-fix review |
+| TKT-286 | monitoring | Android crash: Unresolved native component actor visit uid=27 stage=class tick=37506 body=7 flags=1107344 | Pending retained-fix review |
+| TKT-290 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
+| TKT-291 | monitoring | Android crash: Unresolved native resource actor visit uid=6 detail=class mode=1024 timer=18 color=0 spati | Pending retained-fix review |
+| TKT-299 | monitoring | Android crash: Unresolved shared native projectile death uid=35 | Pending retained-fix review |
+| TKT-301 | monitoring | Android crash: Unresolved native component actor visit uid=42 stage=common tick=10497 body=185 flags=1107 | Pending retained-fix review |
+| TKT-302 | monitoring | Android crash: Unresolved native component actor visit uid=339 stage=class/radar-pose body=124 tick=54519 | Pending retained-fix review |
+
+## Rules for completion
+
+For every crash family, record the demonstrated defect, installed correction, shared consumers, retained coverage, missing interaction states and their disposition. Reuse valid historical evidence; run new focused checks where code, a missing branch or new findings justify them. Fix demonstrated gaps, and preserve source-backed behavior. Unknown external/hardware conditions stay explicit; neither repeated non-reproduction nor a finite suite proves no possible future crash. Automatic crash fixes enter monitoring after verified PC/Android delivery; no routine user reproduction request. No final/main promotion is implied.
+
+## Retained-fix evidence review: first pass
+
+These dispositions come from current ticket histories and retained development evidence, not newly rerun checks. Current-code and matrix closure remains pending where stated.
+
+| Family / tickets | Existing correction and retained proof | Remaining audit boundary |
+|---|---|---|
+| Transactional effect births080/082 | Repeated lethal flame hit/destruction/impact-puff plans corrected | Review shared staging/commit consumers and capacity/reentrant-death cases, rather than replaying just the same flame hit |
+| Component/carry geometry087,127/128,153; sticky162/291/302 | Generic cached geometry accepts canonical children; real rig/carry, factory-worker and sticky crate trees have retained normal-frame evidence | Root-contact acceptance did not cover every downstream class/pose/removal callback; full81part matrix and host-family tree closure required |
+| Projectile contact106/109/138 | Native type27-powerup, split29/30-magnet and factory sticky leaf readers connected with original packets/backout | Enumerate shared consumers and admitted target classes; factory child/sibling/cleanup interactions distinct from tank parts |
+| Explosion recipient143/144/151/274/299 | Fields26/27, protected parts, empty class2 wrappers and crane rig/bird/magnet owners corrected in the existing force/health dispatcher | Build reachable-recipient vs supported-adapter census, with protected/dead/empty/parented states; no universal conclusion from one projectile type |
+| Topology/retirement150/181/212/224/227/240/256/266/282/284 | Original detach/dissolution/overload/partial-wrapper/target-local cargo readiness retained; no new solver or blanket skipped contact | Charged partial assemblies, detach/death ordering and active cargo/UID reuse remain explicit cross-products |
+| Factory births235/236/237/238; crate unload225/234 | Original sorted scan-entry/generation witness and immediate class28 release before contacts isolated against archived engines | Stress newly created/reused lower UIDs with attached descendants; do not replay unrelated ordinary cargo routes without a changed dependency |
+| Drawing108/125/250/251/290 | Hidden sprite no-draw, native style5 carrier shadow and original linear framebuffer/shade-tail handling retained | Review290 full local fix record; existing wide/flash proof is historical, new geometry/packet boundaries need concrete admission evidence |
+| Platform232/233 | Android unsupported resize API removed from Android path; original high-score seed restored | Shared geometry consumers and idempotent bootstrap inspected separately; fresh-device evidence remains distinct from package inspection |
+| Result-name allocation276/280 | Both OS low-memory reports correlated to pre-fix developer runs; bounded UTF8-to-UTF16 conversion passes actual normal result loop and keyboard | Review every editor consumer and malformed/boundary input; one RSS sample is not a complete memory profile |
+| Enemy weapon assets286 | Content census994authored/output weapons,35variants; era-only selector0x400a cache omission corrected | Asset availability was not complete sticky-target lifecycle coverage. Preserve asset proof; close interactions through303 |
+| Selected common damage301 | Original cold zero-fill of component private storage restored; release/reuse/reset history preserved | Combine inspected/non-inspected, constructed/reused and parented/held body states without weakening explicit unknown/generation guards |
+
+Harness setup findings: absent legacy Training1 factory/template banks must be skipped explicitly while its separate component assets are included in inventory. The first matrix called startup-only initializePlayableBodyProjections after live type46 births, inadvertently entering the compatibility per-image573 path rather than normal native-world rendering. An untouched fixture smoke passed; charged compatibility render failed. Corrected harness initializes projections once before births and uses the normal native destination thereafter. Those incomplete runs are not gameplay defects or passing coverage. A filter matching zero parts is now an error, not a vacuous pass.
+
+Fresh2026-11-28 O0 loose matrix:81/81 PASS. First charged-before-pickup model0 PASS after source48ad10 admission/recursive pose fix. Full carry, era-matched assembled and charged-removal matrices in progress; remaining status/burn/liquid/inverse-pickup/reuse columns not run. Original60tick charge clock makes the earlier16tick all-gone assertion invalid; original480e00/48bc90/483670 evidence retained, eventual native cleanup now checked. Training1 separate TNPC7parts are all covered. No new installed build.

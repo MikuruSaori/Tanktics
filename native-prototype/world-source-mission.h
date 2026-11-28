@@ -6465,3 +6465,5 @@ void sourceStoneAge5ProjectileDeathTests(bool ordinary=false){
  if(cls){const bool area=sim.admitNativeProjectileRetirementArea(context,actor,prefix);std::cout<<"TKT260 captured endpoint area="<<area<<std::endl;}
  check(sim.retireNativeProjectile(context,actor,sim.nativeGeneralTransientServices(context),sim.nativeSharedTransientCleanupServices(context),true),"Captured projectile death endpoint admits original class, area and common release");std::cout<<checks<<" TKT260 captured endpoint checks passed\n";
 }
+
+#include "world-sticky-charge-audit.h"
