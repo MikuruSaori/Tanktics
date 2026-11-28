@@ -39,7 +39,7 @@ struct TrainingCarrierAdapter : CarrierControls, HoverIdentity {
   int selector=context.kind==0?(drive.selected>=0&&drive.stats(drive.selected).active?0x4011:-1):0x400e;if(friendlyHover>=0)selector=0x400f;if(attack&&(canAttack()||(friendlyHover>=0&&armedSelection())))selector=0x4012;markers.setCursor(crane.training.control?selector:-1,cursorPoint);
   if(!contextPending)return;contextPending=false;bool applied=false;if(attackPending)applied=canAttack()&&combat.commandTree(tree());else if(context.kind==0)applied=drive.destinationSelected(context.point.x,context.point.z);else if(context.kind==1&&context.id>=0&&context.id<int(crane.c.stacks.size())&&!crane.c.stacks[context.id].empty())applied=drive.selectClick(crane.c.stacks[context.id].back(),shiftPending);attackPending=false;if(applied)markers.click();
  }
- void beforeActors(CarrierDeviceInput& device,bool enabled){if(enabled){device.resumeAnalogFollow(analogActive||carrierDirection||carrierSpeedMode);const auto d=device.take();relative(d[0],d[1]);if(idleAtBoundary(crane))device.followCamera=false;}else device.discard();prepare(crane,bird.yaw,!enabled);}
+ void beforeActors(CarrierDeviceInput& device,bool enabled){if(enabled){device.resumeAnalogFollow(analogActive||carrierDirection||carrierSpeedMode);const auto d=device.take();relative(d[0],d[1]);device.stopAtBoundary(idleAtBoundary(crane));}else device.discard();prepare(crane,bird.yaw,!enabled);}
  void follow(Camera& camera){CarrierControls::follow(world,camera,crane,bird,physics);}
 };
 
