@@ -137,18 +137,21 @@ struct CarrierDeviceInput {
  return std::clamp(tankticsMouseSensitivityPercent,25,300)/100.0;
 #endif
  }
+
+#ifndef __ANDROID__
  static void sensitivityTests(){
   const int saved=tankticsMouseSensitivityPercent;int checks=0;
   for(int percent:{25,100,150,300}){tankticsMouseSensitivityPercent=percent;CarrierDeviceInput input;SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.xrel=1;e.motion.yrel=-1;int x=0,y=0;for(int n=0;n<4;n++){input.motion(e);const auto v=input.take();x+=v[0];y+=v[1];}if(x!=percent/25||y!=-percent/25)throw std::runtime_error("Saved mouse sensitivity must scale both axes with fractional counts preserved");++checks;e.motion.xrel=e.motion.yrel=0;input.motion(e);if(input.take()!=std::array<int16_t,2>{0,0})throw std::runtime_error("Sensitivity must not replay movement after input stops");++checks;}
   tankticsMouseSensitivityPercent=saved;std::cout<<checks<<" configured desktop mouse scaling and zero-input checks passed\n";
  }
- double x=0,y=0;bool followCamera=true,recallFollow=false;
- void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel*activeMouseSensitivity(),-32768.0,32767.0);y=std::clamp(y+e.motion.yrel*activeMouseSensitivity(),-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;recallFollow=false;}}
+
+#endif
+ double x=0,y=0;bool followCamera=true;
+ void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel*activeMouseSensitivity(),-32768.0,32767.0);y=std::clamp(y+e.motion.yrel*activeMouseSensitivity(),-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;}}
  std::array<int16_t,2> take(){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;return {dx,dy};}
- void discard(){x=y=0;followCamera=recallFollow=false;}
- // An accepted teleport supersedes the previous-position edge idle decision.
- void returnedHome(){followCamera=recallFollow=true;}
- void stopAtBoundary(bool idle){if(!idle)recallFollow=false;else if(!recallFollow)followCamera=false;}
+ void discard(){x=y=0;followCamera=false;}
+ // Camera catch-up is independent of the crane's precise native edge stop.
+ void returnedHome(){followCamera=true;}
  void resumeAnalogFollow(bool active){if(active)followCamera=true;}
  template<class Simulation>void sample(Simulation& simulation){resumeAnalogFollow(simulation.analogActive);const auto d=take();simulation.carrierRelative(simulation.playerCarrier.owner,d[0],d[1]);}
  template<class Simulation>void clear(Simulation& simulation){discard();simulation.clearDeviceInput();}

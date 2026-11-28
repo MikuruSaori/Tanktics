@@ -161,6 +161,7 @@
     "native-prototype/world-native-path.h",
     "native-prototype/world-native-reservations.h",
     "native-prototype/world-source-navigation.h",
+    "native-prototype/world-pan-profile-tests.h",
     "native-prototype/world-pause-art.h",
     "native-prototype/world-viewport.h",
     "native-prototype/world-drive-tests.h",
