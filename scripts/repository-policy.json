@@ -273,6 +273,7 @@
     "native-prototype/world-sky.h",
     "native-prototype/modernization-settings.h",
     "native-prototype/menu-button-art.h",
+    "native-prototype/mouse-sensitivity-art.h",
     "scripts/check-water-culling.cjs",
     "scripts/check-android-window.cjs",
     "native-prototype/controller-feedback.h",

@@ -1,19 +1,21 @@
 #pragma once
 #include "menu-button-art.h"
+#include "mouse-sensitivity-art.h"
 // User-accepted default pause menu. Uses original frontend assets;
 // its layout, silhouette mask and shadows are presentation modernizations.
 struct GameplayPauseArt {
  static constexpr int modernTop=190,modernBottom=354,modernRowTop=196,modernBackTop=362;
  struct Glyph{int width=0,height=0;uint32_t offset=0;};
- std::vector<std::vector<uint8_t>> buttonFrames;
+ std::vector<std::vector<uint8_t>> buttonFrames;std::unique_ptr<MouseSensitivityArt> sensitivityArt;int previousSensitivity=-1;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
- static int optionCount(int page){return page==1?7:4;}
+ static int optionCount(int page){return page==1?7:page==3?3:page==0?5:4;}
  static bool checkbox(int index,int page){return page==1?index<6:page==2?index<3:false;}
  static SDL_FRect option(int index,int page=0,float scroll=0){
   if(page==1)return index<6?SDL_FRect{112,float(modernRowTop)+index*35-scroll,416,32}:SDL_FRect{130,float(modernBackTop),380,34};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
-  return index==0?SDL_FRect{130,189,380,48}:index==1?SDL_FRect{130,245,380,38}:index==2?SDL_FRect{130,291,380,38}:SDL_FRect{130,337,380,48};
+  if(page==3)return index<2?SDL_FRect{index?430.f:102.f,289,34,34}:SDL_FRect{520,204,40,40};
+  return index==0?SDL_FRect{130,189,380,48}:index==1?SDL_FRect{130,245,380,38}:index==2?SDL_FRect{130,291,184,38}:index==4?SDL_FRect{326,291,184,38}:SDL_FRect{130,337,380,48};
  }
 
  SDL_Texture* texture=nullptr;SDL_Texture* cursorTexture=nullptr;SDL_Renderer* renderer=nullptr;int previousFrame=-1,previousSelection=-1,previousCursor=-1;int previousPage=-1;float previousScroll=-1;unsigned previousChoices=~0u;bool previousPressed=false,previousSmooth=false,previousWide=false,previousTen=false,previousFull=false,previousConfirm=false,previousController=false;
@@ -23,6 +25,7 @@ struct GameplayPauseArt {
  }
  explicit GameplayPauseArt(SDL_Renderer* r):renderer(r){
   const auto metadata=read("newhead-glyphs.bin",2048);letters=read("newhead-pixels.idx",97604);palette=read("palette.rgb",768);background=read("base.idx",640*480);
+  sensitivityArt=std::make_unique<MouseSensitivityArt>([](const char* file,size_t count){return read(file,count);},palette);
   for(int i=0;i<256;i++){auto& glyph=glyphs[i];const auto* p=metadata.data()+i*8;glyph={int(p[0])|(int(p[1])<<8),int(p[2])|(int(p[3])<<8),le32(p+4)};if(glyph.width<1||glyph.width>64||glyph.height<1||glyph.height>64||glyph.offset+size_t(glyph.width)*glyph.height>letters.size())throw std::runtime_error("Invalid original pause font");}
   for(int frame=0;frame<3;frame++){const auto name="screen-21/widget_302_"+std::to_string(frame)+".idx";buttonFrames.push_back(read(name.c_str(),40*40));}MenuButtonArt::normalizeX(buttonFrames,palette,background[200*640+40]);
   for(int i=0;i<10;i++){const auto name="widget_6_"+std::to_string(i)+".idx",cursor="cursor_"+std::to_string(i)+".idx";tanks[i]=read(name.c_str(),111*127);cursors[i]=read(cursor.c_str(),36*36);}
@@ -87,7 +90,8 @@ struct GameplayPauseArt {
   ModernizationSettings choices;if(settings)choices=*settings;else choices.smoothMotion=smooth;
 
   if(confirm){text("LEAVE LEVEL",320,220);text("ARE YOU SURE?",320,280);text(controller?"X / O":"Y / N",320,334);text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",footerCenter,footerTop);return pixels;}
-  const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
+  if(page==3){const auto blit=[&](const auto& image,int left,int top,int width,int height){for(int yy=0;yy<height;yy++)for(int xx=0;xx<width;xx++)if(image[size_t(yy)*width+xx])pixel(left+xx,top+yy,color(image[size_t(yy)*width+xx]));};blit(sensitivityArt->track,MouseSensitivityArt::barX,MouseSensitivityArt::barY,266,41);blit(sensitivityArt->knob,MouseSensitivityArt::knobX(tankticsMouseSensitivityPercent),MouseSensitivityArt::barY,58,41);for(int side=0;side<2;side++)blit(sensitivityArt->arrows[side][selected==side?(pressed?2:1):0],side?430:102,289,34,34);blit(buttonFrames[selected==2?(pressed?2:1):0],520,204,40,40);text("MOUSE SENSITIVITY",MouseSensitivityArt::center,MouseSensitivityArt::labelY,true,400,26,.92);text(std::to_string(tankticsMouseSensitivityPercent)+"%",MouseSensitivityArt::center,MouseSensitivityArt::valueY,true,100,24,.8);text("CONTROLS",footerCenter,footerTop);return pixels;}
+  const std::array<std::string,5> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU","CONTROLS"}};
   const std::array<std::string,7> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
   const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.tankPartPushing,choices.groupSelection},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
@@ -97,7 +101,7 @@ struct GameplayPauseArt {
  }
  void draw(int frame,int selected,bool smooth,bool widescreen,bool ten,bool full,bool confirm=false,int page=0,const ModernizationSettings* settings=nullptr,bool pressed=false,float scroll=0){
   const unsigned choices=settings?settings->bits():0;
-  if(scroll!=previousScroll||pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed,scroll);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousScroll=scroll;previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;}
+  if(tankticsMouseSensitivityPercent!=previousSensitivity||scroll!=previousScroll||pressed!=previousPressed||page!=previousPage||choices!=previousChoices||frame!=previousFrame||selected!=previousSelection||smooth!=previousSmooth||widescreen!=previousWide||ten!=previousTen||full!=previousFull||confirm!=previousConfirm||tankticsControllerLastInput!=previousController){const auto pixels=compose(frame,selected,smooth,widescreen,ten,full,confirm,tankticsControllerLastInput,page,settings,pressed,scroll);if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),640*4))throw std::runtime_error(SDL_GetError());previousSensitivity=tankticsMouseSensitivityPercent;previousScroll=scroll;previousPressed=pressed;previousPage=page;previousChoices=choices;previousFrame=frame;previousSelection=selected;previousSmooth=smooth;previousWide=widescreen;previousTen=ten;previousFull=full;previousConfirm=confirm;previousController=tankticsControllerLastInput;}
   const SDL_FRect target{float((W-640)/2),0,640,480};SDL_RenderTexture(renderer,texture,nullptr,&target);
   // Frontend cursor is a ten-frame75ms animation; its zero index is transparent.
   SDL_HideCursor();const int cursorFrame=int(SDL_GetTicks()/75%10);if(cursorFrame!=previousCursor){std::array<uint32_t,36*36> pixels{};for(size_t i=0;i<pixels.size();i++)if(cursors[cursorFrame][i])pixels[i]=color(cursors[cursorFrame][i]);if(!SDL_UpdateTexture(cursorTexture,nullptr,pixels.data(),36*4))throw std::runtime_error(SDL_GetError());previousCursor=cursorFrame;}

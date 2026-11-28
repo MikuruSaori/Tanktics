@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include "modernization-settings.h"
+#include "mouse-sensitivity-art.h"
 #include "controller-feedback.h"
 #include "mission-results.h"
 #include <string>
@@ -61,6 +62,8 @@ struct TrainingSceneHost {
  std::string error;
  bool smoothMotion=true;
  std::function<void(bool)> smoothMotionChanged{};
+ std::function<void(int)> mouseSensitivityChanged{};
+ void setMouseSensitivity(int value){tankticsMouseSensitivityPercent=MouseSensitivityArt::normalize(value);if(mouseSensitivityChanged)mouseSensitivityChanged(tankticsMouseSensitivityPercent);}
  ModernizationSettings modernizations;
  std::function<void(const ModernizationSettings&)> modernizationsChanged{};
  void changedModernizations(){smoothMotion=modernizations.activeSmoothMotion();if(modernizationsChanged)modernizationsChanged(modernizations);}
