@@ -82,6 +82,7 @@ struct CarrierControls {
  //492000's native bird-private bit80 guard applies to new packets only.
  std::function<bool()> carrierCommandAdmission;
  bool acceptsCarrierCommand()const{return !carrierCommandAdmission||carrierCommandAdmission();}
+ bool activeMovementRequest(const Crane& crane)const{return (relativePending&&(relativeX||relativeY))||carrierSpeedMode||carrierDirection||(analogActive&&(analogHorizontal||analogVertical))||(crane.motion.pending&&(crane.motion.pendingX||crane.motion.pendingZ));}
  static bool factoryReturnKey(SDL_Keycode key){return key==SDLK_HOME||key==SDLK_KP_7||key==SDLK_Q;}
  bool returnFactory(Crane& crane){if(!acceptsCarrierCommand())return false;ContactVector point;if(!factoryReturnTarget||!factoryReturnTarget(point))return false;return crane.returnToFactory(point.x,point.z,[this](ContactVector origin){if(factoryReturnPresentation)factoryReturnPresentation();if(factoryReturnDeparture)factoryReturnDeparture(origin);});}
  bool relative(int16_t x,int16_t y){if(!carrierInputTables.ready)return false;relativeActive=relativePending=true;relativeX=x;relativeY=y;return true;}
@@ -117,6 +118,12 @@ struct CarrierControls {
  }
  static void follow(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){const auto point=cameraTarget(crane,bird,physics,shake);camera.move(world,std::floor((point[0]-camera.x-(camera.left+camera.right)/2)/4),std::floor((point[1]-camera.y-(camera.top+camera.bottom)/2)/4));}
  static std::array<double,2> craneViewPoint(const Crane& crane,const BirdMagnet& bird,ContactVector at){return {(at.x-at.z)*24+(crane.c.dimension-1)*24+48,(at.x+at.z)*12+234-(at.y+bird.bodyY()-crane.y)*(6*7.9289566e-05*65536)};}
+ bool followAfterMovement(const Camera& camera,const Crane& crane,const BirdMagnet& bird)const{
+  if(activeMovementRequest(crane))return true;if(!crane.motion.velocity.x&&!crane.motion.velocity.z)return false;
+  // Finish visible flight using its completed velocity too; release must not
+  // predict from the previous direction. Off-screen Home catch-up stays idle.
+  const auto p=craneViewPoint(crane,bird,{crane.x,crane.y,crane.z});return p[0]>=camera.x+camera.left&&p[0]<=camera.x+camera.right&&p[1]>=camera.y+camera.top&&p[1]<=camera.y+camera.bottom;
+ }
  // Optional Smooth Motion framing: a real input burst must not carry a
  // previously visible crane out of view before quarter-error follow responds.
  // Camera-only minimum correction; an already off-screen Home/script pose
