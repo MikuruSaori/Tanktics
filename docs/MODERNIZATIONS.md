@@ -1,3 +1,7 @@
+## Softer home teleport cue — user approved 2026-11-27
+
+Home teleport applies gain0.8 to its own sound event on PC and Android, through the existing positional mixer and FX-volume setting. Other uses of original sample4:92, other effects, the sound asset, pan/distance/pitch and departure graphics retain native behavior. This is an intentional cue-specific volume modernization; default sound-event gain remains1. Delivery state is recorded in PROGRESS.md.
+
 ## Precise stop at map boundaries — user requested 2026-11-27
 
 Idle mouse input or released mobile input at a known map boundary explicitly stops horizontal rig velocity and clears retained input-filter history. Camera follow stops until fresh movement, preventing boundary contact glide or follow easing after release. Held direction/thrust/cruise or nonzero analog movement retains control, and off-boundary native flight remains unchanged. This is an intentional precision refinement to the native idle/contact behavior, shared by PC/mobile; delivery and focused validation recorded in PROGRESS.md.
