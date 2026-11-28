@@ -7448,10 +7448,10 @@ sounds.push_back(enabled);}}
  bool stepNativeRadarClock(int body){
   if(paused||body<0||body>=int(level.components.pieces.size()))return false;auto& part=level.components.pieces[body];if(!part.active||part.entityType!=0||part.kind!=3)return false;
   int16_t work=0;if(part.radarWorkKnown)work=int16_t(part.radarWorkTicks);else{const auto stats=tankComposition(level.components,drive.data,part.group,carrier.held);if(stats.ready&&stats.radar==body)work=stats.power-stats.load>=4?0x177:0x38;}if(!work)return true;
-  const auto actor=actorOwners.body(body);auto* state=nativeBodyContactPose(actor);NativeSnapshotTarget parent;bool cached=state&&physicalLinksReady&&physicalLinks.tracked(actor)&&NativePhysicalLinks::same(state->parent,physicalLinks.parent(actor))&&physicalLinks.nodes[actor.slot].first.slot<0&&(state->rotationMode==0||state->rotationMode==2);
-  if(cached&&state->parent.slot>=0)cached=nativeSnapshotTarget(state->parent,parent);
+  const auto actor=actorOwners.body(body);auto* state=nativeBodyContactPose(actor);NativeSnapshotTarget parent;std::vector<NativePoseDescendant> descendants;bool cached=state&&physicalLinksReady&&physicalLinks.tracked(actor)&&NativePhysicalLinks::same(state->parent,physicalLinks.parent(actor))&&(state->rotationMode==0||state->rotationMode==2);
+  if(cached&&state->parent.slot>=0)cached=nativeSnapshotTarget(state->parent,parent)&&collectNativePoseDescendants(actor,state->pose,descendants);
   if(part.radarWorkKnown&&!cached)return false;
-  if(cached){auto angles=state->pose.angles;angles[1]=int16_t(uint16_t(uint16_t(angles[1])+uint16_t(work)));if(state->parent.slot<0){if(!setNativeIndependentContactPose(actor,state->pose.logicalPosition,state->rotationMode,angles))return false;}else{state->pose.angles=angles;state->pose.commitBase(nativeTankPoseMatrix(state->pose.logicalPosition,angles,state->rotationMode),&parent.pose->world);state->flags|=0x1000u;}}
+  if(cached){auto angles=state->pose.angles;angles[1]=int16_t(uint16_t(uint16_t(angles[1])+uint16_t(work)));if(state->parent.slot<0){if(!setNativeIndependentContactPose(actor,state->pose.logicalPosition,state->rotationMode,angles))return false;}else{state->pose.angles=angles;state->pose.commitBase(nativeTankPoseMatrix(state->pose.logicalPosition,angles,state->rotationMode),&parent.pose->world);state->flags|=0x1000u;for(const auto& child:descendants)child.pose->commitBase(child.pose->local,&child.parent->world);}}
   part.localYaw=(part.localYaw+int(work))&4095;return true;
  }
  //Observe the renderer's cached draw rectangles after its scene pass. No
