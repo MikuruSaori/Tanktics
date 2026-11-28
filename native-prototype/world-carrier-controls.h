@@ -116,6 +116,15 @@ struct CarrierControls {
   return {px,py};
  }
  static void follow(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const ContactPhysics& physics,CameraShake* shake=nullptr){const auto point=cameraTarget(crane,bird,physics,shake);camera.move(world,std::floor((point[0]-camera.x-(camera.left+camera.right)/2)/4),std::floor((point[1]-camera.y-(camera.top+camera.bottom)/2)/4));}
+ static std::array<double,2> craneViewPoint(const Crane& crane,const BirdMagnet& bird,ContactVector at){return {(at.x-at.z)*24+(crane.c.dimension-1)*24+48,(at.x+at.z)*12+234-(at.y+bird.bodyY()-crane.y)*(6*7.9289566e-05*65536)};}
+ // Optional Smooth Motion framing: a real input burst must not carry a
+ // previously visible crane out of view before quarter-error follow responds.
+ // Camera-only minimum correction; an already off-screen Home/script pose
+ // retains its ordinary catch-up rather than turning into a camera teleport.
+ static bool containFlick(const World& world,Camera& camera,const Crane& crane,const BirdMagnet& bird,const CarrierRenderMotion::Pose& before){
+  if(!before.visible||!crane.visible)return false;const auto old=craneViewPoint(crane,bird,{before.x,before.y,before.z});if(old[0]<before.cameraX+camera.left||old[0]>before.cameraX+camera.right||old[1]<before.cameraY+camera.top||old[1]>before.cameraY+camera.bottom)return false;
+  const auto at=craneViewPoint(crane,bird,{crane.x,crane.y,crane.z});const double mx=(camera.right-camera.left)/8.0,my=(camera.bottom-camera.top)/8.0;const double dx=at[0]-std::clamp(at[0],camera.x+camera.left+mx,camera.x+camera.right-mx),dy=at[1]-std::clamp(at[1],camera.y+camera.top+my,camera.y+camera.bottom-my);const double x=camera.x,y=camera.y;camera.move(world,dx,dy);return camera.x!=x||camera.y!=y;
+ }
  static std::vector<BodyTargetCandidate> componentTargets(const Crane& crane,const ContactPhysics& physics){std::vector<BodyTargetCandidate> out;const auto& c=crane.c;for(size_t group=0;group<c.stacks.size();group++){const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);const bool carried=crane.held==root&&crane.attached;const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);out.push_back({1,int(group),physics.position(root),point,radius,enabled});}return out;}
  static BodyTarget targetAt(ContactVector at,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
   std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};for(const auto& v:bird.meshes.parts[bird.nominalMesh()].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
