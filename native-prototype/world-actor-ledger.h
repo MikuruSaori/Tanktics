@@ -46,7 +46,9 @@ struct WorldActorLedger {
  std::array<Handle,96> nativePaths{};int nativePathCursor=0,nativePathCount=0;
  std::array<uint64_t,96> nativePathGenerations{}; //Port guard for reallocating a descriptor to the same live actor.
  std::function<void(Handle)> nativeTankRetiring;
- WorldActorLedger(){reset();}
+ //59ef28 lies in the original PE zero-filled COBJECT_ section. Cold rows
+ //are known zero before their first constructor; reset/release retain history.
+ WorldActorLedger(){nativeComponents.byte0dKnown.fill(true);reset();}
  void reset(){nativeCleanupResults.fill(0);if(nativeTankRetiring)for(const auto h:nativeTanks)if(nativeTankIndex(h)>=0)nativeTankRetiring(h);nativeComponents.reset();nativeResources.reset();nativeCrates.reset();nativeTanks.fill(Handle{});nativeTankCursor=nativeTankCount=0;nativePaths.fill(Handle{});nativePathCursor=nativePathCount=0;count=0;freeHead=0;activeHead=Missing;kindCounts.fill(0);for(int i=0;i<Capacity;i++){slots[i].live=false;++slots[i].generation;slots[i].provenance={};slots[i].nativeClass=slots[i].nativeTankIndex=slots[i].nativePathIndex=slots[i].nativeBodyPrivateIndex=slots[i].nativeResourceCategory=-1;slots[i].nativeSpatialFlags=0;slots[i].nativeTankPoseCommitted=false;next[i]=i+1<Capacity?i+1:Missing;activePrevious[i]=activeNext[i]=Missing;}}
  int available()const{return Capacity-count;}
  int countKind(int kind)const{return kind>=0&&kind<int(kindCounts.size())?kindCounts[kind]:0;}
