@@ -1,7 +1,16 @@
+
+// The mobile sensitivity artwork, at its original pixel dimensions.
+int mouseSensitivity=150;
+void setMouseSensitivity(int percent){mouseSensitivity=std::clamp(int(std::lround(percent/5.0))*5,25,300);tankticsMouseSensitivityPercent=mouseSensitivity;if(screen==31)for(auto& w:widgets)if(w.d.id==800)w.d.x=136+int(std::lround((mouseSensitivity-25)*236.0/275));controlsSettingsDirty=true;}
+void mouseSensitivityPointer(){setMouseSensitivity(25+int(std::lround((std::clamp(mx,165,401)-165)*275.0/236)));}
+void addMouseSensitivityWidgets(){
+ auto add=[&](int id,int source,int type,int x,int y,int width,int height,int count){Widget w;w.d={id,type,x,y,width,height,count};const auto normal=read(assetRoot/"sound-options"/("widget_"+std::to_string(source)+"_0.idx"),size_t(width)*height);for(int frame=0;frame<count;frame++){auto pixels=read(assetRoot/"sound-options"/("widget_"+std::to_string(source)+"_"+std::to_string(frame)+".idx"),size_t(width)*height);if(id==801||id==802){maskArrowCorners(pixels,normal,width,height);for(int yy=0;yy<height;yy++){int first=width,last=-1;for(int xx=0;xx<width;xx++){const int k=normal[size_t(yy)*width+xx]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,xx);last=xx;}}for(int xx=0;xx<width;xx++)if(xx<first||xx>last)pixels[size_t(yy)*width+xx]=0;}}if(id==800){const auto plain=normal[20*58+10];for(int yy=0;yy<height;yy++){int left=width,right=-1;for(int xx=0;xx<width;xx++)if(pixels[size_t(yy)*width+xx]==plain){left=std::min(left,xx);right=xx;}for(int xx=left;xx<=right;xx++)pixels[size_t(yy)*width+xx]=plain;}}w.frames.push_back(std::move(pixels));}widgets.push_back(std::move(w));};
+ add(803,104,7,150,286,266,41,2);add(800,101,4,136+int(std::lround((mouseSensitivity-25)*236.0/275)),286,58,41,2);add(801,103,0,102,289,34,34,3);add(802,102,0,430,289,34,34,3);
+}
 // Included inside Menu. User-approved Options/gallery presentation modernization.
 std::function<void()> galleryLoadingFrame;
-int requestedMovie=-1,requestedMusic=-1,galleryPlaying=0,restoreGalleryTrack=-1;
-bool restoreGalleryHalf=false,displaySettingsDirty=false;
+int requestedMovie=-1;
+bool displaySettingsDirty=false,controlsSettingsDirty=false;
 int optionMusicX=342,optionEffectsX=342;
 static int optionSliderPointer(int x){return 186+int(std::lround((x-115)/.7));}
 int optionSliderX(int id)const{return id==101?optionMusicX:optionEffectsX;}
@@ -10,7 +19,6 @@ static int optionSliderY(int id){return id==101?186:228;}
 std::array<std::vector<unsigned char>,7> galleryThumbs;
 static constexpr std::array<int,7> galleryMovies{{7,6,1,2,3,4,8}};
 static const char* movieLabel(int i){static const char* names[]={"Interplay","DMA Design","Introduction","Dragon","Helicopter","Saucer","Demo Outro"};return names[i];}
-static const char* musicLabel(int i){static const char* names[]={"Main Menu","Stone Age Menu","Medieval Menu","Industrial Menu","Future Menu","Stone Age","Medieval","Industrial","Future","Time Trial","Alternate Menu"};return names[i];}
 int optionWidth(std::string value)const{for(char& c:value)if(c>='a'&&c<='z')c=char(c-'a'+'A');return helpWidth(value);}
 bool optionsScreen()const{return screen==11||(screen>=30&&screen<=33);}
 void optionText(std::vector<unsigned char>& image,const std::string& input,int cx,int top,int maximum=540,int maximumHeight=30)const{
@@ -42,7 +50,7 @@ void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false
  }widgets.push_back(std::move(widget));
 }
 void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height)const{for(int y=0;y<height;y++){int first=width,last=-1;for(int x=0;x<width;x++){const int k=normal[size_t(y)*width+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=std::max(last,x);}}for(int x=0;x<width;x++){const int k=pixels[size_t(y)*width+x]*3;if(x<first-1||x>last+1||((x<first||x>last)&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16))pixels[size_t(y)*width+x]=0;}}}
-bool optionButtonCutout(int id)const{return id==302||(screen==11&&(id==102||id==103||id==106||id==107||(id>=410&&id<=413)))||(screen==30&&id>=500&&id<507)||(screen==31&&((id>=600&&id<611)||id==620));}
+bool optionButtonCutout(int id)const{return id==302||(screen==11&&(id==102||id==103||id==106||id==107||(id>=410&&id<=413)))||(screen==30&&id>=500&&id<507)||(screen==31&&(id==801||id==802));}
 // Options and its four submenus share one rim, preserving original silhouettes.
 void uniformOptionBorder(int id,bool){MenuButtonArt::normalizeX(widget(id).frames,palette,base[200*640+40]);}
 // Stretch only the straight runs of the original X surround; corners and
@@ -61,7 +69,7 @@ void loadGalleryThumbnails(){
  for(int i=0;i<7;i++){if(!galleryThumbs[i].empty())continue;const auto path=enhancedMoviePath(assetRoot.parent_path(),galleryMovies[i]);if(!fs::is_regular_file(path))continue;try{EnhancedMovie movie(path);for(int n=0;n<90&&movie.next();n++)if(movie.timestamp>=10000000)break;if(movie.pixels.empty())continue;auto& pixels=galleryThumbs[i];pixels.assign(128*44,base[200*640+40]);const double ratio=std::min(128.0/movie.width,44.0/movie.height);const int w=std::max(1,int(movie.width*ratio)),h=std::max(1,int(movie.height*ratio));for(int y=0;y<h;y++)for(int x=0;x<w;x++){const size_t source=(size_t(std::min(int(movie.height)-1,int(y/ratio)))*movie.width+std::min(int(movie.width)-1,int(x/ratio)))*4;pixels[size_t((44-h)/2+y)*128+(128-w)/2+x]=optionColor(movie.pixels[source+2],movie.pixels[source+1],movie.pixels[source]);}}catch(const std::exception&){galleryThumbs[i].clear();}}
 }
 void loadOptionsScreen(int next){
- if((next==30||next==31)&&galleryLoadingFrame)galleryLoadingFrame();
+ if(next==30&&galleryLoadingFrame)galleryLoadingFrame();
  requestedLevel=-1;cancelDrag();screen=next;base=read(assetRoot/"base.idx",640*480);const auto blue=base[200*640+40];const auto originalTank=read(assetRoot/"widget_6_0.idx",111*127);blit(base,originalTank,265,16,111,127,false);const auto originalHeader=base;for(int y=160;y<417;y++)for(int x=37;x<603;x++)base[size_t(y)*640+x]=blue;
  // Same accepted banner/shadow contours used by the pause artwork; clear only old button placeholders.
  std::array<int,640> bannerBottom{};bannerBottom.fill(-1);for(int x=36;x<609;x++)for(int y=40;y<160;y++){const int k=base[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
@@ -73,16 +81,15 @@ void loadOptionsScreen(int next){
  else if(screen==30){for(int i=0;i<7;i++)addOptionButton(500+i,64+(i%3)*176,184+(i/3)*70,160,68);loadGalleryThumbnails();}
  else if(screen==32){if(screenChanged)optionsScroll.offset=0;optionsScroll.cancel();optionsDragItem=-1;for(int i=0;i<6;i++)addOptionButton(710+i,80,212+i*39-int(std::lround(optionsScroll.offset)),416,34,true);}
  else if(screen==33){addOptionButton(402,80,244,230,34,true);addOptionButton(403,330,244,230,34,true);addOptionButton(404,80,300,480,34,true);}
- else{for(int i=0;i<11;i++)addOptionButton(600+i,65+(i%2)*260,195+(i/2)*33,250,29);addOptionButton(620,325,360,194,40);}
+ else if(screen==31){addMouseSensitivityWidgets();}
  // Keep the complete original label; the original Credits X owns navigation.
  Widget footer;footer.d={332,0,90,424,466,40,3};for(int i=0;i<3;i++)footer.frames.push_back(read(assetRoot/("widget_332_"+std::to_string(i)+".idx"),466*40));widgets.push_back(std::move(footer));
- const int backX=screen==31?535:520,backY=(screen==11||screen==32)?204:screen==30?355:373;
+ const int backX=520,backY=(screen==11||screen==31||screen==32)?204:screen==30?355:373;
  Widget back;back.d={302,0,backX,backY,40,40,3};const auto normalBack=read(assetRoot/"screen-21/widget_302_0.idx",40*40);std::array<int,40> backLeft{},backRight{};for(int y=0;y<40;y++){backLeft[y]=40;backRight[y]=-1;for(int x=0;x<40;x++){const int k=normalBack[size_t(y)*40+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){backLeft[y]=std::min(backLeft[y],x);backRight[y]=std::max(backRight[y],x);}}}
  for(int frame=0;frame<3;frame++){auto pixels=read(assetRoot/"screen-21"/("widget_302_"+std::to_string(frame)+".idx"),40*40);for(int y=0;y<40;y++)for(int x=0;x<40;x++){const int k=pixels[size_t(y)*40+x]*3;const bool beyond=x<backLeft[y]-1||x>backRight[y]+1;const bool background=(x<backLeft[y]||x>backRight[y])&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16;if(beyond||background)pixels[size_t(y)*40+x]=0;}back.frames.push_back(std::move(pixels));}widgets.push_back(std::move(back));
  uniformOptionBorder(302,true);
  if(screen==11){for(int id:{102,103,106,107})useOptionXSurround(id,true);for(int id:{410,411,412,413})useOptionXSurround(id,false);}
  if(screen==30)for(int id=500;id<507;id++)useOptionXSurround(id,false);
- if(screen==31){for(int id=600;id<611;id++)useOptionXSurround(id,false);useOptionXSurround(620,false);}
  hover=-1;left=false;hoverOverlay=true;emblem=0;help=optionHelp(332);notice.clear();if(screenChanged)screenChanged(screen);focusFirstControllerOption();
 }
 void drawOptionCheck(std::vector<unsigned char>& image,int id,const std::string& label,bool checked)const{
@@ -94,14 +101,14 @@ void optionButtonText(std::vector<unsigned char>& image,int id,const std::string
 void optionButtonCaption(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionCaption(image,label,cx+offset,top+offset,maximum);}
 void drawOptions(std::vector<unsigned char>& image)const{
  // The bottom ribbon names this page; keep the content area free of duplicate headings.
- if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?228:186)+1,160,26);}optionButtonText(image,412,"New Stuff",195,290,210,24);optionButtonText(image,413,"Display",195,354,210,24);optionButtonText(image,410,"Animation",445,283,210,18);optionButtonText(image,410,"Gallery",445,303,210,18);optionButtonText(image,411,"Music",445,347,210,18);optionButtonText(image,411,"Gallery",445,367,210,18);}
+ if(screen==11){for(int row=0;row<2;row++){const std::string label=row?"Effects":"Music";optionText(image,label,339+int(optionWidth(label)*std::min(160.0/optionWidth(label),26.0/helpLineHeight))/2,(row?228:186)+1,160,26);}optionButtonText(image,412,"New Stuff",195,290,210,24);optionButtonText(image,413,"Display",195,354,210,24);optionButtonText(image,410,"Animation",445,283,210,18);optionButtonText(image,410,"Gallery",445,303,210,18);optionButtonText(image,411,"Controls",445,355,210,24);}
  else if(screen==30){for(int i=0;i<7;i++){const auto& d=const_cast<Menu*>(this)->widget(500+i).d;const int offset=const_cast<Menu*>(this)->widget(500+i).frame==2?1:0;if(!galleryThumbs[i].empty())blit(image,galleryThumbs[i],d.x+16+offset,d.y+4+offset,128,44,true);optionButtonCaption(image,500+i,movieLabel(i),d.x+d.w/2,d.y+49,148);}}
  else if(screen==32){const char* labels[]={"Hovered Part Highlight","Smooth Motion","Skyboxes","Camera Zoom","Tanks push parts","Group Selection"};const bool checks[]={highlight,smoothMotion,skyboxes,zoom,tankPartPushing,groupSelection};auto layer=image;for(int i=0;i<6;i++)drawOptionCheck(layer,710+i,labels[i],checks[i]);for(int y=207;y<371;y++)std::copy_n(layer.begin()+y*640+80,480,image.begin()+y*640+80);const float extent=164.f,content=6*39.f;const int thumb=int(extent*extent/content),at=207+int((extent-thumb)*optionsScroll.offset/optionsScroll.maximum(6));for(int y=207;y<371;y++)image[y*640+570]=optionColor(0,70,105);for(int y=at;y<at+thumb;y++)for(int x=569;x<572;x++)image[y*640+x]=optionColor(0,164,212);}
  else if(screen==33){drawOptionCheck(image,402,"16:9",widescreen&&!wide1610);drawOptionCheck(image,403,"16:10",widescreen&&wide1610);drawOptionCheck(image,404,"Borderless Fullscreen",fullscreen);}
- else{optionCaption(image,galleryPlaying?std::string("Playing: ")+musicLabel(galleryPlaying-1):"Select a Track",320,177,460);for(int i=0;i<11;i++){const auto& d=const_cast<Menu*>(this)->widget(600+i).d;optionButtonCaption(image,600+i,musicLabel(i),d.x+d.w/2,d.y+6,228);}optionButtonText(image,620,"Stop",422,371,174,18);}
+ else if(screen==31){optionText(image,"Mouse Sensitivity",283,248,400,26);optionText(image,std::to_string(mouseSensitivity)+"%",515,290,70,24);}
 
 }
-std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Music Gallery":screen==32?"New Stuff":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413)text="Display";else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Tanks Push Parts";else if(id==715)text="Group Selection";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Music Gallery";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id>=600&&id<611)text=std::string("Play ")+musicLabel(id-600);else if(id==620)text="Stop Music";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
+std::string optionHelp(int id)const{std::string text;if(id==332)text=screen==11?"Options":screen==30?"Animation Gallery":screen==31?"Controls":screen==32?"New Stuff":"Display";else if(id==302)text=screen==11?"Return to Main Menu":"Return to Options";else if(id==412)text="New Stuff";else if(id==413)text="Display";else if(id==710)text="Hovered Part Highlight";else if(id==711)text="Smooth Motion";else if(id==712)text="Skyboxes";else if(id==713)text="Camera Zoom";else if(id==714)text="Tanks Push Parts";else if(id==715)text="Group Selection";else if(id==402)text="16:9";else if(id==403)text="16:10";else if(id==404)text="Borderless Fullscreen";else if(id==410)text="Animation Gallery";else if(id==411)text="Controls";else if(id>=500&&id<507)text=std::string("Play ")+movieLabel(id-500);else if(id==801)text="Decrease Mouse Sensitivity";else if(id==802)text="Increase Mouse Sensitivity";else if(id==800||id==803)text="Mouse Sensitivity";else if(id>=101&&id<=108)text=soundText(id);else if(id==450)text="Music Volume";else if(id==451)text="Effects Volume";for(char& c:text)if(c>='a'&&c<='z')c=char(c-'a'+'A');return text;}
 bool optionsAction(int id){
  if(!optionsScreen())return false;
  if(id==109||id==302){if(screen==11)displaySettingsDirty=true;loadScreen(screen==11?0:11);return true;}
@@ -109,7 +116,7 @@ bool optionsAction(int id){
  if(screen==32&&id>=710&&id<=715){if(id==710)highlight=!highlight;if(id==711)smoothMotion=!smoothMotion;if(id==712)skyboxes=!skyboxes;if(id==713)zoom=!zoom;if(id==714)tankPartPushing=!tankPartPushing;if(id==715)groupSelection=!groupSelection;displaySettingsDirty=true;return true;}
  if(screen==33){if(id==402){widescreen=!(widescreen&&!wide1610);wide1610=false;}if(id==403){widescreen=!(widescreen&&wide1610);wide1610=true;}if(id==404)fullscreen=!fullscreen;displaySettingsDirty=true;return true;}
  if(screen==30&&id>=500&&id<507){requestedMovie=galleryMovies[id-500];return true;}
- if(screen==31){if(id>=600&&id<611){galleryPlaying=id-599;requestedMusic=galleryPlaying;}if(id==620){galleryPlaying=0;requestedMusic=0;}}return true;
+ if(screen==31&&(id==801||id==802))setMouseSensitivity(mouseSensitivity+(id==801?-5:5));return true;
 }
 
 void positionModernizations(){for(auto& w:widgets)if(w.d.id>=710&&w.d.id<=715)w.d.y=212+(w.d.id-710)*39-int(std::lround(optionsScroll.offset));}

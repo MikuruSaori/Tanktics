@@ -563,3 +563,6 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 ## Desktop mouse sensitivity — 2026-11-28
 
 User requested default mouse sensitivity increased by50percent. Desktop SDL relative mouse counts are multiplied by1.5 before the existing native filter, for both regular and V flight. Fractional accumulation, zero-motion edge stop and focus handling retained. Native input tables/physics and keyboard/controller vectors unchanged. Android synthetic touch motion retains1.0, preserving its independent user sensitivity controls. Explicitly intentional modernization; no main merge implied.
+
+### PC Controls — 2026-11-28
+User requested replacing PC Music Gallery with Controls containing a saved Mouse Sensitivity slider using mobile artwork. Default150%,25–300% range,5% steps. All key customization was explicitly canceled; command bindings unchanged. Desktop mouse only; mobile touch and controller preferences remain separate. User requested trimmed corners and centering the title over the actual bar.

@@ -12,6 +12,8 @@
 
 // Shared between the frontend and both gameplay scenes for the optional
 // controller trial's software mouse cursor visibility.
+// PC-only preference; Android retains its independent touch sensitivity.
+inline int tankticsMouseSensitivityPercent=150;
 inline bool tankticsControllerLastInput=false;
 // Presentation only: rational60Hz deadlines, independent of the native49ms clock.
 struct GameplayFramePacing {
