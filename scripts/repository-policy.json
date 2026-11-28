@@ -330,6 +330,7 @@
     "native-prototype/menu-list-scroll.h",
     "native-prototype/group-selection.h",
     "scripts/prepare-android-audio.cjs",
-    "android/tests/audio-resume.cjs"
+    "android/tests/audio-resume.cjs",
+    "docs/CRASH-AUDIT.md"
   ]
 }
