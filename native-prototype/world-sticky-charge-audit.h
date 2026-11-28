@@ -41,21 +41,44 @@ void sourceStickyPartMatrixTests(int phase=0){
    const int body=sim.appendConstructedBody(definition,{x,y,z},{sim.factories.front().source,0,0,FactoryOrder{0,0,uint8_t(definition.kind),uint8_t(definition.variant)}},false);
    if(body<0)throw std::runtime_error("Actual catalogue component constructor refused");return body;
   }
-  int assembled(const Entry& entry){
+  int assembled(const Entry& entry,std::array<Actor,2>* chargedDuringAssembly=nullptr){
    const auto& wanted=entry.definition;
-   for(int profile=0;profile<40;profile++){
+   for(bool factoryReplacement:{false,true})for(int profile=0;profile<40;profile++){
     const auto source=levelDefinition("L:"+std::to_string(profile));const auto path=std::string(SDL_GetBasePath())+"world-assets/"+source.name+"-tank-templates.bin";if(!std::ifstream(path,std::ios::binary))continue;
     auto catalog=decodeTankTemplates(levelBytes(source.name,"-tank-templates.bin"),levelBytes(source.name,"-tank-template-components.bin"),source.index,source.dimension);
-    const int part=catalog.component(wanted.kind,wanted.variant);if(part<0||catalog.components[part].model!=wanted.model||catalog.components[part].era!=wanted.era)continue;
+    const int part=catalog.component(wanted.kind,wanted.variant);if(!factoryReplacement&&(part<0||catalog.components[part].model!=wanted.model||catalog.components[part].era!=wanted.era))continue;
+    if(factoryReplacement&&(entry.templates||(wanted.kind!=0&&wanted.kind!=2)))continue;
     for(int type=0;type<int(catalog.templates.size());type++)for(int owner=0;owner<4;owner++){
-     std::vector<int> members;if(!catalog.resolve(type,owner,members)||std::find(members.begin(),members.end(),part)==members.end())continue;
+     std::vector<int> members;if(!catalog.resolve(type,owner,members))continue;int replacement=-1;
+     if(chargedDuringAssembly&&!factoryReplacement&&std::any_of(members.begin(),members.end(),[&](int index){return catalog.components[index].era!=wanted.era;}))continue;
+     if(factoryReplacement){for(int index:members)if(catalog.components[index].kind==wanted.kind&&catalog.components[index].era==wanted.era){replacement=index;break;}if(replacement<0)continue;}
+     else if(std::find(members.begin(),members.end(),part)==members.end())continue;
      auto meshes=decodePartMeshes(levelBytes(source.name,"-tank-template-meshes.bin"),int(catalog.components.size()));const int base=appendPartMeshBank(level.meshes,std::move(meshes));for(auto& d:catalog.components)d.mesh+=base;
+     if(chargedDuringAssembly||factoryReplacement){
+      // The factory-only hover tread17 and weapon9 have no authored tank
+      // recipe. Replace one same-kind, same-era member and use the actual
+      // normal contact/stacking rules, rather than declaring them covered by
+      // raw template topology or fabricating an authored original tank.
+      FactoryOutput replacementDefinition;
+      if(factoryReplacement){const auto output=levelDefinition("L:"+std::to_string(entry.level));auto definitions=decodeFactoryOutputs(levelBytes(output.name,"-factory-outputs.bin"),true);auto extra=decodePartMeshes(levelBytes(output.name,"-factory-meshes.bin"),int(definitions.size()));const int offset=appendPartMeshBank(level.meshes,std::move(extra));replacementDefinition=definitions.at(entry.index);replacementDefinition.mesh+=offset;}
+      const ContactVector point{85,sim.physics.world.height(85,67)/65536.0+12,67};int root=-1,target=-1;std::array<Actor,2> attached{};
+      for(int index:members){auto definition=factoryReplacement&&index==replacement?replacementDefinition:catalog.components[index];const int body=sim.appendConstructedBody(definition,point,{sim.factories.front().source,0,0,FactoryOrder{0,0,uint8_t(definition.kind),uint8_t(definition.variant)}},false);if(body<0)throw std::runtime_error("Player assembly original component constructor refused");
+       if(target<0&&definition.kind==wanted.kind&&definition.variant==wanted.variant&&definition.model==wanted.model){target=body;if(chargedDuringAssembly)attached=attach(body);}
+       if(root<0)root=body;else if(!sourceActualContactAttachFixture(sim,body,root))throw std::runtime_error("Normal original contact refused catalogue player assembly");if(target>=0&&chargedDuringAssembly)children(sim.actorOwners.body(target),attached);
+       // Stop at the original recipe prefix that actually incorporates this
+       // member into a live wrapper. An unrelated foreign radar later in the
+       // recipe may legitimately refuse contact; it is not needed to test
+       // the charged tread/motor/weapon joining the genuine assembly.
+       if(target>=0&&sim.nativeTankMemberContactPose(target)){if(chargedDuringAssembly)*chargedDuringAssembly=attached;return target;}
+      }
+      if(target<0)throw std::runtime_error("Player assembly lost target member");if(chargedDuringAssembly)*chargedDuringAssembly=attached;return target;
+     }
      sim.templateCatalog=std::make_unique<TankTemplateCatalog>(std::move(catalog));sim.templateMeshesInstalled=true;const int group=sim.constructTankTemplate(type,owner);if(group<0)throw std::runtime_error("Original authored assembled witness refused");
      const int root=level.components.stacks[group].front();const ContactVector point{85,sim.physics.world.height(85,67)/65536.0+12,67};sim.physics.translate(group,point-sim.physics.position(root));if(!sim.publishNativeTankTemplatePlacement(group))throw std::runtime_error("Original assembled placement refused");
      for(int body:level.components.stacks[group]){const auto& p=level.components.pieces[body];if(p.kind==wanted.kind&&p.variant==wanted.variant&&p.model==wanted.model)return body;}throw std::runtime_error("Authored assembly lost requested member");
     }
    }
-   throw std::runtime_error("No authored assembled witness; requires genuine player assembly case");
+   throw std::runtime_error("Neither an authored nor a normal player assembly witness was available");
   }
   std::array<Actor,2> attach(int body){
    std::array<Actor,2> shots;const auto target=sim.actorOwners.body(body);auto& context=*sim.nativeResources;
@@ -73,7 +96,7 @@ void sourceStickyPartMatrixTests(int phase=0){
   }
   void children(Actor target,const std::array<Actor,2>& shots){
    const auto* parent=sim.nativeActorAppliedPose(*sim.nativeResources,target);if(!parent)throw std::runtime_error("Charged host lost applied pose");
-   for(auto shot:shots){const auto* p=sim.nativeProjectileBody(*sim.nativeResources,shot);if(!p||!NativePhysicalLinks::same(sim.physicalLinks.parent(shot),target)||p->pose.world!=NativeActorCachedPose::multiply(parent->world,p->pose.local))throw std::runtime_error("Sticky descendant lost canonical parent/current matrix");}
+   for(auto shot:shots){const auto* p=sim.nativeProjectileBody(*sim.nativeResources,shot);if(!p||!NativePhysicalLinks::same(sim.physicalLinks.parent(shot),target))throw std::runtime_error("Sticky descendant lost canonical parent/current owner");const auto expected=NativeActorCachedPose::multiply(parent->world,p->pose.local);if(p->pose.world!=expected){int word=0;while(word<12&&p->pose.world[word]==expected[word])++word;throw std::runtime_error("Sticky descendant matrix mismatch parentFrame="+std::to_string(parent->appliedFrame)+" childFrame="+std::to_string(p->pose.appliedFrame)+" word="+std::to_string(word)+" actual="+std::to_string(p->pose.world[word])+" expected="+std::to_string(expected[word]));}}
   }
   void frame(){
    GameplayWorldRasterScope raster(W,H);sim.render(nullptr,1,{},true);WorldSky::View sky{168,8,W-176,H-16,W-176,H-16,camera.x,camera.y};std::vector<uint8_t> pixels(size_t(W)*H);
@@ -85,14 +108,23 @@ void sourceStickyPartMatrixTests(int phase=0){
  std::ofstream matrix(std::string(SDL_GetBasePath())+"tkt303-part-matrix-phase"+std::to_string(phase)+".csv");matrix<<"kind,variant,era,model,phase,result,stage,detail\n";int passed=0,failed=0;
  for(const auto& entry:entries){
   const auto& d=entry.definition;const char* only=SDL_getenv("TANKTICS_STICKY_AUDIT_MODEL");if(only&&std::atoi(only)!=d.model)continue;std::string stage="normal fixture";try{
-   auto owner=std::make_unique<Fixture>(phase>=2?entry.level:11);auto& f=*owner;auto& sim=f.sim;if(phase==-1){stage="untouched fixture render";f.frame();matrix<<d.kind<<','<<d.variant<<','<<d.era<<','<<d.model<<",-1,PASS,untouched fixture,\n";++passed;continue;}stage="component constructor";const int body=phase>=2?f.assembled(entry):f.construct(entry);const auto target=sim.actorOwners.body(body);stage="two sticky attachments";const auto shots=f.attach(body);
+   const bool assemblyCase=phase==2||phase==3||phase==5;const int fixtureProfile=phase==5&&d.era<4?d.era*6:assemblyCase?entry.level:11;auto owner=std::make_unique<Fixture>(fixtureProfile);auto& f=*owner;auto& sim=f.sim;if(phase==-1){stage="untouched fixture render";f.frame();matrix<<d.kind<<','<<d.variant<<','<<d.era<<','<<d.model<<",-1,PASS,untouched fixture,\n";++passed;continue;}stage="component constructor";std::array<Actor,2> shots;const int body=assemblyCase?f.assembled(entry,phase==5?&shots:nullptr):f.construct(entry);const auto target=sim.actorOwners.body(body);stage="two sticky attachments";if(phase==4){stage="pickup before sticky hit";auto carry=sim.nativeCarrierAttachmentServices(*sim.nativeResources,sharedGameplaySidebar(sim.playerCarrier.era),sim.nativeCarrierTransformActors[0]);std::array<int32_t,3> rv{},lv{};if(sim.attachNativeCarrierLoad(target,rv,lv,carry)!=Sim::AttachmentPrepared)throw std::runtime_error("Uncharged native pickup refused");}if(phase!=5)shots=f.attach(body);
    stage="loose native class/common/render";for(int tick=0;tick<3;tick++){f.frame();f.children(target,shots);}
+   if(phase==8){stage="charged map-edge subtree clamp";const auto* state=sim.nativeIndependentContactPose(target);if(!state)throw std::runtime_error("Charged boundary host lost native pose");auto edge=state->pose.logicalPosition;edge[0]=0;if(!sim.setNativeIndependentContactPose(target,edge,state->rotationMode,state->pose.angles))throw std::runtime_error("Original edge setup refused");std::array<int32_t,3> velocity{-65536,0,0};if(sim.stepNativeIndependentBoundaryContact(target,velocity)!=Sim::NativeContactHit)throw std::runtime_error("Original map-edge clamp not exercised");f.children(target,shots);for(int tick=0;tick<3;tick++){f.frame();f.children(target,shots);}}
+   if(phase==7){
+    stage="charged selected burn feedback";sim.sidebarInspection.current=target;if(!sim.startNativeActorBurn(target,4,1,1))throw std::runtime_error("Charged original component ignition refused");for(int tick=0;tick<4;tick++){f.frame();f.children(target,shots);}
+    stage="charged actual liquid entry and lift";auto& world=sim.physics.world;int cell=-1;for(int index=0;index<int(world.cells.size());index++)if(world.cells[index].water&&world.cells[index].type==3){cell=index;break;}if(cell<0)for(int index=0;index<int(world.cells.size());index++)if(world.cells[index].water){cell=index;break;}if(cell<0)throw std::runtime_error("Original level has no actual liquid witness");
+    const auto* state=sim.nativeIndependentContactPose(target);if(!state)throw std::runtime_error("Charged liquid host lost independent native pose");const auto angles=state->pose.angles;const int rotation=state->rotationMode;const auto bounds=state->bounds;const auto liquid=world.cells[cell];const ContactVector immersed{cell/world.dimension+.5,(int64_t(liquid.water)-bounds[2]-2048)/65536.0,cell%world.dimension+.5};
+    sim.physics.translate(sim.level.components.pieces[body].group,immersed-sim.physics.position(body));if(!sim.setNativeIndependentContactPose(target,SourceCombat::fixedPoint(immersed),rotation,angles))throw std::runtime_error("Charged native liquid-entry pose refused");f.children(target,shots);for(int tick=0;tick<3;tick++){stage="charged immersed frame "+std::to_string(tick);f.frame();f.children(target,shots);}
+    auto lifted=immersed;lifted.y+=8;sim.physics.translate(sim.level.components.pieces[body].group,lifted-sim.physics.position(body));if(!sim.setNativeIndependentContactPose(target,SourceCombat::fixedPoint(lifted),rotation,angles)||!sim.writeNativeIndependentVelocity(target,{}))throw std::runtime_error("Charged liquid lift pose refused");for(int tick=0;tick<8;tick++){f.frame();f.children(target,shots);}
+   }
    if(phase==3){stage="charged native assembly removal";if(!sim.nativeComponentRemoval||!sim.nativeComponentRemoval(body))throw std::runtime_error("Normal charged component removal refused");f.children(target,shots);for(int tick=0;tick<3;tick++){f.frame();f.children(target,shots);}}
-   if(phase==1){
+   if(phase==1||phase==4||phase==6){
     stage="native magnet pickup";auto carry=sim.nativeCarrierAttachmentServices(*sim.nativeResources,sharedGameplaySidebar(sim.playerCarrier.era),sim.nativeCarrierTransformActors[0]);std::array<int32_t,3> rv{},lv{};
-    if(sim.attachNativeCarrierLoad(target,rv,lv,carry)!=Sim::AttachmentPrepared)throw std::runtime_error("Native magnet attachment refused charged component");
+    if(phase!=4&&sim.attachNativeCarrierLoad(target,rv,lv,carry)!=Sim::AttachmentPrepared)throw std::runtime_error("Native magnet attachment refused charged component");
     stage="held hierarchy movement";sim.carrier.x+=2;sim.carrier.z+=1;sim.commitNativeCarrierBasePoses();f.children(target,shots);f.frame();f.children(target,shots);
     stage="held Home recall";if(!sim.returnFactory(sim.carrier))throw std::runtime_error("Normal Home refused charged held part");f.children(target,shots);
+    if(phase==6){stage="natural held charge expiry and cleanup";for(int tick=0;tick<128&&(sim.actors.valid(shots[0])||sim.actors.valid(shots[1]));tick++)f.frame();if(sim.actors.valid(shots[0])||sim.actors.valid(shots[1]))throw std::runtime_error("Held original60tick charges retained after expiry");if(sim.actors.valid(target)){if(!sim.nativePhysicalRootVelocity(sim.nativeCarrierTransformActors[0],rv)||sim.releaseNativeCarrierLoad(rv,lv,carry)!=Sim::AttachmentPrepared)throw std::runtime_error("Surviving held host failed release after charge expiry");}else if(sim.actors.valid(sim.nativeCarrierLoad)||sim.carrier.attached)throw std::runtime_error("Destroyed held host stranded rig load ownership");for(int tick=0;tick<3;tick++)f.frame();matrix<<d.kind<<','<<d.variant<<','<<d.era<<','<<d.model<<','<<phase<<",PASS,"<<quote(stage)<<",\n";++passed;continue;}
     stage="native magnet release";if(!sim.nativePhysicalRootVelocity(sim.nativeCarrierTransformActors[0],rv)||sim.releaseNativeCarrierLoad(rv,lv,carry)!=Sim::AttachmentPrepared)throw std::runtime_error("Native release refused charged component");
     for(int tick=0;tick<3;tick++){f.frame();f.children(target,shots);}
    }
@@ -100,6 +132,7 @@ void sourceStickyPartMatrixTests(int phase=0){
    if(sim.damageNativeComponentPresented(target,packet,services.component,services.death)!=Sim::PacketDamageHandled)throw std::runtime_error("Selected charged component damage refused");
    stage="host lethal damage";sim.level.components.pieces[body].health.value=1;bool lethal=false;const auto* host=sim.nativeBodyContactPose(target);if(!host)throw std::runtime_error("Charged host lost health pose");for(int channel=0;channel<7;channel++){packet={};packet[channel]=256;auto preview=sim.level.components.pieces[body].health;auto probe=packet;applyHealthDamage(preview,host->flags,false,probe);if(preview.value<0){lethal=true;break;}}if(!lethal)throw std::runtime_error("No ordinary native damage channel can destroy this catalogue part");
    if(sim.damageNativeComponentPresented(target,packet,services.component,services.death)!=Sim::PacketDamageHandled)throw std::runtime_error("Charged host death packet refused");
+   if(phase==9){stage="charged dead-host UID reused by real tank construction";for(int tick=0;tick<8&&sim.actors.valid(target);tick++)sim.step();if(sim.actors.valid(target)||sim.actors.freeHead!=target.slot)throw std::runtime_error("Real constructor cannot yet reuse the departed host UID");const int group=sim.constructTankTemplate(0,sim.playerCarrier.owner);if(group<0)throw std::runtime_error("Original replacement tank constructor refused");const auto replacement=sim.actorOwners.wrapper(group);if(replacement.slot!=target.slot||replacement.generation==target.generation||sim.actors.valid(target))throw std::runtime_error("Replacement tank did not exercise old raw UID reuse");const int root=sim.level.components.stacks[group].front();const ContactVector point{85,sim.physics.world.height(85,67)/65536.0+12,67};sim.physics.translate(group,point-sim.physics.position(root));if(!sim.publishNativeTankTemplatePlacement(group))throw std::runtime_error("Replacement native tank placement refused");}
    stage="host/charge ordinary retirement";for(int tick=0;tick<512&&(sim.actors.valid(target)||sim.actors.valid(shots[0])||sim.actors.valid(shots[1]));tick++)sim.step();
    if(sim.actors.valid(target)||sim.actors.valid(shots[0])||sim.actors.valid(shots[1]))throw std::runtime_error("Marked host/charges retained beyond normal cleanup window host="+std::to_string(sim.actors.valid(target))+" charge0="+std::to_string(sim.actors.valid(shots[0]))+" charge1="+std::to_string(sim.actors.valid(shots[1]))+" hp="+std::to_string(sim.level.components.pieces[body].health.value)+" state="+std::to_string(sim.level.components.pieces[body].state)+" flags="+std::to_string(host->flags));
    matrix<<d.kind<<','<<d.variant<<','<<d.era<<','<<d.model<<','<<phase<<",PASS,"<<quote(stage)<<",\n";++passed;
