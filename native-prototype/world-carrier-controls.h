@@ -143,13 +143,12 @@ struct CarrierDeviceInput {
 #else
  static constexpr double mouseSensitivity=1.5;
 #endif
- double x=0,y=0;bool followCamera=true,recallFollow=false;
- void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel*mouseSensitivity,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel*mouseSensitivity,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;recallFollow=false;}}
+ double x=0,y=0;bool followCamera=true;
+ void motion(const SDL_Event& e){if(e.type!=SDL_EVENT_MOUSE_MOTION||!std::isfinite(e.motion.xrel)||!std::isfinite(e.motion.yrel))return;x=std::clamp(x+e.motion.xrel*mouseSensitivity,-32768.0,32767.0);y=std::clamp(y+e.motion.yrel*mouseSensitivity,-32768.0,32767.0);if(e.motion.xrel||e.motion.yrel){followCamera=true;}}
  std::array<int16_t,2> take(){const auto dx=int16_t(std::trunc(x)),dy=int16_t(std::trunc(y));x-=dx;y-=dy;return {dx,dy};}
- void discard(){x=y=0;followCamera=recallFollow=false;}
- // An accepted teleport supersedes the previous-position edge idle decision.
- void returnedHome(){followCamera=recallFollow=true;}
- void stopAtBoundary(bool idle){if(!idle)recallFollow=false;else if(!recallFollow)followCamera=false;}
+ void discard(){x=y=0;followCamera=false;}
+ // Native crane stopping and camera catch-up have independent lifetimes.
+ void returnedHome(){followCamera=true;}
  void resumeAnalogFollow(bool active){if(active)followCamera=true;}
  template<class Simulation>void sample(Simulation& simulation){resumeAnalogFollow(simulation.analogActive);const auto d=take();simulation.carrierRelative(simulation.playerCarrier.owner,d[0],d[1]);}
  template<class Simulation>void clear(Simulation& simulation){discard();simulation.clearDeviceInput();}
