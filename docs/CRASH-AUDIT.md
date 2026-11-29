@@ -127,3 +127,11 @@ Actual normal-frame childless restriction and precharged cargo descendant-compos
 Optimized current slice:2083 actual enemy68 cases across free, collected-immunity/release, precharged cargo pickup/movement/release, terrain/map, water and scenery; anchored17 bounds restoration and38+42 adjacent original transmitter regressions PASS. Current delivery pending; other families not closed.
 
 Class17 source58913013 installed normal PC/B92868E1, private state preserved. Matching Androided0feae6/96E51E5B prepared and signature verified, NOT INSTALLED due automatic-review enforcement of latest installation hold. Full audit remains active. Next actual coverage lead: class34..37 rooted/free charge interactions; verify reachability/ownership before any code change.
+
+## Resumed finale family closure — 2026-11-28
+
+Live47-item snapshot includes the explicit TKT-303 umbrella alongside the retained46 captured/manual crashes. On current accepted-feature source, attached35/36/37 and defeated/free37 single-charge O0 cases pass. Canonical bounds restoration and descendant-preserving finale rotation/translation/contact changes are isolated; actual-emitter sibling witnesses and optimized/adjacent gates pending. No installation or all-family completion claimed. TKT305 WIP is excluded.
+
+Optimized resumed finale candidate:7single/sibling scenarios pass993assertions; normal common78, constructor/source2787 + factory/reuse542, sticky animation11 and independent sticky-root3168 pass. Shared-transient suite retains identical baseline final shade-tail/palette failure; not a passing gate or fixed crash-family claim. Broader ticket matrix remains active.
+
+Fresh optimized complete normal Future6 mission gate passes:5409 opening/normal frames/cargo/objectives/boss delivery/victory checks (1015ending frames) and464factory destruction/original defeat checks (112frames). No new failure in these actual normal-host routes. Ready for reviewed source checkpoint and coordinated platform preparation; installed apps still unchanged.
