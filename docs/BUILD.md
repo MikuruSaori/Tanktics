@@ -88,9 +88,15 @@ For later Windows rebuilds after setup:
 .\native-prototype\build.ps1 -Compiler ".\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe" -SDLRoot ".\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 ```
 
+## Install on Android
+
+[Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) to your phone, then open it from Downloads. If Android asks, allow installation from the browser or file manager you used. Install the app and open Tanktics. The full package contains the game data, seven enhanced movies and eleven music tracks. No PC, source build or separate asset preparation is required for this download.
+
+Requires Android 9 or newer on a 64-bit ARM device. Allow additional storage for the unpacked game data on first launch. Gesture help is available from **Controls > Help** in the main and pause menus. This is a testing release; keep your existing app installed when updating so its saves are retained.
+
 ## Android developers
 
-The mobile port targets **64-bit ARM devices running Android 9 or newer**. A full APK contains the prepared runtime. There is no public game APK download here yet.
+The mobile port targets **64-bit ARM devices running Android 9 or newer**. A full APK contains the prepared runtime. The ready-to-install download above is the simplest way to play; the following steps are for building from source.
 
 First prepare a runtime with the Windows source checkout above, using `-PrepareOnly` if you do not need its Windows executable. Then get the Android source separately:
 

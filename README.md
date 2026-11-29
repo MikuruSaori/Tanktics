@@ -17,9 +17,11 @@ The port is playable and in active testing. Bug fixes and work to match the orig
 
 **Windows:** [Download Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe), choose your original English game folder or RIP ZIP, and let setup build the port and create a desktop shortcut. Movies, CD music and build tools are prepared automatically.
 
-There is **no public game APK or prebuilt Windows game download here yet**. The setup launcher builds Windows locally using your own original data.
+**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) on your phone, open the file and follow Android’s installation prompts. This full package includes the game data, movies and music; no compiling or separate data download is needed. Requires Android 9 or newer and a 64-bit ARM device.
 
-If you already have a test build, launch Tanktics on Windows or open the installed app on Android. On mobile, **Controls > Help** is available from the main menu and pause menu.
+Windows setup builds locally using your own original data. Both versions are in active testing.
+
+After setup, launch Tanktics from the Windows desktop shortcut or the Android app icon. On mobile, **Controls > Help** is available from the main menu and pause menu.
 
 See the **[setup and source-build guide](docs/BUILD.md)** for supported original files, CD/ISO instructions, source builds and the Android developer workflow.
 
