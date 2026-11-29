@@ -28,10 +28,10 @@ Captured current tracker snapshot is retained privately at native-prototype/bin/
 | TKT-127 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=178 stage=3 detail=contact search=coarse | Pending retained-fix review |
 | TKT-128 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=30 stage=3 detail=contact search=coarse  | Pending retained-fix review |
 | TKT-138 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=49 stage=3 detail=contact search=fine st | Pending retained-fix review |
-| TKT-143 | monitoring | Automatic crash: Unresolved native projectile death uid=203 | Pending retained-fix review |
-| TKT-144 | monitoring | Automatic crash: Unresolved native projectile death uid=21 | Pending retained-fix review |
+| TKT-143 | monitoring | Automatic crash: Unresolved native projectile death uid=203 | Reviewed: current area admission and retained lifetime evidence below |
+| TKT-144 | monitoring | Automatic crash: Unresolved native projectile death uid=21 | Reviewed: current area admission and retained lifetime evidence below |
 | TKT-150 | monitoring | Automatic crash: Unknown ordinary independent-body free-mode owner | Pending retained-fix review |
-| TKT-151 | monitoring | Automatic crash: Unresolved shared native projectile death uid=205 | Pending retained-fix review |
+| TKT-151 | monitoring | Automatic crash: Unresolved shared native projectile death uid=205 | Reviewed: current area admission and retained lifetime evidence below |
 | TKT-153 | monitoring | Automatic crash: Unresolved native projectile physical visit uid=233 stage=3 detail=contact search=fine s | Pending retained-fix review |
 | TKT-162 | monitoring | Moving crate with an attached sticky projectile returns to menu | Pending retained-fix review |
 | TKT-165 | monitoring | Automatic crash: Unresolved ordinary powerup class/common visit uid=148 | Pending retained-fix review |
@@ -53,15 +53,15 @@ Captured current tracker snapshot is retained privately at native-prototype/bin/
 | TKT-251 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
 | TKT-256 | monitoring | Android crash: Native tank physical visit unavailable uid=48 | Pending retained-fix review |
 | TKT-266 | monitoring | Automatic crash: Native tank physical visit unavailable uid=129 | Pending retained-fix review |
-| TKT-274 | monitoring | Android crash: Unresolved shared native projectile death uid=147 | Pending retained-fix review |
-| TKT-276 | monitoring | Android crash: Android process crash (reason 3, status 0) | Pending retained-fix review |
-| TKT-280 | monitoring | Android crash: Android process crash (reason 3, status 0) | Pending retained-fix review |
+| TKT-274 | monitoring | Android crash: Unresolved shared native projectile death uid=147 | Reviewed: current area admission and retained lifetime evidence below |
+| TKT-276 | monitoring | Android crash: Android process crash (reason 3, status 0) | Reviewed: bounded editors on both installed platforms; hardware memory boundary retained |
+| TKT-280 | monitoring | Android crash: Android process crash (reason 3, status 0) | Reviewed: bounded editors on both installed platforms; hardware memory boundary retained |
 | TKT-282 | monitoring | Mobile Stone Age5 late-session crash | Pending retained-fix review |
 | TKT-284 | monitoring | Android crash: Unresolved native body retirement admission | Pending retained-fix review |
 | TKT-286 | monitoring | Android crash: Unresolved native component actor visit uid=27 stage=class tick=37506 body=7 flags=1107344 | Pending retained-fix review |
 | TKT-290 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
 | TKT-291 | monitoring | Android crash: Unresolved native resource actor visit uid=6 detail=class mode=1024 timer=18 color=0 spati | Pending retained-fix review |
-| TKT-299 | monitoring | Android crash: Unresolved shared native projectile death uid=35 | Pending retained-fix review |
+| TKT-299 | monitoring | Android crash: Unresolved shared native projectile death uid=35 | Reviewed: current area admission and retained lifetime evidence below |
 | TKT-301 | monitoring | Android crash: Unresolved native component actor visit uid=42 stage=common tick=10497 body=185 flags=1107 | Pending retained-fix review |
 | TKT-302 | monitoring | Android crash: Unresolved native component actor visit uid=339 stage=class/radar-pose body=124 tick=54519 | Pending retained-fix review |
 
@@ -145,3 +145,11 @@ Fresh focused O0 scope native-shared-transient-lifecycles passes895 original all
 Next demonstrated cross-platform omission: Android bounded UTF8 name decoding/direct saved-label prefill was not ported into current PC source. Both PC Save and high-score editors retain old unbounded converted-buffer scanning. Existing Android result-loop fix/history276/280 is authoritative; backport only the shared bounded reader/prefill and relevant regression, preserving current PC menus/input. No Android code/build needed for this backport.
 
 TKT-276/280 result-name family review: PC source lacked the Android bounded-name fix; exact three shared functions backported,78new editor/bank/input-boundary checks and full existing frontend continuity pass optimized. Source671ca206 includes these fixes, source-only GitHub backup/tag complete. Android unchanged retains its actual191-frame phone result-loop proof. PC installation pending current-session clearance. No broad platform-memory/stress guarantee from this fix.
+
+## Area-recipient family review — 2026-11-28
+
+Fresh current O0 native admission covers5543actual recipients/30encountered classes/36profiles with33539checks, including all24campaign levels, parented/compound starting objects, both original loaded projectile actors and all7actual class19 liquid types. Profiles28/34/37/39 explicitly lack starting-weapon witnesses. Logs retain source-ready type17/37 choice per level. Near-target original498bc0 admission preserves health/flags/RNG/clocks/all allocation owners; no production code changed. Invalid foreign type17 asset setup and Training4 missing-cold fixture attempts are excluded from pass counts and corrected by actual native dependencies, not guard relaxation.
+
+Current nine relevant area/common/geometry/carrier functions are byte-identical to retained ce5ad71b TKT299 correction: prepare/commit area actor, whole UID/area pass, feedback/geometry/common flags, rig owner and carrier index. Preserve its38actual destructive/retirement/following-frame checks and earlier143/144field proofs as historical validation, not new runs. Remaining distinct state transitions (marked/dead/reused/newly parented recipients and birth/retirement interleaving) must be reconciled with retained topology/cargo/component evidence; initial admission does not itself close them. Class25 sticky text-only lead could not produce a natural source query hit and caused no code change.
+
+PC bounded editors/finale installed source671ca206/C596BB3C; seven player/shortcut files and40geometry hashes independently unchanged. Android70ddfd88/BDD2073348 retains same already-fixed name functions; no duplicate package build needed for these test-only changes. Wider audit remains active.
