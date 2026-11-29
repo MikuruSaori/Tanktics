@@ -2,7 +2,7 @@
 
 A native port of **Tanktics** for modern **Windows**, with a fully featured **Android mobile port**, built in C++ and SDL3.
 
-Build tanks from interchangeable parts, command them with a flying crane, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
+Build tanks from interchangeable parts, command them with a flying magnet, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
 
 ## Windows and Android
 
