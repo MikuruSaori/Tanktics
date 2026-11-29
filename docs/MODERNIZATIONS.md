@@ -1,3 +1,7 @@
+## Loose-part side contact with boulders — installed PC/Android 2026-11-29; user review pending
+
+TKT-309 is an intentional modernization requested by the user regardless of original behavior. A single loose tank part sliding against a grounded boulder's side keeps native contact/backout/momentum and is not squashed. Loose class0 squash requires a genuine downward top impact: the boulder is descending relative to the part and was previously above its top. Falling top hits, attached tank-member damage/crush and other resource classes keep existing behavior. Enabled by the ordinary PC/Android host with no new setting; original-reference fixtures leave the policy off. Both query orders and actual joined contact response pass the final301 optimized checks. Installed PC b79241a4/34CC397D and Android6d4188fe/BE7D65C7; structured TKT-309 validation pending. No main merge or user acceptance inferred.
+
 ## Softer home teleport cue — user approved 2026-11-27
 
 Home teleport applies gain0.8 to its own sound event on PC and Android, through the existing positional mixer and FX-volume setting. Other uses of original sample4:92, other effects, the sound asset, pan/distance/pitch and departure graphics retain native behavior. This is an intentional cue-specific volume modernization; default sound-event gain remains1. Delivery state is recorded in PROGRESS.md.
