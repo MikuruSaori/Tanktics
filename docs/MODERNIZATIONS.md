@@ -1,3 +1,7 @@
+## Loose-part side contact with boulders — user requested 2026-11-29, candidate
+
+TKT-309: user explicitly classifies squashing a sliding loose tank part on incidental boulder contact as unwanted regardless of original behavior. Normal PC/Android gameplay will retain native contact/backout/momentum but only allow loose class0 squash for a known downward top impact: descending boulder relative to target, previously above its top. Grounded/settling/upward side bumps must not squash. Actual falling top hits, attached tank-member damage/crush and other resource classes retain existing behavior. Original-fidelity fixtures default the policy off; no new user-facing option or competing physics owner. Delivery currently held under explicit no-close current-session instruction.
+
 ## PC display aspect choices — user requested2026-11-28; installed PC, user review pending
 
 Expose4:3 and21:9 beside existing16:9/16:10 in both Display menus;32:9 excluded at user request. Preserve original pixel proportions and centered menu artwork while widening normal gameplay view; native-height21:9 canvas1120x480. This is intentional modernization. Existing fullscreen choice remains independent. Legacy settings migrate without changing selected existing ratios. Actual normal-host validation/install state in PROGRESS.md.
