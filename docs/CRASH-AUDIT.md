@@ -38,26 +38,26 @@ Captured current tracker snapshot is retained privately at native-prototype/bin/
 | TKT-181 | monitoring | Automatic crash: Original physical root lost canonical ownership group=117 body=124 | Pending retained-fix review |
 | TKT-212 | monitoring | Automatic crash: Original component/tank lost admitted native response | Pending retained-fix review |
 | TKT-224 | monitoring | Automatic crash: Unresolved native component actor visit uid=8 stage=class/private state=0 temporary=0 ti | Pending retained-fix review |
-| TKT-225 | monitoring | Automatic crash: Native tank physical visit unavailable uid=48 | Pending retained-fix review |
+| TKT-225 | monitoring | Automatic crash: Native tank physical visit unavailable uid=48 | Reviewed: immediate/later-bound/target-local service evidence below |
 | TKT-227 | monitoring | Automatic crash: Native tank wrapper shared common unavailable uid=20 | Pending retained-fix review |
 | TKT-229 | monitoring | Automatic crash: Unresolved native independent physical visit uid=3 detail=contact sub=pair target=100 cl | Pending retained-fix review |
 | TKT-232 | monitoring | Android crash: That operation is not supported | Pending retained-fix review |
 | TKT-233 | monitoring | Android crash: Missing original high-score table | Pending retained-fix review |
-| TKT-234 | monitoring | Android crash: Unresolved native independent physical visit uid=96 detail=contact sub=pair target=48 clas | Pending retained-fix review |
-| TKT-235 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
-| TKT-236 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
-| TKT-237 | monitoring | Android crash: Unresolved native independent physical visit uid=37 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
-| TKT-238 | monitoring | Android crash: Unresolved native independent physical visit uid=76 detail=owner/history snapshot=0 flags= | Pending retained-fix review |
+| TKT-234 | monitoring | Android crash: Unresolved native independent physical visit uid=96 detail=contact sub=pair target=48 clas | Reviewed: immediate/later-bound/target-local service evidence below |
+| TKT-235 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Reviewed: original lower-slot fix plus charged-newborn contact below |
+| TKT-236 | monitoring | Android crash: Unresolved native independent physical visit uid=11 detail=owner/history snapshot=0 flags= | Reviewed: original lower-slot fix plus charged-newborn contact below |
+| TKT-237 | monitoring | Android crash: Unresolved native independent physical visit uid=37 detail=owner/history snapshot=0 flags= | Reviewed: original lower-slot fix plus charged-newborn contact below |
+| TKT-238 | monitoring | Android crash: Unresolved native independent physical visit uid=76 detail=owner/history snapshot=0 flags= | Reviewed: original lower-slot fix plus charged-newborn contact below |
 | TKT-240 | monitoring | Android crash: Unresolved native marked tank/component death | Pending retained-fix review |
 | TKT-250 | monitoring | Automatic crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
 | TKT-251 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
-| TKT-256 | monitoring | Android crash: Native tank physical visit unavailable uid=48 | Pending retained-fix review |
+| TKT-256 | monitoring | Android crash: Native tank physical visit unavailable uid=48 | Reviewed: immediate/later-bound/target-local service evidence below |
 | TKT-266 | monitoring | Automatic crash: Native tank physical visit unavailable uid=129 | Pending retained-fix review |
 | TKT-274 | monitoring | Android crash: Unresolved shared native projectile death uid=147 | Reviewed: current area admission and retained lifetime evidence below |
 | TKT-276 | monitoring | Android crash: Android process crash (reason 3, status 0) | Reviewed: bounded editors on both installed platforms; hardware memory boundary retained |
 | TKT-280 | monitoring | Android crash: Android process crash (reason 3, status 0) | Reviewed: bounded editors on both installed platforms; hardware memory boundary retained |
-| TKT-282 | monitoring | Mobile Stone Age5 late-session crash | Pending retained-fix review |
-| TKT-284 | monitoring | Android crash: Unresolved native body retirement admission | Pending retained-fix review |
+| TKT-282 | monitoring | Mobile Stone Age5 late-session crash | Reviewed: immediate/later-bound/target-local service evidence below |
+| TKT-284 | monitoring | Android crash: Unresolved native body retirement admission | Reviewed: immediate/later-bound/target-local service evidence below |
 | TKT-286 | monitoring | Android crash: Unresolved native component actor visit uid=27 stage=class tick=37506 body=7 flags=1107344 | Pending retained-fix review |
 | TKT-290 | monitoring | Android crash: Normal native world drawing unavailable: normal world queue pixels model=-1 | Pending retained-fix review |
 | TKT-291 | monitoring | Android crash: Unresolved native resource actor visit uid=6 detail=class mode=1024 timer=18 color=0 spati | Pending retained-fix review |
@@ -153,3 +153,9 @@ Fresh current O0 native admission covers5543actual recipients/30encountered clas
 Current nine relevant area/common/geometry/carrier functions are byte-identical to retained ce5ad71b TKT299 correction: prepare/commit area actor, whole UID/area pass, feedback/geometry/common flags, rig owner and carrier index. Preserve its38actual destructive/retirement/following-frame checks and earlier143/144field proofs as historical validation, not new runs. Remaining distinct state transitions (marked/dead/reused/newly parented recipients and birth/retirement interleaving) must be reconciled with retained topology/cargo/component evidence; initial admission does not itself close them. Class25 sticky text-only lead could not produce a natural source query hit and caused no code change.
 
 PC bounded editors/finale installed source671ca206/C596BB3C; seven player/shortcut files and40geometry hashes independently unchanged. Android70ddfd88/BDD2073348 retains same already-fixed name functions; no duplicate package build needed for these test-only changes. Wider audit remains active.
+
+## Factory lower-UID/newborn contact review — 2026-11-28
+
+Corrected O0 normal SA1 recycling route passes2011assertions across748normal rendered/sidebar frames: actual output10:9/body98 born tick657 before producer UID158 scan completes, snapshot0/awaits1; natural contact selects the real output after10probes, original type46 attaches without invented history, first class/root at658 samegeneration/snapshot1, fixed-source60fuse and native cleanup complete. Uses real current weapon identity and original constructor/launch words as a contact-contract witness, not a claim SA1 offers enemy68. First underinitialized-fuse test is excluded from full-pass claim. No production correction/rebuild/installation needed for this review. Logs bin/audit-crash-20261128/factory-newborn-sticky-contact-fixed-fixture.out/.err.
+
+Source review ties225/234 to exact unchanged unloadCargo c2f47ed2 immediate class28 retirement;256 current quicksand and ordinary tank-retirement service getters exactly retain f8c8efce late binding. Target-local sourcePlayableRetirementServices is identical to ad0dc3bc284 fix. preparePlayableTankCargoOperation differs only by added canonical sticky-child validation on class17; its genuine charged17cargo/drop coverage is retained from the installed2083case transmitter slice. Historical notes saying256unfixed are superseded by its latest own fix/user clarification; withdrawn navigation issue remains withdrawn. Source parity JSON retained in native-prototype/bin/crash-audit-cargo-removal-source-review-20261128.json. These are reviewed paths, not a claim every topology family is closed.
