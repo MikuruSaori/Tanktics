@@ -15,7 +15,7 @@ The port is playable and in active testing. Bug fixes and work to match the orig
 
 ## Play or build
 
-There is **no public APK or Windows download here yet**. The Android app is being packaged for testing; no APK has been published on this page.
+There is **no public APK or Windows download here yet**.
 
 If you already have a test build, launch Tanktics on Windows or open the installed app on Android. On mobile, **Controls > Help** is available from the main menu and pause menu.
 
