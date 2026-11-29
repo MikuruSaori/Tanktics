@@ -4,6 +4,8 @@ You need your own English copy of the original Tanktics. The easiest supported i
 
 ## Windows: easiest setup
 
+Requires **64-bit Windows 10 or 11**. The setup launcher is currently a preview.
+
 1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe)
 2. Open it and choose your original game folder with **Folder...**, or its RIP archive with **ZIP...**
 3. Choose an empty installation folder and click **Install Tanktics**
