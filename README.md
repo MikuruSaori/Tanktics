@@ -40,14 +40,14 @@ For the source layout and developer references, see the [project map](docs/PROJE
 
 Open **Options > New Stuff** from the main menu, or **New Stuff** while paused. These settings apply to PC and Android and are saved between sessions.
 
-| Setting | What it does |
-| --- | --- |
-| Hovered Part Highlight | Adds a pickup glow to loose tank parts and powerups under the crane’s hover marker |
-| Smooth Motion | Smooths displayed movement between game updates without changing game speed |
-| Skyboxes | Adds themed sky backgrounds beyond the edges of the map |
-| Camera Zoom | Lets you zoom the world view in or out while keeping the interface readable; use the mouse wheel on PC or pinch on mobile |
-| Tanks Push Parts | Lets friendly and enemy tanks push past loose parts and powerups instead of treating them as route obstacles; dense piles can still jam |
-| Group Selection | Drag a box to select friendly tanks together; tanks inside glow green before release. Use Shift + left-drag on PC, L2 + Cross-drag on controller, or long-press and drag on mobile |
+- **Hovered Part Highlight** - Adds a pickup glow so loose parts and powerups are easier to spot
+- **Smooth Motion** - Adds 60 FPS movement interpolation over the original roughly 20 FPS
+- **Skyboxes** - Replaces the original game’s black void beyond the map edges with themed skies
+- **Camera Zoom** - Lets you zoom out for a wider battlefield view  
+  **Mouse:** scroll wheel · **Mobile:** pinch
+- **Tanks Push Parts** - Lets tanks push loose parts and powerups aside to reduce navigation blockages
+- **Group Selection** - Selects multiple tanks with a drag box for easier group commands  
+  **Mouse/keyboard:** Shift + left-drag · **Mobile:** long-press and drag
 
 All are enabled by default except **Camera Zoom**.
 
