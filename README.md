@@ -43,10 +43,10 @@ Open **Options > New Stuff** from the main menu, or **New Stuff** while paused. 
 - **Hovered Part Highlight** - Adds a pickup glow so loose parts and powerups are easier to spot
 - **Smooth Motion** - Adds 60 FPS movement interpolation over the original roughly 20 FPS
 - **Skyboxes** - Replaces the original game’s black void beyond the map edges with themed skies
-- **Camera Zoom** - Lets you zoom out for a wider battlefield view  
+- **Camera Zoom** - Lets you zoom out for a wider battlefield view<br>
   **Mouse:** scroll wheel · **Mobile:** pinch
 - **Tanks Push Parts** - Lets tanks push loose parts and powerups aside to reduce navigation blockages
-- **Group Selection** - Selects multiple tanks with a drag box for easier group commands  
+- **Group Selection** - Selects multiple tanks with a drag box for easier group commands<br>
   **Mouse/keyboard:** Shift + left-drag · **Mobile:** long-press and drag
 
 All are enabled by default except **Camera Zoom**.
