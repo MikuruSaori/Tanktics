@@ -1,38 +1,39 @@
-# Tanktics native port
+# Tanktics
 
-A native port of **Tanktics** for modern Windows, with a fully featured **Android version of the game**, built in C++ and SDL3.
+A native port of **Tanktics** for modern **Windows**, with a fully featured **Android mobile port**, built in C++ and SDL3.
 
-Tanktics is a strategy game about building tanks from interchangeable parts, moving them with a flying crane, and commanding them through a world powered by sheep. This project aims to preserve the original game's look, sound, missions, and behavior while rebuilding its engine to run natively on modern systems.
+Build tanks from interchangeable parts, command them with a flying crane, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
 
-## What is being built?
+## Windows and Android
 
-The goal is a complete, faithful version of the original game. Development combines research into the original program with implementation and testing in a playable native build.
+- **Windows:** mouse and keyboard controls, optional controller support, and adjustable display and mouse settings
+- **Android:** touch gestures, on-screen controls, haptic feedback, and mobile menus with built-in gesture help
+- **Game modes:** training missions, campaigns, and time trials
+- **Optional improvements:** smooth motion, camera zoom, group selection, and tanks that push loose parts
 
-Current development includes:
+The port is playable and in active testing. Bug fixes and work to match the original game's behavior are ongoing.
 
-- Original menus, music, videos, and in-game artwork.
-- Mouse, keyboard, and DualSense controller support on PC.
-- A fully featured Android port with touch gestures, on-screen controls, mobile menus, and haptic feedback.
-- Crane movement, magnet pickup, tank assembly, and commands.
-- Training, campaign, and time trial gameplay, with ongoing fidelity and bug fixes.
+## Play or build
 
-**Development and testing are ongoing.** The Android version brings the shared game content and systems to phones, with controls and presentation adapted for mobile. Bugs and fidelity issues are tracked as the native port is finalized.
+There is **no public APK or Windows download here yet**. The Android app is being packaged for testing; no APK has been published on this page.
 
-## Getting started
+If you already have a test build, launch Tanktics on Windows or open the installed app on Android. On mobile, **Controls > Help** is available from the main menu and pause menu.
 
-This is a source repository, not a standalone game download. You need your own copy of Tanktics for the original game data. Commercial game files, music, videos, and extracted artwork are not included.
+To build from source, you need your own copy of the original Tanktics game data. See the **[Windows and Android setup guide](docs/BUILD.md)** for requirements and commands.
 
-- **[Build instructions](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/BUILD.md)** — local setup and development build notes.
-- **[Current development status](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/PROGRESS.md)** — implemented features, known limitations, and ongoing work.
-- **[Project map](docs/PROJECT-MAP.md)** — an overview of the source and tools.
-- **[Modernization notes](https://github.com/MikuruSaori/Tanktics/blob/codex/tree-shadow-layering/docs/MODERNIZATIONS.md)** — deliberate changes from the original behavior.
+## Source code
 
-The `main` branch preserves the accepted baseline. The newest playable PC source is on [`codex/tree-shadow-layering`](https://github.com/MikuruSaori/Tanktics/tree/codex/tree-shadow-layering), and the Android port is backed up on [`codex/android-core-sync`](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync). Installed-source checkpoints are preserved with tags. Development progress does not imply that every change is available on `main`.
+Use the platform branch for the current implementation:
 
-## Reporting problems
+| Platform | Source |
+| --- | --- |
+| Windows | [PC development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/pc-display-aspects) |
+| Android | [Android development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync) |
 
-A useful report includes the mission, what you did, what happened, what you expected, and the build you tested. Screenshots or short recordings help when the problem is visual.
+For the source layout and developer references, see the [project map](docs/PROJECT-MAP.md).
 
-## About this project
+## Report a problem
 
-This is an independent reconstruction, not an official Tanktics release. Original game assets remain separate from the authored source. Technical research and detailed development history are kept in the documentation.
+Please include the platform, mission, what you did, and what went wrong. Include the build version if available. A screenshot or short recording helps with visual problems.
+
+This is an independent project, not an official Tanktics release. Original game data, music, videos, and extracted artwork are not included in this source repository.
