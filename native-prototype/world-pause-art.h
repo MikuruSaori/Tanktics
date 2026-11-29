@@ -13,7 +13,7 @@ struct GameplayPauseArt {
  static bool checkbox(int index,int page){return page==1?index<6:page==2?index!=5:false;}
  static SDL_FRect option(int index,int page=0,float scroll=0){
   if(page==1)return index<6?SDL_FRect{112,float(modernRowTop)+index*35-scroll,416,32}:SDL_FRect{130,float(modernBackTop),380,34};
-  if(page==2)return index<4?SDL_FRect{112.0f+(index%2)*208,208.f+(index/2)*40,208,32}:index==4?SDL_FRect{112,288,416,32}:SDL_FRect{130,328,380,40};
+  if(page==2)return index<4?SDL_FRect{112.0f+(index%2)*208,208.f+(index/2)*40,208,32}:index==4?SDL_FRect{112,288,416,32}:SDL_FRect{130,340,380,40};
   if(page==3)return index<2?SDL_FRect{index?430.f:102.f,289,34,34}:SDL_FRect{520,204,40,40};
   return index==0?SDL_FRect{130,189,380,48}:index==1?SDL_FRect{130,245,380,38}:index==2?SDL_FRect{130,291,184,38}:index==4?SDL_FRect{326,291,184,38}:SDL_FRect{130,337,380,48};
  }
