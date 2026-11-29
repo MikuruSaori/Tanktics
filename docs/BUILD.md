@@ -1,304 +1,83 @@
-> Current normal playable installation (2026-11-13): source 2ddbda87, optimized statistics/high-score build, SHA256 7466DB787C262A0AF449DD9458E8BFE351D71513CD0E86434E6F624681D307E5. Future 6 and protected button improvements retained. See PROGRESS.md for exact gates, rollback, and TKT-161 validation. Older build records below remain historical.
+# Build and run Tanktics
 
-# Reproduce the native Windows build
+The current port has separate [Windows](https://github.com/MikuruSaori/Tanktics/tree/codex/pc-display-aspects) and [Android](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync) source branches. Use the branch for the platform you want to build.
 
-Combined menu/Training lifecycle regression: use `--training-integration-test` on the combined development executable and require the expected lifecycle-check output as well as exit0. The current suite reports123 checks. Read supported options in `native-prototype/main.cpp`; an unrecognized option can open the ordinary menu, whose exit code alone does not prove a test ran.
+## If you already have a test build
 
-## Persistent fire artwork
+**Windows:** use the Tanktics shortcut supplied with the build. Keep the executable together with its runtime libraries and game-data folders.
 
-Run `node native-prototype/prepare-destruction-effects.cjs --burning` from the repository root to prepare the original model636 looping fire companion. The existing level builder prepares it if missing. Verify original frame metadata and every texel with `node native-prototype/test-source-combat.cjs`. The generated `shared-burning-effects.bin` stays local. Artwork recovery alone does not enable runtime ignition visuals; see PROGRESS.md for integration status.
+**Android:** open the supplied APK on the phone and choose Install. If Android asks, allow installation from the app you used to open the file. The full testing APK contains its runtime data; an update-only APK requires an existing installation with matching data. Gesture instructions are under **Controls > Help**, accessible from the main menu or pause menu.
 
-## Shared persistent audio regression
+There is no public installer download on this repository yet.
 
-The combined executable accepts `--world-tank-audio-test` for actual SDL engine/electromagnet playback, persistent-source budgeting, pause and FX-volume checks. This forwards the engine's existing standalone test; `--tank-audio-self-test` alone is a standalone-engine argument and is not a valid combined-frontend test command. Run tests sequentially. Normal gameplay relaunch is user-requested or reserved for a concrete autonomous test; verified build replacement does not require leaving the game open.
+## Before building from source
 
-## Smooth motion setting
+You need your own copy of the original game. Commercial assets, generated game-data caches, generated headers, and downloaded dependencies are excluded from Git.
 
-Smooth motion is enabled by default at the user's request. Press P or Esc in either level and select **Smooth motion: On/Off** to change it while remaining paused. The choice is saved immediately in native-prototype/native-settings.ini as [DISPLAY] SMOOTHMOTION=1 or0, survives later launches and is shared across Training and Stone Age. Existing sound-only settings keep their audio values and default smoothing to On.
+A fresh clone is **not yet a ready-to-build game folder**. The build commands below assume a prepared local runtime: original data under `game/`, generated menu assets under `native-prototype/assets/`, world caches under `native-prototype/bin/world-assets/`, and the generated headers and media used by the selected branch. The `prepare-*.cjs` scripts contain the asset-preparation tools; some expect earlier generated inputs. A complete clean-clone setup workflow is still being developed.
 
-The existing combined executable also accepts --smooth-motion and --no-smooth-motion as launch overrides. For a direct Stone Age launch, use native-prototype/bin/tanktics-stoneage-contact-review.exe --level-preview L:0. The feature smooths camera follow, crane/magnet/carried-load translation, registered tanks and independent bodies including boulders, and world context-marker/range-ring positions with analytic cursor spin and pulse. It does not change the49ms simulation, interpolate authored mesh animation poses/projectile/transient motion, or guarantee60FPS. It adds up to one fixed update of display latency. The user has accepted retaining the feature; development remains on codex/render-interpolation, with unrelated feature/main/release acceptance unchanged.
+All commands below run from the repository root.
 
-2026-10-21 heat-distortion dependency: the existing level builder now prepares missing shared-destruction-effects-heat.bin and shared-destruction-effects-muzzle-blend.bin through prepare-destruction-effects.cjs. The current original sequence0 displacement sampler, muzzle context and rounded pose are verified; weapon19 is ready for controlled attacks; autonomous enemy acquisition remains disabled. See PROGRESS.md for the current build hash and exact validation.
+## Windows
 
-2026-10-20 effect mesh sequences/original pool (unmerged feature/factory-effects): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA25695D4EA4C54961BE33246097EC95285713A52E998F921C04E24CE1A6D4AAB4124 restores original912 transient slots and four original satellite mesh sequences. Final --world-self-test and --level-loading-test pass20 new clock checks,74 sequence-art checks and57 source lifecycle/pool checks per visit, plus retained suites. Missing shared-destruction-model-programs.bin is prepared by the existing destruction-effect builder. Training remains verified on5CEDBF78. Factory emitters/live factory damage remain gated; no manual replay is requested. Older hashes below are historical.
+Requirements:
 
-2026-10-20 ground effects (unmerged feature/ground-effects): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA256DA8A1E0096CA0DDC993AC1F69B2FEA70DF7A5DFB80D94D28224B9156B7670E92 adds original five-sample terrain patches, finite-life palette fade and cached slot4 blending. Final --world-self-test and --level-loading-test pass56 fade,10 placement,11 geometry/palette and17 source lifecycle checks per visit plus retained suites. The builder prepares missing shared-destruction-ground.bin with prepare-destruction-effects.cjs. Training integration remains verified on5CEDBF78. The portable radius limit is8 units; normal emitters/live factory damage remain gated. No manual replay is requested. Older hashes below are historical.
+- 64-bit Windows
+- A C++17 compiler compatible with the project's MinGW build scripts
+- SDL3 development files for the same architecture (current development uses SDL 3.4.18)
+- Node.js and PowerShell
+- The prepared game data and media described above
 
-2026-10-20 transient sprite effects (unmerged feature/sprite-effects): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA2561F35FB713AF1AEF35DA4D6DACF484C0C75C3EEE994099F8E26AA5DBFFF0A1FF5 adds all11 original one-shot programs/83 frames, O/S palette blending and shared source effect lifecycle. Final --world-self-test and --level-loading-test pass20 new clock checks,116 artwork/blend checks and35 source lifecycle checks per visit plus retained suites. The builder prepares missing shared-destruction-sprites.bin with prepare-destruction-effects.cjs. Training integration remains verified on the preceding5CEDBF78 build. Normal emitters/live factory damage remain gated; no manual replay is requested. Older hashes below are historical.
-
-2026-10-20 model-effect rendering (unmerged feature/model-effect-rendering): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA2565CEDBF7892CE27D4F21465A714578AF4C4E5BEDA27FAD13DE62AE26F381411C4 adds original incremental matrices and cached visual-only source depth rendering. Final --world-self-test, --level-loading-test and --training-integration-test pass, including5 new matrix checks and15 source transient checks per visit. Existing destruction-effect companions suffice; no further preparation is required. No normal emitter, live factory damage or manual test is enabled/requested. Older hashes below are historical.
-
-2026-10-20 model-effect backend (unmerged feature/destruction-effects): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA2567B5D8B4EA3A6CCA97CE0C3EA4A73F7FB25907EBAE229613B312D84CC3255EC99 adds recovered model-effect lifetime/motion/deferred cleanup and a local12-mesh factory effect catalog. New --world-self-test and --level-loading-test pass275 core checks and45 catalog/mesh checks per source visit, plus retained suites. The builder prepares missing shared-destruction-effects.bin and shared-destruction-effects-meshes.bin with prepare-destruction-effects.cjs; no unchanged assets need regeneration. Normal effect presentation and live factory damage remain gated. Training integration was last run on the preceding373FB29B build. No manual replay is requested for this backend.
-
-2026-10-20 factory-retirement backend (unmerged feature/factory-retirement): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA256373FB29B88A2788DCF90BD11C86E5D0507198A0DF6C059E40E3CAFC08A2E772B adds deferred factory contact/render retirement while preserving workers and prior outputs. Live factory damage remains gated; orphan gravity is a documented portable fallback. Final --world-self-test, --level-loading-test and --training-integration-test pass, including31 new source retirement checks per visit. No new assets, preparation or manual replay are required. Older hashes below are historical.
-
-2026-10-20 factory-damage backend (unmerged feature/factory-damage-core): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA256069B38513EF77C79F22E6635E34AEB805DB95152D3DDD5C1B49E76E1A5E4128B adds shared child-health synchronization and a source-ID-bound factory damage API. Live factory hits/destruction remain gated; normal source frame-scheduled routing from the preceding milestone remains enabled. No new assets or preparation are needed. Final --world-self-test, --level-loading-test and --training-integration-test pass, including135 shared factory checks and42 source factory checks per visit. No manual replay is requested for this backend. See PROGRESS.md for remaining lifecycle/effect work and measured soft-budget limits. Earlier hashes below are historical.
-
-2026-10-20 resumable-routing checkpoint (unmerged feature/resumable-routing): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA256BA9C4F8595AD5A373DE8B0ACB938EB743A73DE13C905EC68BB6861DD22C41A18 now schedules normal Stone Age route requests between frames with a shared256-transition/soft3 ms budget. Training retains synchronous controls. No asset preparation, new controls or new target are required. Final --world-self-test, --level-loading-test and --training-integration-test pass, including actual source travel, live clocks/fairness, cancellation, pause and exact reference routes. Largest measured slices are2.8-4.7 ms; the timer is not a hard bound. No new manual replay is requested. See PROGRESS.md for limits and backups. Earlier hashes below are historical.
-
-2026-10-20 terrain-routing checkpoint (unmerged feature/routing-terrain): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA256130811F67B65FBDE3E19323C40FE4435D824BFBAA79282153038E0EA46A9F186 adds conservative passable-terrain rectangle proofs to the existing per-search snapshot. No asset preparation is required. The retained build-level-review.ps1 target and controls are unchanged. Final --world-self-test, --level-loading-test and --training-integration-test pass, including reference-equivalent long/unreachable routes and whole-map terrain comparisons. Long source routing remains synchronous, with a measured far unreachable case reduced to154-160 ms; no new manual replay is requested. See PROGRESS.md for current limits and preservation. All earlier build hashes below are historical.
-
-2026-10-20 projectile-core checkpoint (unmerged feature/projectile-core): current existing executable SHA256A48CEADA387E896B0A6E15D703E7347D7B88DF3E8F156D695D158C992E65B25B adds the shared original projectile table, allocation-time rank/status damage snapshots, member-hit damage and rank attribution backend. Player firing and projectile flight/rendering are not enabled; no new manual check is requested. The existing builder prepares shared-projectiles.bin only when missing; explicit regeneration is node native-prototype/prepare-projectiles.cjs. Preparation/provenance check: node native-prototype/test-projectiles.cjs. Existing accepted assets/contact caches need no regeneration. --world-self-test and --level-loading-test pass on this exact build. Earlier hashes below are historical.
-
-2026-10-20 factory-health checkpoint (unmerged feature/factory-health): current existing executable SHA2561CBBDC275DE0E0807DCEF307A0590C1589BFA96447C7F53FDE2C3E5BBBCA074D stores original intake/base/satellite health, accepts subtype9 repair through the upper intake and renders the original intake-health meter. Placed rank delivery/persistence is now user verified; tank repair1 remains pending. No new assets or preparation are required. Both --world-self-test and --level-loading-test pass with new shared/source factory-health checks. Factory damage/destruction and other effects remain unfinished; no manual queued-powerup wait is requested. Earlier build instructions/hashes below are historical.
-
-2026-10-20 placed-powerup checkpoint (unmerged feature/factory-sidebar): current existing executable SHA2567793F2635FA716D4C3089CF37392262049DF9A310AF40FF8EC410F3EC7D7C8C4 restores the six original placed powerups and115 original animation frames shared with factory outputs. Build normally with build-level-review.ps1; it prepares the three new companions only when missing. Regenerate those companions explicitly with node native-prototype/prepare-scene-powerups.cjs after changing preparation inputs; accepted world/contact/art caches need no regeneration. Focused preparation check: node native-prototype/test-scene-powerups.cjs. Normal Campaign -> Stone Age -> level1 uses the restored placements. Ordinary magnet pickup/release of the placed rank powerup can validate rank delivery without waiting for the production queue. Other placed effects remain carryable but unsupported; there is no placed repair1 in this level. Factory HUD is user verified; powerup artwork/collection remain pending acceptance. Exact checks and source-only checkpoint are in PROGRESS.md. Earlier build hashes and acceptance requests below are historical.
-
-2026-10-20 LIVE FACTORY OUTPUT (unmerged feature/factory-production): current existing executable SHA256C6540124E3BBA0C4B22DE053447FF0EF595CEB9FC6815D8F8C4FDA2D1E346535 dispenses original queued parts and physical powerups from the source output tower. Normal produced parts can be captured, assembled and driven through shared gameplay;48 new source lifecycle checks per visit and all shared/source regressions pass. The three factory companions are already installed locally; the level builder prepares missing ones without regenerating accepted terrain/contact/art packages. A short comparison of output position/ejection/pickup would help: normal Campaign -> Stone Age -> level1, B focuses Part-o-Matic, feed one boulder into the upper hopper and wait one normal production cycle (about20 seconds without sheep). Visible factory HUD/preview, sheep-base workers and powerup collection/effects remain pending. Previous accepted intake/damage tests need no repeat. Earlier hashes and backend-only status below are historical.
-
-2026-10-20 FACTORY CLOCK/QUEUE FOUNDATION (feature/factory-production): accepted intake is on main d057ba2. Current existing executable SHA256DC434EBCE0ACA1E8F8389D9B2E0CE466D0A5E6F74DD1D5D0DE52D91628B7790E loads the separate original59-entry queue companion. The existing level builder prepares/copies it when missing; no art/contact rebuild is required. For this workspace the280-byte file is already prepared and installed. Shared/source suites pass, including14 clock/queue and105 source factory checks per visit. Live sheep-base attachment, output production and HUD remain unconnected; no new manual native replay is requested for this backend milestone. Older hashes and pending comparisons below are historical.
-
-2026-10-20 PART-O-MATIC INTAKE (unmerged feature/resource-receivers): accepted resource contact/damage is now merged on main7857ca1 and checkpoint/resource-contact-accepted-20261019. Current existing executable SHA2564148D4F2E07EF5DB6E1C4409A41043449797F85EE6A2ADC28556C2B89A5A3123 adds original upper-intake recycling and stock accounting through shared scene contacts; source/Training regressions pass, including36 source factory checks per visit. No art/contact/health preparation is needed. Launch normally, choose Campaign -> Stone Age -> level1 and use the existing B focus key for the Part-o-Matic. A short comparison of released boulder/sheep/spare-component consumption at its upper intake versus ordinary base contact is useful. Production, stock HUD, intake travel effects and sheep base routing remain incomplete. Do not repeat accepted three-boulder damage, carrying or navigation. Earlier headers/hashes below are historical.
-
-2026-10-19 COMPONENT HEALTH / DAMAGE COMPARISON (unmerged feature/resource-contact): current existing executable SHA256DCFEFD0BBA77EEB43F09E0376A283311DDB593F427B6FA5C39E136AAB8BE426B. The user has confirmed carrier push-away with a captured boulder and boulder breakage on tank impact; do not repeat those tests. Recovered normal-mode constructors now halve off-era component starting health while preserving model maximum. Live assembly health follows current membership. New shared/Training and source/menu suites pass, including35 shared health checks and89 source health/lifecycle checks per visit. Actual original player-tank members all have1024 health and zero armor: recovered distributed impact damage predicts640,256,then-128 per member after three full-health boulders, which the real native source simulation reproduces. Whole-tank death is not yet original-game-verified; the user recalls top-part loss. A focused comparison of successive fresh boulders on a fresh original four-part player tank would resolve this before altering the recovered rule. No fresh artwork/contact/health preparation is needed. Full effects, regeneration/status initialization and exact parented breakup timing remain incomplete. Keep this work isolated from accepted main. Launch the existing target normally with & .\native-prototype\bin\tanktics-stoneage-contact-review.exe; choose Campaign -> Stone Age -> level1.
-
-2026-10-19 AIRBORNE ASSEMBLY (user-accepted): implementation d13fa0e is merged on main ed101c7 and preserved by checkpoint/component-attraction-accepted-20261019. Its reviewed executable SHA2568F3FC1700A066B309354602CCEDC011ED922670887FAFA2B80F9387E2CBF0E49 restored candidate-state retirement and airborne component approach/contact assembly. The user confirmed visually identical close-range radar attachment and successful tank commands against the original game. No repeat comparison is pending. Exact collision/tie-order limits are in CRANE-GRABBING.md.
-
-2026-10-19 RESOURCE LIFECYCLE (user-accepted): implementation f68ac48 is merged on main599e1a2 and preserved at checkpoint/resource-carrier-accepted-20261019. The earlier reviewed executable SHA256635F25E212BF67A8F33428A930B077B72F2A29A0B6E5F51E77831CDF25D20233 supported whole-boulder and whole-sheep magnet pickup/carry/drop/repick and original component dismantling locks. Original source positions/art/contact packages remain preserved. No repeated resource comparison is pending. AI/receiver interactions, general contact wake and full tilted/animated collision remain incomplete. Earlier physical-control acceptance below remains valid.
-
-
-2026-10-19 LIVE PHYSICAL CONTROL CHECKPOINT (user-accepted 2026-10-19): existing native-prototype/bin/tanktics-stoneage-contact-review.exe SHA2569A6ADA3AB515734D48FD1544EA06A18650535768BC5B3AD09C21D08A9A0FA8AE. Launch normally with & .\native-prototype\bin\tanktics-stoneage-contact-review.exe and choose Campaign -> Stone Age -> level1. Mouse motion now flies the source carrier through shared physics; right-click toggles the magnet (armed-empty attracts eligible nearby parts, off releases). Left-click uses the world target beneath the body for player-tank selection and terrain orders. Camera follows the recovered predicted target with quarter-error correction; WASD/Alt+WASD speeds are unchanged and keyboard/inspection panning pauses follow until new crane input. Escape restores normal menu mouse mode and permits re-entry. Training retains its accepted controls. The user confirmed the control elements functional and similar to the original; no repeat comparison is pending. The source level and Training-opening integration suites pass on this exact build. No art/contact regeneration is required. Older pointer-control instructions/hashes below are historical.
-
-
-2026-10-19 normal carrier-filter checkpoint: existing executable SHA256482C6388796D54639EE6C58EF6C46B7BE854A64BAE1488CF320C427FDE9DCB24. The build now prepares the source1:0 input-table companion independently when missing. Existing art/contact caches need no regeneration. Normal filter/backend integration is verified; live SDL mouse positioning still uses the current pointer adapter. No manual replay is requested for this backend change. Earlier hashes below are historical.
-
-2026-10-19 carrier input-phase checkpoint: existing executable SHA256073D69F030EA9AA7DEB49B82B5350162F976BD905D4F7D791C01D674C0C202B0. Stone Age right-click pickup/drop now applies on the next normal49ms simulation tick. Live mouse positioning remains the current adapter; physical input stages are integrated separately, without a camera or zoom change. No assets need regeneration or new manual replay for this checkpoint. Earlier hashes below are historical.
-
-Normal menu launch/re-entry (2026-10-19): launch the existing updated executable without preview arguments, then use Main Menu -> Campaign -> Stone Age -> level1. Escape returns to Main Menu; the same menu path opens a fresh source-loaded scene again. This shares the verified window/audio/input handoff with Training1. Exact executable SHA256:BEA9698EEA9ECE0E319913434FBF6CC831269C31678D42E99FC7387D651076B0. No asset regeneration or additional manual gameplay replay is needed for this frontend-only change.
+Get the current source:
 
 ```powershell
-& .\native-prototype\bin\tanktics-stoneage-contact-review.exe
+git clone --branch codex/pc-display-aspects https://github.com/MikuruSaori/Tanktics.git
+cd Tanktics
 ```
 
-
-Source crane/component milestone (2026-10-19), user-verified for pathing, construction and general crane functionality: the existing level target now supports right-click pickup/drop, source loose-part physics, seeking/capture, compatible assembly and readiness changes. Run the build command below with -PrepareContacts once to regenerate the TNAP v2 era bindings; source terrain/contact/art placements are unchanged. Verified executable SHA256: 5217FF8170D615A2BB8A072A2504EAB69BEC5B8265BBC4088E26DADEB3F2CD2B. Launch the same --level-preview L:0 target below. F7 focuses player tanks; right-click a tank to remove its top radar, wait for capture, move over its remaining top and right-click to release. After reattachment, left-click the tank and issue a new movement order. Tab cycles source loose parts for pickup/carry/drop checks. Escape/F8 checks fresh re-entry. Source crane motion retains the existing pointer adapter; this is not full original carrier flight or mission gameplay. Earlier hashes below describe preceding milestones.
-
-
-Navigation follow-up (2026-10-19): the user still encountered a snow-corner snag in the previous build. The shared driver now excludes zero-clearance terrain corner routes and uses checked boundary recovery. Verified SHA256: `5A1EE0AD6E6116BEE443A4716857B37D31B609A18B27083DF048E1788AB7BA45`. Expanded snow-corner/recovery and shared/Training checks pass; the user has now verified that this build resolves the spotted snow-corner issue. Broader Stone Age gameplay and release acceptance remain pending. No contact/artwork regeneration is required. Repeat the specific snow route that failed, replace the destination while detouring and after arrival, then check Escape/F8 re-entry. Snow remains impassable. No full Training playthrough is requested. Earlier milestone hashes below are historical.
-
-## Stone Age level-loading review (unaccepted feature)
-
-With the existing menu/Training caches and retained dependencies present, run from the project root:
+Build with your compiler and SDL installation. Adjust these example paths to match your setup:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-level-review.ps1 -PrepareContacts
-& .\native-prototype\bin\tanktics-stoneage-contact-review.exe --level-preview L:0
+.\native-prototype\build.ps1 -Compiler ".\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe" -SDLRoot ".\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 ```
 
-This builds a separate executable using the `stoneage1-content` runtime package, preserving earlier review executables and accepted releases. Existing assets are reused; use `-PrepareAssets` explicitly after preparation changes, or for a missing package. The script runs `--level-loading-test` and checks source mappings/captured green-water pixels. F7 focuses the original player tanks: left-click either assembly to select it and display the existing original selection marker. Left-click a player tank, then terrain to issue a shared land-movement order; click another destination while moving to replace it. Shared component crane controls are enabled; mission rules remain disabled. Six powerups, two gates and two panels have contacts but still lack visual adapters. F1 focuses crates, F2 sheep, F3 enemy tanks, F4 switches, F5 boulders and F6 green liquid; repeat a category key to cycle. B focuses the Part-o-Matic, R a recovered structure, Tab cycles records, arrows/WASD pan, Alt+WASD pans3x, Home restores setup and Escape returns to the menu. F8 reopens the preview during this explicit development launch. Normal Campaign -> Training 1 remains available, including Alt+WASD. Zoom remains deferred. Water types1/4 are supported; types3/5 remain omitted. Source tests: `node .\native-prototype\test-stoneage-world.cjs`. Scope and unresolved original behavior are in `docs/PROGRESS.md`.
-
-Shared movement milestone (2026-10-19): use `-PrepareContacts` once after updating from TNCT v4; it rebuilds only the contact/setup package and reuses accepted visual assets. TNCT v5 retains original terrain/material/all16 water regions and72 components, with562 contact entries covering all557 source scene records, source identities and separate constructor runtime flags. Decode remains inert; the bounded level simulation advances only eligible player assemblies that receive an order. No Training scene data or substitute movement engine is used. The existing target is reused; accepted releases remain preserved.
-
-The optimized executable verified for this milestone has SHA256 `80E43C2AA8F1B91369D2E7224A1512B771E7E0197D3438702F0DC3E7034E3FEB`. A short manual check would now help assess the significant first Stone Age movement integration: F7, select each original player tank, click nearby clear terrain, change the destination during movement, check a blocked structure/tree direction, then Escape and F8 re-entry. Enemy tanks should remain unselectable. Compare steering and terrain response with the original if available. This is not a complete mission; resource motion/collection, gate/receiver transitions, AI, combat, crane and production remain pending. Existing tree/box/land-only movement approximations still apply. No full Training replay is requested.
-
-Manual camera check: launch the command above, press F7 and select either accepted player tank. Pan with normal WASD; hold either Alt key with the same direction to check3x speed, then release Alt to check immediate normal speed. Try diagonals and map edges, Home, Escape and F8 re-entry. Campaign -> Training can check the same camera control with established gameplay. Arrow-only speed should stay normal. Wheel zoom remains deferred.
-
-## Inputs
-
-- Windows x64, Node.js24 (tested24.22.0), a C++17 compiler and SDL3 development package.
-- Tested local dependencies: LLVM-MinGW20261006 UCRT x64 / Clang23.1.3 and SDL3 3.4.18 MinGW x64. Official release URLs and archive SHA256 values are in `docs/tested-dependencies.json`. Download/install dependencies only with the operator's approval; the existing project already has working local installations.
-- A locally owned compatible game data copy. The supported `tankdata.bin` SHA256 is `65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f`. Other builds fail the identity check rather than silently extracting wrong offsets.
-
-## Prepare a source checkout
-
-1. Put the owned game's data directory under `game/data/`, including `tankdata.bin` and `audio/` loose WAVs used by the inventory. Copy files; retain originals elsewhere. The native build does **not** need or execute the original `tanktics.exe` or `mss32.dll`.
-2. Provide SDL3 and the compiler locally, for example under `native-prototype/deps/`. Do not rerun `install-local-deps.ps1` over existing directories; it intentionally refuses to overwrite them. On a fresh machine its official-release download workflow needs internet access and installation approval. To reproduce the tested versions, use the pinned release metadata rather than the installer's moving `latest` selection.
-3. From the repository root, run (substitute your own dependency paths):
+The script prepares menu assets, builds the combined game, copies the required runtime libraries, and runs its frontend checks. Its output retains the historical filename `tanktics-menu.exe`; it runs the combined game:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build.ps1 `
-  -Compiler '.\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe' `
-  -SDLRoot '.\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32'
+.\native-prototype\bin\tanktics-menu.exe --lock-campaign
 ```
 
-The process-scoped execution-policy argument does not change system policy. The script derives graphics, PCM WAV wrappers, widget metadata and the few required localized strings directly from the owned archive, generates the excluded headers, compiles the native executable, deploys SDL/C++ runtime DLLs, and runs the menu tests. No previously exported asset, saved localization JSON, REA/Ghidra, Python or running original game is required for this build.
+The `--lock-campaign` option enables normal mission progression. Saves and settings live beside the local runtime and are not part of Git.
 
-If using CMake instead, first run the four preparation scripts (`prepare-assets.cjs`, `prepare-audio.cjs`, `prepare-sound-options.cjs`, `prepare-campaign-credits.cjs`), then configure with a suitable SDL3_DIR and C++ toolchain. CMake is optional and was not installed for this project. Keep the executable in `native-prototype/bin/` with its SDL and C++ runtime DLLs so executable-relative asset paths work. The tested/recommended Windows route is build.ps1.
+## Android
 
-## Run and test
+The current Android build targets **64-bit ARM devices running Android 9 or newer**.
+
+In addition to prepared runtime data, the build scripts expect the Android toolchain under `native-prototype/deps/android/`: JDK 17, the Android SDK with platform/build-tools 35, NDK 28.2.13676358, CMake 3.31.6, and the SDL 3.4.18 source tree. These dependencies are not downloaded by cloning this repository.
+
+Get the Android source:
 
 ```powershell
-.\native-prototype\bin\tanktics-menu.exe --self-test | Out-Host
-.\native-prototype\bin\tanktics-menu.exe --sound-options-test | Out-Host
-.\native-prototype\bin\tanktics-menu.exe --audio-test | Out-Host
-.\native-prototype\bin\tanktics-menu.exe
+git clone --branch codex/android-core-sync https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
+cd Tanktics-Android
 ```
 
-Audio tests require a working SDL playback device. The deliberate malformed-audio fixture is ordinary authored text in `native-prototype/tests/invalid-wave.txt`, not game audio. Settings persist only under `native-prototype/native-settings.ini`.
+Once the runtime and toolchain are prepared, create a full testing APK:
 
-Normal Windows launches use the GUI subsystem and open only the game window. The initial client size targets 1280 x 960, reduced proportionally when necessary to leave room on the primary display. Rendering remains a 640 x 480 logical canvas with nearest-neighbor scaling and letterboxing; the window remains resizable. Capture modes retain 640 x 480 for comparable regression images.
+```powershell
+.\scripts\build-android.ps1 -RuntimeRoot .
+```
 
-Interactive stdout, stderr and SDL diagnostics are saved to `native-prototype/tanktics.log`, replaced on each normal launch and excluded from Git. Fatal errors also display a message box. Native test/capture modes preserve their stdout/stderr for automation; piping to `Out-Host` makes PowerShell wait for the GUI executable and expose its exit code. The PowerShell build script uses this waiting behavior for its self-test. The CMake target also requests the Windows GUI subsystem, but the CMake build route has not been executed on this host.
+The output is `android/app/build/outputs/apk/debug/app-debug.apk`. This is a signed development package. Use a full build for a new device; `-UpdateOnly` packages are for existing installations with matching runtime data.
+
+## Common problems
+
+- **Missing game data, generated header, or media:** cloning the source does not supply the prepared runtime. Check the required folders above and the error's named input.
+- **Windows app fails before opening:** check that SDL3 and the compiler's required runtime DLLs are beside the executable.
+- **Android update will not install:** the installed app and new APK must have compatible signing certificates. Back up saves before uninstalling an existing copy.
 
 ## Relocate an existing working copy
 
-The permanent workspace uses a `OneDrive\Documents\Projects\Tanktics` layout under the operator's profile; any writable checkout location is supported. Copy the entire working directory, including hidden `.git`, local `game/`, dependency folders, research and known-good backups. Keep the original copy until verification is complete. Do not reinstall existing dependencies or merge generated build directories from different locations.
+Keep the runtime's relative folder structure intact. Move the prepared project as a unit, then update shortcuts and local toolchain paths. Back up saves and settings first. Generated assets and dependencies must move with the copy; Git alone does not contain them.
 
-Open PowerShell at the new repository root and run the relative build command above. Dependency arguments resolve against the calling directory before the build script changes directories. Runtime assets resolve relative to the executable. Optional CMake build trees must be freshly configured in a new directory because CMake caches absolute paths.
-
-Verify Git with `git status --short`, `git branch -vv`, `git remote -v` and `git fsck --full`. The existing origin is `https://github.com/MikuruSaori/Tanktics.git`; retain its history. If Git is not on PATH, invoke the existing installation, for example `& "$env:ProgramFiles\Git\cmd\git.exe" status --short`.
-
-Run the native modes and established-checkout suites listed here. `test-audio-assets.cjs` always verifies `game/` against `manifest.json`; set `$env:TANKTICS_ORIGINAL_ROOT` to a separately retained source directory to verify that copy too. Its report counts only the copies actually checked.
-
-Historical evidence, logs, packaged dependency debug strings and known-good backups can contain former absolute paths. Preserve these as provenance; they are not active build inputs. Project-local Codex instructions should use repository-relative paths. REA/Ghidra are research tools and are not needed to build; their external installation and MCP configuration remain outside this repository. Keep commercial assets, dependencies, generated reports, settings and binaries excluded by the source allowlist.
-
-Relocation verified on 2026-10-15 using the retained LLVM-MinGW/Clang 23.1.3 and SDL3 3.4.18 packages, Node.js 24.22.0 and the existing Git installation. REA reported Ghidra 12.1.4 and its Java runtime available. The relative build and a standalone application launch succeeded at the new location.
-
-Regression results: 28 native menu checks, 6 sound-event checks, 16 Sound Options checks, 115 audio checks, 20 audio source/integrity checks, 15 archive checks, 20 graphics checks, 46 menu-asset checks and localization validation passed. Ten menu captures matched retained baselines byte for byte; Sound Options matched all 307, 200 rendered pixels. All 26 local game files matched their manifest, and retained backup hashes passed. No gameplay or slider implementation changed. The separately retained source copy is optional and was not part of this relocation run.
-
-The established checkout additionally supports `node native-prototype/validate-sound-options.cjs`, `node native-prototype/run-audio-validation.cjs` and `node native-prototype/test-audio-assets.cjs`. These compare with historical local snapshots, captured BMPs, extracted manifests and known-good backups that are deliberately excluded from Git. A fresh checkout can run the three native test modes above; baseline/integrity suites need the corresponding retained local evidence or a separately reviewed new baseline. They must not be described as passing on a fresh clone without those inputs.
-
-The Campaign/Credits working version also supports `--menus-test | Out-Host` and `node native-prototype/validate-campaign-credits.cjs`. This prepares and validates eight original layouts with original progression locks. Briefing/gameplay and save/load remain unavailable. See `native-prototype/campaign-credits-findings.md`.
-
-Current limits: temporary help/credits font, missing CD soundtrack, unreconstructed additional screens and gameplay. Source copying does not grant permission to distribute the commercial game data. See authored research notes for the evidence behind reconstructed behavior.
-
-## Separate terrain research preview
-
-Original red/orange floor-switch blinking is accepted as **v0.3.7**, application source `b814a4b`, on main. The animation build and inspection commands below remain current; their pending-acceptance status is superseded. This promotion adds documentation only.
-
-The `research/switch-idle-animation` working build adds original red/orange floor-switch blinking, pending acceptance. Build now also copies `training1-idle-blink.bin`. The existing launch and I inspection controls are unchanged; `--capture-idle` retains 33ms ticks and now evaluates switch phase from elapsed time as well. See [animation evidence and nominal timing limits](TRAINING-IDLE-ASSETS.md#switch-idle-animation-continuation).
-
-The added Training idle gates/panels/switches and opaque-black correction are accepted as **v0.3.6** (application source `9566e0f`). Main is the accepted branch; earlier pending-acceptance descriptions below retain historical scope. Build/inspection commands remain the same. Mesh rendering approximations and missing gameplay interaction remain documented in [idle asset findings](TRAINING-IDLE-ASSETS.md).
-
-The current `research/training-idle-assets` working build adds 29 idle gate/panel/switch objects, pending visual acceptance. `build-world.ps1` also prepares/copies `training1-idle-front.bin` and `training1-idle-back.bin`. Launch `native-prototype/bin/tanktics-world.exe --inspect-at 1800 1040` to inspect the wooden gates beside the verified grove. I cycles the new objects; `node native-prototype/test-world-idle.cjs` checks geometry/placement/cache integration and native captures. `--capture-idle FILE.bmp X Y TICK` explicitly includes the added layer; earlier capture modes retain accepted controls. Model rasterization/shading remain temporary approximations, and these objects have no gameplay interaction yet. See [idle asset evidence and limits](TRAINING-IDLE-ASSETS.md). Main/v0.3.5 remain preserved.
-
-Scenery integration is accepted in **v0.3.4**, application source `e405f08`. Normal launch includes all 200 first Training grid-scenery instances. The user confirmed accuracy against the original game after inspecting the lower-right grove; the pending-acceptance wording in the historical working-build paragraph below is superseded. Promotion changes documentation only and does not rerun the preceding tests. v0.3.3 remains available as the terrain/water recovery point.
-
-Location-audit controls: `native-prototype/bin/tanktics-world.exe --inspect-at 1560 1000` opens the existing lower-right grove. `node native-prototype/audit-scenery-locations.cjs` sweeps the native map and writes excluded full-map/candidate-grove PNGs and source/cache coverage metadata. Yellow/cyan rectangles in the marked map indicate startup/grove views. `--capture-at FILE.bmp X Y TICK` accepts an in-bounds camera and a water tick from 0..10000. These are inspection controls; Home retains accepted setup framing.
-
-The current research-branch working build adds 200 first Training scenery instances and awaits visual acceptance. Build preparation now generates/copies `training1-scenery.bin`. Normal launch includes scenery; B cycles eleven scenery views, N water views, Home restores accepted framing. Run `node native-prototype/test-world-scenery.cjs` for focused validation or launch `native-prototype/bin/tanktics-world.exe --scenery-test`. Legacy capture modes retain terrain/water-only controls; `--capture-scene FILE.bmp` and `--capture-scenery FILE.bmp TYPE TICK` include scenery. See [scenery findings](STATIC-SCENE-MODELS.md) for evidence and rounding/order limits. The recovery milestone remains `v0.3.3` until acceptance. The milestone descriptions below retain their historical scope.
-
-The development branch includes a first Training terrain viewer, independent of the stable menu application. With the same owned game files and retained dependencies, run from the repository root:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\native-prototype\build-world.ps1
-node .\native-prototype\test-world-preview.cjs
-& .\native-prototype\bin\tanktics-world.exe
-```
-
-Use WASD/arrows to pan, Home to restore setup framing and Esc to close. Build arguments `-Compiler` and `-SDLRoot` support other local dependency locations. The viewer reads `bin/world-assets/training1.bin` relative to its executable; the build creates that local asset and copies the required runtime DLLs. It does not replace `tanktics-menu.exe`. Ground is precomposed from original tile pieces during asset preparation. Accepted milestone `v0.3.1` adds original transition artwork/rules; run `node native-prototype/test-terrain-materials.cjs` for its focused checks. Accepted milestone `v0.3.2` restores original setup framing; run `node native-prototype/test-world-camera.cjs` for focused checks. Accepted milestone `v0.3.3` additionally generates `training1-water.bin` beside the terrain cache. Run `node native-prototype/test-world-water.cjs` for data/native capture checks, and launch `tanktics-world.exe --water-test` to start over a pond. N cycles the three water views; Home still restores setup framing. See [water findings](WATER-RENDERING.md) for original evidence and portable-renderer limitations. Player/object following, scripted tours and objects remain pending. See [camera findings](STARTING-CAMERA.md). See [world-rendering findings](WORLD-RENDERING.md) and [blending findings](TERRAIN-BLENDING.md) for evidence and validation limits. All generated files remain excluded from Git.
-
-## Tank component inspection working build
-
-Branch `research/tank-components` adds the seven loose Training pieces, pending visual acceptance. Build with `native-prototype/build-world.ps1`, test with `node native-prototype/test-world-components.cjs`, and launch `native-prototype/bin/tanktics-world.exe --components-test` from the repository root. T cycles pieces; Shift+arrows moves in world X/Z; Q/E turns; F stacks a compatible loose part on another at the same grid cell; R resets. These are temporary inspection controls; original crane/physics, powered tank behavior and gameplay remain unported. See [component evidence and limits](TANK-COMPONENTS.md). Main/v0.3.7 remain the accepted recovery point.
-
-Tank inspection follow-up: radar dish runtime recoloring is restored to black. Press **G** to reset and assemble a four-part example automatically; **R** separates/resets the parts again. These remain temporary inspection controls.
-
-## Switch and timed gate inspection
-
-Tank component rendering/assembly inspection is accepted as `v0.3.8` (application `f9e883e`). The new `research/switch-gate-interaction` build adds switch activation and the original timed switch/gate1 connection, pending acceptance. Launch `native-prototype/bin/tanktics-world.exe --components-test` from the repository root, then press **P** for a reset-and-place gate demonstration. Shift+arrows moves the sample away; wait for the remaining timer and gate closing. G/R reset the sample/all pieces and interactions. Tutorial prerequisites are bypassed explicitly; gate2 progression, physical gate blocking, original input, audio and full simulation remain unported. Run `node native-prototype/test-world-interactions.cjs`; see [evidence and limitations](SWITCH-GATE-INTERACTION.md).
-
-## Training progression test
-
-On `feature/training-progression`, launch `native-prototype/bin/tanktics-world.exe --training-test` from the repository root. G builds the initial three-part tank; Shift+arrows moves it, Space skips narration, U splits a group for track replacement, T selects parts and F stacks at the same cell. R resets the lesson. The recovered scheduler now controls lesson transitions, part releases and both gates. `--components-test` retains the older bypass demo. See [controls, validation and limits](TRAINING-PROGRESSION.md). Original controls/physics, audio and material effects remain unfinished; this build awaits user verification.
-
-## Crane grabbing test
-
-Build with `native-prototype/build-world.ps1`, then launch `native-prototype/bin/tanktics-world.exe --crane-test` from the repository root. Right-click a part to grab, move the mouse, then right-click to drop. Compatible parts attach automatically; grabbing a tank takes its top part. WASD pans while carrying; T focuses another part; R resets. `--training-test` also supports grabbing, with tutorial narration/control locks and protected parts enforced. Right-click and motion/falling behavior are temporary inspection approximations. Run `node native-prototype/test-world-crane.cjs`. See [crane findings and limits](CRANE-GRABBING.md). The previous tutorial build is preserved at `checkpoint/training-progression`; its later validation is deferred while this feature is tested.
-
-## Training presentation follow-up
-
-The working `feature/training-interaction-polish` adds original command cursor meshes and selection artwork, centered original-font Training messages, closer switch occupancy and a discrete-contact assembly correction. Build with `native-prototype/build-world.ps1`, then launch `native-prototype/bin/tanktics-world.exe --training-test`. Left-click a completed tank to select it and then terrain to order movement; right-click still grabs/drops. G builds the starting tank, R resets and Space skips narration. Original input ownership and full message reveal/history remain incomplete. See [presentation findings](TRAINING-PRESENTATION.md). New asset/render runners are `node native-prototype/test-world-command-markers.cjs` and `node native-prototype/test-world-training-text.cjs`; commercial data are generated locally and excluded from Git.
-
-## Training text and original sidebar
-
-The active `feature/training-narration-sidebar` restores top-of-play-area original-font text with gradual reveal/typing sound and the original Stone Age frame/idle widgets. Launch `native-prototype/bin/tanktics-world.exe --training-test`; F1 toggles the temporary debug controls. G builds the initial tank, R resets, Space advances narration, left-click selects/orders and right-click grabs/drops. The sidebar is currently artwork: live minimap, health readouts, panel commands and Partomatic simulation are pending. Run `node native-prototype/test-world-gameplay-sidebar.cjs`, `node native-prototype/test-world-training-text.cjs`, and the integrated audio runner. The new `--training-ui-input-test` checks world aperture input at three window shapes.
-
-Training dialogue follow-up on `feature/training-dialogue-skip`: instructions now replace preceding text. **Enter/keypad Enter** skips the current dialogue/camera sequence to the next playable control handoff; **Space** keeps single-dialogue advancement. Enter does not complete assembly, button or route objectives. This skip is an explicitly requested modernization.
-
-## Menu-integrated Training working branch
-
-On `feature/training-menu-integration`, launch `& .\native-prototype\bin\tanktics-menu.exe` from the project root, then choose Campaign ? Training ? first level. Right-click picks up/drops parts; left-click selects a completed tank and orders movement. WASD/arrows pan, Home restores framing, Space advances narration and the accepted Enter modernization skips to a playable handoff. Escape returns to Main Menu. Inspection assembly/teleport/reset shortcuts are disabled in this path.
-
-Automation currently reaches the first switch. The user verified progression to switch 2 by assembling a new tank outside switch 1; the failed direct-route test is not a tutorial blocker. Gameplay uses a temporary system pointer until the original crane ground-shadow targeting is implemented. Later Training remains incomplete. No selection/exit completion is awarded. See PROGRESS.md for exact scope and acceptance status.
-
-The menu build now compiles `main.cpp` and `world-preview.cpp` with `TANKTICS_WORLD_LIBRARY`. Both the PowerShell and CMake definitions reflect this. Local Training caches/runtime DLLs are still required: prepare them with the existing world build before building the menu on a fresh workspace. They are not committed. No asset preparation is needed merely to run the installed working build.
-
-Targeted checks on the combined executable: `--training-integration-test` exercises fresh visits, normal player-action APIs through switch 1 and scene return; `--world-self-test` runs the existing world suites from that same compiled module. Existing `--self-test`, `--menus-test`, `--sound-options-test` and `--audio-test` retain their menu meanings. Await GUI-subsystem tests via Node child_process or PowerShell piping, as described above.
-
-
-Carrier contact metadata (2026-10-19): existing build-world.ps1 now copies generated training1-carrier-contact.bin alongside the unchanged crane artwork. build-level-review.ps1 prepares this small shared companion when missing. It contains source magnet mass/bounds, with no level positions or tutorial records. To regenerate only this metadata/art package, run node native-prototype/prepare-crane.cjs and copy native-prototype/world-assets/training1-carrier-contact.bin into native-prototype/bin/world-assets/. Older artwork caches remain readable, with original rig physics unavailable until the companion is installed.
-
-The existing native executable accepts --world-seeking-test for the focused shared seeking/carrier suite. Use it when only command/capture/release behavior changed; --world-self-test retains the broader shared-engine suite. Neither is a mission playthrough.
-
-
-Acceptance update (2026-10-19): the user confirmed in the original game that three boulders destroy all tank parts and approved merging implementation975f255. The earlier tentative top-only recollection and requests for that comparison are resolved. Prior native suites remain valid; no unchanged tests were rerun for this acceptance record.
-
-
-Source factory sidebar (2026-10-20): the existing Stone Age target now uses the original era0 sidebar cache, bin/world-assets/training1-gameplay-sidebar.bin. Its historical Training filename identifies shared resource0:0 artwork, not Training scene/collision data. build-level-review.ps1 prepares/copies it only when missing. Existing factory definitions/meshes and accepted world/contact caches are reused; this HUD integration requires no asset regeneration. The source loop uses the original sidebar aperture with live stock/progress and a read-only queue preview.
-
-Source combat (2026-10-20): run node native-prototype/prepare-source-combat.cjs only when preparing missing/new companions. It reads the owned archive and pinned original executable, writes shared-source-combat.bin (6889 bytes) and shared-source-combat-meshes.bin (72764 bytes) into world-assets and bin/world-assets, without changing accepted level/contact art. node native-prototype/test-source-combat.cjs checks preparation provenance. build-level-review.ps1 prepares only missing companions. Existing --level-loading-test includes29 source weapon/context/flight/impact checks per visit; --world-self-test retains shared regressions. GUI tests must be awaited through Node spawnSync or PowerShell piping. Normal source play now accepts Ctrl-left-click attacks beneath the physical bird; direct weapon8 range0?7 and artillery2 range6?14. Moving to terrain cancels attacks; out-of-range attacks currently wait in place. Manual acceptance is pending on feature/source-combat; main remains the recovery point.
-
-Combat feedback/control checkpoint (2026-10-20): the same Stone Age executable now connects shared engine/response/crane/wing audio and original local stack settling. P pauses source simulation and releases the mouse; P resumes capture and gameplay. Hold C to retain crane speed, V to accelerate; Stone Age WASD camera panning is disabled. Source routing uses transient indexed/memoized geometry with unchanged native passability checks; worst-case synchronous stalls remain an open task. --level-loading-test now covers37 new feedback/control checks plus19 source input/pause checks per visit. No new asset cache, dependency or executable is required. Manual checking is deferred at the user?s request; see PROGRESS.md for the exact current hash and remaining scope.
-
-2026-10-20 camera-shake checkpoint: optimized existing review target SHA25670F2E9B4CD160B014E8C048EC872B9B9B340A8819E940C94BE00ED6775146D94; --world-self-test and --level-loading-test exit0. New31 shared/10 source shake checks per visit; retained suites pass. Training opening remains historical on5CEDBF78.
-
-2026-10-20 factory-emission checkpoint: warning-free optimized existing review target SHA256 D035D2453E0C1ADB05F647225D9CB64052D86C259075D6C9308B64E3A5E9E7F0; --world-self-test, --level-loading-test and --training-integration-test exit 0. New 83 source emission/RNG/lifecycle checks per visit; shared factory-health checks now 137. All four eras render and clean up. Assets were not regenerated. Normal gameplay factory damage remains gated.
-
-2026-10-21 final mesh-binding checkpoint: warning-free optimized existing review target SHA2566EB7759D8275C1F8D8120F17326A64880F898FC34B060EE8139B96303FB39A30. --world-self-test, --level-loading-test and --training-integration-test all exit0 via Node spawnSync. New11 source instance-mesh/cache checks per visit and retained83 factory-emission checks per visit pass. Policy review covers206 authored files; diff whitespace check passes. No assets regenerated, full mission/manual comparison run or release promoted.
-
-2026-10-21 sprite primitive override: optimized existing review target SHA2562A6E04651AA2780F4DD338BA9BDD009B377AAD93122A24DCB6716E695FA8E7C1; shared/source suites exit0. New20 source checks per visit plus retained suites pass. New original625 triangle companion1160 bytes is generated locally by prepare-destruction-effects.cjs; builder checks its presence. Training opening remains historical on6EB7759D.
-
-2026-10-21 corrected component-emission milestone: warning-free optimized existing target SHA256BCFC29FEF3BCEABC0104CAD7C4388833CC570EECAA684EAC8A20E12212D4461B. Shared/source/Training-opening suites all exit0. New38 source component-emission and21 sprite-context checks per visit plus retained83 factory checks pass. This supersedes the triangle interpretation from2A6E0465: context0x8009 preserves animated sprites under face flags. No triangle companion is now generated/required. Policy review208 authored paths; assets/raw evidence remain excluded.
-
-2026-10-21 boulder-effects milestone: warning-free optimized existing target SHA25691980478CB2DC6FF019B9497F19588F4F3146C57B11DFD844ED67199483124CD. Shared/source suites exit0 with37 new source boulder checks per visit; retained38 component/21 sprite-context/83 factory checks per visit pass. No asset regeneration. Policy209 authored paths; Training opening remains historical onBCFC29FE.
-
-2026-10-21 sheep/resource-effects checkpoint: warning-free optimized existing target SHA2565B8BCEB5B166C4FD5C83A2F7CFE33212ACD8041FB189243F5F6F446041228F49. Shared/source/Training-opening suites all exit0 with51 new source sheep checks per visit and retained37 boulder/38 component/21 sprite-context/83 factory checks. Separate sheep companion10740 bytes is generated locally; primary sprite cache format is unchanged. Policy209 authored paths. No full mission or manual original comparison.
-
-The combined executable accepts `--world-boat-navigation-test` for focused original boat/land liquid permissions, deferred recipe snapshots, campaign briefing handoff, actual water-route completion and original patrol continuation. It runs without a gameplay window. This is suitable for fast unoptimized iteration; use the normal optimized full source/Training regressions before installing a changed playable build.
-
-The combined executable accepts `--world-command-queue-test` for the recovered eleven-byte local command codec and128-slot frame publication queue. It checks currently migrated move6/stop7/actor-attack8 delivery, capacity/FIFO/coalescing, pause, wrapper reuse, command acknowledgement, group/solo routing, controller readiness, catapult/turret behavior, campaign reinforcement assault and Training2 automatic fire. It runs without a gameplay window. This publication boundary is integrated in normal source missions; the separate native actor-before-physics/VM ordering and other crane/network packet families remain pending.
-
-
-## Enhanced movie and CD soundtrack playback (2026-10-29)
-
-The combined frontend now decodes the user's seven approved1280x960 MP4s directly from `game/media-enhanced/real-esrgan-1280x960`, using Windows Media Foundation (Windows10/11) and SDL presentation/audio. The native startup order remains Interplay, DMA, game intro. Ordinary fresh keys, mouse clicks and controller buttons skip; volume/media keys do not. Native movie action81 retains its pending slot until local victory returns from the scene. Slots2/3/4 map dragon/heli/saucer for the corresponding later campaign events. These events do not unlock or implement those campaign levels. Supplied exit.mp4 is a promotional outro, played after confirmed application exit. The original slot5 end.avi is absent; it is not the promotional exit video. Originals remain unchanged. Enhanced artwork/outro adoption is recorded separately in MODERNIZATIONS.md.
-
-All eleven supplied CD WAVs remain in `game/data/audio/music`. The callback-driven SDL soundtrack streams bounded blocks and loops without loading whole tracks. Original zero-based CD table indices are translated to physical filenames: initial frontend02, later/general frontend12, era menus03..06, gameplay07..10, Time Trial11. Training1/2 use Stone-era gameplay music. Music uses its saved/live AUDIOVOL slider, independently of FX; gameplay retains original half master gain and general track12's five-unit trim. Mission outcomes stop the CD channel before their existing digital win/loss sound. Native pause/outcome fade envelopes are not claimed as recovered by this first integration.
-
-Windows frontend builds link `mfplat`, `mfreadwrite`, `mfuuid` and `ole32` in addition to SDL3. Movie PCM retains each supplied stream's actual sample rate/channel count; no external player, Python, FFmpeg process or new raw-frame cache is needed at runtime. The historical prepare-startup.py/raw-cache player remains available only for recovery/regression; it does not supply normal enhanced playback. Commercial media, decoded captures and runtime binaries remain excluded from Git.
-
-`--startup-test` verifies every supplied video frame and audio stream, real rendering/skip/controller behavior, all eleven music streams, native track transitions and live gain/mute. `--sound-options-test` checks separate slider callbacks and saved settings. Tests use the existing hidden window and do not write normal preferences.
-
-Small cannon sprite companion (2026-10-23): `node native-prototype/prepare-source-combat.cjs --weapon16` now prepares `shared-source-combat-weapon16-sprites.bin` (TNW6 version2). It retains the original recoil meshes plus model193 cached sprite1 and sprite-derived bounds. `build-level-review.ps1` prepares this new companion if missing; the older `shared-source-combat-weapon16.bin` remains available for recovery executables. Generated commercial artwork stays local and excluded from Git.
-
-Stone Age2 source foundation (2026-10-23): `node native-prototype/prepare-level.cjs L:1 --foundation` prepares original data/art/contact/mission companions locally. `build-level-review.ps1` copies its22 companions when missing. `node native-prototype/test-campaign-foundations.cjs --prepared` verifies source provenance and the copied packages. This foundation does not unlock Stone Age2: weapon20 rapid-projectile combat and quicksand disturbance/learning remain integration dependencies.
-
-Weapon20 recovery catalog (2026-10-23): `node native-prototype/prepare-source-combat.cjs --weapon20` prepares `shared-source-combat-weapon20.bin` with the actual type15/model195 mesh,1010 firing program, raw37 H trail/54 O impact sprites and seven original shade banks. `node native-prototype/test-source-combat.cjs` verifies its bytes against the owned archive. Weapon20 is not a large cannon and is not live yet; runtime callbacks remain a separate integration step.
-
-Weapon20 catalog version2 adds the original aura fallback and uses the actual model634 smoke atlas14 binding;20:0 TB=1 is stale for this graphic. The build detects/regenerates older version1 caches. The bounded decoder and lazy trail/impact services are under verification; this does not yet enable the live weapon recipe.
-
-2026-10-23 scenery flame impact companion: existing prepare-destruction-effects.cjs --scenery-flame-impact writes excluded shared-scenery-flame-impact.bin to both world-assets paths. This retains model635, sequence38, eight two-update minus/slot4 frames from original atlas6; build-level-review.ps1 prepares the companion when absent. Persistent part-fire catalog and recovery builds remain unchanged.
-
-
-## Focused cannon launch regression
-
-The combined executable accepts --world-cannon-launch-test for original precision1 analytic vectors and ordinary StoneAge1 cannon emission, muzzle movement, cadence, billboard artwork and allocation checks. This is an automated existing-level test, with no new gameplay control or separate application. Use it during cannon development; run the relevant optimized shared/normal lifecycle gates before installing a normal build.
-
-
-`native-prototype/bin/tanktics-world.exe --world-deployment-target-test` runs the noninteractive original targeting registry and ordinary reinforcement begin/strict-contact/landing/automatic-acquisition lifecycle checks using StoneAge1 data. The broader command-queue regression includes these checks as well.
-
-
-`native-prototype/bin/tanktics-world.exe --world-tank-response-test` runs native response-policy/backend and ordinary radar departure/attachment, actor identity, PCM queue and audio-lifetime checks. Tests use the actual audio channel at zero FX volume.
-
-
-## Native campaign saves (2026-11-08)
-
-The normal Tanktics application now supports the original SaveGame and LoadGame buttons in Campaign and mission-selection menus. Pick one of ten slots,type a name and pressEnter;Escape cancels. Existing named slots ask for confirmation. With controller,Dpad navigates,Cross selects/confirms,andCircle cancels/returns;opening an editor requires a separate gesture tosave. An empty name uses the native????? fallback.
-
-These are original campaign/profile saves:earned progression,difficulty,selected campaign and slot name. The native format stores72bytes in saves/SAVE.000 through saves/SAVE.009 under the native-prototype application folder. Development level access remains independent. Existing game/Downloads material is not modified. SeePROGRESS.md for exact installed identity and TKT-056 manual validation.
-
-The existing artwork validator now targets the combined executable. Optional TANKTICS_RUNTIME_HOME,TANKTICS_TEST_EXE andTANKTICS_VALIDATION_OUTPUT environment variables select an existing runtime,staging executable and test-output directory. Its original-indexed image comparison includes both slot layouts and uses a read-only empty-slot fixture;menu/file tests write only owned temporary files. All these are development checks,not a separate user application.
-
-### Native Standard/Tough profile
-
-Choose Standard or Tough in the original main menu before launching a mission. The selected (or loaded) native profile now reaches component construction and the HEALTH sidebar. Original Standard halves current health for components whose era differs from the local player; Tough keeps full current health. Maximum health, armor and damage formulas are unchanged. Factory output and reinforcements use the same captured scene profile. `--world-difficulty-test` validates the authored Stone Age1 dual-mode route plus shared constructor, damage, sidebar and Training7 reinforcement regressions.
-
-
-The original result/high-score frontend also reads the supplied `game/data/hstable` as its initial score table. Keep that owned file alongside the archive; it is not committed. The port saves changes to `native-prototype/saves/hstable`, leaving the supplied table intact. `verify-source-build.cjs` includes this owned data dependency in its local build check.
-
-## Android audio resume recovery
-
-The Android build automatically runs `scripts/prepare-android-audio.cjs` on the extracted SDL3.4.18 source before compiling. It connects synchronous AAudio foreground-start failures to SDL's existing error callback and audio-thread stream reconstruction. The altered dependency source is marked, an unpatched local sidecar is retained, and the preparation is idempotent and rejects unexpected source structure. SDL dependency files remain excluded from Git; the authored preparation and test are tracked.
-
-`node android/tests/audio-resume.cjs` compiles the actual shipped resume/error functions with controlled OS-start failures and real SDL atomics/semaphores. `--baseline` exercises the unpatched dependency and is expected to fail at the missing recovery handoff. Set `TANKTICS_RUNTIME_HOME` when the owned runtime/dependency root is outside the usual worktree layout. This fixture does not operate a phone or substitute for a normal lock/unlock audio check.
+See the [project map](PROJECT-MAP.md) for the source and asset layout.
