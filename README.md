@@ -49,7 +49,7 @@ Open **Options > New Stuff** from the main menu, or **New Stuff** while paused. 
 | Tanks Push Parts | Lets friendly and enemy tanks push past loose parts and powerups instead of treating them as route obstacles; dense piles can still jam |
 | Group Selection | Drag a box to select friendly tanks together; tanks inside glow green before release. Use Shift + left-drag on PC, L2 + Cross-drag on controller, or long-press and drag on mobile |
 
-All are enabled by default except **Camera Zoom**. Existing saved preferences are preserved.
+All are enabled by default except **Camera Zoom**.
 
 ## Report a problem
 
