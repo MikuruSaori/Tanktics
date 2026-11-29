@@ -14,7 +14,7 @@ if($LASTEXITCODE -ne 0){throw 'Sound Options preparation failed'}
 node .\prepare-campaign-credits.cjs
 if($LASTEXITCODE -ne 0){throw 'Campaign/Credits preparation failed'}
 New-Item -ItemType Directory -Force -Path .\bin | Out-Null
-& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-menu.exe'
+& $Compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-mwindows' '-Wl,--stack,16777216' '-DTANKTICS_WORLD_LIBRARY' 'main.cpp' 'world-preview.cpp' "-I$SDLRoot\include" "-L$SDLRoot\lib" '-lSDL3' '-lmfplat' '-lmfreadwrite' '-lmfuuid' '-lole32' '-o' 'bin\tanktics-menu.exe'
 if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
 Copy-Item -LiteralPath "$SDLRoot\bin\SDL3.dll" -Destination .\bin\SDL3.dll
 # LLVM-MinGW dynamically links these C++/exception runtimes by default.

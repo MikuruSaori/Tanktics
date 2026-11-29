@@ -282,6 +282,11 @@
     "native-prototype/menu-list-scroll.h",
     "native-prototype/group-selection.h",
     "docs/CRASH-AUDIT.md",
-    "native-prototype/world-sticky-charge-audit.h"
+    "native-prototype/world-sticky-charge-audit.h",
+    "scripts/prepare-owned-game.cjs",
+    "scripts/setup.ps1",
+    "scripts/install-windows.ps1",
+    "scripts/setup-launcher.cs",
+    "scripts/build-setup.ps1"
   ]
 }
