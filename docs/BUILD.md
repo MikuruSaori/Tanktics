@@ -1,83 +1,117 @@
-# Build and run Tanktics
+# Set up and build Tanktics
 
-The current port has separate [Windows](https://github.com/MikuruSaori/Tanktics/tree/codex/pc-display-aspects) and [Android](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync) source branches. Use the branch for the platform you want to build.
+You need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
 
-## If you already have a test build
+## Windows: easiest setup
 
-**Windows:** use the Tanktics shortcut supplied with the build. Keep the executable together with its runtime libraries and game-data folders.
+Requires **64-bit Windows 10 or 11**. The setup launcher is currently a preview.
 
-**Android:** open the supplied APK on the phone and choose Install. If Android asks, allow installation from the app you used to open the file. The full testing APK contains its runtime data; an update-only APK requires an existing installation with matching data. Gesture instructions are under **Controls > Help**, accessible from the main menu or pause menu.
+1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe)
+2. Open it and choose your original game folder with **Folder...**, or its RIP archive with **ZIP...**
+3. Choose an empty installation folder and click **Install Tanktics**
+4. When setup finishes, use the **Tanktics** desktop shortcut
 
-There is no public installer download on this repository yet.
+Setup reads your original game files, downloads the port source and build tools, imports the upscaled movies and recovered CD soundtrack, prepares the game assets, and builds the Windows application. It does not run the old game executable or change your original copy. An internet connection is needed for setup; the finished game works offline. The first build can take a while and needs several gigabytes of free space. Detailed progress is saved in `setup.log` inside the installation folder.
 
-## Before building from source
+Setup installs into your user folder without requiring a system-wide compiler or Node.js installation. It preserves an existing Tanktics desktop shortcut, using `Tanktics (Native)` if necessary. Choose a fresh folder; this first setup version does not overwrite an existing installation or migrate saves.
 
-You need your own copy of the original game. Commercial assets, generated game-data caches, generated headers, and downloaded dependencies are excluded from Git.
+### Starting from a CD or ISO
 
-A fresh clone is **not yet a ready-to-build game folder**. The build commands below assume a prepared local runtime: original data under `game/`, generated menu assets under `native-prototype/assets/`, world caches under `native-prototype/bin/world-assets/`, and the generated headers and media used by the selected branch. The `prepare-*.cjs` scripts contain the asset-preparation tools; some expect earlier generated inputs. A complete clean-clone setup workflow is still being developed.
+Install or extract your original game first, then choose the resulting Tanktics folder. **The setup launcher does not directly unpack disc images or InstallShield installers yet.** A disc image may contain an installer rather than the finished game files. Some images described as ISO releases are actually CloneCD `.ccd/.img/.sub` sets.
 
-All commands below run from the repository root.
+The selected game folder must contain:
 
-## Windows
+```text
+tanktics.exe
+data/
+  tankdata.bin
+  hstable
+  audio/
+    stnwin.wav   stnlose.wav
+    medwin.wav   medlose.wav
+    modwin.wav   modlose.wav
+    futwin.wav   futlose.wav
+```
 
-Requirements:
+The folder picker can find this layout inside a containing folder or ZIP. The command-line setup below expects the folder directly containing `tanktics.exe`.
 
-- 64-bit Windows
-- A C++17 compiler compatible with the project's MinGW build scripts
-- SDL3 development files for the same architecture (current development uses SDL 3.4.18)
-- Node.js and PowerShell
-- The prepared game data and media described above
+### Supported original version
 
-Get the current source:
+The asset readers currently support the English edition with these SHA-256 hashes:
+
+| Original file | SHA-256 |
+| --- | --- |
+| `tanktics.exe` | `efb9650fa28756d04a8d6cbbbd6844c5ad6b32b4dfffb8af6672aa96e83d4d10` |
+| `data/tankdata.bin` | `65e90b5f90706821a297b86010d70d7eabf01b66109f24f3026b83b275ca9f6f` |
+
+Setup checks these files and reports unsupported versions instead of silently preparing incompatible data. It never downloads the original game executable or archive.
+
+## Movies and music
+
+Setup automatically downloads the separate [Tanktics media pack](https://github.com/MikuruSaori/Tanktics/releases/download/media-v1/Tanktics-Media.zip). It contains all seven upscaled movies and eleven recovered CD music tracks. The original RIP used for development lacked the full CD soundtrack; the media pack supplies it without requiring you to rip the CD separately.
+
+The media pack does not contain `tanktics.exe`, `tankdata.bin`, personal saves or settings. The source repository does not contain the movie/audio files. Setup verifies the pack's checksum and each media file before importing it into the finished build.
+
+## Windows: build from source
+
+Use this route if you prefer a command line or want to edit the port. Install [Git](https://git-scm.com/downloads) and [Node.js LTS](https://nodejs.org/), then open PowerShell:
 
 ```powershell
 git clone --branch codex/pc-display-aspects https://github.com/MikuruSaori/Tanktics.git
 cd Tanktics
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -GamePath "D:\Games\Tanktics"
 ```
 
-Build with your compiler and SDL installation. Adjust these example paths to match your setup:
+Replace `D:\Games\Tanktics` with your original game folder. The script downloads the tested LLVM-MinGW compiler, SDL3 development files and media pack into the local project, verifies their checksums, prepares runtime assets and compiles the combined game. It does not modify system PATH permanently.
 
-```powershell
-.\native-prototype\build.ps1 -Compiler ".\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe" -SDLRoot ".\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
-```
-
-The script prepares menu assets, builds the combined game, copies the required runtime libraries, and runs its frontend checks. Its output retains the historical filename `tanktics-menu.exe`; it runs the combined game:
+Launch from the project folder:
 
 ```powershell
 .\native-prototype\bin\tanktics-menu.exe --lock-campaign
 ```
 
-The `--lock-campaign` option enables normal mission progression. Saves and settings live beside the local runtime and are not part of Git.
+The historical output filename `tanktics-menu.exe` runs the combined game. `--lock-campaign` enables normal mission progression.
 
-## Android
+### Existing dependencies or offline preparation
 
-The current Android build targets **64-bit ARM devices running Android 9 or newer**.
+You can supply the media ZIP and an existing compiler/SDL installation:
 
-In addition to prepared runtime data, the build scripts expect the Android toolchain under `native-prototype/deps/android/`: JDK 17, the Android SDK with platform/build-tools 35, NDK 28.2.13676358, CMake 3.31.6, and the SDL 3.4.18 source tree. These dependencies are not downloaded by cloning this repository.
+```powershell
+.\scripts\setup.ps1 -GamePath "D:\Games\Tanktics" -MediaPack "D:\Downloads\Tanktics-Media.zip" -Compiler "D:\Tools\llvm-mingw\bin\clang++.exe" -SDLRoot "D:\Tools\SDL3\x86_64-w64-mingw32"
+```
 
-Get the Android source:
+With those inputs already available, this route does not need setup downloads. The tested toolchain is LLVM-MinGW 20261006 UCRT x64 and SDL 3.4.18. `-PrepareOnly` imports the original game/media and generates the runtime without compiling Windows; it is also useful for Android development.
+
+For later Windows rebuilds after setup:
+
+```powershell
+.\native-prototype\build.ps1 -Compiler ".\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe" -SDLRoot ".\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
+```
+
+## Android developers
+
+The mobile port targets **64-bit ARM devices running Android 9 or newer**. A full APK contains the prepared runtime. There is no public game APK download here yet.
+
+First prepare a runtime with the Windows source checkout above, using `-PrepareOnly` if you do not need its Windows executable. Then get the Android source separately:
 
 ```powershell
 git clone --branch codex/android-core-sync https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
 cd Tanktics-Android
+.\scripts\build-android.ps1 -RuntimeRoot "D:\Projects\Tanktics"
 ```
 
-Once the runtime and toolchain are prepared, create a full testing APK:
+Replace `D:\Projects\Tanktics` with the prepared runtime project. The Android build also requires JDK 17, SDK platform/build-tools 35, NDK 28.2.13676358, CMake 3.31.6 and SDL 3.4.18 source under that runtime's `native-prototype/deps/android/`. **The Windows setup does not install the Android toolchain.** The current Android build additionally expects a Stone Age 1 screenshot for its Controls preview; prepare it with `scripts/prepare-android-controls.ps1 -RuntimeRoot ... -SourceImage ...` before building. Android packaging remains a developer workflow, rather than a one-click installer.
 
-```powershell
-.\scripts\build-android.ps1 -RuntimeRoot .
-```
+The output is `android/app/build/outputs/apk/debug/app-debug.apk`. Use a full build for a new device; `-UpdateOnly` requires an existing installation with matching runtime data. Signing certificates must match when updating an existing app. On mobile, gesture instructions are available at **Controls > Help** from the main or pause menu.
 
-The output is `android/app/build/outputs/apk/debug/app-debug.apk`. This is a signed development package. Use a full build for a new device; `-UpdateOnly` packages are for existing installations with matching runtime data.
+## Troubleshooting
 
-## Common problems
+- **Unsupported original file:** compare the hashes above. Other editions are not automatically compatible
+- **Setup failed:** read `setup.log` and `setup-errors.log` in its installation folder. Asset-preparation details are in the source checkout's `native-prototype/setup-assets.log`
+- **A source-build input differs:** use a fresh checkout rather than replacing a working runtime or saves
+- **Windows fails before opening:** keep SDL3 and the compiler runtime DLLs beside the executable; the build copies them there
+- **Moving a working copy:** move its source/runtime folder as a unit and update the shortcut target and working directory
 
-- **Missing game data, generated header, or media:** cloning the source does not supply the prepared runtime. Check the required folders above and the error's named input.
-- **Windows app fails before opening:** check that SDL3 and the compiler's required runtime DLLs are beside the executable.
-- **Android update will not install:** the installed app and new APK must have compatible signing certificates. Back up saves before uninstalling an existing copy.
+## Why provide both setup and source instructions?
 
-## Relocate an existing working copy
-
-Keep the runtime's relative folder structure intact. Move the prepared project as a unit, then update shortcuts and local toolchain paths. Back up saves and settings first. Generated assets and dependencies must move with the copy; Git alone does not contain them.
-
-See the [project map](PROJECT-MAP.md) for the source and asset layout.
+Other reconstruction projects use both patterns: [SM64's decompilation](https://github.com/n64decomp/sm64) extracts assets from a user-supplied game before building, while [DevilutionX](https://github.com/diasurgical/DevilutionX/blob/master/docs/installing.md) offers packages plus original-data instructions and [OpenRCT2](https://github.com/OpenRCT2/OpenRCT2) offers downloads alongside source-build instructions. Tanktics keeps the original-data requirement and offers a Windows setup launcher to automate the build steps.

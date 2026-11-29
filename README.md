@@ -15,11 +15,13 @@ The port is playable and in active testing. Bug fixes and work to match the orig
 
 ## Play or build
 
-There is **no public APK or Windows download here yet**.
+**Windows:** [Download Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe), choose your original English game folder or RIP ZIP, and let setup build the port and create a desktop shortcut. Movies, CD music and build tools are prepared automatically.
+
+There is **no public game APK or prebuilt Windows game download here yet**. The setup launcher builds Windows locally using your own original data.
 
 If you already have a test build, launch Tanktics on Windows or open the installed app on Android. On mobile, **Controls > Help** is available from the main menu and pause menu.
 
-To build from source, you need your own copy of the original Tanktics game data. See the **[Windows and Android setup guide](docs/BUILD.md)** for requirements and commands.
+See the **[setup and source-build guide](docs/BUILD.md)** for supported original files, CD/ISO instructions, source builds and the Android developer workflow.
 
 ## Source code
 
