@@ -1609,6 +1609,33 @@ void sourcePlayablePowerupImmersionTests(bool dropletProbe=false){
  check(lava&&tested>=2,"Actual normal immersion checks include authored lava and another original pool");
  std::cout<<checks<<" actual StoneAge1/6 powerup liquid hide restore pause and ownership checks passed\n";
 }
+void sourcePersistentFireOwnerReuseTests(){
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:24");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;sim.initializePlayableLevelEffects();auto& context=*sim.nativeResources;auto& components=level->components;
+ const auto victim=sim.actorOwners.body(0);check(sim.actors.valid(victim)&&sim.actors.slots[victim.slot].nativeClass==0,"Fire reuse fixture starts with an actual loose Training1 tread");
+ check(sim.startNativeSharedActorBurn(context,victim,30,2,1),"Original ignition creates actual persistent fire on loose tread");
+ NativeTransientPool::Handle fire;for(int slot=0;slot<912;++slot)if(context.transients.records[slot].live&&context.transients.records[slot].kind==1&&context.transientState[slot].data[0]==uint8_t(victim.slot)&&context.transientState[slot].data[1]==uint8_t(victim.slot>>8))fire=context.transients.handle(slot);
+ check(context.transients.valid(fire),"Persistent fire retains original raw owner UID");
+ std::array<int32_t,3> point{};check(sim.nativeSharedTransientVisitServices(context).burningActor(uint16_t(victim.slot),point)==1,"Live burning source resolves its actual applied pose");
+ check(sim.physics.retireSingleton(0),"Actual loose tread retires through ordinary singleton lifecycle");sim.physics.flushRemovals();sim.refresh();
+ check(!sim.actors.valid(victim),"Actual actor retirement invalidates old generation before effect visit");
+ check(components.attachMember(1,3,true,0),"Original remaining Training1 parts assemble through normal lifecycle");sim.refresh();const auto tank=sim.actorOwners.wrapper(components.pieces[3].group);
+ check(sim.actors.valid(tank)&&tank.slot==victim.slot&&tank.generation!=victim.generation&&sim.actors.slots[tank.slot].nativeClass==2,"Real tank wrapper birth reuses retired fire owner's raw UID");
+ const auto* flags=sim.nativeCommonFlags(context,tank);const uint32_t tankFlags=flags?*flags:0;check(flags&&!(*flags&0x10000u),"Reused current wrapper has known nonburning native common flags");
+ const bool inactive=sim.nativeSharedTransientVisitServices(context).burningActor(uint16_t(victim.slot),point)==0;
+ if(!inactive){check(sim.stepNativeSharedTransientFrame(context),"Original persistent fire frame must retire reused nonburning tank owner");}
+ check(inactive,"Original fire checks current raw owner's flags before class-specific pose admission");
+ const auto random=sim.physics.randomState;const int count=context.transients.count;check(sim.stepNativeSharedTransientFrame(context,true)&&context.transients.valid(fire)&&context.transients.count==count&&sim.physics.randomState==random,"Fire retirement preflight leaves live pool and RNG unchanged");
+ check(sim.stepNativeSharedTransientFrame(context)&&!context.transients.valid(fire),"Normal shared effect phase retires stale fire without rejecting new tank owner");
+ check(sim.actors.valid(tank)&&sim.nativeCommonFlags(context,tank)&&*sim.nativeCommonFlags(context,tank)==tankFlags,"Fire cleanup preserves reused live tank owner");
+ {
+ auto industrial=std::make_unique<LoadedLevel>("L:16");auto current=std::make_unique<LevelSimulation>(*industrial,true);current->initializePlayableLevelEffects();SourceMissionSystems mission(*current,sourcePlayableMissionProfile(16));current->physicalInput();auto& resource=*current->nativeResources;const auto services=current->nativeSharedTransientVisitServices(resource);int inactiveOwners=0;std::set<int> classes;
+ for(int slot=0;slot<512;++slot){const auto actor=current->actors.handle(slot);if(!current->actors.valid(actor))continue;const auto* flags=current->nativeCommonFlags(resource,actor);if(!flags||((*flags&0x10000u)&&!(*flags&16u)))continue;const auto before=*flags;const auto rng=current->physics.randomState;std::array<int32_t,3> untouched{11,22,33};check(services.burningActor(uint16_t(slot),untouched)==0&&untouched==std::array<int32_t,3>{11,22,33}&&*flags==before&&current->physics.randomState==rng,"Actual Industrial5 inactive current owner stops fire before pose access without mutation");++inactiveOwners;classes.insert(current->actors.slots[slot].nativeClass);}
+ check(inactiveOwners>20&&classes.count(2)&&classes.count(0),"Captured level audit includes real component and tank owner families");std::cout<<"Industrial5 inactive fire owners="<<inactiveOwners<<" classes=";for(int cls:classes)std::cout<<cls<<",";std::cout<<"\n";
+ }
+ std::cout<<checks<<" actual persistent fire retirement and tank raw-UID reuse checks passed\n";
+}
+
 void sourcePhysicalRootSlotMutationTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
  for(bool reuseEarlier:{false,true}){auto level=std::make_unique<LoadedLevel>("L:24");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;sim.initializePlayableLevelEffects();auto& c=level->components;const int trigger=reuseEarlier?1:0,lower=reuseEarlier?3:0,upper=1;WorldActorLedger::Handle born;bool assembled=false;std::vector<WorldActorLedger::Handle> visits;
