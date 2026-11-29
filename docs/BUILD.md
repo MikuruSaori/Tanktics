@@ -1,6 +1,8 @@
 # Set up and build Tanktics
 
-You need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
+**Android:** the [ready-to-install APK](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) is self-contained and includes the game data, movies and music. See [Install on Android](#install-on-android).
+
+**Windows setup and source builds:** you need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
 
 ## Windows: easiest setup
 

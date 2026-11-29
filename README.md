@@ -40,4 +40,4 @@ For the source layout and developer references, see the [project map](docs/PROJE
 
 Please include the platform, mission, what you did, and what went wrong. Include the build version if available. A screenshot or short recording helps with visual problems.
 
-This is an independent project, not an official Tanktics release. Original game data, music, videos, and extracted artwork are not included in this source repository.
+This is an independent project, not an official Tanktics release. **Windows setup and source builds require your own original game files. The Android APK is self-contained and includes the game data, movies and music.** Original assets are kept out of the source-code repository.
