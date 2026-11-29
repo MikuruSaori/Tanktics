@@ -16,6 +16,6 @@ Review the resulting `.gitignore` changes before committing. Do not force-add or
 
 ## Development branches
 
-The current Windows and Android implementations are linked in the [project map](PROJECT-MAP.md). Experimental work and retained checkpoints may exist on other branches or tags. A source checkpoint does not necessarily identify a packaged release.
+The current Windows and Android implementations are linked in the [project map](PROJECT-MAP.md). Obsolete branch names are removed once their commits are preserved in current branches. Branches with unique work and milestone tags are retained as recovery points. A source checkpoint does not necessarily identify a packaged release.
 
 See the [build guide](BUILD.md) for runtime requirements and the [README](../README.md) for the project overview.
