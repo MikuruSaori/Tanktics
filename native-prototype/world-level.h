@@ -2130,7 +2130,13 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  int zeroNativeMagnetSelectionVelocity(WorldActorLedger::Handle magnet,int players){
   if(paused||players<0||players>4)return MagnetSelectionUnknown;int index;if(!nativeMagnetSelectionIndex(magnet,index))return MagnetSelectionUnknown;if(index>=players)return MagnetSelectionNoIndex;if(!nativeMagnetSelection.known)return MagnetSelectionUnknown;
   const uint16_t uid=nativeMagnetSelection.targets[index];const auto target=uid<WorldActorLedger::Capacity?actors.handle(uid):WorldActorLedger::Handle{};if(!actors.valid(target))return MagnetSelectionNeedsCandidate;
-  if(!writeNativeBodyContactVelocity(target,{0,0,0}))return MagnetSelectionUnknown;return MagnetSelectionVelocityCleared;
+  // The selected raw UID may now name a newly born actor after intake retired the old load.
+  //4778b0 zeros the current COBJECT's own f4/f8/fc, regardless of its former class.
+  const int cls=actors.slots[target.slot].nativeClass;
+  if(cls==1){auto* body=nativeResources?nativeProjectileBody(*nativeResources,target):nullptr;if(!body)return MagnetSelectionUnknown;body->velocity={};}
+  else if(cls==2){const int group=actorOwners.wrapperForActor(target);if(group<0||group>=int(physics.states.size())||!nativeTankContactPose(group))return MagnetSelectionUnknown;physics.states[group].velocity={};}
+  else if(cls==19){const int index=nativeLiquidDrips.find(target);if(index<0||index>=int(liquidDrips.size()))return MagnetSelectionUnknown;liquidDrips[index].velocity={};}
+  else if(!writeNativeBodyContactVelocity(target,{0,0,0}))return MagnetSelectionUnknown;return MagnetSelectionVelocityCleared;
  }
  //477e00 uses the magnet's applied Y column and nominal18a radius.
  bool nativeMagnetAttractionPoint(WorldActorLedger::Handle magnet,std::array<int32_t,3>& out)const{
