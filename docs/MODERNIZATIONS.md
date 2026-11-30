@@ -1,6 +1,6 @@
-## Mobile crane sensitivity scale — user requested 2026-11-30; tested, delivery pending
+## Mobile crane sensitivity scale — user requested2026-11-30; installed Android
 
-Mobile100% now equals the previous175% precise-drag sensitivity. The slider spans25%..200% around this faster baseline, with5% button steps. Existing stored absolute speed and control positions migrate once to layoutversion7, except values below the new minimum clamp to25%. New/default100% uses gain2.625; range.65625..5.25. PC mouse scale unchanged. This is an intentional input modernization. Exact delivery state in PROGRESS.md.
+New100% matches old175%, with25%..200% range and5% steps. Preserves actual saved gain/custom layout through version7 migration, except the newminimum clamp. Intentional mobile input modernization; no PC sensitivity change. Installedsource7e38c396/APKEA5C0A3D;3520 SDL+61group checks pass,74privatefiles unchanged. See PROGRESS.md for exact evidence.
 
 ## Loose-part side contact with boulders — installed PC/Android 2026-11-29; user review pending
 
