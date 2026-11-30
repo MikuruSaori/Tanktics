@@ -15,9 +15,11 @@ The port is playable and in active testing. Bug fixes and work to match the orig
 
 ## Play or build
 
-**Windows:** [Download Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe), choose your original English game folder or RIP ZIP, and let setup build the port and create a desktop shortcut. Movies, CD music and build tools are prepared automatically.
+**Windows:** [Download Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-Setup.exe), choose your original English game folder or RIP ZIP, and let setup build the port and create a desktop shortcut. Movies, CD music and build tools are prepared automatically.
 
-**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) on your phone, open the file and follow Android’s installation prompts. This full package includes the game data, movies and music; no compiling or separate data download is needed. Requires Android 9 or newer and a 64-bit ARM device.
+**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-To-Go.apk) on your phone, open the file and follow Android’s installation prompts. This full package includes the game data, movies and music; no compiling or separate data download is needed. Requires Android 9 or newer and a 64-bit ARM device.
+
+**Already playing?** See the [latest release and update instructions](https://github.com/MikuruSaori/Tanktics/releases/tag/v0.2.0-preview). Android users can install the new APK over the existing app. Windows users can download the small update ZIP for their existing setup installation.
 
 Windows setup builds locally using your own original data. Both versions are in active testing.
 
@@ -31,7 +33,7 @@ Use the platform branch for the current implementation:
 
 | Platform | Source |
 | --- | --- |
-| Windows | [PC development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/pc-display-aspects) |
+| Windows | [PC development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/crash-audit-continuation) |
 | Android | [Android development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync) |
 
 For the source layout and developer references, see the [project map](docs/PROJECT-MAP.md).

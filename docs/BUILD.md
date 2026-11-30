@@ -1,6 +1,6 @@
 # Set up and build Tanktics
 
-**Android:** the [ready-to-install APK](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) is self-contained and includes the game data, movies and music. See [Install on Android](#install-on-android).
+**Android:** the [ready-to-install APK](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-To-Go.apk) is self-contained and includes the game data, movies and music. See [Install on Android](#install-on-android).
 
 **Windows setup and source builds:** you need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
 
@@ -8,7 +8,7 @@
 
 Requires **64-bit Windows 10 or 11**. The setup launcher is currently a preview.
 
-1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/setup-v1/Tanktics-Setup.exe)
+1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-Setup.exe)
 2. Open it and choose your original game folder with **Folder...**, or its RIP archive with **ZIP...**
 3. Choose an empty installation folder and click **Install Tanktics**
 4. When setup finishes, use the **Tanktics** desktop shortcut
@@ -59,7 +59,7 @@ The media pack does not contain `tanktics.exe`, `tankdata.bin`, personal saves o
 Use this route if you prefer a command line or want to edit the port. Install [Git](https://git-scm.com/downloads) and [Node.js LTS](https://nodejs.org/), then open PowerShell:
 
 ```powershell
-git clone --branch codex/pc-display-aspects https://github.com/MikuruSaori/Tanktics.git
+git clone --branch codex/crash-audit-continuation https://github.com/MikuruSaori/Tanktics.git
 cd Tanktics
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -GamePath "D:\Games\Tanktics"
 ```
@@ -90,9 +90,18 @@ For later Windows rebuilds after setup:
 .\native-prototype\build.ps1 -Compiler ".\native-prototype\deps\llvm\llvm-mingw-20261006-ucrt-x86_64\bin\clang++.exe" -SDLRoot ".\native-prototype\deps\sdl\SDL3-3.4.18\x86_64-w64-mingw32"
 ```
 
+## Update an existing Windows installation
+
+1. Close Tanktics and back up the `native-prototype/saves` folder inside your installation
+2. Download [Tanktics-Windows-Update.zip](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-Windows-Update.zip)
+3. Extract its contents directly into your installation’s `native-prototype/bin` folder, replacing matching files
+4. Launch with your existing desktop shortcut
+
+The update ZIP contains the executable and required DLLs, not game data, saves or settings. It works with installations prepared by Tanktics Setup. Keep the rest of your installation intact; new users should use setup instead. Older releases remain available on the [Releases page](https://github.com/MikuruSaori/Tanktics/releases).
+
 ## Install on Android
 
-[Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/android-preview-20261129/Tanktics-To-Go.apk) to your phone, then open it from Downloads. If Android asks, allow installation from the browser or file manager you used. Install the app and open Tanktics. The full package contains the game data, seven enhanced movies and eleven music tracks. No PC, source build or separate asset preparation is required for this download.
+[Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-To-Go.apk) to your phone, then open it from Downloads. If Android asks, allow installation from the browser or file manager you used. Install the app and open Tanktics. The full package contains the game data, seven enhanced movies and eleven music tracks. No PC, source build or separate asset preparation is required for this download.
 
 Requires Android 9 or newer on a 64-bit ARM device. Allow additional storage for the unpacked game data on first launch. Gesture help is available from **Controls > Help** in the main and pause menus. This is a testing release; keep your existing app installed when updating so its saves are retained.
 
