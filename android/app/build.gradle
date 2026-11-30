@@ -9,8 +9,8 @@ android {
         applicationId 'org.tanktics.prototype'
         minSdk 28
         targetSdk 35
-        versionCode 1
-        versionName '0.1-prototype'
+        versionCode 2
+        versionName '0.2.0-preview'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake { arguments "-DTANKTICS_SDL_SOURCE=${sdlSource}", '-DANDROID_STL=c++_shared'; cppFlags '-O2' }
