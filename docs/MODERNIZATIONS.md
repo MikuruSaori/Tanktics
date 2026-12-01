@@ -1,3 +1,6 @@
+## 2026-12-01 — Smart Tanks retention and selection refinement
+
+Installed PC2b59ad86/112FB01C; Androidc91d639d/F1AE2179 prepared, phone offline (actual phone2A48A3FF). Smart Tanks retains its current eligible attacker, remembers other actual damaging attackers and falls back to the newest eligible one when current leaves. Native targeting remains unchanged. When all leave pursuit range, history clears and original patrol resumes. Empty group boxes preserve existing selection. Intentional modernizations, not claims about original behavior; TKT-317 review pending.
 ## Smart Tanks return-to-patrol correction — installed2026-12-01; user review pending
 
 TKT-317 user found a snow tank returned but then stopped. Smart Tanks now hands a returning tank back to its original mission as soon as the script issues its next patrol movement; only active pursuit holds those commands. This repairs the modernization handoff, not original AI. Real unchanged-script snow and second patrol regressions now require continued original patrol legs, rather than only an internal phase flag. Attack range, hazards and other Smart Tanks behavior unchanged. Exact installed builds in PROGRESS.md.
@@ -764,3 +767,4 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 ## Desktop mouse sensitivity — 2026-11-28
 
 User requested50percent higher default mouse sensitivity. Shared CarrierDeviceInput uses1.5 for desktop SDL mouse counts and1.0 on Android, preserving mobile's independent touch sensitivity. This is intentional modernization, with native filters/physics unchanged and no new controller setting.
+
