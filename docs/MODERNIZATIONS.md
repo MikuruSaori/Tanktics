@@ -1,3 +1,6 @@
+## 2026-12-01 — Night parallax delivered
+
+Installed PC0c4703f1/0A3C2883; Android1c187b1c/212A7840 prepared only, device offline. Existing Skyboxes now pans night stars at the same gentle rates as day skies, preserving pause/stationary and zoom anchoring. Fresh104sky checks plus90each actual Stone3/Future2 compositor checks passed. No additional assets/setting. User acceptance not inferred; public release unchanged.
 ## 2026-12-01 — Night-sky parallax requested
 
 Extend existing Skyboxes parallax to every night profile, using the same pan rates as day/evening skies. Keep current stars, palettes, stationary/paused behavior and zoom anchoring. This is intentional presentation modernization; no additional setting. Source implemented; focused platform verification and delivery pending.
@@ -770,5 +773,3 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 ## Desktop mouse sensitivity — 2026-11-28
 
 User requested50percent higher default mouse sensitivity. Shared CarrierDeviceInput uses1.5 for desktop SDL mouse counts and1.0 on Android, preserving mobile's independent touch sensitivity. This is intentional modernization, with native filters/physics unchanged and no new controller setting.
-
-
