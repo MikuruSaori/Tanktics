@@ -1,4 +1,4 @@
-## Smart Tanks — complete requested slice implemented/tested; final delivery pending2026-12-01
+## Smart Tanks — installed PC/Android; TKT-317 user review pending2026-12-01
 
 Optional SMARTTANKS setting in New Stuff, enabled by default with other modernizations except zoom. Moving friendly tanks wait up to40updates for teammate-only obstructions, retaining group-arrival baseline and ordinary reroute fallback. Authored campaign multi-endpoint enemy patrols react to actual projectile damage, approach/return fire, and return to the retained original patrol destination when the aggressor leaves. Enemy movement has an8world-unit band around its authored patrol segments; shooter detection also includes return-fire reach. Unreachable approaches fall back after240updates; being within firing range resets that fallback. Static defenders, reinforcements and tutorials do not acquire an invented patrol.
 
@@ -12,9 +12,9 @@ Preserve tanks driving through acid and falling into undiscovered quicksand on f
 
 Optional shared PC/Android AI policy for better friendly bottleneck waiting/group arrival, bounded enemy patrol retaliation with return to patrol, and sensible waiting for temporary gate openings. Preserve friendly explicit attack stopping at the longest-range weapon. Distinct from original AI corrections; clarify classification for subsequent user AI requests. Existing always-on group-arrival behavior remains the baseline. No feature delivered yet.
 
-## Grounded boulder driving contact — TKT-316 tested source, not installed
+## Grounded boulder driving contact — TKT-316 installed PC/Android, user review pending
 
-User requests tanks driving into grounded boulders cannot break them. Both genuine query orders retain native physical response; only a descending boulder crossing the tank top runs the boulder damage pass. Original reinforcement landing crush and weapon damage remain. Ordinary host enables the policy; source-reference tests retain original behavior. Fresh normal-level side/drop/death regressions pass; delivery pending.
+User requests tanks driving into grounded boulders cannot break them. Both genuine query orders retain native physical response; only a descending boulder crossing the tank top runs the boulder damage pass. Original reinforcement landing crush and weapon damage remain. Ordinary host enables the policy; source-reference tests retain original behavior. Fresh normal-level side/drop/death regressions pass; installed PC/Android with structured TKT-316 user review pending.
 
 ## Nonplanar liquid-cut face safety — installed PC/Android; 2026-11-30
 
