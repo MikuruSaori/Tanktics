@@ -1,3 +1,6 @@
+## 2026-12-01 — Android delivery complete
+
+Installed Android1c187b1c/APK212A7840, exact readback and78privatefiles/2saves unchanged; leftclosed. Empty boxes preserve selected tanks, latest Smart Tanks attacker-retention rules and night-sky parallax now match current PC gameplay. Previous prepared/offline records are historical; user acceptance and public release remain separate.
 ## 2026-12-01 — Night parallax delivered
 
 Installed PC0c4703f1/0A3C2883; Android1c187b1c/212A7840 prepared only, device offline. Existing Skyboxes now pans night stars at the same gentle rates as day skies, preserving pause/stationary and zoom anchoring. Fresh104sky checks plus90each actual Stone3/Future2 compositor checks passed. No additional assets/setting. User acceptance not inferred; public release unchanged.
