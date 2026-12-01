@@ -6,7 +6,7 @@
 struct GameplayPausePanel {
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
- enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection};int page=0,selected=0;MenuListScroll optionsScroll{GameplayPauseArt::modernTop,GameplayPauseArt::modernBottom,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
+ enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection,ToggleSmartTanks};int page=0,selected=0;MenuListScroll optionsScroll{GameplayPauseArt::modernTop,GameplayPauseArt::modernBottom,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
  Action activate(int index){tankticsMobileHaptic();if(page||index!=0)ControllerFeedback::ui();
   if(page==1){if(index==7){optionsScroll.cancel();page=0;selected=1;return None;}return index==0?ToggleHighlight:index==1?ToggleSmoothMotion:index==2?ToggleSkyboxes:index==3?ToggleZoom:index==4?ToggleTankPartPushing:index==5?ToggleGroupSelection:ToggleSmartTanks;}
   if(page==2){if(index==3){page=0;selected=2;return None;}return index==0?ToggleWidescreen:index==1?Toggle1610:ToggleFullscreen;}
