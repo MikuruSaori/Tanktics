@@ -1,3 +1,6 @@
+## 2026-12-01 — Smart Tanks retention and selection refinement
+
+Installed PC2b59ad86/112FB01C; Androidc91d639d/F1AE2179 prepared, phone offline (actual phone2A48A3FF). Smart Tanks retains its current eligible attacker, remembers other actual damaging attackers and falls back to the newest eligible one when current leaves. Native targeting remains unchanged. When all leave pursuit range, history clears and original patrol resumes. Empty group boxes preserve existing selection. Intentional modernizations, not claims about original behavior; TKT-317 review pending.
 ## Group Selection and Smart Tanks attacker retention — user requested2026-12-01; tested source, delivery pending
 
 An empty or ineligible finished box preserves current selection/focus/markers/status across mouse, controller and mobile. Explicit native deselection/recall remains. Smart Tanks remembers generation-owned hostile attackers, retains its current eligible target despite another hit, and falls back to the most recent eligible remembered attacker only when current leaves. It can approach within pursuit area beyond gun range. All attackers leaving clears history and resumes original patrol; movement leash remains but does not erase eligible attackers. Prior240update forgetting timer retired; existing native targeting unchanged. Latest retention rule supersedes earlier immediate-latest preference. No new setting.
@@ -621,3 +624,4 @@ User requests removal of the remaining screen-edge wait after the sweep fix. Und
 
 ### Align movement-follow with the completed native update (2026-11-28)
 User's no-idle right-corner to left reversal exposed one stale outward-follow update. Under Smooth Motion, active/visible flight evaluates camera follow after the native movement/velocity update. Idle/off-screen Home catch-up retains its prior phase; scripted view ownership and Smooth Motion off retain their prior paths. The existing quarter-error formula, map camera bounds and native contact20 command gain are preserved. This refines optional camera presentation, not native physics or banking. Exact corner repetitions and Home regression/delivery state are recorded in PROGRESS.
+
