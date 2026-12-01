@@ -1,3 +1,11 @@
+## Smart Tanks — user requested 2026-12-01; implementation pending
+
+Optional shared PC/Android AI policy for better friendly bottleneck waiting/group arrival, bounded enemy patrol retaliation with return to patrol, and sensible waiting for temporary gate openings. Preserve friendly explicit attack stopping at the longest-range weapon. Distinct from original AI corrections; clarify classification for subsequent user AI requests. Existing always-on group-arrival behavior remains the baseline. No feature delivered yet.
+
+## Grounded boulder driving contact — TKT-316 tested source, not installed
+
+User requests tanks driving into grounded boulders cannot break them. Both genuine query orders retain native physical response; only a descending boulder crossing the tank top runs the boulder damage pass. Original reinforcement landing crush and weapon damage remain. Ordinary host enables the policy; source-reference tests retain original behavior. Fresh normal-level side/drop/death regressions pass; delivery pending.
+
 ## Nonplanar liquid-cut face safety — installed PC/Android; 2026-11-30
 
 TKT-314: original402000 assumes adjacent inside corners on a liquid-cut quad; a real model560 face can instead alternate above/below. The original then reads UV bytes as a fifth vertex index. Where that extra read has no valid geometry owner, the port now clips the known four corners as triangles0-1-2 and0-2-3 using the existing triangle cutters and parent material/shading. Valid original branches remain unchanged. This is an explicit rendering safety correction, not a claim of equivalence to original out-of-bounds reads, and changes no gameplay physics, damage or clocks. No new setting. Actual-model preflight/commit and normal Future1 validation recorded in PROGRESS.md; user acceptance not inferred.
