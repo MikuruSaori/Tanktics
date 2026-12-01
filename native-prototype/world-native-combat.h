@@ -5,8 +5,9 @@ struct SourceNativeCombat {
  struct Goal {bool valid=false;double x=0,z=0,radius=0;DriveGoalRegion region;int target=-1;};
  struct Command {NativeCommandPacket packet;WorldActorLedger::Handle actor;SourceAttackTarget target;bool player=false;std::shared_ptr<TankDrive::OrderAcknowledgement> cohort;};
  NativeCommandQueue<Command> commands;
+ struct SmartPatrol {enum Phase {Patrolling,Pursuing,Returning};std::vector<std::array<double,2>> points;WorldActorLedger::Handle attacker;Goal resume;Phase phase=Patrolling;unsigned chaseTicks=0;};
  struct State {
-  WorldActorLedger::Handle actor;TankExplicitAttack attack;
+  WorldActorLedger::Handle actor;TankExplicitAttack attack;SmartPatrol patrol;
   SourceAttackTarget pending,active,current;AcquisitionTarget identity;
   // Requested group-arrival modernization; membership belongs to one admitted input gesture.
   std::shared_ptr<TankDrive::OrderAcknowledgement> cohort;Goal cohortGoal;bool cohortSatisfied=false;
@@ -23,6 +24,7 @@ struct SourceNativeCombat {
  explicit SourceNativeCombat(LevelSimulation& s,bool local=false):sim(s),targets(s),previousMove(s.drive.orderAccepted),previousPlanner(s.drive.plannerBlocksObstacle),previousBodyPlanner(s.drive.plannerBlocksBody),localOnly(local){
   if(sim.nativeComponentAssemblyComplete||sim.tankControllerStep||sim.combat->pendingOrder||sim.combat->nativeTargetReference||sim.combat->nativeTargetPosition||sim.playerMovePacket||sim.actorMovePacket||sim.actorAttackPacket||sim.consumeCommands||sim.commitCommands||sim.actorStopPacket||sim.actorUnloadPacket||sim.actorFollowPacket||sim.playerPointAttackPacket)throw std::runtime_error("Native combat phase already bound");
   sim.combat->nativeTargetReference=[this](int id,NativeWeaponTargetReference& out){return targets.weaponReference(id,out);};sim.combat->nativeTargetPosition=[this](uint16_t uid,NativeWeaponTargetReference::Point& out){return targets.weaponPosition(uid,out);};
+  if(sim.committedTankHitObserved)throw std::runtime_error("Tank attack notification already bound");sim.committedTankHitObserved=[this](auto defender,auto attacker){observeSmartPatrolHit(defender,attacker);};
   sim.consumeCommands=[this](){consumePackets();};sim.commitCommands=[this](){commands.commit();};sim.actorStopPacket=[this](int group){return requestStop(group);};sim.actorUnloadPacket=[this](int group){return requestUnload(group);};
   sim.playerPointAttackPacket=[this](int group,ContactVector point){return requestPoint(group,point);};
   sim.playerMovePacket=[this](int group,double x,double z,double radius){return requestMovePacket(group,x,z,radius);};
@@ -53,9 +55,23 @@ struct SourceNativeCombat {
   for(int group=0;group<int(sim.tanks.size());++group)if(valid(group))get(group);
   sim.nativeComponentAssemblyComplete=[this](int group){if(!valid(group))throw std::runtime_error("Native assembly lost actual controller constructor owner");get(group);};
  }
- ~SourceNativeCombat(){sim.nativeComponentAssemblyComplete={};sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorFollowPacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.actorUnloadPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
+ ~SourceNativeCombat(){sim.committedTankHitObserved={};sim.nativeComponentAssemblyComplete={};sim.nativePathPlanningTick={};nativePathStep={};nativePathCancel={};nativeAttackDestination={};nativeNavigationOwner.reset();for(const auto& state:states)sim.navigationReservations.release(state.actor);sim.playerMovePacket={};sim.playerPointAttackPacket={};sim.actorMovePacket={};sim.actorFollowPacket={};sim.actorAttackPacket={};sim.actorStopPacket={};sim.actorUnloadPacket={};sim.consumeCommands={};sim.commitCommands={};sim.tankControllerStep={};sim.combat->pendingOrder={};sim.combat->nativeTargetReference={};sim.combat->nativeTargetPosition={};sim.drive.orderAccepted=previousMove;sim.drive.plannerBlocksObstacle=previousPlanner;sim.drive.plannerBlocksBody=previousBodyPlanner;}
  bool valid(int group)const{return group>=0&&group<int(sim.tanks.size())&&sim.tanks[group].live&&sim.actors.valid(sim.actorOwners.wrapper(group));}
  State& get(int group){states.resize(sim.tanks.size());auto& state=states[group];const auto actor=sim.actorOwners.wrapper(group);if(state.actor.slot!=actor.slot||state.actor.generation!=actor.generation){state={};state.actor=actor;const auto& saved=sim.tanks[group];if(saved.deploymentFactory>=0){state.attack.pending=saved.deploymentTarget;state.pending={saved.deploymentTargetActor,-1,-1,saved.deploymentFactory};}}return state;}
+ // Intentional Smart Tanks leash, measured from the authored patrol segments.
+ static constexpr double smartPatrolLeash=8;
+ bool smartEnemy(int group)const{const auto* a=sim.activation.assembly(group);return a&&a->owner!=sim.playerCarrier.owner&&a->owner<sim.level.activationSetup.players.size()&&sim.level.activationSetup.players[a->owner].control==2;}
+ void registerSmartPatrol(int group,const std::vector<std::array<double,2>>& points){if(!valid(group)||!smartEnemy(group)||points.size()<2)return;auto& state=get(group);state.patrol.points=points;}
+ bool withinSmartPatrol(const SmartPatrol& patrol,ContactVector point)const{double nearest=std::numeric_limits<double>::max();for(size_t i=1;i<patrol.points.size();++i){const auto a=patrol.points[i-1],b=patrol.points[i];const double dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;const double t=length?std::clamp(((point.x-a[0])*dx+(point.z-a[1])*dz)/length,0.,1.):0;nearest=std::min(nearest,std::hypot(point.x-a[0]-t*dx,point.z-a[1]-t*dz));}return nearest<=smartPatrolLeash;}
+ void observeSmartPatrolHit(WorldActorLedger::Handle defender,WorldActorLedger::Handle attacker){if(!smartTanksEnabled||!sim.actors.valid(defender)||!sim.actors.valid(attacker)||NativePhysicalLinks::same(defender,attacker))return;const int group=sim.actorOwners.wrapperForActor(defender),other=sim.actorOwners.wrapperForActor(attacker);if(!valid(group)||!valid(other)||!smartEnemy(group))return;const auto* a=sim.activation.assembly(group);const auto* b=sim.activation.assembly(other);if(!a||!b||a->owner==b->owner)return;auto& state=get(group);if(state.patrol.points.empty()||state.patrol.phase==SmartPatrol::Returning)return;const auto at=sim.physics.position(sim.level.components.stacks[other].front());if(withinSmartPatrol(state.patrol,at))state.patrol.attacker=attacker;}
+ void stepSmartPatrol(int group,State& state){auto& patrol=state.patrol;if(patrol.points.empty())return;if(!smartEnemy(group)){patrol={};return;}if(!smartTanksEnabled&&patrol.phase==SmartPatrol::Patrolling){patrol.attacker={};return;}
+  if(patrol.phase==SmartPatrol::Returning){if(!state.path&&!(sim.tanks[group].modes.flags&0x400600u)){patrol.phase=SmartPatrol::Patrolling;patrol.chaseTicks=0;}return;}
+  const int other=sim.actorOwners.wrapperForActor(patrol.attacker);const bool alive=sim.actors.valid(patrol.attacker)&&valid(other)&&!sim.level.components.stacks[other].empty();
+  const auto own=sim.physics.position(sim.level.components.stacks[group].front());const bool engaged=smartTanksEnabled&&alive&&withinSmartPatrol(patrol,own)&&withinSmartPatrol(patrol,sim.physics.position(sim.level.components.stacks[other].front()));
+  if(patrol.phase==SmartPatrol::Patrolling){if(!engaged)return;const int target=sim.combat->targetMember(other);if(target<0)return;patrol.resume=state.pendingMove.valid?state.pendingMove:state.move.valid?state.move:state.goal;if(!patrol.resume.valid){const auto p=patrol.points.front();patrol.resume={true,p[0],p[1],0,{}};}if(request(group,target,false)){patrol.phase=SmartPatrol::Pursuing;patrol.chaseTicks=0;}return;}
+  if(engaged){const int slot=sim.tankTargets.find(group);if(slot>=0){const auto& entry=sim.tankTargets.slots[slot];const TankAttackRange range(entry.minimum/256,entry.maximum/256);const auto target=sim.physics.position(sim.level.components.stacks[other].front());const int distance=TankAttackRange::distanceSquared(int32_t((target.x-own.x)*65536),int32_t((target.z-own.z)*65536));if(range.within(distance)){patrol.chaseTicks=0;return;}}if(++patrol.chaseTicks<240)return;}
+  patrol.attacker={};patrol.phase=SmartPatrol::Returning;const auto resume=patrol.resume;if(!requestMovePacket(group,resume.x,resume.z,resume.radius,false))throw std::runtime_error("Smart patrol return lost normal movement packet");
+ }
  bool request(int group,int body,bool forced){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);const auto target=targets.capture(body);return commands.push({NativeCommandPacket::attack(actor.slot,sim.playerCarrier.owner,target.actor.slot,forced),actor,target,false});}
  bool requestPoint(int group,ContactVector point){if(sim.paused||!valid(group)||!sim.drive.controls()||!sim.selectedArmed(group))return false;const double values[]={point.x,point.y,point.z};std::array<int32_t,3> fixed{};for(int i=0;i<3;i++){if(!std::isfinite(values[i])||values[i]<-128||values[i]>=128)return false;fixed[i]=int32_t(std::trunc(values[i]*65536));}const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::pointAttack(actor.slot,sim.playerCarrier.owner,fixed),actor,{},true});}
  bool requestStop(int group){if(sim.paused||!valid(group))return false;const auto actor=sim.actorOwners.wrapper(group);return commands.push({NativeCommandPacket::base(7,actor.slot,sim.playerCarrier.owner),actor,{},true});}
@@ -82,6 +98,7 @@ struct SourceNativeCombat {
  //terrain admission and current functional readiness. Repeated equal script
  //requests retain the documented portable VM coalescing accommodation.
  bool requestActorMovePacket(int group,double x,double z,double radius){
+  if(valid(group)){auto& state=get(group);if(smartTanksEnabled&&state.patrol.phase!=SmartPatrol::Patrolling&&!sim.paused&&std::isfinite(x)&&std::isfinite(z)&&std::isfinite(radius)&&radius>=0&&radius<180){state.patrol.resume={true,x,z,radius,{}};return true;}}
   if(sim.paused||!valid(group)||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(radius)||radius<0||radius>=180)return false;
   const auto actor=sim.actorOwners.wrapper(group);if(const auto* latest=commands.last([&](const Command& command){return command.actor.slot==actor.slot&&command.actor.generation==actor.generation;})){if(latest->packet.operation()==6&&latest->packet.signedWord(3)==0&&!latest->player&&latest->packet.signedWord(5)/256.0==x&&latest->packet.signedWord(7)/256.0==z&&latest->packet.word(9)/256.0==radius)return true;return requestMovePacket(group,x,z,radius,false);}
   auto& state=get(group);const auto& modes=sim.tanks[group].modes;const auto same=[&](const Goal& goal){return goal.valid&&goal.target<0&&goal.x==x&&goal.z==z&&goal.radius==radius;};
@@ -154,7 +171,7 @@ struct SourceNativeCombat {
   //Skipping those fresh actor phases leaves a pending stop to cancel the first move.
   if(localOnly&&(!assembly||assembly->owner!=sim.playerCarrier.owner)){auto& state=get(group);stepScriptMove(group,state);return;}
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
-  if(!sim.bindAcquisition(group))return;auto& state=get(group);auto& controller=sim.acquisition[group];
+  if(!sim.bindAcquisition(group))return;auto& state=get(group);stepSmartPatrol(group,state);auto& controller=sim.acquisition[group];
   const int slot=sim.tankTargets.find(group);if(slot<0)return;const auto& entry=sim.tankTargets.slots[slot];
   const TankAttackRange range(entry.minimum/256,entry.maximum/256);
   TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}
