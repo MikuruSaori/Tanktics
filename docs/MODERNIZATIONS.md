@@ -1,3 +1,11 @@
+## Smart Tanks installed PC/Android — user modernization,2026-12-01
+
+Optional New Stuff setting, enabled by default. Friendly tanks wait/queue through temporary teammate bottlenecks; authored campaign enemy patrols react to confirmed damaging attacks, approach to return fire within a limited patrol band, then return to their retained patrol route. Both sides can briefly wait for nearby observed moving gates, falling back to normal routing when the wait expires. Physical collisions and terrain restrictions remain. Preserve friendly longest-range attack stopping, acid traversal and undiscovered quicksand first crossing. No new control gesture. Future AI adjustments require clarification Smart Tanks versus original-behavior correction. Installed PCc2ad57dc/985AB3CA and Android22ea463d/37C875E3; TKT-317 user review pending.
+
+## Grounded boulder driving contact — TKT-316 installed PC/Android,2026-12-01
+
+Tanks driving against grounded boulders keep physical collision without breaking the boulder. A descending top impact retains original dropped-rock damage. Requested intentional correction, always enabled by ordinary host; original-reference fixtures retain original behavior. User review pending; exact builds and checks in PROGRESS.md.
+
 ## Nonplanar liquid-cut face safety — installed PC/Android; 2026-11-30
 
 TKT-314: original402000 assumes adjacent inside corners on a liquid-cut quad; a real model560 face can instead alternate above/below. The original then reads UV bytes as a fifth vertex index. Where that extra read has no valid geometry owner, the port now clips the known four corners as triangles0-1-2 and0-2-3 using the existing triangle cutters and parent material/shading. Valid original branches remain unchanged. This is an explicit rendering safety correction, not a claim of equivalence to original out-of-bounds reads, and changes no gameplay physics, damage or clocks. No new setting. Actual-model preflight/commit and normal Future1 validation recorded in PROGRESS.md; user acceptance not inferred.
