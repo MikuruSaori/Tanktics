@@ -1,3 +1,7 @@
+## Empty-box and Smart Tanks remembered-attacker sync — 2026-12-01
+
+Android production matches PC2b59ad86: empty filtered box preserves current selection; Smart patrol retains current eligible attacker, remembers other actual damaging tanks, falls back to most recent eligible only when current leaves, and resets history when no eligible attackers remain. User final no-forced-second-hit switch supersedes earlier immediate-latest rule. Existing native targeting and movement leash remain; old240update forgetting timeout retired. Mobile-only controls/palette/haptics untouched. Existing desktop group test wrapper retained with updated preservation assertions. PC O0100group/native-render and694multi-attacker/patrol checks pass; final optimized PC/Android builds pending. Current actual phone remains7d99697e/2A48A3FF until guarded delivery; public fullAPK unchanged.
+
 ## TKT-317 returned-snow-patrol fix installed PC/Android — 2026-12-01
 
 PC world sourcea7a5df9dc64600752261377e8eb0e3cf44f973e4 installed EXEF1D65F140174A8C03A8F12CA882EE5BB0365AB95CD4604B60A02DD0F37C94926/worldFF0842F6BB5B44F229E3D431883D7C388A0B436A198C65FA3C61595D375C5EDA; main0da57896/EC5AAF99 unchanged. Actual normal process absent before replacement,7private/shortcut and40geometry files unchanged, no launch. Receipt rootbin/build-archive/before-smart-patrol-return-20261201;985AB3CA rollback.
