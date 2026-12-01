@@ -44,8 +44,11 @@ std::filesystem::path tankticsHome(const char* executable){
 int tankticsMobileViewportWidth(){int width=0,height=0;const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());if(mode){width=std::max(mode->w,mode->h);height=std::min(mode->w,mode->h);}return height>0?std::clamp(int(std::lround(480.0*width/height/2))*2,640,1440):1040;}
 namespace {
 SDL_JoystickID physicalController=0;
+// Xreal One Pro exposes display controls as an Android joystick, not a gamepad.
+// Confirmed on the connected device (3318:0436); keep its HID out of game input.
+bool displayAccessory(SDL_JoystickID id){return SDL_GetJoystickVendorForID(id)==0x3318&&SDL_GetJoystickProductForID(id)==0x0436;}
 bool touchController(SDL_JoystickID id){if(auto* c=MobileTouchControls::current)if(id==c->id)return true;const char* name=SDL_GetJoystickNameForID(id);return name&&SDL_strcmp(name,"Tanktics Touch Controls")==0;}
-void refreshControllerMode(){int count=0;auto* ids=SDL_GetGamepads(&count);SDL_JoystickID preferred=0;for(int i=0;i<count;i++)if(!touchController(ids[i])){if(!preferred)preferred=ids[i];if(ids[i]==physicalController){preferred=physicalController;break;}}SDL_free(ids);physicalController=preferred;if(auto* c=MobileTouchControls::current)c->controller(preferred!=0);}
+void refreshControllerMode(){int count=0;auto* ids=SDL_GetGamepads(&count);SDL_JoystickID preferred=0;for(int i=0;i<count;i++)if(!touchController(ids[i])&&!displayAccessory(ids[i])){if(!preferred)preferred=ids[i];if(ids[i]==physicalController){preferred=physicalController;break;}}SDL_free(ids);physicalController=preferred;if(auto* c=MobileTouchControls::current)c->controller(preferred!=0);}
 }
 bool tankticsMobileControllerMode(){return physicalController!=0;}
 bool tankticsMobileTouchInstructions(){const auto* c=MobileTouchControls::current;return c&&c->touchInstructions&&!c->controllerMode;}
@@ -54,10 +57,10 @@ bool tankticsMobileImmediateMovement(){return false;}
 void tankticsMobileZoomEnabled(bool value){if(auto* c=MobileTouchControls::current)c->setZoomEnabled(value);}
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad* current){
  refreshControllerMode();const auto previous=current&&SDL_GamepadConnected(current)?SDL_GetGamepadID(current):0;
- if(previous&&(!physicalController||previous==physicalController))return current;
+ if(previous&&!displayAccessory(previous)&&(!physicalController||previous==physicalController))return current;
  if(current)SDL_CloseGamepad(current);
  if(physicalController)if(auto* preferred=SDL_OpenGamepad(physicalController))return preferred;
- int count=0;auto* ids=SDL_GetGamepads(&count);SDL_Gamepad* fallback=nullptr;for(int i=0;i<count&&!fallback;i++)fallback=SDL_OpenGamepad(ids[i]);SDL_free(ids);return fallback;
+ int count=0;auto* ids=SDL_GetGamepads(&count);SDL_Gamepad* fallback=nullptr;for(int i=0;i<count&&!fallback;i++)if(!displayAccessory(ids[i]))fallback=SDL_OpenGamepad(ids[i]);SDL_free(ids);return fallback;
 }
 MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new MobileTouchControls(window)){refreshControllerMode();}
 MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
