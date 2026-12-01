@@ -1,3 +1,6 @@
+## 2026-12-01 — Night parallax delivered
+
+Installed PC0c4703f1/0A3C2883; Android1c187b1c/212A7840 prepared only, device offline. Existing Skyboxes now pans night stars at the same gentle rates as day skies, preserving pause/stationary and zoom anchoring. Fresh104sky checks plus90each actual Stone3/Future2 compositor checks passed. No additional assets/setting. User acceptance not inferred; public release unchanged.
 ## 2026-12-01 — Night-sky parallax requested
 
 Extend existing Skyboxes parallax to every night profile, using the same pan rates as day/evening skies. Keep current stars, palettes, stationary/paused behavior and zoom anchoring. This is intentional presentation modernization; no additional setting. Source implemented; focused platform verification and delivery pending.
@@ -627,5 +630,3 @@ User requests removal of the remaining screen-edge wait after the sweep fix. Und
 
 ### Align movement-follow with the completed native update (2026-11-28)
 User's no-idle right-corner to left reversal exposed one stale outward-follow update. Under Smooth Motion, active/visible flight evaluates camera follow after the native movement/velocity update. Idle/off-screen Home catch-up retains its prior phase; scripted view ownership and Smooth Motion off retain their prior paths. The existing quarter-error formula, map camera bounds and native contact20 command gain are preserved. This refines optional camera presentation, not native physics or banking. Exact corner repetitions and Home regression/delivery state are recorded in PROGRESS.
-
-
