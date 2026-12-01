@@ -1,3 +1,6 @@
+## 2026-12-01 — Night-sky parallax requested
+
+Extend existing Skyboxes parallax to every night profile, using the same pan rates as day/evening skies. Keep current stars, palettes, stationary/paused behavior and zoom anchoring. This is intentional presentation modernization; no additional setting. Source implemented; focused platform verification and delivery pending.
 ## 2026-12-01 — Smart Tanks retention and selection refinement
 
 Installed PC2b59ad86/112FB01C; Androidc91d639d/F1AE2179 prepared, phone offline (actual phone2A48A3FF). Smart Tanks retains its current eligible attacker, remembers other actual damaging attackers and falls back to the newest eligible one when current leaves. Native targeting remains unchanged. When all leave pursuit range, history clears and original patrol resumes. Empty group boxes preserve existing selection. Intentional modernizations, not claims about original behavior; TKT-317 review pending.
@@ -767,4 +770,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 ## Desktop mouse sensitivity — 2026-11-28
 
 User requested50percent higher default mouse sensitivity. Shared CarrierDeviceInput uses1.5 for desktop SDL mouse counts and1.0 on Android, preserving mobile's independent touch sensitivity. This is intentional modernization, with native filters/physics unchanged and no new controller setting.
+
 
