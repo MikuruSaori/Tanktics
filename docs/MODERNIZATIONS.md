@@ -1,3 +1,7 @@
+## Smart Tanks constraints — user clarified 2026-12-01
+
+Preserve tanks driving through acid and falling into undiscovered quicksand on first traversal. No hazard avoidance or hidden knowledge. Friendly explicit attack commands retain stopping at the longest-range weapon. The first installed slice is moving-peer bottleneck waiting; patrol retaliation/leash/return and gate-cycle waiting remain unfinished.
+
 ## Smart Tanks — user requested 2026-12-01; implementation pending
 
 Optional shared PC/Android AI policy for better friendly bottleneck waiting/group arrival, bounded enemy patrol retaliation with return to patrol, and sensible waiting for temporary gate openings. Preserve friendly explicit attack stopping at the longest-range weapon. Distinct from original AI corrections; clarify classification for subsequent user AI requests. Existing always-on group-arrival behavior remains the baseline. No feature delivered yet.
