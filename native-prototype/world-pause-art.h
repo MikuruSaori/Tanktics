@@ -16,11 +16,11 @@ struct GameplayPauseArt {
 #ifdef __ANDROID__
  if(page==0)return 4;
 #endif
- return page==1?7:4;
+ return page==1?8:4;
 }
- static bool checkbox(int index,int page){return page==1?index<6:page==2?index<3:false;}
+ static bool checkbox(int index,int page){return page==1?index<7:page==2?index<3:false;}
  static SDL_FRect option(int index,int page=0,float scroll=0){
-  if(page==1)return index<6?SDL_FRect{112,float(modernRowTop)+index*35-scroll,416,32}:SDL_FRect{130,float(modernBackTop),380,34};
+  if(page==1)return index<7?SDL_FRect{112,float(modernRowTop)+index*35-scroll,416,32}:SDL_FRect{130,float(modernBackTop),380,34};
   if(page==2)return index<2?SDL_FRect{112.0f+index*208,224,208,32}:index==2?SDL_FRect{112,280,416,32}:SDL_FRect{130,352,380,40};
   #ifdef __ANDROID__
   if(page==0)return index==0?SDL_FRect{130,189,380,48}:index==1?SDL_FRect{130,245,380,38}:index==2?SDL_FRect{130,291,380,38}:SDL_FRect{130,337,380,48};
@@ -128,12 +128,12 @@ struct GameplayPauseArt {
   const std::array<std::string,4> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU"}};
 
   #endif
-  const std::array<std::string,7> modernLabels{
-{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","BACK"}};
+  const std::array<std::string,8> modernLabels{
+{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","SMART TANKS","BACK"}};
   const std::array<std::string,4> displayLabels{{"16:9","16:10","BORDERLESS FULLSCREEN","BACK"}};
-  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.tankPartPushing,choices.groupSelection},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
+  const bool modernChecks[]={choices.highlight,choices.smoothMotion,choices.skyboxes,choices.zoom,choices.tankPartPushing,choices.groupSelection,choices.smartTanks},displayChecks[]={widescreen&&!ten,widescreen&&ten,full};
 
-  for(int i=0;i<optionCount(page);i++){clipTop=page==1&&checkbox(i,page)?modernTop:0;clipBottom=page==1&&checkbox(i,page)?modernBottom:480;const auto row=option(i,page,scroll);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}clipTop=0;clipBottom=480;if(page==1){constexpr int span=modernBottom-modernTop,maximum=6*35+3-span;const int thumb=span*span/(6*35+3),at=modernTop+int((span-thumb)*std::clamp(scroll,0.f,float(maximum))/maximum);rect(542,modernTop,2,span,0xff004669);rect(541,at,3,thumb,0xff00a4d4);}
+  for(int i=0;i<optionCount(page);i++){clipTop=page==1&&checkbox(i,page)?modernTop:0;clipBottom=page==1&&checkbox(i,page)?modernBottom:480;const auto row=option(i,page,scroll);const std::string label=page==1?modernLabels[i]:page==2?displayLabels[i]:rootLabels[i];const int x=int(row.x),y=int(row.y),rw=int(row.w),rh=int(row.h);if(!checkbox(i,page)){const bool down=i==selected&&pressed;const auto image=MenuButtonArt::stretch(buttonFrames[i==selected?(down?2:1):0],rw,rh);for(int yy=0;yy<rh;yy++)for(int xx=0;xx<rw;xx++){const auto index=image[size_t(yy)*rw+xx];if(index)pixel(x+xx,y+yy,color(index));}const int offset=down?1:0;text(label,x+rw/2+offset,y+(rh-int(fontHeight*.92))/2+offset,true,rw-16,rh-8,.92);}else{const int bx=x+1,by=y+5;rect(bx+2,by+2,21,21,0xff001020);border(bx,by,21,21,i==selected?0xfffcfc00:0xff00a4d4);border(bx+1,by+1,19,19,i==selected?0xfffcfc00:0xff007cac);if(page==1?modernChecks[i]:page==2?displayChecks[i]:false){for(int k=0;k<5;k++)rect(bx+4+k,by+9+k,2,2,0xffffb820);for(int k=0;k<8;k++)rect(bx+8+k,by+13-k,2,2,0xffffb820);}text(label,x+32,y+2,false,rw-36,rh-4,.92);}}clipTop=0;clipBottom=480;if(page==1){constexpr int span=modernBottom-modernTop,maximum=7*35+3-span;const int thumb=span*span/(7*35+3),at=modernTop+int((span-thumb)*std::clamp(scroll,0.f,float(maximum))/maximum);rect(542,modernTop,2,span,0xff004669);rect(541,at,3,thumb,0xff00a4d4);}
   text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",footerCenter,footerTop);return pixels;
  }
 

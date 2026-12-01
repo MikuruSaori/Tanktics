@@ -1,3 +1,7 @@
+## Smart Tanks friendly slice queued for platform builds — 2026-12-01
+
+Shared PC checkpoint0da57896 adds optional moving-peer bottleneck waits and retains a958a1f5 boulder protection. Android production sync preserves all mobile controls, palette, haptics, Xreal filter and separate menu layout; navigation production block and combat/settings matched retained baseline before selective sync. Android desktop regression wrappers are retained. New seventh New Stuff row shares scrolling, saved SMARTTANKS flag and normal native host policy. Source implementation only until build/install receipts. No public APK replacement. Enemy patrol retaliation/leash/return and gate waiting remain unfinished follow-on slices; friendly explicit attack range unchanged.
+
 ## TKT-314 liquid-cut rendering crash fixed and installed PC/Android — 2026-11-30
 
 PC source39c0fe96ca19b25b81e09aa4d06dea4a1ffdf101 installed EXED227C49F4D2EA79400B0A47EF4D7547A4B388BB5F68AE86BD9F048BB50391D7F/worldBF8755B578795D957668B7D51DD7D1FF183100A9404CEF0F9BFB74A93A0DD076; unchanged main242F05B9. Actual normal process absent before replacement;7private/shortcut and40historical geometry files unchanged, no launch. Receipt rootbin/build-archive/before-liquid-face-20261130; prior2AEAD48C rollback and immutable checkpoint/tkt314-pc-installed-20261130 retained.

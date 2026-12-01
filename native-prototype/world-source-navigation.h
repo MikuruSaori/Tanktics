@@ -293,7 +293,7 @@ struct SourceNativePathDescriptors {
 //normal mission integration; horizontal forces remain the existing actuator.
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
- struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
+ struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
  SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){}
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
  void cancel(int group){paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
@@ -324,11 +324,23 @@ struct SourceNativeNavigation {
   for(int n=0;n<witnesses.count;n++){const auto cell=witnesses.blocked[n];if(filtered.admit(cell[0],cell[1],track,owner,index,weight,enemy,NativeNavigationPolicy::Request::Current)!=NativeNavigationGrid::Admission::Accepted)return false;}
   return true;
  }
+ // Smart Tanks only ignores peers in a COPY used to classify the obstruction.
+ // The actual route, reservations, terrain and physical collisions stay intact.
+ bool movingPeerObstruction(int group,const SourceNavigationSnapshot& snapshot,const NativeNavigationGrid& original,const NativeLocalWaypoint::Result& witnesses,int track,int owner,int index,uint8_t weight,bool enemy)const{
+  if(!controller.smartTanksEnabled||enemy||owner!=sim.playerCarrier.owner||witnesses.clear())return false;
+  std::vector<WorldActorLedger::Handle> moving;
+  for(const auto& row:snapshot.actors){const int peer=sim.actorOwners.wrapperForActor(row.handle);if(peer<0||peer==group||!sim.actorReady(peer))continue;const auto* assembly=sim.activation.assembly(peer);if(!assembly||assembly->owner!=owner)continue;const auto& mode=sim.tanks[peer].modes;if((mode.flags&0x400u)&&!(mode.flags&0x10u)&&mode.desiredSpeed>0)moving.push_back(row.handle);}
+  if(moving.empty())return false;const auto excluded=[&](auto actor){return std::any_of(moving.begin(),moving.end(),[&](auto peer){return NativePhysicalLinks::same(actor,peer);});};
+  auto filtered=original;filtered.clearActors();SourcePlayerDestinationProfile profile;const bool pushParts=sim.tankPartPushing&&sourcePlayerDestinationProfile(sim,group,profile);
+  for(const auto& row:snapshot.actors)if(row.currentKnown&&!excluded(row.handle)&&!(pushParts&&sourcePushableTankObject(sim,row))){uint32_t mask=row.state.mask();if(!row.alternateKnown)mask&=~0xaa000000u;const auto bounds=NativeNavigationGrid::actorRectangle(row.x,row.z,row.bounds);filtered.stampActor(bounds[0],bounds[1],bounds[2],bounds[3],mask);}
+  for(auto peer:moving){const int slot=sim.actors.nativeTankIndex(peer);if(slot>=0)for(auto& reservation:filtered.reservations)if(reservation==slot)reservation=-1;}
+  for(int n=0;n<witnesses.count;n++){const auto cell=witnesses.blocked[n];if(filtered.admit(cell[0],cell[1],track,owner,index,weight,enemy,NativeNavigationPolicy::Request::Current)!=NativeNavigationGrid::Admission::Accepted)return false;}return true;
+ }
  void finish(int group,SourceNativeCombat::State& state,bool reached){if(reached&&groupArrivalMember(group,state)){const auto* root=sim.nativeTankContactPose(group);if(root&&NativeWaypointArrival::within({root->pose.world[3],root->pose.world[11]},{int32_t(state.cohortGoal.x*65536),int32_t(state.cohortGoal.z*65536)},uint16_t(state.cohortGoal.radius*256)))state.cohortSatisfied=true;}controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path completion lost motor owners");auto& flags=sim.tanks[group].modes.flags;flags=(flags&~0x1c00u)|0x10u|(reached?0x1000u:0x800u);state.path=false;state.propulsionRoute=0;auto& order=sim.drive.orders[group];order.route.clear();order.next=0;order.speed=0;order.commanded=order.waiting=false;order.result=reached?DrivePathResult::Reached:DrivePathResult::Failed;paths.cancel(state.actor);}
  void step(int group,SourceNativeCombat::State& state){
   auto& flags=sim.tanks[group].modes.flags;auto& current=cursor(group);auto* row=paths.forActor(state.actor);if(!row)throw std::runtime_error("Missing live native path descriptor");auto& order=sim.drive.orders[group];
   if(flags&0x200u){
-   controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path initialization lost motor owners");row->path.cancel();flags=(flags&~0x1a00u)|0x410u;state.path=false;state.propulsionRoute=0;current.node=0xffff;const auto goal=state.goal;
+   controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path initialization lost motor owners");row->path.cancel();flags=(flags&~0x1a00u)|0x410u;state.path=false;state.propulsionRoute=0;current.node=0xffff;current.congestionWait=0;const auto goal=state.goal;
    if(!goal.valid||!goal.region.valid()){finish(group,state,false);return;}
    //4b4880 resets the two private arrival words on a fresh point order;
    //4b2160 retries retain the accumulated blocked-waypoint tolerance.
@@ -354,11 +366,14 @@ struct SourceNativeNavigation {
   std::optional<NativeNavigationGrid> storage;const auto& grid=sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage);const auto a=row->path.nodes[current.node],b=row->path.nodes[current.node+1];const int direction=NativeLocalWaypoint::bearing(a[0],a[1],b[0],b[1],[&](){return sim.physics.random();});const auto witnesses=NativeLocalWaypoint::scan(a[0],a[1],direction,sim.level.def.dimension,sim.level.def.dimension,[&](int x,int z){return grid.admit(x,z,track,owner,index,uint8_t(weight),enemy,NativeNavigationPolicy::Request::Current)!=NativeNavigationGrid::Admission::Accepted;});
   if(!witnesses.clear()){
    if(groupArrivalBlocked(group,state,snapshot,grid,witnesses,track,owner,index,uint8_t(weight),enemy)){state.cohortSatisfied=true;finish(group,state,true);return;}
+   if(current.congestionWait<40&&movingPeerObstruction(group,snapshot,grid,witnesses,track,owner,index,uint8_t(weight),enemy)){if(!current.congestionWait&&!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Smart Tanks wait lost actual motor owners");flags|=0x10u;++current.congestionWait;++current.congestionWaits;return;}
+
    if(flags&0xc00000u){const auto* root=sim.nativeTankContactPose(group);if(!root)throw std::runtime_error("Native arrival lost actual tank applied pose");if(current.arrival.blocked({root->pose.world[3],root->pose.world[11]},{row->path.x,row->path.z})){finish(group,state,true);return;}}
    if(size_t(current.node)==row->path.nodes.size()-2){finish(group,state,false);return;}
    //4b2160 retains witnesses and the destination, brakes, then retries mode0.
    row->path.avoidance.append(witnesses);row->path.cancel();controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native blocked retry lost motor owners");flags=(flags&~0x1c00u)|0x210u;current.fresh=false;state.path=false;order.route.clear();order.speed=0;order.commanded=false;order.result=DrivePathResult::Pending;return;
   }
+  if(current.congestionWait){current.congestionWait=0;flags&=~0x10u;if(!sim.startPlayableTankMotors(group))throw std::runtime_error("Smart Tanks resume lost actual motor owners");}
   ++current.node;order.route.clear();for(const auto node:row->path.nodes)order.route.push_back({{double(node[0]),double(node[1])}});order.next=current.node;order.result=DrivePathResult::Moving;order.nativePath=true;order.actor=true;order.blocked=order.stalled=0;order.routeVersion=++sim.drive.nextRouteVersion;state.propulsionRoute=order.routeVersion;
   //4b22c0 releases old cells, claims the real next integer node and publishes40.
   flags|=0x20u;sim.navigationReservations.claim(state.actor,b[0],b[1],order.routeVersion,current.node);flags=(flags&~0x1e0u)|0x40u;

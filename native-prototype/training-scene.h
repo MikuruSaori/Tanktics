@@ -79,6 +79,7 @@ struct TrainingSceneHost {
  void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
  void toggleTankPartPushing(){modernizations.tankPartPushing=!modernizations.tankPartPushing;changedModernizations();}
  void toggleGroupSelection(){modernizations.groupSelection=!modernizations.groupSelection;changedModernizations();}
+ void toggleSmartTanks(){modernizations.smartTanks=!modernizations.smartTanks;changedModernizations();}
  void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
  bool widescreen=false,wide1610=false;
  std::function<void(bool,bool)> widescreenChanged{};
