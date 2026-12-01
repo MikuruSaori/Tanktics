@@ -1,3 +1,7 @@
+## Smart Tanks return-to-patrol correction — installed2026-12-01; user review pending
+
+TKT-317 user found a snow tank returned but then stopped. Smart Tanks now hands a returning tank back to its original mission as soon as the script issues its next patrol movement; only active pursuit holds those commands. This repairs the modernization handoff, not original AI. Real unchanged-script snow and second patrol regressions now require continued original patrol legs, rather than only an internal phase flag. Attack range, hazards and other Smart Tanks behavior unchanged. Exact installed builds in PROGRESS.md.
+
 ## Smart Tanks installed PC/Android — user modernization,2026-12-01
 
 Optional New Stuff setting, enabled by default. Friendly tanks wait/queue through temporary teammate bottlenecks; authored campaign enemy patrols react to confirmed damaging attacks, approach to return fire within a limited patrol band, then return to their retained patrol route. Both sides can briefly wait for nearby observed moving gates, falling back to normal routing when the wait expires. Physical collisions and terrain restrictions remain. Preserve friendly longest-range attack stopping, acid traversal and undiscovered quicksand first crossing. No new control gesture. Future AI adjustments require clarification Smart Tanks versus original-behavior correction. Installed PCc2ad57dc/985AB3CA and Android22ea463d/37C875E3; TKT-317 user review pending.
