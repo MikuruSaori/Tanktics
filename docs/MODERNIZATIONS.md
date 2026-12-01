@@ -1,4 +1,4 @@
-## Nonplanar liquid-cut face safety — implemented/tested, delivery pending; 2026-11-30
+## Nonplanar liquid-cut face safety — installed PC/Android; 2026-11-30
 
 TKT-314: original402000 assumes adjacent inside corners on a liquid-cut quad; a real model560 face can instead alternate above/below. The original then reads UV bytes as a fifth vertex index. Where that extra read has no valid geometry owner, the port now clips the known four corners as triangles0-1-2 and0-2-3 using the existing triangle cutters and parent material/shading. Valid original branches remain unchanged. This is an explicit rendering safety correction, not a claim of equivalence to original out-of-bounds reads, and changes no gameplay physics, damage or clocks. No new setting. Actual-model preflight/commit and normal Future1 validation recorded in PROGRESS.md; user acceptance not inferred.
 
