@@ -1,3 +1,7 @@
+## Final Smart Tanks source sync — 2026-12-01
+
+Android now matches PCc2ad57dc shared production: attacker detection includes return-fire reach outside the patrol band, while enemy movement keeps8unit leash; mid-damage empty-wrapper guard and original registry guard retained. Fresh PC O0 checks129attack phases178patrol230reopening321timeout; final optimized PC consolidation pending. Last combined Android build was deliberately stopped before delivery because its narrower attacker eligibility was superseded. Current phone remainsE8900B54. Final update-only build next; no launch or public APK replacement.
+
 ## Combined Smart Tanks patrol and gate source queued — 2026-12-01
 
 Android production sync now contains PCc1270bd6 patrol confirmed-hit notification, authored campaign patrol registry,8unit leash, unreachable pursuit fallback reset while in weapon range, retained script destination/normal return, and bounded observed gate waiting. Existing mobile input/palette/haptics/UI untouched. New desktop regressions remain PC-only, existing Android wrappers retained. PC159O0 patrol and227+318gate checks are historical evidence for this sync; final consolidated optimized PC scope running separately. Current actual phone remainsE8900B54 until new build/signature/guarded install succeeds. Acid and unknown-quicksand traversal and friendly longest-weapon stopping unchanged. No public APK replacement.
