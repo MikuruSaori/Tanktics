@@ -1,3 +1,6 @@
+## 2026-12-01 — Night-sky parallax requested
+
+Extend existing Skyboxes parallax to every night profile, using the same pan rates as day/evening skies. Keep current stars, palettes, stationary/paused behavior and zoom anchoring. This is intentional presentation modernization; no additional setting. Source implemented; focused platform verification and delivery pending.
 ## 2026-12-01 — Smart Tanks retention and selection refinement
 
 Installed PC2b59ad86/112FB01C; Androidc91d639d/F1AE2179 prepared, phone offline (actual phone2A48A3FF). Smart Tanks retains its current eligible attacker, remembers other actual damaging attackers and falls back to the newest eligible one when current leaves. Native targeting remains unchanged. When all leave pursuit range, history clears and original patrol resumes. Empty group boxes preserve existing selection. Intentional modernizations, not claims about original behavior; TKT-317 review pending.
@@ -624,4 +627,5 @@ User requests removal of the remaining screen-edge wait after the sweep fix. Und
 
 ### Align movement-follow with the completed native update (2026-11-28)
 User's no-idle right-corner to left reversal exposed one stale outward-follow update. Under Smooth Motion, active/visible flight evaluates camera follow after the native movement/velocity update. Idle/off-screen Home catch-up retains its prior phase; scripted view ownership and Smooth Motion off retain their prior paths. The existing quarter-error formula, map camera bounds and native contact20 command gain are preserved. This refines optional camera presentation, not native physics or banking. Exact corner repetitions and Home regression/delivery state are recorded in PROGRESS.
+
 
