@@ -1,3 +1,9 @@
+## Smart Tanks — complete requested slice implemented/tested; final delivery pending2026-12-01
+
+Optional SMARTTANKS setting in New Stuff, enabled by default with other modernizations except zoom. Moving friendly tanks wait up to40updates for teammate-only obstructions, retaining group-arrival baseline and ordinary reroute fallback. Authored campaign multi-endpoint enemy patrols react to actual projectile damage, approach/return fire, and return to the retained original patrol destination when the aggressor leaves. Enemy movement has an8world-unit band around its authored patrol segments; shooter detection also includes return-fire reach. Unreachable approaches fall back after240updates; being within firing range resets that fallback. Static defenders, reinforcements and tutorials do not acquire an invented patrol.
+
+Both sides may briefly wait for a nearby visibly opening/closing gate;40update timeout suppresses that offer for retry and restores native routing. Physical gate collision stays authoritative. Acid traversal and first-crossing undiscovered quicksand remain; no hidden hazard knowledge. Friendly explicit attacks retain original longest-range stopping. These AI changes are intentional user-requested modernizations, not recovered original behavior. Future AI requests require clarification whether Smart Tanks or original-behavior correction. Current tested/installed identities live in PROGRESS.md.
+
 ## Smart Tanks constraints — user clarified 2026-12-01
 
 Preserve tanks driving through acid and falling into undiscovered quicksand on first traversal. No hazard avoidance or hidden knowledge. Friendly explicit attack commands retain stopping at the longest-range weapon. The first installed slice is moving-peer bottleneck waiting; patrol retaliation/leash/return and gate-cycle waiting remain unfinished.
