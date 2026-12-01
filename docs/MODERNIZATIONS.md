@@ -1,3 +1,7 @@
+## Group Selection and Smart Tanks attacker retention — user requested2026-12-01; tested source, delivery pending
+
+An empty or ineligible finished box preserves current selection/focus/markers/status across mouse, controller and mobile. Explicit native deselection/recall remains. Smart Tanks remembers generation-owned hostile attackers, retains its current eligible target despite another hit, and falls back to the most recent eligible remembered attacker only when current leaves. It can approach within pursuit area beyond gun range. All attackers leaving clears history and resumes original patrol; movement leash remains but does not erase eligible attackers. Prior240update forgetting timer retired; existing native targeting unchanged. Latest retention rule supersedes earlier immediate-latest preference. No new setting.
+
 ## Smart Tanks return-to-patrol correction — installed2026-12-01; user review pending
 
 TKT-317 user found a snow tank returned but then stopped. Smart Tanks now hands a returning tank back to its original mission as soon as the script issues its next patrol movement; only active pursuit holds those commands. This repairs the modernization handoff, not original AI. Real unchanged-script snow and second patrol regressions now require continued original patrol legs, rather than only an internal phase flag. Attack range, hazards and other Smart Tanks behavior unchanged. Exact installed builds in PROGRESS.md.
