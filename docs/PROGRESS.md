@@ -1,3 +1,7 @@
+## TKT-317 actual snow-patrol handoff fix synchronized — 2026-12-01
+
+Shared SourceNativeCombat now matches PCa7a5df9d: preserve patrol commands during Pursuing, but forward the original next-leg point order when Returning and hand control back to the mission. Real unchanged-script snow group28 baseline idles0travel/0legs; fixed O0completes10legs/653checks, second patrol10legs/580checks. Android-only controls, haptics, artwork and original gameplay untouched. Final shared PC optimized scope pending; build/update next. Phone still22ea463d/37C875E3 until exact package readback. Previous TKT317 validation failed; new structured fix request only after installed delivery.
+
 ## Smart Tanks installed PC/Android; TKT-317 user review — 2026-12-01
 
 Complete requested Smart Tanks slice is connected to ordinary gameplay and installed in both development copies, not main-merged or user accepted. PC world sourcec2ad57dcc18750e13bc9b6b6449371d15b086ad6, EXE985AB3CA9F6EFA44BC4389561360220C299DBDEC4BCC94CC6EF5EB1A0340F6E2/world1F8E529FF1094FFF0F1BCEA8D0EBB936AC59E56AE48DFD7EB4A52B832D550E42; unchanged main source0da57896/objectEC5AAF99. Actual normal PC process absent before replacement,7private/shortcut files and40geometry files unchanged, left closed. Receipt rootbin/build-archive/before-smart-tanks-complete-20261201; prior966A13E6 rollback.
