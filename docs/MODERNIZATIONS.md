@@ -1,3 +1,6 @@
+## 2026-12-01 — Minimap timing delivered; palette command defect corrected
+
+Android0e48c28c/APKF3533532 installed/readback verified,78privatefiles2saves unchanged; leftclosed. Minimap deselect hold250ms now live, quicktap Home unchanged; preparedce4b3272 superseded. TKT318 is a mobile input defect correction (erase released palette opener), not new AI/cargo behavior.3547SDL+61group checks pass after failing regression. User review pending; PC/publicrelease unchanged.
 ## 2026-12-01 — Minimap250ms package ready
 
 Androidce4b3272/APK156C135E prepared and signed,3526SDL+61group checks passed. Not installed because phone went offline before app/private-state access; actual installed1c187b1c/212A7840 unchanged. Retry guarded delivery on reconnection. PC unchanged.
