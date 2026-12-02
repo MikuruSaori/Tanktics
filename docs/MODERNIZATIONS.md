@@ -1,3 +1,6 @@
+## 2026-12-01 — Quicker mobile minimap deselection
+
+Requested minimap hold threshold reduced400ms to250ms. A shorter tap still returns Home; drag/cancellation and post-hold release cannot issue Home or duplicate deselection. Color assignment holds remain400ms. Existing SDL regression passes3526touch/gesture checks plus61control-group checks (run from android/app/build for retained preview artwork); first invocation from worktree root lacked that fixture, not a runtime defect. Source tested; package/install next.
 ## 2026-12-01 — Android delivery complete
 
 Installed Android1c187b1c/APK212A7840, exact readback and78privatefiles/2saves unchanged; leftclosed. Empty boxes preserve selected tanks, latest Smart Tanks attacker-retention rules and night-sky parallax now match current PC gameplay. Previous prepared/offline records are historical; user acceptance and public release remain separate.

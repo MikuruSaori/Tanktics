@@ -147,7 +147,7 @@ struct MobileTouchControls {
  }
  // Deliver converted movement within the current SDL polling batch. Re-queuing
  // it would place it behind SDL's end-of-batch sentinel and add a full frame.
- bool minimapHold(Finger& finger,double time){if(finger.role!=200||finger.holdFired||finger.moved||time-finger.down<.40||!inside(mapRect,finger.currentX,finger.currentY))return false;finger.holdFired=true;pressKey(SDLK_BACKSPACE);return true;}
+ bool minimapHold(Finger& finger,double time){if(finger.role!=200||finger.holdFired||finger.moved||time-finger.down<.25||!inside(mapRect,finger.currentX,finger.currentY))return false;finger.holdFired=true;pressKey(SDLK_BACKSPACE);return true;}
  bool advanceHolds(double time){if(paused||editing)return false;for(auto& entry:fingers){auto& f=entry.second;if(paletteOpen&&f.role>=500&&f.role<506&&!f.moved&&!f.holdFired&&time-f.down>=.40){f.holdFired=true;groupKey(f.role-500,true);closePalette();return true;}}const bool wasHeld=gesture.held;refreshGroupSelection();gesture.advance(time);bool emitted=!wasHeld&&gesture.held;for(auto& entry:fingers)emitted=minimapHold(entry.second,time)||emitted;return emitted;}
  bool consumeAndTranslate(const SDL_Event& e,SDL_Event& output){
   struct Reset{SDL_Event*& slot;~Reset(){slot=nullptr;}} resetTranslation{translatedMotion};
