@@ -208,7 +208,7 @@ struct MobileTouchControls {
   if(finger.role==6){if(release)stopStick();else updateStick(x,y,width,height);}
   else if(finger.role<0){gesture.input(e.type,t.fingerID,x*480.0/height,y*480.0/height,time);if(worldFingerCount()!=int(fingers.size()))gesture.cancelChord();}
   else if(release&&finger.role<100&&finger.role!=4){bool another=false;for(const auto& other:fingers)if(other.first!=t.fingerID&&other.second.role==finger.role)another=true;if(!another&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&buttonContains(finger.role,x,y,width,height))button(finger.role,true);}
-  else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role==100&&inside(groupOpener(height),x,y)){openPalette();return true;}
+  else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&finger.role==100&&inside(groupOpener(height),x,y)){fingers.erase(f);openPalette();return true;}
   else if(release&&e.type==SDL_EVENT_FINGER_UP&&!finger.moved&&(finger.role==200||finger.role==201)&&inside(finger.role==200?mapRect:supplyRect,x,y)){if(finger.role==200){minimapHold(finger,time);if(!finger.holdFired)pressKey(SDLK_Q);}else pressKey(SDLK_TAB);}
   if(release)fingers.erase(f);return true;
  }
