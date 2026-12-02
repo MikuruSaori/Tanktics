@@ -1,3 +1,6 @@
+## 2026-12-01 — Minimap250ms package ready
+
+Androidce4b3272/APK156C135E prepared and signed,3526SDL+61group checks passed. Not installed because phone went offline before app/private-state access; actual installed1c187b1c/212A7840 unchanged. Retry guarded delivery on reconnection. PC unchanged.
 ## 2026-12-01 — Quicker mobile minimap deselection
 
 Requested minimap hold threshold reduced400ms to250ms. A shorter tap still returns Home; drag/cancellation and post-hold release cannot issue Home or duplicate deselection. Color assignment holds remain400ms. Existing SDL regression passes3526touch/gesture checks plus61control-group checks (run from android/app/build for retained preview artwork); first invocation from worktree root lacked that fixture, not a runtime defect. Source tested; package/install next.
