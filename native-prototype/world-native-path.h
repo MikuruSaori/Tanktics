@@ -1,5 +1,6 @@
 #pragma once
 #include "world-native-number.h"
+#include <queue>
 //4a29a0/4a2b40: descriptor storage survives its allocator slot's reuse.
 //Resetting a request does not memset flags or squared arrival bounds.
 struct NativePathDescriptor {
@@ -58,7 +59,7 @@ struct NativeGridPath {
   };
   for(int i=0;i<count[direction];i++)if(cost({{at[0]+offsets[direction][i][0],at[1]+offsets[direction][i][1]}})==-2)return false;return true;
  }
- template<class Random> Result solve(const NativeNavigationGrid& grid,Point start,Point target,int track,int owner,int privateIndex,uint8_t attached,bool enemy,int32_t minimumSquared,int32_t maximumSquared,const NativePathAvoidance& avoidance,Random random){
+ template<class Random> Result solve(const NativeNavigationGrid& grid,Point start,Point target,int track,int owner,int privateIndex,uint8_t attached,bool enemy,int32_t minimumSquared,int32_t maximumSquared,const NativePathAvoidance& avoidance,Random random,bool shortest=false){
   //Reviewed path coordinates are inside the native map. Negative-neighbour
   //reads from a zero start are not modeled by inventing executable BSS padding.
   if(grid.width!=width||grid.height!=height||start[0]<1||start[1]<1||start[0]>=width||start[1]>=height||target[0]<0||target[1]<0||target[0]>=width||target[1]>=height||privateIndex<0||privateIndex>=96||minimumSquared<0||maximumSquared<0)throw std::runtime_error("Unsupported native path request");
@@ -74,6 +75,27 @@ struct NativeGridPath {
   for(int dx=-1;dx<=0;dx++)for(int dz=-1;dz<=0;dz++){const Point at{{out.start[0]+dx,out.start[1]+dz}};if(!(grid.mask(at[0],at[1])&0x4000u))cost(at)=-1;}
   cost(out.goal)=-1;cost(out.start)=0;
   auto accepts=[&](Point at){const int64_t dx=out.goal[0]-at[0],dz=out.goal[1]-at[1],squared=(dx*dx+dz*dz)*65536;return squared>=minimumSquared&&squared<=maximumSquared;};
+  if(shortest){
+   // Smart Tanks modernization: minimize actual horizontal travel, rather than
+   // counting a diagonal as the same distance as a cardinal step. Keep the
+   // original footprint, terrain knowledge, cargo and arrival-region rules.
+   using Entry=std::pair<double,int>;std::priority_queue<Entry,std::vector<Entry>,std::greater<Entry>> frontier;
+   std::vector<double> distances(128*128,std::numeric_limits<double>::infinity());std::vector<int> previous(128*128,-1);
+   const auto key=[](Point p){return p[1]*128+p[0];};const int origin=key(out.start);distances[origin]=0;frontier.push({0,origin});int finish=-1;
+   while(!frontier.empty()){
+    const auto entry=frontier.top();frontier.pop();if(entry.first!=distances[entry.second])continue;const Point at{{entry.second%128,entry.second/128}};++out.layers;
+    if(accepts(at)){finish=entry.second;out.goal=at;break;}
+    for(int direction=0;direction<8;direction++){
+     if(!edgeInside(at,direction))continue;const Point next{{at[0]+steps[direction][0],at[1]+steps[direction][1]}};if(cost(next)==-2)continue;
+     if(!NativeLocalWaypoint::scan(at[0],at[1],direction,width,height,[&](int x,int z){return cost({{x,z}})==-2;}).clear())continue;
+     const int id=key(next);const double distance=entry.first+(direction%2?std::sqrt(2.0):1.0);if(distance+1e-9>=distances[id])continue;
+     distances[id]=distance;previous[id]=entry.second;frontier.push({distance,id});
+    }
+   }
+   if(finish<0)return out;
+   for(int at=finish;;at=previous[at]){if(out.nodes.size()>=512){out.status=Status::PathCapacity;return out;}out.nodes.push_back({{at%128,at/128}});if(at==origin)break;if(previous[at]<0){out.status=Status::TraceFailed;return out;}}
+   std::reverse(out.nodes.begin(),out.nodes.end());out.status=Status::Ready;return out;
+  }
   std::vector<Point> current{out.start},next;current.reserve(511);next.reserve(511);bool found=false;
   while(!current.empty()&&!found){next.clear();++out.layers;
    for(const auto at:current){if(accepts(at)){out.goal=at;found=true;break;}
@@ -96,10 +118,10 @@ struct NativeGridPath {
 };
 //4a3a70 resets request storage before restoring its fixed-point inputs and
 //publishing the resulting byte path. The scheduler owns completion flags.
-template<class Random> NativeGridPath::Result nativeSolveDescriptor(NativePathDescriptor& descriptor,NativeGridPath& solver,const NativeNavigationGrid& grid,int track,int owner,int privateIndex,uint8_t attached,bool enemy,bool fresh,Random random){
+template<class Random> NativeGridPath::Result nativeSolveDescriptor(NativePathDescriptor& descriptor,NativeGridPath& solver,const NativeNavigationGrid& grid,int track,int owner,int privateIndex,uint8_t attached,bool enemy,bool fresh,Random random,bool shortest=false){
  const auto start=descriptor.start;const int32_t x=descriptor.x,z=descriptor.z;
  descriptor.reset(fresh);descriptor.start=start;descriptor.x=x;descriptor.z=z;descriptor.goal={{NativePathDescriptor::coordinate(x),NativePathDescriptor::coordinate(z)}};
- auto result=solver.solve(grid,{{start[0],start[1]}},{{descriptor.goal[0],descriptor.goal[1]}},track,owner,privateIndex,attached,enemy,descriptor.minimumSquared,descriptor.maximumSquared,descriptor.avoidance,random);
+ auto result=solver.solve(grid,{{start[0],start[1]}},{{descriptor.goal[0],descriptor.goal[1]}},track,owner,privateIndex,attached,enemy,descriptor.minimumSquared,descriptor.maximumSquared,descriptor.avoidance,random,shortest);
  descriptor.start={{uint8_t(result.start[0]),uint8_t(result.start[1])}};descriptor.goal={{uint8_t(result.goal[0]),uint8_t(result.goal[1])}};
  for(const auto point:result.nodes)descriptor.nodes.push_back({{uint8_t(point[0]),uint8_t(point[1])}});
  return result;
