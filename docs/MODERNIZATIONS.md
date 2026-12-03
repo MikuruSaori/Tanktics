@@ -1,3 +1,6 @@
+## 2026-12-02 — Up-front Smart Tanks routes delivered to Android
+
+Installed Androidb4490e83/APK828758F2 verified by exact readback,78privatefiles/2saves unchanged, leftclosed. PC65f522e1/8F8B78AC and Android now both have known-obstacle/stopped-tank up-front planning. Existing hazard, queue/gate, attack range and mobile controls preserved. User review remains pending; no public release/main merge.
 ## 2026-12-02 — Smart routing delivered on PC
 
 Installed PC65f522e1/8F8B78AC; Androidb4490e83/828758F2 signed/prepared only, phone disconnected (actual0e48c28c/F3533532 unchanged). Smart Tanks now includes known physical obstacles and stopped friendly/enemy tanks in its existing native whole-route planner, while retaining moving/group peers and gate waits. Acid and quicksand knowledge flags unchanged; original AI with SmartOFF unchanged. Final optimized real Future2 cargo route improves204to182updates,5to0blocked-cell witnesses; existing group/gate/patrol regression gates pass. TKT317 PC-only review pending; no user acceptance/main/public release.
