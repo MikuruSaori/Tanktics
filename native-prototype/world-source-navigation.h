@@ -263,7 +263,7 @@ inline void sourcePlayerDestinationTests(){
 //than zeroing its entire storage. Native tank IDs still own reservation cells.
 struct SourceNativePathDescriptors {
  struct Record {WorldActorLedger::Handle actor;uint64_t allocation=0;NativePathDescriptor path;NativeGridPath::Result result;};
- LevelSimulation& sim;std::function<void(int,const SourceNavigationSnapshot&,const NativeNavigationGrid&,std::optional<NativeNavigationGrid>&)> smartPlanningGrid;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
+ LevelSimulation& sim;std::function<bool(int,const SourceNavigationSnapshot&,const NativeNavigationGrid&,std::optional<NativeNavigationGrid>&)> smartPlanningGrid;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
  explicit SourceNativePathDescriptors(LevelSimulation& s):sim(s),solver(s.level.def.dimension,s.level.def.dimension){}
  Record* lookup(int index){
   if(index<0||index>=int(records.size()))return nullptr;const auto owner=sim.actors.nativePaths[index];if(sim.actors.nativePathIndex(owner)!=index)return nullptr;
@@ -277,15 +277,21 @@ struct SourceNativePathDescriptors {
  }
  bool cancel(WorldActorLedger::Handle actor){auto* row=forActor(actor);if(!row)return false;row->path.cancel();return true;}
  bool supported(const Record& row)const{return row.path.start[0]>0&&row.path.start[1]>0&&row.path.start[0]<solver.width&&row.path.start[1]<solver.height&&row.path.goal[0]<solver.width&&row.path.goal[1]<solver.height;}
+ template<class Random> bool solve(Record& row,const SourceNavigationSnapshot& snapshot,int mode,Random random){const int group=sim.actorOwners.wrapperForActor(row.actor);if(group<0)return false;const auto stats=tankComposition(sim.level.components,sim.drive.data,group);if(!stats.active)return false;
+   const int owner=sim.level.components.pieces[stats.radar].variant;const int privateIndex=sim.actors.nativeTankIndex(row.actor);if(owner<0||owner>=int(sim.level.activationSetup.players.size())||privateIndex<0)return false;
+   unsigned weight=0;if(group<int(sim.cargo.size())){const auto& cargo=sim.cargo[group];if(cargo.count<0||cargo.count>int(cargo.members.size()))return false;for(int i=0;i<cargo.count;i++){const int type=cargo.members[i].type;if(type<0||type>255)return false;weight+=NativeNavigationPolicy::attachmentWeight(type);}}
+   std::optional<NativeNavigationGrid> storage;const auto& grid=sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage);const int tracks=sim.level.components.pieces[stats.tracks].variant;std::optional<NativeNavigationGrid> gateStorage;const bool smart=smartPlanningGrid&&smartPlanningGrid(group,snapshot,grid,gateStorage);
+   // Local collision witnesses cease to be obstacles when their cells really
+   // become passable. Never discard a still-blocked witness or terrain knowledge.
+   if(smart&&!mode){NativePathAvoidance live;for(int n=0;n<row.path.avoidance.count;n++){const auto cell=row.path.avoidance.cells[n];if(grid.admit(cell[0],cell[1],tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2)!=NativeNavigationGrid::Admission::Accepted)live.append(cell[0],cell[1]);}row.path.avoidance=live;}
+   row.result=nativeSolveDescriptor(row.path,solver,gateStorage?*gateStorage:grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random,smart);return row.result.ready();
+ }
  //Unrepresented input cannot turn into a false NoRoute result. Leave that
  //descriptor pending, and continue any other supported work in registry order.
  template<class Random> int step(const SourceNavigationSnapshot& snapshot,Random random){
   if(sim.paused||!snapshot.completeAlternate())return 0;
   return scheduler.step([&](){sim.navigationReservations.replaceMasks(snapshot.grid);},[&](int index)->uint8_t*{auto* row=lookup(index);return row&&supported(*row)?&row->path.flags:nullptr;},[&](int index,int mode){
-   auto& row=*lookup(index);const int group=sim.actorOwners.wrapperForActor(row.actor);if(group<0)return false;const auto stats=tankComposition(sim.level.components,sim.drive.data,group);if(!stats.active)return false;
-   const int owner=sim.level.components.pieces[stats.radar].variant;const int privateIndex=sim.actors.nativeTankIndex(row.actor);if(owner<0||owner>=int(sim.level.activationSetup.players.size())||privateIndex<0)return false;
-   unsigned weight=0;if(group<int(sim.cargo.size())){const auto& cargo=sim.cargo[group];if(cargo.count<0||cargo.count>int(cargo.members.size()))return false;for(int i=0;i<cargo.count;i++){const int type=cargo.members[i].type;if(type<0||type>255)return false;weight+=NativeNavigationPolicy::attachmentWeight(type);}}
-   std::optional<NativeNavigationGrid> storage;const auto& grid=sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage);const int tracks=sim.level.components.pieces[stats.tracks].variant;std::optional<NativeNavigationGrid> gateStorage;if(smartPlanningGrid)smartPlanningGrid(group,snapshot,grid,gateStorage);row.result=nativeSolveDescriptor(row.path,solver,gateStorage?*gateStorage:grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
+   return solve(*lookup(index),snapshot,mode,random);
   });
  }
 };
@@ -294,10 +300,10 @@ struct SourceNativePathDescriptors {
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
  struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
- SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){prepareSmartPlanningGrid(group,snapshot,grid,out);};}
+ SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){return prepareSmartPlanningGrid(group,snapshot,grid,out);};}
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
  void cancel(int group){paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
- // Smart Tanks uses the same solver with known physical blockers admitted up front.
+ // Smart Tanks uses the same occupancy rules with known physical blockers up front.
  // Native D planning deliberately omits some objects that the later C scan rejects.
  // Promote those actor bits only in this planning copy; never change terrain or physics.
  bool prepareSmartPlanningGrid(int group,const SourceNavigationSnapshot& snapshot,const NativeNavigationGrid& original,std::optional<NativeNavigationGrid>& out){
@@ -408,7 +414,50 @@ struct SourceNativeNavigation {
   //4b22c0 releases old cells, claims the real next integer node and publishes40.
   flags|=0x20u;sim.navigationReservations.claim(state.actor,b[0],b[1],order.routeVersion,current.node);flags=(flags&~0x1e0u)|0x40u;
  }
- void afterPhysics(){bool pending=false;for(int index=0;index<96;index++)if(auto* row=paths.lookup(index))pending|=(row->path.flags&9u)!=0;if(!pending)return;const auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeAlternate()){std::string detail="Native path solve requires complete alternate actor occupancy";for(const auto& row:snapshot.actors)if(!row.currentKnown||!row.alternateKnown)detail+=" [slot="+std::to_string(row.handle.slot)+" generation="+std::to_string(row.handle.generation)+" class="+std::to_string(row.state.nativeClass)+" source="+std::to_string(row.source)+" current="+std::to_string(row.currentKnown)+" alternate="+std::to_string(row.alternateKnown)+"]";for(const auto& row:snapshot.actors)if(!row.currentKnown&&row.state.nativeClass==2){const int group=sim.actorOwners.wrapperForActor(row.handle);const auto* common=sim.nativeTankContactPose(group);detail+=" {group="+std::to_string(group)+" members="+std::to_string(group>=0?sim.level.components.stacks[group].size():0)+" common="+std::to_string(bool(common))+" flags="+std::to_string(common?common->flags:0)+" queued="+std::to_string(std::count_if(sim.scriptedTankRemovals.begin(),sim.scriptedTankRemovals.end(),[&](auto actor){return NativePhysicalLinks::same(actor,row.handle);}))+"}";}sim.nativeNavigationDiagnostic=std::move(detail);throw std::runtime_error(sim.nativeNavigationDiagnostic);}paths.step(snapshot,[&](){return sim.physics.random();});}
+ // Only topology openings queue shortcut work. Real new orders retain the
+ // native one-solve update budget; unused budget checks one active route.
+ struct Shortcut {WorldActorLedger::Handle actor;uint64_t allocation=0;};
+ std::array<Shortcut,96> shortcuts{};std::vector<uint32_t> topology;unsigned topologyClock=0,shortcutCursor=0,shortcutChecks=0,shortcutChanges=0;
+ bool activeRoute(int index){auto* row=paths.lookup(index);if(!row||(row->path.flags&15u)!=6u)return false;const int group=sim.actorOwners.wrapperForActor(row->actor);return group>=0&&group<int(controller.states.size())&&controller.states[group].path&&(sim.tanks[group].modes.flags&0x400u)&&!(sim.tanks[group].modes.flags&0x200u);}
+ void observeShortcuts(const SourceNavigationSnapshot& snapshot){
+  auto grid=snapshot.grid;grid.clearActors();
+  for(const auto& row:snapshot.actors){
+   const int cls=row.state.nativeClass;if(cls==1||cls==10||cls==11||cls==19)continue;
+   if(cls==9){const int body=sim.actorOwners.bodyForActor(row.handle);if(row.state.privateWord!=0||(body>=0&&sim.level.components.pieces[body].variant!=0)||(row.source>=0&&row.source<int(sim.level.data.entities.size())&&sim.level.data.entities[row.source].subtype!=0))continue;}
+   const int group=sim.actorOwners.wrapperForActor(row.handle);if(group>=0&&sim.actorReady(group)){const auto& mode=sim.tanks[group].modes;if((mode.flags&0x400u)&&!(mode.flags&0x10u)&&mode.desiredSpeed>0)continue;}
+   uint32_t mask=row.state.mask();
+   // C/D phase flags can change without a footprint opening. Normalize those
+   // phases while retaining each owner channel and native capacity nibble.
+   if(mask&0x0f000000u)mask|=0x0f000000u;if(mask&0xf0000000u)mask|=0xf0000000u;mask&=0xff0f0000u;
+   const auto b=NativeNavigationGrid::actorRectangle(row.x,row.z,row.bounds);grid.stampActor(b[0],b[1],b[2],b[3],mask);
+  }
+  std::vector<std::array<int,2>> opened;if(topology.size()==grid.masks.size())for(size_t n=0;n<topology.size();n++)if(topology[n]&~grid.masks[n])opened.push_back({int(n%128),int(n/128)});topology=std::move(grid.masks);
+  if(!opened.empty())for(int index=0;index<96;index++)if(activeRoute(index)){
+   const auto& row=*paths.lookup(index);const int group=sim.actorOwners.wrapperForActor(row.actor);const auto& current=cursor(group);if(current.node==0xffff||!sim.actorReady(group))continue;
+   const auto at=sim.physics.position(sim.level.components.stacks[group].front());double remaining=0,x=at.x,z=at.z;const size_t first=current.node+((sim.tanks[group].modes.flags&0x40u)?0:1);
+   for(size_t n=first;n<row.path.nodes.size();n++){const auto node=row.path.nodes[n];remaining+=std::hypot(node[0]-x,node[1]-z);x=node[0];z=node[1];}
+   const double radius=std::sqrt(row.path.maximumSquared/65536.0),goalX=row.path.x/65536.,goalZ=row.path.z/65536.;
+   // A better route must use a newly cleared footprint cell. Reject distant
+   // openings whose optimistic straight-line trip is already longer. Six
+   // units conservatively cover both legs of the native 2-cell edge scan.
+   const bool useful=std::any_of(opened.begin(),opened.end(),[&](const auto& cell){return std::hypot(at.x-cell[0],at.z-cell[1])+std::max(0.,std::hypot(goalX-cell[0],goalZ-cell[1])-radius)-6.<remaining;});
+   if(useful)shortcuts[index]={row.actor,row.allocation};
+  }
+ }
+ void checkShortcut(const SourceNavigationSnapshot& snapshot){
+  for(int visited=0;visited<96;visited++){
+   const int index=shortcutCursor;shortcutCursor=(shortcutCursor+1)%96;const auto token=shortcuts[index];shortcuts[index]={};if(!token.allocation||!activeRoute(index))continue;
+   auto& row=*paths.lookup(index);if(row.allocation!=token.allocation||!NativePhysicalLinks::same(row.actor,token.actor))continue;const int group=sim.actorOwners.wrapperForActor(row.actor);if(!sim.actorReady(group))continue;auto& current=cursor(group);if(current.node==0xffff||current.congestionWait||current.gateWait)continue;
+   const auto at=sim.physics.position(sim.level.components.stacks[group].front());auto candidate=row;candidate.path.request(int32_t(std::trunc(at.x*65536)),int32_t(std::trunc(at.z*65536)),row.path.x,row.path.z,false);
+   ++shortcutChecks;if(!paths.supported(candidate)||!paths.solve(candidate,snapshot,0,[](){return uint32_t(0);}))return;
+   const auto remaining=[&](const auto& nodes,size_t first){double distance=0,x=at.x,z=at.z;for(size_t n=first;n<nodes.size();n++){distance+=std::hypot(double(nodes[n][0])-x,double(nodes[n][1])-z);x=nodes[n][0];z=nodes[n][1];}return distance;};
+   const size_t first=current.node+((sim.tanks[group].modes.flags&0x40u)?0:1);if(remaining(candidate.path.nodes,0)+1e-6>=remaining(row.path.nodes,first))return;
+   // Replace path nodes, never the player's command/target/cohort. The normal
+   // waypoint phase claims the new first step; motors and responses continue.
+   controller.clearWaypoint(group);row.path=std::move(candidate.path);row.path.flags=6;row.result=std::move(candidate.result);current.node=0;sim.drive.orders[group].route.clear();sim.drive.orders[group].next=0;++shortcutChanges;return;
+  }
+ }
+ void afterPhysics(){if(sim.paused)return;bool pending=false,active=false;for(int index=0;index<96;index++)if(auto* row=paths.lookup(index)){pending|=(row->path.flags&9u)!=0;active|=activeRoute(index);}const bool smart=controller.smartTanksEnabled;if(!smart){topology.clear();shortcuts={};topologyClock=0;}const bool observe=smart&&active&&++topologyClock>=5;if(observe)topologyClock=0;const bool queued=smart&&std::any_of(shortcuts.begin(),shortcuts.end(),[](const auto& item){return item.allocation!=0;});if(!pending&&!observe&&!queued)return;const auto snapshot=sourceNavigationSnapshot(sim,&systems);if(!snapshot.completeAlternate()){if(!pending)return;std::string detail="Native path solve requires complete alternate actor occupancy";for(const auto& row:snapshot.actors)if(!row.currentKnown||!row.alternateKnown)detail+=" [slot="+std::to_string(row.handle.slot)+" generation="+std::to_string(row.handle.generation)+" class="+std::to_string(row.state.nativeClass)+" source="+std::to_string(row.source)+" current="+std::to_string(row.currentKnown)+" alternate="+std::to_string(row.alternateKnown)+"]";for(const auto& row:snapshot.actors)if(!row.currentKnown&&row.state.nativeClass==2){const int group=sim.actorOwners.wrapperForActor(row.handle);const auto* common=sim.nativeTankContactPose(group);detail+=" {group="+std::to_string(group)+" members="+std::to_string(group>=0?sim.level.components.stacks[group].size():0)+" common="+std::to_string(bool(common))+" flags="+std::to_string(common?common->flags:0)+" queued="+std::to_string(std::count_if(sim.scriptedTankRemovals.begin(),sim.scriptedTankRemovals.end(),[&](auto actor){return NativePhysicalLinks::same(actor,row.handle);}))+"}";}sim.nativeNavigationDiagnostic=std::move(detail);throw std::runtime_error(sim.nativeNavigationDiagnostic);}if(observe)observeShortcuts(snapshot);const int used=paths.step(snapshot,[&](){return sim.physics.random();});if(smart&&used<paths.scheduler.budget)checkShortcut(snapshot);}
 };
 bool sourceNativeRouteEndpoint(SourceNativeCombat& controller,int group,std::array<uint8_t,2>& endpoint){
  if(!controller.nativeNavigationOwner)return false;
@@ -856,4 +905,26 @@ inline void sourceSmartUpfrontRoutingTests(){
   check(sim.cargo[group].contains(source)&&acknowledged==1,"Actual starter collects original crate with one acknowledgement");std::cout<<"Future2 upfront smart="<<smart<<" ticks="<<result.ticks<<" witnesses="<<result.retryWitnesses<<" travel="<<result.travel<<std::endl;return result;
  };
  const auto original=course(false),smart=course(true);check(smart.retryWitnesses<original.retryWitnesses,"Known factory obstruction is planned around before driving instead of discovered by repeated local retries");std::cout<<checks<<" actual Future2 up-front route terrain stationary-tank and crate pickup checks passed\n";
+}
+
+// Controlled setup uses the actual Stone Age 1 tank and the three authored
+// boulders north of the factory, then ordinary command/physics phases only.
+inline void sourceSmartShortcutRoutingTests(){
+ int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
+ auto level=std::make_unique<LoadedLevel>("L:0");auto storage=std::make_unique<LevelSimulation>(*level,true);auto& sim=*storage;sim.initializePlayableLevelEffects();WorldAudio audio;check(audio.open()&&audio.setVolume(0),"Shortcut course binds actual muted audio");Camera camera;camera.reset(level->world);SourceSceneAudio scene(sim,camera,audio);scene.bindWorldSound();check(scene.bindConstructorAudio(*sim.nativeResources),"Shortcut course owns constructor media");TankAudio responses(sim.drive,audio);responses.rank=[&](int g,int e){return sim.tankResponseRank(g,e);};check(sim.bindPlayableTankResponses(responses,false),"Shortcut course owns actual responses");SourceMissionSystems mission(sim,sourcePlayableMissionProfile(0));mission.audio.point=[&](){return sourceMissionSoundPoint(sim,camera);};check(mission.skipCutscene()>0,"Shortcut course starts ordinary Stone Age 1");sim.physicalInput();mission.nativeCombat->smartTanksEnabled=true;auto nav=std::static_pointer_cast<SourceNativeNavigation>(mission.nativeCombat->nativeNavigationOwner);
+ const auto tick=[&](){sim.follow(camera);check(scene.sampleFactoryPoint(scene.listener()),"Shortcut course preserves native listener");sim.advanceRoutes(2048,0);sim.step();responses.step(scene.listener().x,scene.listener().z);};tick();
+ const int group=36,root=level->components.stacks[group].front();check(sim.actorReady(group),"Original local starting tank is active");const ContactVector start{65,(sim.physics.world.height(65,55)-sim.physics.world.parts[root].bounds[2])/65536.,55};sim.physics.translate(group,start-sim.physics.position(root));check(sim.publishNativeTankTemplatePlacement(group),"Controlled start publishes original tank tree near snow");
+ const auto distance=[](const auto& nodes){double value=0;for(size_t n=1;n<nodes.size();n++)value+=std::hypot(double(nodes[n][0])-nodes[n-1][0],double(nodes[n][1])-nodes[n-1][1]);return value;};
+ auto snapshot=sourceNavigationSnapshot(sim,&mission);std::optional<NativeNavigationGrid> planned;check(nav->prepareSmartPlanningGrid(group,snapshot,snapshot.grid,planned),"Actual map supplies Smart planning grid");SourcePlayerDestinationProfile profile;check(sourcePlayerDestinationProfile(sim,group,profile),"Actual composition supplies original capability and private index");NativeGridPath solver(planned->width,planned->height);NativePathAvoidance empty;
+ const auto solve=[&](bool shortest){return solver.solve(*planned,{65,55},{65,80},profile.tracks,profile.owner,profile.privateIndex,0,false,0,0,empty,[](){return uint32_t(0);},shortest);};const auto native=solve(false),weighted=solve(true);check(native.ready()&&weighted.ready()&&distance(weighted.nodes)+.5<distance(native.nodes),"Weighted real-map route beats equal-step tie by actual travel distance");
+ int acknowledgements=0;sim.drive.response=[&](int g,int event){if(g==group&&event==3)++acknowledgements;responses.request(g,event);};check(sim.drive.select(root)&&sim.commandSelectedMove(65,80),"Single ordinary move orders original tank between water areas");for(int n=0;n<8;n++)tick();auto* row=nav->paths.forActor(sim.actorOwners.wrapper(group));check(row&&row->result.ready()&&nav->cursor(group).node!=0xffff&&!nav->topology.empty(),"Original blocked corridor has an active route and observed topology");const double before=distance(row->path.nodes);const auto goal=mission.nativeCombat->get(group).goal;const auto cohort=mission.nativeCombat->get(group).cohort;
+ std::array<WorldActorLedger::Handle,3> rocks;int i=0;for(int uid:{22,23,24}){const auto actor=sim.actors.handle(uid);NativeActorGeometry geometry;check(sim.nativeResourceGeometry(actor,geometry)&&geometry.obstacle>=0&&sim.registerResource(geometry.obstacle)>=0,"Original corridor boulder promotes through ordinary pickup registration");auto* body=sim.nativeBodyContactPose(actor);const int x=90+i*3,y=sim.physics.world.height(x,90)-body->bounds[2];check(sim.setNativeIndependentContactPose(actor,{x*65536,y,90*65536},body->rotationMode,body->pose.angles)&&sim.publishNativeIndependentPhysicalViews(actor),"Controlled removal publishes moved original boulder rather than deleting an obstacle");rocks[i++]=actor;}
+ // A collision witness from the old obstruction must not outlive its boulder.
+ row->path.avoidance.append(61,67);const unsigned changes=nav->shortcutChanges;for(int n=0;n<15&&nav->shortcutChanges==changes;n++)tick();row=nav->paths.forActor(sim.actorOwners.wrapper(group));check(row&&nav->shortcutChanges>changes&&distance(row->path.nodes)+15<before,"Opening real boulder corridor replaces the longer active route without another player order");check(!row->path.avoidance.count,"Opened passage clears stale blocked-cell memory");check(acknowledgements==1&&mission.nativeCombat->get(group).cohort==cohort&&mission.nativeCombat->get(group).goal.x==goal.x&&mission.nativeCombat->get(group).goal.z==goal.z,"Shortcut preserves command goal cohort and one acknowledgement");
+ const auto stableSnapshot=sourceNavigationSnapshot(sim,&mission);nav->observeShortcuts(stableSnapshot);nav->shortcuts={};for(int n=0;n<10;n++)nav->observeShortcuts(stableSnapshot);check(std::none_of(nav->shortcuts.begin(),nav->shortcuts.end(),[](const auto& q){return q.allocation!=0;}),"Unchanged physical topology cannot queue repeated route searches");int ticks=0;for(;ticks<650&&sim.drive.orders[group].result!=DrivePathResult::Reached;ticks++)tick();check(sim.drive.orders[group].result==DrivePathResult::Reached&&acknowledgements==1,"Normal native actuator completes shortened Stone Age 1 route with one acknowledgement");
+ snapshot=sourceNavigationSnapshot(sim,&mission);planned.reset();check(nav->prepareSmartPlanningGrid(group,snapshot,snapshot.grid,planned),"Moved original boulders remain represented by their current positions");for(const auto actor:rocks){const int body=sim.actorOwners.bodyForActor(actor);check(body>=0&&level->components.pieces[body].active,"Original moved boulder actor survives shortcut planning");}
+ // Arrival regions are used by weapon-range approaches, not just point moves.
+ NativePathAvoidance none;NativeGridPath arrival(planned->width,planned->height);const auto ranged=arrival.solve(*planned,{65,55},{65,80},profile.tracks,profile.owner,profile.privateIndex,0,false,4*65536,9*65536,none,[](){return uint32_t(0);},true);const int dx=ranged.goal[0]-65,dz=ranged.goal[1]-80;check(ranged.ready()&&dx*dx+dz*dz>=4&&dx*dx+dz*dz<=9,"Smart shortest route retains inclusive weapon stopping region");
+ mission.nativeCombat->smartTanksEnabled=false;std::optional<NativeNavigationGrid> disabled;check(!nav->prepareSmartPlanningGrid(group,snapshot,snapshot.grid,disabled)&&!disabled,"Smart OFF retains native planning ownership");nav->afterPhysics();check(nav->topology.empty()&&std::none_of(nav->shortcuts.begin(),nav->shortcuts.end(),[](const auto& q){return q.allocation!=0;}),"Disabling Smart Tanks cancels shortcut observations");
+ std::cout<<"StoneAge1 boulder shortcut before="<<before<<" replacement="<<distance(row->path.nodes)<<" changes="<<nav->shortcutChanges<<" checks="<<nav->shortcutChecks<<" ticks="<<ticks<<std::endl;std::cout<<checks<<" actual StoneAge1 weighted route opening shortcut stale-witness arrival and command-continuity checks passed\n";
 }

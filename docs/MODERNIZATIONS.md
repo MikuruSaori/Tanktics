@@ -1,3 +1,7 @@
+## 2026-12-03 — Smart Tanks shortest travel and newly opened shortcuts
+
+User-approved Smart Tanks extension: compare geometric travel (diagonal sqrt(2), straight1) using existing native footprint/capability/arrival rules. When physical passages open, bounded background checks may shorten an active route without a new command; stale collision witnesses expire when their cells become passable. Supersedes prior keep-valid-route policy. Original AI when disabled, acid traversal, owner-discovered quicksand, friendly longest-range attack stops and existing group/gate/patrol rules retained. Implementation in development, final optimized/platform verification and installation pending; no acceptance/main/public release implied.
+
 ## 2026-12-02 — Up-front Smart Tanks routes delivered to Android
 
 Installed Androidb4490e83/APK828758F2 verified by exact readback,78privatefiles/2saves unchanged, leftclosed. PC65f522e1/8F8B78AC and Android now both have known-obstacle/stopped-tank up-front planning. Existing hazard, queue/gate, attack range and mobile controls preserved. User review remains pending; no public release/main merge.
