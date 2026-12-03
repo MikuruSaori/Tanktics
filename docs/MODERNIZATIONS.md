@@ -1,3 +1,6 @@
+## 2026-12-02 — Smart Tanks up-front known-obstacle routes
+
+User-approved extension: existing complete native solver plans around currently known physical obstacles, including stopped friendly/enemy tanks, before driving rather than discovering static blockers through local retries. Same Smart Tanks switch; OFF retains native admission. Moving tanks and active/arrived group peers retain waiting/queuing; moving gates retain bounded offers. Keep longest-range friendly attack stopping, acid traversal and first encounter with hidden quicksand. Terrain/knowledge flags, physical collisions and actual reservations are unchanged. O0Future2starter/crate benchmark improves204to182updates and eliminates5blocked-cell witnesses; stationary tank classification passes. Implemented, final optimized/platform verification and installation pending.
 ## 2026-12-01 — Minimap timing delivered; palette command defect corrected
 
 Android0e48c28c/APKF3533532 installed/readback verified,78privatefiles2saves unchanged; leftclosed. Minimap deselect hold250ms now live, quicktap Home unchanged; preparedce4b3272 superseded. TKT318 is a mobile input defect correction (erase released palette opener), not new AI/cargo behavior.3547SDL+61group checks pass after failing regression. User review pending; PC/publicrelease unchanged.

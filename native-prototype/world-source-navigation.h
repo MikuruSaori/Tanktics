@@ -263,7 +263,7 @@ TANKTICS_DESKTOP_TEST(sourcePlayerDestinationTests, (), ()){
 //than zeroing its entire storage. Native tank IDs still own reservation cells.
 struct SourceNativePathDescriptors {
  struct Record {WorldActorLedger::Handle actor;uint64_t allocation=0;NativePathDescriptor path;NativeGridPath::Result result;};
- LevelSimulation& sim;std::function<void(int,const SourceNavigationSnapshot&,const NativeNavigationGrid&,std::optional<NativeNavigationGrid>&)> smartGateGrid;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
+ LevelSimulation& sim;std::function<void(int,const SourceNavigationSnapshot&,const NativeNavigationGrid&,std::optional<NativeNavigationGrid>&)> smartPlanningGrid;std::array<Record,96> records{};NativePathScheduler scheduler;NativeGridPath solver;
  explicit SourceNativePathDescriptors(LevelSimulation& s):sim(s),solver(s.level.def.dimension,s.level.def.dimension){}
  Record* lookup(int index){
   if(index<0||index>=int(records.size()))return nullptr;const auto owner=sim.actors.nativePaths[index];if(sim.actors.nativePathIndex(owner)!=index)return nullptr;
@@ -285,7 +285,7 @@ struct SourceNativePathDescriptors {
    auto& row=*lookup(index);const int group=sim.actorOwners.wrapperForActor(row.actor);if(group<0)return false;const auto stats=tankComposition(sim.level.components,sim.drive.data,group);if(!stats.active)return false;
    const int owner=sim.level.components.pieces[stats.radar].variant;const int privateIndex=sim.actors.nativeTankIndex(row.actor);if(owner<0||owner>=int(sim.level.activationSetup.players.size())||privateIndex<0)return false;
    unsigned weight=0;if(group<int(sim.cargo.size())){const auto& cargo=sim.cargo[group];if(cargo.count<0||cargo.count>int(cargo.members.size()))return false;for(int i=0;i<cargo.count;i++){const int type=cargo.members[i].type;if(type<0||type>255)return false;weight+=NativeNavigationPolicy::attachmentWeight(type);}}
-   std::optional<NativeNavigationGrid> storage;const auto& grid=sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage);const int tracks=sim.level.components.pieces[stats.tracks].variant;std::optional<NativeNavigationGrid> gateStorage;if(smartGateGrid)smartGateGrid(group,snapshot,grid,gateStorage);row.result=nativeSolveDescriptor(row.path,solver,gateStorage?*gateStorage:grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
+   std::optional<NativeNavigationGrid> storage;const auto& grid=sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage);const int tracks=sim.level.components.pieces[stats.tracks].variant;std::optional<NativeNavigationGrid> gateStorage;if(smartPlanningGrid)smartPlanningGrid(group,snapshot,grid,gateStorage);row.result=nativeSolveDescriptor(row.path,solver,gateStorage?*gateStorage:grid,tracks,owner,privateIndex,uint8_t(weight),sim.level.activationSetup.players[owner].control==2,mode!=0,random);return row.result.ready();
   });
  }
 };
@@ -294,9 +294,33 @@ struct SourceNativePathDescriptors {
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
  struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
- SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){paths.smartGateGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){prepareSmartGateGrid(group,snapshot,grid,out);};}
+ SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){prepareSmartPlanningGrid(group,snapshot,grid,out);};}
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
  void cancel(int group){paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
+ // Smart Tanks uses the same solver with known physical blockers admitted up front.
+ // Native D planning deliberately omits some objects that the later C scan rejects.
+ // Promote those actor bits only in this planning copy; never change terrain or physics.
+ bool prepareSmartPlanningGrid(int group,const SourceNavigationSnapshot& snapshot,const NativeNavigationGrid& original,std::optional<NativeNavigationGrid>& out){
+  if(!controller.smartTanksEnabled||!sim.actorReady(group)||!snapshot.completeCurrent())return false;
+  observeSmartGates(group);const auto& offers=cursor(group).gateOffers;out=original;out->clearActors();
+  SourcePlayerDestinationProfile profile;const bool pushParts=sim.tankPartPushing&&sourcePlayerDestinationProfile(sim,group,profile);
+  const auto cohort=group<int(controller.states.size())?controller.states[group].cohort:nullptr;
+  for(const auto& row:snapshot.actors){
+   if(!row.currentKnown||(pushParts&&sourcePushableTankObject(sim,row)))continue;
+   const int peer=sim.actorOwners.wrapperForActor(row.handle);bool soft=peer==group;
+   if(peer>=0&&sim.actorReady(peer)){
+    const auto& mode=sim.tanks[peer].modes;
+    soft|=(mode.flags&0x400u)&&!(mode.flags&0x10u)&&mode.desiredSpeed>0;
+    if(controller.groupArrivalEnabled&&cohort&&peer<int(controller.states.size())){const auto& member=controller.states[peer];soft|=member.cohort==cohort&&(member.path||(member.cohortSatisfied&&groupArrivalMember(peer,member)));}
+   }
+   if(soft){const int slot=sim.actors.nativeTankIndex(row.handle);if(slot>=0)for(auto& reservation:out->reservations)if(reservation==slot)reservation=-1;continue;}
+   if(row.state.nativeClass==22&&std::any_of(offers.begin(),offers.end(),[&](auto actor){return sim.actors.valid(actor)&&NativePhysicalLinks::same(actor,row.handle);}))continue;
+   uint32_t mask=row.state.mask();if(!row.alternateKnown)mask&=~0xaa000000u;
+   if(mask&0x05000000u)mask|=0x08000000u;if(mask&0x50000000u)mask|=0x80000000u;
+   const auto bounds=NativeNavigationGrid::actorRectangle(row.x,row.z,row.bounds);out->stampActor(bounds[0],bounds[1],bounds[2],bounds[3],mask);
+  }
+  return true;
+ }
  // Only a visibly moving nearby gate offers a temporary route. A remembered
  // offer expires on the bounded local wait; it never unlocks physical passage.
  void observeSmartGates(int group){if(!controller.smartTanksEnabled||!sim.actorReady(group))return;auto& current=cursor(group);const auto at=sim.physics.position(sim.level.components.stacks[group].front());for(const auto& gate:sim.level.structures.gates)if(gate.alive&&(gate.state.flags&10u)&&std::hypot(at.x-gate.position[0]/65536.,at.z-gate.position[2]/65536.)<=8){const auto actor=sim.actors.handle(gate.runtime);if(!sim.actors.valid(actor))continue;const auto contains=[&](const auto& list){return std::any_of(list.begin(),list.end(),[&](auto value){return NativePhysicalLinks::same(value,actor);});};if(!contains(current.gateSuppressed)&&!contains(current.gateOffers))current.gateOffers.push_back(actor);}}
