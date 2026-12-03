@@ -1,3 +1,7 @@
+## 2026-12-03 — Smart shortest routes and opening shortcuts delivered
+
+Installed PC551d5fae/BDCFBDA5 and Android8e792379/A8B2E556. Controlled actual StoneAge1 opening replaces62.2843-unit active route with27.7279, retains one acknowledgement/goal/cohort and completes normally. Spatial filter reduces candidate searches99to5; new orders keep priority. Fresh optimized route/group/gate/patrol checks pass; Android ARM64/Java/signature/readback/private preservation verified independently. TKT317 user review pending; modernization not original behavior, no main/public release promotion.
+
 ## 2026-12-03 — Smart Tanks shortest travel and newly opened shortcuts
 
 User-approved Smart Tanks extension: compare geometric travel (diagonal sqrt(2), straight1) using existing native footprint/capability/arrival rules. When physical passages open, bounded background checks may shorten an active route without a new command; stale collision witnesses expire when their cells become passable. Supersedes prior keep-valid-route policy. Original AI when disabled, acid traversal, owner-discovered quicksand, friendly longest-range attack stops and existing group/gate/patrol rules retained. Implementation in development, final optimized/platform verification and installation pending; no acceptance/main/public release implied.
