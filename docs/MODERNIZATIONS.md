@@ -1,3 +1,6 @@
+## 2026-12-02 — Smart Tanks up-front known-obstacle routes
+
+User-approved extension: existing complete native solver plans around currently known physical obstacles, including stopped friendly/enemy tanks, before driving rather than discovering static blockers through local retries. Same Smart Tanks switch; OFF retains native admission. Moving tanks and active/arrived group peers retain waiting/queuing; moving gates retain bounded offers. Keep longest-range friendly attack stopping, acid traversal and first encounter with hidden quicksand. Terrain/knowledge flags, physical collisions and actual reservations are unchanged. O0Future2starter/crate benchmark improves204to182updates and eliminates5blocked-cell witnesses; stationary tank classification passes. Implemented, final optimized/platform verification and installation pending.
 ## 2026-12-01 — Android delivery complete
 
 Installed Android1c187b1c/APK212A7840, exact readback and78privatefiles/2saves unchanged; leftclosed. Empty boxes preserve selected tanks, latest Smart Tanks attacker-retention rules and night-sky parallax now match current PC gameplay. Previous prepared/offline records are historical; user acceptance and public release remain separate.
