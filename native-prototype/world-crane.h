@@ -12,6 +12,8 @@ CarrierInputTables decodeCarrierInput(const std::vector<uint8_t>& bytes){
 CarrierInputTables loadCarrierInput(){std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-carrier-input.bin",std::ios::binary);return file?decodeCarrierInput(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)),{})):CarrierInputTables{};}
 // 4254c0: normal, C hold-speed and V acceleration modes.
 struct CarrierInputFilter {
+ // Intentional tuning: V/fast flight maximum is 20% above the original cap.
+ static constexpr int fastMaximum=24*65536;
  int speed=0,previousX=0,previousY=0,heading=4096;
  //42d490 polls left before right and up before down;4254c0 forces acceleration.
  static int directionBits(bool left,bool right,bool up,bool down){return (left?1:right?2:0)|(up?4:down?8:0);}
@@ -25,7 +27,7 @@ struct CarrierInputFilter {
   // dropping that entire movement update. Ordinary native-domain bits match.
   const auto square=[](int value){return int64_t(std::trunc(float(float(value)*float(value))*float(1.0/65536)));};
   const int64_t squared=square(x)+square(y);const double root=std::sqrt(double(squared));if(root>INT32_MAX/256)return false;
-  const int magnitude=int(root)*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,0x140000);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=direction?directionAngle(direction):heading;
+  const int magnitude=int(root)*256;int usedSpeed=std::max(magnitude,speed),retained=speed;if(mode==2)usedSpeed=retained=std::min(speed+0x20000,fastMaximum);else if(mode==1)usedSpeed=retained=std::min(usedSpeed,0x140000);int angle=direction?directionAngle(direction):heading;
   if(!x&&!y&&mode!=1){if(angle==4096)angle=(1536-bodyYaw)&4095;}
   else{
    const int64_t sx=int64_t(previousX)+x,sy=int64_t(previousY)+y;if(std::abs(sx)>INT32_MAX||std::abs(sy)>INT32_MAX)return false;
