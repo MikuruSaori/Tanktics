@@ -112,6 +112,9 @@ std::vector<FactorySetup> decodeFactorySetup(const std::vector<uint8_t>& b,int l
  if(p!=b.size())throw std::runtime_error("Trailing factory setup bytes");return out;
 }
 struct FactoryProduction {
+ // Successful output serial is shared with runtime provenance and preview.
+ uint64_t dispensed=0,scheduledAt=UINT64_MAX;FactoryOrder scheduledOrder{};
+ FactoryOrder scheduled(FactoryOrder order,uint64_t serial)const{return scheduledAt!=UINT64_MAX&&serial==scheduledAt?scheduledOrder:order;}
  int stock=0;uint16_t progress=0,cursor=0;uint8_t flags=0,sheep=0,speed=0;int meter=0;std::vector<FactoryOrder> orders;
  uint16_t speedTicks=0;bool boosted=false; //Private4e/50, separate from queue flags5c.
  void boost(){speed=8;speedTicks=360;boosted=true;}
@@ -123,10 +126,10 @@ struct FactoryProduction {
  void removeSheep(){if(!sheep)throw std::runtime_error("Missing factory sheep parent");sheep--;if(sheep<6){if(!speed)throw std::runtime_error("Invalid factory sheep speed");speed--;}}
  bool pending()const{return cursor<orders.size();}
  // 46c1e0 reads ten descriptors without advancing the production cursor.
- std::vector<FactoryOrder> preview()const{std::vector<FactoryOrder> out;size_t next=cursor;for(int i=0;i<10&&next<orders.size();i++){out.push_back(orders[next++]);if(next==orders.size()&&(flags&1))next=0;}return out;}
+ std::vector<FactoryOrder> preview()const{std::vector<FactoryOrder> out;size_t next=cursor;for(int i=0;i<10&&next<orders.size();i++){out.push_back(scheduled(orders[next++],dispensed+uint64_t(i)));if(next==orders.size()&&(flags&1))next=0;}return out;}
  // 43bfb0/43c010: resource pause preserves partial progress. Exactly400 is
  // not completion; one output per tick, residual progress and queue repeat.
- bool step(FactoryOrder& output){bool produced=false;if(pending()){if(uint16_t(stock)<=1)meter=0;else{progress=uint16_t(progress+speed+1);if(progress<400)meter=progress;if(progress>400){stock=healthShort(stock-2);output=orders[cursor++];progress=uint16_t(progress-400);if(cursor>=orders.size()&&(flags&1))cursor=0;produced=true;}}}stepSpeed();return produced;}
+ bool step(FactoryOrder& output){bool produced=false;if(pending()){if(uint16_t(stock)<=1)meter=0;else{progress=uint16_t(progress+speed+1);if(progress<400)meter=progress;if(progress>400){stock=healthShort(stock-2);output=scheduled(orders[cursor++],dispensed);progress=uint16_t(progress-400);if(cursor>=orders.size()&&(flags&1))cursor=0;produced=true;}}}stepSpeed();return produced;}
 };
 //489130/4890f0: cargo is distinct from the tank's component stack.
 struct TankCargoMember {int identity=-1,type=-1;std::array<int,6> bounds{};ContactVector local{};};

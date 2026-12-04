@@ -383,7 +383,7 @@ ContactWorld levelDriveContacts(const LoadedLevel& level){
 // 496000: recycling is independent of current health, owner and part kind.
 // Only the resource family/subtypes already adapted to native bodies are used.
 int recyclingValue(const TankPiece& part,int factoryEra){if(factoryEra<0||factoryEra>4)return -1;if(part.entityType==28)return 20;if(part.entityType==0)return part.era<0||part.era>5?-1:1+int(part.era!=factoryEra);if(part.entityType==9)return part.variant==0?2:part.variant==4?6:-1;return -1;}
-struct FactoryRuntime : FactoryProduction {enum Phase{Live,RemovalPending,Retired};Phase phase=Live;bool effectsEmitted=false;int warningHealth=-1,warningCooldown=0;FactoryHealth health;FactoryZoneHighlight zone;int visualSprite=-1,cachedSatelliteRow=-1;std::vector<int64_t> visualWorkers;std::array<int,7> visualCache{{-1,-1,-1,-1,-1,-1,-1}};std::array<int,3> healthSources{{-1,-1,-1}};int source=-1,owner=-1,era=-1,obstacle=-1,intakeSource=-1,baseSource=-1,baseYaw=0,outputObstacle=-1,accepted=0;uint64_t dispensed=0;ContactObstacle intake,base;std::array<ContactObstacle,2> projectileContacts{};std::string status;bool registered()const{return phase!=Retired;}};
+struct FactoryRuntime : FactoryProduction {enum Phase{Live,RemovalPending,Retired};Phase phase=Live;bool effectsEmitted=false;int warningHealth=-1,warningCooldown=0;FactoryHealth health;FactoryZoneHighlight zone;int visualSprite=-1,cachedSatelliteRow=-1;std::vector<int64_t> visualWorkers;std::array<int,7> visualCache{{-1,-1,-1,-1,-1,-1,-1}};std::array<int,3> healthSources{{-1,-1,-1}};int source=-1,owner=-1,era=-1,obstacle=-1,intakeSource=-1,baseSource=-1,baseYaw=0,outputObstacle=-1,accepted=0;ContactObstacle intake,base;std::array<ContactObstacle,2> projectileContacts{};std::string status;bool registered()const{return phase!=Retired;}};
 // Source binding over the shared global ledger. Native slots are distinct
 // from portable append-only body IDs and from private tank/component registries.
 struct SourceActorOwners {
@@ -1573,6 +1573,16 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   }
   {auto art=decodePartMeshes(levelBytes("shared","-sheep-worker-meshes.bin"),9);for(int i=0;i<9;i++)if(art.parts[i].model!=734+i)throw std::runtime_error("Mixed original worker animation");const int base=appendPartMeshBank(level.meshes,std::move(art));for(int i=0;i<9;i++)workerMeshes[i]=base+i;}
   factoryOutputs=decodeFactoryOutputs(levelBytes(level.def.name,"-factory-outputs.bin"));auto meshes=decodePartMeshes(levelBytes(level.def.name,"-factory-meshes.bin"),int(factoryOutputs.size()));const int meshBase=appendPartMeshBank(level.meshes,std::move(meshes));for(auto& d:factoryOutputs){if(!bindNativePowerupOutput(d))throw std::runtime_error("Factory powerup lacks original cached-sprite constructor fields");d.mesh+=meshBase;if(level.meshes.parts[d.mesh].model!=d.model)throw std::runtime_error("Mixed factory model binding");}
+  initializeFuture6FlamethrowerSchedule();
+ }
+ // User modernization: one extra Future flamethrower after the starting-side
+ // resource budget; original48-entry repeat and resource cost stay unchanged.
+ void initializeFuture6FlamethrowerSchedule(){
+  if(level.def.index!=23)return;int crates=0,sheep=0;for(const auto& e:level.data.entities){if(e.role==10&&int64_t(e.source[0])+e.source[2]>115LL*65536)++crates;if(e.role==9&&e.subtype==4)++sheep;}
+  if(crates!=9||sheep!=21||factories.size()!=1)throw std::runtime_error("Unreviewed Future6 starting-side resource budget");auto& f=factories.front();const uint64_t output=uint64_t(crates*20+sheep*6)/2-1;if(f.owner!=0||f.orders.size()!=48||!(f.flags&1u)||f.orders[output%f.orders.size()][1]!=0||f.orders[output%f.orders.size()][2]!=2)throw std::runtime_error("Future6 scheduled flamethrower must replace an actual weapon slot");f.scheduledAt=output;f.scheduledOrder=f.orders[output%f.orders.size()];f.scheduledOrder[3]=48;
+  auto existing=std::find_if(factoryOutputs.begin(),factoryOutputs.end(),[](const auto& d){return d.type==0&&d.kind==2&&d.variant==48;});if(existing!=factoryOutputs.end())return;
+  const auto base=std::find_if(factoryOutputs.begin(),factoryOutputs.end(),[](const auto& d){return d.type==0&&d.kind==2;});int source=-1;for(size_t id=0;id<level.components.pieces.size();id++){const auto& piece=level.components.pieces[id];if(piece.active&&piece.entityType==0&&piece.kind==2&&piece.variant==48){source=int(id);break;}}if(base==factoryOutputs.end()||source<0)throw std::runtime_error("Future6 flamethrower requires existing original weapon definition and geometry");
+  FactoryOutput d=*base;const auto flags=d.contact.flags;d.variant=48;d.mesh=level.componentMeshes.at(source);d.model=level.meshes.parts.at(d.mesh).model;d.contact=physics.world.parts.at(source);d.contact.flags=flags;const auto nominal=nominalShadowBounds(level.meshes.parts.at(d.mesh));d.minY=nominal[2];d.maxY=nominal[3];d.frames.clear();factoryOutputs.push_back(std::move(d));
  }
  //40c990 creates cached-sprite powerups with476240 bounds and native mass,
  //not the flat polygon placeholder retained by the old output descriptor.
@@ -1673,7 +1683,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
   FactoryProduction next=f;const int queue=f.cursor;FactoryOrder order{};
   const bool produced=next.step(order);bool emitted=false;
   if(produced){tankticsNativeProductionAttempts=uint16_t(tankticsNativeProductionAttempts+1);f.stock=next.stock;emitted=appendOutput(f,order,queue)>=0;}
-  static_cast<FactoryProduction&>(f)=std::move(next);if(emitted)notifySidebarStock(f);
+  next.dispensed=f.dispensed;static_cast<FactoryProduction&>(f)=std::move(next);if(emitted)notifySidebarStock(f);
  }
  bool initializePlayableFactoryClass(){
   if(playableFactoryClassBound)return bool(nativeResources);
