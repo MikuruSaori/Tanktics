@@ -1,3 +1,9 @@
+## Final-level socket/minimap and General switch questions — 2026-12-04
+
+Read-only original-data/native-code check; no gameplay edit or app interruption. Four Future6 named socket1..4 are original role11/class25 floor sockets (UID272/270/277/276), not standard role6kind1/class30 receiver wrappers. Original43ab90 traverses eight receiver registry551c28 entries and draws icon34;43ac90 draws one finale class34 icon35. Current normal minimap follows those categories, no dedicated socket marker. Fresh original EFB9650F Ghidra evidence retained native-prototype/bin/future6-receiver-minimap-20261204-evidence.json (43ab90); no requested modernization inferred.
+
+Screenshot floor plate matches named generalswitch, original UID280 at13,33 (source offset34724). Exact Future6 original record55 predicate71 args0,6,16,4 requires owner0 tank rank>4 in original bucket6,16; then sets flag28, disables record55 and pulses named40switch. Record56 then deploys three friendly templates10/4/5 at7,31;11,27;17,37. Existing MissionVM71 compares rank strictly greater than4. Screenshot shows lower-rank chevron, so observed nonactivation is consistent with intended rank5 requirement; no confirmed switch bug/fix claim, no speculative ticket/code change. If rank5 activation fails, investigate actual live rank/bucket and trigger state rather than weaken original requirement. Existing high303/305 and user review tickets unchanged.
+
 ## Maximum V-flight +20% INSTALLED PC and Android — 2026-12-03
 
 Requested intentional tuning delivered through normal shared flight hooks: maximum accelerating/V flight20->24 units, controller/mobile fast ramp20->24 before unchanged1.2analog gain. Acceleration remains2units/update; ordinary mouse/touch movement, C hold cap, regular analog14.4 maximum and all sensitivity preferences unchanged. Normal check: hold V in a campaign, or use fast controller/mobile joystick; ceiling is20% faster.
