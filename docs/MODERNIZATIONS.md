@@ -650,3 +650,5 @@ User requests removal of the remaining screen-edge wait after the sweep fix. Und
 
 ### Align movement-follow with the completed native update (2026-11-28)
 User's no-idle right-corner to left reversal exposed one stale outward-follow update. Under Smooth Motion, active/visible flight evaluates camera follow after the native movement/velocity update. Idle/off-screen Home catch-up retains its prior phase; scripted view ownership and Smooth Motion off retain their prior paths. The existing quarter-error formula, map camera bounds and native contact20 command gain are preserved. This refines optional camera presentation, not native physics or banking. Exact corner repetitions and Home regression/delivery state are recorded in PROGRESS.
+
+- 2026-12-03: User requests maximum V/fast-flight speed +20% (20 to24 units before existing analog gain). Normal flight/sensitivity and acceleration unchanged. Shared PC/controller/mobile joystick tuning.
