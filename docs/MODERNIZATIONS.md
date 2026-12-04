@@ -808,3 +808,5 @@ User requested50percent higher default mouse sensitivity. Shared CarrierDeviceIn
 - 2026-12-04 / TKT-320: Intentional original Future6 mission typo repair: record19disables itself rather than unrelated bonus-trigger17. Original tankdata remains unchanged. Rank rules, rewards and socket markers remain original. User reports star-rank cannot activate rank-one plate after other bonus; no gameplay redesign.
 
 - 2026-12-04: Built-in Future6 production modernization requested by user, explicitly no toggle. Starting-side exterior crates plus all sheep set one extra Future48flamethrower output depth. Keep original48-entry repeating order elsewhere; one replacement only, including supply preview. User confirms9starting-side crates and21sheep:306units, output153, replacing one weapon52with48.
+
+- 2026-12-04 correction: actual exterior L-shaped wall includes12crates, not9. Twelve20-unit blocks plus21six-unit sheep=366; replace nearest reachable weapon output182(364units), keeping output183radar and remainder original.

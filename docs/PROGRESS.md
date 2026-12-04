@@ -1,3 +1,9 @@
+## Correction:12exterior crates at actual L-shaped gate wall — 2026-12-04
+
+User corrects exterior count to12. Read-only original97panel/4gate coordinate map verifies enclosing wall is L-shaped atx69/z69, not diagonalx+z115. Exterior crates are x>69ORz>69; exclude only3crates at5,43;9,43;7,41. Prior diagonal omitted exterior3at81,29;79,23;81,23. Raw original wall/gate/crate map retained rootbin/build-archive/tkt320-final-switch-20261204/resource-walls-map.png. No new RE required.
+
+Correct budget12*20+21*6=366units=>183outputs. Original output183is radar; nearest preceding weapon is output182(index181, originalweapon50). Replace182with48so it remains reachable withinbudget364units, leave final2units for original183radar. User authorized roughly-depth weapon replacement; no new toggle/extra charge/queue shift. Existing single override, original definition and original48-cycle unchanged. Baselines installedPCd341/F46AandAndroidecc5/3458unchanged until tested correction. Update only actual boundary/count andexisting focused schedule expectations; final optimized schedule regression then guarded PC/Android batch. No reason to rerun unrelated AI/crash/input/wholecampaign checks.
+
 ## Built-in Future6 replacement flamethrower INSTALLED PC and Android — 2026-12-04
 
 User-confirmed9starting-side exterior crates and21sheep give306resource units. Future6now replaces exactly output153(zero-based152, original weapon52slot8of48) with one real Future48flamethrower/model436. No toggle, no shifted queue, no repeating extra replacement; original48-entry cycle resumes. Supply preview uses same successful-output serial and shows the weapon before production. Existing preplaced48retained. Every other level defaults to no scheduled override. Authored resource budget/coordinates in rootbin/build-archive/tkt320-final-switch-20261204/flamethrower-budget.json. No asset/version change: reuse original authored48geometry/contact and same-kind constructor flags.
