@@ -806,3 +806,5 @@ User requested50percent higher default mouse sensitivity. Shared CarrierDeviceIn
 - 2026-12-03: User requests maximum V/fast-flight speed +20% (20 to24 units before existing analog gain). Normal flight/sensitivity and acceleration unchanged. Shared PC/controller/mobile joystick tuning.
 
 - 2026-12-04 / TKT-320: Intentional original Future6 mission typo repair: record19disables itself rather than unrelated bonus-trigger17. Original tankdata remains unchanged. Rank rules, rewards and socket markers remain original. User reports star-rank cannot activate rank-one plate after other bonus; no gameplay redesign.
+
+- 2026-12-04: Built-in Future6 production modernization requested by user, explicitly no toggle. Starting-side exterior crates plus all sheep set one extra Future48flamethrower output depth. Keep original48-entry repeating order elsewhere; one replacement only, including supply preview. User confirms9starting-side crates and21sheep:306units, output153, replacing one weapon52with48.
