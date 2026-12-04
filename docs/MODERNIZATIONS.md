@@ -804,3 +804,5 @@ Welcome refinement2026-11-23: single centered paragraph, existing starting heigh
 User requested50percent higher default mouse sensitivity. Shared CarrierDeviceInput uses1.5 for desktop SDL mouse counts and1.0 on Android, preserving mobile's independent touch sensitivity. This is intentional modernization, with native filters/physics unchanged and no new controller setting.
 
 - 2026-12-03: User requests maximum V/fast-flight speed +20% (20 to24 units before existing analog gain). Normal flight/sensitivity and acceleration unchanged. Shared PC/controller/mobile joystick tuning.
+
+- 2026-12-04 / TKT-320: Intentional original Future6 mission typo repair: record19disables itself rather than unrelated bonus-trigger17. Original tankdata remains unchanged. Rank rules, rewards and socket markers remain original. User reports star-rank cannot activate rank-one plate after other bonus; no gameplay redesign.
