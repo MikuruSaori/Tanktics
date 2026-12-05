@@ -3154,6 +3154,29 @@ bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int&
    check(sim.dispatchNativeIndependentTreePair(query,hit)==NativeActorContactSelection::Hit&&!sim.actors.valid(actor),"Original response commits while global boss ownership stays absent");
   }
  }
+ if(SDL_getenv("TANKTICS_BOSS_RETIRED_SCENERY_AUDIT")){
+  using S=NativeActorContactSelection;check(sim.nativeRetainedFinaleTopHeader(context,actor),"Actual intake retains the source header for its remaining scenery response");
+  int tree=-1;std::array<int32_t,3> at{};
+  for(int index=0;index<int(sim.level.gridScenery.size())&&tree<0;index++){
+   if(!sim.level.gridScenery[index].active()||(sim.level.gridScenery[index].flags&8u))continue;
+   auto point=sim.level.gridOrigin(index);point[1]=NativeActorCachedPose::add(point[1],int32_t(0u-uint32_t(top.bounds[2])));
+   if(!sim.setNativeRetainedFinaleTopPosition(context,actor,point))continue;
+   const auto hit=sim.nativeSceneryLookup(sim.nativeFinaleTopSceneryNode(actor,top));if(hit.status==S::Hit&&hit.index==index){tree=index;at=point;}
+  }
+  check(tree>=0,"Authored final-level scenery supplies a genuine retained-header overlap");
+  for(bool burning:{false,true}){
+   if(burning){check(top.flags&0x20000u,"Original finale header retains burn immunity");sim.igniteScenery(tree,120,1,20);check(sim.level.gridScenery[tree].flags&8u,"Existing scenery ignition starts the actual burning-tree state");}
+   auto previous=at;previous[0]=NativeActorCachedPose::add(previous[0],2*65536);
+   check(sim.setNativeRetainedFinaleTopPosition(context,actor,previous),"Canonical retained position writer supplies original pre-contact pose");top.pose.snapshot();
+   check(sim.setNativeRetainedFinaleTopPosition(context,actor,at),"Canonical retained writer returns to authored scenery overlap");
+   const auto hit=sim.nativeSceneryLookup(sim.nativeFinaleTopSceneryNode(actor,top));check(hit.status==S::Hit&&hit.index==tree,"Actual scenery query selects the intended original tree");
+   const auto expected=NativeSceneryContactResponse::step(previous,sim.level.gridOrigin(tree),top.velocity,sim.level.meshes,sim.carrierInputTables.sine);
+   check(sim.stepNativeFinaleTopSceneryContact(context,actor)==S::Hit,"Normal scenery dispatcher handles the genuine consumed boss header");
+   check(top.pose.logicalPosition==previous&&top.velocity==expected.velocity&&!sim.actors.valid(actor)&&context.finale->topCount==0,"Original scenery response restores pose and reflects velocity without resurrecting boss ownership");
+   if(burning)check(!(top.flags&0x10000u),"Original immune boss contact cannot gain a fabricated burning status");
+  }
+  std::cout<<"Retained finale cold/burning scenery tree="<<tree<<" passed"<<std::endl;
+ }
  std::cout<<checks<<" actual charge-expiry-at-intake checks passed topLive="<<sim.actors.valid(actor)<<std::endl;return true;
 }
 template<class Sim,class Context,class Check>
