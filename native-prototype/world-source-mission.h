@@ -3125,11 +3125,13 @@ if(SDL_getenv("TANKTICS_BOSS_INTAKE_ENVELOPE")){
   const auto intake=sim.actorOwners.staticActor(sim.factories.front().source,8);
   S::Node mouth;check(sim.nativeActorContactNode(intake,mouth)&&mouth.geometryKnown,"Actual authored intake supplies census centre");
   auto& common=state.common[3];const auto original=common;
+  const bool nominalFoot=SDL_getenv("TANKTICS_BOSS_INTAKE_NOMINAL_FOOT")!=nullptr;
+  std::cout<<"Intake retained bounds minY="<<common.bounds[2]<<" nominalMinY="<<common.nominal[2]<<" nominalFoot="<<nominalFoot<<std::endl;
   int admissible=0,scenery=0,terrain=0,boundary=0,liquid=0;
   for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++)for(int lift:{0,32768,131072}){
    const int32_t x=mouth.shape.center[0]+dx*32768,z=mouth.shape.center[2]+dz*32768;
    int32_t floor;check(sim.nativeTerrainHeightOnly(context,x,z,floor),"Authored intake vicinity has original terrain");
-   const std::array<int32_t,3> at{x,NativeActorCachedPose::add(floor,int32_t(0u-uint32_t(common.bounds[2])))+lift,z};
+   const std::array<int32_t,3> at{x,NativeActorCachedPose::add(floor,int32_t(0u-uint32_t(nominalFoot?common.nominal[2]:common.bounds[2])))+lift,z};
    check(sim.setNativeFinaleTopRootPosition(context,top,at),"Census publishes genuine top pose");
    common.pose.snapshot();
    const auto selected=sim.nativeSelectContactPair(top,factory);
