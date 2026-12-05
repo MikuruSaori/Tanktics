@@ -3120,21 +3120,43 @@ template<class Sim,class Context,class Check>
 bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int& checks){
  if(!SDL_getenv("TANKTICS_BOSS_EXPIRY_AT_INTAKE"))return false;
  auto& top=context.finale->common[3];const auto actor=top.actor;
- const auto children=sim.physicalLinks.children(actor);check(children.size()==1,"Expiry-at-intake case retains one genuine charge");
+ const auto children=sim.physicalLinks.children(actor);check(!children.empty()&&children.size()<=2,"Expiry-at-intake case retains bounded genuine sibling charges");
  const auto charge=children.front();
  check(sim.setNativeFinaleTopRootPosition(context,actor,{100*65536,40*65536,100*65536}),"Real top waits away from intake while original charge clock runs");
  int ticks=0;for(;ticks<80;ticks++){const auto* body=sim.nativeProjectileBody(context,charge);check(body,"Original charge remains until its genuine zero-clock window");if(!(uint16_t(body->privateData[10])|(uint16_t(body->privateData[11])<<8)))break;sim.step();sim.render(nullptr,1,{},true);}
  check(ticks<80&&sim.actors.valid(actor)&&top.bounds!=top.nominal,"Normal frames reach pending original expiry with real child-derived top bounds");
+ if(SDL_getenv("TANKTICS_BOSS_EXPIRY_WET")){
+  bool wet=false;
+  for(int x=1;x<sim.physics.world.dimension-1&&!wet;x++)for(int z=1;z<sim.physics.world.dimension-1&&!wet;z++){
+   const int32_t px=x*65536+32768,pz=z*65536+32768;int material=7,pool=-1;
+   if(!sim.nativeLiquidTypeAt(context,px,pz,material,pool)||(material!=0&&material!=3))continue;
+   if(!sim.setNativeFinaleTopRootPosition(context,actor,{px,0,pz}))continue;
+   LevelSimulation::NativeRootLiquidSample sample;if(!sim.nativeRootLiquidSample(context,top.flags,top.pose,top.bounds,(top.motion.bits&2u)!=0,sample)||!sample.surface)continue;
+   const int32_t y=NativeActorCachedPose::add(sample.surface,int32_t(0u-uint32_t(top.bounds[2])))-32768;
+   check(sim.setNativeFinaleTopRootPosition(context,actor,{px,y,pz}),"Original authored water supplies a genuinely immersed top before intake");
+   check(sim.refreshNativeFinaleTopContactModes(context,actor),"Normal liquid contact establishes actual boss wet state before original expiry");wet=(top.motion.bits&2u)!=0;
+  }
+  check(wet,"Genuine authored liquid contact precedes wet-to-dry charge expiry at intake");
+  std::cout<<"Expiry at intake carries actual wet mode="<<top.motion.bits<<" material="<<int(top.liquidState.material)<<std::endl;
+ }
  const auto factory=sim.actorOwners.staticActor(sim.factories.front().source,1),intake=sim.actorOwners.staticActor(sim.factories.front().source,8);
  NativeActorContactSelection::Node mouth;check(sim.nativeActorContactNode(intake,mouth)&&mouth.geometryKnown,"Real authored intake supplies the expiry contact location");
  int32_t floor;check(sim.nativeTerrainHeightOnly(context,mouth.shape.center[0],mouth.shape.center[2],floor),"Real intake retains its actual terrain height");
- const std::array<int32_t,3> at{mouth.shape.center[0],NativeActorCachedPose::add(floor,int32_t(0u-uint32_t(top.bounds[2]))),mouth.shape.center[2]};
+ std::array<int32_t,3> at{mouth.shape.center[0],NativeActorCachedPose::add(floor,int32_t(0u-uint32_t(top.bounds[2]))),mouth.shape.center[2]};
+ if(SDL_getenv("TANKTICS_BOSS_EXPIRY_WET")){const auto* child=sim.nativeProjectileBody(context,charge);check(child,"Genuine pending-expiry charge retains its real contact offset");for(int axis=0;axis<3;axis++)at[axis]=NativeActorCachedPose::add(mouth.shape.center[axis],int32_t(uint32_t(top.pose.world[axis*4+3])-uint32_t(child->pose.world[axis*4+3])));}
  check(sim.setNativeFinaleTopRootPosition(context,actor,at),"Canonical placement preserves pre-expiry ground clearance using the actual current bounds");
  const auto before=sim.nativeSelectContactPair(actor,factory);
  std::cout<<"Expiry at intake clockTicks="<<ticks<<" rootY="<<at[1]<<" floor="<<floor<<" currentMinY="<<top.bounds[2]<<" restoredMinY="<<top.nominal[2]<<" beforeQuery="<<int(before.status)<<" beforeLeaf="<<before.second.slot<<std::endl;
+ if(SDL_getenv("TANKTICS_BOSS_EXPIRY_WET")){check(before.status==NativeActorContactSelection::Hit&&sim.actors.slots[before.second.slot].nativeClass==14,"Real charged wet top overlaps the actual intake before any separate dry-land visit");check(sim.snapshotNativePhysicalSubtree(context,actor),"Actual wet top snapshots its current intake pose");const bool finished=sim.stepNativeFinaleTopContactPass(context,actor);if(!finished)std::cout<<"Retired wet intake failure flags="<<top.flags<<" mode="<<top.motion.bits<<" known="<<int(top.motion.known)<<" hierarchy="<<sim.nativeLiquidHierarchyFailureDetail<<std::endl;check(finished,"Normal contact pass consumes actual wet charged top and finishes its remaining liquid callbacks");}
  sim.step();sim.render(nullptr,1,{},true);sim.step();sim.render(nullptr,1,{},true);
- check(!sim.actors.valid(charge),"Original zero-clock actor visits retire the attached charge");
+ for(const auto item:children)check(!sim.actors.valid(item),"Original zero-clock actor visits retire every attached sibling charge");
  if(sim.actors.valid(actor)){int32_t ground;check(sim.nativeTerrainHeightOnly(context,top.pose.world[3],top.pose.world[11],ground)&&top.bounds==top.nominal&&NativeActorCachedPose::add(top.pose.world[7],top.bounds[2])>=ground,"Native live top handles restored bounds and ground contact without a stale size");}
+ else if(SDL_getenv("TANKTICS_BOSS_EXPIRY_WET")){
+  check(context.finale->topCount==0&&sim.nativeRetainedFinaleTopHeader(context,actor)&&!(top.motion.bits&2u),"Original wet-to-dry intake clears canonical wet mode after boss ownership is retired");
+  const int slot=context.finale->retainedTop.graphicSlot;check(slot>=0&&slot<int(context.transientGraphicMetadata.size()),"Consumed top retains the original raw graphic slot address");const auto& metadata=context.transientGraphicMetadata[slot];
+  check(!(metadata.flagBits&8u)||(metadata.flagBits&16u),"Original liquid exit restores shadow visibility on the current raw graphic-slot bytes");
+  const auto& record=context.graphics.records[slot];std::cout<<"Retired wet intake graphicSlot="<<slot<<" currentLive="<<record.live<<" currentKind="<<int(record.kind)<<" currentModel="<<record.model<<" shadowBits="<<int(metadata.flagBits&24u)<<std::endl;
+ }
  else {
   check(context.finale->topCount==0,"Actual intake completes top retirement through its full remaining tail");
   check(sim.nativeRetainedFinaleSpatialHeader(context,actor)&&!sim.nativeFinaleCommon(context,actor),"Actual post-intake terrain write retains only a physical header, never a live boss");
