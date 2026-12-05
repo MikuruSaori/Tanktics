@@ -1,3 +1,9 @@
+## Final-boss audit delivered on PC and Android — 2026-12-05
+
+Android connection restored to identified R5CX156ML6D. Guarded attempt2 succeeded at 2026-12-05T13:57:00.367Z: source ed9d25384a7c3ba488c87fab8ee58cce9fab12f6, APK 8523A83D73813201D7082117E7B683DD64B654D3AF9CDE9EC4D5C36890DCE7C8, exact installed readback verified. Native43B51D0B, symbolsEF6535EE match prepared archive. All83 current private files, including one save, backed up with verified tar/hash and unchanged after installation. Rollback76DAD634 preserved. App left closed; no launch/wake/screenshot. Receipt: android/build-archive/mobile-finale-tkt324-ed9d2538-install-attempt2-20261205/installation-record.json in Android worktree.
+
+The offline delivery blocker below is historical and cleared. Final-boss source audit,40 optimized scopes, normal PC installation and matching Android installation are complete; no demonstrated gap remains in the bounded interaction matrix. Tests were not repeated for this unchanged-source delivery. TKT-324 remains monitoring, not user-resolved; no main merge/public release/full-data APK replacement. PC installed source b1f3090f/EXE92F3E817 unchanged. Other unfinished Tanktics tickets remain separate work.
+
 ## TKT-324 Android built/signed/archived; phone disconnected before installation — 2026-12-05
 
 Source ed9d25384a7c3ba488c87fab8ee58cce9fab12f6 ARM64/Java SUCCESS3m38s. Prepared signed APK8523A83D73813201D7082117E7B683DD64B654D3AF9CDE9EC4D5C36890DCE7C8, native43B51D0B/symbolsEF6535EE (matching ELF build ID1ed91cb426c32a3acc057b62e3ee88ebaf457827), same SDL/signing certificate and runtime data version. Archive android/build-archive/mobile-finale-tkt324-ed9d2538-prepared-20261205; prepared immutable checkpoint tag retained. Exact production parity verified59names/67overload definitions/two full headers; PC40 optimized scopes pass and PCb1f3090f/92F3E817 is now installed with private/geometry preserved.
