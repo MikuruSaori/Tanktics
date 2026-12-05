@@ -209,6 +209,9 @@ struct NativeLiquidHierarchy {
  };
  struct Services {
   std::function<bool(Handle,View&)> view;
+  //49dcf0/49df60 can continue through a released header and raw UID
+  //lookups. Ordinary active trees retain the stricter link checks below.
+  std::function<bool(Handle,NativePhysicalLinks::Node&)> topology;
   std::function<bool(Handle,int,bool)> contact,entry,exit;
   std::function<bool(Handle,int&)> material;
   std::function<void(const char*,Handle)> failure;
@@ -217,16 +220,17 @@ struct NativeLiquidHierarchy {
  struct Phase {size_t index=0;bool before=false;};
  static bool collect(const NativePhysicalLinks& links,Handle actor,const Services& services,std::vector<Item>& items,std::vector<Phase>& order){
   const auto fail=[&](const char* why,Handle who){if(services.failure)services.failure(why,who);return false;};
-  if(!services.view||!links.tracked(actor))return fail("root-links",actor);std::array<bool,512> seen{};
+  const auto read=[&](Handle who,NativePhysicalLinks::Node& node){if(services.topology)return services.topology(who,node);if(!links.tracked(who))return false;node=links.nodes[who.slot];return true;};
+  NativePhysicalLinks::Node root;if(!services.view||!read(actor,root))return fail("root-links",actor);std::array<bool,512> seen{};
   const auto walk=[&](auto&& self,Handle current,Handle parent)->bool{
-   if(!links.tracked(current)||seen[current.slot])return fail("cycle-or-untracked",current);const auto node=links.nodes[current.slot];if(!NativePhysicalLinks::same(node.parent,parent)||(parent.slot>=0&&!links.tracked(parent)))return fail("parent",current);
+   NativePhysicalLinks::Node node;if(current.slot<0||current.slot>=512||seen[current.slot]||!read(current,node))return fail("cycle-or-untracked",current);if(!services.topology&&(!NativePhysicalLinks::same(node.parent,parent)||(parent.slot>=0&&!links.tracked(parent))))return fail("parent",current);
    View view;if(!services.view(current,view)||!view.flags||!view.modeStorage()||!view.liquid||!view.appliedY||!view.lower||(parent.slot<0&&view.graphic&&(!view.shadow||!view.shadow->known)))return fail("view",current);
    for(const auto& item:items)if(item.view.flags==view.flags||item.view.modeStorage()==view.modeStorage()||item.view.liquid==view.liquid)return fail("aliased-owner",current);
    seen[current.slot]=true;const size_t index=items.size();items.push_back({current,node,view});order.push_back({index,true});
-   if(node.first.slot>=0){if(!links.tracked(node.first)||links.nodes[node.first.slot].previous.slot>=0)return fail("first-link",current);if(!self(self,node.first,current))return false;}
-   if(node.next.slot>=0){if(!links.tracked(node.next)||!NativePhysicalLinks::same(links.nodes[node.next.slot].previous,current))return fail("next-link",current);if(!self(self,node.next,parent))return false;}
+   if(node.first.slot>=0){if(!services.topology&&(!links.tracked(node.first)||links.nodes[node.first.slot].previous.slot>=0))return fail("first-link",current);if(!self(self,node.first,current))return false;}
+   if(node.next.slot>=0){if(!services.topology&&(!links.tracked(node.next)||!NativePhysicalLinks::same(links.nodes[node.next.slot].previous,current)))return fail("next-link",current);if(!self(self,node.next,parent))return false;}
    order.push_back({index,false});return true;
-  };return walk(walk,actor,links.nodes[actor.slot].parent);
+  };return walk(walk,actor,root.parent);
  }
  static bool run(const NativePhysicalLinks& links,Handle actor,int32_t surface,int material,bool leaving,const Services& services,bool preflight=false){
   const auto fail=[&](const char* why,Handle who){if(services.failure)services.failure(why,who);return false;};
