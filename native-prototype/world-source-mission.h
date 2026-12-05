@@ -3125,6 +3125,18 @@ bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int&
  check(sim.setNativeFinaleTopRootPosition(context,actor,{100*65536,40*65536,100*65536}),"Real top waits away from intake while original charge clock runs");
  int ticks=0;for(;ticks<80;ticks++){const auto* body=sim.nativeProjectileBody(context,charge);check(body,"Original charge remains until its genuine zero-clock window");if(!(uint16_t(body->privateData[10])|(uint16_t(body->privateData[11])<<8)))break;sim.step();sim.render(nullptr,1,{},true);}
  check(ticks<80&&sim.actors.valid(actor)&&top.bounds!=top.nominal,"Normal frames reach pending original expiry with real child-derived top bounds");
+ WorldActorLedger::Handle inFlightSticky;
+ const int incomingWeapon=SDL_getenv("TANKTICS_BOSS_RETIRED_PROJECTILE_WEAPON")?std::atoi(SDL_getenv("TANKTICS_BOSS_RETIRED_PROJECTILE_WEAPON")):68;
+ if(SDL_getenv("TANKTICS_BOSS_RETIRED_PROJECTILE_AUDIT")){
+  int emitter=-1;for(int index=0;index<int(sim.level.components.pieces.size());index++){const auto& piece=sim.level.components.pieces[index];const auto weapon=sim.actorOwners.body(index);WorldActorLedger::Handle parent;if(piece.active&&piece.kind==2&&piece.variant==incomingWeapon&&sim.nativePhysicalParent(weapon,parent)&&sim.actors.valid(parent)&&sim.actors.slots[parent.slot].nativeClass==2){emitter=index;break;}}
+  std::cout<<"Retained finale requested incomingWeapon="<<incomingWeapon<<" emitter="<<emitter<<std::endl;
+  check(emitter>=0&&!sim.level.entityToPiece.empty()&&sim.level.entityToPiece[0]>=0,"An authored requested weapon remains assembled to fire the genuine pre-intake projectile");
+  if(incomingWeapon==68)check(sim.fireNativeStickyFromCombat(context,emitter,sim.level.entityToPiece[0],&inFlightSticky),"Normal enemy sticky weapon launches before boss UID retirement");
+  else if(incomingWeapon==69||incomingWeapon==70){std::array<bool,256> active{};for(int i=0;i<256;i++)active[i]=sim.combat->shots[i].active;check(sim.nativeSharedBallisticFire(context)(emitter,sim.level.entityToPiece[0]),"Actual source ballistic callback launches the authored incoming weapon");for(int i=0;i<256;i++)if(!active[i]&&sim.combat->shots[i].active){inFlightSticky=sim.combat->shots[i].actor;break;}}
+  else check(sim.fireNativeCannonFromCombat(context,emitter,sim.level.entityToPiece[0],&inFlightSticky),"Actual source cannon-family callback launches the authored incoming weapon");
+  const auto* shot=sim.nativeProjectileBody(context,inFlightSticky);check(shot&&sim.actors.valid(inFlightSticky),"Real authored launch owns its actual projectile before intake");if(incomingWeapon==68)check(le32(shot->privateData.data())==46&&(uint16_t(shot->privateData[10])|(uint16_t(shot->privateData[11])<<8))==60,"Real enemy launch supplies original type46 lifetime without fixture timer writes");
+  check(sim.setNativeSharedProjectilePosition(context,inFlightSticky,{100*65536,40*65536,100*65536}),"Canonical placement keeps the actual launched shot clear during genuine intake");
+ }
  if(SDL_getenv("TANKTICS_BOSS_EXPIRY_WET")){
   bool wet=false;
   for(int x=1;x<sim.physics.world.dimension-1&&!wet;x++)for(int z=1;z<sim.physics.world.dimension-1&&!wet;z++){
@@ -3162,7 +3174,7 @@ bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int&
   check(sim.nativeRetainedFinaleSpatialHeader(context,actor)&&!sim.nativeFinaleCommon(context,actor),"Actual post-intake terrain write retains only a physical header, never a live boss");
   NativeActorContactSelection::Node retained;
   check(sim.nativeActorContactNode(actor,retained)&&retained.geometryKnown,"Actual retained coarse header exposes its canonical geometry to later physical queries");
-  for(int cls:{0,9,28}){
+  if(!SDL_getenv("TANKTICS_BOSS_RETIRED_PROJECTILE_AUDIT"))for(int cls:{0,9,28}){
    WorldActorLedger::Handle query;for(int uid=0;uid<512;uid++){const auto candidate=sim.actors.handle(uid);if(sim.actors.valid(candidate)&&sim.actors.slots[uid].nativeClass==cls&&sim.nativeIndependentContactPose(candidate)){query=candidate;break;}}
    check(sim.actors.valid(query),"Authored independent actor supplies a genuine later retained-header contact");
    NativeActorContactSelection::Node incoming;check(sim.nativeActorContactNode(query,incoming)&&incoming.geometryKnown,"Incoming actor retains its actual geometry");
@@ -3198,6 +3210,20 @@ bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int&
    if(burning)check(!(top.flags&0x10000u),"Original immune boss contact cannot gain a fabricated burning status");
   }
   std::cout<<"Retained finale cold/burning scenery tree="<<tree<<" passed"<<std::endl;
+ }
+ if(SDL_getenv("TANKTICS_BOSS_RETIRED_PROJECTILE_AUDIT")){
+  using S=NativeActorContactSelection;check(sim.actors.valid(inFlightSticky)&&sim.nativeRetainedFinaleSpatialHeader(context,actor),"The genuinely pre-existing shot and post-terrain raw top coexist without UID reuse");
+  S::Node target,query;check(sim.nativeActorContactNode(actor,target)&&sim.nativeActorContactNode(inFlightSticky,query)&&target.geometryKnown&&query.geometryKnown,"Real retained target and in-flight charge expose original collision shapes");
+  const auto* shot=sim.nativeProjectileBody(context,inFlightSticky);check(shot,"The pre-intake projectile still owns its actual launched body");std::array<int32_t,3> point;for(int axis=0;axis<3;axis++)point[axis]=NativeActorCachedPose::add(target.shape.center[axis],int32_t(uint32_t(shot->pose.world[axis*4+3])-uint32_t(query.shape.center[axis])));
+  check(sim.setNativeSharedProjectilePosition(context,inFlightSticky,point),"Canonical position writer aligns the actual in-flight charge with the retained top");
+  const auto selected=sim.nativeSelectContactPair(inFlightSticky,actor);check(selected.status==S::Hit,"Original pair selection admits this actual projectile/retained-top overlap");
+  const auto hit=sim.nativeCoarseContactPair(inFlightSticky);std::cout<<"Retained finale sticky query="<<int(hit.status)<<" root="<<hit.root.slot<<":"<<hit.root.generation<<" expected="<<actor.slot<<":"<<actor.generation<<" leaf="<<hit.second.slot<<std::endl;
+  check(hit.status==S::Hit&&S::same(hit.root,actor)&&S::same(hit.first,inFlightSticky)&&S::same(hit.second,actor),"Normal global coarse search reaches the true retained header before the nearby factory");
+  const int type=int(le32(shot->privateData.data()));const auto response=type==46?sim.dispatchNativeStickyComponentPair(context,inFlightSticky,hit):sim.dispatchNativeCannonComponentPair(context,inFlightSticky,hit);std::cout<<"Retained finale incomingWeapon="<<incomingWeapon<<" projectileType="<<type<<" response="<<int(response)<<std::endl;
+  check(response==S::Hit,"Normal projectile dispatcher must support its original retained-header response");
+  check(!sim.actors.valid(actor)&&(type!=46||S::same(sim.physicalLinks.nodes[inFlightSticky.slot].parent,actor)),"Original response keeps the boss retired and preserves any actual sticky parent word");
+  for(int tick=0;tick<256&&sim.actors.valid(inFlightSticky);tick++){sim.step();sim.render(nullptr,1,{},true);}
+  check(!sim.actors.valid(inFlightSticky),"Genuinely launched projectile completes its original contact/lifetime cleanup after meeting the retained boss header");
  }
  std::cout<<checks<<" actual charge-expiry-at-intake checks passed topLive="<<sim.actors.valid(actor)<<std::endl;return true;
 }
