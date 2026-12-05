@@ -3117,6 +3117,76 @@ void sourceFuture6FlamethrowerScheduleTests(){
  factoryProductionTests();std::cout<<checks<<" Future6 built-in resource-budget preview and actual flamethrower ejection checks passed\n";
 }
 template<class Sim,class Context,class Check>
+bool sourceFinaleExpiryAtIntakeAudit(Sim& sim,Context& context,Check& check,int& checks){
+ if(!SDL_getenv("TANKTICS_BOSS_EXPIRY_AT_INTAKE"))return false;
+ auto& top=context.finale->common[3];const auto actor=top.actor;
+ const auto children=sim.physicalLinks.children(actor);check(children.size()==1,"Expiry-at-intake case retains one genuine charge");
+ const auto charge=children.front();
+ check(sim.setNativeFinaleTopRootPosition(context,actor,{100*65536,40*65536,100*65536}),"Real top waits away from intake while original charge clock runs");
+ int ticks=0;for(;ticks<80;ticks++){const auto* body=sim.nativeProjectileBody(context,charge);check(body,"Original charge remains until its genuine zero-clock window");if(!(uint16_t(body->privateData[10])|(uint16_t(body->privateData[11])<<8)))break;sim.step();sim.render(nullptr,1,{},true);}
+ check(ticks<80&&sim.actors.valid(actor)&&top.bounds!=top.nominal,"Normal frames reach pending original expiry with real child-derived top bounds");
+ const auto factory=sim.actorOwners.staticActor(sim.factories.front().source,1),intake=sim.actorOwners.staticActor(sim.factories.front().source,8);
+ NativeActorContactSelection::Node mouth;check(sim.nativeActorContactNode(intake,mouth)&&mouth.geometryKnown,"Real authored intake supplies the expiry contact location");
+ int32_t floor;check(sim.nativeTerrainHeightOnly(context,mouth.shape.center[0],mouth.shape.center[2],floor),"Real intake retains its actual terrain height");
+ const std::array<int32_t,3> at{mouth.shape.center[0],NativeActorCachedPose::add(floor,int32_t(0u-uint32_t(top.bounds[2]))),mouth.shape.center[2]};
+ check(sim.setNativeFinaleTopRootPosition(context,actor,at),"Canonical placement preserves pre-expiry ground clearance using the actual current bounds");
+ const auto before=sim.nativeSelectContactPair(actor,factory);
+ std::cout<<"Expiry at intake clockTicks="<<ticks<<" rootY="<<at[1]<<" floor="<<floor<<" currentMinY="<<top.bounds[2]<<" restoredMinY="<<top.nominal[2]<<" beforeQuery="<<int(before.status)<<" beforeLeaf="<<before.second.slot<<std::endl;
+ sim.step();sim.render(nullptr,1,{},true);sim.step();sim.render(nullptr,1,{},true);
+ check(!sim.actors.valid(charge),"Original zero-clock actor visits retire the attached charge");
+ if(sim.actors.valid(actor)){int32_t ground;check(sim.nativeTerrainHeightOnly(context,top.pose.world[3],top.pose.world[11],ground)&&top.bounds==top.nominal&&NativeActorCachedPose::add(top.pose.world[7],top.bounds[2])>=ground,"Native live top handles restored bounds and ground contact without a stale size");}
+ else {
+  check(context.finale->topCount==0,"Actual intake completes top retirement through its full remaining tail");
+  check(sim.nativeRetainedFinaleSpatialHeader(context,actor)&&!sim.nativeFinaleCommon(context,actor),"Actual post-intake terrain write retains only a physical header, never a live boss");
+  NativeActorContactSelection::Node retained;
+  check(sim.nativeActorContactNode(actor,retained)&&retained.geometryKnown,"Actual retained coarse header exposes its canonical geometry to later physical queries");
+  for(int cls:{0,9,28}){
+   WorldActorLedger::Handle query;for(int uid=0;uid<512;uid++){const auto candidate=sim.actors.handle(uid);if(sim.actors.valid(candidate)&&sim.actors.slots[uid].nativeClass==cls&&sim.nativeIndependentContactPose(candidate)){query=candidate;break;}}
+   check(sim.actors.valid(query),"Authored independent actor supplies a genuine later retained-header contact");
+   NativeActorContactSelection::Node incoming;check(sim.nativeActorContactNode(query,incoming)&&incoming.geometryKnown,"Incoming actor retains its actual geometry");
+   const auto* body=sim.nativeBodyContactPose(query);check(body,"Incoming actor has canonical mutable pose");std::array<int32_t,3> at;
+   for(int axis=0;axis<3;axis++)at[axis]=NativeActorCachedPose::add(retained.shape.center[axis],int32_t(uint32_t(body->pose.world[axis*4+3])-uint32_t(incoming.shape.center[axis])));
+   check(sim.setNativeIndependentContactPose(query,at,body->rotationMode,body->pose.angles),"Canonical placement aligns incoming object with the real retained header");sim.visitNativeBodyContactPose(query);
+   const auto selected=sim.nativeSelectContactPair(query,actor);std::cout<<"Retained finale incomingClass="<<cls<<" query="<<int(selected.status)<<" leaves="<<selected.first.slot<<","<<selected.second.slot<<std::endl;
+   check(selected.status==NativeActorContactSelection::Hit,"Original query reaches the actual retained header after intake");
+   const NativeActorContactSelection::PairLookupResult hit{selected.status,actor,selected.first,selected.second};
+   check(sim.dispatchNativeIndependentTreePair(query,hit,true)==NativeActorContactSelection::Hit,"Actual retained-header response admits its original typed route");
+   check(sim.dispatchNativeIndependentTreePair(query,hit)==NativeActorContactSelection::Hit&&!sim.actors.valid(actor),"Original response commits while global boss ownership stays absent");
+  }
+ }
+ std::cout<<checks<<" actual charge-expiry-at-intake checks passed topLive="<<sim.actors.valid(actor)<<std::endl;return true;
+}
+template<class Sim,class Context,class Check>
+bool sourceFinaleChildBoundsAudit(Sim& sim,Context& context,Check& check,int& checks){
+ if(!SDL_getenv("TANKTICS_BOSS_CHILD_BOUNDS_AUDIT"))return false;
+ using S=NativeActorContactSelection;auto& top=context.finale->common[3];const auto actor=top.actor;
+ check(!sim.physicalLinks.children(actor).empty(),"Real attached charges supply source4895f0 children");
+ check(sim.setNativeFinaleTopRootPosition(context,actor,{100*65536,40*65536,100*65536})&&sim.snapshotNativePhysicalSubtree(context,actor),"Genuine separated top and charge history are published away from intake");
+ check(sim.stepNativeFinaleTopClass(context,actor),"Original arrived-top class rotation runs before physical motion");
+ const auto before=top;const auto cached=*sim.nativeContactBounds.local(actor);const auto rectangle=sim.nativeContactSpatial.entries[actor.slot].rectangle;
+ LevelSimulation::NativeFinaleRootMotionPlan plan;
+ check(sim.prepareNativeFinalePhysicalMotion(context,actor,top.liquidState.material,plan),"Actual charged top motion admits through normal physical planner");
+ std::cout<<"Charged top physical action="<<int(plan.decision.action)<<" forced="<<plan.decision.forced<<" rebuild="<<plan.decision.rebuildBounds<<std::endl;
+ check(plan.decision.action==NativeRootPoseUpdate::Rotate||plan.decision.action==NativeRootPoseUpdate::FullPose,"Actual class motion reaches original49b530 child-bounds branch");
+ const auto read=[&](auto current,NativeActorGeometry& geometry){
+  if(!sim.nativeActorGeometry(current,geometry))return false;const NativeActorCachedPose* pose=S::same(current,actor)?&plan.after.pose:nullptr;
+  if(!pose)for(const auto& child:plan.descendants)if(S::same(current,child.first)){pose=&child.second;break;}
+  if(!pose)return false;for(int axis=0;axis<3;axis++){geometry.position[axis]=pose->world[axis*4+3];for(int col=0;col<3;col++)geometry.matrix[axis][col]=pose->world[axis*4+col];}return true;
+ };
+ std::array<int32_t,6> expected;check(sim.nativeRebuiltRootContactBounds(actor,expected,read),"Existing original4895f0 walker reads actual planned child poses");
+ for(int i=0;i<6;i++)expected[i]=NativeActorCachedPose::add(expected[i],int32_t(0u-uint32_t(plan.after.pose.world[(i/2)*4+3])));
+ std::cout<<"Charged top bounds before="<<before.bounds[2]<<","<<before.bounds[3]<<" planned="<<plan.after.bounds[2]<<","<<plan.after.bounds[3]<<" originalChildEnvelope="<<expected[2]<<","<<expected[3]<<std::endl;
+ check(expected!=before.bounds,"Actual charge placement makes the omitted header write observable");
+ check(top.bounds==before.bounds&&*sim.nativeContactBounds.local(actor)==cached,"Bounds planner preflight leaves real header and cache untouched");
+ check(plan.after.bounds==expected,"Normal charged-top physical plan must carry original4895f0 header bounds");
+ check(sim.stepNativeFinalePhysicalMotion(context,actor,top.liquidState.material),"Normal physical motion commits original charged-top rotation");
+ check(top.bounds==expected&&*sim.nativeContactBounds.local(actor)==expected,"Actual common header and contact cache receive the same six source extents");
+ check(top.radius==before.radius&&sim.nativeContactSpatial.entries[actor.slot].rectangle==rectangle,"Original bounds-only write preserves radius and does not restamp a rotation");
+ for(int tick=0;tick<80&&!sim.physicalLinks.children(actor).empty();tick++){sim.step();sim.render(nullptr,1,{},true);}
+ check(sim.actors.valid(actor)&&sim.physicalLinks.children(actor).empty()&&top.bounds==top.nominal,"Original charge expiry restores genuine top bounds through normal subsequent frames");
+ std::cout<<checks<<" actual charged-top header bounds checks passed"<<std::endl;return true;
+}
+template<class Sim,class Context,class Check>
 bool sourceFinaleIncomingBodyAudit(Sim& sim,Context& context,Check& check,int& checks){
  if(!SDL_getenv("TANKTICS_BOSS_INCOMING_BODY_AUDIT"))return false;
  using S=NativeActorContactSelection;const auto boss=context.finale->common[0].actor;
