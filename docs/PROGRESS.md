@@ -1,3 +1,7 @@
+## TKT-322 Future6 sidebar correction — 2026-12-05
+
+Actual mission boss hover reproduces missing class34 inspector. Original46b920/416ec0 reads topUID wrapperPrivate+4; narrow shared handler reads canonical live animated model and HP, empty/zero when top removed.10actual O0checks pass with normal compositor. Final optimized test extends actual hover, stale/current-health and existing tank/part/receiver coverage. Inspected actor lifetime/class/line/pending added to crash diagnostics because old report did not identify actor. Distinct report1796451631472/frame37146 captured asTKT322/id313/in_progress. Phone APK E0393DD0 verified;321fix present. Source mirrored PC/Android; no new installation or session interruption. Prepare Android without surprise closure after user objection.
+
 ## TKT-321 canonical sheep/finale reader correction GREEN — 2026-12-04
 
 Source-backed actual Future6RED at reported UID40/source137 pose2957637,161260,2547634, mode1/timer54/color32767/frame0:3/rng3495418816, with disclosed assisted arrival destination: all4finale free-mode reads unknown despite fully known canonical common;10neighbor cells42..43,38..42unresolved; original ground/class admission false. This reproduces matching class failure mechanism, not the full8321frame user input history. No weapon/factory/held-object cause claimed.
