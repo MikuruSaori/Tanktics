@@ -1,3 +1,24 @@
+## Final-boss audit coverage and final validation gate — 2026-12-05
+
+Primary integration benchmark: actual Future6 boss after opening/damage/defeat flies home, contacts existing objects, is consumed by Part-o-Matic and reaches original victory without back-out, including known attached46 children. Existing normal host/canonical common34..37, typed root/selected-leaf contact, actual factory intake and original destruction owners remain sole implementations. Source frozen for final optimized validation; shared production functions PC/Android match exactly. Source tests are assisted state setup where stated; no player debug controls, actor-health workaround, guessed collision response or global error suppression.
+
+| Area | Evidence and audit finding | State |
+| --- | --- | --- |
+| Construction/ownership34..37 | Actual original descriptors, private tables, graphic/clocks/pose and global counts; existing constructor regression retained | Final targeted rerun queued because destruction adapters changed |
+| Active firing/damage | Original59/60 launch, sector/cooldown, packets, open/protected/death; no weapon behavior edits | Retained source-backed coverage, source unchanged |
+| Neighbour navigation | Actual black sheep near canonical boss common fields | TKT321 installed/monitoring |
+| Hover/sidebar/minimap | Original34top snapshot, removed-top clear, actual inspector lifetime diagnostic; original boss marker35 | TKT322 installed/monitoring; no generic receiver markers invented |
+| Flight/arrival | Original defeat disables contact bit4, real arrival restores it; crane input/collision inhibition retained | Actual transitions used in every new contact witness |
+| Arrived physical contacts | Actual part, projectile, tank, resource, factory, satellite, transmitter, post/gate/panel, field, crate, boss; water droplet constructor | Eight missing response families fixed; droplet19additional original default restored; final gate/drop checks queued |
+| Original noncolliders | Bird10/rig11/retracted23/button25 source flags lack4 in this phase | No forced collision flags or fabricated responses |
+| Charged selected leaves | Enemy68actual launch/current-emitter removal, real attachment and lethal packets; charge312/tankleaf59 | New root/selected-leaf bridge passes55checks/commit/composition |
+| Charged intake | Actual global coarse/fine query root302/intake299, complete class37contact pass including retired tail, following original charge clocks |56checks PASS, including real consumption and subsequent cleanup |
+| Whole-family cleanup | Actual charged base35/middle36/top37, original unlink-only release and post-removal frames |25/69/41checks PASS; no altered fuses or forced expiry |
+| Mission outcomes | Actual ordinary original VM course,1015endingframes/489inhibited-rigframes, factory loss112frames |5409normal victory and464defeat checks PASS on earlier eight-path candidate; final optimized rerun queued |
+| Retired-header tail guards | Existing scenery/terrain/boundary/liquid refusals if a released header would require new writes | Ordinary and charged real intake pass; no additional valid trigger demonstrated. Guards retained, no unsupported recovery invented |
+
+Current normal PC918d/EXE2D6E and phone6997/APKF824 remain installed. TKT323/id314 in_progress, final tests/package/delivery pending. PC287/Android331 policy checks clean. No main/public release or user acceptance inferred. Broader TKT303 sticky work and305motor sliding remain separate unfinished requirements; do not infer whole-game completion from this finite boss audit.
+
 ## TKT-322 sidebar correction INSTALLED; final-boss audit continuing — 2026-12-05
 
 Fresh optimized14Future6 boss inspector,22original inspection producer,28normal HEALTH/LINE compositor and23live snapshot checks PASS (159catalogue incidental). Restores original46b920/416ec0 topUID wrapperPrivate+4 current model/HP, clears on original detached/missing-top state, refuses stale ownership. Future crash reports include inspected UID/generation/class/line/pending. Old report lacks exact inspector actor, so full frame37146 replay is not claimed. TKT322/id313 is monitoring after both deliveries; no routine user reproduction or main merge/acceptance implied.
