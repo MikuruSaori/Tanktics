@@ -1,3 +1,7 @@
+## Receiver socket click priority and controlled pose — 2026-12-06
+
+Follow-up to the always-on direct-socket modernization: a click on the socket keeps priority when the selected delivering tank visually overlaps it. Alignment uses existing native turning/propulsion to position the root and restore the carried receiver's intended orientation, instead of repeatedly chasing an offset that changes while turning. It still requires a direct command inside the actual socket footprint; unrelated routes, forced attacks and additive selection keep their existing behavior. Development-tested, not yet installed or user accepted.
+
 ## Treadless hover-tank settling correction — 2026-12-06
 
 User-requested always-on bug correction: a tank that loses hover-type treads and is resting on dry flat solid ground uses the existing ground friction, so its motor stack reaches actual rest instead of retaining fractional glide. Original detach code retains the hover/free-mode lock; that canonical flag is preserved. This support-based correction is intentional port behavior, not a claim that the original unregister cleared it. Airborne/water/slope motion, tracked driving and Smart Tanks settings are unchanged. Installed PC78fd70fc/7A330B60 and Android2e76307d/AC68A861. TKT305 awaits user confirmation.
