@@ -1,3 +1,7 @@
+## Controlled receiver docking delivered — 2026-12-06
+
+Always-on direct-socket modernization installed PCbe0ff04b/A9A06DA4 and Android5f6a760e/3A5D9CB7. Real click priority, per-carrier interaction admission and fixed-pose native maneuver replace the incomplete earlier alignment. Only a direct command inside the actual socket footprint invokes it; actual path/contact/cargo/unload owners remain native. Android explicit ground input keeps its touched point; forced attacks and additive holds stay separate. Final24focused scenarios pass; user acceptance pending underTKT328. This is intentional modernization, not a recovered original behavior claim.
+
 ## Treadless hover-tank settling correction — 2026-12-06
 
 Always-on user-requested bug correction: supported motor stacks left after hover-tread loss use existing ground friction on dry flat solid ground and reach actual rest. Original inherited hover/free-mode flag remains unchanged. This support-based correction is intentional port behavior; air/water/slopes/tracked movement and Smart Tanks remain separate. Installed PC78fd70fc/7A330B60 and Android2e76307d/AC68A861. TKT305 awaits user confirmation.
