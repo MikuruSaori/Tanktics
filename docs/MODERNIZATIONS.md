@@ -1,3 +1,7 @@
+## Direct receiver command footprint correction — 2026-12-06
+
+Always-on guidance applies only when the commanded point is inside the matching socket's actual native model895 footprint, including its visible edges. Passing routes and destinations outside that footprint do not invoke it. This supersedes historical broader interception text below. Installed PC615dbb5a/A1904115 and Android99002f91/DD691348; TKT328 awaits user acceptance. Native movement/cargo/unload remain authoritative; this remains intentional modernization.
+
 ## Boss targeting and narrowed receiver assistance — 2026-12-05
 
 User authorizes always-on friendly automatic acquisition of the vulnerable final boss, without Smart Tanks or a new toggle. Use existing weapon acquisition ranges and preserve explicit attack commands. The original separate boss registry was not part of ordinary tank acquisition; this is intentional modernization.
