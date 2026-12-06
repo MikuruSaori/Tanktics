@@ -1,3 +1,9 @@
+## Boss targeting and narrowed receiver assistance — 2026-12-05
+
+User authorizes always-on friendly automatic acquisition of the vulnerable final boss, without Smart Tanks or a new toggle. Use existing weapon acquisition ranges and preserve explicit attack commands. The original separate boss registry was not part of ordinary tank acquisition; this is intentional modernization.
+
+Receiver docking supersedes the broader trigger documented below: offer guidance only for an order directly on the socket's own ground cell. Do not intercept passing routes, slightly-past clicks or destinations elsewhere. Correct the final native waypoint tolerance so actual carried-origin alignment completes original unload/activation. No cargo teleport. Latest follow-up is implemented and under focused validation; not newly installed.
+
 ## Built-in receiver docking and invisible-mine removal — 2026-12-05
 
 User-approved intentional modernizations, always on in PC and Android with no New Stuff toggle. Transmitter-carrying tanks correct their final approach to empty receiver slots for direct/nearby orders and actual nearby passing routes, using native movement/cargo/unload/activation. New orders override docking. Remove the two original invisible authored mines in Future6; the complete 40-map inventory contains no other placements. Keep weapon-deployed mines. Installed PC 49c7510d/B42AFDD5 and Android bab437c1/0005FB3B; TKT-328/329 await user acceptance. These changes deliberately improve original behavior rather than claim original-game fidelity.

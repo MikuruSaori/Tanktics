@@ -58,7 +58,7 @@ struct HoverNames {
  std::string resource(int subtype,int color=0,int work=32767)const{return subtype==0?common(15):subtype==1?common(16):subtype==4?common(color==0?(work?11:12):color==32767?14:13):std::string{};}
  std::string object(int type,int subtype,int state=0)const{
   if(type==9)return resource(subtype,state==4?32767:state==2?54:0);
-  if(type>=13&&type<=16)return common(30);if(type==17)return common(32);if(type>=30&&type<=33)return common(31);if(type==28)return common(44);
+  if(type>=13&&type<=16)return common(30);if(type==17)return common(32);if(type>=30&&type<=33)return common(31);if(type==28)return common(44);if(type>=34&&type<=37)return common(45);
   if(type==20){static constexpr int labels[]={23,17,26,19,24,21,-1,25,22,18,27,20};return subtype>=0&&subtype<12?common(labels[subtype]):std::string{};}return {};
  }
 };

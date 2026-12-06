@@ -395,11 +395,9 @@ struct SourceNativeNavigation {
    for(int i=0;i<int(receiverSlots.size());i++){
     if(systems.vm.flags.at(10+i))continue;
     const auto point=receiverSlots[i];const double distance=std::hypot(point[0]-at.x,point[1]-at.z);
-    bool offered=std::hypot(point[0]-state.move.x,point[1]-state.move.z)<=2.5;
-    if(!offered&&state.path&&distance<=4&&order.next<order.route.size()){
-     const auto next=order.route[order.next];const double dx=next[0]-at.x,dz=next[1]-at.z,length=dx*dx+dz*dz;
-     if(length>.0001){const double t=std::clamp(((point[0]-at.x)*dx+(point[1]-at.z)*dz)/length,0.0,1.0);offered=std::hypot(at.x+t*dx-point[0],at.z+t*dz-point[1])<=1.5;}
-    }
+    // Only the socket's own ground cell offers docking. Passing routes and
+    // destinations beyond it retain their ordinary movement command.
+    const bool offered=std::abs(point[0]-state.move.x)<=.5&&std::abs(point[1]-state.move.z)<=.5;
     if(offered&&distance<best){best=distance;dock.slot=i;}
    }
    if(dock.slot<0)return;
@@ -441,7 +439,7 @@ struct SourceNativeNavigation {
    const int32_t distance=NativeTankSteering::distance(own,target);
    const bool precision=group<int(receiverDocks.size())&&receiverDocks[group].precision&&receiverDocks[group].finalLeg;
    if(precision&&distance<=0x1000){auto& dock=receiverDocks[group];if(dock.attempts<6)dock.retry=true;else finish(group,state,true);return;}
-   if(distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
+   if(!precision&&distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
    else{int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
   }
   controller.clearWaypoint(group);

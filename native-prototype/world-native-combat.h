@@ -193,7 +193,7 @@ struct SourceNativeCombat {
   });
   // Acquisition runs once after all mode handlers, even when several ran.
   controller.reset=[this,group,&state](){sim.combat->cancel(group);state.identity={};state.current={};};
-  controller.alive=[this,&state](AcquisitionTarget id){if(id!=state.identity){state.current=capture(id);state.identity=id;}TankExplicitAttack::Target facts;ContactVector at;return targets.observe(state.current,facts,at);};
+  controller.alive=[this,group,&state](AcquisitionTarget id){if(id.kind==AcquisitionTarget::Scene&&sim.automaticFinaleTarget(group)!=id.identity)return false;if(id!=state.identity){state.current=capture(id);state.identity=id;}TankExplicitAttack::Target facts;ContactVector at;return targets.observe(state.current,facts,at);};
   controller.assign=[](AcquisitionTarget){};
   controller.clock.flags=modes.flags&0xb0008000u;controller.step([this](){return sim.physics.random();},true);
   modes.flags=(modes.flags&~0x30008000u)|(controller.clock.flags&0x30008000u);
