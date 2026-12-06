@@ -1,3 +1,15 @@
+## Built-in receiver docking and invisible-mine removal — 2026-12-05
+
+User-approved intentional modernizations, always on in PC and Android with no New Stuff toggle. Transmitter-carrying tanks correct their final approach to empty receiver slots for direct/nearby orders and actual nearby passing routes, using native movement/cargo/unload/activation. New orders override docking. Remove the two original invisible authored mines in Future6; the complete 40-map inventory contains no other placements. Keep weapon-deployed mines. Installed PC 49c7510d/B42AFDD5 and Android bab437c1/0005FB3B; TKT-328/329 await user acceptance. These changes deliberately improve original behavior rather than claim original-game fidelity.
+
+## 2026-12-05 — Contextual cutscene skip reminder approved and installed on PC
+
+Four consecutive primary clicks/Space presses on PC or play-area taps on mobile, each no more than one second after the previous, show a once-per-level reminder for four seconds during skippable dialogue. Yellow original menu font; height matches mission instructions (21px PC,24px mobile), horizontally centered in play area with line top at two-thirds of screen height. PC PRESS ENTER TO SKIP; mobile TAP PAUSE TO SKIP. Size/placement approved from actual-font previews; PC actual renderer inspected. No extra switch requested. Training and campaign share existing advance/skip handlers. Android matching build underway.
+
+## 2026-12-05 — Boss defeat zoom transition requested
+
+User requests gradual zoom-in to native scale when a zoomed-out camera follows the defeated final boss into the sky. Shared PC/Android presentation modernization, no switch requested. Uses existing zoom interpolation; implementation/testing underway, not installed or accepted. Booster exhaust and correct camera follow are separate original-behavior defects underTKT326.
+
 ## 2026-12-03 — Smart shortest routes and opening shortcuts delivered
 
 Installed PC551d5fae/BDCFBDA5 and Android8e792379/A8B2E556. Controlled actual StoneAge1 opening replaces62.2843-unit active route with27.7279, retains one acknowledgement/goal/cohort and completes normally. Spatial filter reduces candidate searches99to5; new orders keep priority. Fresh optimized route/group/gate/patrol checks pass; Android ARM64/Java/signature/readback/private preservation verified independently. TKT317 user review pending; modernization not original behavior, no main/public release promotion.
@@ -658,3 +670,6 @@ User's no-idle right-corner to left reversal exposed one stale outward-follow up
 - 2026-12-04: Built-in Future6 production modernization requested by user, explicitly no toggle. Starting-side exterior crates plus all sheep set one extra Future48flamethrower output depth. Keep original48-entry repeating order elsewhere; one replacement only, including supply preview. User confirms9starting-side crates and21sheep:306units, output153, replacing one weapon52with48.
 
 - 2026-12-04 correction: actual exterior L-shaped wall includes12crates, not9. Twelve20-unit blocks plus21six-unit sheep=366; replace nearest reachable weapon output182(364units), keeping output183radar and remainder original.
+
+## Always-on receiver docking and authored-mine removal (2026-12-05)
+User requests built-in PC/Android alignment for tank-carried transmitters ordered onto or just past an empty final-level receiver, including a nearby passing route. Retain native drive/cargo/unload/activation; no toggle. Also remove all invisible map-start mines (full40-map inventory: two in Future6), preserving weapon-deployed mines. Implementation/testing underway; not yet delivered.
