@@ -10126,8 +10126,9 @@ sounds.push_back(enabled);}}
   context=CarrierControls::targetAt({x,physics.world.height(x,z)/65536.0,z},bird,bodyCandidates(),physics.world);
   // Movement uses the tapped terrain, while forced attacks retain scenery identity.
   if(context.kind==2&&!attack)context={0,-1,{x,physics.world.height(x,z)/65536.0,z}};
-  attackPending=attack;shiftPending=shift;selectionOnlyPending=false;const bool accepted=applyContext();
-  if(accepted){contextMarkers->setCursor(contextCursorSelector(),context.point);contextMarkers->click();}
+  const ContactVector commandPoint{x,physics.world.height(x,z)/65536.0,z};const bool socket=!attack&&!shift&&playerReceiverSocketDestination&&playerReceiverSocketDestination(x,z);
+  attackPending=attack;shiftPending=shift;selectionOnlyPending=false;const bool accepted=applyContext(commandPoint);
+  if(accepted){contextMarkers->setCursor(socket?0x4011:contextCursorSelector(),socket?commandPoint:context.point);contextMarkers->click();}
   context=old;attackPending=oldAttack;shiftPending=oldShift;selectionOnlyPending=oldSelectionOnly;return accepted;
  }
 #endif
@@ -10171,11 +10172,11 @@ sounds.push_back(enabled);}}
   for(int id:level.components.stacks[context.id]){const auto& part=level.components.pieces[id];if(part.active&&part.kind==3)return part.variant!=255&&part.variant!=playerCarrier.owner;}
   return false;
  }
- bool applyContext(){
+ bool applyContext(const std::optional<ContactVector>& commandGround={}){
   if(selectionOnlyPending){selectionOnlyPending=false;attackPending=false;const int group=friendlyHoverContext();if(group<0)return false;const auto& members=level.components.stacks[group];const bool accepted=!members.empty()&&drive.selectClick(members.back(),shiftPending);if(accepted)tankticsMobileHaptic();return accepted;}
   // A direct socket command takes priority over the delivering tank's own
   // overlapping body. Forced attacks and additive selection retain their input.
-  if(!attackPending&&!shiftPending&&playerReceiverSocketDestination){const auto at=carrierGroundPoint();if(playerReceiverSocketDestination(at.x,at.z))return commandSelectedMove(at.x,at.z);}
+  if(!attackPending&&!shiftPending&&playerReceiverSocketDestination){const auto at=commandGround.value_or(carrierGroundPoint());if(playerReceiverSocketDestination(at.x,at.z))return commandSelectedMove(at.x,at.z);}
   if(attackPending&&(context.kind==0||context.kind==2)){attackPending=false;return canAttackContext()&&commandSelectedPointAttack(pointAttackContext());}
   if(attackPending||((contextReceiver()>=0||contextFinaleSource()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=sceneContextBase();const int scene=contextAttackSceneSource();const int target=scene>=0?SourceCombat::SceneTargetBase+scene:context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
