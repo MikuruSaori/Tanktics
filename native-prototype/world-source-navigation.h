@@ -395,9 +395,12 @@ struct SourceNativeNavigation {
    for(int i=0;i<int(receiverSlots.size());i++){
     if(systems.vm.flags.at(10+i))continue;
     const auto point=receiverSlots[i];const double distance=std::hypot(point[0]-at.x,point[1]-at.z);
-    // Only the socket's own ground cell offers docking. Passing routes and
+    // Direct commands use the original socket footprint, including its edges.
+    // The former half-unit square excluded visible edges (native bounds +/-0.6667).
+    // Passing routes and
     // destinations beyond it retain their ordinary movement command.
-    const bool offered=std::abs(point[0]-state.move.x)<=.5&&std::abs(point[1]-state.move.z)<=.5;
+    bool offered=false;
+    for(const auto& sw:sim.switches){const auto& entity=sim.level.data.entities.at(sw.source);if(entity.model!=895||entity.source[0]!=int32_t(point[0]*65536)||entity.source[2]!=int32_t(point[1]*65536))continue;NativeActorGeometry geometry;if(!sim.nativeSwitchGeometry(sim.actorOwners.staticActor(sw.source,0),geometry))continue;const double dx=state.move.x-geometry.position[0]/65536.0,dz=state.move.z-geometry.position[2]/65536.0;const double localX=dx*geometry.matrix[0][0]/65536.0+dz*geometry.matrix[2][0]/65536.0,localZ=dx*geometry.matrix[0][2]/65536.0+dz*geometry.matrix[2][2]/65536.0;offered=localX>=geometry.bounds[0]/65536.0&&localX<=geometry.bounds[1]/65536.0&&localZ>=geometry.bounds[4]/65536.0&&localZ<=geometry.bounds[5]/65536.0;break;}
     if(offered&&distance<best){best=distance;dock.slot=i;}
    }
    if(dock.slot<0)return;
