@@ -906,6 +906,7 @@ struct LevelSimulation : CarrierControls, HoverIdentity {
  std::function<void()> missionStep;std::function<void(std::vector<DeviceAmbientSource>&)> missionAmbient;std::function<std::vector<std::pair<double,SceneryInstance>>(Scenery&)> missionVisuals;
  std::function<bool(int,double,double)> playerDestinationAdmission;
  std::function<bool(double,double)> playerCursorDestinationAdmission;
+ std::function<bool(double,double)> playerReceiverSocketDestination;
  std::function<bool(int,double,double,double)> playerMovePacket,actorMovePacket;
  std::function<bool(int,int)> actorAttackPacket;std::function<bool(int,uint16_t)> actorFollowPacket;std::function<bool(int,ContactVector)> playerPointAttackPacket;
  SwitchArtwork switchArtwork;int switchSpriteBase=0;std::vector<SourceSwitchRuntime> switches;
@@ -10141,7 +10142,8 @@ sounds.push_back(enabled);}}
  // User-approved movement leniency (2026-11-10), not original43f350 scenery snapping.
  // Navigation uses the valid ground point indicated by the green cursor;
  // point attacks retain the original scenery origin below.
- ContactVector movementContext()const{if(context.kind!=2)return context.point;ContactVector at{carrier.x,carrier.y,carrier.z};if(nativeCarrierTransformOwnersLive()&&nativeCarrierPoses[0].known)at=SourceCombat::worldPoint({nativeCarrierPoses[0].world[3],nativeCarrierPoses[0].world[7],nativeCarrierPoses[0].world[11]});at.y=physics.world.height(at.x,at.z)/65536.0;return at;}
+ ContactVector carrierGroundPoint()const{ContactVector at{carrier.x,carrier.y,carrier.z};if(nativeCarrierTransformOwnersLive()&&nativeCarrierPoses[0].known)at=SourceCombat::worldPoint({nativeCarrierPoses[0].world[3],nativeCarrierPoses[0].world[7],nativeCarrierPoses[0].world[11]});at.y=physics.world.height(at.x,at.z)/65536.0;return at;}
+ ContactVector movementContext()const{return context.kind==2?carrierGroundPoint():context.point;}
  ContactVector pointAttackContext()const{if(context.kind==2&&context.id>=0&&context.id<int(physics.world.obstacles.size())){const int grid=sceneryObstacle(physics.world.obstacles[context.id]);if(grid>=0){const auto at=level.gridOrigin(grid);return {at[0]/65536.0,at[1]/65536.0,at[2]/65536.0};}}return context.point;}
  bool commandSelectedPointAttack(ContactVector point){if(paused)return false;drive.pruneSelection();const auto groups=drive.selectedGroups();bool applied=false;for(int group:groups)if(selectedArmed(group)){const bool accepted=playerPointAttackPacket?playerPointAttackPacket(group,point):combat->assignPoint(group,point,false);if(accepted&&!playerPointAttackPacket&&combat->orderAccepted)combat->orderAccepted(group,-1);applied=accepted||applied;}if(applied&&drive.response&&!groups.empty())drive.response(groups.front(),1);return applied;}
  //Original43fc60/4b28a0 address live scene actors, not render/component aliases.
@@ -10171,6 +10173,9 @@ sounds.push_back(enabled);}}
  }
  bool applyContext(){
   if(selectionOnlyPending){selectionOnlyPending=false;attackPending=false;const int group=friendlyHoverContext();if(group<0)return false;const auto& members=level.components.stacks[group];const bool accepted=!members.empty()&&drive.selectClick(members.back(),shiftPending);if(accepted)tankticsMobileHaptic();return accepted;}
+  // A direct socket command takes priority over the delivering tank's own
+  // overlapping body. Forced attacks and additive selection retain their input.
+  if(!attackPending&&!shiftPending&&playerReceiverSocketDestination){const auto at=carrierGroundPoint();if(playerReceiverSocketDestination(at.x,at.z))return commandSelectedMove(at.x,at.z);}
   if(attackPending&&(context.kind==0||context.kind==2)){attackPending=false;return canAttackContext()&&commandSelectedPointAttack(pointAttackContext());}
   if(attackPending||((contextReceiver()>=0||contextFinaleSource()>=0||hostileTankContext())&&canAttackContext())){const bool forced=attackPending;attackPending=false;if(!canAttackContext())return false;const int count=sceneContextBase();const int scene=contextAttackSceneSource();const int target=scene>=0?SourceCombat::SceneTargetBase+scene:context.id<count?combat->targetMember(context.id):registerResource(context.id-count);return commandSelectedAttack(target,forced);}
   const int crate=contextCrate();if(crate>=0&&canCollect(drive.selected,crate))return collectCrate(crate);
@@ -10313,6 +10318,7 @@ sounds.push_back(enabled);}}
   contextMarkers->setCursor(contextCursorSelector(),cursorPoint);
  }
  int contextCursorSelector()const{
+  if(!attackHeld&&playerReceiverSocketDestination){const auto at=carrierGroundPoint();if(playerReceiverSocketDestination(at.x,at.z))return 0x4011;}
   const bool selected=!drive.selectedGroups().empty();ContactVector at{carrier.x,carrier.y,carrier.z};if(nativeCarrierTransformOwnersLive()&&nativeCarrierPoses[0].known)at=SourceCombat::worldPoint({nativeCarrierPoses[0].world[3],nativeCarrierPoses[0].world[7],nativeCarrierPoses[0].world[11]});const bool terrain=context.kind==0||context.kind==2;int selector=terrain?(selected&&(!playerCursorDestinationAdmission||playerCursorDestinationAdmission(at.x,at.z))?0x4011:-1):0x400e;
   if(hostileTankContext())selector=-1;else if(context.kind==1&&context.id>=0&&context.id<int(level.components.stacks.size())&&drive.stats(context.id).ready)selector=0x400f;
   if(contextFactory()>=0||context.kind==3)selector=-1;

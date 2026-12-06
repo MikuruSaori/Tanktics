@@ -300,10 +300,22 @@ struct SourceNativePathDescriptors {
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
  // Always-on receiver docking uses the existing route and steering owners.
- struct ReceiverDock {int slot=-1;WorldActorLedger::Handle cargo;double intentX=0,intentZ=0,x=0,z=0;unsigned attempts=0;bool precision=false,finalLeg=false,retry=false;};
+ struct ReceiverDock {int slot=-1;WorldActorLedger::Handle cargo;double intentX=0,intentZ=0,x=0,z=0;unsigned attempts=0,ticks=0;uint16_t yaw=0;bool precision=false,finalLeg=false,orienting=false;};
  std::vector<ReceiverDock> receiverDocks;std::vector<std::array<double,2>> receiverSlots;
  struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
- SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){if(sim.level.def.index==23)for(const auto& record:systems.actors.data.program.records)for(const auto& condition:record.conditions)if(condition.opcode==90&&condition.args.size()==4&&condition.args[0]==43){const std::array<double,2> point{{double(condition.args[1]),double(condition.args[2])}};if(std::find(receiverSlots.begin(),receiverSlots.end(),point)==receiverSlots.end())receiverSlots.push_back(point);}paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){return prepareSmartPlanningGrid(group,snapshot,grid,out);};}
+ SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){if(sim.level.def.index==23)for(const auto& record:systems.actors.data.program.records)for(const auto& condition:record.conditions)if(condition.opcode==90&&condition.args.size()==4&&condition.args[0]==43){const std::array<double,2> point{{double(condition.args[1]),double(condition.args[2])}};if(std::find(receiverSlots.begin(),receiverSlots.end(),point)==receiverSlots.end())receiverSlots.push_back(point);}if(!receiverSlots.empty()){if(sim.playerReceiverSocketDestination)throw std::runtime_error("Receiver socket input already owned");sim.playerReceiverSocketDestination=[this](double x,double z){if(receiverSlotAt(x,z)<0)return false;for(int group:sim.drive.selectedGroups())if(group<int(sim.tanks.size())&&sim.tanks[group].attachment.owner==sim.playerCarrier.owner&&sim.actors.valid(receiverCargo(group)))return true;return false;};}paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){return prepareSmartPlanningGrid(group,snapshot,grid,out);};}
+ ~SourceNativeNavigation(){if(!receiverSlots.empty())sim.playerReceiverSocketDestination={};}
+ WorldActorLedger::Handle receiverCargo(int group)const{
+  if(group<0||group>=int(sim.cargo.size()))return {};
+  for(int i=0;i<sim.cargo[group].count;i++){const auto& member=sim.cargo[group].members[i];if(member.type==17)return sim.actorOwners.staticActor(member.identity,0);}return {};
+ }
+ int receiverSlotAt(double x,double z)const{
+  for(int i=0;i<int(receiverSlots.size());i++){
+   if(systems.vm.flags.at(10+i))continue;const auto point=receiverSlots[i];
+   for(const auto& sw:sim.switches){const auto& entity=sim.level.data.entities.at(sw.source);if(entity.model!=895||entity.source[0]!=int32_t(point[0]*65536)||entity.source[2]!=int32_t(point[1]*65536))continue;NativeActorGeometry geometry;if(!sim.nativeSwitchGeometry(sim.actorOwners.staticActor(sw.source,0),geometry))continue;const double dx=x-geometry.position[0]/65536.0,dz=z-geometry.position[2]/65536.0;const double localX=dx*geometry.matrix[0][0]/65536.0+dz*geometry.matrix[2][0]/65536.0,localZ=dx*geometry.matrix[0][2]/65536.0+dz*geometry.matrix[2][2]/65536.0;if(localX>=geometry.bounds[0]/65536.0&&localX<=geometry.bounds[1]/65536.0&&localZ>=geometry.bounds[4]/65536.0&&localZ<=geometry.bounds[5]/65536.0)return i;break;}
+  }return -1;
+ }
+ static int receiverHeadingError(uint16_t a,uint16_t b){return std::abs(((int(a)-int(b)+2048)&4095)-2048);}
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
  void cancel(int group){if(group<int(receiverDocks.size()))receiverDocks[group]={};paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
  // Smart Tanks uses the same occupancy rules with known physical blockers up front.
@@ -381,29 +393,15 @@ struct SourceNativeNavigation {
   auto& dock=receiverDocks[group];auto& flags=sim.tanks[group].modes.flags;
   if(sim.tanks[group].attachment.owner!=sim.playerCarrier.owner||state.scriptedMove||!state.move.valid||state.move.target>=0||!(flags&0x800000u)||group>=int(sim.cargo.size())){dock={};return;}
   if(dock.slot>=0&&(dock.intentX!=state.move.x||dock.intentZ!=state.move.z))dock={};
-  WorldActorLedger::Handle cargo;
-  for(int i=0;i<sim.cargo[group].count;i++){const auto& member=sim.cargo[group].members[i];if(member.type==17){cargo=sim.actorOwners.staticActor(member.identity,0);break;}}
+  const auto cargo=receiverCargo(group);
   if(!sim.actors.valid(cargo)){if(dock.slot>=0&&dock.precision&&state.path)finish(group,state,true);dock={};return;}
   const auto* root=sim.nativeTankContactPose(group);auto* context=sim.nativeResources.get();
   if(!root||!context||!context->transmitterState[cargo.slot].known){dock={};return;}
   const auto& pose=context->transmitterState[cargo.slot].pose.world;
   const auto at=sim.physics.position(sim.level.components.stacks[group].front());
   const double cargoX=pose[3]/65536.0,cargoZ=pose[11]/65536.0;
-  auto& order=sim.drive.orders[group];
   if(dock.slot<0){
-   double best=1e30;
-   for(int i=0;i<int(receiverSlots.size());i++){
-    if(systems.vm.flags.at(10+i))continue;
-    const auto point=receiverSlots[i];const double distance=std::hypot(point[0]-at.x,point[1]-at.z);
-    // Direct commands use the original socket footprint, including its edges.
-    // The former half-unit square excluded visible edges (native bounds +/-0.6667).
-    // Passing routes and
-    // destinations beyond it retain their ordinary movement command.
-    bool offered=false;
-    for(const auto& sw:sim.switches){const auto& entity=sim.level.data.entities.at(sw.source);if(entity.model!=895||entity.source[0]!=int32_t(point[0]*65536)||entity.source[2]!=int32_t(point[1]*65536))continue;NativeActorGeometry geometry;if(!sim.nativeSwitchGeometry(sim.actorOwners.staticActor(sw.source,0),geometry))continue;const double dx=state.move.x-geometry.position[0]/65536.0,dz=state.move.z-geometry.position[2]/65536.0;const double localX=dx*geometry.matrix[0][0]/65536.0+dz*geometry.matrix[2][0]/65536.0,localZ=dx*geometry.matrix[0][2]/65536.0+dz*geometry.matrix[2][2]/65536.0;offered=localX>=geometry.bounds[0]/65536.0&&localX<=geometry.bounds[1]/65536.0&&localZ>=geometry.bounds[4]/65536.0&&localZ<=geometry.bounds[5]/65536.0;break;}
-    if(offered&&distance<best){best=distance;dock.slot=i;}
-   }
-   if(dock.slot<0)return;
+   dock.slot=receiverSlotAt(state.move.x,state.move.z);if(dock.slot<0)return;
    dock.cargo=cargo;dock.intentX=state.move.x;dock.intentZ=state.move.z;
   }
   if(!NativePhysicalLinks::same(cargo,dock.cargo)||systems.vm.flags.at(10+dock.slot)){dock={};return;}
@@ -411,10 +409,10 @@ struct SourceNativeNavigation {
   if(error<=.20){if(state.path)finish(group,state,true);return;} // Original mission proximity owns unloading.
   const double distance=std::hypot(slot[0]-at.x,slot[1]-at.z);
   if(!dock.precision&&distance>5)return;
-  const bool retry=dock.retry||(dock.precision&&!state.path&&order.result==DrivePathResult::Reached);
-  if(dock.precision&&!retry)return;
-  if(dock.attempts>=6)return;
-  ++dock.attempts;dock.precision=true;dock.finalLeg=false;dock.retry=false;
+  if(dock.precision)return;
+  // Preserve one intended final pose. Steering toward a continually changing
+  // cargo-offset endpoint made the tank chase its own receiver around the slot.
+  ++dock.attempts;dock.precision=true;dock.finalLeg=false;dock.orienting=false;dock.ticks=0;dock.yaw=uint16_t(root->pose.angles[1]);
   dock.x=at.x+slot[0]-cargoX;dock.z=at.z+slot[1]-cargoZ;
 
   state.goal={true,dock.x,dock.z,0,{}};state.cohort.reset();state.cohortGoal={};state.cohortSatisfied=false;
@@ -441,7 +439,22 @@ struct SourceNativeNavigation {
    if(order.route.empty())throw std::runtime_error("Native active waypoint lost its actuator target group="+std::to_string(group)+" mode="+std::to_string(flags)+" result="+std::to_string(int(order.result)));const auto at=sim.physics.position(sim.level.components.stacks[group].front());const auto point=order.route.at(order.next);const std::array<int32_t,3> own{{int32_t(std::trunc(at.x*65536)),0,int32_t(std::trunc(at.z*65536))}},target{{int32_t(point[0]*65536),0,int32_t(point[1]*65536)}};
    const int32_t distance=NativeTankSteering::distance(own,target);
    const bool precision=group<int(receiverDocks.size())&&receiverDocks[group].precision&&receiverDocks[group].finalLeg;
-   if(precision&&distance<=0x1000){auto& dock=receiverDocks[group];if(dock.attempts<6)dock.retry=true;else finish(group,state,true);return;}
+   if(precision){
+    auto& dock=receiverDocks[group];auto& modes=sim.tanks[group].modes;const auto* root=sim.nativeTankContactPose(group);
+    if(!root||++dock.ticks>240){finish(group,state,false);return;}
+    if(distance<=0x1000)dock.orienting=true;
+    if(dock.orienting){
+     flags|=0x10u;modes.desiredSpeed=0;modes.desiredHeading=dock.yaw;
+     if(receiverHeadingError(uint16_t(root->pose.angles[1]),dock.yaw)<=16){
+      if(dock.attempts>=6){finish(group,state,false);return;}
+      const auto& pose=sim.nativeResources->transmitterState[dock.cargo.slot].pose.world;const auto slot=receiverSlots[dock.slot];
+      dock.x=at.x+slot[0]-pose[3]/65536.0;dock.z=at.z+slot[1]-pose[11]/65536.0;dock.orienting=false;++dock.attempts;order.route={{{dock.x,dock.z}}};order.next=0;
+     }return;
+    }
+    int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Receiver approach heading unavailable");
+    if(heading!=0x1000){modes.desiredHeading=uint16_t(heading);const bool turning=receiverHeadingError(uint16_t(root->pose.angles[1]),uint16_t(heading))>64;if(turning)flags|=0x10u;else flags&=~0x10u;const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=turning?0:std::min({distance,full,int32_t(0x2000)});}
+    return;
+   }
    if(!precision&&distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
    else{int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
   }
