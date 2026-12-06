@@ -31,6 +31,9 @@ struct WorldSoundViewScope {double zoom=WorldSoundView::zoom,width=WorldSoundVie
 struct WorldSoundSpatial {int volume=0,pan=64,distance=0;};
 inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double listenerX,double listenerZ){
  if(!std::isfinite(event.x)||!std::isfinite(event.z)||!std::isfinite(listenerX)||!std::isfinite(listenerZ)||std::abs(event.x)>1024||std::abs(event.z)>1024||std::abs(listenerX)>1024||std::abs(listenerZ)>1024||event.sample==100)return {};
+ //4069a0: boss flight96/97 explicitly bypass spatial distance and panning.
+ //The elevated follow camera's ground intersection can be far from the boss.
+ if(event.bank==4&&(event.sample==96||event.sample==97))return {127,64,0};
  const int dx=int(event.x*65536)-int(listenerX*65536),dz=int(event.z*65536)-int(listenerZ*65536),distance=std::abs(dx)+std::abs(dz);
  if(distance>=WorldSoundView::limit())return {0,64,distance};
  int volume=WorldSoundView::volume(dx,dz,distance);

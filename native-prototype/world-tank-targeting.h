@@ -132,7 +132,7 @@ struct TankOrderModes {
  Events step(bool ready,bool routeEnded=false){Events e;if(!ready||!supported()){e.supported=supported();return e;}TankOrderPhases::visit(flags,[&](auto phase){const auto part=stepPhase(phase,routeEnded);e.cancelMovement=e.cancelMovement||part.cancelMovement;e.resetTarget=e.resetTarget||part.resetTarget;e.startMovement=e.startMovement||part.startMovement;});return e;
  }
 };
-struct AcquisitionTarget {enum Kind {None,Tank,Body};int kind=None,identity=-1;bool valid()const{return (kind==Tank||kind==Body)&&identity>=0;}bool operator==(const AcquisitionTarget& other)const{return kind==other.kind&&identity==other.identity;}bool operator!=(const AcquisitionTarget& other)const{return !(*this==other);}};
+struct AcquisitionTarget {enum Kind {None,Tank,Body,Scene};int kind=None,identity=-1;bool valid()const{return (kind==Tank||kind==Body||kind==Scene)&&identity>=0;}bool operator==(const AcquisitionTarget& other)const{return kind==other.kind&&identity==other.identity;}bool operator!=(const AcquisitionTarget& other)const{return !(*this==other);}};
 //4b2c00 selects primary, exhausted sheep, then other-era unparented components.
 //4b2730/4b2780 hand off changes and maintain current wrapper/member assignment.
 struct TankAcquisitionController {TankTargetScanClock clock;AcquisitionTarget target;std::function<AcquisitionTarget()> primary,sheep,part;std::function<bool(AcquisitionTarget)> alive;std::function<void()> reset;std::function<void(AcquisitionTarget)> assign;
