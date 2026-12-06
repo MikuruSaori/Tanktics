@@ -81,7 +81,7 @@ struct TrainingSceneHost {
  std::function<void(int)> pauseSound{};
  std::function<void()> mediaTick{},outcomeStarted{};int movie=-1;
  bool fullscreen=true;bool retryRequested=false;
- bool toolboxCheck=false,iceBlasterCheck=false;
+ bool toolboxCheck=false,iceBlasterCheck=false,bossFightSetup=false;
  bool tough=false; // Original campaign profile664040, captured at scene entry.
  NativeMissionResults results{};bool resultsReady=false;
  std::function<void(bool)> fullscreenChanged{};
