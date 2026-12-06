@@ -1,3 +1,7 @@
+## Controlled receiver docking delivered — 2026-12-06
+
+Always-on direct-socket modernization installed PCbe0ff04b/A9A06DA4 and Android5f6a760e/3A5D9CB7. Real click priority, per-carrier interaction admission and fixed-pose native maneuver replace the incomplete earlier alignment. Only a direct command inside the actual socket footprint invokes it; actual path/contact/cargo/unload owners remain native. Android explicit ground input keeps its touched point; forced attacks and additive holds stay separate. Final24focused scenarios pass; user acceptance pending underTKT328. This is intentional modernization, not a recovered original behavior claim.
+
 ## Receiver interaction admission — 2026-12-06
 
 A direct socket command is an interaction target, not a request to park the tank root in the socket cell. Admit it per selected friendly receiver carrier even when its ordinary point-admission check is blocked by overlap; use the existing native planner for the actual approach position and original cargo unload for completion. Other selected tanks and ordinary destinations retain their normal admission checks. Always-on refinement to the user-requested docking modernization, not recovered original behavior. Implemented/O0 tested, final delivery pending.
