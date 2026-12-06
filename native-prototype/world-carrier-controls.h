@@ -129,10 +129,11 @@ struct CarrierControls {
   const auto at=craneViewPoint(crane,bird,{crane.x,crane.y,crane.z});const double mx=(camera.right-camera.left)/8.0,my=(camera.bottom-camera.top)/8.0;const double dx=at[0]-std::clamp(at[0],camera.x+camera.left+mx,camera.x+camera.right-mx),dy=at[1]-std::clamp(at[1],camera.y+camera.top+my,camera.y+camera.bottom-my);const double x=camera.x,y=camera.y;camera.move(world,dx,dy);return camera.x!=x||camera.y!=y;
  }
  static std::vector<BodyTargetCandidate> componentTargets(const Crane& crane,const ContactPhysics& physics){std::vector<BodyTargetCandidate> out;const auto& c=crane.c;for(size_t group=0;group<c.stacks.size();group++){const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);const bool carried=crane.held==root&&crane.attached;const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);out.push_back({1,int(group),physics.position(root),point,radius,enabled});}return out;}
- static BodyTarget target(const Crane& crane,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
+ static BodyTarget targetAt(ContactVector at,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
   std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};for(const auto& v:bird.meshes.parts[bird.nominalMesh()].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
-  return BodyTargetQuery::find({crane.x,bird.bodyY(),crane.z},bounds,candidates,terrain);
+  return BodyTargetQuery::find(at,bounds,candidates,terrain);
  }
+ static BodyTarget target(const Crane& crane,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){return targetAt({crane.x,bird.bodyY(),crane.z},bird,candidates,terrain);}
  static ContactVector smoothPoint(ContactVector old,ContactVector target,bool known){auto half=[](double a,double b){return ((int64_t(std::trunc(a*65536))+int64_t(std::trunc(b*65536)))/2)/65536.0;};return known?ContactVector{half(old.x,target.x),half(old.y,target.y),half(old.z,target.z)}:target;}
 };
 // Shared view state; toggling changes only presentation and camera framing.
