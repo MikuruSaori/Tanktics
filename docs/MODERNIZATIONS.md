@@ -1,3 +1,7 @@
+## Treadless hover-tank settling correction — 2026-12-06
+
+Always-on user-requested bug correction: supported motor stacks left after hover-tread loss use existing ground friction on dry flat solid ground and reach actual rest. Original inherited hover/free-mode flag remains unchanged. This support-based correction is intentional port behavior; air/water/slopes/tracked movement and Smart Tanks remain separate. Prepared for verification, not installed yet.
+
 ## Direct receiver command footprint correction — 2026-12-06
 
 Always-on guidance applies only when the commanded point is inside the matching socket's actual native model895 footprint, including its visible edges. Passing routes and destinations outside that footprint do not invoke it. This supersedes historical broader interception text below. Installed PC615dbb5a/A1904115 and Android99002f91/DD691348; TKT328 awaits user acceptance. Native movement/cargo/unload remain authoritative; this remains intentional modernization.

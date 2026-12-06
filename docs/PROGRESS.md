@@ -1,3 +1,7 @@
+## TKT-305 supported motor-stack settling queued — 2026-12-06
+
+Exact PC96eee615 production controller diff applied; stepTurretControllerMotion matches byte-for-byte. Real Medieval6 Evil tread-loss on a clear authored dry flat corridor now reaches exact rest instead of nearly10units of residual free-mode glide. Reuses native ground resistance only for actual supported low-vertical-speed no-tread80000 stacks; inherited flags, airborne/wet/sloped/tracked behavior retained. PC final optimized regression and ARM64 validation pending. Current installed Android99002f91/DD691348 unchanged; preserve all private state/input/palette/haptics. No public release/full-data APK update.
+
 ## TKT-328 receiver footprint correction installed on PC and Android — 2026-12-06
 
 Installed PC source615dbb5a0afe24000b41e726cdc26691f9fd355d, normal and Boss Fight EXE A1904115EE9EDCB3C396DA7825E1479DE92B8DF609FF872210D79BE79A8B001A, world9C42AD8451F627E3202BA17745D0E6DED4890A20DC21E94DC6F5990AC7AA289F, unchanged mainE3CAF6A5/ca4db5a7. Fresh guarded process check found no protected PC session; none closed or launched. Seven private/settings/shortcut files and40 historical geometry files freshly backed up/hashverified unchanged. Prepared archive receiver-footprint-615dbb5a-prepared-20261206; rollback/receipt before-receiver-footprint-pc-20261206.
