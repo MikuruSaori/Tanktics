@@ -300,7 +300,7 @@ struct SourceNativePathDescriptors {
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
  // Always-on receiver docking uses the existing route and steering owners.
- struct ReceiverDock {int slot=-1;WorldActorLedger::Handle cargo;double intentX=0,intentZ=0,x=0,z=0;unsigned attempts=0,turns=0;int heading=-1;bool precision=false,finalLeg=false,retry=false;};
+ struct ReceiverDock {int slot=-1;WorldActorLedger::Handle cargo;double intentX=0,intentZ=0,x=0,z=0;unsigned attempts=0;bool precision=false,finalLeg=false,retry=false;};
  std::vector<ReceiverDock> receiverDocks;std::vector<std::array<double,2>> receiverSlots;
  struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
  SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){if(sim.level.def.index==23)for(const auto& record:systems.actors.data.program.records)for(const auto& condition:record.conditions)if(condition.opcode==90&&condition.args.size()==4&&condition.args[0]==43){const std::array<double,2> point{{double(condition.args[1]),double(condition.args[2])}};if(std::find(receiverSlots.begin(),receiverSlots.end(),point)==receiverSlots.end())receiverSlots.push_back(point);}paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){return prepareSmartPlanningGrid(group,snapshot,grid,out);};}
@@ -413,9 +413,9 @@ struct SourceNativeNavigation {
   const bool retry=dock.retry||(dock.precision&&!state.path&&order.result==DrivePathResult::Reached);
   if(dock.precision&&!retry)return;
   if(dock.attempts>=6)return;
-  ++dock.attempts;dock.precision=true;dock.finalLeg=false;dock.retry=false;dock.turns=0;
+  ++dock.attempts;dock.precision=true;dock.finalLeg=false;dock.retry=false;
   dock.x=at.x+slot[0]-cargoX;dock.z=at.z+slot[1]-cargoZ;
-  if(dock.heading<0){const auto& matrix=root->pose.world;const double delta[3]{cargoX-at.x,(pose[7]-matrix[7])/65536.0,cargoZ-at.z};double local[3]{};for(int axis=0;axis<3;axis++)for(int component=0;component<3;component++)local[axis]+=matrix[component*4+axis]/65536.0*delta[component];double best=1e30;for(int option=-1;option<8;option++){const int yaw=option<0?(uint16_t(root->pose.angles[1])&4095):option*512;const auto rotation=sim.nativeTankPoseMatrix({0,0,0},{root->pose.angles[0],int16_t(yaw),root->pose.angles[2]},root->rotationMode);double offsetX=0,offsetZ=0;for(int axis=0;axis<3;axis++){offsetX+=rotation[axis]/65536.0*local[axis];offsetZ+=rotation[8+axis]/65536.0*local[axis];}const double x=slot[0]-offsetX,z=slot[1]-offsetZ;const auto* bounds=sim.nativeContactBounds.local(state.actor);if(!bounds||x+(*bounds)[0]/65536.0<0||x+(*bounds)[1]/65536.0>=sim.level.def.dimension-1||z+(*bounds)[4]/65536.0<0||z+(*bounds)[5]/65536.0>=sim.level.def.dimension-1||!sim.playerDestinationAdmission(group,x,z))continue;int16_t approach=0;const auto from=SourceCombat::fixedPoint(at),to=SourceCombat::fixedPoint({x,at.y,z});const auto distance=NativeTankSteering::distance(from,to);if(!NativeTankSteering::heading(to,from,distance,sim.level.meshes,approach))continue;const int turn=std::abs(((int(approach)-yaw+6144)&4095)-2048);const double cost=std::hypot(x-at.x,z-at.z)+turn/512.0;if(cost<best){best=cost;dock.heading=yaw;dock.x=x;dock.z=z;}}if(dock.heading<0)dock.heading=uint16_t(root->pose.angles[1])&4095;}
+
   state.goal={true,dock.x,dock.z,0,{}};state.cohort.reset();state.cohortGoal={};state.cohortSatisfied=false;
   flags=(flags&~0x1c00u)|0x210u;cursor(group).fresh=true;
  }
@@ -440,7 +440,7 @@ struct SourceNativeNavigation {
    if(order.route.empty())throw std::runtime_error("Native active waypoint lost its actuator target group="+std::to_string(group)+" mode="+std::to_string(flags)+" result="+std::to_string(int(order.result)));const auto at=sim.physics.position(sim.level.components.stacks[group].front());const auto point=order.route.at(order.next);const std::array<int32_t,3> own{{int32_t(std::trunc(at.x*65536)),0,int32_t(std::trunc(at.z*65536))}},target{{int32_t(point[0]*65536),0,int32_t(point[1]*65536)}};
    const int32_t distance=NativeTankSteering::distance(own,target);
    const bool precision=group<int(receiverDocks.size())&&receiverDocks[group].precision&&receiverDocks[group].finalLeg;
-   if(precision&&distance<=0x1800){auto& dock=receiverDocks[group];auto& mode=sim.tanks[group].modes;mode.desiredSpeed=0;mode.desiredHeading=uint16_t(dock.heading);const auto* pose=sim.nativeTankContactPose(group);const int turn=pose?std::abs(((int(uint16_t(pose->pose.angles[1])&4095)-dock.heading+6144)&4095)-2048):4096;if(turn<=16||++dock.turns>=64){if(dock.attempts<6)dock.retry=true;else finish(group,state,true);}return;}
+   if(precision&&distance<=0x1000){auto& dock=receiverDocks[group];if(dock.attempts<6)dock.retry=true;else finish(group,state,true);return;}
    if(distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
    else{int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
   }
