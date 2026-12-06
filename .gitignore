@@ -247,6 +247,7 @@
 !/native-prototype/world-contact-tests.h
 !/native-prototype/world-contact.h
 !/native-prototype/world-crane.h
+!/native-prototype/world-cutscene-reminder.h
 !/native-prototype/world-drive-tests.h
 !/native-prototype/world-drive.cjs
 !/native-prototype/world-drive.h

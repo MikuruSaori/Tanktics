@@ -30,7 +30,7 @@ struct SourceMissionCamera {
  }
  // Reuse the port's existing projection and view bounds. Native water shake
  // and camera dynamics are separate; this adapter does not approximate them.
- bool apply(Camera& camera)const{if(names.simulation.paused)return false;ContactVector at;if(!point(at))return false;auto& level=names.simulation.level;camera.x=int((at.x-at.z)*24+(level.def.dimension-1)*24+48)-(camera.left+camera.right)/2;camera.y=int((at.x+at.z)*12+234-at.y*(6*7.9289566e-05*65536))-(camera.top+camera.bottom)/2;camera.move(level.world,0,0);return true;}
+ bool apply(Camera& camera)const{if(names.simulation.paused)return false;ContactVector at;if(!point(at))return false;auto& level=names.simulation.level;camera.x=int((at.x-at.z)*24+(level.def.dimension-1)*24+48)-(camera.left+camera.right)/2;camera.y=int((at.x+at.z)*12+234-at.y*(6*7.9289566e-05*65536))-(camera.top+camera.bottom)/2;if(nativeActorFollow)camera.x=std::clamp(camera.x,-double(camera.left),double(level.world.w-camera.right));else camera.move(level.world,0,0);return true;}
 };
 
 void sourceMissionCameraTests(){

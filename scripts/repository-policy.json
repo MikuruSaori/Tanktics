@@ -331,6 +331,7 @@
     "native-prototype/group-selection.h",
     "scripts/prepare-android-audio.cjs",
     "android/tests/audio-resume.cjs",
-    "docs/CRASH-AUDIT.md"
+    "docs/CRASH-AUDIT.md",
+    "native-prototype/world-cutscene-reminder.h"
   ]
 }
