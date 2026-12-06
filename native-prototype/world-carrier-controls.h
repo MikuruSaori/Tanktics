@@ -3,7 +3,8 @@
 // state; snapshots retain one fixed update of display latency, not prediction.
 struct CarrierRenderMotion {
  struct BodyPose {double x=0,y=0,z=0;int group=-1,model=-1,type=-1;uint64_t topology=0,birth=0;uint32_t flags=0;bool active=false,overrideMesh=false;};
- struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;};
+ struct NativePose {int slot=-1;uint64_t generation=0;std::array<int32_t,3> point{};};
+ struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;std::vector<NativePose> native;};
  Pose previous{},current{};bool valid=false;
  static BodyPose body(const Components& c,int id,uint32_t flags=0){const auto& p=c.pieces[id];uint64_t topology=1469598103934665603ull;if(p.group>=0&&p.group<int(c.stacks.size()))for(int member:c.stacks[p.group])topology=(topology^uint64_t(member+1))*1099511628211ull;return {p.x+p.offsetX,p.y,p.z+p.offsetZ,p.group,p.model,p.entityType,topology,p.animationBirth,flags,p.active,id<int(c.visualMeshes.size())&&c.visualMeshes[id]>=0};}
  static Pose capture(const Camera& camera,const Crane& crane,const ContactPhysics* physics=nullptr){Pose out{camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible,{}};out.bodies.reserve(crane.c.pieces.size());for(int id=0;id<int(crane.c.pieces.size());id++)out.bodies.push_back(body(crane.c,id,physics&&id<int(physics->world.parts.size())?physics->world.parts[id].flags:0));return out;}
