@@ -1,3 +1,7 @@
+## Built-in receiver docking and invisible-mine removal — 2026-12-05
+
+User-approved intentional modernizations, always on in PC and Android with no New Stuff toggle. Transmitter-carrying tanks correct their final approach to empty receiver slots for direct/nearby orders and actual nearby passing routes, using native movement/cargo/unload/activation. New orders override docking. Remove the two original invisible authored mines in Future6; the complete 40-map inventory contains no other placements. Keep weapon-deployed mines. Installed PC 49c7510d/B42AFDD5 and Android bab437c1/0005FB3B; TKT-328/329 await user acceptance. These changes deliberately improve original behavior rather than claim original-game fidelity.
+
 ## 2026-12-03 — Smart shortest routes and opening shortcuts delivered
 
 Installed PC551d5fae/BDCFBDA5 and Android8e792379/A8B2E556. Controlled actual StoneAge1 opening replaces62.2843-unit active route with27.7279, retains one acknowledgement/goal/cohort and completes normally. Spatial filter reduces candidate searches99to5; new orders keep priority. Fresh optimized route/group/gate/patrol checks pass; Android ARM64/Java/signature/readback/private preservation verified independently. TKT317 user review pending; modernization not original behavior, no main/public release promotion.
