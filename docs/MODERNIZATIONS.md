@@ -1,3 +1,6 @@
+## Receiver interaction admission — 2026-12-06
+
+A direct socket command is an interaction target, not a request to park the tank root in the socket cell. Admit it per selected friendly receiver carrier even when its ordinary point-admission check is blocked by overlap; use the existing native planner for the actual approach position and original cargo unload for completion. Other selected tanks and ordinary destinations retain their normal admission checks. Always-on refinement to the user-requested docking modernization, not recovered original behavior. Implemented/O0 tested, final delivery pending.
 ## Receiver socket click priority and controlled pose — 2026-12-06
 
 Follow-up to the always-on direct-socket modernization: a click on the socket keeps priority when the selected delivering tank visually overlaps it. Alignment uses existing native turning/propulsion to position the root and restore the carried receiver's intended orientation, instead of repeatedly chasing an offset that changes while turning. It still requires a direct command inside the actual socket footprint; unrelated routes, forced attacks and additive selection keep their existing behavior. Development-tested, not yet installed or user accepted.
