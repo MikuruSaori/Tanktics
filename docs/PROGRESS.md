@@ -1,3 +1,11 @@
+## Live menu modernization complete source; final builds pending — 2026-12-07
+
+Latest authorized scope: fresh shuffled four-era bags(L0/L6/L12/L18 only), no repeat within bag or at boundary, newly generated angle/crossing each visit. Next era decodes detached level/audio assets on worker; native startup and SDL/audio stay frontend-owned across stages. First era uses same nonblocking preparation during opening-animation per-frame callback; quickly skipped movies fall back to black menu while preparation finishes. Existing Smooth Motion snapshots interpolate actual native patrol pixels independently of smooth camera pan,49ms simulation unchanged. Backdrop Effects maximum10percent of selected Effects.
+
+New saved Live Menu Backdrop checkbox(default on) in main/pause New Stuff on PC/Android, eighth scrollable entry; off releases current/next worlds and exposes original black background. Fresh-copy Camera Zoom default now on; existing CAMERAZOOM=0 retained. PC original software cursor draws across full physical window/letterbox margins; menu hit coordinates remain original. All mobile controls/welcome/Java movie paths preserved.
+
+Fresh current shared-source O0 native2473checks PASS: original four-era/edges, interpolated actual moving pixels without physics changes, seven shuffled ready-pointer swaps across two bags, silent next world, counter isolation and pending cancellation. Earlier1700/2449 are superseded iterations. Frontend fixture compiled, final optimized build/performance and actual option/cursor fixture execution pending; no claim of new installed version. Installed rollback PCbdd291ed/53239E8D and Androidd64b81ec/5BEB1BBE,85private unchanged. No main/public release or user acceptance.
+
 ## TKT336 cached magnet ownership crash FIX INSTALLED; audit complete — 2026-12-07
 
 PC normal/Boss source70c9a51a22d1c16a0ee5406acce0770d87ec7dcc, EXEC04271172127142E018FE914A831C2E60B7A82EF515EF0384C1A0CDF1D2122A7, world8F6E61D83875A0C93B172F52D40736E1B3BF5922AE36B69F307E79CC6372F95C; main88a90d20/B2B57FC2 retained. Guarded process check found no active normal/Boss copy; fresh7private/40geometry backed up/hash unchanged, exact both-exe readback, no PC closure/launch. Archives before-tkt336-pc-20261207 and tkt336-70c9a51a-prepared-20261207. Branchcodex/magnet-owner-lifecycle unmerged.

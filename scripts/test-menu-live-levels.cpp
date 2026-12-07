@@ -3,7 +3,7 @@
 
 int main(){try{
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO))throw std::runtime_error(SDL_GetError());
- int checks=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};
+ int checks=0;int smoothPixelWitnesses=0;auto check=[&](bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);};
  const auto productionBefore=tankticsNativeProductionAttempts;
  for(int era=0;era<4;++era){
   MenuLevelBackdrop::State state(era,0x93a2371u+era*157);state.layout(1040);
@@ -24,8 +24,27 @@ int main(){try{
    SDL_Surface* surface=SDL_CreateSurfaceFrom(1040,480,SDL_PIXELFORMAT_ARGB8888,state.pixels.data(),1040*4);if(!surface)throw std::runtime_error(SDL_GetError());const std::string file=std::string(SDL_GetBasePath())+"sandbox-menu-era"+std::to_string(era)+"-"+std::to_string(sample)+".bmp";check(SDL_SaveBMP(surface,file.c_str()),"Capture actual start/middle/end pan terrain");SDL_DestroySurface(surface);
   }
   check(edgePixelsRestored,"Real objects now contribute pixels inside the former gameplay-frame cutoff");
-  check(state.audio.volume()==0&&MenuLevelBackdrop::State::quietVolume(100)==20&&MenuLevelBackdrop::State::quietVolume(75)==15,"Menu simulation audio is limited to one fifth of Effects volume");
+  check(state.audio.volume()==0&&MenuLevelBackdrop::State::quietVolume(100)==10&&MenuLevelBackdrop::State::quietVolume(75)==7,"Menu simulation audio is limited to one tenth of Effects volume");
+  state.advance(.049,0);const auto sourcePose=state.captureMotion();state.simulationTime=0;state.paint();const auto firstPixels=state.indices;state.simulationTime=.0245;state.paint();const auto middlePixels=state.indices;state.simulationTime=.049;state.paint();smoothPixelWitnesses+=firstPixels!=middlePixels&&middlePixels!=state.indices;state.simulationTime=0;const auto afterPose=state.captureMotion();check(sourcePose.bodies.size()==afterPose.bodies.size(),"Menu interpolation preserves authoritative body count");for(size_t i=0;i<sourcePose.bodies.size();i++)check(sourcePose.bodies[i].x==afterPose.bodies[i].x&&sourcePose.bodies[i].y==afterPose.bodies[i].y&&sourcePose.bodies[i].z==afterPose.bodies[i].z,"Intermediate menu drawing never moves physical tanks");
   std::cout<<"Menu era "<<era<<" crossing="<<state.distance<<" seconds="<<state.distance/MenuLevelBackdrop::State::speed<<" interests="<<state.interests.size()<<" patrolMoved="<<moved<<'\n';
+ }
+
+ check(smoothPixelWitnesses>0,"Actual moving patrol pixels interpolate between fixed updates");
+ {auto* window=SDL_CreateWindow("Menu preload regression",1040,480,SDL_WINDOW_HIDDEN);check(window,"Preload test window");auto* renderer=SDL_CreateRenderer(window,"software");check(renderer,"Preload test renderer");
+  {MenuLevelBackdrop menu;menu.seed=0x13572468;{const auto deadline=SDL_GetTicks()+20000;while(!menu.draw(renderer,0)&&SDL_GetTicks()<deadline&&!menu.unavailable)SDL_Delay(2);check(bool(menu.state),"Initial era asynchronously preloads before first live draw");}double maxPreparationMs=0,maxSwapMs=0;int swaps=0;
+   std::set<int> seen{menu.state->era};int previousEra=menu.state->era;
+   for(int visit=0;visit<7;++visit){
+    menu.state->elapsed=1.01;const auto active=menu.state.get();bool prepared=false;int frames=0;
+    const auto deadline=SDL_GetTicks()+20000;
+    while(SDL_GetTicks()<deadline){menu.state->clock=SDL_GetTicks()-49;const auto start=SDL_GetTicksNS();check(menu.draw(renderer,0),"Menu stays drawable while preparing next era");maxPreparationMs=std::max(maxPreparationMs,(SDL_GetTicksNS()-start)/1e6);check(menu.state.get()==active,"Preload retains current native world until pan finishes");check(tankticsNativeProductionAttempts==productionBefore,"Concurrent preparation cannot alter gameplay production counter");++frames;
+     if(menu.prepared&&menu.prepared->ready&&menu.prepared->width==1040){prepared=true;break;}SDL_Delay(2);
+    }
+    check(prepared,"Next genuine era fully prepares before transition");const int target=menu.prepared->era;if(seen.size()==4)seen.clear();check(target!=previousEra&&seen.insert(target).second,"Shuffled era bag visits each era once without boundary repeat");previousEra=target;check(menu.prepared->audio.volume()==0,"Inactive era remains silent");check(menu.prepared->prepareStage==20,"Inactive era keeps exactly original startup visits");const auto next=menu.prepared.get();menu.state->elapsed=menu.state->distance/MenuLevelBackdrop::State::speed;
+    const auto start=SDL_GetTicksNS();check(menu.draw(renderer,0),"Ready era swaps without synchronous loading");maxSwapMs=std::max(maxSwapMs,(SDL_GetTicksNS()-start)/1e6);check(menu.state.get()==next&&menu.state->era==target,"Transition uses prepared world instead of rebuilding");check(!menu.prepared&&!menu.preload,"Transition transfers sole prepared ownership");check(menu.state->elapsed==0,"Prepared pan starts at origin without age jump");++swaps;
+   }
+   menu.state->elapsed=1.01;check(menu.draw(renderer,0)&&bool(menu.preload),"Next decode is pending for cancellation check");menu.suspend();check(!menu.state&&!menu.prepared&&!menu.preload,"Gameplay entry releases active and pending worlds before next host");std::cout<<"Preload swaps="<<swaps<<" maxPreparationMs="<<maxPreparationMs<<" maxSwapMs="<<maxSwapMs<<'\n';
+  }
+  SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);
  }
  check(tankticsNativeProductionAttempts==productionBefore,"Menu simulation restores process-global production score counter");
  std::cout<<checks<<" actual menu campaign/patrol/randomized-pan/native-render checks passed\n";SDL_Quit();return 0;

@@ -10,13 +10,17 @@
 #include <stdexcept>
 #include <iostream>
 #include <memory>
+#include <array>
 
 // Ambient menu presentation shares the gameplay terrain/model renderer.
 struct MenuLevelBackdrop {
- struct State;
- std::unique_ptr<State> state;
- uint32_t seed=0;int nextEra=0;bool unavailable=false;
+ struct State;struct Preload;
+ std::unique_ptr<State> state,prepared;
+ std::unique_ptr<Preload> preload;
+ uint32_t seed=0;int nextEra=-1,lastEra=-1,eraCursor=4;std::array<int,4> eraOrder{{0,1,2,3}};bool unavailable=false;
+ int takeEra();
  MenuLevelBackdrop();~MenuLevelBackdrop();
+ void prepare(SDL_Renderer*);
  bool draw(SDL_Renderer*,int effectsVolume);
  void suspend();
 };
@@ -90,6 +94,7 @@ struct TrainingSceneHost {
  void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
  void toggleTankPartPushing(){modernizations.tankPartPushing=!modernizations.tankPartPushing;changedModernizations();}
  void toggleGroupSelection(){modernizations.groupSelection=!modernizations.groupSelection;changedModernizations();}
+ void toggleMenuBackdrop(){modernizations.menuBackdrop=!modernizations.menuBackdrop;changedModernizations();}
  void toggleSmartTanks(){modernizations.smartTanks=!modernizations.smartTanks;changedModernizations();}
  void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
  bool widescreen=false,wide1610=false;

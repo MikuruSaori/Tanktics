@@ -1,12 +1,14 @@
 #pragma once
+#include <future>
+#include <chrono>
 // The menu owns no input, save, result, achievement or mission-progress bridge.
 // Simulation, patrols, audio and drawing use the same owners as normal gameplay.
 struct MenuLevelBackdrop::State {
- struct ProductionScope {uint16_t previous=tankticsNativeProductionAttempts;~ProductionScope(){tankticsNativeProductionAttempts=previous;}} production;
+ struct ProductionScope {uint16_t previous=tankticsNativeProductionAttempts;~ProductionScope(){tankticsNativeProductionAttempts=previous;}};
  struct Point {double x=0,y=0;};
  std::unique_ptr<LoadedLevel> level;
  std::unique_ptr<LevelSimulation> simulation;
- WorldAudio audio;Camera camera;
+ WorldAudio audio;Camera camera,motionCamera;CarrierRenderMotion renderMotion;
  std::unique_ptr<SourceSceneAudio> scene;
  std::unique_ptr<TankAudio> responses;
  std::unique_ptr<SourceMissionSystems> mission;
@@ -14,28 +16,37 @@ struct MenuLevelBackdrop::State {
  std::vector<Point> interests;
  std::vector<uint8_t> indices,overscanIndices;std::vector<uint32_t> pixels;
  Point from,to;double distance=0,elapsed=0,simulationTime=0;
+ WorldAudioData preparedAudio;int prepareStage=0;bool ready=false;
  uint32_t seed;int era,width=0;Uint64 clock=0;
  SDL_Texture* texture=nullptr;SDL_Renderer* renderer=nullptr;
  static constexpr double speed=18; // Native image pixels per second, independent of frame rate.
  uint32_t roll(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;}
  double unit(){return (roll()>>8)/16777216.;}
- explicit State(int selectedEra,uint32_t randomSeed):seed(randomSeed|1u),era(selectedEra){
-  if(era<0||era>3)throw std::runtime_error("Invalid menu campaign era");
-  level=std::make_unique<LoadedLevel>("L:"+std::to_string(era*6));
-  simulation=std::make_unique<LevelSimulation>(*level,true);
-  auto& sim=*simulation;audio.open();audio.setVolume(0);camera.reset(level->world);
-  scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();
-  sim.initializePlayableLevelEffects();
-  responses=std::make_unique<TankAudio>(sim.drive,audio);
-  responses->deviceSources=[this](){return simulation->deviceAmbientSources();};
-  responses->rank=[this](int group,int event){return simulation->tankResponseRank(group,event);};
-  if(!sim.bindPlayableTankResponses(*responses,false))throw std::runtime_error("Menu campaign tank audio metadata unavailable");
-  sim.drive.response=[this](int group,int event){responses->request(group,event);};
-  mission=std::make_unique<SourceMissionSystems>(sim,sourcePlayableMissionProfile(era*6));
-  mission->audio.point=[this](){return sourceMissionSoundPoint(*simulation,camera);};
-  mission->skipCutscene();sim.physicalInput();
-  if(!sim.initializePlayableBodyProjections(camera))throw std::runtime_error("Menu native projections unavailable");
-  for(int tick=0;tick<16;++tick){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu startup audio scan unavailable");sim.advanceRoutes(2048,0);sim.step();sim.render(nullptr,1,{},true);responses->step(listener.x,listener.z);}
+ explicit State(int selectedEra,uint32_t randomSeed):State(selectedEra,randomSeed,std::make_unique<LoadedLevel>("L:"+std::to_string(selectedEra*6)),loadWorldAudio(),false){}
+ State(int selectedEra,uint32_t randomSeed,std::unique_ptr<LoadedLevel> loaded,WorldAudioData cache,bool deferred):level(std::move(loaded)),preparedAudio(std::move(cache)),seed(randomSeed|1u),era(selectedEra){
+  if(era<0||era>3||!level||level->def.index!=era*6)throw std::runtime_error("Invalid menu campaign era");
+  if(!deferred)while(!prepareStep()){}
+ }
+ bool prepareStep(){
+  if(ready)return true;
+  ProductionScope production;
+  const int phase=prepareStage++;
+  if(phase==0){simulation=std::make_unique<LevelSimulation>(*level,true);return false;}
+  auto& sim=*simulation;
+  if(phase==1){audio.open(std::move(preparedAudio));audio.setVolume(0);camera.reset(level->world);scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();sim.initializePlayableLevelEffects();return false;}
+  if(phase==2){
+   responses=std::make_unique<TankAudio>(sim.drive,audio);
+   responses->deviceSources=[this](){return simulation->deviceAmbientSources();};
+   responses->rank=[this](int group,int event){return simulation->tankResponseRank(group,event);};
+   if(!sim.bindPlayableTankResponses(*responses,false))throw std::runtime_error("Menu campaign tank audio metadata unavailable");
+   sim.drive.response=[this](int group,int event){responses->request(group,event);};
+   mission=std::make_unique<SourceMissionSystems>(sim,sourcePlayableMissionProfile(era*6));
+   mission->audio.point=[this](){return sourceMissionSoundPoint(*simulation,camera);};
+   mission->skipCutscene();sim.physicalInput();
+   if(!sim.initializePlayableBodyProjections(camera))throw std::runtime_error("Menu native projections unavailable");
+   return false;
+  }
+  if(phase<19){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu startup audio scan unavailable");sim.advanceRoutes(2048,0);sim.step();sim.render(nullptr,1,{},true);responses->step(listener.x,listener.z);return false;}
   // Original mission patrol metadata is useful even with Smart Tanks disabled.
   for(const auto& tank:sim.activation.assemblies){
    if(tank.owner==sim.playerCarrier.owner||!mission->nativeCombat||!mission->nativeCombat->valid(tank.group))continue;
@@ -50,8 +61,9 @@ struct MenuLevelBackdrop::State {
   if(world.skyCoverage.size()!=world.indexed.size())throw std::runtime_error("Menu pan requires authoritative terrain coverage");
   rowLeft.assign(world.h,world.w);rowRight.assign(world.h,-1);
   for(int y=0;y<world.h;++y)for(int x=0;x<world.w;++x)if(world.skyCoverage[size_t(y)*world.w+x]){rowLeft[y]=std::min(rowLeft[y],x);rowRight[y]=x;}
+  return ready=true;
  }
- ~State(){if(texture)SDL_DestroyTexture(texture);mission.reset();simulation.reset();responses.reset();scene.reset();audio.close();}
+ ~State(){if(texture)SDL_DestroyTexture(texture);mission.reset();responses.reset();scene.reset();simulation.reset();audio.close();}
  Point project(double x,double y,double z)const{return {(x-z)*24+(simulation->physics.world.dimension-1)*24+48,(x+z)*12+234-y*(6*7.9289566e-05*65536)};}
  bool inside(Point p)const{const int y=int(std::floor(p.y));return y>=0&&y<int(viewLeft.size())&&p.x>=viewLeft[y]&&p.x<=viewRight[y];}
  Point boundary(Point anchor,Point direction)const{
@@ -86,10 +98,12 @@ struct MenuLevelBackdrop::State {
  }
  void position(){const double t=distance>0?std::clamp(elapsed*speed/distance,0.,1.):0;camera.x=from.x+(to.x-from.x)*t;camera.y=from.y+(to.y-from.y)*t;}
  bool finished()const{return distance>0&&elapsed*speed>=distance;}
- static int quietVolume(int value){return std::clamp(value,0,100)/5;}
+ static int quietVolume(int value){return std::clamp(value,0,100)/10;}
+ CarrierRenderMotion::Pose captureMotion()const{auto pose=CarrierRenderMotion::capture(motionCamera,simulation->carrier,&simulation->physics);simulation->captureNativeFinaleRenderMotion(pose);return pose;}
  void advance(double dt,int effectsVolume){
+  ProductionScope production;
   dt=std::clamp(dt,0.,.1);audio.setVolume(quietVolume(effectsVolume));elapsed+=dt;position();simulationTime+=dt;
-  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");simulation->advanceRoutes(2048,0);simulation->step();responses->step(listener.x,listener.z);simulationTime-=.049;}
+  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");const auto before=captureMotion();simulation->advanceRoutes(2048,0);simulation->step();renderMotion.tick(before,captureMotion());responses->step(listener.x,listener.z);simulationTime-=.049;}
   simulation->render(nullptr,1,{},true);audio.pumpLoops();responses->pump();
  }
  void paint(){
@@ -103,7 +117,7 @@ struct MenuLevelBackdrop::State {
   overscanIndices.resize(size_t(renderWidth)*renderHeight);
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
   LevelSimulation::NativeGraphicFrameFailure failure;
-  if(!simulation->renderNativeWorldObjectPixels(overscan,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,nullptr,1,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
+  if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
   expandWorldIndices(level->world,indices,width,480,width,pixels.data(),width*4);
  }
@@ -120,15 +134,37 @@ struct MenuLevelBackdrop::State {
   SDL_SetRenderLogicalPresentation(target,w,h,mode);if(!drawn)throw std::runtime_error(SDL_GetError());
  }
 };
+// Only detached asset decoding runs off-thread. Native startup, SDL/audio and
+// every simulation/render operation stay serialized on the frontend thread.
+struct MenuLevelBackdrop::Preload {
+ struct Assets {std::unique_ptr<LoadedLevel> level;WorldAudioData audio;};
+ int era;uint32_t seed;std::future<Assets> assets;
+ Preload(int e,uint32_t s):era(e),seed(s),assets(std::async(std::launch::async,[e](){return Assets{std::make_unique<LoadedLevel>("L:"+std::to_string(e*6)),loadWorldAudio()};})){}
+};
 MenuLevelBackdrop::MenuLevelBackdrop():seed(uint32_t(SDL_GetPerformanceCounter())|1u){}
 MenuLevelBackdrop::~MenuLevelBackdrop()=default;
-void MenuLevelBackdrop::suspend(){state.reset();}
+int MenuLevelBackdrop::takeEra(){
+ const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
+ if(eraCursor==4){eraOrder={{0,1,2,3}};for(int i=3;i>0;--i)std::swap(eraOrder[i],eraOrder[random()%unsigned(i+1)]);if(eraOrder[0]==lastEra)std::swap(eraOrder[0],eraOrder[1+random()%3]);eraCursor=0;}
+ return lastEra=eraOrder[eraCursor++];
+}
+void MenuLevelBackdrop::suspend(){preload.reset();prepared.reset();state.reset();}
+void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){
+ if(unavailable)return;int w=0,h=0;if(!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return;
+ try{
+  const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);
+  if(!preload&&!prepared&&(!state||state->elapsed>=1)){if(nextEra<0)nextEra=takeEra();seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;preload=std::make_unique<Preload>(state?takeEra():nextEra,seed);}
+  if(preload&&preload->assets.wait_for(std::chrono::seconds(0))==std::future_status::ready){auto assets=preload->assets.get();prepared=std::make_unique<State>(preload->era,preload->seed,std::move(assets.level),std::move(assets.audio),true);preload.reset();}
+  if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();SDL_Log("Menu next campaign ready era=%d level=%d",prepared->era,prepared->era*6);}}
+ }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu preload unavailable: %s",error.what());}
+}
 bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume){
  int w=0,h=0;if(unavailable||!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return false;
  try{
-  if(state&&state->finished()){nextEra=(state->era+1)%4;state.reset();}
-  if(!state){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;state=std::make_unique<State>(nextEra,seed);}
+  const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);prepare(renderer);if(unavailable)return false;
+  if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas){state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
+  if(!state)return false;
   const int volume=(SDL_GetWindowFlags(SDL_GetRenderWindow(renderer))&SDL_WINDOW_INPUT_FOCUS)?effectsVolume:0;
-  state->draw(renderer,std::clamp(int(std::lround(w*480./h)),640,1600),volume);return true;
- }catch(const std::exception& error){unavailable=true;state.reset();SDL_Log("Optional menu campaign unavailable: %s",error.what());return false;}
+  state->draw(renderer,canvas,volume);return true;
+ }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu campaign unavailable: %s",error.what());return false;}
 }
