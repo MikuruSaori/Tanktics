@@ -10,6 +10,17 @@
 #include <cmath>
 #include <stdexcept>
 #include <iostream>
+#include <memory>
+
+// Intentional menu modernization: a read-only spectator of ordinary campaign simulation.
+struct MenuLevelBackdrop {
+ struct State;
+ std::unique_ptr<State> state;
+ uint32_t seed=0;int nextEra=0;bool unavailable=false;
+ MenuLevelBackdrop();~MenuLevelBackdrop();
+ bool draw(SDL_Renderer*,int effectsVolume);
+ void suspend();
+};
 
 // Shared between the frontend and both gameplay scenes for the optional
 // controller trial's software mouse cursor visibility.

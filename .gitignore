@@ -90,6 +90,7 @@
 !/native-prototype/menu-audio-findings.md
 !/native-prototype/menu-audio.h
 !/native-prototype/menu-button-art.h
+!/native-prototype/menu-frame-mask.h
 !/native-prototype/menu-list-scroll.h
 !/native-prototype/menu-options.h
 !/native-prototype/mission-results-menu.h
@@ -211,6 +212,7 @@
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
 !/native-prototype/world-magnet-effects.h
+!/native-prototype/world-menu-levels.h
 !/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h
@@ -288,6 +290,8 @@
 !/scripts/setup-launcher.cs
 !/scripts/setup.ps1
 !/scripts/tank-components.cjs
+!/scripts/test-menu-live-frontend.cpp
+!/scripts/test-menu-live-levels.cpp
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs

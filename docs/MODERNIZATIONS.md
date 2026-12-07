@@ -1,3 +1,7 @@
+## Live campaign menu experiment (2026-12-07)
+
+User authorizes testing genuine live levels behind the main menu instead of the authored pasture: first campaign level of each era, fixed era order, new randomized edge-to-edge pan angle each visit, no visible map exterior, favor original patrols, quiet game audio under menu OST. Intentional presentation modernization; normal native gameplay rules remain unchanged. No background save/input/result owner. Isolated source tested, core delivery/user acceptance pending; exact evidence in PROGRESS.md.
+
 ## Stone Age 1 terminal assault Android delivery — 2026-12-07
 
 Prior user-authorized safeguard now installed on Android03ec595f/24C6E387 (PC70c9a51a/C0427117 includes samea4bbd5f5 policy). Supersedes held7dd4365c candidate, no extra install needed. TKT335 user review remains pending. TKT336 cached magnet cancellation in same batch restores original behavior; it is a bug fix, not a new modernization toggle. All difficulty colors/Standard-only courses retained.

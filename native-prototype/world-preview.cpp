@@ -543,6 +543,8 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
  }catch(const std::exception& e){audio.close();std::cerr<<e.what()<<'\n';if(host)host->error=e.what();else if(!automated)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics terrain preview",e.what(),window);SDL_DestroyTexture(texture);if(!host){SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();}return 1;}
 }
 
+#include "world-menu-levels.h"
+
 int playTrainingScene(TrainingSceneHost& host){
  host.quitRequested=false;host.error.clear();char name[]="tanktics";char* args[]={name,nullptr};return worldMain(1,args,&host);
 }
