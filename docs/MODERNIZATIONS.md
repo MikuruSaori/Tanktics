@@ -1,3 +1,7 @@
+## Smart Tanks disarmed patrol return installed — 2026-12-07
+
+Optional Smart Tanks refinement now installed PCbd02c251/79806481 and Androidc8655c90/FF123CE3. Actual final weapon loss clears retaliation and resumes authored patrol; subsequent hits while unarmed cannot restart pursuit. Focused nearby-attacker and armed/native regressions pass. TKT-333 user review pending; no baseline AI change or new toggle.
+
 ## Smart Tanks disarmed patrol return — 2026-12-07
 
 With Smart Tanks enabled, an enemy patrol that loses all attached weapons clears retaliation and returns to its authored patrol route. Further hits do not restart pursuit while it remains unarmed. Actual weapon membership is used; native cached range, temporary firing restrictions and Smart-off behavior are preserved. TKT-333 development tested, delivery pending.
