@@ -1,17 +1,14 @@
+## Smart Tanks disarmed patrol return — 2026-12-07
+
+With Smart Tanks enabled, an enemy patrol that loses all attached weapons clears retaliation and returns to its authored patrol route. Further hits do not restart pursuit while it remains unarmed. Actual weapon membership is used; native cached range, temporary firing restrictions and Smart-off behavior are preserved. TKT-333 development tested, delivery pending.
+
 ## Controlled receiver docking delivered — 2026-12-06
 
 Always-on direct-socket modernization installed PCbe0ff04b/A9A06DA4 and Android5f6a760e/3A5D9CB7. Real click priority, per-carrier interaction admission and fixed-pose native maneuver replace the incomplete earlier alignment. Only a direct command inside the actual socket footprint invokes it; actual path/contact/cargo/unload owners remain native. Android explicit ground input keeps its touched point; forced attacks and additive holds stay separate. Final24focused scenarios pass; user acceptance pending underTKT328. This is intentional modernization, not a recovered original behavior claim.
 
-## Receiver interaction admission — 2026-12-06
-
-A direct socket command is an interaction target, not a request to park the tank root in the socket cell. Admit it per selected friendly receiver carrier even when its ordinary point-admission check is blocked by overlap; use the existing native planner for the actual approach position and original cargo unload for completion. Other selected tanks and ordinary destinations retain their normal admission checks. Always-on refinement to the user-requested docking modernization, not recovered original behavior. Implemented/O0 tested, final delivery pending.
-## Receiver socket click priority and controlled pose — 2026-12-06
-
-Follow-up to the always-on direct-socket modernization: a click on the socket keeps priority when the selected delivering tank visually overlaps it. Alignment uses existing native turning/propulsion to position the root and restore the carried receiver's intended orientation, instead of repeatedly chasing an offset that changes while turning. It still requires a direct command inside the actual socket footprint; unrelated routes, forced attacks and additive selection keep their existing behavior. Development-tested, not yet installed or user accepted.
-
 ## Treadless hover-tank settling correction — 2026-12-06
 
-User-requested always-on bug correction: a tank that loses hover-type treads and is resting on dry flat solid ground uses the existing ground friction, so its motor stack reaches actual rest instead of retaining fractional glide. Original detach code retains the hover/free-mode lock; that canonical flag is preserved. This support-based correction is intentional port behavior, not a claim that the original unregister cleared it. Airborne/water/slope motion, tracked driving and Smart Tanks settings are unchanged. Installed PC78fd70fc/7A330B60 and Android2e76307d/AC68A861. TKT305 awaits user confirmation.
+Always-on user-requested bug correction: supported motor stacks left after hover-tread loss use existing ground friction on dry flat solid ground and reach actual rest. Original inherited hover/free-mode flag remains unchanged. This support-based correction is intentional port behavior; air/water/slopes/tracked movement and Smart Tanks remain separate. Installed PC78fd70fc/7A330B60 and Android2e76307d/AC68A861. TKT305 awaits user confirmation.
 
 ## Direct receiver command footprint correction — 2026-12-06
 
@@ -26,14 +23,6 @@ Receiver docking supersedes the broader trigger documented below: offer guidance
 ## Built-in receiver docking and invisible-mine removal — 2026-12-05
 
 User-approved intentional modernizations, always on in PC and Android with no New Stuff toggle. Transmitter-carrying tanks correct their final approach to empty receiver slots for direct/nearby orders and actual nearby passing routes, using native movement/cargo/unload/activation. New orders override docking. Remove the two original invisible authored mines in Future6; the complete 40-map inventory contains no other placements. Keep weapon-deployed mines. Installed PC 49c7510d/B42AFDD5 and Android bab437c1/0005FB3B; TKT-328/329 await user acceptance. These changes deliberately improve original behavior rather than claim original-game fidelity.
-
-## 2026-12-05 — Contextual cutscene skip reminder approved and installed on PC
-
-Four consecutive primary clicks/Space presses on PC or play-area taps on mobile, each no more than one second after the previous, show a once-per-level reminder for four seconds during skippable dialogue. Yellow original menu font; height matches mission instructions (21px PC,24px mobile), horizontally centered in play area with line top at two-thirds of screen height. PC PRESS ENTER TO SKIP; mobile TAP PAUSE TO SKIP. Size/placement approved from actual-font previews; PC actual renderer inspected. No extra switch requested. Training and campaign share existing advance/skip handlers. Android matching build underway.
-
-## 2026-12-05 — Boss defeat zoom transition requested
-
-User requests gradual zoom-in to native scale when a zoomed-out camera follows the defeated final boss into the sky. Shared PC/Android presentation modernization, no switch requested. Uses existing zoom interpolation; implementation/testing underway, not installed or accepted. Booster exhaust and correct camera follow are separate original-behavior defects underTKT326.
 
 ## 2026-12-03 — Smart shortest routes and opening shortcuts delivered
 
@@ -52,6 +41,15 @@ Installed PC65f522e1/8F8B78AC; Androidb4490e83/828758F2 signed/prepared only, ph
 ## 2026-12-02 — Smart Tanks up-front known-obstacle routes
 
 User-approved extension: existing complete native solver plans around currently known physical obstacles, including stopped friendly/enemy tanks, before driving rather than discovering static blockers through local retries. Same Smart Tanks switch; OFF retains native admission. Moving tanks and active/arrived group peers retain waiting/queuing; moving gates retain bounded offers. Keep longest-range friendly attack stopping, acid traversal and first encounter with hidden quicksand. Terrain/knowledge flags, physical collisions and actual reservations are unchanged. O0Future2starter/crate benchmark improves204to182updates and eliminates5blocked-cell witnesses; stationary tank classification passes. Implemented, final optimized/platform verification and installation pending.
+## 2026-12-01 — Minimap timing delivered; palette command defect corrected
+
+Android0e48c28c/APKF3533532 installed/readback verified,78privatefiles2saves unchanged; leftclosed. Minimap deselect hold250ms now live, quicktap Home unchanged; preparedce4b3272 superseded. TKT318 is a mobile input defect correction (erase released palette opener), not new AI/cargo behavior.3547SDL+61group checks pass after failing regression. User review pending; PC/publicrelease unchanged.
+## 2026-12-01 — Minimap250ms package ready
+
+Androidce4b3272/APK156C135E prepared and signed,3526SDL+61group checks passed. Not installed because phone went offline before app/private-state access; actual installed1c187b1c/212A7840 unchanged. Retry guarded delivery on reconnection. PC unchanged.
+## 2026-12-01 — Quicker mobile minimap deselection
+
+Requested minimap hold threshold reduced400ms to250ms. A shorter tap still returns Home; drag/cancellation and post-hold release cannot issue Home or duplicate deselection. Color assignment holds remain400ms. Existing SDL regression passes3526touch/gesture checks plus61control-group checks (run from android/app/build for retained preview artwork); first invocation from worktree root lacked that fixture, not a runtime defect. Source tested; package/install next.
 ## 2026-12-01 — Android delivery complete
 
 Installed Android1c187b1c/APK212A7840, exact readback and78privatefiles/2saves unchanged; leftclosed. Empty boxes preserve selected tanks, latest Smart Tanks attacker-retention rules and night-sky parallax now match current PC gameplay. Previous prepared/offline records are historical; user acceptance and public release remain separate.
@@ -64,47 +62,30 @@ Extend existing Skyboxes parallax to every night profile, using the same pan rat
 ## 2026-12-01 — Smart Tanks retention and selection refinement
 
 Installed PC2b59ad86/112FB01C; Androidc91d639d/F1AE2179 prepared, phone offline (actual phone2A48A3FF). Smart Tanks retains its current eligible attacker, remembers other actual damaging attackers and falls back to the newest eligible one when current leaves. Native targeting remains unchanged. When all leave pursuit range, history clears and original patrol resumes. Empty group boxes preserve existing selection. Intentional modernizations, not claims about original behavior; TKT-317 review pending.
-## Group Selection and Smart Tanks attacker retention — user requested2026-12-01; tested source, delivery pending
-
-An empty or ineligible finished box preserves current selection/focus/markers/status across mouse, controller and mobile. Explicit native deselection/recall remains. Smart Tanks remembers generation-owned hostile attackers, retains its current eligible target despite another hit, and falls back to the most recent eligible remembered attacker only when current leaves. It can approach within pursuit area beyond gun range. All attackers leaving clears history and resumes original patrol; movement leash remains but does not erase eligible attackers. Prior240update forgetting timer retired; existing native targeting unchanged. Latest retention rule supersedes earlier immediate-latest preference. No new setting.
-
 ## Smart Tanks return-to-patrol correction — installed2026-12-01; user review pending
 
 TKT-317 user found a snow tank returned but then stopped. Smart Tanks now hands a returning tank back to its original mission as soon as the script issues its next patrol movement; only active pursuit holds those commands. This repairs the modernization handoff, not original AI. Real unchanged-script snow and second patrol regressions now require continued original patrol legs, rather than only an internal phase flag. Attack range, hazards and other Smart Tanks behavior unchanged. Exact installed builds in PROGRESS.md.
 
-## Smart Tanks — installed PC/Android; TKT-317 user review pending2026-12-01
+## Smart Tanks installed PC/Android — user modernization,2026-12-01
 
-Optional SMARTTANKS setting in New Stuff, enabled by default with other modernizations except zoom. Moving friendly tanks wait up to40updates for teammate-only obstructions, retaining group-arrival baseline and ordinary reroute fallback. Authored campaign multi-endpoint enemy patrols react to actual projectile damage, approach/return fire, and return to the retained original patrol destination when the aggressor leaves. Enemy movement has an8world-unit band around its authored patrol segments; shooter detection also includes return-fire reach. Unreachable approaches fall back after240updates; being within firing range resets that fallback. Static defenders, reinforcements and tutorials do not acquire an invented patrol.
+Optional New Stuff setting, enabled by default. Friendly tanks wait/queue through temporary teammate bottlenecks; authored campaign enemy patrols react to confirmed damaging attacks, approach to return fire within a limited patrol band, then return to their retained patrol route. Both sides can briefly wait for nearby observed moving gates, falling back to normal routing when the wait expires. Physical collisions and terrain restrictions remain. Preserve friendly longest-range attack stopping, acid traversal and undiscovered quicksand first crossing. No new control gesture. Future AI adjustments require clarification Smart Tanks versus original-behavior correction. Installed PCc2ad57dc/985AB3CA and Android22ea463d/37C875E3; TKT-317 user review pending.
 
-Both sides may briefly wait for a nearby visibly opening/closing gate;40update timeout suppresses that offer for retry and restores native routing. Physical gate collision stays authoritative. Acid traversal and first-crossing undiscovered quicksand remain; no hidden hazard knowledge. Friendly explicit attacks retain original longest-range stopping. These AI changes are intentional user-requested modernizations, not recovered original behavior. Future AI requests require clarification whether Smart Tanks or original-behavior correction. Current tested/installed identities live in PROGRESS.md.
+## Grounded boulder driving contact — TKT-316 installed PC/Android,2026-12-01
 
-## Smart Tanks constraints — user clarified 2026-12-01
-
-Preserve tanks driving through acid and falling into undiscovered quicksand on first traversal. No hazard avoidance or hidden knowledge. Friendly explicit attack commands retain stopping at the longest-range weapon. The first installed slice is moving-peer bottleneck waiting; patrol retaliation/leash/return and gate-cycle waiting remain unfinished.
-
-## Smart Tanks — user requested 2026-12-01; implementation pending
-
-Optional shared PC/Android AI policy for better friendly bottleneck waiting/group arrival, bounded enemy patrol retaliation with return to patrol, and sensible waiting for temporary gate openings. Preserve friendly explicit attack stopping at the longest-range weapon. Distinct from original AI corrections; clarify classification for subsequent user AI requests. Existing always-on group-arrival behavior remains the baseline. No feature delivered yet.
-
-## Grounded boulder driving contact — TKT-316 installed PC/Android, user review pending
-
-User requests tanks driving into grounded boulders cannot break them. Both genuine query orders retain native physical response; only a descending boulder crossing the tank top runs the boulder damage pass. Original reinforcement landing crush and weapon damage remain. Ordinary host enables the policy; source-reference tests retain original behavior. Fresh normal-level side/drop/death regressions pass; installed PC/Android with structured TKT-316 user review pending.
+Tanks driving against grounded boulders keep physical collision without breaking the boulder. A descending top impact retains original dropped-rock damage. Requested intentional correction, always enabled by ordinary host; original-reference fixtures retain original behavior. User review pending; exact builds and checks in PROGRESS.md.
 
 ## Nonplanar liquid-cut face safety — installed PC/Android; 2026-11-30
 
 TKT-314: original402000 assumes adjacent inside corners on a liquid-cut quad; a real model560 face can instead alternate above/below. The original then reads UV bytes as a fifth vertex index. Where that extra read has no valid geometry owner, the port now clips the known four corners as triangles0-1-2 and0-2-3 using the existing triangle cutters and parent material/shading. Valid original branches remain unchanged. This is an explicit rendering safety correction, not a claim of equivalence to original out-of-bounds reads, and changes no gameplay physics, damage or clocks. No new setting. Actual-model preflight/commit and normal Future1 validation recorded in PROGRESS.md; user acceptance not inferred.
 
+
+## Mobile crane sensitivity scale — user requested2026-11-30; installed Android
+
+New100% matches old175%, with25%..200% range and5% steps. Preserves actual saved gain/custom layout through version7 migration, except the newminimum clamp. Intentional mobile input modernization; no PC sensitivity change. Installedsource7e38c396/APKEA5C0A3D;3520 SDL+61group checks pass,74privatefiles unchanged. See PROGRESS.md for exact evidence.
+
 ## Loose-part side contact with boulders — installed PC/Android 2026-11-29; user review pending
 
 TKT-309 is an intentional modernization requested by the user regardless of original behavior. A single loose tank part sliding against a grounded boulder's side keeps native contact/backout/momentum and is not squashed. Loose class0 squash requires a genuine downward top impact: the boulder is descending relative to the part and was previously above its top. Falling top hits, attached tank-member damage/crush and other resource classes keep existing behavior. Enabled by the ordinary PC/Android host with no new setting; original-reference fixtures leave the policy off. Both query orders and actual joined contact response pass the final301 optimized checks. Installed PC b79241a4/34CC397D and Android6d4188fe/BE7D65C7; structured TKT-309 validation pending. No main merge or user acceptance inferred.
-
-## PC display aspect choices — user requested2026-11-28; installed PC, user review pending
-
-Expose4:3 and21:9 beside existing16:9/16:10 in both Display menus;32:9 excluded at user request. Preserve original pixel proportions and centered menu artwork while widening normal gameplay view; native-height21:9 canvas1120x480. This is intentional modernization. Existing fullscreen choice remains independent. Legacy settings migrate without changing selected existing ratios. Actual normal-host validation/install state in PROGRESS.md.
-
-## High-sensitivity crane arithmetic safety — installed PC/Android; 2026-11-28
-
-TKT-304 extends the original424870 magnitude calculation to modern sensitivity-scaled mouse samples: float products and truncation remain, squared intermediates use64-bit integers. Valid original-domain output/state is unchanged; larger signed16 device samples no longer lose whole movement updates at the old32-bit overflow boundary. No speed cap, queued input replay, camera-follow formula or native flight gain is added. This is intentional numeric support for the existing modern mouse sensitivity setting, not a claim that original overflowing input had the same behavior. Focused normal-playable validation/delivery is tracked in PROGRESS.md.
 
 ## Softer home teleport cue — user approved 2026-11-27
 
@@ -144,6 +125,17 @@ Intentional gameplay modernization requested after original492780 behavior was e
 
 The normal renderer extends the original96-shadow scratch buffer to the genuine live graphic count (bounded1424) and retains16-bit host indices. This prevents dense widescreen/zoom views losing visible shadows; canonical original initial storage remains96. Geometry, terrain/water sampling, style, blending and source depth sort remain unchanged. This is a rendering-capacity adaptation to modern viewports, not recovered original capacity or a rule preventing overlapping ground shadows. Delivery and user validation state are recorded in PROGRESS.md.
 
+## Mobile Training 1 screen advance (2026-11-24)
+
+The added Magnet instruction uses the original input predicate and timer commands with the ordinary one-second guard before advancing to build-wait. Natural ten-second display remains. Opening-only rules retire before later lesson timers reuse their registers; desktop/controller source program remains unchanged. Regression checks bound the advance delay rather than merely checking eventual message order.
+
+## Mobile Training 1 instruction sequence (user 2026-11-24)
+
+Approved mobile opening teaches construction through radar, then crane dragging and Magnet operation as separate timed screens before the build-wait/GO handoff. Camera focus and the native radar arrow accompany the radar sentence and clear before movement instruction. This is an intentional mobile teaching adaptation; PC/controller original script is unchanged. Uses original mission interpreter and marker/camera actions, with one added ten-second presentation interval; later objective/failure logic unchanged. Exact validation and installed state are recorded in PROGRESS.md.
+
+## Mobile gesture Help (user 2026-11-23; implemented/tested, not installed)
+
+HELP beside BUTTON LAYOUT in shared mobile Controls opens a concise gesture guide from both the main menu and Pause. Existing menu frame, original button/X artwork and MenuListScroll are reused. Body uses the original credits font; GESTURES and bottom HELP retain the existing menu font. All-caps American spelling, bullets, no line-ending periods; explicit tank selection before two-finger force attack, separate drag/joystick instructions. Help changes no gameplay, preference or layout state, and Back returns to Controls while gameplay remains paused. This is an intentional requested usability addition. User is reviewing wording; Android installer packaging is explicitly paused. Tests/source delivery details are in PROGRESS.md; implementation is not installation or user acceptance.
 ## Fresh-install New Stuff defaults (user 2026-11-23)
 
 User explicitly requests every New Stuff preference enabled by default except Camera Zoom. Shared fresh defaults: Part Highlight, Smooth Motion, Skyboxes, Tanks Push Parts and Group Selection ON; Camera Zoom OFF. Existing serialized choices still override defaults individually, without a forced settings migration or user-state rewrite. Applies to fresh PC/Android configurations and the requested standalone Android test APK. This is an approved preference modernization, not recovered 1999 behavior. No new controller/mobile minimap binding is added.
@@ -178,6 +170,43 @@ Primary benchmark: normal StoneAge1or3 -> enable Group Selection from New Stuff 
 Explicitly approved intentional modernization, always enabled by the normal PC/mobile host: tank contact alone must not consume/apply a powerup, including items previously selected/armed by magnet. Both tank sides retain the existing native rigid bump/push; Tanks push parts still controls navigation filtering. Deliberate magnet release supplies a separate runtime drop eligibility state; new selection and first ground/liquid/scenery/other-object landing clear it. Eligibility requires a live matching actor, no current magnet selection/parent, and actual clearance above ground. Original private armed byte, native timed effects/repair/rank, delivery particles/audio, deferred retirement and deployment crush are retained. Factory-specific intake remains its own original behavior. There is no new menu setting or invented native provenance claim.
 
 Candidate implemented and final O2three-scope tested: actual friendly/enemy slowdown/ceasefire ground-push and deliberate-drop paths, ordinary promotion recipients, singleton/both-query rigid admission and original adjacent contact/crush cleanup pass. Normal PC054d50c5/85365E0D and Android290e880d/APK10FE5319 installed/readback audited, private state preserved, no launch. TKT-267 is USER-passed/resolved at revision4 against normal PC85365E0D on2026-11-23T00:14:03.934Z. Later installed PC4e8a20f9/7CEA7B93 preserves the same rule. This acceptance is specific to the modernization, not wholesale branch/main acceptance. Existing original-behavior fixtures retain explicit default policy opt-out while the ordinary host always enables the user rule. Core owns coordinated PC/Android delivery; no main merge or user verification inferred.
+
+## Mobile palette terminology follow-up (user2026-11-22)
+
+User requested CYAN instead of BLUE for the first mobile palette label. This is a display-name modernization only; original group index, swatch artwork, radar colour mapping and native membership are unchanged. All-caps styling is preserved.
+
+## Mobile instruction wording and readability (user2026-11-22)
+
+User requested touch-accurate training instructions and modest MOBILE-only enlargement of training text, group palette text, timer, score and bottom object labels. All eight original training text tables are retained; touch-only presentation translates ten control lines. Keyboard/controller wording and original dialogue timing remain intact. Instructions describe real existing touch targets/gestures: Magnet button; crane placement followed by play-area tap; on-screen joystick for fast flight; two-finger forced-attack toggle; Part-o-Matic supply-panel tap for health/line mode. This is approved presentation modernization, not recovered original input wording.
+
+Training and normal bottom readout glyphs retain indexed colours/transparency and grow8/7; palette title/colour/help text grows proportionally, with the exact hold-to-assign-selected-tanks-to-group instruction on two lines and the tap reminder removed. PC presentation remains unchanged. Development/build/install/acceptance states are in PROGRESS.md; source tests alone do not claim phone acceptance.
+
+## Confirmed-hit mobile feedback and menu visibility (2026-11-21)
+
+User-requested mobile haptics observe actual projectile damage while the firing weapon is visible, plus on-screen rock destruction. Feedback is bounded and coalesced; UI presses use a firmer system effect. This is presentation modernization, not a recovered damage rule. Menu cameo tanks target only exposed sheep instead of animals covered by the menu. Source/build/validation state is recorded in PROGRESS.md; hardware feel requires the installed phone update.
+
+## Mobile gesture simplification (2026-11-21)
+
+User-authorized touch Attack refinement: remove ATTACK text near Magnet, require live local-tank selection to latch two-finger Attack, auto-clear latch when selection becomes empty, and clear selection callback before scene teardown. Independent physical controller/keyboard modifiers retained. Tested but not installed; source/build state in PROGRESS.md. Stronger UI and on-screen-weapon confirmed-damage haptics (including factory targets) separately requested and pending source-hook integration.
+
+User-defined palette terminology now Blue, White, Yellow, Red, Pink, Green (Grey/Purple renamed White/Pink). This is wording only; source group numbering and original colours/artwork remain intact. TKT246/247 native ownership/face-colour corrections are faithful bug fixes; friendly hover modernization remains available.
+
+Current installed97bb8ecb/APKA77EF4A1 includes these palette refinements plus full verified coreb3afd1c1 bug fixes. Shared shadow/field/overload behavior is recovered native correction, not a new modernization. Prior user pass for TKT245 remains attached to its original build; latest minor follow-up delivery does not manufacture a new user verdict.
+
+Latest user refinements: both completed palette tap/hold actions play menu sound0 only (omit click-up); third group label Yellow; entire sidebar gap below minimap and above Part-o-Matic Tab shortcut opens palette, including space around swatches. Minimap/supply targets retain priority and original Q/Tab shortcuts. No changes to group-number mapping or native group membership.
+
+User requested highlighted original swatch colours in the expanded palette: normal sidebar publishes state2 rather than dim state0, preserving each era's artwork and actual world palette. Installed d8397532/APK6BA03298; human touch/haptic/gesture validation TKT-245 pending. No change to native sidebar's selection rules or group ownership semantics.
+
+Palette follow-up: user requests original menu click feedback on both short-tap group recall and long-hold assignment; completed actions emit existing menu0/1 sounds, canceled/outside touches silent. Normal frontend binds sound at gameplay entry and pumps existing queued release audio during play. No new sound design or group-state semantics.
+
+User subsequently authorized implementation of enlarged group palette: tap anywhere across original colour strip; six larger choices reuse current era's exact indexed artwork and actual world palette. Tap recalls,400ms stationary hold assigns through native number/Shift-number actions. No Assign/Recall/Cancel buttons, no selected-group subtitle or yellow outline around original strip; outside press cancels without leaking world actions. Original NEWHEAD typography retained. Assign layout slot remains file-compatible but retired from hits/drawing/editor. Light system haptics for Magnet touchdown, command/selection and menu activation; no dragging or continuous slider feedback. Uses Android View KEYBOARD_TAP without overriding system touch-feedback settings or requesting vibration permission. Intentional mobile modernization, not claimed original behavior. Final build/delivery state in PROGRESS.md; phone install paused by user.
+
+User-authorized intentional touchscreen modernization:250ms stationary world hold for scoped Shift/Multi-click; fresh stationary two-finger tap toggles Attack and replaces Attack button. Implemented/tested/packaged in9818ffcf, not installed due explicit Wi-Fi pause. Existing tap/drag/pinch safeguards and physical modifiers retained. Enlarged colour-strip palette to replace Assign is review-only mockup, not approved or queued for implementation. Exact delivery state in PROGRESS.md.
+
+## Shared Android / PC delivery ownership (2026-11-20)
+
+User requested that core development keep Android current with PC, preserving occasional Android-specific controls/menu changes. Shared fixes are integrated on codex/android-core-sync; platform delivery remains separate from main acceptance. Original Smooth Motion remains selected on both platforms.
+
 
 ## PC controller haptic feedback — disabled; repair explicitly paused (2026-11-22)
 
@@ -615,11 +644,57 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 
 2026-11-17 user explicitly requests controller stick sensitivity increased by20percent for BOTHregular movement and V/R1flight. Apply one1.2outputgain after the existing stick curve/flight ramp, retaining deadzones, curve shape, ramp timing, heading retention and existing zoom scaling. Nominal regular peak12->14.4and Vpeak20->24 before original native packet quantization. Mouse/keyboard and right-stick zoom tuning are unchanged. This is an accepted intentional controller modernization; actual validation/installation state is recorded in PROGRESS.md.
 
+## Android prototype input adaptation (2026-11-17)
+User requested an isolated Android prototype, targeting Samsung Galaxy S24 Ultra. Landscape touch movement/action overlay and Android Back-to-Escape mapping are intentional platform adaptations, not recovered original controls. They feed the existing SDL/controller gameplay handlers. App-private storage is a platform dependency. Skipped Windows-only movies and absent Android thumbnails are temporary prototype limitations, not accepted replacements or mainline feature removals. Normal PC game unchanged; no main merge or user acceptance inferred.
+2026-11-17 Android revision: user authorizes phone-ratio gameplay, screen-wide drag, isolated tap command, two-gesture-finger magnet, kinetic release panning and crane-image touch alignment, actual icon/swatch/minimap navigation, held Shift/Ctrl touch controls, and removing desktop Display and obsolete touch buttons. User delegates initial distant-touch handling; chosen smooth camera anchor preserves authoritative crane/cargo physics instead of teleporting actors. Touch-only pause confirmation is an Android platform completion. These are intentional mobile adaptations; original PC behavior remains unchanged.
+
+2026-11-17 user supersedes mobile image anchoring and second-finger magnet: drags steer the ground-hover destination; edge scrolling frees camera movement. Default single tap zips bird to touched terrain then magnet on arrival; drag release needs a new tap. Persistent Command toggle makes taps direct ground-context selection/orders. Minimap taps and drags update view and zip destination at twice original V maximum, without magnet. Touch mode/modifier controls must sit outside sidebar. These remain isolated Android modernizations, not recovered PC behavior.
+2026-11-18 Android-only menu cursor removal and native touch Yes/No frontend exit/overwrite confirmation requested; gameplay pause keeps original-styled touch confirmation. Device verification of exit postponed at user's request to keep playing.
+
+2026-11-18 user removes swipe-release slide from mobile controls, requires no pause cursor, widens camera edge activation40->96logicalpx and raises held-edge pan480->1440logicalpx/sec. Minimap catch-up40->80view units (4x original V20), ground magnet zip stays40; mode toggle label is only Magnet/Command. Release must stop drag steering without magnet. These supersede the earlier inertial-glide preference and remain Android-only.
+2026-11-18 Android magnet tap refinement: user reports premature visible release. Both activate/release now require1/16world-unit arrival plus two stationary fixed updates (<1/64world-unit change), with zero movement commanded while settling. This supersedes the earlier0.20single-sample gate and preserves native physics/release ownership.
+
+2026-11-18 user requests physical Bluetooth-controller mode on Android: connected standard SDL gamepads take precedence over our touch virtual device, use the existing PC bindings/flight/zoom/camera/menu/confirmation behavior, hide mobile controls and cancel touch actions. Disconnect returns to touch. Phone aspect and removed Display buttons remain exceptions. Bluetooth transport is handled by Android input; no separate remapping or haptic behavior introduced.
+
+### 2026-11-18 — Android media and dual-input menus
+
+User requests the isolated Android app play the supplied videos/full soundtrack and accept touch menu navigation regardless of controller connection. Android hardware decoding of the approved enhanced movies is a platform adaptation; original movie timing/embedded audio and existing campaign routes are retained. All 11 native soundtrack tracks were already connected; no new musical behavior is introduced. Touchable nonblocking Yes/No confirmations alongside existing controller actions are an intentional mobile input adaptation. Gameplay controller priority, phone aspect ratio and removed Display buttons remain; desktop/core is unchanged. Hardware verification and installation remain separate delivery states in PROGRESS.md.
+
+### 2026-11-18 — Relative touch controls and editable layout
+
+User replaces mobile ground-target/command-mode navigation with relative mouse-style crane movement and native camera follow, with3x touch gain as initial high-sensitivity trial. Separate world tap issues native command at current crane target; drag release never clicks. Magnet button acts immediately; Attack toggles Ctrl and Multi-Click toggles Shift. Group assigns selected tanks to the actual highlighted native color, Home sends crane to factory, minimap tap/drag retains ultra-speed travel. Buttons appear only without a physical controller; native sticks and desktop remain unchanged. User also requested pause Controls in place of Display, showing their StoneAge1 spawn image with draggable blue/yellow buttons and persistent layout, Done and Reset. This is an intentional mobile interaction/presentation modernization, not recovered original controls. Prior rejected latency-pacing code remains excluded.
+
+2026-11-18 user refinements: Android touch strokes gain a fine0.75x centre-to-large3x response, right-side hold-direction native V-flight joystick, crane-only minimap navigation, intro Pause=Enter, and aligned saved-layout defaults. Reset restores Group/Attack/Multi-Click/Magnet vertically and Pause/joystick/Home on the right; customization remains. No desktop input/physics/frame-pacing change.
+
+2026-11-18 user supersedes adaptive touch/minimap navigation: swipe gain is constant1.5x (half previous large-stroke3x), with no stroke-size acceleration/history. V-flight default copied from actual phone saved control6 (.884575248,.645364702); V Flight text removed, joystick remains customizable. Existing vertical-column defaults retained. Minimap hit region consumes taps/drags without command, crane travel or camera movement; display remains. Actual saved layout otherwise preserved, including Home custom position. New178 focused SDL/control/layout/hotplug checks plus55 native group checks pass; ARM64 incremental build SUCCESS2s. APK34D39C5F3AD9394CBCA2F0A03A4EF29676CEA416E4BC289FE2B04C32F5FBF6EC. Installation follows; PC/main untouched.
+
+2026-11-18 Android Controls candidate: ordinary Pause->Controls now opens a submenu containing persistent Crane Sensitivity slider (25%-200%,100%=existing constant1.5x) and Button Layout. Layout opens prior spawn-backed drag editor; Done/Back returns to Controls and Controls Done returns to pause. Reset Layout preserves sensitivity and aligned positions/joystick defaults. Schema3 stores sensitivity atomically with seven positions, reads prior schema1/2 at100%; no curve/acceleration restored. Buttons now inactive alpha175/255, active245/255 with brighter fill/double yellow contour. Magnet uses original menu cursor0 palette artwork, Attack uses original model670/frame1 of red0x4012 marker through shared part-mesh rasterizer and actual Training1 palette; transparent coverage retained, missing presentation artwork falls back to labels. Group renamed Assign; behavior unchanged. New mobile-control-art.h allowlisted, no commercial/generated assets committed.204 focused SDL/gesture/layout/icon/persistence/hotplug checks plus55 native group checks pass; actual Controls, layout and active-state captures inspected. ARM64 incremental build SUCCESS3s. Installation identity follows; PC/main/pacing untouched.
+
+2026-11-18 final user revision restores Attack text and removes pointer arrow from original magnet artwork with explicit per-row alpha mask; magnet body/black shading unchanged. Removed now-unused attack-art helper/policy entry. Assign label retained.204 freshly compiled focused SDL/gesture/submenu/icon/layout checks plus55 native groups pass; actual active-state image reviewed, Attack text and arrow-free magnet confirmed. Final ARM64 incremental SUCCESS2s, APK70CCFBC48EFBCB6A0D844ED2604333111E81E5B5474C7F2D6902274D7A457F97. Earlier98F474A4 installed successfully while revised artwork request arrived, not launched/accepted and superseded by this candidate. Installation result follows.
+
+2026-11-18 user-requested Android Magnet button indicator follows actual crane magnetEnabled state, a mobile UI modernization only; no gameplay state/action change.
+
+2026-11-18 user latest saved Android layout replaces earlier default: Multi-Click/Attack/Magnet/Assign aligned/evenly spaced, lower right joystick; Reset Layout restores it and preserves sensitivity.
+
+2026-11-18 Android Controls reuses approved original-art pause frame, original font/main slider without icon, shared buttons with in-panel side-by-side Layout/Back; main Options restores Controls at removed Display position. Intentional mobile UI modernization; existing desktop Display untouched.
+
 2026-11-18 resource-block magnet classification: original488E70 initializes class28 pickup byte1EA=4;488250 initializes the actual player magnet1EA from player0..3. Original477BE0 selection and48AC80 capture compare the actual current bytes, accepting matching categories or load5. Thus an unchanged category4 block is excluded by an ordinary player magnet. This is recovered constructor/default behavior, not an observed runtime comparison or a claim about every later script/category override. At that recovery checkpoint the ordinary compatibility carry route was not yet reconciled with this rule; broader crane/capture approximations above remained unfinished, not approved modernizations. Do not invent native crate capture to preserve that approximation. The native capture reader now uses the real magnet common category byte, independently of its player selection index; a controlled normal-host category probe verifies the distinction without a new user control.
 
 2026-11-18 native resource-block ownership candidate: normal class28 input now uses the existing carrier eligibility hook with both actual current pickup category bytes. Default4 versus player0..3 is refused, and matching/load5 is not replaced by a whitelist or forced override. This is recovered source behavior becoming connected to the normal host, not a newly approved modernization. Source root/common/header/terrain/cargo/liquid ownership is implemented and normal-frame/route/intake checks pass; optimized combined validation and installation are still pending at this entry. Actual delivery identity remains in docs/PROGRESS.md. Matching-category child-bearing native capture and the other previously recorded crane boundaries remain unfinished.
 
 2026-11-18 installed native resource-block ownership: reviewed bfd3be46/EXE1189B43A is now the normal Tanktics copy, with52 optimized suites passed and independent installed hashes verified. The recovered current-category eligibility above now governs ordinary class28 input in the installed host; no invented neutral-block magnet capture is retained for this adopted path. Main acceptance is still pending; broader crane/capture boundaries remain as recorded.
+
+2026-11-18 Android retry YES/NO touchscreen controls and fresh-tap win/loss dismissal are input adaptations; original audio admission/retry delay and keyboard/controller paths retained. Red launcher background and full-size main Controls/black outside plus matched pause dimmer are user-requested UI modernizations. Restoring the missing original high-score baseline is packaging/asset recovery, not a gameplay modernization.
+
+2026-11-20 user-requested radial default supersedes vertical-column default: equal .105-height Magnet/stick centers at y .71, three .065-height controls at45-degree arc intervals, smaller .075-height Home. Layout remains customizable and sensitivity preserved. Touch latency improvement is Android input adaptation: direct same-poll movement translation removes proven SDL sentinel/requeue frame without altering original simulation, sensitivity or frame pacing. No end-to-end hardware latency claim before phone test.
+
+2026-11-20 exact user-adjusted Pause position becomes default. Tap anywhere in the original Part-o-Matic parchment maps Tab; minimap completed tap maps Backspace/ungroup. Dragging those regions never invokes the tap shortcut. User-approved reduction of touch drag onset6->4 logical pixels recognizes short swipes earlier while retaining3px tap jitter and no drag-release commands. These are Android input modernizations; PC/native simulation and stable frame pacing unchanged.
+
+2026-11-20 user approves experimenting with latest resolved touch-controlled crane/camera/carried-stack presentation after verifying Smooth Motion off feels sooner. Other bodies retain chosen Smooth Motion; physical controller/mouse returns to original interpolation, pause resets ownership. No prediction or physics/simulation rate change. Magnet touch button now invokes original right-click action at finger-down with no release repeat; actual-state highlighting retained. These are Android input/presentation modernizations pending hardware acceptance.
+
+2026-11-20 user refines responsive touch presentation: map/camera retains Smooth Motion; only crane/magnet/carried stack uses latest resolved positions during touch movement. No prediction or authoritative state change. This supersedes the prior latest-camera portion of the mobile trial; hardware acceptance pending.
+
+2026-11-20 user rejects latest-resolved crane display on mobile and restores original Smooth Motion to all movement. Preserve original interpolation during subsequent core imports even if desktop core adopts the rejected mobile trial. Touch-only pinch zoom is requested: two world fingers use existing eased50–100% zoom; gameplay buttons plus a world finger do not pinch or produce release commands.
 
 - TKT-211 (2026-11-18, user requested): show a green idle border on the training category icon after all eight lesson completion bits are set. Native hover/pressed art remains unchanged. The original game does not have this category completion marker.
 
@@ -629,16 +704,86 @@ The isolated codex/native-component-contact-continuation candidate connects orig
 
 2026-11-20 user requests Sandbox responsive Smooth Motion split in core: preserve camera/map and free object/tank interpolation, use latest resolved crane/magnet/current held-stack poses for mouse, keyboard and controller. No prediction or simulation/input/sensitivity change. Implemented candidate pending focused checks, normal installation and user acceptance; not recovered native behavior. Android source8999491c remains independently touch-gated.
 
+2026-11-20 mobile drag ownership safeguard (user requested): retain first world finger across later button presses/misses. Secondary world input never commands or becomes the movement owner; deliberate distance-changing pinch temporarily zooms only when active Zoom is enabled, then original drag resumes without a jump. No prediction, smoothing, sensitivity, native physics or frame pacing changes.
+
+2026-11-20 user replaces factory side-animation concept with a green pasture and grazing sheep, explicitly rendered in-engine. Optional mobile menu backdrop reuses actual Training1 terrain/contact grass and shared original sheep grazing program0x401b/model renderer/ground shadows; ambient flock placement is authored menu presentation, not original main-menu behavior or a campaign simulation. Existing menu sizing/input and music remain unchanged; acceptance pending engine preview.
+
+2026-11-20 pasture refinement requested: natural freely wandering/grazing flock, actual elevation and small animated pool. Ambient menu adapter uses original Training2 grass/contact/water, source SheepNavigation choices/turns and walking/looking/grazing programs with native lighting/shadows; authored flock placement and ambient motion are non-authoritative menu presentation, not an original mission or replacement gameplay sheep system.
+
+2026-11-20 menu pasture refinement: user requests48-sheep quieter flock, original medieval flame-tank drive-through roughly once per minute and quiet grazing/engine/fire/sheep audio following Effects beneath the OST. This is an authored ambient non-lethal menu gag using recovered artwork/clocks, not campaign combat behavior. Main-menu exterior now shares the exact accepted pause contour; all interior dark/black shading remains opaque, asymmetric lighting is preserved and bilateral rail shape guides extent. Phone installation pending candidate build.
+
+2026-11-20 refined pasture installed source654f2304/APKADBB0A2C; native integration verified, phone visual acceptance pending.
+
+2026-11-20 user requests burning menu sheep bounce like gameplay and reports footer notch. Shared original423870 panic launch/spin arithmetic now serves native gameplay and ambient sheep; menu adapter integrates visible hops/fire following. Main-only symmetric footer contour restores16 dark pixels, accepted pause silhouette retained. Source verified, phone rebuild/install pending.
+
+2026-11-20 footer/hop refinement installed source8d87734c/APKACF9BA47. Exact phone package identity verified and saved layout/report pairing preserved; phone asleep, human visual acceptance pending.
+
+2026-11-20 user requests more spread/random initial pasture flock and slightly more frequent tank. Candidate48-sheep continuous random placement with65px separation, varied headings/timing, per-session seed; tank interval45–65seconds. Intentional ambient menu presentation; source validation/install pending.
+
+2026-11-20 user adds original-art sandy shoreline, rocky raised patch, sparse trees/plants. Menu-only cached terrain reuses native original material transitions/raster fragments and source heights;8 original Training2 tree/plant sprites are placed in depth order outside tank corridor, sheep remain on grass. No campaign material/contact/RNG changes.26 actual menu checks across5 seeds plus3014 native panic checks pass; native visuals inspected, build/install next.
+
+2026-11-20 user explicitly requires keeping the incline. Original packed heights, contact heights and slope-shape fragment choices retained. Pasture landscape installed source d2b342c3/APK0B9C9C96; exact phone identity and saved settings verified. Phone asleep; human visual acceptance pending.
+
+2026-11-20 annotated placement request supersedes random flora arrangement:4 flowers clustered upper-left, rock surface upper-right, original tree BOTTOM RIGHT, exactly2 incidental accents, continuous sand to water. All elevation areas stay unchanged. Intentional ambient menu composition; candidate in validation.
+
+2026-11-20 marked arrangement source verified:26 actual menu checks across5 seeds include pinned positions, red-area rock centroid and exact unchanged base-height/slope signature; native image confirms continuous sand/water edge.3014 native panic checks and accepted pause coverage retained. Rebuild/install next.
+
+2026-11-20 final user refinement:three clustered upper-left flowers and fourth near pond; enlarge upper-right rock to marked blue area. Coordinates/material footprint are authored in native-prototype/menu-pasture-layout.txt so vegetation/rock tuning can repackage content without native edits; original elevation/camera unchanged. INSTALLED source1e4ce449/APK6F24DE7F; cached repack verified1s. Engine-rendered image verified, phone asleep so fresh phone visual acceptance pending. No PC/main promotion.
+2026-11-20 user marks upper/right grass to fill with stone continuing offscreen. Ambient-only rock footprint enlarged/moved; actual native material transitions and terrain elevations preserved. Engine render verified; Android install next.
+2026-11-20 user requests varying ambient medieval tank paths with occasional vertical crossings. Authored menu-only presentation; original tank art/fire/reactions reused, no campaign AI redesign.
+2026-11-20 stone-edge continuation plus changing/vertical ambient routes INSTALLED source8f2a736f/APKC4C797A5;27 native menu checks plus original panic/crash fixture pass, phone package/layout/startup movie verified. Human menu route acceptance pending; no PC/main merge.
+2026-11-20 user requests one original statue on ambient upper-right stone patch. Reuse native Training2 grey face sprite6, explicit stone ground placement in authored schema2; intentional menu composition, not original campaign behavior. Validation/install pending.
+2026-11-20 grey statue INSTALLED at user blue-dot location, artwork center~(860,73), authored ground anchor R.90/95, schema2. Source9df2218f/APK05FF3D13 verified, native rendered visual and27 scene checks pass. Phone Dozing; bootstrap layout refresh/on-phone visual pending wake. No PC/main promotion.
+
 2026-11-20 requested responsive Smooth Motion split installed in normal core source96c619ee/EXE697F2F30 after11exact optimized checks. All core inputs use latest resolved crane/magnet/current held-stack positions while camera/free bodies interpolate. TKT231 structured user validation pending. Existing physics, inputs, sensitivities and frame pacing unchanged; no hardware latency measurement/main/release acceptance inferred.
 
 2026-11-20 USER REJECTED responsive Smooth Motion split after testing; explicitly requested old behavior. Restored original camera/crane/held/free interpolation in source and exact normal4ab7651e/DF89B4B3 build. Earlier responsive proposal/installation entries are historical and superseded. TKT231 validation withdrawn/deferred; do not re-enable unless user explicitly requests reconsideration.
+
+2026-11-20 user requests original loading panel exterior trimmed over menu pasture, same presentation approach as main menu with independent rounded rail/cast-shadow contour. Interior/emblem/RGB preserved; Android only; verification/install pending.
+2026-11-20 loading-panel exterior and smooth lower-right contour INSTALLED source47d3154c/APK6EE2529B; original artwork/RGB/interior/shadow retained, Android loading alpha only. Focused actual-asset and21 framing checks pass; native checker image inspected, transient phone loading acceptance pending. No PC/main change.
+2026-11-21 user explicitly authorizes changing ambient pasture elevation: shallow curved left valley and another gentle rise, water/shore untouched. Supersedes prior keep-all-elevations instruction for this menu scene only. Reuse original native terrain shapes/fragments/contact arithmetic, preserve campaign/shared source heights. Validation/install pending.
+2026-11-21 curved left valley + gentle right rise engine preview validated,24lowered/31raised source vertices with matching native shape/contact and protected pond/shore. User requests review before finalizing; Android build/install on hold. Phone still35a1ecd7/APK040AC2EB.
+2026-11-21 user refines preview: curved channel continues offscreen above/left rather than enclosed dip; move right props to crest and separate flat areas. Revised source/native preview validated; user review before finalization remains pending. No phone build/install.
+2026-11-21 user approved revised actual-engine curved channel/rise/prop preview. INSTALLED source7fa5b77d/APK7D56AB10 over latest shared-core sync, exact7private files preserved. Pond/shore protection unchanged; menu-only authored geometry, not campaign behavior. No PC/main merge or full gameplay acceptance inferred.
+2026-11-21 user approves replacing touch Multi-click toggle with300ms stationary hold for original Shift-click; minimap tapHome/400ms holdBackspace; remove Multi-Click/Home buttons and align remaining Attack/Assign concentrically around Magnet. Preserve drag/pinch/physical controller and normal single-tap behavior; implementation pending.
+2026-11-21 touch gestures INSTALLED source33f93ab1/APK3363C7EC over core3a264e6f/08ac605f.300ms fresh stationary Shift-click, minimap tapHome/400ms holdBackspace, removed Multi/Home UI and equal-radius Attack/Assign.403 actual SDL+55group checks PASS; TKT-242 requests phone ergonomics/normal-play check. v4 layout migration intentionally repositions only Attack/Assign, preserves other control values/saves; no PC/main merge.
+2026-11-21 user requests slightly quicker touch Multi-click:250ms instead of300ms; minimap Backspace remains400ms. Verification/install pending.
+2026-11-21 requested250ms Multi-click verified and packaged source1b95f252/APK6B6B3ADF; installation failed after Wi-Fi loss. User explicitly paused delivery/save for later. Last verified phone retains accepted300ms source33f93ab1/APK3363C7EC; do not resume until user requests.
+2026-11-21 user approves two-finger stationary tap toggling original Attack/Ctrl and removing Attack button, queued with250ms Multi-click. No single-tap wait added; only overlapping fresh contacts form chord, motion/drag/pinch cancels. Assign swatch-hold proposal not approved; keep Assign button. Installation paused.
+
+
+## Android circular Pause control (user 2026-11-21)
+
+The user requested a small circular Pause control with a two-bar symbol, corrected from top-right to bottom-right. This is an intentional mobile presentation modernization. Preserve ordinary pause/intro behavior and other touch controls; migrate only the Pause position once, retaining later layout customizations.
+
+
+## Android audio ceiling and Pause padding (user 2026-11-21)
+
+Cap mobile playback output at half amplitude across SDL gameplay/music/menu/outcome/native-movie devices and Java movie playback, retaining full-range sliders and the original relative mix. PC audio is unchanged. Preserve Pause's right-edge distance and move it upward so bottom padding matches; migrate only Pause Y once, keeping later custom layout edits.
+
+2026-11-21 user requests varied mobile menu sheep activities at boot. Mobile pasture now seeds grazing/turning/walking through its existing menu navigation/animation logic, preserves initial positions, and staggers actual program phases. Menu-only intentional modernization; campaign/native sheep/RNG and PC menu unchanged. Verification and delivery pending.
+
+2026-11-21 startup activity variation installed source1cd2c5f9/APKAB433F5E. Actual menu firstdraw16visible sheep/3activities/4programs;29scenechecks pass; sevenprivatefiles/twosaves preserved, cold menu initialization verified. Mobile-only, no native campaign or PC behavior change.
+
+## Android window ownership compatibility (2026-11-22)
+
+Existing phone-native canvas and removed desktop Display roots remain approved mobile policy. TKT-232 platform correction makes all desktop aspect/resize fitting unavailable onAndroid, preserving supported fullscreen/style and actual phone geometry. This replaces the insufficient aspect-only guard; no game physics, settings, controls or rejected smoothing changes. It is platform compatibility for the existing modernization, not recovered1999behavior.
 
 ## Android window ownership compatibility (2026-11-22)
 
 The existing phone-native canvas and removal of desktop Display controls remain the approved mobile presentation policy. TKT-232 exposed a platform adaptation error: Android SDL supports changing fullscreen style but has no desktop SetWindowSize hook. GameplayWindow::fit now leaves Android geometry to the platform; supported fullscreen transitions and the desktop aspect/fullscreen implementation are preserved. This is a compatibility correction to that existing mobile modernization, not recovered1999game behavior or a new gameplay rule.
 
-## Controller first-swatch selection continuity (2026-11-22; candidate)
-The existing user-requested first-controller swatch initialization now has a tested candidate that runs once per level and preserves an already explicit tank selection. This is input modernization continuity, not recovered original behavior. Twelve actual original tank composition/selection/force-command checks pass; no full pickup reproduction, optimized delivery or installed change yet.
+### Mobile Controls sensitivity arrows (user 2026-11-22)
+User requested native volume-style decrease/increase arrows beside crane sensitivity,5percent per tap, with Button Layout centered between heading and sensitivity. Intentional mobile interface modernization; no gameplay sensitivity curve/default change.
+
+### Momentary mobile force attack (user 2026-11-22)
+Replaces persistent two-finger Attack mode. Second finger on play area previews native Ctrl targeting; release both to issue one force-attack at the crane current position, then clear owned Ctrl. No separate finger-based aim point. Preserve pinch/drag/control cancellation and touch-specific training wording. PC vibration separately disabled/repair paused by explicit user instruction; phone haptics unaffected.
+
+### Controller initial selection continuity (2026-11-22)
+Shared PC correction preserves an explicit tank selection on the first controller handoff and initializes the automatic swatch once. Mobile touch gestures/palette remain unchanged. This extends existing input modernization, not original native behavior.
+
+### TKT-262 boulder-only tank-part squash (user2026-11-22; queued)
+User confirmed original squash and requested an easy cosmetic suppression only for boulder-killed tank parts; preserve debris/explosion and other squash. Approved modernization, not a native fidelity defect; queued after functional TKT-263 delivery.
 
 ### Boulder-kill tank-part squash suppression (user TKT-262,2026-11-22; implemented and optimized-tested)
 User confirmed the original game also emits compressed tank-part copies when boulders destroy a tank, then requested an easy cosmetic change suppressing that squash only for boulder-killed tank parts. Preserve explosion/debris and every other original squash interaction. This is approved intentional modernization, not an original-behavior defect. At the existing native boulder/member contact boundary, retain the original compressed copy allocation, lifetime, source death flags, shared pool pressure and cleanup, but clear only its native graphic visibility bit. Ordinary tank debris, explosions and unrelated sheep/part/resource squash retain original behavior. Optimized actual normal contact/rendering/lifetime/free-slot reuse and adjacent original damage, parented/independent/black-sheep crush regressions pass. Seven private files preserved. Installed in normal PC source3d0fcb02/EXEE5603784 after private-state and rollback audit; structured TKT262 cosmetic verification is pending. Android counterpart installed as sourceef0767ba/APK345CF8BC with private-state/readback verification; User passed TKT262 at2026-11-22T22:25:40.462Z with normal-PC E5603784 response snapshot; this does not identify a running phone build or accept the entire combined branch/main.
@@ -650,19 +795,31 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 
 2026-11-23: User-approved Group Selection extension: tanks inside a live drag box preview only the existing translucent green tank material. No per-tank range/rank hover effects; final selection remains unchanged.
 
+2026-11-23: User requests temporary mobile launch welcome on every fresh app entry (not persisted), rewritten personal greeting in existing menu frame/credits font with bottom DISMISS. Original native game has no such greeting. Hook follows opening movies and precedes main menu; skip/dismiss inputs remain isolated.
+
+Welcome refinement2026-11-23: single centered paragraph, existing starting height, native credits font size, WELCOME in bottom ribbon, DISMISS centered between last text row and ribbon. Every fresh launch until user finalizes.
+
+2026-11-23 supersedes every-launch welcome: persist explicit dismissal in private mobile-welcome.ini; show once per fresh app data, preserve across updates. No layout change.
+
+2026-11-24 User-requested mobile confirmation hierarchy: action title above centered ARE YOU SURE?; LEAVE GAME, REPLACE SAVED GAME, LEAVE LEVEL. Existing fonts, buttons and confirmation actions retained; desktop unchanged.
+
 2026-11-24 Pause presentation request: PAUSED in bottom red ribbon, remove redundant top PAUSED and resume/cancel footer instructions, including exit confirmation. Preserve submenu titles, button geometry and input actions.
 
 2026-11-24 Pause button stack centered in usable panel interior (root y189..385; shared draw/hit geometry); page ribbon reflects NEW STUFF/DISPLAY/CONTROLS rather than PAUSED, no duplicate top title. Help/Gestures and Welcome retain requested titles. Main-options stale Modernizations label renamed New Stuff.
 
+2026-11-24 Main-menu Controls draws native frame and control pixels directly, no inset raster enlarged back to full size. Matching native touch coordinates, 40px X/footer placement; retain pause host and Help.
+
 2026-11-24 Consistent native Controls ribbon lettering size on mobile; main-menu New Stuff X matches previous Options position520,204 on both versions. Reserve right column from row/scroll admission so close button remains usable.
 
-2026-11-24 PC mirrors requested mobile confirmation title/question hierarchy for Exit/Save replacement/level exit. Existing PC keyboard/controller answers retained; action header above ARE YOU SURE?, no duplicate footer question.
+2026-11-24 When Group Selection is disabled, stationary world-area holds issue no command/additive click; only ordinary taps select/command. Enabled Group Selection long-press behavior retained.
 
-2026-11-24 User rejects PC original main-menu Exit popup change: restore native footer confirmation. Keep requested save-overwrite and pause-level confirmation hierarchy; mobile unchanged.
+2026-11-24 Correction supersedes blanket disabled-feature hold cancellation: long press still adds/removes friendly tanks with Group Selection OFF; only native movement/attack/collect fallback from that hold is blocked. Ordinary taps, enabled box selection and other controls retained.
 
-2026-11-24 PC New Stuff Back clears footer: row362..396, list ends354, shared clip/hit/focus/scroll geometry retained.
+2026-11-24 Remove play-area yellow long-press timer cue at user request. With Group Selection OFF, long-press selection haptic occurs only after native friendly add/remove succeeds; empty ground is silent. Preserve long press, enabled box ready/capture pulses, ordinary tap, minimap/palette feedback.
 
 2026-11-24 User explicitly classifies category completion green outlines as a modernization. Extend existing completed-Training outline to Time Trials (all8completion bits) and each campaign era (all6sequential missions); preserve original hover/press artwork, unlock/progression and save semantics.
+
+2026-11-24 Cosmetic cleanup of modern mobile sensitivity knob: remove leftover original interior marking using actual body-colour spans, preserve original edge/shadow and all slider behavior.
 
 - 2026-11-24: user-requested Options presentation uses the bottom ribbon as the sole page heading, including submenu Help. Content groups recentered; close positions retained except gallery close buttons moved up18logical pixels. Existing native fonts, sizes, settings and actions retained.
 
@@ -670,23 +827,7 @@ TKT-271 installed2026-11-23: normal PCd41f985b/E43B and Android6bc38775/621A, qu
 
 ## Desktop mouse sensitivity — 2026-11-28
 
-User requested default mouse sensitivity increased by50percent. Desktop SDL relative mouse counts are multiplied by1.5 before the existing native filter, for both regular and V flight. Fractional accumulation, zero-motion edge stop and focus handling retained. Native input tables/physics and keyboard/controller vectors unchanged. Android synthetic touch motion retains1.0, preserving its independent user sensitivity controls. Explicitly intentional modernization; no main merge implied.
-
-### PC Controls — 2026-11-28
-User requested replacing PC Music Gallery with Controls containing a saved Mouse Sensitivity slider using mobile artwork. Default150%,25–300% range,5% steps. All key customization was explicitly canceled; command bindings unchanged. Desktop mouse only; mobile touch and controller preferences remain separate. User requested trimmed corners and centering the title over the actual bar.
-
-PC pause Controls refinement (2026-11-28): user requests Controls beside Display on a shared row, and percentage centered under the slider in BOTH main and pause Controls. Shared native mobile artwork/normalization; pause edits update and save the same desktop mouse preference through the actual host callback while the native game clock stays paused. Command customization remains canceled.
-
-Edge camera refinement (user2026-11-28): retain precise crane stop when map-edge input ends, but allow original camera follow to finish catching up. Remove the prior presentation-only boundary follow suppression and superseded Home-specific latch. Native physics and Home audio/effects unchanged. Applies to mouse/controller/mobile shared movement hosts.
-
-### Smooth Motion continuity during ordinary zoomed mouse flicks (2026-11-28)
-Existing optional presentation modernization: identify genuine continuous player-follow updates explicitly, so large mouse bursts and camera catch-up do not trip the heuristic teleport cutoff. Preserve original simulation, follow dynamics and input; scripted/unclassified movement retains cut guards, and Home/focus/view paths retain explicit resets. Reproduced ordinary zoomed flick and roughly one-second mouse pan before correction; optimized checks passed and PC047d80e8/Androide8ca6135 installed. User feel review remains pending in TKT-304; exact receipts in PROGRESS.
-
-### Keep a visible crane in view during sudden input bursts (2026-11-28)
-User requests removal of the remaining screen-edge wait after the sweep fix. Under Smooth Motion and continuous player follow, apply a minimum camera-only correction after a native step if the previously visible crane reaches the viewport's outer one-eighth margin. The aperture already follows zoom/aspect/sidebar. Preserve native movement, turn/banking, quarter-error follow, release stops, map camera bounds and off-screen Home/script catch-up. This is an intentional framing refinement, not recovered native behavior. Native flick/reversal traces and delivery state are recorded in PROGRESS.
-
-### Align movement-follow with the completed native update (2026-11-28)
-User's no-idle right-corner to left reversal exposed one stale outward-follow update. Under Smooth Motion, active/visible flight evaluates camera follow after the native movement/velocity update. Idle/off-screen Home catch-up retains its prior phase; scripted view ownership and Smooth Motion off retain their prior paths. The existing quarter-error formula, map camera bounds and native contact20 command gain are preserved. This refines optional camera presentation, not native physics or banking. Exact corner repetitions and Home regression/delivery state are recorded in PROGRESS.
+User requested50percent higher default mouse sensitivity. Shared CarrierDeviceInput uses1.5 for desktop SDL mouse counts and1.0 on Android, preserving mobile's independent touch sensitivity. This is intentional modernization, with native filters/physics unchanged and no new controller setting.
 
 - 2026-12-03: User requests maximum V/fast-flight speed +20% (20 to24 units before existing analog gain). Normal flight/sensitivity and acceleration unchanged. Shared PC/controller/mobile joystick tuning.
 
@@ -695,16 +836,3 @@ User's no-idle right-corner to left reversal exposed one stale outward-follow up
 - 2026-12-04: Built-in Future6 production modernization requested by user, explicitly no toggle. Starting-side exterior crates plus all sheep set one extra Future48flamethrower output depth. Keep original48-entry repeating order elsewhere; one replacement only, including supply preview. User confirms9starting-side crates and21sheep:306units, output153, replacing one weapon52with48.
 
 - 2026-12-04 correction: actual exterior L-shaped wall includes12crates, not9. Twelve20-unit blocks plus21six-unit sheep=366; replace nearest reachable weapon output182(364units), keeping output183radar and remainder original.
-
-## Always-on receiver docking and authored-mine removal (2026-12-05)
-User requests built-in PC/Android alignment for tank-carried transmitters ordered onto or just past an empty final-level receiver, including a nearby passing route. Retain native drive/cargo/unload/activation; no toggle. Also remove all invisible map-start mines (full40-map inventory: two in Future6), preserving weapon-deployed mines. Implementation/testing underway; not yet delivered.
-
-
-### Glancing dropped-boulder impacts (2026-12-07, TKT-330)
-
-User requests that descending boulders break on genuine top-edge contact with enemy tank parts without precise centering. Refines the existing nonoptional grounded-boulder protection: require airborne downward relative movement, then compare the prior boulder center to the actual contacted part’s top rather than the rock bottom to the entire assembly’s highest point. Native narrow-phase geometry, original damage packets, score, presentation and cleanup remain the owners. Grounded/ascending contacts and loose-part side protections remain separate. This is an intentional modernization, not a claim about recovered original behavior. Development checks and delivery are recorded in PROGRESS.md.
-
-
-### Smart Tanks unarmed patrol return (2026-12-07, TKT-333)
-
-When Smart Tanks is enabled, a retaliating enemy patrol that loses its final attached active weapon forgets its attackers and uses the existing return-to-patrol movement. Further hits cannot restart retaliation while it remains unarmed. Uses actual component membership, preserving original cached range fields and temporary reload/cease-fire behavior. No new switch; original behavior with Smart Tanks disabled and friendly longest-weapon attack stopping remain unchanged. Delivery and validation recorded in PROGRESS.md.
