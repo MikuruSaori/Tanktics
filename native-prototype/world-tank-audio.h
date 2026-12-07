@@ -11,7 +11,7 @@ struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sampl
 // Original persistent device identity is the global actor slot; generation guards reuse.
 struct DeviceAmbientSource {int slot=-1;uint64_t generation=0;int nativeClass=0,era=0,state=0,speed=0;ContactVector position;int effectKind=-1,radius=0;
  //407070 class11 reads the active rig's previous applied X/Z for pitch.
- ContactVector referencePosition{};bool referenceKnown=false,parented=true;
+ ContactVector referencePosition{};bool referenceKnown=false,parented=true,acid=false;
 };
 struct TankResponse {int unit,event,rank=0;};
 //408550/4086b0 share the existing response storage and SDL channel.
@@ -55,6 +55,7 @@ struct TankAudio {
  //407070 appends transient slot IDs at512 after the native actor table.
  static constexpr int PersistentSources=512+912;
  std::function<std::vector<DeviceAmbientSource>()> deviceSources;std::vector<TankEngineSound> devices=std::vector<TankEngineSound>(PersistentSources);std::vector<uint64_t> deviceGenerations=std::vector<uint64_t>(PersistentSources);
+ std::array<bool,512> acidActors{};std::array<bool,PersistentSources> acidFallback{};std::array<int,PersistentSources> deviceClasses{};bool acidMagnet=false;
  uint8_t groupResponseCooldown=0;int32_t damageResponseCountdown=4;std::function<int(int,int)> rank;
  std::shared_ptr<void> responseLifetime=std::make_shared<int>(0);
  bool nativeResponseMode=false;std::function<int(int)> responseIdentity,responseOwner;std::function<void(int)> immediateAttackResponse;
@@ -68,7 +69,7 @@ struct TankAudio {
  WorldSoundPitch* presentationRandom=nullptr;uint32_t rocketPhase=2;
  TankAudio(TankDrive& d,WorldAudio& a,WorldSoundPitch* random=nullptr):drive(d),audio(a),engines(d.c.stacks.size()),presentationRandom(random){}
  TankAudio(const TankAudio&)=delete;TankAudio& operator=(const TankAudio&)=delete;
- void reset(){rocketPhase=2;if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
+ void reset(){acidActors.fill(false);acidFallback.fill(false);deviceClasses.fill(0);acidMagnet=false;rocketPhase=2;if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  //Explicit source profile; legacy Training/inspection keeps its accepted
  //event adapter until the native frame owns response production and ticking.
@@ -89,30 +90,34 @@ struct TankAudio {
  // load has latched. Shares the original eight persistent sources with tanks.
  void stepMagnet(double listenerX,double listenerZ){
   const auto& crane=drive.crane;if(!crane.magnetControl||!crane.magnetArmed){stop(-2);magnet={};return;}
-  const auto spatial=worldSoundSpatial({4,54,crane.x,crane.y,crane.z},listenerX,listenerZ);int volume=spatial.volume>>1;if(volume>=16)volume-=15;
+  const auto spatial=worldSoundSpatial({4,54,crane.x,crane.y,crane.z},listenerX,listenerZ);int volume=(acidMagnet?spatial.volume>>4:spatial.volume)>>1;if(volume>=16)volume-=15;
   const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
   magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
  }
  //407070 persistent devices; class37 is the sustained boss rocket, not a one-shot.
  static std::pair<int,int> deviceSample(const DeviceAmbientSource& d){
-  if(d.effectKind>=0)return d.effectKind==1?std::make_pair(4,55):std::make_pair(-1,-1);
+  const auto fallback=[&](){return d.acid?std::make_pair(4,20):std::make_pair(-1,-1);};
+  if(d.effectKind>=0)return d.effectKind==1?std::make_pair(4,55):fallback();
   //407070 class1: projectile-owned flight streams, never idle gun audio.
-  if(d.nativeClass==1){if(d.era==37)return {3,15};if(d.era==57)return {4,(d.state&0x20)?52:51};if(d.era==58)return {4,53};return {-1,-1};}
-  if(d.nativeClass==37)return !d.parented&&!(d.state&0xe0)?std::make_pair(4,95):std::make_pair(-1,-1);
-  if(d.nativeClass==11){if(d.state||!d.referenceKnown)return {-1,-1};if(d.era==2)return {2,3};if(d.era==3)return {3,7};return {-1,-1};}
-  if(d.nativeClass==26)return d.radius>0&&d.radius<0xb0000?std::make_pair(4,63):std::make_pair(-1,-1);
+  if(d.nativeClass==1){if(d.era==37)return {3,15};if(d.era==57)return {4,(d.state&0x20)?52:51};if(d.era==58)return {4,53};return fallback();}
+  if(d.nativeClass==37)return !d.parented&&!(d.state&0xe0)?std::make_pair(4,95):fallback();
+  if(d.nativeClass==11){if(d.state||!d.referenceKnown)return fallback();if(d.era==2)return {2,3};if(d.era==3)return {3,7};return fallback();}
+  if(d.nativeClass==26)return d.radius>0&&d.radius<0xb0000?std::make_pair(4,63):fallback();
   if(d.nativeClass==13){static const int samples[]={16,20,17,22};if(d.era>=0&&d.era<4)return {d.era,samples[d.era]};}
   int bank=-1,base=0;if(d.nativeClass==17){if(d.era==0){bank=4;base=56;}else if(d.era==1){bank=1;base=10;}else if(d.era==2){bank=2;base=8;}else if(d.era==3||d.era==4){bank=3;base=12;}}
   else if(d.nativeClass==30){if(d.era==1){bank=1;base=10;}else if(d.era==2){bank=2;base=8;}else if(d.era==3){bank=3;base=12;}else if(d.era==4){bank=4;base=56;}}
-  return bank<0?std::make_pair(-1,-1):std::make_pair(bank,base+((~d.state&1)?2:0));
+  return bank<0?fallback():std::make_pair(bank,base+((~d.state&1)?2:0));
  }
  void stepDevices(double listenerX,double listenerZ){
-  std::array<bool,PersistentSources> seen{};
-  if(deviceSources)for(const auto& d:deviceSources()){
-   if(d.slot<0||d.slot>=PersistentSources||!d.generation||seen[d.slot]||((d.slot<512)!=(d.effectKind<0)))continue;seen[d.slot]=true;auto& e=devices[d.slot];const auto sample=deviceSample(d);const int id=-3-d.slot;
+  std::array<bool,PersistentSources> seen{};acidActors.fill(false);acidFallback.fill(false);deviceClasses.fill(0);acidMagnet=false;
+  auto sources=deviceSources?deviceSources():std::vector<DeviceAmbientSource>{};std::stable_sort(sources.begin(),sources.end(),[](const auto& a,const auto& b){return a.slot<b.slot;});
+  for(const auto& d:sources){
+   if(d.slot<0||d.slot>=PersistentSources||!d.generation||seen[d.slot]||((d.slot<512)!=(d.effectKind<0)))continue;seen[d.slot]=true;if(d.slot<512)acidActors[d.slot]=d.acid;if(d.nativeClass==3&&d.acid)acidMagnet=true;deviceClasses[d.slot]=d.nativeClass;auto& e=devices[d.slot];const auto sample=deviceSample(d);const int id=-3-d.slot;
    if(deviceGenerations[d.slot]!=d.generation||e.bank!=sample.first||e.sample!=sample.second){stop(id);e={};deviceGenerations[d.slot]=d.generation;}
    if(sample.first<0){stop(id);e={};continue;}
-   const auto spatial=worldSoundSpatial({sample.first,sample.second,d.position.x,d.position.y,d.position.z},listenerX,listenerZ);int volume=spatial.volume;
+   const bool fallback=d.acid&&sample==std::make_pair(4,20);acidFallback[d.slot]=fallback;
+   const auto spatial=worldSoundSpatial({fallback?0:sample.first,fallback?0:sample.second,d.position.x,d.position.y,d.position.z},listenerX,listenerZ);int volume=spatial.volume,acidRate=0;
+   if(d.acid){if(!presentationRandom||!audio.nativeSoundState().accepts(20)){stop(id);e={};continue;}volume>>=4;if(spatial.distance<WorldSoundView::limit()){const auto* clip=audio.clip(4,20);if(!clip){stop(id);e={};continue;}acidRate=presentationRandom->rate({4,20,d.position.x,d.position.y,d.position.z},clip->rate);}}
    if(d.nativeClass==37){
     if(!presentationRandom||!audio.nativeSoundState().accepts(95)){stop(id);e={};continue;}
     int rate=std::max(15000,int((rocketPhase+0x385)*10));++rocketPhase;
@@ -120,15 +125,15 @@ struct TankAudio {
     e.bank=4;e.sample=95;e.position=d.position;e.rate=rate;e.volume=volume;e.pan=spatial.pan;e.distance=0;e.audible=volume>0;continue;
    }
    const int referenceDistance=d.nativeClass==11&&d.effectKind<0?worldSoundSpatial({sample.first,sample.second,d.referencePosition.x,d.referencePosition.y,d.referencePosition.z},listenerX,listenerZ).distance:0;
-   if(d.effectKind==1||d.nativeClass==1){}else if(d.nativeClass==11){volume=d.era==2?volume*6/12:volume*4/10;if(!referenceDistance)volume=d.era==2?volume*8/12:volume*2/10;}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
-   const auto* clip=audio.clip(sample.first,sample.second);int target=clip?clip->rate:11025;if(d.nativeClass==11&&d.effectKind<0)target+=d.era==2?std::min(referenceDistance>>6,1800):std::min(referenceDistance>>7,1000);else if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;else if(d.nativeClass==26)target+=1100-100*(d.radius>>16);
+   if(d.effectKind==1||d.nativeClass==1||fallback){}else if(d.nativeClass==11){volume=d.era==2?volume*6/12:volume*4/10;if(!referenceDistance)volume=d.era==2?volume*8/12:volume*2/10;}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
+   const auto* clip=audio.clip(sample.first,sample.second);int target=fallback?acidRate:clip?clip->rate:11025;if(d.nativeClass==11&&d.effectKind<0)target+=d.era==2?std::min(referenceDistance>>6,1800):std::min(referenceDistance>>7,1000);else if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;else if(d.nativeClass==26)target+=1100-100*(d.radius>>16);
    const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance;target+=continuing?(difference<0?-((-difference)>>9):difference>>9):0;target=std::clamp(target,1000,48000);
    e.bank=sample.first;e.sample=sample.second;e.position=d.position;e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;if(!e.audible)stop(id);
   }
   for(int slot=0;slot<PersistentSources;slot++)if(!seen[slot]){if(devices[slot].audible)stop(-3-slot);devices[slot]={};deviceGenerations[slot]=0;}
  }
  void step(double listenerX,double listenerZ){
-  if(nativeResponseMode)stepNativeResponses();else if(groupResponseCooldown)--groupResponseCooldown;stepMagnet(listenerX,listenerZ);stepDevices(listenerX,listenerZ);
+  if(nativeResponseMode)stepNativeResponses();else if(groupResponseCooldown)--groupResponseCooldown;stepDevices(listenerX,listenerZ);stepMagnet(listenerX,listenerZ);
   engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}if(!nativeResponseMode){responses.clear();audio.stopResponse();}return;}
   for(int group=0;group<int(engines.size());group++){
    auto& e=engines[group];const auto stats=drive.actorEligible?drive.actorStats(group):drive.stats(group);int radar=-1;
@@ -153,7 +158,7 @@ struct TankAudio {
    }
    if(e.sample<0||(!running&&!e.tail)||e.pitch<=1500){stop(group);e.audible=false;e.rate=e.volume=0;continue;}
    auto spatial=worldSoundSpatial({e.bank,e.sample,e.position.x,e.position.y,e.position.z},listenerX,listenerZ);
-   int volume=spatial.volume-(spatial.volume>>3);if(volume>30)volume-=(volume-20)>>1;
+   const int actor=responseIdentity?responseIdentity(group):-1;const int gain=actor>=0&&actor<512&&acidActors[actor]?spatial.volume>>4:spatial.volume;int volume=gain-(gain>>3);if(volume>30)volume-=(volume-20)>>1;
    const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(e.pitch+doppler,1000,48000);
    e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;
    if(!e.audible){e.rate=e.volume=0;stop(group);}
@@ -162,7 +167,7 @@ struct TankAudio {
  void pump(bool paused=false){
   if(paused){for(size_t key=0;key<channels.size();key++)audio.stopLoop(int(key));channels.fill(-1);return;}
   if(!audio.ready()){if(!nativeResponseMode)responses.clear();return;}
-  std::vector<int> requests;for(int group=0;group<int(engines.size());group++)if(engines[group].audible)requests.push_back(group);if(magnet.audible)requests.push_back(-2);for(int slot=0;slot<PersistentSources;slot++)if(devices[slot].audible)requests.push_back(-3-slot);
+  std::vector<int> requests;for(int group=0;group<int(engines.size());group++)if(engines[group].audible)requests.push_back(group);if(magnet.audible)requests.push_back(-2);for(int slot=0;slot<PersistentSources;slot++)if(devices[slot].audible){bool overridden=false;if(acidFallback[slot]){if(deviceClasses[slot]==3)overridden=magnet.audible;else if(deviceClasses[slot]==2&&responseIdentity)for(int group=0;group<int(engines.size());group++)if(engines[group].audible&&responseIdentity(group)==slot){overridden=true;break;}}if(!overridden)requests.push_back(-3-slot);}
   auto source=[&](int id)->const TankEngineSound&{return id==-2?magnet:id<=-3?devices[-3-id]:engines[id];};std::stable_sort(requests.begin(),requests.end(),[&](int a,int b){return source(a).distance<source(b).distance;});if(requests.size()>channels.size())requests.resize(channels.size());
   for(size_t key=0;key<channels.size();key++)if(channels[key]!=-1&&std::find(requests.begin(),requests.end(),channels[key])==requests.end()){audio.stopLoop(int(key));channels[key]=-1;}
   for(int id:requests){const auto& e=source(id);auto key=std::find(channels.begin(),channels.end(),id);if(key==channels.end())key=std::find(channels.begin(),channels.end(),-1);if(key==channels.end())continue;*key=id;audio.setLoop(int(key-channels.begin()),e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);}
