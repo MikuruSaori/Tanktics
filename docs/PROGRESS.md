@@ -1,3 +1,7 @@
+## TKT-333 Smart Tanks unarmed patrol return — 2026-12-07
+
+Shared production from PC bd02c251: actual attached active weapon membership gates retaliation; loss of final gun clears aggression through existing saved patrol return, subsequent hits ignored while unarmed. Original cached weapon range/reload/native AI untouched. Fresh desktop O0 patrol20/28 589+644 and original disarmed13 checks passed; optimized stronger nearby-attacker and armed retention checks underway. No Android build/install yet; baseline ec61fe71/4394E621 unchanged.
+
 ## BLEMPY mobile progress synced to PC — 2026-12-07
 
 User requests mobile BLEMPY -> PC. Verified identified SM-S928U/R5CX156ML6D and native72byte Blempy profile on both sides. Mobile campaign counts[6,6,6,6] supersede PC[6,6,6,5]; exact mobile save copied, preserving all remaining native fields including training/time-trial data. Source and installed PC SHA2567ABD312B2ABE5262FCE3D78907C9CD63423C6F8D1226BD64B4FEA27ABE3EB1C4; prior PC908401220A3E7BD37F0AC7D4A41B4AB42C3A8E7F24A00440B5A4D51602EDF4E4 backed up before atomic replacement. Archive native-prototype/bin/build-archive/blempy-android-to-pc-2026-12-07T16-43-47-495Z contains both originals and sync-record.json. Both normal/Boss Fight PC process guards ran before replacement; neither app closed/launched. Phone source reread byte-identical before/after; no phone writes. No settings/leaderboard sync or source/build changes. PC now includes Future6 completion.
