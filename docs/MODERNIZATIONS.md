@@ -1,3 +1,7 @@
+## Stone Age 1 terminal assault Android delivery — 2026-12-07
+
+Prior user-authorized safeguard now installed on Android03ec595f/24C6E387 (PC70c9a51a/C0427117 includes samea4bbd5f5 policy). Supersedes held7dd4365c candidate, no extra install needed. TKT335 user review remains pending. TKT336 cached magnet cancellation in same batch restores original behavior; it is a bug fix, not a new modernization toggle. All difficulty colors/Standard-only courses retained.
+
 ## StoneAge1 terminal assault safeguard delivery — 2026-12-07
 
 User-authorized built-in protocol, no toggle. After receivers destroyed, all surviving enemies including unarmed receive native Part-o-Matic assault; Smart patrol/retaliation/planning and stale patrol orders cannot supersede. Original terrain/physical collision/range retained. PCa4bbd5f5/CE3C5AAE installed; Android7dd4365c/94F3A04F prepared and held for current live session (phone still02ef66cc/F257A264). Optimized250 terminal and normal Smart588+643+13+675 regressions pass. Exact reported cause not proven, safeguard expressly authorized; user review pending.
