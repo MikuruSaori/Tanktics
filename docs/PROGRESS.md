@@ -1,3 +1,7 @@
+## TKT-334 campaign difficulty completion colors — 2026-12-07
+
+Complete production sync PC88a90d20: save extension retains per-stage Tough wins, permanent orange priority, era all6 Tough orange. Legacy wins Standard. Always-on, no New Stuff/toggle. Training/Time Trials forced Standard at normal host entry. Fresh desktop111codec/5891color and migration/938actual result-save continuity checks pass; actual artwork captures inspected. Preserved mobile arrow-corner helper and all mobile input/layout. First9002a682 partial save-code checkpoint was built but never installed; this commit completes source sync. Installed baselinec8655c90/FF123CE3 remains until verified delivery.
+
 ## TKT-333 unarmed Smart Tanks patrol return INSTALLED — 2026-12-07
 
 PC normal/Boss Fight source bd02c2518c96c54e94903b2112739cf0999e8b25, EXE798064817CFEED0A0753147136D90D16D9A36269F9B137C0B1F9C3B5CEA2B913, worldCC4432C126D42EC526ED99365944934B43D564A09C064808AB1ECA2FC57CB792; unchanged mainE3CAF6A5/sourceca4db5a7. No active normal/Boss session found; fresh 7 private files and 40 historical geometry files backed up/hash unchanged; both exact executables read back; no launch/closure. PC branch codex/smart-patrol-disarmed remains unmerged.

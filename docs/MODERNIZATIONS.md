@@ -1,3 +1,7 @@
+## Difficulty completion colors — 2026-12-07
+
+Built-in user-requested modernization; no New Stuff entry/toggle. Campaign Tough wins permanently orange; all6 Tough makes era orange, otherwise complete era green. Legacy wins Standard. Training/Time Trials always Standard with green completion. Native72byte prefix retained within same save; extension records difficulty wins. Tested source; delivery pending.
+
 ## Smart Tanks disarmed patrol return installed — 2026-12-07
 
 Optional Smart Tanks refinement now installed PCbd02c251/79806481 and Androidc8655c90/FF123CE3. Actual final weapon loss clears retaliation and resumes authored patrol; subsequent hits while unarmed cannot restart pursuit. Focused nearby-attacker and armed/native regressions pass. TKT-333 user review pending; no baseline AI change or new toggle.
