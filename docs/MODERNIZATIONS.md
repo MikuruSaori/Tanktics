@@ -698,3 +698,8 @@ User's no-idle right-corner to left reversal exposed one stale outward-follow up
 
 ## Always-on receiver docking and authored-mine removal (2026-12-05)
 User requests built-in PC/Android alignment for tank-carried transmitters ordered onto or just past an empty final-level receiver, including a nearby passing route. Retain native drive/cargo/unload/activation; no toggle. Also remove all invisible map-start mines (full40-map inventory: two in Future6), preserving weapon-deployed mines. Implementation/testing underway; not yet delivered.
+
+
+### Glancing dropped-boulder impacts (2026-12-07, TKT-330)
+
+User requests that descending boulders break on genuine top-edge contact with enemy tank parts without precise centering. Refines the existing nonoptional grounded-boulder protection: require airborne downward relative movement, then compare the prior boulder center to the actual contacted part’s top rather than the rock bottom to the entire assembly’s highest point. Native narrow-phase geometry, original damage packets, score, presentation and cleanup remain the owners. Grounded/ascending contacts and loose-part side protections remain separate. This is an intentional modernization, not a claim about recovered original behavior. Development checks and delivery are recorded in PROGRESS.md.
