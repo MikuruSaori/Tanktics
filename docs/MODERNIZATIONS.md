@@ -1,3 +1,7 @@
+## Live menu follow-up scope — 2026-12-07
+
+User requests next-era preloading, shuffled four-era bags(no repeats at cycle seam), only first campaign levels, backdrop Effects capped at one tenth of chosen Effects, and existing Smooth Motion movement interpolation for patrols. Native simulation remains49ms and source gameplay rules unchanged; camera pan independent. Implemented source under focused validation, not delivered yet. Earlier fixed-era/one-fifth descriptions below are historical experiment stages.
+
 ## Live campaign menu experiment (2026-12-07)
 
 User authorizes testing genuine live levels behind the main menu instead of the authored pasture: first campaign level of each era, fixed era order, new randomized edge-to-edge pan angle each visit, no visible map exterior, favor original patrols, quiet game audio under menu OST. Intentional presentation modernization; normal native gameplay rules remain unchanged. No background save/input/result owner. Isolated source tested, core delivery/user acceptance pending; exact evidence in PROGRESS.md.
