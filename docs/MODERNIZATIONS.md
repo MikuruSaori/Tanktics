@@ -1,3 +1,7 @@
+## Stone Age 1 terminal assault priority — 2026-12-07
+
+User-authorized built-in safeguard: once all receivers are destroyed, every surviving hostile tank receives the native Part-o-Matic assault, including unarmed survivors and runtime waves. Terminal order supersedes Smart patrol/retaliation/planning overlays and later stale patrol movement, retaining native terrain, collision, stand-off and weapon behavior. No toggle. This explicit all-enemy authority is intentional port policy; original script already assigns named enemies to the factory. O0tested; final verification/delivery pending.
+
 ## Campaign difficulty completion colors installed — 2026-12-07
 
 Built-in user-requested modernization, no UI toggle or New Stuff entry. PC88a90d20/4EE60AEC and Android02ef66cc/F257A264 installed. Legacy campaign wins Standard/green; per-stage Tough orange permanently. Complete-era border green unless every stage has a Tough win, then orange. Training/Time Trials always Standard with green completion. Same-save extension retains native prefix;5891color/migration +938result-save +111codec checks pass. TKT334 review pending.
