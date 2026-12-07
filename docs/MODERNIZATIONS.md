@@ -1,3 +1,7 @@
+## StoneAge1 terminal assault safeguard delivery — 2026-12-07
+
+User-authorized built-in protocol, no toggle. After receivers destroyed, all surviving enemies including unarmed receive native Part-o-Matic assault; Smart patrol/retaliation/planning and stale patrol orders cannot supersede. Original terrain/physical collision/range retained. PCa4bbd5f5/CE3C5AAE installed; Android7dd4365c/94F3A04F prepared and held for current live session (phone still02ef66cc/F257A264). Optimized250 terminal and normal Smart588+643+13+675 regressions pass. Exact reported cause not proven, safeguard expressly authorized; user review pending.
+
 ## Campaign difficulty completion colors installed — 2026-12-07
 
 Built-in user-requested modernization, no UI toggle or New Stuff entry. PC88a90d20/4EE60AEC and Android02ef66cc/F257A264 installed. Legacy campaign wins Standard/green; per-stage Tough orange permanently. Complete-era border green unless every stage has a Tough win, then orange. Training/Time Trials always Standard with green completion. Same-save extension retains native prefix;5891color/migration +938result-save +111codec checks pass. TKT334 review pending.
