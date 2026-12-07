@@ -1,3 +1,7 @@
+## Campaign difficulty completion colors installed — 2026-12-07
+
+Built-in user-requested modernization, no UI toggle or New Stuff entry. PC88a90d20/4EE60AEC and Android02ef66cc/F257A264 installed. Legacy campaign wins Standard/green; per-stage Tough orange permanently. Complete-era border green unless every stage has a Tough win, then orange. Training/Time Trials always Standard with green completion. Same-save extension retains native prefix;5891color/migration +938result-save +111codec checks pass. TKT334 review pending.
+
 ## Campaign difficulty completion colors and Standard-only courses — 2026-12-07
 
 User-requested built-in modernization, not listed in New Stuff and not disableable. Campaign stages retain green for Standard completion, orange permanently after Tough. Era border green after every stage is complete on either difficulty, orange only all6 Tough. Legacy wins are Standard. Training/Time Trials always use Standard gameplay and green completion regardless of selected campaign difficulty. Shared same-save extension preserves native prefix and unlock counts; implementation tested, delivery pending.
