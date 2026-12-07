@@ -11,7 +11,7 @@ struct TankEngineSound {bool ready=false,audible=false;int radar=-1,bank=0,sampl
 // Original persistent device identity is the global actor slot; generation guards reuse.
 struct DeviceAmbientSource {int slot=-1;uint64_t generation=0;int nativeClass=0,era=0,state=0,speed=0;ContactVector position;int effectKind=-1,radius=0;
  //407070 class11 reads the active rig's previous applied X/Z for pitch.
- ContactVector referencePosition{};bool referenceKnown=false;
+ ContactVector referencePosition{};bool referenceKnown=false,parented=true;
 };
 struct TankResponse {int unit,event,rank=0;};
 //408550/4086b0 share the existing response storage and SDL channel.
@@ -64,9 +64,11 @@ struct TankAudio {
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
  //407070 uses the global track variant, independently of tank ownership.
  static std::pair<int,int> movementSample(int variant){if(variant>=0&&variant<=3)return {0,variant+12};if(variant>=4&&variant<=8)return {1,variant+9};if(variant>=9&&variant<=14)return {2,variant+2};if(variant>=15&&variant<=20)return {3,variant+1};if(variant>=21&&variant<=24)return {4,variant+38};return {-1,-1};}
- TankAudio(TankDrive& d,WorldAudio& a):drive(d),audio(a),engines(d.c.stacks.size()){}
+ //4065a0 initializes62bab0 to2;407070 advances only the detached class37 loop.
+ WorldSoundPitch* presentationRandom=nullptr;uint32_t rocketPhase=2;
+ TankAudio(TankDrive& d,WorldAudio& a,WorldSoundPitch* random=nullptr):drive(d),audio(a),engines(d.c.stacks.size()),presentationRandom(random){}
  TankAudio(const TankAudio&)=delete;TankAudio& operator=(const TankAudio&)=delete;
- void reset(){if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
+ void reset(){rocketPhase=2;if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  //Explicit source profile; legacy Training/inspection keeps its accepted
  //event adapter until the native frame owns response production and ticking.
@@ -91,9 +93,10 @@ struct TankAudio {
   const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
   magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
  }
- //407070 class13/17/26/30; no random draw or player-control eligibility.
+ //407070 persistent devices; class37 is the sustained boss rocket, not a one-shot.
  static std::pair<int,int> deviceSample(const DeviceAmbientSource& d){
   if(d.effectKind>=0)return d.effectKind==1?std::make_pair(4,55):std::make_pair(-1,-1);
+  if(d.nativeClass==37)return !d.parented&&!(d.state&0xe0)?std::make_pair(4,95):std::make_pair(-1,-1);
   if(d.nativeClass==11){if(d.state||!d.referenceKnown)return {-1,-1};if(d.era==2)return {2,3};if(d.era==3)return {3,7};return {-1,-1};}
   if(d.nativeClass==26)return d.radius>0&&d.radius<0xb0000?std::make_pair(4,63):std::make_pair(-1,-1);
   if(d.nativeClass==13){static const int samples[]={16,20,17,22};if(d.era>=0&&d.era<4)return {d.era,samples[d.era]};}
@@ -108,6 +111,12 @@ struct TankAudio {
    if(deviceGenerations[d.slot]!=d.generation||e.bank!=sample.first||e.sample!=sample.second){stop(id);e={};deviceGenerations[d.slot]=d.generation;}
    if(sample.first<0){stop(id);e={};continue;}
    const auto spatial=worldSoundSpatial({sample.first,sample.second,d.position.x,d.position.y,d.position.z},listenerX,listenerZ);int volume=spatial.volume;
+   if(d.nativeClass==37){
+    if(!presentationRandom||!audio.nativeSoundState().accepts(95)){stop(id);e={};continue;}
+    int rate=std::max(15000,int((rocketPhase+0x385)*10));++rocketPhase;
+    rate+=presentationRandom->random()%rocketPhase;volume=100-std::min(rocketPhase,48u)-presentationRandom->random()%std::min(rocketPhase,20u);
+    e.bank=4;e.sample=95;e.position=d.position;e.rate=rate;e.volume=volume;e.pan=spatial.pan;e.distance=0;e.audible=volume>0;continue;
+   }
    const int referenceDistance=d.nativeClass==11&&d.effectKind<0?worldSoundSpatial({sample.first,sample.second,d.referencePosition.x,d.referencePosition.y,d.referencePosition.z},listenerX,listenerZ).distance:0;
    if(d.effectKind==1){}else if(d.nativeClass==11){volume=d.era==2?volume*6/12:volume*4/10;if(!referenceDistance)volume=d.era==2?volume*8/12:volume*2/10;}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
    const auto* clip=audio.clip(sample.first,sample.second);int target=clip?clip->rate:11025;if(d.nativeClass==11&&d.effectKind<0)target+=d.era==2?std::min(referenceDistance>>6,1800):std::min(referenceDistance>>7,1000);else if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;else if(d.nativeClass==26)target+=1100-100*(d.radius>>16);
