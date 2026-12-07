@@ -35,6 +35,9 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
  //The elevated follow camera's ground intersection can be far from the boss.
  if(event.bank==4&&(event.sample==96||event.sample==97))return {127,64,0};
  const int dx=int(event.x*65536)-int(listenerX*65536),dz=int(event.z*65536)-int(listenerZ*65536),distance=std::abs(dx)+std::abs(dz);
+ const int pan=std::min(127,(std::clamp(dx-dz,-0x1fffff,0x1fffff)+0x1fffff)/0x8102);
+ //407070 forces class37 rocket distance/priority to0, retaining positional pan.
+ if(event.bank==4&&event.sample==95)return {127,pan,0};
  if(distance>=WorldSoundView::limit())return {0,64,distance};
  int volume=WorldSoundView::volume(dx,dz,distance);
  if(WorldSoundView::zoom<1&&WorldSoundView::frame[2]>WorldSoundView::frame[0]){const auto& f=WorldSoundView::frame;const double sx=(event.x-event.z)*24+f[4],sy=(event.x+event.z)*12+234-event.y*(6*7.9289566e-05*65536);if(!std::isfinite(sy)||sx<f[0]||sx>=f[2]||sy<f[1]||sy>=f[3])volume=std::min(volume,distance<0x1fffff?std::min(127,(0x1fffff-distance)>>14):0);}
@@ -45,7 +48,6 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
   else if(event.sample==20||(event.sample==46&&event.sheepMix==3))volume>>=2;
   else if(event.sample==19||(event.sample>=22&&event.sample<=26))volume=std::clamp(volume+std::clamp(event.level,0,128)-127,0,127);
   else if(event.sample==37||event.sample==38||event.sample==40||event.sample==41){if(event.sheepMix==1){if(event.level<30)return {0,64,distance};volume=std::clamp(volume+std::clamp(event.level,0,255)-127,30,127);}else if(event.sheepMix==2)volume=std::clamp(volume+std::clamp(event.level,0,255)-127,35,120);else volume=std::min(volume,110);}}
- const int pan=std::min(127,(std::clamp(dx-dz,-0x1fffff,0x1fffff)+0x1fffff)/0x8102);
  return {volume,pan,distance};
 }
 struct WorldSoundPitch {
