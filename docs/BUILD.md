@@ -6,11 +6,11 @@
 
 **Windows setup and source builds:** you need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
 
-## Windows: build automatically from your own copy
+## Archived Windows setup
 
-Requires **64-bit Windows 10 or 11**. The setup launcher is an alternative to the ready-to-play ZIP above.
+This archived installer builds **Version 0.2**. For the current version, use the ready-to-play Windows ZIP above or the [source-build instructions](#windows-build-from-source). Requires 64-bit Windows 10 or 11.
 
-1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-Setup.exe)
+1. Download [Tanktics-Setup.exe](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-Setup.exe)
 2. Open it and choose your original game folder with **Folder...**, or its RIP archive with **ZIP...**
 3. Choose an empty installation folder and click **Install Tanktics**
 4. When setup finishes, use the **Tanktics** desktop shortcut

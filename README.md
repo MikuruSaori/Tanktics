@@ -4,7 +4,7 @@ A native port of **Tanktics** for modern **Windows**, with a fully featured **An
 
 Build tanks from interchangeable parts, command them with a flying magnet, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
 
-The game is playable end-to-end, including training, campaigns and time trials.
+The full game is available on Windows and Android, including all four eras, training missions, time trials, and the final boss. The campaign has been played through to completion, with ongoing updates focused on bug fixes and refinements.
 
 ## Download
 
@@ -14,7 +14,7 @@ The game is playable end-to-end, including training, campaigns and time trials.
 
 **Already playing?** [Download the update](https://github.com/MikuruSaori/Tanktics/releases/tag/release-v0.3.0). Windows users should extract the small **Tanktics-Windows-Update.zip** into their installation’s **native-prototype/bin** folder after closing the game. Android users can install the new APK over the existing app; do not uninstall first. Your saves and settings are retained.
 
-Prefer building from your own copy? [Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-Setup.exe) accepts an original English game folder or RIP ZIP and prepares the Windows port automatically. See the **[setup and source-build guide](docs/BUILD.md)** for CD/ISO instructions and developer builds.
+Want to build from source? See the **[build guide](docs/BUILD.md)** for original game data, CD/ISO instructions and developer builds.
 
 On mobile, **Controls > Help** is available from the main and pause menus.
 
