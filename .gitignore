@@ -227,6 +227,7 @@
 !/scripts/inspect-scene-models.cjs
 !/scripts/inspect-starting-camera.cjs
 !/scripts/inspect-world-terrain.cjs
+!/scripts/package-windows.ps1
 !/scripts/preview-scene-models.cjs
 !/scripts/repository-policy.json
 !/scripts/repository-review.cjs
@@ -240,6 +241,7 @@
 !/scripts/training-idle-assets.cjs
 !/scripts/training-triggers.cjs
 !/scripts/verify-source-build.cjs
+!/scripts/windows-portable-launcher.cpp
 !/test_archive_fallback.cjs
 !/test_extract_tankdata.py
 !/test_graphics.cjs
