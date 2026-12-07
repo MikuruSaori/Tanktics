@@ -288,6 +288,8 @@
     "scripts/install-windows.ps1",
     "scripts/setup-launcher.cs",
     "scripts/build-setup.ps1",
-    "native-prototype/world-cutscene-reminder.h"
+    "native-prototype/world-cutscene-reminder.h",
+    "scripts/windows-portable-launcher.cpp",
+    "scripts/package-windows.ps1"
   ]
 }
