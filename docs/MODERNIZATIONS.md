@@ -1,3 +1,7 @@
+## Live Menu Backdrop and fresh defaults — installed 2026-12-07
+
+User-authorized optional modernization, default on: genuine first-level campaign backgrounds from four eras, shuffled no-repeat order and fresh pan crossing each visit. First/next world preloading, native motion interpolation, terrain-covered camera bounds and physical-edge object drawing. Backdrop effects capped at10percent of selected Effects underneath unchanged menu OST. New eighth New Stuff checkbox in main/pause on PC and Android; off restores black behind menu. PC original cursor spans whole window. Camera Zoom now defaults on only for fresh/missing preferences; existing explicit settings remain. Installed PC61d45110/4CE32D45 and Android645b10cd/25AF0761; TKT337 user review pending. Earlier fixed-era and one-fifth audio entries are historical.
+
 ## Live menu follow-up scope — 2026-12-07
 
 User requests next-era preloading, shuffled four-era bags(no repeats at cycle seam), only first campaign levels, backdrop Effects capped at one tenth of chosen Effects, and existing Smooth Motion movement interpolation for patrols. Native simulation remains49ms and source gameplay rules unchanged; camera pan independent. Implemented source under focused validation, not delivered yet. Earlier fixed-era/one-fifth descriptions below are historical experiment stages.
