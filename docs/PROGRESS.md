@@ -1,3 +1,7 @@
+## TKT336 cached magnet selection cancellation synced — 2026-12-07
+
+PC70c9a51a shared production lambda exact: original477980 cached selection cancels when prior retirement/new physical parent/category invalidates attraction; clear seek view without launching or unparenting the new owner. Unknown ownership still fails. Exact RED crash recreated on real StoneAge2 treadmill reattachment, GREEN70; bounded O0 audit70+620+146+49+282+31 PASS, final optimized checks underway. Retains prior335 terminal-assault source7dd4365c ancestry, full mobile controls/palette/haptics/save extension. Actual phone remains02ef66cc/F257A264 until guarded delivery; no install claimed.
+
 ## TKT335 final PC installed; Android signed and held for current game — 2026-12-07
 
 PC normal/Boss Fight sourcea4bbd5f5f4b1121bdab230ae77ecf15bbaec1b8f, EXECE3C5AAED557FCD9065A9437DC7DC26052E2D321054758905DD6919C733DD021, worldBFFBC3AB545E8CB73EF34640A21325241D790D653ADD65EAEB875BF321EE025D; main88a90d20/B2B57FC2 retained. Fresh7private/40geometry unchanged, no active PC session/no launch, exact both-exe readback. User-authorized always-on L0 terminal protocol submits native factory assault to all surviving hostile wrappers, armed or not and including runtime waves present at receiver death; no Smart patrol/retaliation/planning/gate/shortcut overlay or stale authored patrol move can override. Native physical collision/terrain/range retained. Exact original four-tank cause/latest-disarm causation not established; this is explicitly authorized robust fallback after off/on motion difference.
