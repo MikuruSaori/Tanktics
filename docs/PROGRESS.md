@@ -1,3 +1,11 @@
+## TKT-334 campaign difficulty colors implemented — 2026-12-07
+
+Always-on, no New Stuff entry/toggle. Native72byte prefix and sequential unlocks preserved, optional16byte TTKDIFF1 extension records per-level Standard/Tough masks inside the same save slot for PC/Android sync. Legacy completion is Standard regardless of selected difficulty. Tough replay records orange permanently, era green for complete union, orange only all6 Tough. Training/Time Trials normal host uses Standard even if main menu Tough remains selected; their green completion unchanged. Initial optimized111native codec +5883color/migration/all729combinations +938actual result/tally/leaderboard/save/freshload checks pass. Actual menu captures inspected (orange stage/era, native green others). Final truncated-extension guard/test then optimized rerun and coordinated delivery; no main/public release.
+
+## Difficulty completion colors requested — 2026-12-07
+
+Always-on PC/Android modernization, no New Stuff entry/toggle. Existing campaign completions migrate as Standard. Per-level Tough completion permanently takes orange priority; all-six completion makes era border green, all-six Tough makes it orange. Primary candidate current PCbd02c251/79806481 and Androidc8655c90/FF123CE3, normal campaign result -> save/load -> level/era selection artwork. Native72byte record has current difficulty and shared sequential counts only. Add backward-compatible completion extension while preserving original prefix/unlock rules, actual result publication and slot/cross-platform identity. Minimum dependencies save extension + result replay tracking + indexed menu coloring, focused combination/persistence/frontend regressions then guarded delivery. TKT303 high audit remains independent unfinished; no new crash report requiring interruption.
+
 ## TKT-333 unarmed Smart Tanks patrol return INSTALLED — 2026-12-07
 
 PC normal/Boss Fight source bd02c2518c96c54e94903b2112739cf0999e8b25, EXE798064817CFEED0A0753147136D90D16D9A36269F9B137C0B1F9C3B5CEA2B913, worldCC4432C126D42EC526ED99365944934B43D564A09C064808AB1ECA2FC57CB792; unchanged mainE3CAF6A5/sourceca4db5a7. No active normal/Boss session found; fresh 7 private files and 40 historical geometry files backed up/hash unchanged; both exact executables read back; no launch/closure. PC branch codex/smart-patrol-disarmed remains unmerged.

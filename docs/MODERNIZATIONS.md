@@ -1,3 +1,7 @@
+## Campaign difficulty completion colors and Standard-only courses — 2026-12-07
+
+User-requested built-in modernization, not listed in New Stuff and not disableable. Campaign stages retain green for Standard completion, orange permanently after Tough. Era border green after every stage is complete on either difficulty, orange only all6 Tough. Legacy wins are Standard. Training/Time Trials always use Standard gameplay and green completion regardless of selected campaign difficulty. Shared same-save extension preserves native prefix and unlock counts; implementation tested, delivery pending.
+
 ## Smart Tanks disarmed patrol return installed — 2026-12-07
 
 Optional Smart Tanks refinement now installed PCbd02c251/79806481 and Androidc8655c90/FF123CE3. Actual final weapon loss clears retaliation and resumes authored patrol; subsequent hits while unarmed cannot restart pursuit. Focused nearby-attacker and armed/native regressions pass. TKT-333 user review pending; no baseline AI change or new toggle.

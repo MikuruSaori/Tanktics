@@ -15,10 +15,14 @@ inline uint8_t nearest(const std::vector<uint8_t>& palette,int r,int g,int b){
  return uint8_t(best);
 }
 // Intentional completion marker: keep native hover and pressed artwork.
-inline void completedOutline(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette){
+inline void completedOutline(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette,uint8_t color=209){
  if(frames.size()<2||frames[0].size()!=frames[1].size()||palette.size()!=768)throw std::runtime_error("Invalid completion outline artwork");
  auto& normal=frames[0];const auto& hover=frames[1];
- for(size_t i=0;i<normal.size();i++){const int n=normal[i]*3,h=hover[i]*3;const int red=palette[n],green=palette[n+1],blue=palette[n+2];if(red>64&&red>green*2&&red>blue*2&&palette[h]>64&&palette[h+1]>64&&std::abs(int(palette[h])-int(palette[h+1]))<35)normal[i]=209; /* Original completed-lesson outline: index209 (96,212,0). */}
+ for(size_t i=0;i<normal.size();i++){const int n=normal[i]*3,h=hover[i]*3;const int red=palette[n],green=palette[n+1],blue=palette[n+2];if(red>64&&red>green*2&&red>blue*2&&palette[h]>64&&palette[h+1]>64&&std::abs(int(palette[h])-int(palette[h+1]))<35)normal[i]=color; /* Original completed-lesson outline: index209 (96,212,0). */}
+}
+inline void toughCompletion(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette){
+ if(frames.empty()||palette.size()!=768)throw std::runtime_error("Invalid Tough completion artwork");
+ for(auto& pixel:frames[0]){const int i=pixel*3,r=palette[i],g=palette[i+1],b=palette[i+2];if(g>48&&g>r*3/2&&g>b*3/2)pixel=nearest(palette,std::min(255,g*255/212),std::min(255,g*144/212),0);}
 }
 inline void normalizeX(std::vector<std::vector<uint8_t>>& frames,const std::vector<uint8_t>& palette,uint8_t blue){
  constexpr int width=40,height=40;const auto normal=frames.at(0);
