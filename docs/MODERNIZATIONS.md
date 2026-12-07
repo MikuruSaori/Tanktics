@@ -1,3 +1,7 @@
+## Smart Tanks disarmed patrol return installed — 2026-12-07
+
+Optional Smart Tanks refinement now installed PCbd02c251/79806481 and Androidc8655c90/FF123CE3. Actual final weapon loss clears retaliation and resumes authored patrol; subsequent hits while unarmed cannot restart pursuit. Focused nearby-attacker and armed/native regressions pass. TKT-333 user review pending; no baseline AI change or new toggle.
+
 ## Controlled receiver docking delivered — 2026-12-06
 
 Always-on direct-socket modernization installed PCbe0ff04b/A9A06DA4 and Android5f6a760e/3A5D9CB7. Real click priority, per-carrier interaction admission and fixed-pose native maneuver replace the incomplete earlier alignment. Only a direct command inside the actual socket footprint invokes it; actual path/contact/cargo/unload owners remain native. Android explicit ground input keeps its touched point; forced attacks and additive holds stay separate. Final24focused scenarios pass; user acceptance pending underTKT328. This is intentional modernization, not a recovered original behavior claim.
