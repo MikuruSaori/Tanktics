@@ -96,6 +96,8 @@ struct TankAudio {
  //407070 persistent devices; class37 is the sustained boss rocket, not a one-shot.
  static std::pair<int,int> deviceSample(const DeviceAmbientSource& d){
   if(d.effectKind>=0)return d.effectKind==1?std::make_pair(4,55):std::make_pair(-1,-1);
+  //407070 class1: projectile-owned flight streams, never idle gun audio.
+  if(d.nativeClass==1){if(d.era==37)return {3,15};if(d.era==57)return {4,(d.state&0x20)?52:51};if(d.era==58)return {4,53};return {-1,-1};}
   if(d.nativeClass==37)return !d.parented&&!(d.state&0xe0)?std::make_pair(4,95):std::make_pair(-1,-1);
   if(d.nativeClass==11){if(d.state||!d.referenceKnown)return {-1,-1};if(d.era==2)return {2,3};if(d.era==3)return {3,7};return {-1,-1};}
   if(d.nativeClass==26)return d.radius>0&&d.radius<0xb0000?std::make_pair(4,63):std::make_pair(-1,-1);
@@ -118,7 +120,7 @@ struct TankAudio {
     e.bank=4;e.sample=95;e.position=d.position;e.rate=rate;e.volume=volume;e.pan=spatial.pan;e.distance=0;e.audible=volume>0;continue;
    }
    const int referenceDistance=d.nativeClass==11&&d.effectKind<0?worldSoundSpatial({sample.first,sample.second,d.referencePosition.x,d.referencePosition.y,d.referencePosition.z},listenerX,listenerZ).distance:0;
-   if(d.effectKind==1){}else if(d.nativeClass==11){volume=d.era==2?volume*6/12:volume*4/10;if(!referenceDistance)volume=d.era==2?volume*8/12:volume*2/10;}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
+   if(d.effectKind==1||d.nativeClass==1){}else if(d.nativeClass==11){volume=d.era==2?volume*6/12:volume*4/10;if(!referenceDistance)volume=d.era==2?volume*8/12:volume*2/10;}else if(d.nativeClass==26)volume>>=3;else if(d.nativeClass==13)volume=d.era==1?volume>>3:d.era==3?volume>>2:volume/10;else if(d.nativeClass==17)volume>>=d.era==1?3:4;else volume=volume*6/10;
    const auto* clip=audio.clip(sample.first,sample.second);int target=clip?clip->rate:11025;if(d.nativeClass==11&&d.effectKind<0)target+=d.era==2?std::min(referenceDistance>>6,1800):std::min(referenceDistance>>7,1000);else if(d.nativeClass==13)target=d.speed>7?target*2:target+d.speed*1000;else if(d.nativeClass==17)target+=2500;else if(d.nativeClass==26)target+=1100-100*(d.radius>>16);
    const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance;target+=continuing?(difference<0?-((-difference)>>9):difference>>9):0;target=std::clamp(target,1000,48000);
    e.bank=sample.first;e.sample=sample.second;e.position=d.position;e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;if(!e.audible)stop(id);
