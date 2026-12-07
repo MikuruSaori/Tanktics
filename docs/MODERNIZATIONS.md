@@ -703,3 +703,8 @@ User requests built-in PC/Android alignment for tank-carried transmitters ordere
 ### Glancing dropped-boulder impacts (2026-12-07, TKT-330)
 
 User requests that descending boulders break on genuine top-edge contact with enemy tank parts without precise centering. Refines the existing nonoptional grounded-boulder protection: require airborne downward relative movement, then compare the prior boulder center to the actual contacted part’s top rather than the rock bottom to the entire assembly’s highest point. Native narrow-phase geometry, original damage packets, score, presentation and cleanup remain the owners. Grounded/ascending contacts and loose-part side protections remain separate. This is an intentional modernization, not a claim about recovered original behavior. Development checks and delivery are recorded in PROGRESS.md.
+
+
+### Smart Tanks unarmed patrol return (2026-12-07, TKT-333)
+
+When Smart Tanks is enabled, a retaliating enemy patrol that loses its final attached active weapon forgets its attackers and uses the existing return-to-patrol movement. Further hits cannot restart retaliation while it remains unarmed. Uses actual component membership, preserving original cached range fields and temporary reload/cease-fire behavior. No new switch; original behavior with Smart Tanks disabled and friendly longest-weapon attack stopping remain unchanged. Delivery and validation recorded in PROGRESS.md.
