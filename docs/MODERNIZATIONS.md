@@ -1,3 +1,7 @@
+## StoneAge1 terminal assault safeguard delivery — 2026-12-07
+
+User-authorized built-in protocol, no toggle. After receivers destroyed, all surviving enemies including unarmed receive native Part-o-Matic assault; Smart patrol/retaliation/planning and stale patrol orders cannot supersede. Original terrain/physical collision/range retained. PCa4bbd5f5/CE3C5AAE installed; Android7dd4365c/94F3A04F prepared and held for current live session (phone still02ef66cc/F257A264). Optimized250 terminal and normal Smart588+643+13+675 regressions pass. Exact reported cause not proven, safeguard expressly authorized; user review pending.
+
 ## Stone Age 1 terminal assault priority — 2026-12-07
 
 User-authorized built-in safeguard: once all receivers are destroyed, every surviving hostile tank receives the native Part-o-Matic assault, including unarmed survivors and runtime waves. Terminal order supersedes Smart patrol/retaliation/planning overlays and later stale patrol movement, retaining native terrain, collision, stand-off and weapon behavior. No toggle. This explicit all-enemy authority is intentional port policy; original script already assigns named enemies to the factory. O0tested; final verification/delivery pending.
