@@ -4,8 +4,6 @@ A native port of **Tanktics** for modern **Windows**, with a fully featured **An
 
 Build tanks from interchangeable parts, command them with a flying magnet, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
 
-The full game is available on Windows and Android, including all four eras, training missions, time trials, and the final boss. The campaign has been played through to completion, with ongoing updates focused on bug fixes and refinements.
-
 ## Download
 
 **Windows:** [Download Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-Windows.zip), extract the entire ZIP into a writable folder, and open **Tanktics.exe**. Includes the game data, movies and music; no building or separate download is needed. Requires 64-bit Windows 10 or 11.
