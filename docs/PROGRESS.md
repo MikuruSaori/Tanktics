@@ -1,3 +1,7 @@
+## TKT335 terminal assault priority synced — 2026-12-07
+
+PCa4bbd5f5 production: one-time real StoneAge1 all-receiver flag issues native factory assault for every live enemy, armed or not, including runtime waves. Clears Smart engagement, bypasses optional Smart route/gate/shortcut policies and ignores stale script patrol movement after terminal order. Native terrain/physics/ranges unchanged. User-authorized fallback. O0 pre-final guard246actual Tough on/off armed/disarmed checks pass; optimized stale-script and normal Smart regressions underway. Current game protected, no Android install yet. Old02ef66cc/F257A264 stays installed until session ends; prepare signed package only.
+
 ## TKT-334 campaign difficulty colors INSTALLED PC and Android — 2026-12-07
 
 Always on, not disableable and no New Stuff entry. Standard campaign completion green; Tough orange permanently, including Tough-first then Standard replay. Era border green iff all6 stages completed on either difficulty, orange iff all6 Tough. All older native save completions migrate as Standard regardless of saved selected difficulty, per user. Training/Time Trials gameplay always Standard through normal host sceneTough(), completion stays green. Native72byte prefix and sequential unlock owner retained;16byte TTKDIFF1 Standard/Tough masks appended within same slot when needed. Save-sync tools must preserve full72or88byte file, never truncate to72.
