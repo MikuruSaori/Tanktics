@@ -290,6 +290,7 @@
     "scripts/build-setup.ps1",
     "native-prototype/world-cutscene-reminder.h",
     "scripts/windows-portable-launcher.cpp",
-    "scripts/package-windows.ps1"
+    "scripts/package-windows.ps1",
+    "scripts/audit-windows-package.cjs"
   ]
 }
