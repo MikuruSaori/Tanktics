@@ -1,3 +1,7 @@
+## Live Menu Backdrop and fresh defaults — installed 2026-12-07
+
+User-authorized optional modernization, default on: genuine first-level campaign backgrounds from four eras, shuffled no-repeat order and fresh pan crossing each visit. First/next world preloading, native motion interpolation, terrain-covered camera bounds and physical-edge object drawing. Backdrop effects capped at10percent of selected Effects underneath unchanged menu OST. New eighth New Stuff checkbox in main/pause on PC and Android; off restores black behind menu. PC original cursor spans whole window. Camera Zoom now defaults on only for fresh/missing preferences; existing explicit settings remain. Installed PC61d45110/4CE32D45 and Android645b10cd/25AF0761; TKT337 user review pending. Earlier fixed-era and one-fifth audio entries are historical.
+
 ## Stone Age 1 terminal assault Android delivery — 2026-12-07
 
 Prior user-authorized safeguard now installed on Android03ec595f/24C6E387 (PC70c9a51a/C0427117 includes samea4bbd5f5 policy). Supersedes held7dd4365c candidate, no extra install needed. TKT335 user review remains pending. TKT336 cached magnet cancellation in same batch restores original behavior; it is a bug fix, not a new modernization toggle. All difficulty colors/Standard-only courses retained.
