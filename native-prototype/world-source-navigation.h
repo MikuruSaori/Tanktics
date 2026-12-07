@@ -322,7 +322,7 @@ struct SourceNativeNavigation {
  // Native D planning deliberately omits some objects that the later C scan rejects.
  // Promote those actor bits only in this planning copy; never change terrain or physics.
  bool prepareSmartPlanningGrid(int group,const SourceNavigationSnapshot& snapshot,const NativeNavigationGrid& original,std::optional<NativeNavigationGrid>& out){
- SourcePlayerDestinationProfile profile;if(!sourcePlayerDestinationPoint(sim,x,z)||!sourcePlayerDestinationProfile(sim,group,profile))return false;auto snapshot=sourceNavigationSnapshot(sim,systems);if(!snapshot.completeCurrent())return false;sim.navigationReservations.replaceMasks(snapshot.grid);std::optional<NativeNavigationGrid> storage;return profile.admits(sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage),x,z);
+  if(!controller.smartTanksEnabled||controller.get(group).missionAssault||!sim.actorReady(group)||!snapshot.completeCurrent())return false;
   observeSmartGates(group);const auto& offers=cursor(group).gateOffers;out=original;out->clearActors();
   SourcePlayerDestinationProfile profile;const bool pushParts=sim.tankPartPushing&&sourcePlayerDestinationProfile(sim,group,profile);
   const auto cohort=group<int(controller.states.size())?controller.states[group].cohort:nullptr;
