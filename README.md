@@ -4,37 +4,28 @@ A native port of **Tanktics** for modern **Windows**, with a fully featured **An
 
 Build tanks from interchangeable parts, command them with a flying magnet, and put sheep to work. This project preserves the original game's art, sound, missions, and unusual mechanics while bringing it to modern PCs and phones.
 
-## Windows and Android
+The game is playable end-to-end, including training, campaigns and time trials.
 
-- **Windows:** mouse and keyboard controls, optional controller support, and adjustable display and mouse settings
-- **Android:** touch gestures, on-screen controls, haptic feedback, and mobile menus with built-in gesture help
-- **Game modes:** training missions, campaigns, and time trials
-- **Optional improvements:** smooth motion, camera zoom, group selection, and tanks that push loose parts
+## Download
 
-The port is playable and in active testing. Bug fixes and work to match the original game's behavior are ongoing.
+**Windows:** [Download Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/v0.3.0/Tanktics-Windows.zip), extract the entire ZIP into a writable folder, and open **Tanktics.exe**. Includes the game data, movies and music; no building or separate download is needed. Requires 64-bit Windows 10 or 11.
 
-## Play or build
+**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/v0.3.0/Tanktics-To-Go.apk) on your phone, open it and follow Android’s installation prompts. The APK includes all game data, movies and music. Requires Android 9 or newer and a 64-bit ARM device.
 
-**Windows:** [Download Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-Setup.exe), choose your original English game folder or RIP ZIP, and let setup build the port and create a desktop shortcut. Movies, CD music and build tools are prepared automatically.
+**Already playing?** [Download the update](https://github.com/MikuruSaori/Tanktics/releases/tag/v0.3.0). Windows users should extract the small **Tanktics-Windows-Update.zip** into their installation’s **native-prototype/bin** folder after closing the game. Android users can install the new APK over the existing app; do not uninstall first. Your saves and settings are retained.
 
-**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/v0.2.0-preview/Tanktics-To-Go.apk) on your phone, open the file and follow Android’s installation prompts. This full package includes the game data, movies and music; no compiling or separate data download is needed. Requires Android 9 or newer and a 64-bit ARM device.
+Prefer building from your own copy? [Tanktics Setup](https://github.com/MikuruSaori/Tanktics/releases/download/v0.3.0/Tanktics-Setup.exe) accepts an original English game folder or RIP ZIP and prepares the Windows port automatically. See the **[setup and source-build guide](docs/BUILD.md)** for CD/ISO instructions and developer builds.
 
-**Already playing?** See the [latest release and update instructions](https://github.com/MikuruSaori/Tanktics/releases/tag/v0.2.0-preview). Android users can install the new APK over the existing app. Windows users can download the small update ZIP for their existing setup installation.
-
-Windows setup builds locally using your own original data. Both versions are in active testing.
-
-After setup, launch Tanktics from the Windows desktop shortcut or the Android app icon. On mobile, **Controls > Help** is available from the main menu and pause menu.
-
-See the **[setup and source-build guide](docs/BUILD.md)** for supported original files, CD/ISO instructions, source builds and the Android developer workflow.
+On mobile, **Controls > Help** is available from the main and pause menus.
 
 ## Source code
 
-Use the platform branch for the current implementation:
+Source for this release:
 
 | Platform | Source |
 | --- | --- |
-| Windows | [PC development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/crash-audit-continuation) |
-| Android | [Android development branch](https://github.com/MikuruSaori/Tanktics/tree/codex/android-core-sync) |
+| Windows | [Windows 0.3 source](https://github.com/MikuruSaori/Tanktics/tree/v0.3.0) |
+| Android | [Android 0.3 source](https://github.com/MikuruSaori/Tanktics/tree/android-v0.3.0) |
 
 For the source layout and developer references, see the [project map](docs/PROJECT-MAP.md).
 
@@ -51,10 +42,12 @@ Open **Options > New Stuff** from the main menu, or **New Stuff** while paused. 
 - **Group Selection** - Selects multiple tanks with a drag box for easier group commands<br>
   **Mouse/keyboard:** Shift + left-drag · **Mobile:** long-press and drag
 
+- **Smart Tanks** - Improves route planning, bottleneck waiting, and enemy patrol retaliation
+
 All are enabled by default except **Camera Zoom**.
 
 ## Report a problem
 
 Please include the platform, mission, what you did, and what went wrong. Include the build version if available. A screenshot or short recording helps with visual problems.
 
-This is an independent project, not an official Tanktics release. **Windows setup and source builds require your own original game files. The Android APK is self-contained and includes the game data, movies and music.** Original assets are kept out of the source-code repository.
+This is an independent project, not an official Tanktics release. **The Windows ZIP and Android APK are self-contained. Setup and source builds require your own original game files.** Original assets are kept out of the source-code repository.

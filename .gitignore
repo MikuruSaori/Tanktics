@@ -222,6 +222,7 @@
 !/native-prototype/world-water.h
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
+!/scripts/audit-windows-package.cjs
 !/scripts/configure-git.ps1
 !/scripts/inspect-mission-briefing.cjs
 !/scripts/inspect-scene-models.cjs
