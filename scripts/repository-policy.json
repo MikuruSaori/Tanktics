@@ -332,6 +332,9 @@
     "scripts/prepare-android-audio.cjs",
     "android/tests/audio-resume.cjs",
     "docs/CRASH-AUDIT.md",
-    "native-prototype/world-cutscene-reminder.h"
+    "native-prototype/world-cutscene-reminder.h",
+    "native-prototype/world-menu-levels.h",
+    "scripts/test-menu-live-levels.cpp",
+    "scripts/test-menu-live-frontend.cpp"
   ]
 }

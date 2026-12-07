@@ -801,6 +801,7 @@ bool tankticsMobileOpenControls(SDL_Window* window,SDL_Renderer* renderer,const 
 }
 #endif
 
+#include "world-menu-levels.h"
 #include "world-menu-pasture.h"
 
 #ifdef TANKTICS_CONTROLS_RENDER_TEST

@@ -12,6 +12,17 @@
 #include <memory>
 
 // Ambient menu presentation shares the gameplay terrain/model renderer.
+struct MenuLevelBackdrop {
+ struct State;
+ std::unique_ptr<State> state;
+ uint32_t seed=0;int nextEra=0;bool unavailable=false;
+ MenuLevelBackdrop();~MenuLevelBackdrop();
+ bool draw(SDL_Renderer*,int effectsVolume);
+ void suspend();
+};
+
+
+// Retained only for the isolated historical pasture regression until experiment acceptance
 struct MenuPastureBackdrop {
  struct State;
  std::unique_ptr<State> state;

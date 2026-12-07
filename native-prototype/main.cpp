@@ -489,8 +489,8 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
   if(integrationTest){const int result=trainingIntegrationTests(menu,audio,home,window,renderer,menu.smoothMotion);SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();return result;}
   if(flamethrowerDemo||toolboxCheck||iceBlasterCheck){menu.requestedLevel=0;menu.selectedCampaign=0;menu.selectedLevel=menu.requestedLevel;}
  {
+MenuLevelBackdrop pasture;
 #ifdef __ANDROID__
- MenuPastureBackdrop pasture;
  if(interactive&&!trialOutcomeTest&&!menu.quit&&MobileWelcomePopup::shouldShow(home/"mobile-welcome.ini")){menu.quit=tankticsMobileOpenWelcome(window,renderer,[&](){audio.pump();soundtrack.pump();},[&](int event){audio.event(event);},[&](){pasture.draw(renderer,menu.fxVolume);});pasture.suspend();startupPlayed=true;if(!menu.quit&&!MobileWelcomePopup::rememberDismissal(home/"mobile-welcome.ini"))std::cerr<<"Could not remember welcome dismissal\n";}
 #endif
  MenuGamepadNavigation menuPad(startupPlayed);MenuStartupHandoff startupHandoff(startupPlayed,SDL_GetTicks());MenuNameInput nameInput;bool trialLaunchQueued=false;int trialResultFrames=0;Uint64 trialResultAt=0;const auto trialTestStarted=SDL_GetTicks();
@@ -498,10 +498,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
 #ifdef __ANDROID__
  rgba[i*4+3]=loadingFrameCoverage[i]?255:0;
 #endif
- }require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
-#ifdef __ANDROID__
- pasture.draw(renderer,menu.fxVolume);
-#endif
+ }require(SDL_UpdateTexture(texture,nullptr,rgba.data(),640*4),SDL_GetError());
  SDL_RenderTexture(renderer,texture,nullptr,nullptr);tankticsRenderPresent(renderer);
 #ifdef __ANDROID__
  pasture.suspend();
@@ -539,9 +536,10 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
  if(verifyMenus){static constexpr int order[]={1,2,3,4,5,6,21,24,21,8,9,11,30,31};menu.loadScreen(order[verifyStep]);menu.emblem=0;menu.cursor=0;menu.motion(320,240);if(verifyStep==8)menu.advanceCredits(10000);capture=true;}
 
 
+ SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);const bool liveBackdrop=interactive&&pasture.draw(renderer,menu.fxVolume);
  if(trialOutcomeTest&&menu.screen==10&&(trialResultFrames==0||(trialResultAt&&SDL_GetTicks()-trialResultAt>=3000)))capture=true;auto indexed=menu.compose();for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];
 #ifdef __ANDROID__
- rgba[i*4+3]=menuFrameCoverage[i]?255:0;
+ rgba[i*4+3]=(!liveBackdrop||menuFrameCoverage[i])?255:0;
 #else
  rgba[i*4+3]=255;
 #endif

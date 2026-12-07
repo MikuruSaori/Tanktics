@@ -270,6 +270,7 @@
 !/native-prototype/world-interactions.h
 !/native-prototype/world-level.h
 !/native-prototype/world-magnet-effects.h
+!/native-prototype/world-menu-levels.h
 !/native-prototype/world-menu-pasture-cameo.h
 !/native-prototype/world-menu-pasture-terrain.h
 !/native-prototype/world-menu-pasture.h
@@ -348,6 +349,8 @@
 !/scripts/repository-review.cjs
 !/scripts/scene-sprites.cjs
 !/scripts/tank-components.cjs
+!/scripts/test-menu-live-frontend.cpp
+!/scripts/test-menu-live-levels.cpp
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
