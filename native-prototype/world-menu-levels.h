@@ -12,7 +12,7 @@ struct MenuLevelBackdrop::State {
  std::unique_ptr<SourceMissionSystems> mission;
  std::vector<int> rowLeft,rowRight,viewLeft,viewRight;
  std::vector<Point> interests;
- std::vector<uint8_t> indices;std::vector<uint32_t> pixels;
+ std::vector<uint8_t> indices,overscanIndices;std::vector<uint32_t> pixels;
  Point from,to;double distance=0,elapsed=0,simulationTime=0;
  uint32_t seed;int era,width=0;Uint64 clock=0;
  SDL_Texture* texture=nullptr;SDL_Renderer* renderer=nullptr;
@@ -93,10 +93,18 @@ struct MenuLevelBackdrop::State {
   simulation->render(nullptr,1,{},true);audio.pumpLoops();responses->pump();
  }
  void paint(){
-  GameplayWorldRasterScope raster(width,480);WorldSky::View sky{0,0,width,480,width,480,0,0};
-  if(!indexedWorldFrame(level->world,camera,indices,width,480,width,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
+  // Normal gameplay clips inside its decorative frame. Render beyond the menu
+  // screen, then crop that frame away: partially visible models reach x/y=0.
+  const int edge=simulation->nativeResources->graphicView->byte(0x41);
+  if(edge<=0||edge>32)throw std::runtime_error("Menu native frame inset unavailable");
+  const int renderWidth=width+edge*2,renderHeight=480+edge*2;
+  Camera overscan=camera;overscan.x-=edge;overscan.y-=edge;overscan.right=renderWidth;overscan.bottom=renderHeight;
+  GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};
+  overscanIndices.resize(size_t(renderWidth)*renderHeight);
+  if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
   LevelSimulation::NativeGraphicFrameFailure failure;
-  if(!simulation->renderNativeWorldObjectPixels(camera,camera,width,480,false,sky,false,indices,nullptr,1,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
+  if(!simulation->renderNativeWorldObjectPixels(overscan,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,nullptr,1,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
+  for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
   expandWorldIndices(level->world,indices,width,480,width,pixels.data(),width*4);
  }
  void draw(SDL_Renderer* target,int canvas,int effectsVolume){
