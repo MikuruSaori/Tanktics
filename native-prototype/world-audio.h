@@ -33,9 +33,9 @@ struct NativeSoundPlaybackState {
  bool accepts(int sample)const{return digitalReady&&digitalEnabled&&(options&1u)&&sample!=100;}
 };
 class WorldAudio {
- struct Voice {SDL_AudioStream* stream=nullptr;Uint64 ends=0,serial=0;float gain=1;int distance=0;};
+ struct Voice {SDL_AudioStream* stream=nullptr;Uint64 ends=0,serial=0;float gain=1;int distance=0,bank=-1,sample=-1;};
  struct Loop {SDL_AudioStream* stream=nullptr;const WorldAudioClip* clip=nullptr;size_t cursor=0;Uint64 submitted=0;float gain=1;int pan=64,rate=0,distance=0;bool enabled=false;};
- WorldAudioData data;NativeSoundPlaybackState nativePlayback;SDL_AudioDeviceID device=0;std::array<Voice,7> voices{};std::array<Loop,8> loops{};Voice response{};int fxVolume=75;Uint64 nextSerial=1;bool audioInitialized=false;
+ WorldAudioData data;NativeSoundPlaybackState nativePlayback;SDL_AudioDeviceID device=0;std::array<Voice,7> voices{};std::array<Loop,8> loops{};Voice response{};int fxVolume=75;Uint64 nextSerial=1;bool audioInitialized=false;int rockVoiceDiagnostics=0;
  struct StreamLock {SDL_AudioStream* stream;explicit StreamLock(SDL_AudioStream* s):stream(s){if(stream)SDL_LockAudioStream(stream);}~StreamLock(){if(stream)SDL_UnlockAudioStream(stream);}};
  // SDL holds the stream lock while requesting input, independently of render/simulation.
  static bool refillLoop(Loop& loop,int frames){if(!loop.clip||!loop.enabled||loop.gain<=0||frames<=0)return true;const size_t sourceFrames=loop.clip->pcm.size()/2;std::array<uint8_t,4096> stereo{};const float left=std::min(1.0f,float(127-loop.pan)/63.0f),right=std::min(1.0f,float(loop.pan)/64.0f);while(frames>0){const int count=std::min(frames,1024);size_t cursor=loop.cursor;for(int i=0;i<count;i++){const size_t at=cursor*2;const int sample=int16_t(uint16_t(loop.clip->pcm[at])|(uint16_t(loop.clip->pcm[at+1])<<8));const int16_t l=int16_t(std::trunc(sample*left)),r=int16_t(std::trunc(sample*right));stereo[size_t(i)*4]=uint8_t(l);stereo[size_t(i)*4+1]=uint8_t(uint16_t(l)>>8);stereo[size_t(i)*4+2]=uint8_t(r);stereo[size_t(i)*4+3]=uint8_t(uint16_t(r)>>8);cursor=(cursor+1)%sourceFrames;}if(!SDL_PutAudioStreamData(loop.stream,stereo.data(),count*4))return false;loop.cursor=cursor;loop.submitted+=count;frames-=count;}return true;}
@@ -52,7 +52,7 @@ public:
  bool prepareCache(){if(!data.clips.empty())return true;try{data=loadWorldAudio();return true;}catch(const std::exception& e){std::cerr<<"World audio cache unavailable: "<<e.what()<<'\n';return false;}}
  bool openCache(const std::string& settings="",const std::string& filename=""){try{return open(loadWorldAudio(filename),settings);}catch(const std::exception& e){close();std::cerr<<"World audio disabled: "<<e.what()<<'\n';return false;}}
  bool open(){return openCache();}
- void reset(){for(auto& voice:voices){if(voice.stream)SDL_ClearAudioStream(voice.stream);voice.ends=voice.serial=0;}for(int key=0;key<int(loops.size());key++)stopLoop(key);stopResponse();nextSerial=1;}
+ void reset(){for(auto& voice:voices){if(voice.stream)SDL_ClearAudioStream(voice.stream);voice.ends=voice.serial=0;voice.bank=voice.sample=-1;}for(int key=0;key<int(loops.size());key++)stopLoop(key);stopResponse();nextSerial=1;rockVoiceDiagnostics=0;}
  void close(){nativePlayback.close();for(auto& voice:voices){if(voice.stream)SDL_DestroyAudioStream(voice.stream);voice={};}for(auto& loop:loops){if(loop.stream){SDL_SetAudioStreamGetCallback(loop.stream,nullptr,nullptr);SDL_DestroyAudioStream(loop.stream);}loop={};}if(response.stream)SDL_DestroyAudioStream(response.stream);response={};if(device)SDL_CloseAudioDevice(device);device=0;nextSerial=1;if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);audioInitialized=false;}
  const NativeSoundPlaybackState& nativeSoundState()const{return nativePlayback;}
  //The current frontend exposes volume only and retains native enabled defaults.
@@ -107,10 +107,10 @@ public:
   // 0x406e15: seven voices, first idle; otherwise replace the farthest only
   // when this request is at least as near. SDL/clock idle status approximates
   // the original Miles playing-state query; equal-distance replacement stays.
-  if(!selected){selected=&*std::max_element(voices.begin(),voices.end(),[](const Voice& a,const Voice& b){return a.distance<b.distance;});if(distance>selected->distance)return false;}
+  if(!selected){selected=&*std::max_element(voices.begin(),voices.end(),[](const Voice& a,const Voice& b){return a.distance<b.distance;});if(distance>selected->distance){if(bank==4&&id==36&&rockVoiceDiagnostics++<16)std::cerr<<"World audio boulder-smash omitted by native seven-voice priority distance="<<distance<<" farthest="<<selected->distance<<'\n';return false;}if(selected->bank==4&&selected->sample==36&&!(bank==4&&id==36)&&rockVoiceDiagnostics++<16){const int remaining=int(std::count_if(voices.begin(),voices.end(),[](const auto& v){return v.bank==4&&v.sample==36;}))-1;std::cerr<<"World audio boulder-smash voice replaced by bank="<<bank<<" sample="<<id<<" remaining-rock-voices="<<remaining<<'\n';}}
   // Original data remains mono. This portable stereo pan law approximates
   // Miles pan64=center; it does not assert matching Miles channel gain curves.
   const float left=std::min(1.0f,float(127-pan)/63.0f),right=std::min(1.0f,float(pan)/64.0f);std::vector<uint8_t> stereo(clip->pcm.size()*2);for(size_t i=0;i<clip->pcm.size()/2;i++){const int sample=int16_t(uint16_t(clip->pcm[i*2])|(uint16_t(clip->pcm[i*2+1])<<8));const int16_t l=int16_t(std::trunc(sample*left)),r=int16_t(std::trunc(sample*right));stereo[i*4]=uint8_t(l);stereo[i*4+1]=uint8_t(uint16_t(l)>>8);stereo[i*4+2]=uint8_t(r);stereo[i*4+3]=uint8_t(uint16_t(r)>>8);}
-  SDL_AudioSpec input{SDL_AUDIO_S16LE,2,rate};auto* stream=selected->stream;if(!SDL_ClearAudioStream(stream)||!SDL_SetAudioStreamFormat(stream,&input,nullptr)||!SDL_SetAudioStreamGain(stream,gainFor(fxVolume)*gain)||!SDL_PutAudioStreamData(stream,stereo.data(),int(stereo.size()))||!SDL_FlushAudioStream(stream)){warning("playback failed");return false;}selected->ends=now+Uint64(clip->pcm.size())*1000/(2*rate);selected->serial=nextSerial++;selected->gain=gain;selected->distance=distance;return true;
+  SDL_AudioSpec input{SDL_AUDIO_S16LE,2,rate};auto* stream=selected->stream;if(!SDL_ClearAudioStream(stream)||!SDL_SetAudioStreamFormat(stream,&input,nullptr)||!SDL_SetAudioStreamGain(stream,gainFor(fxVolume)*gain)||!SDL_PutAudioStreamData(stream,stereo.data(),int(stereo.size()))||!SDL_FlushAudioStream(stream)){warning("playback failed");return false;}selected->ends=now+Uint64(clip->pcm.size())*1000/(2*rate);selected->serial=nextSerial++;selected->gain=gain;selected->distance=distance;selected->bank=bank;selected->sample=id;return true;
  }
 };
