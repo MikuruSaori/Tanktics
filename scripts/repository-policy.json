@@ -340,6 +340,7 @@
     "scripts/test-menu-live-traffic.cpp",
     "native-prototype/world-weather.h",
     "scripts/test-thunderstorms.cpp",
-    "scripts/test-menu-patrol-motion.cpp"
+    "scripts/test-menu-patrol-motion.cpp",
+    "scripts/test-storm-surfaces.cpp"
   ]
 }
