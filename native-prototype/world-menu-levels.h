@@ -22,6 +22,7 @@ struct MenuLevelBackdrop::State {
  static constexpr double speed=18; // Native image pixels per second, independent of frame rate.
  uint32_t roll(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;}
  double unit(){return (roll()>>8)/16777216.;}
+ #include "world-menu-traffic.h"
  explicit State(int selectedEra,uint32_t randomSeed):State(selectedEra,randomSeed,std::make_unique<LoadedLevel>("L:"+std::to_string(selectedEra*6)),loadWorldAudio(),false){}
  State(int selectedEra,uint32_t randomSeed,std::unique_ptr<LoadedLevel> loaded,WorldAudioData cache,bool deferred):level(std::move(loaded)),preparedAudio(std::move(cache)),seed(randomSeed|1u),era(selectedEra){
   if(era<0||era>3||!level||level->def.index!=era*6)throw std::runtime_error("Invalid menu campaign era");
@@ -91,6 +92,7 @@ struct MenuLevelBackdrop::State {
   }
   if(best<0)throw std::runtime_error("No edge-to-edge menu pan exposes an original patrol");
   from=selectedFrom;to=selectedTo;distance=std::hypot(to.x-from.x,to.y-from.y);elapsed=simulationTime=0;clock=0;
+  if(trafficCatalogReady)nextTrafficAt=10+unit()*10; // A resized viewport starts a fresh pan clock too.
   camera.left=camera.top=0;camera.right=width;camera.bottom=480;position();
   indices.resize(size_t(width)*480);pixels.resize(indices.size());
   if(texture){SDL_DestroyTexture(texture);texture=nullptr;}
@@ -103,7 +105,7 @@ struct MenuLevelBackdrop::State {
  void advance(double dt,int effectsVolume){
   ProductionScope production;
   dt=std::clamp(dt,0.,.1);audio.setVolume(quietVolume(effectsVolume));elapsed+=dt;position();simulationTime+=dt;
-  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");const auto before=captureMotion();simulation->advanceRoutes(2048,0);simulation->step();renderMotion.tick(before,captureMotion());responses->step(listener.x,listener.z);simulationTime-=.049;}
+  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");const auto before=captureMotion();simulation->advanceRoutes(2048,0);simulation->step();stepTraffic();renderMotion.tick(before,captureMotion());responses->step(listener.x,listener.z);simulationTime-=.049;}
   simulation->render(nullptr,1,{},true);audio.pumpLoops();responses->pump();
  }
  void paint(){
@@ -155,14 +157,14 @@ void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){
   const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);
   if(!preload&&!prepared&&(!state||state->elapsed>=1)){if(nextEra<0)nextEra=takeEra();seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;preload=std::make_unique<Preload>(state?takeEra():nextEra,seed);}
   if(preload&&preload->assets.wait_for(std::chrono::seconds(0))==std::future_status::ready){auto assets=preload->assets.get();prepared=std::make_unique<State>(preload->era,preload->seed,std::move(assets.level),std::move(assets.audio),true);preload.reset();}
-  if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();SDL_Log("Menu next campaign ready era=%d level=%d",prepared->era,prepared->era*6);}}
+  if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();}else if(!prepared->trafficReady){if(prepared->prepareTraffic())SDL_Log("Menu next campaign ready era=%d level=%d traffic=%zu",prepared->era,prepared->era*6,prepared->traffic.size());}}
  }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu preload unavailable: %s",error.what());}
 }
 bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume){
  int w=0,h=0;if(unavailable||!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return false;
  try{
   const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);prepare(renderer);if(unavailable)return false;
-  if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas){state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
+  if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas&&prepared->trafficReady){state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
   if(!state)return false;
   const int volume=(SDL_GetWindowFlags(SDL_GetRenderWindow(renderer))&SDL_WINDOW_INPUT_FOCUS)?effectsVolume:0;
   state->draw(renderer,canvas,volume);return true;

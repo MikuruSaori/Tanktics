@@ -1,3 +1,7 @@
+## Recurring menu encounter shared source synchronized —2026-12-07
+
+Exact common backend and native test source copied from PC f745625da88e90080bb531617a3d679a093a5f8c after base world-menu-levels.h equality was verified. First/next preload, per-event10–20second scheduler, offscreen native actors, first-level-only weapons, actual encountered-pool learning and deferred optional unload; no mobile main/Java/control/haptic/settings source overwritten. PC32setup cohort +3width passes recorded centrally. Android ARM64 build and guarded delivery pending; current installed remains d4a39d98/1A4AE1F2,86private/1save unchanged at last verified delivery. No added traffic installed, no main/public promotion.
+
 ## Menu preload/checkbox correction INSTALLED PC + Android — 2026-12-07
 
 PC normal/Boss source95796af9937e52aa18f49cff8924b3b99ec056c8 installed EXEF3FA9BFC77B3DA8B7151DA6EB966B4E79ED6B5CCC54BB9C8FFB399A541492278, main65E0B28DBBC04AF76F2C9D8216740928D54F41FDFC354A583A00AE4BBACB87D7. Unchanged installed native worldC549397C41F9425EA225B1D51E19BCD50F7FD796B3782B1EFE72532361424799 reused. Guarded install found no protected session;7private+40historical geometry unchanged, exact normal/Boss readbacks, no launch. Archive before-menu-entry-pc-20261207; prepared menu-entry-95796af9-prepared-20261207.
