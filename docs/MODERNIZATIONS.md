@@ -1,3 +1,7 @@
+## Menu combat completion — 2026-12-07
+
+Intentional Live Menu Backdrop behavior: tanks stop attacking a defeated tank as soon as its radar is destroyed, even while native death cleanup retains the wrapper. Survivors resume ordinary routes or engage a different live target; destroyed wreck parts are not new menu combat targets. Applies only to authored menu scenery, preserving gameplay AI. Implemented and focused native regressions passed; installation pending.
+
 ## Latest menu refinements installed — 2026-12-07
 
 PC900cf9ff and Android64ee84dc now implement weighted menu-entry start followed by fixed chronological cycling, era-pure native teams with original enemy acquisition/traits, and the requested four original central Medieval patrol removals. Other original enemies remain. This is menu-only authoring within optional Live Menu Backdrop; baseline campaign unchanged. New validation/actual installed identities in PROGRESS.md; user acceptance pending.
