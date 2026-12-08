@@ -4,7 +4,7 @@
 // User-requested native pause navigation. P retains the recovered pause key;
 // Esc and this panel are an intentional modernization, shared by both loops.
 struct GameplayPausePanel {
- std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
+ std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,leavingLevel=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
  enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection,ToggleSmartTanks,ToggleMenuBackdrop};int page=0,selected=0;MenuListScroll optionsScroll{GameplayPauseArt::modernTop,GameplayPauseArt::modernBottom,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
  Action activate(int index){tankticsMobileHaptic();if(page||index!=0)ControllerFeedback::ui();
@@ -27,13 +27,15 @@ struct GameplayPausePanel {
  static bool contains(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
  void reveal(){if(page==1&&selected<8)optionsScroll.reveal(GameplayPauseArt::modernRowTop+selected*35,32,8);}
  SDL_FRect visibleButton(int index)const{return button(index,page,optionsScroll.offset);}
- void opened(){optionsScroll.offset=0;optionsScroll.cancel();highlight=true;page=0;confirmMainMenu=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
+ void opened(){optionsScroll.offset=0;optionsScroll.cancel();highlight=true;page=0;confirmMainMenu=false;leavingLevel=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
+ Action answerConfirmation(bool accepted){if(accepted){leavingLevel=true;return MainMenu;}confirmMainMenu=false;selected=3;return None;}
  Action keyAction(SDL_Keycode k,bool paused){
+  if(leavingLevel)return None;
 #ifdef __ANDROID__
   if(paused&&page==3){if(k==SDLK_ESCAPE||k==SDLK_P||k==SDLK_RETURN||k==SDLK_KP_ENTER||k==SDLK_SPACE){tankticsMobileLayoutEditor(false);page=0;selected=2;feedback(1);}return None;}
 #endif
   highlight=true;
-  if(paused&&confirmMainMenu){if(k==SDLK_Y){ControllerFeedback::ui();confirmMainMenu=false;feedback(1);return MainMenu;}if(k==SDLK_N||k==SDLK_ESCAPE){ControllerFeedback::ui();confirmMainMenu=false;feedback(1);}return None;}
+  if(paused&&confirmMainMenu){if(k==SDLK_Y){ControllerFeedback::ui();feedback(1);return answerConfirmation(true);}if(k==SDLK_N||k==SDLK_ESCAPE){ControllerFeedback::ui();feedback(1);return answerConfirmation(false);}return None;}
   if(k==SDLK_ESCAPE&&paused&&page){optionsScroll.cancel();selected=page==2?2:1;page=0;feedback(1);return None;}
   if(k==SDLK_P||k==SDLK_ESCAPE){feedback(1);return toggle();}if(!paused)return None;
   if(k==SDLK_UP||k==SDLK_DOWN||k==SDLK_TAB){
@@ -46,13 +48,14 @@ struct GameplayPausePanel {
  }
  bool controllerActivationKey(SDL_Keycode key)const{return confirmMainMenu?(key==SDLK_Y||key==SDLK_N):(key==SDLK_RETURN||key==SDLK_KP_ENTER||key==SDLK_SPACE);}
  Action handle(SDL_Renderer* renderer,const SDL_Event& event,bool paused){
+  if(leavingLevel)return None;
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){optionsScroll.cancel();pressed=false;highlight=false;pointerPressedSelection=-1;controllerPressedKey=SDLK_UNKNOWN;return None;}
 
   #ifdef __ANDROID__
   if(paused&&page==3){if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)return keyAction(event.key.key,true);return None;}
   if(paused&&confirmMainMenu&&renderer&&(event.type==SDL_EVENT_MOUSE_MOTION||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)){
    auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))return None;const float x=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.x:logical.button.x,y=logical.type==SDL_EVENT_MOUSE_MOTION?logical.motion.y:logical.button.y;int hit=-1;for(int i=0;i<2;i++)if(contains(SDL_FRect{float(170+i*170+(W-640)/2),320,130,38},x,y))hit=i;highlight=hit>=0;if(hit>=0)selected=hit;
-   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){tankticsMobileHaptic();confirmMainMenu=false;selected=3;return hit==0?MainMenu:None;}}return None;
+   if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&hit>=0){pressed=true;pointerPressedSelection=hit;feedback(0);}if(event.type==SDL_EVENT_MOUSE_BUTTON_UP&&event.button.button==SDL_BUTTON_LEFT){const int target=pointerPressedSelection;pressed=false;pointerPressedSelection=-1;feedback(1);if(hit>=0&&hit==target){tankticsMobileHaptic();return answerConfirmation(hit==0);}}return None;
   }
 #endif
 
@@ -85,7 +88,7 @@ void gameplayPausePanelTests(){
  key(SDLK_DOWN);key(SDLK_RETURN);check(panel.page==2,"Display opens independently of Modern options");check(key(SDLK_RETURN)==GameplayPausePanel::ToggleWidescreen,"Display first aspect controls16:9");key(SDLK_RIGHT);check(key(SDLK_RETURN)==GameplayPausePanel::Toggle1610,"Display adjacent aspect controls16:10");key(SDLK_DOWN);check(key(SDLK_RETURN)==GameplayPausePanel::ToggleFullscreen,"Display bottom setting controls fullscreen");check(key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Esc returns from submenu without unpausing");
 #endif
 
- panel.selected=3;key(SDLK_RETURN);check(panel.confirmMainMenu,"Main Menu asks confirmation");key(SDLK_N);check(!panel.confirmMainMenu,"N cancels without leaving");key(SDLK_RETURN);check(key(SDLK_Y)==GameplayPausePanel::MainMenu,"Y confirms menu return");
+ panel.selected=3;key(SDLK_RETURN);check(panel.confirmMainMenu,"Main Menu asks confirmation");key(SDLK_N);check(!panel.confirmMainMenu,"N cancels without leaving");key(SDLK_RETURN);check(key(SDLK_Y)==GameplayPausePanel::MainMenu,"Y confirms menu return");check(panel.confirmMainMenu&&panel.leavingLevel,"Accepted exit retains the confirmation screen until the host leaves");check(key(SDLK_N)==GameplayPausePanel::None&&panel.confirmMainMenu,"Queued input cannot flash the parent pause menu after accepting exit");
  tankticsControllerLastInput=true;panel.opened();panel.selected=1;check(key(SDLK_RETURN)==GameplayPausePanel::None&&panel.page==0&&sounds.back()==0,"Controller press shows down state and waits");check(key(SDLK_RETURN,true,true)==GameplayPausePanel::None&&panel.page==1&&sounds.back()==1,"Controller release opens submenu with release sound");check(GamepadCarrierInput::pauseKey(SDL_GAMEPAD_BUTTON_EAST,false)==SDLK_ESCAPE&&key(SDLK_ESCAPE)==GameplayPausePanel::None&&panel.page==0,"Circle goes back within pause menus");panel.selected=3;key(SDLK_RETURN);key(SDLK_RETURN,true,true);check(panel.confirmMainMenu,"Cross opens confirmation after release");key(SDLK_N);key(SDLK_N,true,true);check(!panel.confirmMainMenu,"Circle cancels confirmation after release");tankticsControllerLastInput=previous;
  panel.toggle();check(panel.elapsed(.1,false)==0&&panel.milliseconds()==0,"Transition discards paused wall time");check(panel.elapsed(.049,false)==.049&&panel.elapsed(30,true)==0&&panel.milliseconds()==49,"Paused menus freeze the simulation clock");
  ModernizationSettings choices;check(choices.highlight&&choices.smoothMotion&&choices.skyboxes&&choices.zoom&&choices.tankPartPushing&&choices.groupSelection&&choices.smartTanks&&choices.menuBackdrop,"Fresh shared preferences enable all New Stuff including camera zoom");choices.skyboxes=true;choices.smoothMotion=false;choices.tankPartPushing=false;choices.groupSelection=false;const auto saved=choices.bits();choices.readModernization("MODERN=0");check(choices.bits()==saved&&choices.activeSkyboxes()&&!choices.activeSmoothMotion(),"Legacy mode cannot override individual saved choices");

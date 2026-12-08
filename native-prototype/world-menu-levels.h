@@ -34,9 +34,10 @@ struct MenuLevelBackdrop::State {
   const int phase=prepareStage++;
   if(phase==0){simulation=std::make_unique<LevelSimulation>(*level,true);return false;}
   auto& sim=*simulation;
-  if(phase==1){audio.open(std::move(preparedAudio));audio.setVolume(0);camera.reset(level->world);scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();sim.initializePlayableLevelEffects();return false;}
+  if(phase==1){balanceMenuAudio(preparedAudio);audio.open(std::move(preparedAudio));audio.setVolume(0);camera.reset(level->world);scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();sim.initializePlayableLevelEffects();return false;}
   if(phase==2){
    responses=std::make_unique<TankAudio>(sim.drive,audio);
+   responses->responseAudible=[this](int uid,int event){const int group=simulation->actorOwners.wrapperForActor(simulation->actors.handle(uid));return event!=7&&event!=8&&event!=10&&group>=0&&width>0&&trafficExposed(trafficBounds(group));};
    responses->deviceSources=[this](){return simulation->deviceAmbientSources();};
    responses->rank=[this](int group,int event){return simulation->tankResponseRank(group,event);};
    if(!sim.bindPlayableTankResponses(*responses,false))throw std::runtime_error("Menu campaign tank audio metadata unavailable");
@@ -48,6 +49,7 @@ struct MenuLevelBackdrop::State {
    return false;
   }
   if(phase<19){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu startup audio scan unavailable");sim.advanceRoutes(2048,0);sim.step();sim.render(nullptr,1,{},true);responses->step(listener.x,listener.z);return false;}
+  clearMenuGameplayObjects();
   // Original mission patrol metadata is useful even with Smart Tanks disabled.
   for(const auto& tank:sim.activation.assemblies){
    if(tank.owner==sim.playerCarrier.owner||!mission->nativeCombat||!mission->nativeCombat->valid(tank.group))continue;
@@ -63,6 +65,28 @@ struct MenuLevelBackdrop::State {
   rowLeft.assign(world.h,world.w);rowRight.assign(world.h,-1);
   for(int y=0;y<world.h;++y)for(int x=0;x<world.w;++x)if(world.skyCoverage[size_t(y)*world.w+x]){rowLeft[y]=std::min(rowLeft[y],x);rowRight[y]=x;}
   return ready=true;
+ }
+ static bool rankSign(int type){return (type>=82&&type<=87)||(type>=90&&type<=95)||(type>=104&&type<=109)||(type>=117&&type<=122);}
+ void clearMenuGameplayObjects(){
+  auto& sim=*simulation;auto& native=*sim.nativeResources;const auto cleanup=sim.nativeSharedTransientCleanupServices(native);
+  // This is an authored spectator scene, not a running campaign objective.
+  // Keep original patrol/combat owners but prevent removed receivers triggering an assault.
+  sim.missionStep={};
+  for(int ref=0;ref<int(mission->protectedRefs.size());ref++){const int source=mission->actors.sources[ref];if(source<0)continue;const auto& e=level->data.entities[source];const bool rankButton=e.role==11&&std::any_of(level->gridScenery.begin(),level->gridScenery.end(),[&](const auto& sign){return rankSign(sign.type)&&std::hypot(sign.x+.5-e.source[0]/65536.,sign.z+.5-e.source[2]/65536.)<=4;});if(e.role==1||e.role==12||e.role==5||e.role==6||rankButton){mission->protectedRefs[ref]=0;mission->fieldOwners.queueRelease(ref);}}
+  mission->fieldOwners.flush();mission->fields.sync();sim.flushNativeProtectionReleases();
+  for(const auto& tank:sim.activation.assemblies)if(tank.owner==sim.playerCarrier.owner&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting tank removal unavailable");
+  for(int source=0;source<int(level->data.entities.size());source++){
+   const auto& e=level->data.entities[source];if(e.role!=1&&e.role!=12)continue;
+   const int body=level->entityToPiece[source];const auto actor=body>=0?sim.actorOwners.body(body):sim.actorOwners.originalPowerupActor(e.offset);
+   if(!sim.actors.valid(actor))continue;
+   if(!sim.retireNativeBody(native,actor,cleanup,nullptr,nullptr,true,false)||!sim.retireNativeBody(native,actor,cleanup,nullptr,nullptr,false,false))throw std::runtime_error("Menu loose item removal unavailable");
+  }
+  for(auto& receiver:sim.receivers)receiver.retiring=true;sim.flushReceiverRemovals();
+  for(int i=0;i<int(sim.factories.size());i++)if(!sim.queueFactoryRemoval(i))throw std::runtime_error("Menu factory removal unavailable");sim.flushFactoryRemovals();
+  for(const auto& transmitter:sim.transmitters){const auto actor=sim.actorOwners.staticActor(transmitter.source,0);if(sim.actors.valid(actor)&&(!sim.retireNativeUnheldTransmitter(native,actor,cleanup,true,false)||!sim.retireNativeUnheldTransmitter(native,actor,cleanup,false,false)))throw std::runtime_error("Menu stray dish removal unavailable");}
+  for(auto& sw:sim.switches){const auto& e=level->data.entities[sw.source];const double x=e.source[0]/65536.,z=e.source[2]/65536.;const bool besideRank=std::any_of(level->gridScenery.begin(),level->gridScenery.end(),[&](const auto& sign){return rankSign(sign.type)&&std::hypot(sign.x+.5-x,sign.z+.5-z)<=4;});if(!besideRank)continue;sim.actorOwners.retireStatic(sw.source,{0});level->retireStaticGroup(sw.source);for(size_t i=0;i<sim.physics.world.sourceObstacles.size();i++){const auto& binding=sim.physics.world.sourceObstacles[i];if(binding[0]==1&&binding[1]==sw.source)sim.physics.obstacleAlive[i]=false;}}
+  for(auto& sign:level->gridScenery)if(rankSign(sign.type))sign.flags|=2u;
+  sim.flushSceneryRemovals();sim.render(nullptr,1,{},true);
  }
  ~State(){if(texture)SDL_DestroyTexture(texture);mission.reset();responses.reset();scene.reset();simulation.reset();audio.close();}
  Point project(double x,double y,double z)const{return {(x-z)*24+(simulation->physics.world.dimension-1)*24+48,(x+z)*12+234-y*(6*7.9289566e-05*65536)};}
@@ -101,6 +125,11 @@ struct MenuLevelBackdrop::State {
  void position(){const double t=distance>0?std::clamp(elapsed*speed/distance,0.,1.):0;camera.x=from.x+(to.x-from.x)*t;camera.y=from.y+(to.y-from.y)*t;}
  bool finished()const{return distance>0&&elapsed*speed>=distance;}
  static int quietVolume(int value){return std::clamp(value,0,100)/10;}
+ static void balanceMenuAudio(WorldAudioData& cache){
+  // Private spectator PCM only: lift quiet clips at most25percent, reduce loud
+  // clips at most25percent, and cap sample peaks. Original game/music assets stay intact.
+  for(auto& clip:cache.clips){double squares=0;int peak=0;for(size_t p=0;p+1<clip.pcm.size();p+=2){const int sample=int16_t(uint16_t(clip.pcm[p])|uint16_t(clip.pcm[p+1])<<8);squares+=double(sample)*sample;peak=std::max(peak,std::abs(sample));}if(!peak)continue;const double rms=std::sqrt(squares/(clip.pcm.size()/2));const double gain=std::min(std::clamp(6000./std::max(1.,rms),.75,1.25),24576./peak);for(size_t p=0;p+1<clip.pcm.size();p+=2){const int sample=int16_t(uint16_t(clip.pcm[p])|uint16_t(clip.pcm[p+1])<<8);const int16_t value=int16_t(std::lround(sample*gain));clip.pcm[p]=uint8_t(value);clip.pcm[p+1]=uint8_t(uint16_t(value)>>8);}}
+ }
  CarrierRenderMotion::Pose captureMotion()const{auto pose=CarrierRenderMotion::capture(motionCamera,simulation->carrier,&simulation->physics);simulation->captureNativeFinaleRenderMotion(pose);return pose;}
  void advance(double dt,int effectsVolume){
   ProductionScope production;

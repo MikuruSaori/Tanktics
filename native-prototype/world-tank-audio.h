@@ -60,6 +60,7 @@ struct TankAudio {
  std::shared_ptr<void> responseLifetime=std::make_shared<int>(0);
  bool nativeResponseMode=false;std::function<int(int)> responseIdentity,responseOwner;std::function<void(int)> immediateAttackResponse;
  NativeTankResponsePolicy nativeResponses{responses,groupResponseCooldown,damageResponseCountdown};
+ std::function<bool(int,int)> responseAudible; // Optional spectator gate, keyed by native actor UID and response event.
  //4065a0 initializes pitch step from response67 sample rate /24.
  static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
@@ -74,7 +75,7 @@ struct TankAudio {
  //Explicit source profile; legacy Training/inspection keeps its accepted
  //event adapter until the native frame owns response production and ticking.
  bool enableNativeResponses(){if(!audio.prepareCache())return false;const auto* base=audio.clip(4,67);if(!base||!responseIdentity||!responseOwner||!immediateAttackResponse)return false;nativeResponses.initialize(base->rate);nativeResponseMode=true;return true;}
- void playNativeResponse(const NativeTankResponsePolicy::Playback& event){audio.playResponse(4,event.sample(),std::min(127,int(event.volume))/127.0f,event.rate);}
+ void playNativeResponse(const NativeTankResponsePolicy::Playback& event){if(!responseAudible||responseAudible(event.unit,event.event))audio.playResponse(4,event.sample(),std::min(127,int(event.volume))/127.0f,event.rate);}
  bool requestNative(int group,int event,int parameter){if(!nativeResponseMode||group<0||group>=int(drive.c.stacks.size())||event<0||event>10||parameter<0||parameter>5)return false;const int unit=responseIdentity(group),owner=responseOwner(group);if(unit<0||unit>=512||owner<0||owner>255)return false;nativeResponses.request(unit,event,parameter,owner,drive.controlGroups.localOwner,audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);},immediateAttackResponse);return true;}
  void stepNativeResponses(){if(nativeResponseMode)nativeResponses.step(audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);});}
  bool request(int group,int event,int level=-1){
