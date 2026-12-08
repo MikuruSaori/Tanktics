@@ -1,3 +1,7 @@
+## Latest menu refinements installed — 2026-12-07
+
+PC900cf9ff and Android64ee84dc now implement weighted menu-entry start followed by fixed chronological cycling, era-pure native teams with original enemy acquisition/traits, and the requested four original central Medieval patrol removals. Other original enemies remain. This is menu-only authoring within optional Live Menu Backdrop; baseline campaign unchanged. New validation/actual installed identities in PROGRESS.md; user acceptance pending.
+
 ## Weighted eras, varied menu formations and restored liquid surfaces —2026-12-07
 
 User-approved Live Menu Backdrop changes: shuffled20visit bag with Stone Age50percent,Medieval25,Industrial15,Future10; repeat eras may be adjacent and every visit still gets a new pan. This supersedes equal four-era no-repeat bags. Private spectator catalogue adds compact4part, medium5–7part and tall8–10part builds using prepared native components and only first-level weapons, respecting motor load. Compact-biased50/30/20size selection and compact fallback retain traffic flow. Normal liquid surfaces are now composited before native objects as in gameplay; no physics/hazard changes or added discovery. No new toggles or gameplay changes; delivery identity in PROGRESS.md.
