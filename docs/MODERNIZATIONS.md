@@ -1,3 +1,7 @@
+## Latest menu refinements installed — 2026-12-07
+
+PC900cf9ff and Android64ee84dc now implement weighted menu-entry start followed by fixed chronological cycling, era-pure native teams with original enemy acquisition/traits, and the requested four original central Medieval patrol removals. Other original enemies remain. This is menu-only authoring within optional Live Menu Backdrop; baseline campaign unchanged. New validation/actual installed identities in PROGRESS.md; user acceptance pending.
+
 ## Definitive menu rotation — 2026-12-07
 
 Live Menu Backdrop chooses its starting era on each entry with50/25/15/10percent Stone Age/Medieval/Industrial/Future weights, then cycles chronologically through all four and repeats. It does not reroll between pans. Similar pan lengths, randomized crossings and first campaign levels remain. This supersedes prior weighted bags and visit-frequency experiments. Implemented/tested source; delivery pending alongside era-pure tank/native behavior corrections.
