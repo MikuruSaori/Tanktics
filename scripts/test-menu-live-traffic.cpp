@@ -1,4 +1,5 @@
 #define TANKTICS_WORLD_LIBRARY
+#include <numeric>
 #include "../native-prototype/world-preview.cpp"
 int main(int argc,char** argv){try{
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO))throw std::runtime_error(SDL_GetError());
@@ -17,6 +18,16 @@ int main(int argc,char** argv){try{
   check(scene.audio.clipCount()==182,"Menu balance retains every original effect sample");for(int event:{7,8,10})check(!scene.responses->responseAudible(-1,event),"Menu mutes damage, power-off and power-on responses");
   for(int ref=0;ref<int(scene.mission->actors.sources.size());ref++){const int source=scene.mission->actors.sources[ref];if(source>=0&&scene.level->sourceRetired(source))check(!scene.mission->fields.fields[ref].active&&!scene.mission->fieldOwners.active(ref),"Removed gameplay objects leave no floating protection wrapper");}
   if(argc>4&&std::string(argv[4])=="startup-only"){++setups;continue;}
+  if(argc>4&&std::string(argv[4])=="liquids-only"){
+   scene.layout(argc>3?std::stoi(argv[3]):1040);auto& sim=*scene.simulation;int witnesses=0;
+   for(const auto& water:scene.level->waters){check(!water.polygons.empty(),"Each authored liquid material has actual surface geometry");const auto& polygon=water.polygons.front();if(water.type==6)sim.liquidSurfaces[polygon.group].add(1);
+    for(int sample=0;sample<3;sample++){sim.advanceRoutes(2048,0);sim.step();sim.render(nullptr,1,{},true);const auto vertices=waterVertices(water,polygon,sim.liquidSurfaceTicks);double x=0,y=0;for(const auto& v:vertices){x+=v.x*.25;y+=v.y*.25;}scene.camera.x=x-scene.width*.5;scene.camera.y=y-240;const auto knowledge=sim.physics.liquidKnowledge.masks;scene.paint();check(knowledge==sim.physics.liquidKnowledge.masks,"Backdrop surface rendering does not invent hazard discovery");
+     const int edge=sim.nativeResources->graphicView->byte(0x41),width=scene.width+edge*2,height=480+edge*2;Camera view=scene.camera;view.x-=edge;view.y-=edge;view.right=width;view.bottom=height;WorldSky::View sky{0,0,width,height,width,height,0,0};std::vector<uint8_t> expected(size_t(width)*height);GameplayWorldRasterScope raster(width,height);check(indexedWorldFrame(scene.level->world,view,expected,width,height,width,&sky,false),"Actual liquid reference starts with normal terrain");const auto dry=expected;sim.drawWater(int(view.x),int(view.y),nullptr,0,expected.data(),width,false);const auto changed=std::inner_product(dry.begin(),dry.end(),expected.begin(),size_t(0),std::plus<size_t>(),[](uint8_t a,uint8_t b){return size_t(a!=b);});if(changed)++witnesses;if(water.type!=6)check(changed>0,"Authored liquid surface contributes visible pixels over terrain");
+     check(sim.renderNativeWorldObjectPixels(scene.motionCamera,view,width,height,false,sky,false,expected,&scene.renderMotion,scene.simulationTime/.049),"Liquid reference uses the normal gameplay terrain-liquid-object order");bool equal=true;for(int row=0;row<480;row++)equal&=std::equal(scene.indices.begin()+size_t(row)*scene.width,scene.indices.begin()+size_t(row+1)*scene.width,expected.begin()+size_t(row+edge)*width+edge);check(equal,"Menu surface pixels match normal gameplay composition at the identical camera");
+    }
+   }
+   check(witnesses>0,"Each era visibly renders its actual liquid surfaces");auto* surface=SDL_CreateSurfaceFrom(scene.width,480,SDL_PIXELFORMAT_ARGB8888,scene.pixels.data(),scene.width*4);check(surface&&SDL_SaveBMP(surface,(std::string(SDL_GetBasePath())+"menu-liquid-era"+std::to_string(era)+".bmp").c_str()),"Capture actual liquid backdrop");SDL_DestroySurface(surface);++setups;std::cout<<"liquid era="<<era<<" materials="<<scene.level->waters.size()<<" witnesses="<<witnesses<<std::endl;continue;
+  }
   scene.trafficMode=mode;scene.layout(argc>3?std::stoi(argv[3]):1040);while(!scene.prepareTraffic()){}
   auto& sim=*scene.simulation;size_t checked=0;const auto inspectArrivals=[&](){for(;checked<scene.traffic.size();checked++){const auto& unit=scene.traffic[checked];check(sim.actors.valid(unit.actor),"New arrival owns a real native wrapper");check(scene.trafficOutside(scene.trafficBounds(unit.group)),"Every whole tank is born beyond the current moving viewport");variants.insert({era,unit.type});
    for(int body:scene.level->components.stacks[unit.group])if(scene.level->components.pieces[body].kind==2)check(scene.trafficWeapons.count(scene.level->components.pieces[body].variant)!=0,"Every arrival weapon exists in original first-level data");
