@@ -1,3 +1,7 @@
+## Definitive menu rotation — 2026-12-07
+
+Live Menu Backdrop chooses its starting era on each entry with50/25/15/10percent Stone Age/Medieval/Industrial/Future weights, then cycles chronologically through all four and repeats. It does not reroll between pans. Similar pan lengths, randomized crossings and first campaign levels remain. This supersedes prior weighted bags and visit-frequency experiments. Implemented/tested source; delivery pending alongside era-pure tank/native behavior corrections.
+
 ## Weighted eras, varied menu formations and restored liquid surfaces —2026-12-07
 
 User-approved Live Menu Backdrop changes: shuffled20visit bag with Stone Age50percent,Medieval25,Industrial15,Future10; repeat eras may be adjacent and every visit still gets a new pan. This supersedes equal four-era no-repeat bags. Private spectator catalogue adds compact4part, medium5–7part and tall8–10part builds using prepared native components and only first-level weapons, respecting motor load. Compact-biased50/30/20size selection and compact fallback retain traffic flow. Normal liquid surfaces are now composited before native objects as in gameplay; no physics/hazard changes or added discovery. No new toggles or gameplay changes; delivery identity in PROGRESS.md.
