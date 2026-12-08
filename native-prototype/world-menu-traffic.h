@@ -9,6 +9,16 @@ std::unordered_map<int,int> trafficHealth;int trafficDamageHits=0,trafficKnockou
 std::vector<TrafficUnit> traffic;std::vector<int> trafficTypes;std::array<std::vector<int>,2> trafficOwnerTypes;std::set<int> trafficWeapons;
 int trafficTeamEra(int owner)const{const auto& catalog=*simulation->templateCatalog;const int head=catalog.component(3,owner);if(head<0)throw std::runtime_error("Menu team radar era unavailable");return catalog.components[head].era;}
 bool trafficCompatible(int type,int owner)const{const auto& catalog=*simulation->templateCatalog;const int expected=trafficTeamEra(owner);for(auto part:catalog.templates[type].parts){const int component=catalog.component(part[0],part[0]==3?owner:part[1]);if(component<0||catalog.components[component].era!=expected)return false;}return true;}
+bool trafficTankAlive(WorldActorLedger::Handle actor)const{
+ const auto& sim=*simulation;if(!sim.actors.valid(actor))return false;const int group=sim.actorOwners.wrapperForActor(actor);if(group<0||group>=int(sim.tanks.size())||!sim.tanks[group].live)return false;const auto stats=sim.drive.physicalStats(group);return stats.radar>=0&&level->components.pieces[stats.radar].active&&level->components.pieces[stats.radar].health.value>=0;
+}
+bool trafficTargetAlive(const SourceAttackTarget& target)const{
+ if(target.fixed||target.source>=0)return true;if(target.group>=0)return trafficTankAlive(target.actor);return target.body>=0&&target.body<int(level->components.pieces.size())&&simulation->actors.valid(target.actor)&&level->components.pieces[target.body].active&&level->components.pieces[target.body].health.value>=0;
+}
+bool releaseDefeatedTrafficTarget(int group){
+ auto& native=*mission->nativeCombat;if(!native.valid(group))return false;auto& state=native.get(group);const auto unit=std::find_if(traffic.begin(),traffic.end(),[&](const auto& u){return u.group==group&&!u.departed;});const bool defeated=(unit!=traffic.end()&&unit->attacking&&!trafficTankAlive(unit->target))||((state.current.actor.slot>=0||state.current.fixed)&&!trafficTargetAlive(state.current));if(!defeated)return false;
+ native.resetTarget(group,state);state.automatic=false;if(unit==traffic.end()){const auto resume=state.pendingMove.valid?state.pendingMove:state.move;if(resume.valid&&resume.target<0){if(!native.requestActorMovePacket(group,resume.x,resume.z,resume.radius))throw std::runtime_error("Menu original patrol continuation unavailable");}else if(!native.requestStop(group))throw std::runtime_error("Menu defeated-target stop unavailable");}else{unit->attacking=false;unit->target={};unit->nextAttackAt=elapsed+4;unit->nextExitSearch=elapsed+2;unit->lastProgress=elapsed;const auto& stack=level->components.stacks[group];if(!stack.empty()&&!continueTrafficExit(*unit,simulation->physics.position(stack.front()))&&!native.requestActorMovePacket(group,unit->route.exit.x,unit->route.exit.z,0))throw std::runtime_error("Menu defeated-target continuation unavailable");}return true;
+}
 bool trafficEngaged(const TrafficUnit& unit)const{if(unit.attacking)return true;const auto& sim=*simulation;const int group=unit.group;if(group<0||group>=int(sim.acquisition.size())||!mission->nativeCombat->valid(group)||!mission->nativeCombat->get(group).automatic||!sim.acquisition[group].target.valid())return false;TankExplicitAttack::Target facts;ContactVector point;return mission->nativeCombat->targets.observe(mission->nativeCombat->get(group).current,facts,point)&&facts.live&&facts.allowed;}
 int trafficMode=-1,trafficPrepareAttempts=0,trafficPlacementRetries=0,trafficVisible=0,trafficDeparted=0,trafficAttacks=0;bool trafficReady=false,trafficCatalogReady=false;std::function<void(int)> trafficOriginalController;
 uint32_t trafficRandom(){return roll();}
@@ -90,9 +100,13 @@ void trafficCatalog(){
  std::stable_sort(trafficTypes.begin(),trafficTypes.end(),[&](int a,int b){return catalog.templates[a].parts.size()<catalog.templates[b].parts.size();});
  trafficCatalogReady=true;
  trafficOriginalController=sim.tankControllerStep;sim.tankControllerStep=[this](int group){
+  // Exclude defeated wrappers and dying parts only in the menu spectator simulation.
+  for(auto& entry:simulation->tankTargets.slots)if(entry.identity>=0&&!trafficTankAlive(simulation->actorOwners.wrapper(entry.identity)))entry.excluded=true;
+  std::vector<int> dying;for(int body:simulation->componentTargets.slots)if(body>=0&&body<int(level->components.pieces.size())&&(level->components.pieces[body].health.value<0||!trafficTankAlive(simulation->actorOwners.wrapper(level->components.pieces[body].group))))dying.push_back(body);for(int body:dying)simulation->componentTargets.erase(body);
+  if(releaseDefeatedTrafficTarget(group))return;
   const auto unit=std::find_if(traffic.begin(),traffic.end(),[&](const auto& v){return v.group==group&&!v.departed;});
   const bool runner=unit!=traffic.end()&&(trafficEvents[unit->event].mode==5||trafficEvents[unit->event].mode==6||trafficEvents[unit->event].mode==7)&&size_t(unit-traffic.begin())==trafficEvents[unit->event].first;
-  if(unit==traffic.end()||unit->owner==1||(trafficEvents.at(unit->event).armed&&!runner)){if(trafficOriginalController)trafficOriginalController(group);return;}
+  if(unit==traffic.end()||unit->owner==1||(trafficEvents.at(unit->event).armed&&!runner)){if(trafficOriginalController)trafficOriginalController(group);releaseDefeatedTrafficTarget(group);return;}
   auto& native=*mission->nativeCombat;if(simulation->paused||!native.valid(group))return;native.rejectOverload(group);if(!native.valid(group))return;
   if(!simulation->actorReady(group)||simulation->tanks[group].deployment.active()){if(trafficOriginalController)trafficOriginalController(group);return;}
   auto& state=native.get(group);native.stepScriptMove(group,state);
@@ -180,7 +194,7 @@ void stepTraffic(){
   if(!sim.actors.valid(unit.actor)||unit.group>=int(level->components.stacks.size())||level->components.stacks[unit.group].empty()){unit.departed=true;continue;}
   const auto bounds=trafficBounds(unit.group);if(trafficExposed(bounds)){lastTrafficVisible=elapsed;if(!unit.seen){unit.seen=true;++trafficVisible;if(event.firstVisible<0)event.firstVisible=elapsed;}}
   const int root=level->components.stacks[unit.group].front();const auto point=sim.physics.position(root);
-  if(unit.attacking&&(!sim.actors.valid(unit.target)||!sim.drive.actorStats(unit.group).weapons)){unit.attacking=false;unit.target={};unit.nextAttackAt=elapsed+4;unit.nextExitSearch=elapsed;continueTrafficExit(unit,point);}
+  if(unit.attacking&&(!trafficTankAlive(unit.target)||!sim.drive.actorStats(unit.group).weapons)){native.resetTarget(unit.group,native.get(unit.group));native.get(unit.group).automatic=false;unit.attacking=false;unit.target={};unit.nextAttackAt=elapsed+4;unit.nextExitSearch=elapsed;continueTrafficExit(unit,point);}
   if(unit.attacking)unit.travelledAfterAttack=std::hypot(point.x-unit.attackStart.x,point.z-unit.attackStart.z);
   if(unit.seen&&trafficOutside(bounds,64)){if(retireTraffic(unit.group)){unit.departed=true;++trafficDeparted;}else if(!unit.cleanupDeferred){unit.cleanupDeferred=true;SDL_Log("Menu offscreen teardown waiting era=%d event=%d group=%d",era,unit.event,unit.group);}continue;}
   if(std::hypot(point.x-unit.progressPoint.x,point.z-unit.progressPoint.z)>=.2){unit.progressPoint=point;unit.lastProgress=elapsed;}
@@ -191,7 +205,7 @@ void stepTraffic(){
   if(shown[0]&&shown[1])event.armed=true;if(!event.armed)continue;
   for(size_t i=event.first;i<event.first+event.created;i++){auto& follower=traffic[i];if(follower.departed||trafficEngaged(follower)||!follower.seen||elapsed<follower.nextAttackAt)continue;
    if(event.mode==5&&follower.owner!=1)continue;if(event.mode==6&&follower.owner!=0)continue;if(event.mode==7&&i!=event.first+1)continue;
-   for(auto& leader:traffic){if(leader.event!=int(e)||leader.owner==follower.owner||leader.departed||!leader.seen||!sim.actors.valid(leader.actor)||level->components.stacks[leader.group].empty())continue;
+   for(auto& leader:traffic){if(leader.event!=int(e)||leader.owner==follower.owner||leader.departed||!leader.seen||!trafficTankAlive(leader.actor)||level->components.stacks[leader.group].empty())continue;
     const int target=level->components.stacks[leader.group].front();if(!native.request(follower.group,target,true))throw std::runtime_error("Menu native pursuit attack unavailable");follower.attacking=true;follower.target=leader.actor;follower.attackStart=sim.physics.position(level->components.stacks[follower.group].front());++trafficAttacks;break;
    }
   }
@@ -201,9 +215,10 @@ void stepTraffic(){
  for(size_t i=0;i<traffic.size();i++){auto& unit=traffic[i];const auto& event=trafficEvents[unit.event];const bool runner=(event.mode==5||event.mode==6||event.mode==7)&&i==event.first;
   if(unit.departed||trafficEngaged(unit)||runner||elapsed<unit.nextAttackAt||!sim.actorReady(unit.group)||!sim.drive.actorStats(unit.group).weapons||!trafficExposed(trafficBounds(unit.group))||level->components.stacks[unit.group].empty())continue;
   const auto point=sim.physics.position(level->components.stacks[unit.group].front());
-  for(auto& other:traffic){if(other.departed||other.owner==unit.owner||!sim.actors.valid(other.actor)||level->components.stacks[other.group].empty()||!trafficExposed(trafficBounds(other.group)))continue;const int target=level->components.stacks[other.group].front();const auto at=sim.physics.position(target);if(std::hypot(at.x-point.x,at.z-point.z)>12)continue;
+  for(auto& other:traffic){if(other.departed||other.owner==unit.owner||!trafficTankAlive(other.actor)||level->components.stacks[other.group].empty()||!trafficExposed(trafficBounds(other.group)))continue;const int target=level->components.stacks[other.group].front();const auto at=sim.physics.position(target);if(std::hypot(at.x-point.x,at.z-point.z)>12)continue;
    if(!native.request(unit.group,target,true))throw std::runtime_error("Menu incidental combat order unavailable");unit.attacking=true;unit.target=other.actor;unit.attackStart=point;trafficEvents[unit.event].armed=true;++trafficAttacks;break;
   }
  }
  trafficCasualties();
+ for(const auto& unit:traffic)if(!unit.departed)releaseDefeatedTrafficTarget(unit.group);
 }
