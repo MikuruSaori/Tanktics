@@ -823,3 +823,5 @@ Menu backdrop correction (2026-12-08): native crane/bird/magnet graphics and the
 Storm sequencing refinement (2026-12-08): six-second sky/terrain darkening completes before precipitation, followed by three dry seconds and a six-second rain/ambience fade-in. Ground impacts and tank drips wait with the rain; lightning waits until rain begins. Exit remains eight seconds. Sky transitions use 24 whole-sky palette color stages rather than a spatial pixel dissolve. Existing normal sky softness preview is separate and awaits approval before expansion.
 
 Rain lighting refinement (2026-12-08): full rainfall adds a subtle neutral12/256 map attenuation beyond the dry darkening, following the rain envelope. Peak lightning still restores original brightness.
+
+Approved cloud treatment and rain-drip cadence (2026-12-08): softer palette-blended, smoothly sampled daytime/dusk clouds match approved Clear Morning preview; night stars retained. Tank rain drips use three emitters at0.35–0.605s periods, approximately3x prior frequency, exclusively while rain is present.
