@@ -37,7 +37,7 @@ struct MenuLevelBackdrop::State {
   if(phase==1){balanceMenuAudio(preparedAudio);audio.open(std::move(preparedAudio));audio.setVolume(0);camera.reset(level->world);scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();sim.initializePlayableLevelEffects();return false;}
   if(phase==2){
    responses=std::make_unique<TankAudio>(sim.drive,audio);
-   responses->responseAudible=[this](int uid,int event){const int group=simulation->actorOwners.wrapperForActor(simulation->actors.handle(uid));return event!=7&&event!=8&&event!=10&&group>=0&&width>0&&trafficExposed(trafficBounds(group));};
+   responses->responseAudible=[this](int uid,int event){const int group=simulation->actorOwners.wrapperForActor(simulation->actors.handle(uid));return event!=5&&event!=6&&event!=7&&event!=8&&event!=10&&group>=0&&width>0&&trafficExposed(trafficBounds(group));};
    responses->deviceSources=[this](){return simulation->deviceAmbientSources();};
    responses->rank=[this](int group,int event){return simulation->tankResponseRank(group,event);};
    if(!sim.bindPlayableTankResponses(*responses,false))throw std::runtime_error("Menu campaign tank audio metadata unavailable");
