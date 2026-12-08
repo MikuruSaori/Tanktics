@@ -1,3 +1,7 @@
+## Menu follow-up installed PC/Android —2026-12-07
+
+The approved cleanup, forward traffic/recovery, native incidental combat/occasional knockout damage and menu-only audio balancing/muting are installed as PCd2c9a2fa/Android346cb30e. Crates/decorative signs remain. No gameplay rules/audio changes; optional backdrop toggle retained. User appearance/audio acceptance remains pending; no main/public promotion. Exact validation and installed artifacts in PROGRESS.md.
+
 ## Menu cleanup, traffic flow and cinematic casualties —2026-12-07
 
 Approved menu-only changes: forward single-destination/staggered traffic with actual no-progress recovery; incidental native combat across arrivals; occasional visible actual-hit knockout damage through normal part death/breakup. Remove initial friendly tanks, factories/output, receivers, loose/protected parts and powerups, rank signs/nearby buttons and stray dishes. Keep resource crates, decorative signs and all unlisted scenery/objects. Stop campaign objective updates after menu initialization while retaining native patrol/combat/scenery systems. Menu effects get per-clip quiet/loud balancing and peak limits; damage/power-off/power-on voices muted. Gameplay audio/damage/AI and menu OST unchanged. This remains part of optional default-on Live Menu Backdrop; installed build identity/pending delivery in PROGRESS.md.
