@@ -1,3 +1,7 @@
+## Menu original patrols and pair restoration — 2026-12-07
+
+Authored menu scenes now repeat retained original patrol waypoints through native movement packets while campaign objective scripts remain disabled. Original combat temporarily takes precedence. This repairs one-leg stopping in the StoneAge snow patrol without changing campaign AI. The Medieval menu now restores two opposite-corner original patrols and keeps the other two omitted. Focused actual native checks passed; combined delivery pending.
+
 ## Menu combat completion installed — 2026-12-07
 
 PCa778e19c and Androide88ff0da now stop targeting defeated tanks immediately after radar destruction, resume their routes/valid live combat, and ignore defeated tank wreck parts for menu acquisition. User-requested menu modernization only; normal gameplay targeting/AI unchanged. Focused friendly/enemy native death/movement tests, full Industrial pan and actual frontend passed; save/settings readback unchanged. User appearance acceptance pending.

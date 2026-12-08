@@ -184,8 +184,17 @@ void trafficCasualties(){
   }
  }
 }
+std::unordered_map<int,size_t> originalPatrolWaypoint;std::unordered_map<int,double> originalPatrolRetry;
+void stepOriginalMenuPatrols(){
+ auto& sim=*simulation;if(!mission||!mission->nativeCombat||sim.paused)return;auto& native=*mission->nativeCombat;
+ // The menu suppresses campaign objectives, so repeat only retained authored patrol waypoints.
+ for(const auto& tank:sim.activation.assemblies){const int group=tank.group;if(tank.source<0||tank.owner==sim.playerCarrier.owner||!native.valid(group)||!trafficTankAlive(sim.actorOwners.wrapper(group))||!sim.drive.actorStats(group).active||sim.tanks[group].deployment.active())continue;auto& state=native.get(group);const auto& points=state.patrol.points;if(points.size()<2||state.path||(sim.tanks[group].modes.flags&0x00c30600u)||elapsed<originalPatrolRetry[group])continue;if((state.current.fixed||state.current.actor.slot>=0)&&trafficTargetAlive(state.current))continue;if(native.commands.last([&](const auto& command){return NativePhysicalLinks::same(command.actor,state.actor);}))continue;
+  const auto point=sim.physics.position(level->components.stacks[group].front());const auto found=originalPatrolWaypoint.find(group);size_t index=0;if(found==originalPatrolWaypoint.end()){double nearest=1e30;for(size_t i=0;i<points.size();i++){const double distance=std::hypot(point.x-points[i][0],point.z-points[i][1]);if(distance<nearest){nearest=distance;index=i;}}}else index=found->second;const bool retry=found!=originalPatrolWaypoint.end()&&sim.drive.orders[group].result==DrivePathResult::Failed;bool chosen=false;for(size_t i=0;i<points.size();i++){const size_t candidate=(index+(retry?i:i+1))%points.size();if(std::hypot(point.x-points[candidate][0],point.z-points[candidate][1])<.5)continue;index=candidate;chosen=true;break;}if(!chosen)continue;
+  if(!native.requestActorMovePacket(group,points[index][0],points[index][1],0))throw std::runtime_error("Menu original patrol next-leg packet unavailable");originalPatrolWaypoint[group]=index;originalPatrolRetry[group]=elapsed+(retry?2:.5);
+ }
+}
 void stepTraffic(){
- auto& sim=*simulation;if(!trafficReady||!mission->nativeCombat)return;auto& native=*mission->nativeCombat;
+ auto& sim=*simulation;stepOriginalMenuPatrols();if(!trafficReady||!mission->nativeCombat)return;auto& native=*mission->nativeCombat;
  // Remember actual entry even if the tracks retired during the native visit.
  for(const auto& unit:traffic)if(!unit.departed&&unit.root>=0&&unit.root<int(level->components.pieces.size())){const auto& part=level->components.pieces[unit.root];const int pool=sim.physics.world.liquidRegion(part.x+part.offsetX,part.z+part.offsetZ);if(pool>=0)trafficObservedPools.insert(pool);}
  if(!trafficEvents.empty()&&trafficEvents.back().ready&&elapsed>=nextTrafficAt&&distance/speed-elapsed>8)beginTrafficEvent(int(trafficRandom()%8));
