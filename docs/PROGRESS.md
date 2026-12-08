@@ -1,3 +1,7 @@
+## Neutral rain darkening / transition hue correction — implementation 2026-12-08
+
+User reports unnatural green in sky transition and requests slightly darker rain environment. Candidate: existing installed PCcdca3082/Android3f2f6c36 normal weather entry/exit. Nearest-color native palette lookup could choose hues outside the original-to-neutral sky fade. Constrain transition lookup to source-target hue family or neutral gray, retain24global stages and exact original/storm endpoints. Overall weather attenuation now equal RGB channels (neutral brightness only), with rain-specific attenuation18/256 versus12/256. Keep6s darkening/3s dry hold/6s rain ramp, approved soft cloud skies and frequent rain-only tank drips. Focused hue rejection/native palette mapping and neutral RGB pixel checks, then combined PC/Android builds/delivery; no missing host dependency.
+
 ## Softer campaign clouds, frequent rain drips and wet lighting — PC/Android installed 2026-12-08
 
 User approved single Clear Morning softness preview; same treatment now applied to daytime/dusk cloud skies via normal indexed and legacy RGB renderer. Original profile colors/layout and night star fields retained. Three tank-only cosmetic drip emitters,0.35–0.605s periods, roughly3x prior emission; strictly rain-gated. Full rainfall adds subtle12/256 neutral map attenuation, fading with rain and lifting for peak lightning. Prior6s darkening/3s dry hold/6s rain entry and24whole-sky fade stages retained. No physics/liquid-actor change.
