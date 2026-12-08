@@ -1,3 +1,7 @@
+## Menu destruction voice correction installed — 2026-12-07
+
+PC eb78df27 / Android 4bd9c6e0 mute native friendly part-loss6 and tank-loss5 calls in the backdrop. Explosions, destruction effects and campaign voices remain unchanged. Real visible friendly native death603 checks and normal frontend66 passed; save/settings readbacks unchanged. User audio acceptance pending.
+
 ## Menu destruction voices — 2026-12-07
 
 User requests explosion effects retained but friendly part-destroyed calls removed from backdrop. Menu voice filter now includes component-loss6 and final-loss5 alongside existing damage/power responses7/8/10. Native explosion sound/effects and all campaign voices remain unchanged. Actual friendly native destruction witness passed603checks; delivery pending.
