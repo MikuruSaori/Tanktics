@@ -32,7 +32,7 @@ struct MenuLevelBackdrop::State {
   if(ready)return true;
   ProductionScope production;
   const int phase=prepareStage++;
-  if(phase==0){simulation=std::make_unique<LevelSimulation>(*level,true);return false;}
+  if(phase==0){simulation=std::make_unique<LevelSimulation>(*level,true);simulation->hideCarrierPresentation=true;return false;}
   auto& sim=*simulation;
   if(phase==1){balanceMenuAudio(preparedAudio);audio.open(std::move(preparedAudio));audio.setVolume(0);camera.reset(level->world);scene=std::make_unique<SourceSceneAudio>(sim,camera,audio);scene->bindWorldSound();sim.initializePlayableLevelEffects();return false;}
   if(phase==2){
