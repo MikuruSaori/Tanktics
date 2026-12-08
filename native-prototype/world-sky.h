@@ -70,7 +70,13 @@ struct WorldSky {
  }
  static int ditherThreshold(int x,int y){static constexpr uint8_t order[64]={0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21};return order[(y&7)*8+(x&7)]*4+2;}
  static uint8_t stormIndex(const StormTone& tone,int x,int y){return tone.blend>ditherThreshold(x,y)?tone.high:tone.low;}
- static uint8_t stormMix(uint8_t original,uint8_t cloud,double blend,int x,int y){return int(std::lround(std::clamp(blend,0.,1.)*256))>ditherThreshold(x+3,y+5)?cloud:original;}
+ // A shared whole-sky blend step; never a spatial dissolve of source pixels.
+ static const std::vector<uint8_t>& stormBlendTable(const std::vector<uint32_t>& palette,double blend){
+  static std::vector<uint32_t> previous;static std::array<std::vector<uint8_t>,25> cache;static std::vector<uint8_t> lookup;
+  if(previous!=palette){previous=palette;for(auto& table:cache)table.clear();lookup.resize(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int best=INT_MAX;for(int slot=0;slot<256;slot++){const auto c=palette[slot];const int dr=r-int((c>>16)&255),dg=g-int((c>>8)&255),db=b-int(c&255),d=dr*dr+dg*dg+db*db;if(d<best){best=d;lookup[i]=uint8_t(slot);}}}}
+  const int step=int(std::lround(std::clamp(blend,0.,1.)*24));auto& out=cache[step];if(!out.empty())return out;out.resize(65536);for(int a=0;a<256;a++)for(int b=0;b<256;b++){if(step==0){out[a*256+b]=uint8_t(a);continue;}if(step==24){out[a*256+b]=uint8_t(b);continue;}const auto x=palette[a],y=palette[b];const int r=(((x>>16)&255)*(24-step)+((y>>16)&255)*step)/24,g=(((x>>8)&255)*(24-step)+((y>>8)&255)*step)/24,z=((x&255)*(24-step)+(y&255)*step)/24;out[a*256+b]=lookup[(r>>3)*1024+(g>>3)*32+(z>>3)];}return out;
+ }
+ static uint32_t stormBlendRgb(uint32_t a,uint32_t b,double blend){const int step=int(std::lround(std::clamp(blend,0.,1.)*24));uint32_t out=0xff000000u;for(int shift:{0,8,16})out|=uint32_t((((a>>shift)&255)*(24-step)+((b>>shift)&255)*step)/24)<<shift;return out;}
 
  struct Pan {
   bool valid=false;double lastX=0,lastY=0,x=0,y=0;
