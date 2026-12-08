@@ -1,3 +1,7 @@
+## Original menu patrol update installed — 2026-12-07
+
+PCac83bb84/Android650090f0 now repeat original menu patrol waypoints, fixing the snow tank stopping after one leg, and restore the requested opposite-corner Medieval pair (two others remain removed). Native simulation and campaign AI unchanged. Focused original patrol/actor checks, full StoneAge menu pan and normal frontend passed; private saves/settings readback unchanged. User appearance acceptance pending.
+
 ## Menu original patrols and pair restoration — 2026-12-07
 
 Authored menu scenes now repeat retained original patrol waypoints through native movement packets while campaign objective scripts remain disabled. Original combat temporarily takes precedence. This repairs one-leg stopping in the StoneAge snow patrol without changing campaign AI. The Medieval menu now restores two opposite-corner original patrols and keeps the other two omitted. Focused actual native checks passed; combined delivery pending.
