@@ -299,6 +299,7 @@
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
+!/scripts/test-storm-surfaces.cpp
 !/scripts/test-thunderstorms.cpp
 !/scripts/test-training-triggers.cjs
 !/scripts/test-world-terrain.cjs

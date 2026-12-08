@@ -156,10 +156,11 @@ struct MenuLevelBackdrop::State {
   if(edge<=0||edge>32)throw std::runtime_error("Menu native frame inset unavailable");
   const int renderWidth=width+edge*2,renderHeight=480+edge*2;
   Camera overscan=camera;overscan.x-=edge;overscan.y-=edge;overscan.right=renderWidth;overscan.bottom=renderHeight;
-  GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};
+  GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};sky.storm=weather.active;
   overscanIndices.resize(size_t(renderWidth)*renderHeight);
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
   simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false);
+  weatherImpactsIndexed(level->world,weather,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth);
   LevelSimulation::NativeGraphicFrameFailure failure;
   if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
@@ -169,7 +170,7 @@ struct MenuLevelBackdrop::State {
   if(width!=canvas)layout(canvas);
   if(renderer!=target){if(texture)SDL_DestroyTexture(texture);texture=nullptr;renderer=target;}
   const Uint64 now=SDL_GetTicks();const double dt=clock?(now-clock)/1000.:0;clock=now;
-  advance(dt,effectsVolume);paint();weather.advance(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS));weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y);
+  advance(dt,effectsVolume);weather.advance(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS));paint();weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y);
   if(!texture){texture=SDL_CreateTexture(target,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);}
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());
   int w,h;SDL_RendererLogicalPresentation mode;SDL_GetRenderLogicalPresentation(target,&w,&h,&mode);

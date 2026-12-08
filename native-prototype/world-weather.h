@@ -7,16 +7,18 @@
 
 // Authored presentation modernization; owns no simulation state or native RNG.
 struct WorldThunderstorm {
- double time=0,nextFlash=4,flashAt=-100,thunderAt=-1;uint32_t rainSeed=1,randomState=0x71c39e25u;bool active=false;SDL_AudioStream* stream=nullptr;
+ double time=0,nextFlash=4,flashAt=-100,thunderAt=-1;uint32_t rainSeed=1,randomState=0x71c39e25u;bool active=false;SDL_AudioStream* stream=nullptr;SDL_AudioStream* rainStream=nullptr;
  WorldThunderstorm()=default;WorldThunderstorm(const WorldThunderstorm&)=delete;WorldThunderstorm& operator=(const WorldThunderstorm&)=delete;
- ~WorldThunderstorm(){if(stream)SDL_DestroyAudioStream(stream);}
+ ~WorldThunderstorm(){if(rainStream)SDL_DestroyAudioStream(rainStream);if(stream)SDL_DestroyAudioStream(stream);}
  uint32_t random(){randomState^=randomState<<13;randomState^=randomState>>17;randomState^=randomState<<5;return randomState;}
- static const std::vector<float>& thunder(){static const auto sound=[](){std::vector<float> out(22050*3);uint32_t seed=0x419e45u;double low=0,body=0;for(size_t i=0;i<out.size();++i){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;const double t=i/22050.,noise=(double(seed)/4294967295.)*2-1;low+=.018*(noise-low);body+=.15*(noise-body);const double envelope=(1-std::exp(-t*65))*std::exp(-t*1.5);out[i]=float(std::clamp((low*5+body*.5)*envelope,-.8,.8));}return out;}();return sound;}
+ static const std::vector<float>& thunder(){static const auto sound=[](){std::vector<float> out(22050*5);uint32_t seed=0x419e45u;double bass=0,body=0;for(size_t i=0;i<out.size();++i){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;const double t=i/22050.,noise=(double(seed)/4294967295.)*2-1;bass+=.006*(noise-bass);body+=.022*(noise-body);const double growl=.82+.18*std::sin(t*17)*std::sin(t*3.1),envelope=(1-std::exp(-t*9))*std::exp(-t*.75)*std::min(1.,(5-t)/.3);out[i]=float(std::clamp((bass*9+body*1.1)*envelope*growl,-.8,.8));}return out;}();return sound;}
+ static const std::vector<float>& rainfall(){static const auto sound=[](){constexpr int count=22050*4;std::vector<float> noise(count),out(count);uint32_t seed=0x735c392u;for(auto& sample:noise){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;sample=float(double(seed)/4294967295.*2-1);}double low=0,soft=0;for(int pass=0;pass<3;++pass)for(int i=0;i<count;++i){low+=.025*(noise[i]-low);soft+=.18*(noise[i]-soft);out[i]=float((noise[i]-low)*.2+soft*.3);}return out;}();return sound;}
+ void rainAudio(int volume,bool paused){if(!active||paused||volume<=0){if(rainStream){SDL_PauseAudioStreamDevice(rainStream);if(!active||volume<=0)SDL_ClearAudioStream(rainStream);}return;}if(!rainStream&&(SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)){SDL_AudioSpec spec{SDL_AUDIO_F32,1,22050};rainStream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);}if(rainStream){SDL_SetAudioStreamGain(rainStream,std::clamp(volume/128.f,0.f,1.f)*.12f);if(SDL_GetAudioStreamQueued(rainStream)<22050*int(sizeof(float))/2){const auto& clip=rainfall();SDL_PutAudioStreamData(rainStream,clip.data(),int(clip.size()*sizeof(float)));}SDL_ResumeAudioStreamDevice(rainStream);}}
  void advance(bool enabled,double dt,int volume,uint32_t seed=1,bool paused=false){
-  if(!enabled){active=false;time=0;nextFlash=4;flashAt=-100;thunderAt=-1;if(stream)SDL_ClearAudioStream(stream);return;}
+  if(!enabled){active=false;time=0;nextFlash=4;flashAt=-100;thunderAt=-1;if(stream)SDL_ClearAudioStream(stream);rainAudio(0,true);return;}
   if(!active){active=true;rainSeed=randomState=seed?seed:1;nextFlash=3+random()%400/100.;(void)thunder();}
   if(stream){SDL_SetAudioStreamGain(stream,std::clamp(volume/128.f,0.f,1.f)*.45f);if(paused)SDL_PauseAudioStreamDevice(stream);else SDL_ResumeAudioStreamDevice(stream);}
-  if(paused)return;time+=std::clamp(dt,0.,.1);
+  rainAudio(volume,paused);if(paused)return;time+=std::clamp(dt,0.,.1);
   if(time>=nextFlash){flashAt=time;thunderAt=time+.45+random()%110/100.;nextFlash=time+7+random()%900/100.;}
   if(thunderAt>=0&&time>=thunderAt){thunderAt=-1;if(volume>0){if(!stream&&(SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)){SDL_AudioSpec spec{SDL_AUDIO_F32,1,22050};stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);}if(stream){SDL_ClearAudioStream(stream);SDL_SetAudioStreamGain(stream,std::clamp(volume/128.f,0.f,1.f)*.45f);const auto& clip=thunder();SDL_PutAudioStreamData(stream,clip.data(),int(clip.size()*sizeof(float)));SDL_ResumeAudioStreamDevice(stream);}}}
  }
@@ -30,13 +32,18 @@ struct WorldThunderstorm {
   const double dx=time*rainXSpeed,dy=time*rainYSpeed;
   const int left=int(std::floor((worldX-dx-12)/128)),right=int(std::floor((worldX+view.w/scale-dx+12)/128));
   const int top=int(std::floor((worldY-dy-12)/128)),bottom=int(std::floor((worldY+view.h/scale-dy+12)/128));
-  for(int ty=top;ty<=bottom;++ty)for(int tx=left;tx<=right;++tx){const auto tile=hash(uint32_t(tx)*0x9e3779b9u^uint32_t(ty)*0x85ebca6bu^rainSeed);for(int i=0;i<7;++i){const auto h=hash(tile+uint32_t(i)*0x27d4eb2du);const double x=tx*128.+(h&65535)/512.+dx,y=ty*128.+(h>>16)/512.+dy;visit(tx,ty,i,x,y,view.x+(x-worldX)*scale,view.y+(y-worldY)*scale);}}
+  for(int ty=top;ty<=bottom;++ty)for(int tx=left;tx<=right;++tx){const auto tile=hash(uint32_t(tx)*0x9e3779b9u^uint32_t(ty)*0x85ebca6bu^rainSeed);for(int i=0;i<8;++i){const auto h=hash(tile+uint32_t(i)*0x27d4eb2du);const double x=tx*128.+(h&65535)/512.+dx,y=ty*128.+(h>>16)/512.+dy;visit(tx,ty,i,x,y,view.x+(x-worldX)*scale,view.y+(y-worldY)*scale);}}
+ }
+ // Tiny airborne flecks at impact points, not expanding water rings.
+ template<class Plot> void impactPixels(SDL_Rect view,double worldX,double worldY,Plot plot)const{
+  if(!active||view.w<=0||view.h<=0)return;const int left=int(std::floor((worldX-4)/64)),right=int(std::floor((worldX+view.w+4)/64)),top=int(std::floor((worldY-4)/64)),bottom=int(std::floor((worldY+view.h+4)/64));
+  for(int ty=top;ty<=bottom;++ty)for(int tx=left;tx<=right;++tx){const auto tile=hash(uint32_t(tx)*0x27d4eb2du^uint32_t(ty)*0x85ebca6bu^rainSeed);const double period=.72+(tile&255)/640.,clock=time+(tile>>8)%1000/1000.;const int cycle=int(std::floor(clock/period));const double age=clock-cycle*period;if(age>=.16)continue;const auto h=hash(tile^uint32_t(cycle)*0x9e3779b9u);const int x=int(std::lround(view.x+tx*64.+(h&65535)/1024.-worldX)),y=int(std::lround(view.y+ty*64.+(h>>16)/1024.-worldY));const auto pixel=[&](int px,int py){if(px>=view.x&&px<view.x+view.w&&py>=view.y&&py<view.y+view.h)plot(px,py,age/.16);};if(age<.035)pixel(x,y);else{pixel(x-1,y-(age>.1?2:1));pixel(x+1,y-(age>.1?2:1));if(age<.1)pixel(x,y);}}
  }
  void draw(void* pixels,int pitch,SDL_Rect view,double worldX=0,double worldY=0,double scale=1)const{
   if(!active||!pixels||view.w<=0||view.h<=0)return;const int flashValue=int(flash()*256);
   // Lightning lifts the storm tint back to the unmodified scene, never white.
   const int red=154+(256-154)*flashValue/256,green=168+(256-168)*flashValue/256,blue=190+(256-190)*flashValue/256;
   for(int y=view.y;y<view.y+view.h;++y){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=view.x;x<view.x+view.w;++x){const auto c=row[x];row[x]=(c&0xff000000u)|((((c>>16)&255)*red/256)<<16)|((((c>>8)&255)*green/256)<<8)|((c&255)*blue/256);}}
-  rainDrops(view,worldX,worldY,scale,[&](int,int,int,double,double,double x,double y){const int length=std::max(2,int(std::lround(9*scale)));for(int k=0;k<length;++k){const double tail=(length-1-k);const int xx=int(std::lround(x-tail*rainXSpeed/rainYSpeed)),yy=int(std::lround(y-tail));if(xx<view.x||xx>=view.x+view.w||yy<view.y||yy>=view.y+view.h)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(yy)*pitch);const auto c=row[xx];row[xx]=(c&0xff000000u)|((((c>>16)&255)*3+137)/4<<16)|((((c>>8)&255)*3+168)/4<<8)|(((c&255)*3+196)/4);}});
+  rainDrops(view,worldX,worldY,scale,[&](int,int,int,double,double,double x,double y){const int length=std::max(2,int(std::lround(9*scale)));for(int k=0;k<length;++k){const double tail=(length-1-k);const int xx=int(std::lround(x-tail*rainXSpeed/rainYSpeed)),yy=int(std::lround(y-tail));if(xx<view.x||xx>=view.x+view.w||yy<view.y||yy>=view.y+view.h)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(yy)*pitch);const auto c=row[xx];row[xx]=(c&0xff000000u)|((((c>>16)&255)*11+137*5)/16<<16)|((((c>>8)&255)*11+168*5)/16<<8)|(((c&255)*11+196*5)/16);}});
  }
 };
