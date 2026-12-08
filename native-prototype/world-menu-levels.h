@@ -147,6 +147,7 @@ struct MenuLevelBackdrop::State {
   GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};
   overscanIndices.resize(size_t(renderWidth)*renderHeight);
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
+  simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false);
   LevelSimulation::NativeGraphicFrameFailure failure;
   if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
@@ -176,8 +177,8 @@ MenuLevelBackdrop::MenuLevelBackdrop():seed(uint32_t(SDL_GetPerformanceCounter()
 MenuLevelBackdrop::~MenuLevelBackdrop()=default;
 int MenuLevelBackdrop::takeEra(){
  const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
- if(eraCursor==4){eraOrder={{0,1,2,3}};for(int i=3;i>0;--i)std::swap(eraOrder[i],eraOrder[random()%unsigned(i+1)]);if(eraOrder[0]==lastEra)std::swap(eraOrder[0],eraOrder[1+random()%3]);eraCursor=0;}
- return lastEra=eraOrder[eraCursor++];
+ if(eraCursor==20){for(int i=0;i<20;i++)eraOrder[i]=i<10?0:i<15?1:i<18?2:3;for(int i=19;i>0;--i)std::swap(eraOrder[i],eraOrder[random()%unsigned(i+1)]);eraCursor=0;}
+ return eraOrder[eraCursor++];
 }
 void MenuLevelBackdrop::suspend(){preload.reset();prepared.reset();state.reset();}
 void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){

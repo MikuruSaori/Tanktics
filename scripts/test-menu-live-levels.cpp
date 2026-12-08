@@ -33,14 +33,14 @@ int main(){try{
  check(smoothPixelWitnesses>0,"Actual moving patrol pixels interpolate between fixed updates");
  {auto* window=SDL_CreateWindow("Menu preload regression",1040,480,SDL_WINDOW_HIDDEN);check(window,"Preload test window");auto* renderer=SDL_CreateRenderer(window,"software");check(renderer,"Preload test renderer");
   {MenuLevelBackdrop menu;menu.seed=0x13572468;{const auto deadline=SDL_GetTicks()+20000;while(!menu.draw(renderer,0)&&SDL_GetTicks()<deadline&&!menu.unavailable)SDL_Delay(2);check(bool(menu.state),"Initial era asynchronously preloads before first live draw");}double maxPreparationMs=0,maxSwapMs=0;int swaps=0;
-   std::set<int> seen{menu.state->era};int previousEra=menu.state->era;
+
    for(int visit=0;visit<7;++visit){
     menu.state->elapsed=1.01;const auto active=menu.state.get();bool prepared=false;int frames=0;
     const auto deadline=SDL_GetTicks()+20000;
     while(SDL_GetTicks()<deadline){menu.state->clock=SDL_GetTicks()-49;const auto start=SDL_GetTicksNS();check(menu.draw(renderer,0),"Menu stays drawable while preparing next era");maxPreparationMs=std::max(maxPreparationMs,(SDL_GetTicksNS()-start)/1e6);check(menu.state.get()==active,"Preload retains current native world until pan finishes");check(tankticsNativeProductionAttempts==productionBefore,"Concurrent preparation cannot alter gameplay production counter");++frames;
      if(menu.prepared&&menu.prepared->ready&&menu.prepared->width==1040&&menu.prepared->trafficReady){prepared=true;break;}SDL_Delay(2);
     }
-    check(prepared,"Next genuine era fully prepares before transition");const int target=menu.prepared->era;if(seen.size()==4)seen.clear();check(target!=previousEra&&seen.insert(target).second,"Shuffled era bag visits each era once without boundary repeat");previousEra=target;check(menu.prepared->audio.volume()==0,"Inactive era remains silent");check(menu.prepared->prepareStage==20,"Inactive era keeps exactly original startup visits");const auto next=menu.prepared.get();menu.state->elapsed=menu.state->distance/MenuLevelBackdrop::State::speed;
+    check(prepared,"Next genuine era fully prepares before transition");const int target=menu.prepared->era;check(target>=0&&target<4,"Weighted shuffle preloads only first campaign eras");check(menu.prepared->audio.volume()==0,"Inactive era remains silent");check(menu.prepared->prepareStage==20,"Inactive era keeps exactly original startup visits");const auto next=menu.prepared.get();menu.state->elapsed=menu.state->distance/MenuLevelBackdrop::State::speed;
     const auto start=SDL_GetTicksNS();check(menu.draw(renderer,0),"Ready era swaps without synchronous loading");maxSwapMs=std::max(maxSwapMs,(SDL_GetTicksNS()-start)/1e6);check(menu.state.get()==next&&menu.state->era==target,"Transition uses prepared world instead of rebuilding");check(!menu.prepared&&!menu.preload,"Transition transfers sole prepared ownership");check(menu.state->elapsed==0,"Prepared pan starts at origin without age jump");++swaps;
    }
    menu.state->elapsed=1.01;check(menu.draw(renderer,0)&&bool(menu.preload),"Next decode is pending for cancellation check");menu.suspend();check(!menu.state&&!menu.prepared&&!menu.preload,"Gameplay entry releases active and pending worlds before next host");std::cout<<"Preload swaps="<<swaps<<" maxPreparationMs="<<maxPreparationMs<<" maxSwapMs="<<maxSwapMs<<'\n';

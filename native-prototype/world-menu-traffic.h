@@ -72,7 +72,17 @@ void trafficCatalog(){
  if(trafficCatalogReady)return;auto& sim=*simulation;
  for(const auto& e:level->data.entities)if((e.role==1||e.role==3)&&e.kind==2)trafficWeapons.insert(e.subtype);
  if(!sim.templateCatalog)sim.templateCatalog=std::make_unique<TankTemplateCatalog>(decodeTankTemplates(levelBytes(level->def.name,"-tank-templates.bin"),levelBytes(level->def.name,"-tank-template-components.bin"),level->def.index,level->def.dimension));
- for(int type=0;type<int(sim.templateCatalog->templates.size());type++){bool tracks=false,engine=false,weapon=false,allowed=true;for(auto part:sim.templateCatalog->templates[type].parts){tracks|=part[0]==0;engine|=part[0]==1;if(part[0]==2){weapon=true;allowed&=trafficWeapons.count(part[1])!=0;}}if(tracks&&engine&&weapon&&allowed)trafficTypes.push_back(type);}
+ for(int type=0;type<int(sim.templateCatalog->templates.size());type++){bool tracks=false,engine=false,weapon=false,radar=false,allowed=true;int power=0,load=0;for(auto part:sim.templateCatalog->templates[type].parts){tracks|=part[0]==0;engine|=part[0]==1;radar|=part[0]==3;if(part[0]==1)power+=sim.drive.data.engines.at(part[1]);if(part[0]==2){weapon=true;load+=sim.drive.data.weapons.at(part[1]);allowed&=trafficWeapons.count(part[1])!=0;}}if(tracks&&engine&&weapon&&radar&&allowed&&power>=load)trafficTypes.push_back(type);}
+ // Authored menu formations reuse only prepared native components. Original
+ // campaign templates and their indices stay intact in this private catalogue.
+ auto& catalog=*sim.templateCatalog;std::array<std::vector<uint8_t>,3> choices;
+ for(int type:trafficTypes)for(auto part:catalog.templates[type].parts)if(part[0]<3&&std::find(choices[part[0]].begin(),choices[part[0]].end(),part[1])==choices[part[0]].end())choices[part[0]].push_back(part[1]);
+ if(!choices[0].empty()&&!choices[1].empty()&&!choices[2].empty())for(int attempt=0;attempt<2048&&catalog.templates.size()<64;attempt++){
+  const int band=attempt%10,motors=band<5?1:band<8?1+int(trafficRandom()%2):3,guns=band<5?1:band<8?1+int(trafficRandom()%3):4+int(trafficRandom()%2);const uint8_t track=choices[0][trafficRandom()%choices[0].size()],motor=choices[1][trafficRandom()%choices[1].size()];int capacity=motors*sim.drive.data.engines.at(motor);if(motors+guns+2>10||capacity<=0)continue;
+  TankTemplateCatalog::Template build;build.offset=catalog.templates.empty()?0:catalog.templates.back().offset+1;build.parts.push_back({0,track});for(int i=0;i<motors;i++)build.parts.push_back({1,motor});
+  int minimum=255;for(auto gun:choices[2])minimum=std::min(minimum,int(sim.drive.data.weapons.at(gun)));bool valid=true;for(int i=0;i<guns;i++){std::vector<uint8_t> allowed;for(auto gun:choices[2])if(sim.drive.data.weapons.at(gun)<=capacity-minimum*(guns-i-1))allowed.push_back(gun);if(allowed.empty()){valid=false;break;}const auto gun=allowed[trafficRandom()%allowed.size()];build.parts.push_back({2,gun});capacity-=sim.drive.data.weapons.at(gun);}if(!valid)continue;build.parts.push_back({3,0});
+  if(std::any_of(catalog.templates.begin(),catalog.templates.end(),[&](const auto& old){return old.parts==build.parts;}))continue;trafficTypes.push_back(int(catalog.templates.size()));catalog.templates.push_back(std::move(build));
+ }
  std::stable_sort(trafficTypes.begin(),trafficTypes.end(),[&](int a,int b){return sim.templateCatalog->templates[a].parts.size()<sim.templateCatalog->templates[b].parts.size();});
 
  trafficCatalogReady=true;
@@ -100,7 +110,7 @@ bool prepareTraffic(){
  auto types=trafficTypes;const bool convoy=mode==2||mode==3;
  const auto chassis=[&](int type){for(auto p:simulation->templateCatalog->templates[type].parts)if(p[0]==0)return int(p[1]);return -1;};
  if(convoy&&index){const int track=chassis(traffic[event.first].type);types.erase(std::remove_if(types.begin(),types.end(),[&](int type){return chassis(type)!=track;}),types.end());}
- const bool big=((index+mode)&1)!=0&&event.retries<3;const size_t band=std::max<size_t>(1,(types.size()+1)/2);const int type=types[(big?types.size()-band:0)+trafficRandom()%band];
+ const int sizeBand=event.retries>=3?0:int(trafficRandom()%10);auto sized=types;sized.erase(std::remove_if(sized.begin(),sized.end(),[&](int type){const auto count=simulation->templateCatalog->templates[type].parts.size();return sizeBand<5?count!=4:sizeBand<8?(count<5||count>7):count<8;}),sized.end());if(!sized.empty())types=std::move(sized);const int type=types[trafficRandom()%types.size()];
  const int owner=mode==0||mode==2?0:mode==1||mode==3?1:mode==5?(index==0?0:1):mode==6?(index==0?1:0):index%2;
  const int group=simulation->constructTankTemplate(type,owner);if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
  TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):-1;
