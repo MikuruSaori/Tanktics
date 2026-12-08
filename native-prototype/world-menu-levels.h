@@ -156,11 +156,12 @@ struct MenuLevelBackdrop::State {
   if(edge<=0||edge>32)throw std::runtime_error("Menu native frame inset unavailable");
   const int renderWidth=width+edge*2,renderHeight=480+edge*2;
   Camera overscan=camera;overscan.x-=edge;overscan.y-=edge;overscan.right=renderWidth;overscan.bottom=renderHeight;
-  GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};sky.storm=weather.active;
+  GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};sky.storm=weather.active;sky.stormBlend=weather.intensity;
   overscanIndices.resize(size_t(renderWidth)*renderHeight);
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
   simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false);
   weatherImpactsIndexed(level->world,weather,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth);
+  simulation->drawWeatherTankDrips(weather,motionCamera,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth,&renderMotion,simulationTime/.049);
   LevelSimulation::NativeGraphicFrameFailure failure;
   if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
@@ -207,7 +208,7 @@ bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume,bool thund
  int w=0,h=0;if(unavailable||!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return false;
  try{
   const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);prepare(renderer);if(unavailable)return false;
-  if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas&&prepared->trafficReady){state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
+  if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas&&prepared->trafficReady){if(state)prepared->weather.inherit(state->weather);state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
   if(!state)return false;
   const int volume=(SDL_GetWindowFlags(SDL_GetRenderWindow(renderer))&SDL_WINDOW_INPUT_FOCUS)?effectsVolume:0;
   state->draw(renderer,canvas,volume,thunderstorms);return true;

@@ -59,6 +59,19 @@ struct WorldSky {
  }
  static const std::vector<uint32_t>& indexedTexture(const std::vector<uint32_t>& palette,int level=-1){static std::vector<uint32_t> previous,result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;const auto& indices=indexedTextureIndices(palette,level);result.resize(indices.size());for(size_t i=0;i<indices.size();++i)result[i]=palette[indices[i]];previous=palette;previousLevel=level;return result;}
 
+ // Storm clouds need continuous neutral tones: nearest palette colors otherwise
+ // form hard blue/gray contour bands. Dither at display-pixel scale, not4px texels.
+ struct StormTone{uint8_t low=0,high=0,blend=0;};
+ static const std::vector<StormTone>& stormTones(const std::vector<uint32_t>& palette){
+  static std::vector<uint32_t> previous;static std::vector<StormTone> result;if(previous==palette&&!result.empty())return result;
+  std::vector<std::pair<int,int>> gray;for(int i=0;i<int(palette.size());i++){const auto c=palette[i];const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;if(std::max({r,g,b})-std::min({r,g,b})<=12)gray.push_back({(r+g+b)/3,i});}if(gray.size()<2)for(int i=0;i<int(palette.size());i++){const auto c=palette[i];gray.push_back({int((((c>>16)&255)*54+((c>>8)&255)*183+(c&255)*19)/256),i});}std::sort(gray.begin(),gray.end());if(gray.empty())throw std::runtime_error("Storm sky requires palette colors");
+  std::array<StormTone,256> ramp{};for(int value=0;value<256;value++){auto upper=std::lower_bound(gray.begin(),gray.end(),std::pair<int,int>{value,-1});if(upper==gray.end())upper=std::prev(gray.end());auto lower=upper;if(lower!=gray.begin()&&lower->first>value)--lower;const int span=upper->first-lower->first;const double weight=span?std::clamp(double(value-lower->first)/span,0.,1.):0;ramp[value]={uint8_t(lower->second),uint8_t(upper->second),uint8_t(std::lround(weight*255))};}
+  const auto& source=texture(stormLevel);result.resize(source.size());for(size_t i=0;i<source.size();i++){const auto c=source[i];const int luminance=(((c>>16)&255)*54+((c>>8)&255)*183+(c&255)*19)/256;result[i]=ramp[luminance];}previous=palette;return result;
+ }
+ static int ditherThreshold(int x,int y){static constexpr uint8_t order[64]={0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21};return order[(y&7)*8+(x&7)]*4+2;}
+ static uint8_t stormIndex(const StormTone& tone,int x,int y){return tone.blend>ditherThreshold(x,y)?tone.high:tone.low;}
+ static uint8_t stormMix(uint8_t original,uint8_t cloud,double blend,int x,int y){return int(std::lround(std::clamp(blend,0.,1.)*256))>ditherThreshold(x+3,y+5)?cloud:original;}
+
  struct Pan {
   bool valid=false;double lastX=0,lastY=0,x=0,y=0;
   void anchor(double cx,double cy){lastX=cx;lastY=cy;valid=true;}
@@ -66,7 +79,7 @@ struct WorldSky {
   void rebase(double dx,double dy){if(valid){lastX+=dx;lastY+=dy;}}
  };
  struct View {
-  int left=0,top=0,width=1,height=1,sourceWidth=1,sourceHeight=1;double motionX=0,motionY=0;bool storm=false;
+  int left=0,top=0,width=1,height=1,sourceWidth=1,sourceHeight=1;double motionX=0,motionY=0;bool storm=false;double stormBlend=1;
   static int displayAxis(int sample,int origin,int output,int source){if(output<1||source<1)throw std::runtime_error("Invalid sky viewport");const int n=(sample-origin)*output;return origin+(n>=0?(n+source-1)/source:-((-n)/source));}
   int displayX(int x)const{return displayAxis(x,left,width,sourceWidth);}
   int displayY(int y)const{return displayAxis(y,top,height,sourceHeight);}
