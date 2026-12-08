@@ -1,3 +1,7 @@
+## Menu combat completion installed — 2026-12-07
+
+PCa778e19c and Androide88ff0da now stop targeting defeated tanks immediately after radar destruction, resume their routes/valid live combat, and ignore defeated tank wreck parts for menu acquisition. User-requested menu modernization only; normal gameplay targeting/AI unchanged. Focused friendly/enemy native death/movement tests, full Industrial pan and actual frontend passed; save/settings readback unchanged. User appearance acceptance pending.
+
 ## Menu combat completion — 2026-12-07
 
 Intentional Live Menu Backdrop behavior: tanks stop attacking a defeated tank as soon as its radar is destroyed, even while native death cleanup retains the wrapper. Survivors resume ordinary routes or engage a different live target; destroyed wreck parts are not new menu combat targets. Applies only to authored menu scenery, preserving gameplay AI. Implemented and focused native regressions passed; installation pending.
