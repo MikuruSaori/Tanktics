@@ -97,6 +97,7 @@ struct TrainingSceneHost {
  void toggleWidescreen(int format=0){const bool enabled=!(widescreen&&wideFormat==format);widescreen=enabled;wideFormat=enabled?format:0;if(widescreenChanged)widescreenChanged(widescreen,wideFormat);}
  void selectClassicAspect(){widescreen=false;wideFormat=0;if(widescreenChanged)widescreenChanged(false,0);}
  std::function<void(int)> pauseSound{};
+ std::function<void(float)> weatherAmbienceGain{};
  std::function<void()> mediaTick{},outcomeStarted{};int movie=-1;
  bool fullscreen=true;bool retryRequested=false;
  bool toolboxCheck=false,iceBlasterCheck=false,bossFightSetup=false;

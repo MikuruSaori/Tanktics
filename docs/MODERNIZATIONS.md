@@ -837,3 +837,5 @@ Contour-aware runoff (2026-12-08): presentation emitters follow native-transform
 Natural weather/runoff refinements (2026-12-08): enabling Thunderstorms triggers an immediate storm; natural gameplay eligibility40percent per level,4–10minute storms and10–30minute dry gaps. Menu forecast survives era changes; pause/focus stops time. Tank runoff has irregular burst/rest windows; moving tanks shed about25percent fewer drops while existing drops finish. Weather ambience quieter and ducks beneath normal gameplay effects, without changing native SFX gain/priority.
 
 Moving/stationary runoff clarification (2026-12-08): moving tanks keep roughly half the stationary runoff births, producing scattered drips versus fuller stationary streams; both retain uneven pauses. Original seven-effect voice policy retained; weather streams separate and ducked under gameplay.
+
+Rain/ambience crossfade (2026-12-08): era gameplay ambience tracks fade out with the rain envelope and restore on exit without track restart or changing saved music volume. Gameplay SFX and non-ambience menu/outcome/TimeTrial music retain their separate owners.
