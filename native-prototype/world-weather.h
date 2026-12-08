@@ -14,7 +14,10 @@ struct WorldThunderstorm {
  struct TankDrip{int slot,emitter;uint64_t generation;int64_t cycle;double born,x,y,ground;};std::vector<TankDrip> tankDrips;
  std::array<double,3> tankDripPoint(int slot,uint64_t generation,int emitter,int64_t cycle,double age,double x,double y,double ground){auto found=std::find_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return p.slot==slot&&p.generation==generation&&p.emitter==emitter&&p.cycle==cycle;});if(found==tankDrips.end()){tankDrips.push_back({slot,emitter,generation,cycle,time-age,x,y,ground});return {x,y,ground};}return {found->x,found->y,found->ground};}
  const TankDrip* existingTankDrip(int slot,uint64_t generation,int emitter,int64_t cycle)const{auto found=std::find_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return p.slot==slot&&p.generation==generation&&p.emitter==emitter&&p.cycle==cycle;});return found==tankDrips.end()?nullptr:&*found;}
- static bool runoffBirth(uint32_t ownerSeed,uint32_t dropSeed,double born,bool moving){const auto h=hash(ownerSeed^0x7315b2u);const double period=2.6+(h&255)/255.*1.2,clock=born+((h>>8)&65535)/65535.*period;const int64_t cycle=int64_t(std::floor(clock/period));const double phase=clock-cycle*period,on=.58+.14*(hash(h^uint32_t(cycle))&65535)/65535.;return phase<period*on&&(!moving||(hash(dropSeed^0x512a91u)&65535)<32768);}
+ // Smoothly varying flow probability: independent droplets overlap rather
+ // than all outlets sharing a timed on/off gate. Existing drops finish falling.
+ static double runoffRate(uint32_t ownerSeed,double born){const auto h=hash(ownerSeed^0x7315b2u);const double period=1.8+(h&255)/255.*1.6,clock=born/period+((h>>8)&65535)/65535.*7;const int64_t cycle=int64_t(std::floor(clock));const double fraction=clock-cycle,t=fraction*fraction*(3-2*fraction);const auto rate=[&](int64_t n){return .25+.7*(hash(h^uint32_t(n)*0x9e3779b9u)&65535)/65535.;};return rate(cycle)*(1-t)+rate(cycle+1)*t;}
+ static bool runoffBirth(uint32_t ownerSeed,uint32_t dropSeed,double born,bool moving){return (hash(dropSeed^0x374bd9u)&65535)<runoffRate(ownerSeed,born)*65536&&(!moving||(hash(dropSeed^0x512a91u)&65535)<32768);}
  uint32_t forecastDraw(){forecastRandom^=forecastRandom<<13;forecastRandom^=forecastRandom>>17;forecastRandom^=forecastRandom<<5;return forecastRandom;}
  void configureForecast(uint32_t seed,bool enabled){forecastReady=true;forecastOption=enabled;forecastClock=stormUntil=0;forecastRandom=hash(seed)?hash(seed):1;forecastEligible=forecastDraw()%100<40;nextStorm=600+forecastDraw()%1201;SDL_Log("Weather forecast initialized enabled=%d eligible=%d next=%.1f",enabled,forecastEligible,nextStorm);}
  void update(bool enabled,double dt,int volume,uint32_t seed=1,bool paused=false,bool perLevel=true){
@@ -44,6 +47,7 @@ struct WorldThunderstorm {
  double flash()const{const double age=(time-flashAt)*.75;return age>=0&&age<.09?1-age/.09:age>=.14&&age<.27?.65*(1-(age-.14)/.13):0;}
  // Authored storm material treatment, scoped to Future motors and boss body graphics.
  static bool bossLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;return detailLightPixel(c)||(std::min({r,g,b})>=128&&std::max({r,g,b})>=176)||(r>=24&&r>=g&&r>=b+16)||(std::min({r,g,b})>=64&&std::max({r,g,b})-std::min({r,g,b})<=64&&r+8>=g);}
+ static bool buttonLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255,high=std::max({r,g,b}),low=std::min({r,g,b});return (high>=80&&high-low>=48)||low>=208;}
  static bool detailLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255,high=std::max({r,g,b}),low=std::min({r,g,b});return (high>=192&&high-low>=80)||low>=240;}
  static uint32_t hash(uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;return n^(n>>16);}
  // A deterministic field in projected map coordinates. Moving the view only
