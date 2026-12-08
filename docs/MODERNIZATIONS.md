@@ -1,3 +1,7 @@
+## Menu destruction voices — 2026-12-07
+
+User requests explosion effects retained but friendly part-destroyed calls removed from backdrop. Menu voice filter now includes component-loss6 and final-loss5 alongside existing damage/power responses7/8/10. Native explosion sound/effects and all campaign voices remain unchanged. Actual friendly native destruction witness passed603checks; delivery pending.
+
 ## Original menu patrol update installed — 2026-12-07
 
 PCac83bb84/Android650090f0 now repeat original menu patrol waypoints, fixing the snow tank stopping after one leg, and restore the requested opposite-corner Medieval pair (two others remain removed). Native simulation and campaign AI unchanged. Focused original patrol/actor checks, full StoneAge menu pan and normal frontend passed; private saves/settings readback unchanged. User appearance acceptance pending.

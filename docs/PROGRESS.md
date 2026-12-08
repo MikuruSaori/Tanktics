@@ -1,3 +1,13 @@
+## Menu destruction voice-only correction verified — 2026-12-07
+
+Actual valid visible friendly native radar-death regression reproduced unmuted voice6 before fix. Existing gate had7/8/10, not original component loss6 or final tank loss5. One production line now also suppresses5/6 in menu TankAudio.responseAudible, the shared immediate/queued playback gate. No normal gameplay response code, explosion emission, effect gain or PCM changed. Fresh focused603checks PASS: real native voice6 attempted but muted, final-loss5 gated, actual native bank4sample31 explosion still emitted. Normal command voice is confirmed eligible on the same exposed live friendly actor before destruction, avoiding old invalidUID-only false coverage. No unchanged patrol/physics/full-pan replay is needed for this voice-only change.
+
+Source synchronized PC/Android; candidate build then actual optimized frontend, signing/alignment and guarded state-preserving delivery next. Installed recovery remainsPCac83bb84/Android650090f0. TKT337 development for user audio feedback; TKT303 separate. No main/public/frozen APK promotion.
+
+## Menu friendly destruction voice — active2026-12-07
+
+User clarifies: retain explosion, mute the friendly part-destroyed call in menu backdrop. Existing spectator response gate suppresses7damage/8off/10on but misses original component death voice6(world-level native component death) and final friendly tank loss voice5(native retirement). Primary candidate is adding5/6 to the existing menu-only voice gate on installedPCac83bb84/Android650090f0, preserving native explosion effect/sample31 and all campaign sounds. Focused regression now uses actual friendly radar damage, valid exposed wrapper UID, records real native voice6 playback gate and physics sound emission; old invalidUID startup gate assertions alone did not cover this report. Baseline compile/run53777 pending. No new install/public promotion. Next expected-failing voice witness, one-line gate change, retained explosion witness, normal frontend and coordinated PC/Android guarded delivery. TKT303 remains separate.
+
 ## Original menu patrol continuation and opposite pair INSTALLED — 2026-12-07
 
 PC sourceac83bb84b0b49beb3df182ae44ec76a2bb20dc29, EXE1FE65E744AEB06976C205940B813BF9BFA8775FE07AFFFAA32B6553E688E655D, world2BD6DB6F6806803C0E411801D0C53B0E1BFE4C6ED53779CC8D28F3893E0C5462, unchanged main5FC9A040/source900cf9ff. Installed2026-12-08T04:59:48.2389546Z with exact normal/Boss readbacks;7private/40historical geometry files unchanged, no protected process present/no closure/no launch. Prepared menu-patrols-ac83bb84-prepared-20261207; rollback before-menu-patrols-pc-20261207.
