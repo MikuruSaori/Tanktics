@@ -150,7 +150,7 @@ bool prepareTraffic(){
 #endif
  group=simulation->constructTankTemplate(type,owner);}
  if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
- TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):int(trafficRandom()&1);
+ TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):-1;
  if(!trafficRouteFor(group,route,preferred,convoy&&index?&traffic[event.first]:nullptr,index)){
   if(!retireTraffic(group))throw std::runtime_error("Menu unplaced actor teardown unavailable");++trafficPlacementRetries;
   if(++event.retries>=12){event.count=event.created;event.ready=true;trafficReady=true;SDL_Log("Menu encounter staging limited era=%d event=%zu tanks=%d",era,trafficEvents.size()-1,event.created);return true;}
