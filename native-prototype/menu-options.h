@@ -1,3 +1,5 @@
+static constexpr int modernizationCount=8;
+static bool modernizationRow(int id){return id>=710&&id<710+modernizationCount;}
 // Included inside Menu. User-approved Options/gallery presentation modernization.
 std::function<void()> galleryLoadingFrame;
 int requestedMovie=-1,requestedMusic=-1,galleryPlaying=0,restoreGalleryTrack=-1;
@@ -92,9 +94,9 @@ void loadOptionsScreen(int next){
  hover=-1;left=false;hoverOverlay=true;emblem=0;help=optionHelp(332);notice.clear();if(screenChanged)screenChanged(screen);focusFirstControllerOption();
 }
 void drawOptionCheck(std::vector<unsigned char>& image,int id,const std::string& label,bool checked)const{
- const auto& d=const_cast<Menu*>(this)->widget(id).d;const int available=d.w-32;
+ const auto& d=const_cast<Menu*>(this)->widget(id).d;if(screen==32&&(d.y>=371||d.y+d.h<=207))return;const int available=d.w-32;
  optionText(image,label,d.x+30+int(optionWidth(label)*std::min(double(available)/optionWidth(label),24.0/helpLineHeight))/2,d.y+2,available,24);
- if(checked){const auto gold=optionColor(255,184,32);for(int k=0;k<5;k++)for(int a=0;a<2;a++)image[size_t(d.y+14+k)*640+d.x+5+k+a]=gold;for(int k=0;k<8;k++)for(int a=0;a<2;a++)image[size_t(d.y+18-k)*640+d.x+9+k+a]=gold;}
+ if(checked){const auto gold=optionColor(255,184,32);const auto put=[&](int x,int y){if(x>=0&&x<640&&y>=0&&y<480)image[size_t(y)*640+x]=gold;};for(int k=0;k<5;k++)for(int a=0;a<2;a++)put(d.x+5+k+a,d.y+14+k);for(int k=0;k<8;k++)for(int a=0;a<2;a++)put(d.x+9+k+a,d.y+18-k);}
 }
 void optionButtonText(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum,int height)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionText(image,label,cx+offset,top+offset,maximum,height);}
 void optionButtonCaption(std::vector<unsigned char>& image,int id,const std::string& label,int cx,int top,int maximum)const{const int offset=const_cast<Menu*>(this)->widget(id).frame==2?1:0;optionCaption(image,label,cx+offset,top+offset,maximum);}
