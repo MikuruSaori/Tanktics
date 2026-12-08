@@ -161,12 +161,12 @@ template<class Plot> void weatherSurfacePixels(const World& world,const WorldThu
  if(!weather.active||world.skyCoverage.size()!=size_t(world.w)*world.h)return;
  weather.impactPixels(view,camera.x+view.x,camera.y+view.y,[&](int x,int y,double age){const int wx=int(camera.x)+x,wy=int(camera.y)+y;if(wx>=0&&wy>=0&&wx<world.w&&wy<world.h&&world.skyCoverage[size_t(wy)*world.w+wx])plot(x,y,age);});
 }
-std::array<uint8_t,2> weatherImpactColors(const World& world){std::array<uint8_t,2> colors{};for(int shade=0;shade<2;shade++){const std::array<int,3> target=shade?std::array<int,3>{92,129,150}:std::array<int,3>{152,180,191};int best=INT_MAX;for(int i=0;i<int(world.palette.size());i++){const auto c=world.palette[i];const int dr=int((c>>16)&255)-target[0],dg=int((c>>8)&255)-target[1],db=int(c&255)-target[2],d=dr*dr+dg*dg+db*db;if(d<best){best=d;colors[shade]=uint8_t(i);}}}return colors;}
+std::array<uint8_t,2> weatherImpactColors(const World& world){std::array<uint8_t,2> colors{};for(int shade=0;shade<2;shade++){const std::array<int,3> target=shade?std::array<int,3>{76,128,176}:std::array<int,3>{112,176,224};int best=INT_MAX;for(int i=0;i<int(world.palette.size());i++){const auto c=world.palette[i];const int dr=int((c>>16)&255)-target[0],dg=int((c>>8)&255)-target[1],db=int(c&255)-target[2],d=dr*dr+dg*dg+db*db;if(d<best){best=d;colors[shade]=uint8_t(i);}}}return colors;}
 void weatherImpactsIndexed(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,std::vector<uint8_t>& pixels,int stride){
  if(!weather.active)return;const auto colors=weatherImpactColors(world);
  weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){pixels[size_t(y)*stride+x]=colors[age>.65];});
 }
-void weatherImpactsRgb(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,void* pixels,int pitch){weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);row[x]=age>.65?0xff5c8196u:0xff98b4bfu;});}
+void weatherImpactsRgb(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,void* pixels,int pitch){weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);row[x]=age>.65?0xff4c80b0u:0xff70b0e0u;});}
 
 void frame(const World& world,const Camera& camera,void* pixels,int pitch,const WorldSky::View* skyView=nullptr,bool skyEnabled=true){
  const int x=int(camera.x),y=int(camera.y);

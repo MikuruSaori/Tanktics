@@ -1,3 +1,7 @@
+## Blue precipitation added to neutral storm correction — batching 2026-12-08
+
+User additionally requests blue rain. Streaks use light blue112/176/224; native ground/water impact flecks and tank drips use matching bright/dim blue palette targets. Map brightness remains neutral equal RGB attenuation; no blue tint applied to terrain lighting. Existing timing/frequency retained. Prior b644a691/bbc1fb60 neutral-only packages superseded before installation; fresh native135+104hue/sky/drip checks passed before blue presentation change, final focused blue render checks/builds next.
+
 ## Neutral rain darkening / transition hue correction — implementation 2026-12-08
 
 User reports unnatural green in sky transition and requests slightly darker rain environment. Candidate: existing installed PCcdca3082/Android3f2f6c36 normal weather entry/exit. Nearest-color native palette lookup could choose hues outside the original-to-neutral sky fade. Constrain transition lookup to source-target hue family or neutral gray, retain24global stages and exact original/storm endpoints. Overall weather attenuation now equal RGB channels (neutral brightness only), with rain-specific attenuation18/256 versus12/256. Keep6s darkening/3s dry hold/6s rain ramp, approved soft cloud skies and frequent rain-only tank drips. Focused hue rejection/native palette mapping and neutral RGB pixel checks, then combined PC/Android builds/delivery; no missing host dependency.

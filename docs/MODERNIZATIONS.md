@@ -827,3 +827,5 @@ Rain lighting refinement (2026-12-08): full rainfall adds a subtle neutral12/256
 Approved cloud treatment and rain-drip cadence (2026-12-08): softer palette-blended, smoothly sampled daytime/dusk clouds match approved Clear Morning preview; night stars retained. Tank rain drips use three emitters at0.35–0.605s periods, approximately3x prior frequency, exclusively while rain is present.
 
 Neutral storm darkening (2026-12-08): equal RGB brightness attenuation replaces colored map tint; rain-only attenuation increased18/256. Sky transition palette selection constrained to neutral/source hue family to prevent green or unrelated intermediate hues;24global stages retained.
+
+Blue precipitation (2026-12-08): rain streaks and cosmetic surface/tank drips use blue presentation colors; overall environment darkening remains neutral.
