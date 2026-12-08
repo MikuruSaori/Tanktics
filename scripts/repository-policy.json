@@ -295,6 +295,8 @@
     "native-prototype/world-menu-levels.h",
     "native-prototype/menu-frame-mask.h",
     "scripts/test-menu-live-levels.cpp",
-    "scripts/test-menu-live-frontend.cpp"
+    "scripts/test-menu-live-frontend.cpp",
+    "native-prototype/world-menu-traffic.h",
+    "scripts/test-menu-live-traffic.cpp"
   ]
 }

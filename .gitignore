@@ -213,6 +213,7 @@
 !/native-prototype/world-level.h
 !/native-prototype/world-magnet-effects.h
 !/native-prototype/world-menu-levels.h
+!/native-prototype/world-menu-traffic.h
 !/native-prototype/world-minimap.h
 !/native-prototype/world-mission-data.h
 !/native-prototype/world-model-animation.h
@@ -292,6 +293,7 @@
 !/scripts/tank-components.cjs
 !/scripts/test-menu-live-frontend.cpp
 !/scripts/test-menu-live-levels.cpp
+!/scripts/test-menu-live-traffic.cpp
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
