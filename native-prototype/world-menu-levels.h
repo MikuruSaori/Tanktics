@@ -14,7 +14,7 @@ struct MenuLevelBackdrop::State {
  std::unique_ptr<SourceMissionSystems> mission;
  std::vector<int> rowLeft,rowRight,viewLeft,viewRight;
  std::vector<Point> interests;
- WorldThunderstorm weather;std::vector<uint8_t> indices,overscanIndices;std::vector<uint32_t> pixels;
+ WorldThunderstorm weather;std::vector<uint8_t> indices,overscanIndices,emission,overscanEmission;std::vector<uint32_t> pixels;
  Point from,to;double distance=0,elapsed=0,simulationTime=0;
  WorldAudioData preparedAudio;int prepareStage=0;bool ready=false;
  uint32_t seed;int era,width=0;Uint64 clock=0;
@@ -157,21 +157,22 @@ struct MenuLevelBackdrop::State {
   const int renderWidth=width+edge*2,renderHeight=480+edge*2;
   Camera overscan=camera;overscan.x-=edge;overscan.y-=edge;overscan.right=renderWidth;overscan.bottom=renderHeight;
   GameplayWorldRasterScope raster(renderWidth,renderHeight);WorldSky::View sky{0,0,renderWidth,renderHeight,renderWidth,renderHeight,0,0};sky.storm=weather.active;sky.stormBlend=weather.intensity;
-  overscanIndices.resize(size_t(renderWidth)*renderHeight);
+  overscanIndices.resize(size_t(renderWidth)*renderHeight);overscanEmission.clear();if(weather.active)overscanEmission.resize(overscanIndices.size());
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
-  simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false);
+  simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false,nullptr,weather.active?&overscanEmission:nullptr);
   weatherImpactsIndexed(level->world,weather,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth);
   simulation->drawWeatherTankDrips(weather,motionCamera,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth,&renderMotion,simulationTime/.049);
   LevelSimulation::NativeGraphicFrameFailure failure;
-  if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
+  if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure,nullptr,weather.active?&overscanEmission:nullptr))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
+  emission.clear();if(weather.active){emission.resize(size_t(width)*480);for(int y=0;y<480;y++)std::copy_n(overscanEmission.data()+size_t(y+edge)*renderWidth+edge,width,emission.data()+size_t(y)*width);}
   expandWorldIndices(level->world,indices,width,480,width,pixels.data(),width*4);
  }
  void draw(SDL_Renderer* target,int canvas,int effectsVolume,bool thunderstorms=false){
   if(width!=canvas)layout(canvas);
   if(renderer!=target){if(texture)SDL_DestroyTexture(texture);texture=nullptr;renderer=target;}
   const Uint64 now=SDL_GetTicks();const double dt=clock?(now-clock)/1000.:0;clock=now;
-  advance(dt,effectsVolume);weather.update(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS),audio.activeVoices()>0||audio.responsePlaying(),false);paint();weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y);
+  advance(dt,effectsVolume);weather.update(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS),audio.activeVoices()>0||audio.responsePlaying(),false);paint();weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y,1,weather.active?&emission:nullptr,width,{0,0,width,480});
   if(!texture){texture=SDL_CreateTexture(target,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);}
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());
   int w,h;SDL_RendererLogicalPresentation mode;SDL_GetRenderLogicalPresentation(target,&w,&h,&mode);
