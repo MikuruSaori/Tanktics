@@ -833,3 +833,5 @@ Blue precipitation (2026-12-08): rain streaks and cosmetic surface/tank drips us
 Streaming rain runoff (2026-12-08): tank-only cosmetic blue runoff uses three stable emitters, closely spaced overlapping drops and short three-pixel streaks for consistent near-streaming water, exclusively during rain.
 
 Contour-aware runoff (2026-12-08): presentation emitters follow native-transformed part mesh extrema, prioritizing weapon protrusions and draining covered outlets to lower support contours/outer edges. Streamed blue rain runoff remains cosmetic and rain-only.
+
+Natural weather/runoff refinements (2026-12-08): enabling Thunderstorms triggers an immediate storm; natural gameplay eligibility40percent per level,4–10minute storms and10–30minute dry gaps. Menu forecast survives era changes; pause/focus stops time. Tank runoff has irregular burst/rest windows; moving tanks shed about25percent fewer drops while existing drops finish. Weather ambience quieter and ducks beneath normal gameplay effects, without changing native SFX gain/priority.
