@@ -933,3 +933,5 @@ Storm refinement (2026-12-08): soft indexed gray cloud transitions replace conto
 Menu backdrop correction (2026-12-08): native crane/bird/magnet graphics and their generated shadows are suppressed only in the backdrop, retaining listener/simulation ownership and normal gameplay visibility. Weather refinements retain original palette/native pixel scale as explicitly requested.
 
 Storm sequencing refinement (2026-12-08): six-second sky/terrain darkening completes before precipitation, followed by three dry seconds and a six-second rain/ambience fade-in. Ground impacts and tank drips wait with the rain; lightning waits until rain begins. Exit remains eight seconds. Sky transitions use 24 whole-sky palette color stages rather than a spatial pixel dissolve. Existing normal sky softness preview is separate and awaits approval before expansion.
+
+Rain lighting refinement (2026-12-08): full rainfall adds a subtle neutral12/256 map attenuation beyond the dry darkening, following the rain envelope. Peak lightning still restores original brightness.

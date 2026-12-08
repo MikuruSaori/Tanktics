@@ -50,7 +50,7 @@ struct WorldThunderstorm {
  void draw(void* pixels,int pitch,SDL_Rect view,double worldX=0,double worldY=0,double scale=1)const{
   if(!active||!pixels||view.w<=0||view.h<=0)return;const int flashValue=int(flash()*256);const double darkness=intensity*(1-flashValue/256.);
   // Lightning lifts the storm tint back to the unmodified scene, never white.
-  const int red=256-int(std::lround(102*darkness)),green=256-int(std::lround(88*darkness)),blue=256-int(std::lround(66*darkness));const int opacity=int(std::lround(80*rainIntensity()));
+  const double wetDarkness=12*rainIntensity()*(1-flashValue/256.);const int red=256-int(std::lround(102*darkness+wetDarkness)),green=256-int(std::lround(88*darkness+wetDarkness)),blue=256-int(std::lround(66*darkness+wetDarkness));const int opacity=int(std::lround(80*rainIntensity()));
   for(int y=view.y;y<view.y+view.h;++y){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=view.x;x<view.x+view.w;++x){const auto c=row[x];row[x]=(c&0xff000000u)|((((c>>16)&255)*red/256)<<16)|((((c>>8)&255)*green/256)<<8)|((c&255)*blue/256);}}
   rainDrops(view,worldX,worldY,scale,[&](int,int,int,double,double,double x,double y){const int length=std::max(2,int(std::lround(9*scale)));for(int k=0;k<length;++k){const double tail=(length-1-k);const int xx=int(std::lround(x-tail*rainXSpeed/rainYSpeed)),yy=int(std::lround(y-tail));if(xx<view.x||xx>=view.x+view.w||yy<view.y||yy>=view.y+view.h)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(yy)*pitch);const auto c=row[xx];row[xx]=(c&0xff000000u)|((((c>>16)&255)*(256-opacity)+137*opacity)/256<<16)|((((c>>8)&255)*(256-opacity)+168*opacity)/256<<8)|(((c&255)*(256-opacity)+196*opacity)/256);}});
  }
