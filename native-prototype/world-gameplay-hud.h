@@ -14,9 +14,10 @@ struct GameplayHud {
  GameplayHud enlarged(int numerator=8,int denominator=7)const{auto out=*this;scaleIndexedFont(out.glyphs,out.pixels,numerator,denominator);return out;}
  uint16_t textWidth(const std::string& label)const{uint16_t width=0;for(unsigned char c:label)width=uint16_t(width+glyphs[c].width);return width;}
  static std::string clockText(uint32_t ticks){const uint32_t seconds=ticks/20;auto two=[](uint32_t n){return (n<10?std::string("0"):std::string{})+std::to_string(n);};return two(seconds/3600)+":"+two(seconds/60%60)+":"+two(seconds%60);}
- void text(const std::string& label,int left,int top,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height)const{
+ void text(const std::string& label,int left,int top,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height,std::vector<uint8_t>* uiCoverage=nullptr)const{
+  if(uiCoverage&&uiCoverage->size()!=size_t(width)*height)throw std::runtime_error("Invalid text UI coverage surface");
   if(palette.size()!=256||!target||width<1||height<1||pitch<width*4)throw std::runtime_error("Invalid HUD render target");
-  for(unsigned char c:label){const auto& g=glyphs[c];for(int y=0;y<g.height;y++){const int dy=top+y;if(dy<0||dy>=height)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(dy)*pitch);for(int x=0;x<g.width;x++){const int dx=left+x;const auto index=pixels[g.offset+size_t(y)*g.width+x];if(index&&dx>=0&&dx<width)row[dx]=palette[index];}}left+=g.width;}
+  for(unsigned char c:label){const auto& g=glyphs[c];for(int y=0;y<g.height;y++){const int dy=top+y;if(dy<0||dy>=height)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(dy)*pitch);for(int x=0;x<g.width;x++){const int dx=left+x;const auto index=pixels[g.offset+size_t(y)*g.width+x];if(index&&dx>=0&&dx<width){row[dx]=palette[index];if(uiCoverage)(*uiCoverage)[size_t(dy)*width+dx]=2;}}}left+=g.width;}
  }
  //Requested modernization: preserve the12-pixel inset from the world aperture.
  static int left(bool sidebarVisible){return sidebarVisible?180:20;}
@@ -45,11 +46,12 @@ struct NativeScoreAwards {
  void step(){for(auto& slot:slots)if(slot.active){if(slot.delay)--slot.delay;else if(slot.frame+1<9)++slot.frame;else slot.active=false;}}
  size_t active()const{return size_t(std::count_if(slots.begin(),slots.end(),[](const auto& slot){return slot.active;}));}
  using Project=std::function<bool(int,int,std::array<int,2>&)>;
- void draw(const NativeScoreSprites& sprites,const GameplayHud& font,const Project& project,bool sidebar,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height)const{
+ void draw(const NativeScoreSprites& sprites,const GameplayHud& font,const Project& project,bool sidebar,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height,std::vector<uint8_t>* uiCoverage=nullptr)const{
+  if(uiCoverage&&uiCoverage->size()!=size_t(width)*height)throw std::runtime_error("Invalid score UI coverage surface");
   if(!project||palette.size()!=256||!target||width<1||height<1||pitch<width*4)throw std::runtime_error("Invalid score award render owner");
   for(const auto& slot:slots)if(slot.active){std::array<int,2> point;if(!project(slot.x/65536,slot.z/65536,point))continue;const auto& style=sprites.styles.at(slot.style);const int left=point[0],top=point[1];if(left<(sidebar?160:8)||top<8||left+style.width>=width-1||top+style.height>=height-1)continue;const size_t at=style.offset+size_t(slot.frame)*style.width*style.height;
-   for(int y=0;y<style.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(top+y)*pitch);for(int x=0;x<style.width;x++){const auto index=sprites.pixels.at(at+size_t(y)*style.width+x);if(index)row[left+x]=palette[index];}}
-   font.text(slot.label,left+style.width/2-int(font.textWidth(slot.label)/2),top+style.height/2,palette,target,pitch,width,height);
+   for(int y=0;y<style.height;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(target)+size_t(top+y)*pitch);for(int x=0;x<style.width;x++){const auto index=sprites.pixels.at(at+size_t(y)*style.width+x);if(index){row[left+x]=palette[index];if(uiCoverage)(*uiCoverage)[size_t(top+y)*width+left+x]=2;}}}
+   font.text(slot.label,left+style.width/2-int(font.textWidth(slot.label)/2),top+style.height/2,palette,target,pitch,width,height,uiCoverage);
   }
  }
 };
