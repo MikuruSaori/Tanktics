@@ -64,7 +64,8 @@ struct SourceNativeCombat {
  // Smart Tanks uses attached weapon membership; original range survives disarm.
  bool smartPatrolHasWeapon(int group)const{const auto& c=sim.level.components;if(!valid(group)||group>=int(c.stacks.size()))return false;return std::any_of(c.stacks[group].begin(),c.stacks[group].end(),[&](int id){return id>=0&&id<int(c.pieces.size())&&c.pieces[id].active&&c.pieces[id].kind==2;});}
  // Terminal mission assault supersedes optional patrol and routing policies.
- bool requestMissionAssault(int group,int target){if(!request(group,target,false))return false;auto& state=get(group);state.missionAssault=true;state.patrol={};return true;}
+ bool retainMissionAttack(int group){if(!valid(group))return false;auto& state=get(group);state.missionAssault=true;state.patrol={};return true;}
+ bool requestMissionAssault(int group,int target){return request(group,target,false)&&retainMissionAttack(group);}
  void registerSmartPatrol(int group,const std::vector<std::array<double,2>>& points){if(!valid(group)||!smartEnemy(group)||points.size()<2)return;auto& state=get(group);state.patrol.points=points;}
  bool withinSmartPatrol(const SmartPatrol& patrol,ContactVector point,double reach=0)const{double nearest=std::numeric_limits<double>::max();for(size_t i=1;i<patrol.points.size();++i){const auto a=patrol.points[i-1],b=patrol.points[i];const double dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;const double t=length?std::clamp(((point.x-a[0])*dx+(point.z-a[1])*dz)/length,0.,1.):0;nearest=std::min(nearest,std::hypot(point.x-a[0]-t*dx,point.z-a[1]-t*dz));}return nearest<=smartPatrolLeash+reach;}
  double smartPatrolReturnFireReach(int group)const{const int slot=sim.tankTargets.find(group);return slot>=0?std::max(0.,sim.tankTargets.slots[slot].maximum/65536.-2.):0;}
