@@ -53,16 +53,18 @@ struct EnhancedMovie {
 struct Soundtrack {
  SDL_AudioStream* stream=nullptr;bool initialized=false;std::filesystem::path folder;
  std::ifstream file;uint32_t dataStart=0,dataBytes=0,cursor=0;int track=-1,percent=75;bool half=false,firstMenu=true,visitedLevelMenu=false;
+ float weatherAmbience=1;
  std::array<uint8_t,32768> block{};std::atomic<bool> nextMenu{false};
  Soundtrack()=default;Soundtrack(const Soundtrack&)=delete;Soundtrack& operator=(const Soundtrack&)=delete;~Soundtrack(){close();}
  static uint32_t word(const uint8_t* p){return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;}
  static int menuTrack(int era){return era>=0&&era<4?era+2:11;}
  static int gameTrack(int era,bool timeTrial){return timeTrial?10:era>=0&&era<4?era+6:1;}
  static std::string filename(int logical){if(logical<1||logical>11)throw std::runtime_error("Invalid original CD track index");const int physical=logical+1;return std::string("track")+(physical<10?"0":"")+std::to_string(physical)+".wav";}
- float desiredGain()const{int value=std::clamp(percent,0,100)*127/100;if(half)value>>=1;if(track==11&&value>5)value-=5;return value/127.0f;}
+ float desiredGain()const{int value=std::clamp(percent,0,100)*127/100;if(half)value>>=1;if(track==11&&value>5)value-=5;return value/127.0f*((half&&track>=6&&track<=9)?weatherAmbience:1.f);}
  bool setVolume(int value){percent=std::clamp(value,0,100);return !stream||SDL_SetAudioStreamGain(stream,desiredGain());}
+ bool setWeatherAmbience(float value){value=std::clamp(value,0.f,1.f);if(value==weatherAmbience)return true;weatherAmbience=value;return !stream||SDL_SetAudioStreamGain(stream,desiredGain());}
  float gain()const{return stream?SDL_GetAudioStreamGain(stream):desiredGain();}
- void stop(){if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;file.close();file.clear();track=-1;cursor=0;nextMenu=false;}
+ void stop(){if(stream)SDL_DestroyAudioStream(stream);stream=nullptr;file.close();file.clear();track=-1;cursor=0;weatherAmbience=1;nextMenu=false;}
  void close(){stop();if(initialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);initialized=false;}
  void open(const std::filesystem::path& path,int volume){folder=path;setVolume(volume);if(!initialized){if(!SDL_InitSubSystem(SDL_INIT_AUDIO))throw std::runtime_error(SDL_GetError());initialized=true;}}
  static void SDLCALL feed(void* owner,SDL_AudioStream* target,int additional,int){auto& music=*static_cast<Soundtrack*>(owner);while(additional>0){if(music.cursor==music.dataBytes){if(music.track==1){music.nextMenu=true;return;}music.file.clear();music.file.seekg(music.dataStart);music.cursor=0;}const auto count=std::min({uint32_t((additional+3)&~3),uint32_t(music.block.size()),music.dataBytes-music.cursor});if(!count||!music.file.read(reinterpret_cast<char*>(music.block.data()),count))return;if(!SDL_PutAudioStreamData(target,music.block.data(),int(count)))return;music.cursor+=count;additional-=int(count);}}
