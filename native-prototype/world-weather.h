@@ -43,7 +43,7 @@ struct WorldThunderstorm {
  }
  double flash()const{const double age=(time-flashAt)*.75;return age>=0&&age<.09?1-age/.09:age>=.14&&age<.27?.65*(1-(age-.14)/.13):0;}
  // Authored storm material treatment, scoped to Future motors and boss body graphics.
- static bool bossLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;return detailLightPixel(c)||(r>=24&&r>=g&&r>=b+16)||(std::min({r,g,b})>=64&&std::max({r,g,b})-std::min({r,g,b})<=64&&r+8>=g);}
+ static bool bossLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;return detailLightPixel(c)||(std::min({r,g,b})>=128&&std::max({r,g,b})>=176)||(r>=24&&r>=g&&r>=b+16)||(std::min({r,g,b})>=64&&std::max({r,g,b})-std::min({r,g,b})<=64&&r+8>=g);}
  static bool detailLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255,high=std::max({r,g,b}),low=std::min({r,g,b});return (high>=192&&high-low>=80)||low>=240;}
  static uint32_t hash(uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;return n^(n>>16);}
  // A deterministic field in projected map coordinates. Moving the view only

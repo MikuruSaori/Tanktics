@@ -104,7 +104,7 @@ struct MenuLevelBackdrop::State {
   std::vector<int> rows;
   for(int y=8;y+488<world.h;++y){int left=0,right=world.w-width;for(int row=y-8;row<y+488;++row){left=std::max(left,rowLeft[row]+8);right=std::min(right,rowRight[row]-width-8);}viewLeft[y]=left;viewRight[y]=right;if(left<=right)rows.push_back(y);}
   if(rows.empty())throw std::runtime_error("Menu viewport cannot fit inside campaign terrain");
-  double best=-1;Point selectedFrom,selectedTo;
+  double best=-1,totalWeight=0;Point selectedFrom,selectedTo;
   for(int attempt=0;attempt<80;++attempt){
    const int y=rows[roll()%rows.size()];Point anchor{viewLeft[y]+unit()*(viewRight[y]-viewLeft[y]),double(y)};
    const double angle=unit()*2*std::acos(-1.);Point direction{std::cos(angle),std::sin(angle)};
@@ -112,8 +112,10 @@ struct MenuLevelBackdrop::State {
    const double length=std::hypot(b.x-a.x,b.y-a.y);if(length<640)continue;
    int visible=0;for(const auto& interest:interests){bool seen=false;for(int sample=0;sample<=48&&!seen;++sample){const double t=sample/48.;const double sx=interest.x-a.x-(b.x-a.x)*t,sy=interest.y-a.y-(b.y-a.y)*t;const double margin=(width-640)/2.;seen=sx>=0&&sx<width&&sy>=8&&sy<472&&(sx<margin+20||sx>width-margin-20);}visible+=seen;}
    if(!visible)continue;
-   const double score=(visible*600+length)*(.65+unit()*.7);
-   if(score>best){best=score;selectedFrom=a;selectedTo=b;}
+   // Weighted reservoir: favor long patrol views without always choosing
+   // the same highest-scoring corridor on each visit.
+   const double score=std::sqrt(visible*600+length);totalWeight+=score;
+   if(best<0||unit()*totalWeight<score){best=score;selectedFrom=a;selectedTo=b;}
   }
   if(best<0)throw std::runtime_error("No edge-to-edge menu pan exposes an original patrol");
   from=selectedFrom;to=selectedTo;distance=std::hypot(to.x-from.x,to.y-from.y);elapsed=simulationTime=0;clock=0;

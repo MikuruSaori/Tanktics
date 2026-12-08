@@ -955,3 +955,5 @@ Rain/ambience crossfade (2026-12-08): era gameplay ambience tracks fade out with
 Rain lighting refinement(2026-12-08): darker rainy environment; native lava/fire keep their authored brightness through explicit draw-coverage masks, including ordinary foreground occlusion. Interface, dry weather and lightning-normal-brightness behavior preserved.
 
 Weather refinement(2026-12-08): UI overlays/hover glows keep normal brightness and are not rain-tinted; sheep are normally lit across all animation frames, including model726 reused by a boss projectile. Luminous impacts and scoped Future motor/boss eye/lamp details retain brightness. Rain mix restored without SFX ducking; bird crossfade retained. Midpoint darkness, longer lightning pulses, water-blue rain/drips, more pitter-patter.
+
+Menu backdrop variety refinement (2026-12-08): shuffle all eight existing encounter roles without immediate repeats; vary safe patrol-visible pan crossings and arrival sides, avoid consecutive identical same-team builds when alternatives exist. Era order and first-level weapon limits retained. Final-level rain remains on the ordinary forecast schedule; always-on request withdrawn.

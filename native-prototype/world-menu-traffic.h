@@ -28,6 +28,12 @@ int trafficMode=-1,trafficPrepareAttempts=0,trafficPlacementRetries=0,trafficVis
 std::array<double,6> profileWork{};struct ProfileScope{double& total;Uint64 start=SDL_GetTicksNS();explicit ProfileScope(double& t):total(t){}~ProfileScope(){total+=(SDL_GetTicksNS()-start)/1e6;}};
 #endif
 uint32_t trafficRandom(){return roll();}
+std::array<int,8> trafficModeBag{};int trafficModeCursor=8,lastTrafficMode=-1;
+std::array<int,2> trafficLastType{{-1,-1}};
+int nextTrafficMode(){
+ if(trafficModeCursor==8){for(int i=0;i<8;i++)trafficModeBag[i]=i;for(int i=7;i>0;i--)std::swap(trafficModeBag[i],trafficModeBag[trafficRandom()%(i+1)]);if(trafficModeBag[0]==lastTrafficMode)std::swap(trafficModeBag[0],trafficModeBag[1]);trafficModeCursor=0;}
+ return lastTrafficMode=trafficModeBag[trafficModeCursor++];
+}
 TrafficBounds trafficBounds(int group)const{
  TrafficBounds out;const auto& sim=*simulation;const auto& c=level->components;
  if(group<0||group>=int(c.stacks.size()))return out;
@@ -129,7 +135,7 @@ void beginTrafficEvent(int mode){
 }
 bool prepareTraffic(){
  ProductionScope production;trafficCatalog();if(trafficTypes.empty())return true;
- if(trafficEvents.empty())beginTrafficEvent(trafficMode<0?int(trafficRandom()%8):trafficMode);
+ if(trafficEvents.empty())beginTrafficEvent(trafficMode<0?nextTrafficMode():trafficMode);
  auto& event=trafficEvents.back();if(event.ready)return true;if(event.created&&elapsed<event.nextSpawnAt){trafficReady=true;return true;}
  const int index=event.created,mode=event.mode;
  if(index>=event.count){event.ready=true;trafficReady=true;return true;}
@@ -137,14 +143,14 @@ bool prepareTraffic(){
  auto types=trafficOwnerTypes.at(owner);if(types.empty())throw std::runtime_error("Menu team has no era-compatible formation");const bool convoy=mode==2||mode==3;
  const auto chassis=[&](int type){for(auto p:simulation->templateCatalog->templates[type].parts)if(p[0]==0)return int(p[1]);return -1;};
  if(convoy&&index){const int track=chassis(traffic[event.first].type);types.erase(std::remove_if(types.begin(),types.end(),[&](int type){return chassis(type)!=track;}),types.end());}
- const int sizeBand=event.retries>=3?0:int(trafficRandom()%10);auto sized=types;sized.erase(std::remove_if(sized.begin(),sized.end(),[&](int type){const auto count=simulation->templateCatalog->templates[type].parts.size();return sizeBand<5?count!=4:sizeBand<8?(count<5||count>7):count<8;}),sized.end());if(!sized.empty())types=std::move(sized);const int type=types[trafficRandom()%types.size()];
+ const int sizeBand=event.retries>=3?0:int(trafficRandom()%10);auto sized=types;sized.erase(std::remove_if(sized.begin(),sized.end(),[&](int type){const auto count=simulation->templateCatalog->templates[type].parts.size();return sizeBand<5?count!=4:sizeBand<8?(count<5||count>7):count<8;}),sized.end());if(!sized.empty())types=std::move(sized);if(types.size()>1)types.erase(std::remove(types.begin(),types.end(),trafficLastType[owner]),types.end());const int type=types[trafficRandom()%types.size()];
  int group;{
 #ifdef TANKTICS_MENU_PROFILE
  ProfileScope profile(profileWork[0]);
 #endif
  group=simulation->constructTankTemplate(type,owner);}
  if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
- TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):-1;
+ TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):int(trafficRandom()&1);
  if(!trafficRouteFor(group,route,preferred,convoy&&index?&traffic[event.first]:nullptr,index)){
   if(!retireTraffic(group))throw std::runtime_error("Menu unplaced actor teardown unavailable");++trafficPlacementRetries;
   if(++event.retries>=12){event.count=event.created;event.ready=true;trafficReady=true;SDL_Log("Menu encounter staging limited era=%d event=%zu tanks=%d",era,trafficEvents.size()-1,event.created);return true;}
@@ -156,7 +162,7 @@ bool prepareTraffic(){
  // Menu arrivals bypass reinforcement descent; retain the original enemy control-mode fallback.
  if(level->activationSetup.players.at(owner).control==2){sim.tanks[group].modes.flags|=0x80000000u;sim.syncTankCommandFlags(group);}
  if(!mission->nativeCombat||!mission->nativeCombat->requestActorMovePacket(group,route.exit.x,route.exit.z,0))throw std::runtime_error("Menu native traffic source move unavailable");
- TrafficUnit unit;unit.group=group;unit.type=type;unit.owner=owner;unit.actor=sim.actorOwners.wrapper(group);unit.route=route;unit.progressPoint=route.start;unit.lastProgress=elapsed;unit.event=int(trafficEvents.size()-1);unit.root=root;traffic.push_back(unit);++event.created;++trafficPrepareAttempts;trafficReady=true;event.ready=event.created>=event.count;event.nextSpawnAt=elapsed+(convoy?2.5+this->unit()*1.5:1+this->unit());
+ TrafficUnit unit;unit.group=group;unit.type=type;unit.owner=owner;unit.actor=sim.actorOwners.wrapper(group);unit.route=route;unit.progressPoint=route.start;unit.lastProgress=elapsed;unit.event=int(trafficEvents.size()-1);unit.root=root;traffic.push_back(unit);trafficLastType[owner]=type;++event.created;++trafficPrepareAttempts;trafficReady=true;event.ready=event.created>=event.count;event.nextSpawnAt=elapsed+(convoy?2.5+this->unit()*1.5:1+this->unit());
  SDL_Log("Menu traffic era=%d event=%d mode=%d group=%d owner=%d template=%d members=%zu offscreen=1",era,unit.event,mode,group,owner,type,level->components.stacks[group].size());
  return true;
 }
@@ -214,7 +220,7 @@ void stepTraffic(){
  auto& sim=*simulation;stepOriginalMenuPatrols();if(!trafficReady||!mission->nativeCombat)return;auto& native=*mission->nativeCombat;
  // Remember actual entry even if the tracks retired during the native visit.
  for(const auto& unit:traffic)if(!unit.departed&&unit.root>=0&&unit.root<int(level->components.pieces.size())){const auto& part=level->components.pieces[unit.root];const int pool=sim.physics.world.liquidRegion(part.x+part.offsetX,part.z+part.offsetZ);if(pool>=0)trafficObservedPools.insert(pool);}
- if(!trafficEvents.empty()&&trafficEvents.back().ready&&elapsed>=nextTrafficAt&&distance/speed-elapsed>8)beginTrafficEvent(int(trafficRandom()%8));
+ if(!trafficEvents.empty()&&trafficEvents.back().ready&&elapsed>=nextTrafficAt&&distance/speed-elapsed>8)beginTrafficEvent(nextTrafficMode());
  if(!trafficEvents.empty()&&!trafficEvents.back().ready)prepareTraffic();
  for(size_t i=0;i<traffic.size();i++){auto& unit=traffic[i];if(unit.departed)continue;auto& event=trafficEvents.at(unit.event);
   if(!sim.actors.valid(unit.actor)||unit.group>=int(level->components.stacks.size())||level->components.stacks[unit.group].empty()){unit.departed=true;continue;}
