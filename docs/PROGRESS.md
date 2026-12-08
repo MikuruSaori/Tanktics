@@ -1,3 +1,21 @@
+## Scheduled weather, intermittent runoff and Android rock audio — implementation 2026-12-08
+
+Primary delivery candidate: installed PCa2d292a5/Android212419da normal campaign/menu weather. Normal actions: enable Thunderstorms (immediate storm), play a campaign for natural weather, move/stop a tank, drop a boulder during rain. Shared hooks are WorldThunderstorm.update in normal LevelSimulation/legacy host/menu, contour runoff birth admission and weather-only ambience gain. No native AI/physics/audio voice policy replacement.
+
+### Weather scheduling
+
+Enabling option manually starts storm immediately through existing6s darkening/3s hold/6s rain ramp. Natural storm episodes4–10minutes with10–30minute dry gaps;40percent independent eligibility per fresh gameplay level gives roughly one rainy level per2–3average stages, including possible consecutive rainy levels. Fresh saved-on level entries use forecast rather than forcing every level wet. Menu remains naturally eligible and carries forecast across era pans. Active-play clock pauses with pause/focus; menu timers inherit. Optional Thunderstorms default/saved preference retained; always-storm test behavior superseded by requested natural scheduling plus immediate enable trigger.
+
+### Runoff cadence
+
+Actor-specific uneven bursts with quiet gaps; movement admits about75percent of otherwise eligible drops. Existing contour/tip anchors, blue tint and immutable falling drops retained; no all-or-nothing movement cutoff or new pool graphics.
+
+### Android gameplay audio (TKT-340)
+
+User specifies only rock impacts are inaudible during Android rain, not general SFX. Retained app-only logs weather-audio-report-20261208 show one healthy physical AAudio output until normal game exit and no explicit audio error. SDL source mixes the separate weather streams; weather does not consume seven native voices. Original boulder-smash request is4:36 and clip is present (RMS0.182,600ms). No proven voice replacement cause. Implement quieter rainfall (.06 vs.10 gain cap) and weather-only priority ducking while ordinary gameplay voices/responses play; native SFX gain/priority untouched. Add actual native boulder destruction request test during rain plus concurrent4:36 playback/queue and weather duck/recovery checks. Audibility on hardware still needs user review; do not claim root cause proved.
+
+Tracker preflight found no newly reopened crash: existing high-priority TKT303 unfinished audit remains recorded, while explicit current user weather/audio requests form this bounded delivery. Next: focused scheduler/burst/audio/native tests before expensive coherent builds, then guarded PC/Android update and explicit appearance/audio review. Current installed unchanged;no main/public/frozen APK promotion.
+
 ## Neutral darkening, blue rain and contour runoff — PC/Android installed 2026-12-08
 
 User follow-ups delivered together: neutral equal-RGB map dimming; slightly deeper rain-specific attenuation18/256; sky fade palette restricted to neutral/source hue family instead of unrelated green hues.24global sky stages and6s darkening/3s dry hold/6s rain entry retained. Rain streaks, impacts and tank runoff blue; environment lighting itself remains neutral. Runoff comes from native-transformed mesh tips/outer vertices, prioritizes weapon protrusions and routes covered outlets down through lower support footprints to exposed contours. Three to six stable emitters keep overlapping short drops visible at0.085–0.1275s cadence, exclusively during rain. Cached born drops stay world-fixed; normal actor/generation cleanup retained. This is authored cosmetic runoff, not fluid physics or a recovered native gameplay rule.
