@@ -917,3 +917,9 @@ User requested50percent higher default mouse sensitivity. Shared CarrierDeviceIn
 - 2026-12-04: Built-in Future6 production modernization requested by user, explicitly no toggle. Starting-side exterior crates plus all sheep set one extra Future48flamethrower output depth. Keep original48-entry repeating order elsewhere; one replacement only, including supply preview. User confirms9starting-side crates and21sheep:306units, output153, replacing one weapon52with48.
 
 - 2026-12-04 correction: actual exterior L-shaped wall includes12crates, not9. Twelve20-unit blocks plus21six-unit sheep=366; replace nearest reachable weapon output182(364units), keeping output183radar and remainder original.
+
+## Thunderstorms (2026-12-08, experimental)
+
+Optional, saved PC/Android New Stuff setting, initially off. While enabled for testing, storm conditions are always active in gameplay and live menu backdrops: cool darkened world lighting, sparse animated rain, intermittent lightning flashes and delayed authored thunder. HUD and menu artwork retain their colors. Pause/focus suspension stops storm time/audio; disabling clears queued thunder. No physics, targeting or hazard changes. Later occasional weather scheduling is requested but intentionally not part of this always-active test version. Menu thunder uses the quieter backdrop effects level.
+
+Menu Smooth Motion follow-up: all original patrols already use position interpolation; focused native snapshots verify eligible original patrol translations across all four eras. Frontend pacing now reuses the normal60Hz presentation clock rather than adding a fixed10ms sleep after rendering. Native animation clocks and AI are unchanged.

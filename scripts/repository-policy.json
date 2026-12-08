@@ -337,6 +337,9 @@
     "scripts/test-menu-live-levels.cpp",
     "scripts/test-menu-live-frontend.cpp",
     "native-prototype/world-menu-traffic.h",
-    "scripts/test-menu-live-traffic.cpp"
+    "scripts/test-menu-live-traffic.cpp",
+    "native-prototype/world-weather.h",
+    "scripts/test-thunderstorms.cpp",
+    "scripts/test-menu-patrol-motion.cpp"
   ]
 }

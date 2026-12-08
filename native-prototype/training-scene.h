@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include "modernization-settings.h"
+#include "world-weather.h"
 #include "controller-feedback.h"
 #include "mission-results.h"
 #include <string>
@@ -21,7 +22,7 @@ struct MenuLevelBackdrop {
  int takeEra();
  MenuLevelBackdrop();~MenuLevelBackdrop();
  void prepare(SDL_Renderer*);
- bool draw(SDL_Renderer*,int effectsVolume);
+ bool draw(SDL_Renderer*,int effectsVolume,bool thunderstorms=false);
  void suspend();
 };
 
@@ -94,6 +95,7 @@ struct TrainingSceneHost {
  void toggleSkyboxes(){modernizations.skyboxes=!modernizations.skyboxes;changedModernizations();}
  void toggleTankPartPushing(){modernizations.tankPartPushing=!modernizations.tankPartPushing;changedModernizations();}
  void toggleGroupSelection(){modernizations.groupSelection=!modernizations.groupSelection;changedModernizations();}
+ void toggleThunderstorms(){modernizations.thunderstorms=!modernizations.thunderstorms;changedModernizations();}
  void toggleMenuBackdrop(){modernizations.menuBackdrop=!modernizations.menuBackdrop;changedModernizations();}
  void toggleSmartTanks(){modernizations.smartTanks=!modernizations.smartTanks;changedModernizations();}
  void toggleZoom(){modernizations.zoom=!modernizations.zoom;changedModernizations();}
