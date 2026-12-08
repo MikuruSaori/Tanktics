@@ -1,3 +1,7 @@
+## Menu placement budget, free combat and full patrol restoration — 2026-12-08
+
+Intentional backdrop-only behavior: reject impossible entry candidates cheaply and bound optional placement searches to protect frame time; failed extras may be omitted/retried. All admitted routes still use native collision checks. Every choreography role runs normal native target acquisition while travelling; an out-of-range scripted quarry no longer prevents engaging another native-registry enemy within firing range. Native minimum ranges, aiming, firing clocks, damage, statuses and enemy sheep behavior remain. All four previously omitted Medieval patrols are restored (all10original enemies retained). Campaign and Smart Tanks AI are unchanged. Timing/native regressions passed; delivery pending.
+
 ## Menu destruction voice correction installed — 2026-12-07
 
 PC eb78df27 / Android 4bd9c6e0 mute native friendly part-loss6 and tank-loss5 calls in the backdrop. Explosions, destruction effects and campaign voices remain unchanged. Real visible friendly native death603 checks and normal frontend66 passed; save/settings readbacks unchanged. User audio acceptance pending.
