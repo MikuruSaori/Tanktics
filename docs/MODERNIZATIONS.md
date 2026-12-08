@@ -943,3 +943,5 @@ Neutral storm darkening (2026-12-08): equal RGB brightness attenuation replaces 
 Blue precipitation (2026-12-08): rain streaks and cosmetic surface/tank drips use blue presentation colors; overall environment darkening remains neutral.
 
 Streaming rain runoff (2026-12-08): tank-only cosmetic blue runoff uses three stable emitters, closely spaced overlapping drops and short three-pixel streaks for consistent near-streaming water, exclusively during rain.
+
+Contour-aware runoff (2026-12-08): presentation emitters follow native-transformed part mesh extrema, prioritizing weapon protrusions and draining covered outlets to lower support contours/outer edges. Streamed blue rain runoff remains cosmetic and rain-only.
