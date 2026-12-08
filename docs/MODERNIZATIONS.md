@@ -1,3 +1,7 @@
+## Combined menu update — PC installed / Android prepared 2026-12-08
+
+PC10da2073 now uses bounded optional placement searches to avoid backdrop hitches, permits normal native return fire in every movement role, and restores all4central Medieval patrols/all10original enemies. Android7c088eea matching signed package is prepared, not installed because debugging is disconnected. Native collision/range/status/weapon rules and campaign/Smart Tanks AI remain unchanged; generated extras may skip failed placement rather than spend a long frame searching. Fresh timing/native/frontend evidence in PROGRESS.md; user acceptance pending.
+
 ## Menu placement budget, free combat and full patrol restoration — 2026-12-08
 
 Intentional backdrop-only behavior: reject impossible entry candidates cheaply and bound optional placement searches to protect frame time; failed extras may be omitted/retried. All admitted routes still use native collision checks. Every choreography role runs normal native target acquisition while travelling; an out-of-range scripted quarry no longer prevents engaging another native-registry enemy within firing range. Native minimum ranges, aiming, firing clocks, damage, statuses and enemy sheep behavior remain. All four previously omitted Medieval patrols are restored (all10original enemies retained). Campaign and Smart Tanks AI are unchanged. Timing/native regressions passed; delivery pending.
