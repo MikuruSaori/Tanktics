@@ -6,7 +6,10 @@ struct TrafficUnit {int group=-1,type=-1,owner=-1,phase=1;WorldActorLedger::Hand
 struct TrafficEvent {int mode=0,count=0,created=0,retries=0;size_t first=0;double started=0,firstVisible=-1,nextSpawnAt=0;bool ready=false,armed=false;};
 std::vector<TrafficEvent> trafficEvents;std::set<int> trafficObservedPools;double nextTrafficAt=0,lastTrafficVisible=-1;
 std::unordered_map<int,int> trafficHealth;int trafficDamageHits=0,trafficKnockouts=0;double nextKnockoutAt=0;
-std::vector<TrafficUnit> traffic;std::vector<int> trafficTypes;std::set<int> trafficWeapons;
+std::vector<TrafficUnit> traffic;std::vector<int> trafficTypes;std::array<std::vector<int>,2> trafficOwnerTypes;std::set<int> trafficWeapons;
+int trafficTeamEra(int owner)const{const auto& catalog=*simulation->templateCatalog;const int head=catalog.component(3,owner);if(head<0)throw std::runtime_error("Menu team radar era unavailable");return catalog.components[head].era;}
+bool trafficCompatible(int type,int owner)const{const auto& catalog=*simulation->templateCatalog;const int expected=trafficTeamEra(owner);for(auto part:catalog.templates[type].parts){const int component=catalog.component(part[0],part[0]==3?owner:part[1]);if(component<0||catalog.components[component].era!=expected)return false;}return true;}
+bool trafficEngaged(const TrafficUnit& unit)const{if(unit.attacking)return true;const auto& sim=*simulation;const int group=unit.group;if(group<0||group>=int(sim.acquisition.size())||!mission->nativeCombat->valid(group)||!mission->nativeCombat->get(group).automatic||!sim.acquisition[group].target.valid())return false;TankExplicitAttack::Target facts;ContactVector point;return mission->nativeCombat->targets.observe(mission->nativeCombat->get(group).current,facts,point)&&facts.live&&facts.allowed;}
 int trafficMode=-1,trafficPrepareAttempts=0,trafficPlacementRetries=0,trafficVisible=0,trafficDeparted=0,trafficAttacks=0;bool trafficReady=false,trafficCatalogReady=false;std::function<void(int)> trafficOriginalController;
 uint32_t trafficRandom(){return roll();}
 TrafficBounds trafficBounds(int group)const{
@@ -72,24 +75,24 @@ void trafficCatalog(){
  if(trafficCatalogReady)return;auto& sim=*simulation;
  for(const auto& e:level->data.entities)if((e.role==1||e.role==3)&&e.kind==2)trafficWeapons.insert(e.subtype);
  if(!sim.templateCatalog)sim.templateCatalog=std::make_unique<TankTemplateCatalog>(decodeTankTemplates(levelBytes(level->def.name,"-tank-templates.bin"),levelBytes(level->def.name,"-tank-template-components.bin"),level->def.index,level->def.dimension));
- for(int type=0;type<int(sim.templateCatalog->templates.size());type++){bool tracks=false,engine=false,weapon=false,radar=false,allowed=true;int power=0,load=0;for(auto part:sim.templateCatalog->templates[type].parts){tracks|=part[0]==0;engine|=part[0]==1;radar|=part[0]==3;if(part[0]==1)power+=sim.drive.data.engines.at(part[1]);if(part[0]==2){weapon=true;load+=sim.drive.data.weapons.at(part[1]);allowed&=trafficWeapons.count(part[1])!=0;}}if(tracks&&engine&&weapon&&radar&&allowed&&power>=load)trafficTypes.push_back(type);}
- // Authored menu formations reuse only prepared native components. Original
- // campaign templates and their indices stay intact in this private catalogue.
- auto& catalog=*sim.templateCatalog;std::array<std::vector<uint8_t>,3> choices;
- for(int type:trafficTypes)for(auto part:catalog.templates[type].parts)if(part[0]<3&&std::find(choices[part[0]].begin(),choices[part[0]].end(),part[1])==choices[part[0]].end())choices[part[0]].push_back(part[1]);
- if(!choices[0].empty()&&!choices[1].empty()&&!choices[2].empty())for(int attempt=0;attempt<2048&&catalog.templates.size()<64;attempt++){
-  const int band=attempt%10,motors=band<5?1:band<8?1+int(trafficRandom()%2):3,guns=band<5?1:band<8?1+int(trafficRandom()%3):4+int(trafficRandom()%2);const uint8_t track=choices[0][trafficRandom()%choices[0].size()],motor=choices[1][trafficRandom()%choices[1].size()];int capacity=motors*sim.drive.data.engines.at(motor);if(motors+guns+2>10||capacity<=0)continue;
+ // Keep each side in its original player era: friendly map-era versus the
+ // next-era enemy. Recombine only prepared parts, never cross-era stacks.
+ auto& catalog=*sim.templateCatalog;std::array<std::array<std::vector<uint8_t>,3>,2> choices;
+ for(int owner=0;owner<2;owner++)for(const auto& part:catalog.components)if(part.kind<3&&part.era==trafficTeamEra(owner)&&(part.kind!=2||trafficWeapons.count(part.variant)))choices[owner][part.kind].push_back(uint8_t(part.variant));
+ for(int attempt=0;attempt<4096&&catalog.templates.size()<64;attempt++){
+  const int owner=attempt%2,band=(attempt/2)%10;const auto& parts=choices[owner];if(parts[0].empty()||parts[1].empty()||parts[2].empty())continue;
+  const int motors=band<5?1:band<8?1+int(trafficRandom()%2):3,guns=band<5?1:band<8?1+int(trafficRandom()%3):4+int(trafficRandom()%2);const uint8_t track=parts[0][trafficRandom()%parts[0].size()],motor=parts[1][trafficRandom()%parts[1].size()];int capacity=motors*sim.drive.data.engines.at(motor);if(motors+guns+2>10||capacity<=0)continue;
   TankTemplateCatalog::Template build;build.offset=catalog.templates.empty()?0:catalog.templates.back().offset+1;build.parts.push_back({0,track});for(int i=0;i<motors;i++)build.parts.push_back({1,motor});
-  int minimum=255;for(auto gun:choices[2])minimum=std::min(minimum,int(sim.drive.data.weapons.at(gun)));bool valid=true;for(int i=0;i<guns;i++){std::vector<uint8_t> allowed;for(auto gun:choices[2])if(sim.drive.data.weapons.at(gun)<=capacity-minimum*(guns-i-1))allowed.push_back(gun);if(allowed.empty()){valid=false;break;}const auto gun=allowed[trafficRandom()%allowed.size()];build.parts.push_back({2,gun});capacity-=sim.drive.data.weapons.at(gun);}if(!valid)continue;build.parts.push_back({3,0});
-  if(std::any_of(catalog.templates.begin(),catalog.templates.end(),[&](const auto& old){return old.parts==build.parts;}))continue;trafficTypes.push_back(int(catalog.templates.size()));catalog.templates.push_back(std::move(build));
+  int minimum=255;for(auto gun:parts[2])minimum=std::min(minimum,int(sim.drive.data.weapons.at(gun)));bool valid=true;for(int i=0;i<guns;i++){std::vector<uint8_t> allowed;for(auto gun:parts[2])if(sim.drive.data.weapons.at(gun)<=capacity-minimum*(guns-i-1))allowed.push_back(gun);if(allowed.empty()){valid=false;break;}const auto gun=allowed[trafficRandom()%allowed.size()];build.parts.push_back({2,gun});capacity-=sim.drive.data.weapons.at(gun);}if(!valid)continue;build.parts.push_back({3,0});
+  if(std::any_of(catalog.templates.begin(),catalog.templates.end(),[&](const auto& old){return old.parts==build.parts;}))continue;catalog.templates.push_back(std::move(build));
  }
- std::stable_sort(trafficTypes.begin(),trafficTypes.end(),[&](int a,int b){return sim.templateCatalog->templates[a].parts.size()<sim.templateCatalog->templates[b].parts.size();});
-
+ for(int type=0;type<int(catalog.templates.size());type++){bool tracks=false,engine=false,weapon=false,radar=false,allowed=true;int power=0,load=0;for(auto part:catalog.templates[type].parts){tracks|=part[0]==0;engine|=part[0]==1;radar|=part[0]==3;if(part[0]==1)power+=sim.drive.data.engines.at(part[1]);if(part[0]==2){weapon=true;load+=sim.drive.data.weapons.at(part[1]);allowed&=trafficWeapons.count(part[1])!=0;}}if(!tracks||!engine||!weapon||!radar||!allowed||power<load)continue;bool included=false;for(int owner=0;owner<2;owner++)if(trafficCompatible(type,owner)){trafficOwnerTypes[owner].push_back(type);included=true;}if(included)trafficTypes.push_back(type);}
+ std::stable_sort(trafficTypes.begin(),trafficTypes.end(),[&](int a,int b){return catalog.templates[a].parts.size()<catalog.templates[b].parts.size();});
  trafficCatalogReady=true;
  trafficOriginalController=sim.tankControllerStep;sim.tankControllerStep=[this](int group){
   const auto unit=std::find_if(traffic.begin(),traffic.end(),[&](const auto& v){return v.group==group&&!v.departed;});
   const bool runner=unit!=traffic.end()&&(trafficEvents[unit->event].mode==5||trafficEvents[unit->event].mode==6||trafficEvents[unit->event].mode==7)&&size_t(unit-traffic.begin())==trafficEvents[unit->event].first;
-  if(unit==traffic.end()||(trafficEvents.at(unit->event).armed&&!runner)){if(trafficOriginalController)trafficOriginalController(group);return;}
+  if(unit==traffic.end()||unit->owner==1||(trafficEvents.at(unit->event).armed&&!runner)){if(trafficOriginalController)trafficOriginalController(group);return;}
   auto& native=*mission->nativeCombat;if(simulation->paused||!native.valid(group))return;native.rejectOverload(group);if(!native.valid(group))return;
   if(!simulation->actorReady(group)||simulation->tanks[group].deployment.active()){if(trafficOriginalController)trafficOriginalController(group);return;}
   auto& state=native.get(group);native.stepScriptMove(group,state);
@@ -107,11 +110,11 @@ bool prepareTraffic(){
  auto& event=trafficEvents.back();if(event.ready)return true;if(event.created&&elapsed<event.nextSpawnAt){trafficReady=true;return true;}
  const int index=event.created,mode=event.mode;
  if(index>=event.count){event.ready=true;trafficReady=true;return true;}
- auto types=trafficTypes;const bool convoy=mode==2||mode==3;
+ const int owner=mode==0||mode==2?0:mode==1||mode==3?1:mode==5?(index==0?0:1):mode==6?(index==0?1:0):index%2;
+ auto types=trafficOwnerTypes.at(owner);if(types.empty())throw std::runtime_error("Menu team has no era-compatible formation");const bool convoy=mode==2||mode==3;
  const auto chassis=[&](int type){for(auto p:simulation->templateCatalog->templates[type].parts)if(p[0]==0)return int(p[1]);return -1;};
  if(convoy&&index){const int track=chassis(traffic[event.first].type);types.erase(std::remove_if(types.begin(),types.end(),[&](int type){return chassis(type)!=track;}),types.end());}
  const int sizeBand=event.retries>=3?0:int(trafficRandom()%10);auto sized=types;sized.erase(std::remove_if(sized.begin(),sized.end(),[&](int type){const auto count=simulation->templateCatalog->templates[type].parts.size();return sizeBand<5?count!=4:sizeBand<8?(count<5||count>7):count<8;}),sized.end());if(!sized.empty())types=std::move(sized);const int type=types[trafficRandom()%types.size()];
- const int owner=mode==0||mode==2?0:mode==1||mode==3?1:mode==5?(index==0?0:1):mode==6?(index==0?1:0):index%2;
  const int group=simulation->constructTankTemplate(type,owner);if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
  TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):-1;
  if(!trafficRouteFor(group,route,preferred,convoy&&index?&traffic[event.first]:nullptr,index)){
@@ -122,6 +125,8 @@ bool prepareTraffic(){
  auto& sim=*simulation;const int root=level->components.stacks[group].front();route.start.y=sim.physics.world.height(route.start.x,route.start.z)/65536.-level->components.pieces[root].minY/65536.;
  sim.physics.translate(group,route.start-sim.physics.position(root));if(!sim.publishNativeTankTemplatePlacement(group))throw std::runtime_error("Menu native traffic placement unavailable");
  if(!trafficOutside(trafficBounds(group)))throw std::runtime_error("Menu native traffic birth would be visible");
+ // Menu arrivals bypass reinforcement descent; retain the original enemy control-mode fallback.
+ if(level->activationSetup.players.at(owner).control==2){sim.tanks[group].modes.flags|=0x80000000u;sim.syncTankCommandFlags(group);}
  if(!mission->nativeCombat||!mission->nativeCombat->requestActorMovePacket(group,route.exit.x,route.exit.z,0))throw std::runtime_error("Menu native traffic source move unavailable");
  TrafficUnit unit;unit.group=group;unit.type=type;unit.owner=owner;unit.actor=sim.actorOwners.wrapper(group);unit.route=route;unit.progressPoint=route.start;unit.lastProgress=elapsed;unit.event=int(trafficEvents.size()-1);unit.root=root;traffic.push_back(unit);++event.created;++trafficPrepareAttempts;trafficReady=true;event.ready=event.created>=event.count;event.nextSpawnAt=elapsed+(convoy?2.5+this->unit()*1.5:1+this->unit());
  SDL_Log("Menu traffic era=%d event=%d mode=%d group=%d owner=%d template=%d members=%zu offscreen=1",era,unit.event,mode,group,owner,type,level->components.stacks[group].size());
@@ -179,12 +184,12 @@ void stepTraffic(){
   if(unit.attacking)unit.travelledAfterAttack=std::hypot(point.x-unit.attackStart.x,point.z-unit.attackStart.z);
   if(unit.seen&&trafficOutside(bounds,64)){if(retireTraffic(unit.group)){unit.departed=true;++trafficDeparted;}else if(!unit.cleanupDeferred){unit.cleanupDeferred=true;SDL_Log("Menu offscreen teardown waiting era=%d event=%d group=%d",era,unit.event,unit.group);}continue;}
   if(std::hypot(point.x-unit.progressPoint.x,point.z-unit.progressPoint.z)>=.2){unit.progressPoint=point;unit.lastProgress=elapsed;}
-  if(!unit.attacking&&elapsed>=unit.nextExitSearch&&(std::hypot(point.x-unit.route.exit.x,point.z-unit.route.exit.z)<2||sim.drive.orders[unit.group].result==DrivePathResult::Failed||elapsed-unit.lastProgress>2)&&sim.actorReady(unit.group)&&sim.drive.actorStats(unit.group).active&&sim.physics.world.liquidRegion(point.x,point.z)<0){unit.nextExitSearch=elapsed+2;if(continueTrafficExit(unit,point))unit.lastProgress=elapsed;}
+  if(!trafficEngaged(unit)&&elapsed>=unit.nextExitSearch&&(std::hypot(point.x-unit.route.exit.x,point.z-unit.route.exit.z)<2||sim.drive.orders[unit.group].result==DrivePathResult::Failed||elapsed-unit.lastProgress>2)&&sim.actorReady(unit.group)&&sim.drive.actorStats(unit.group).active&&sim.physics.world.liquidRegion(point.x,point.z)<0){unit.nextExitSearch=elapsed+2;if(continueTrafficExit(unit,point))unit.lastProgress=elapsed;}
  }
  for(size_t e=0;e<trafficEvents.size();e++){auto& event=trafficEvents[e];if(event.mode<4)continue;
   bool shown[2]{};for(const auto& unit:traffic)if(unit.event==int(e)&&!unit.departed&&unit.owner>=0&&unit.owner<2&&trafficExposed(trafficBounds(unit.group)))shown[unit.owner]=true;
   if(shown[0]&&shown[1])event.armed=true;if(!event.armed)continue;
-  for(size_t i=event.first;i<event.first+event.created;i++){auto& follower=traffic[i];if(follower.departed||follower.attacking||!follower.seen||elapsed<follower.nextAttackAt)continue;
+  for(size_t i=event.first;i<event.first+event.created;i++){auto& follower=traffic[i];if(follower.departed||trafficEngaged(follower)||!follower.seen||elapsed<follower.nextAttackAt)continue;
    if(event.mode==5&&follower.owner!=1)continue;if(event.mode==6&&follower.owner!=0)continue;if(event.mode==7&&i!=event.first+1)continue;
    for(auto& leader:traffic){if(leader.event!=int(e)||leader.owner==follower.owner||leader.departed||!leader.seen||!sim.actors.valid(leader.actor)||level->components.stacks[leader.group].empty())continue;
     const int target=level->components.stacks[leader.group].front();if(!native.request(follower.group,target,true))throw std::runtime_error("Menu native pursuit attack unavailable");follower.attacking=true;follower.target=leader.actor;follower.attackStart=sim.physics.position(level->components.stacks[follower.group].front());++trafficAttacks;break;
@@ -194,7 +199,7 @@ void stepTraffic(){
  // Encounters can also happen between different arrivals. Native attack packets
  // own aiming, weapon clocks and damage; a scripted fleeing leader keeps moving.
  for(size_t i=0;i<traffic.size();i++){auto& unit=traffic[i];const auto& event=trafficEvents[unit.event];const bool runner=(event.mode==5||event.mode==6||event.mode==7)&&i==event.first;
-  if(unit.departed||unit.attacking||runner||elapsed<unit.nextAttackAt||!sim.actorReady(unit.group)||!sim.drive.actorStats(unit.group).weapons||!trafficExposed(trafficBounds(unit.group))||level->components.stacks[unit.group].empty())continue;
+  if(unit.departed||trafficEngaged(unit)||runner||elapsed<unit.nextAttackAt||!sim.actorReady(unit.group)||!sim.drive.actorStats(unit.group).weapons||!trafficExposed(trafficBounds(unit.group))||level->components.stacks[unit.group].empty())continue;
   const auto point=sim.physics.position(level->components.stacks[unit.group].front());
   for(auto& other:traffic){if(other.departed||other.owner==unit.owner||!sim.actors.valid(other.actor)||level->components.stacks[other.group].empty()||!trafficExposed(trafficBounds(other.group)))continue;const int target=level->components.stacks[other.group].front();const auto at=sim.physics.position(target);if(std::hypot(at.x-point.x,at.z-point.z)>12)continue;
    if(!native.request(unit.group,target,true))throw std::runtime_error("Menu incidental combat order unavailable");unit.attacking=true;unit.target=other.actor;unit.attackStart=point;trafficEvents[unit.event].armed=true;++trafficAttacks;break;

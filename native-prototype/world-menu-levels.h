@@ -67,6 +67,7 @@ struct MenuLevelBackdrop::State {
   return ready=true;
  }
  static bool rankSign(int type){return (type>=82&&type<=87)||(type>=90&&type<=95)||(type>=104&&type<=109)||(type>=117&&type<=122);}
+ static constexpr int medievalPatrolOffsets[]{25408,25444,25480,25516};
  void clearMenuGameplayObjects(){
   auto& sim=*simulation;auto& native=*sim.nativeResources;const auto cleanup=sim.nativeSharedTransientCleanupServices(native);
   // This is an authored spectator scene, not a running campaign objective.
@@ -74,7 +75,8 @@ struct MenuLevelBackdrop::State {
   sim.missionStep={};
   for(int ref=0;ref<int(mission->protectedRefs.size());ref++){const int source=mission->actors.sources[ref];if(source<0)continue;const auto& e=level->data.entities[source];const bool rankButton=e.role==11&&std::any_of(level->gridScenery.begin(),level->gridScenery.end(),[&](const auto& sign){return rankSign(sign.type)&&std::hypot(sign.x+.5-e.source[0]/65536.,sign.z+.5-e.source[2]/65536.)<=4;});if(e.role==1||e.role==12||e.role==5||e.role==6||rankButton){mission->protectedRefs[ref]=0;mission->fieldOwners.queueRelease(ref);}}
   mission->fieldOwners.flush();mission->fields.sync();sim.flushNativeProtectionReleases();
-  for(const auto& tank:sim.activation.assemblies)if(tank.owner==sim.playerCarrier.owner&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting tank removal unavailable");
+  // Only the authored four-tank central Medieval patrol is omitted; other original enemies remain.
+  for(const auto& tank:sim.activation.assemblies){const int source=tank.source;const bool medievalPatrol=era==1&&source>=0&&std::find(std::begin(medievalPatrolOffsets),std::end(medievalPatrolOffsets),level->data.entities.at(source).offset)!=std::end(medievalPatrolOffsets);if((tank.owner==sim.playerCarrier.owner||medievalPatrol)&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting/patrol tank removal unavailable");}
   for(int source=0;source<int(level->data.entities.size());source++){
    const auto& e=level->data.entities[source];if(e.role!=1&&e.role!=12)continue;
    const int body=level->entityToPiece[source];const auto actor=body>=0?sim.actorOwners.body(body):sim.actorOwners.originalPowerupActor(e.offset);
@@ -177,10 +179,10 @@ MenuLevelBackdrop::MenuLevelBackdrop():seed(uint32_t(SDL_GetPerformanceCounter()
 MenuLevelBackdrop::~MenuLevelBackdrop()=default;
 int MenuLevelBackdrop::takeEra(){
  const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
- if(eraCursor==20){for(int i=0;i<20;i++)eraOrder[i]=i<10?0:i<15?1:i<18?2:3;for(int i=19;i>0;--i)std::swap(eraOrder[i],eraOrder[random()%unsigned(i+1)]);eraCursor=0;}
- return eraOrder[eraCursor++];
+ if(sequenceNext<0){const int pick=int(random()%20);sequenceNext=pick<10?0:pick<15?1:pick<18?2:3;}
+ const int era=sequenceNext;sequenceNext=(era+1)%4;return era;
 }
-void MenuLevelBackdrop::suspend(){preload.reset();prepared.reset();state.reset();}
+void MenuLevelBackdrop::suspend(){preload.reset();prepared.reset();state.reset();nextEra=sequenceNext=-1;}
 void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){
  if(unavailable)return;int w=0,h=0;if(!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return;
  try{

@@ -17,7 +17,7 @@ struct MenuLevelBackdrop {
  struct State;struct Preload;
  std::unique_ptr<State> state,prepared;
  std::unique_ptr<Preload> preload;
- uint32_t seed=0;int nextEra=-1,eraCursor=20;std::array<int,20> eraOrder{};bool unavailable=false;
+ uint32_t seed=0;int nextEra=-1,sequenceNext=-1;bool unavailable=false;
  int takeEra();
  MenuLevelBackdrop();~MenuLevelBackdrop();
  void prepare(SDL_Renderer*);
