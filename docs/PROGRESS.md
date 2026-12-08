@@ -1,3 +1,21 @@
+## Button/cursor/shadow and smooth runoff corrections installed - 2026-12-08
+
+PC normal Tanktics/Boss source ac9b368ec05fbe42bf5871cbeb1bb58de0e7318f; EXE 9E7F4BCDCEDB2E3FDF675F478DB78CEBD523A5846245708FC77B03224E462CD4; main 309F1ACDF7FEF81776859DC254218FFA6522BE18F5531536976FD5597D653A65; world 68174D9F519969FCB89C849FCE361FDC5BE073F994002D0B8F556249D2059F41; installed 2026-12-08T21:36:00.3552311Z. Guarded install preserved 7 private files and 40 geometry files; no normal process closed/launched. Rollback before-weather-button-pc-20261208. Android source 68c3876733f0bf1a89d92f00a59a1e41af009190; APK 1BE72268CF9309797C46AD290F05AD15012884082D34A9A2AE66E40C4B476777; native 5D17BC29992804DD2DDD186985C7651610A17F5A73CB8FCF2EA379D43501D496; symbols 13ABCBB4388D8BEE8B84214CDD28F99BB3266AB8F34AB7C74822C07DC3511D50; SDL unchanged BA1EECC61AEA3C9207E62DCAA1A55B4639A0C351E2C0B88488D9F7B54461C34E; installed 2026-12-08T21:36:13.745Z. All 86 private files/1 save unchanged; source/runtime/signature/16KB alignment/exact package readback verified, left closed/no wake. Archive mobile-weather-button-68c38767-install-20261208. No main merge/public release/frozen APK replacement; no user acceptance inferred.
+
+### Button and cursor lights
+
+Button class25 protects chromatic lamp/white highlight texels, retaining shaded housings. Confirmed prior cursor fix was insufficient: classification checked canonical command owners, while normal renderer's stage lacks their ownership maps. Coverage now follows its existing renderReadContext to canonical identity. New test actually publishes and rasterizes green three-prong and red attack cursor programs through normal staged native queues, then proves every visible UI pixel is identical under full rain (including drop overlay). Actual final-level button graphic/artwork and staged identity checked. Normal check: enable rain deliberately, inspect buttons and green/red cursors without changing zoom.
+
+### Crane shadow on lava
+
+Native palette-blended shadow jobs previously cleared emission across their entire texture quad, adding a rectangular storm shade over lava. They now retain underlying emission; opaque surfaces still replace coverage, and heat distortion samples the source mask. Regression uses actual original crane-owned projected shadow geometry/packet and native indexed pixel reference, proves emission survives across the transparent quad corners, and preserves prior genuine lava and foreground-occlusion checks. Normal check: hover crane over StoneAge6 lava during rain; no square footprint.
+
+### Tank runoff
+
+Replace shared timed on/off gate with continuous smoothly interpolated per-tank flow probability (.25-.95 across1.8-3.4second knots). Independent droplets overlap and finish existing trajectories; moving admission remains half stationary. No global synchronized rest phase. No changes to rain forecast, physics or AI. Normal check: stationary flow ebbs naturally; moving flow stays lighter without abrupt tank-wide shutoffs.
+
+Fresh final 341 optimized weather/startup/audio/UI/runoff-continuity/normal menu+StoneAge2 checks PASS; combined normal frontend media exit0. Fresh439 native lighting/actual cursor raster/button/shadow/occlusion checks plus104 sky regressions PASS; original score-glyph suite also passed. Fixture enum qualification corrected before successful run; no production workaround. Previous four-era menu traffic tests historical and not repeated: encounter code unchanged. Phone visual/audio appearance remains user review; no device launch claimed. TKT339 renewed installed review; TKT340 intermittent rock audibility and TKT303 sticky lifecycle audit remain separate unfinished work.
+
 ## Runoff continuity refinement -2026-12-08
 
 User rejects robotic tank-wide start/stop. Replace shared square-wave birth gate with smoothly interpolated independent per-tank flow probability .25-.95 across1.8-3.4second noise knots; individual drops overlap/finish existing trajectories. Moving admissions remain half stationary, subset-stable; no runoff without actual rain. New focused regression verifies rate continuity/nonzero low flow/variation and moving density, replacing obsolete synchronized-rest expectation. Same delivery batch as button/staged-cursor/lava-shadow coverage fixes. Tests and actual installed identities pending.
