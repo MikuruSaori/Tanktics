@@ -67,7 +67,6 @@ struct MenuLevelBackdrop::State {
   return ready=true;
  }
  static bool rankSign(int type){return (type>=82&&type<=87)||(type>=90&&type<=95)||(type>=104&&type<=109)||(type>=117&&type<=122);}
- static constexpr int medievalPatrolOffsets[]{25480,25516};
  void clearMenuGameplayObjects(){
   auto& sim=*simulation;auto& native=*sim.nativeResources;const auto cleanup=sim.nativeSharedTransientCleanupServices(native);
   // This is an authored spectator scene, not a running campaign objective.
@@ -75,8 +74,8 @@ struct MenuLevelBackdrop::State {
   sim.missionStep={};
   for(int ref=0;ref<int(mission->protectedRefs.size());ref++){const int source=mission->actors.sources[ref];if(source<0)continue;const auto& e=level->data.entities[source];const bool rankButton=e.role==11&&std::any_of(level->gridScenery.begin(),level->gridScenery.end(),[&](const auto& sign){return rankSign(sign.type)&&std::hypot(sign.x+.5-e.source[0]/65536.,sign.z+.5-e.source[2]/65536.)<=4;});if(e.role==1||e.role==12||e.role==5||e.role==6||rankButton){mission->protectedRefs[ref]=0;mission->fieldOwners.queueRelease(ref);}}
   mission->fieldOwners.flush();mission->fields.sync();sim.flushNativeProtectionReleases();
-  // Keep the opposite-corner pair at(51,35)/(61,43); omit the other two central Medieval patrol tanks.
-  for(const auto& tank:sim.activation.assemblies){const int source=tank.source;const bool medievalPatrol=era==1&&source>=0&&std::find(std::begin(medievalPatrolOffsets),std::end(medievalPatrolOffsets),level->data.entities.at(source).offset)!=std::end(medievalPatrolOffsets);if((tank.owner==sim.playerCarrier.owner||medievalPatrol)&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting/patrol tank removal unavailable");}
+  // Original enemy patrols are retained; only stationary starting friendly tanks are omitted.
+  for(const auto& tank:sim.activation.assemblies)if(tank.owner==sim.playerCarrier.owner&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting tank removal unavailable");
   for(int source=0;source<int(level->data.entities.size());source++){
    const auto& e=level->data.entities[source];if(e.role!=1&&e.role!=12)continue;
    const int body=level->entityToPiece[source];const auto actor=body>=0?sim.actorOwners.body(body):sim.actorOwners.originalPowerupActor(e.offset);
@@ -136,10 +135,21 @@ struct MenuLevelBackdrop::State {
  void advance(double dt,int effectsVolume){
   ProductionScope production;
   dt=std::clamp(dt,0.,.1);audio.setVolume(quietVolume(effectsVolume));elapsed+=dt;position();simulationTime+=dt;
-  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");const auto before=captureMotion();simulation->advanceRoutes(2048,0);simulation->step();stepTraffic();renderMotion.tick(before,captureMotion());responses->step(listener.x,listener.z);simulationTime-=.049;}
-  simulation->render(nullptr,1,{},true);audio.pumpLoops();responses->pump();
+  while(simulationTime>=.049){const auto listener=scene->listener();if(!scene->sampleFactoryPoint(listener))throw std::runtime_error("Menu native factory audio unavailable");const auto before=captureMotion();{
+#ifdef TANKTICS_MENU_PROFILE
+ ProfileScope profile(profileWork[3]);
+#endif
+ simulation->advanceRoutes(2048,0);simulation->step();}stepTraffic();renderMotion.tick(before,captureMotion());responses->step(listener.x,listener.z);simulationTime-=.049;}
+  {
+#ifdef TANKTICS_MENU_PROFILE
+ ProfileScope profile(profileWork[5]);
+#endif
+ simulation->render(nullptr,1,{},true);}audio.pumpLoops();responses->pump();
  }
  void paint(){
+#ifdef TANKTICS_MENU_PROFILE
+  ProfileScope profile(profileWork[4]);
+#endif
   // Normal gameplay clips inside its decorative frame. Render beyond the menu
   // screen, then crop that frame away: partially visible models reach x/y=0.
   const int edge=simulation->nativeResources->graphicView->byte(0x41);

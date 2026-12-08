@@ -19,8 +19,14 @@ bool releaseDefeatedTrafficTarget(int group){
  auto& native=*mission->nativeCombat;if(!native.valid(group))return false;auto& state=native.get(group);const auto unit=std::find_if(traffic.begin(),traffic.end(),[&](const auto& u){return u.group==group&&!u.departed;});const bool defeated=(unit!=traffic.end()&&unit->attacking&&!trafficTankAlive(unit->target))||((state.current.actor.slot>=0||state.current.fixed)&&!trafficTargetAlive(state.current));if(!defeated)return false;
  native.resetTarget(group,state);state.automatic=false;if(unit==traffic.end()){const auto resume=state.pendingMove.valid?state.pendingMove:state.move;if(resume.valid&&resume.target<0){if(!native.requestActorMovePacket(group,resume.x,resume.z,resume.radius))throw std::runtime_error("Menu original patrol continuation unavailable");}else if(!native.requestStop(group))throw std::runtime_error("Menu defeated-target stop unavailable");}else{unit->attacking=false;unit->target={};unit->nextAttackAt=elapsed+4;unit->nextExitSearch=elapsed+2;unit->lastProgress=elapsed;const auto& stack=level->components.stacks[group];if(!stack.empty()&&!continueTrafficExit(*unit,simulation->physics.position(stack.front()))&&!native.requestActorMovePacket(group,unit->route.exit.x,unit->route.exit.z,0))throw std::runtime_error("Menu defeated-target continuation unavailable");}return true;
 }
+void retargetReachableMenuEnemy(int group){
+ auto& sim=*simulation;if(sim.paused)return;auto found=std::find_if(traffic.begin(),traffic.end(),[&](const auto& unit){return !unit.departed&&unit.group==group&&unit.attacking;});if(found==traffic.end())return;const int slot=sim.tankTargets.find(group);if(slot<0)return;const auto& from=sim.tankTargets.slots[slot];const int currentGroup=sim.actorOwners.wrapperForActor(found->target),current=sim.tankTargets.find(currentGroup);if(current>=0){const auto& target=sim.tankTargets.slots[current];const int range=SourceWeaponAim::range(target.position-from.position);if(!target.excluded&&trafficTankAlive(found->target)&&range>from.minimum&&range<from.maximum)return;}const int nearest=sim.tankTargets.primary(group);if(nearest<0||nearest==currentGroup||!trafficTankAlive(sim.actorOwners.wrapper(nearest)))return;const int body=sim.combat->targetMember(nearest);if(body<0)return;if(!mission->nativeCombat->request(group,body,false))throw std::runtime_error("Menu reachable enemy retarget packet unavailable");found->target=sim.actorOwners.wrapper(nearest);found->attackStart=sim.physics.position(level->components.stacks[group].front());
+}
 bool trafficEngaged(const TrafficUnit& unit)const{if(unit.attacking)return true;const auto& sim=*simulation;const int group=unit.group;if(group<0||group>=int(sim.acquisition.size())||!mission->nativeCombat->valid(group)||!mission->nativeCombat->get(group).automatic||!sim.acquisition[group].target.valid())return false;TankExplicitAttack::Target facts;ContactVector point;return mission->nativeCombat->targets.observe(mission->nativeCombat->get(group).current,facts,point)&&facts.live&&facts.allowed;}
 int trafficMode=-1,trafficPrepareAttempts=0,trafficPlacementRetries=0,trafficVisible=0,trafficDeparted=0,trafficAttacks=0;bool trafficReady=false,trafficCatalogReady=false;std::function<void(int)> trafficOriginalController;
+#ifdef TANKTICS_MENU_PROFILE
+std::array<double,6> profileWork{};struct ProfileScope{double& total;Uint64 start=SDL_GetTicksNS();explicit ProfileScope(double& t):total(t){}~ProfileScope(){total+=(SDL_GetTicksNS()-start)/1e6;}};
+#endif
 uint32_t trafficRandom(){return roll();}
 TrafficBounds trafficBounds(int group)const{
  TrafficBounds out;const auto& sim=*simulation;const auto& c=level->components;
@@ -45,6 +51,11 @@ bool trafficKnownPathOpen(ContactVector a,ContactVector b)const{
  for(int n=0;n<=count;n++){const double t=n/double(count);const int pool=simulation->physics.world.liquidRegion(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t);if(pool!=initial)leftInitial=true;if(trafficObservedPools.count(pool)&&!(initial>=0&&!leftInitial&&pool==initial))return false;}return true;
 }
 bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficUnit* leader=nullptr,int follower=0){
+ // Optional spectator placement must not monopolize an active menu frame.
+ const Uint64 placementDeadline=SDL_GetTicksNS()+2000000;
+#ifdef TANKTICS_MENU_PROFILE
+ ProfileScope profile(profileWork[1]);
+#endif
  auto& drive=simulation->drive;const bool oldActor=drive.orders.at(group).actor;drive.orders[group].actor=true;
  struct ActorScope {bool& value;bool old;~ActorScope(){value=old;}} actorScope{drive.orders[group].actor,oldActor};
  auto scene=drive.planningScene(group,true);const auto* oldPlanning=drive.planning;drive.planning=&scene;
@@ -52,8 +63,9 @@ bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficU
  const double future=std::min(12.,distance/speed*.2),fraction=distance>0?std::clamp((elapsed+future)*speed/distance,0.,1.):0;
  const Point ahead{from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction};
  const int preferredSide=preferred>=0?preferred:std::abs(to.x-from.x)>distance*.25?(to.x>from.x?1:0):int(trafficRandom()&1);
- for(int attempt=0;attempt<192;attempt++){
-  const int side=attempt<128?preferredSide:int(trafficRandom()&1);const double y=90+unit()*300;
+ for(int attempt=0;attempt<16;++attempt){
+  if(attempt&&SDL_GetTicksNS()>=placementDeadline)break;
+  const int side=attempt<12?preferredSide:int(trafficRandom()&1);const double y=90+unit()*300;
   const double depth=160+unit()*240;const Point start{camera.x+(side?width+depth:-depth),camera.y+y};
   const Point via{ahead.x+(side?width-64:64),ahead.y+std::clamp(y+(unit()-.5)*100,80.,400.)};
   const double dx=via.x-start.x,dy=via.y-start.y;double ray=1e30;
@@ -63,19 +75,20 @@ bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficU
   TrafficRoute candidate;candidate.side=side;
   if(leader){
    const double dx=leader->route.exit.x-leader->route.start.x,dz=leader->route.exit.z-leader->route.start.z,length=std::hypot(dx,dz);if(length<1)return false;
-   const double ux=dx/length,uz=dz/length,lane=attempt<128?((follower&1)?1.:-1.)*(1+follower/2)*1.6+((attempt%3)-1)*.3:0.;
+   const double ux=dx/length,uz=dz/length,lane=attempt<12?((follower&1)?1.:-1.)*(1+follower/2)*1.6+((attempt%3)-1)*.3:0.;
    const ContactVector shift{-uz*lane,0,ux*lane};candidate.start=leader->route.start+shift-ContactVector{ux*(attempt%3)*1.5,0,uz*(attempt%3)*1.5};candidate.via=leader->route.via+shift;candidate.exit=leader->route.exit+shift;
    const auto valid=[&](const ContactVector& p){return p.x>=2&&p.z>=2&&p.x<level->def.dimension-3&&p.z<level->def.dimension-3;};if(!valid(candidate.start)||!valid(candidate.via)||!valid(candidate.exit))continue;
    candidate.start.y=simulation->physics.world.height(candidate.start.x,candidate.start.z)/65536.;candidate.side=leader->route.side;
   }else if(!trafficGround(start,candidate.start)||!trafficGround(via,candidate.via)||!trafficGround(exit,candidate.exit))continue;
   candidate.via.x=std::floor(candidate.via.x);candidate.via.z=std::floor(candidate.via.z);candidate.exit.x=std::floor(candidate.exit.x);candidate.exit.z=std::floor(candidate.exit.z);
   bool occupied=false;for(const auto& other:traffic)if(!other.departed){const auto& members=level->components.stacks[other.group];if(!members.empty()){const auto at=simulation->physics.position(members.front());occupied|=std::hypot(at.x-candidate.start.x,at.z-candidate.start.z)<3.;}}if(occupied)continue;
-  if(!drive.freeAt(group,candidate.start.x,candidate.start.z)||!drive.freeAt(group,candidate.via.x,candidate.via.z)||!drive.freeAt(group,candidate.exit.x,candidate.exit.z))continue;
-    if(!drive.segment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.segment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;
+  // Reject known-invalid entry/learned-pool candidates before expensive native footprint checks.
   // An arrival starts on land, but may drive into a previously unseen pool.
   // Later events learn from actual earlier encounters, including acid.
   if(simulation->physics.world.liquidRegion(candidate.start.x,candidate.start.z)>=0)continue;
   if(!trafficKnownPathOpen(candidate.start,candidate.via)||!trafficKnownPathOpen(candidate.via,candidate.exit))continue;
+  if(!drive.freeAt(group,candidate.start.x,candidate.start.z)||!drive.freeAt(group,candidate.via.x,candidate.via.z)||!drive.freeAt(group,candidate.exit.x,candidate.exit.z))continue;
+    if(!drive.segment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.segment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;
   const int root=level->components.stacks[group].front();auto at=candidate.start;at.y-=level->components.pieces[root].minY/65536.;const auto before=simulation->physics.position(root);const auto a=project(before.x,before.y,before.z),b=project(at.x,at.y,at.z);auto bounds=trafficBounds(group);bounds.left+=b.x-a.x;bounds.right+=b.x-a.x;bounds.top+=b.y-a.y;bounds.bottom+=b.y-a.y;if(!trafficOutside(bounds))continue;
   out=candidate;return true;
  }
@@ -104,12 +117,8 @@ void trafficCatalog(){
   for(auto& entry:simulation->tankTargets.slots)if(entry.identity>=0&&!trafficTankAlive(simulation->actorOwners.wrapper(entry.identity)))entry.excluded=true;
   std::vector<int> dying;for(int body:simulation->componentTargets.slots)if(body>=0&&body<int(level->components.pieces.size())&&(level->components.pieces[body].health.value<0||!trafficTankAlive(simulation->actorOwners.wrapper(level->components.pieces[body].group))))dying.push_back(body);for(int body:dying)simulation->componentTargets.erase(body);
   if(releaseDefeatedTrafficTarget(group))return;
-  const auto unit=std::find_if(traffic.begin(),traffic.end(),[&](const auto& v){return v.group==group&&!v.departed;});
-  const bool runner=unit!=traffic.end()&&(trafficEvents[unit->event].mode==5||trafficEvents[unit->event].mode==6||trafficEvents[unit->event].mode==7)&&size_t(unit-traffic.begin())==trafficEvents[unit->event].first;
-  if(unit==traffic.end()||unit->owner==1||(trafficEvents.at(unit->event).armed&&!runner)){if(trafficOriginalController)trafficOriginalController(group);releaseDefeatedTrafficTarget(group);return;}
-  auto& native=*mission->nativeCombat;if(simulation->paused||!native.valid(group))return;native.rejectOverload(group);if(!native.valid(group))return;
-  if(!simulation->actorReady(group)||simulation->tanks[group].deployment.active()){if(trafficOriginalController)trafficOriginalController(group);return;}
-  auto& state=native.get(group);native.stepScriptMove(group,state);
+  if(trafficOriginalController)trafficOriginalController(group);
+  retargetReachableMenuEnemy(group);releaseDefeatedTrafficTarget(group);
  };
  if(trafficTypes.empty())trafficReady=true;
 }
@@ -129,7 +138,12 @@ bool prepareTraffic(){
  const auto chassis=[&](int type){for(auto p:simulation->templateCatalog->templates[type].parts)if(p[0]==0)return int(p[1]);return -1;};
  if(convoy&&index){const int track=chassis(traffic[event.first].type);types.erase(std::remove_if(types.begin(),types.end(),[&](int type){return chassis(type)!=track;}),types.end());}
  const int sizeBand=event.retries>=3?0:int(trafficRandom()%10);auto sized=types;sized.erase(std::remove_if(sized.begin(),sized.end(),[&](int type){const auto count=simulation->templateCatalog->templates[type].parts.size();return sizeBand<5?count!=4:sizeBand<8?(count<5||count>7):count<8;}),sized.end());if(!sized.empty())types=std::move(sized);const int type=types[trafficRandom()%types.size()];
- const int group=simulation->constructTankTemplate(type,owner);if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
+ int group;{
+#ifdef TANKTICS_MENU_PROFILE
+ ProfileScope profile(profileWork[0]);
+#endif
+ group=simulation->constructTankTemplate(type,owner);}
+ if(group<0)throw std::runtime_error("Menu native traffic constructor unavailable");
  TrafficRoute route;const int preferred=index?(mode==4?1-traffic[event.first].route.side:traffic[event.first].route.side):-1;
  if(!trafficRouteFor(group,route,preferred,convoy&&index?&traffic[event.first]:nullptr,index)){
   if(!retireTraffic(group))throw std::runtime_error("Menu unplaced actor teardown unavailable");++trafficPlacementRetries;
@@ -150,6 +164,9 @@ bool prepareTraffic(){
 // deferred battle death scan deliberately retains its live-count member tail.
 // Reusing that mode to unload a still-intact large tank leaves stale parents.
 bool retireTraffic(int group){
+#ifdef TANKTICS_MENU_PROFILE
+ ProfileScope profile(profileWork[2]);
+#endif
  auto& sim=*simulation;auto& context=*sim.nativeResources;const auto actor=sim.actorOwners.wrapper(group);const auto removal=sourcePlayableRetirementServices(*mission->nativeCombat);const auto cleanup=sim.nativeSharedTransientCleanupServices(context);
  LevelSimulation::NativeTankRetirementServices voices;voices.voice=[&sim](auto owner,int command,int rank,bool preflight){if(sim.playableResponseLease.expired()||!sim.nativeBodyDamageServices.death.voice||!sim.actors.valid(owner))return false;if(!preflight)sim.nativeBodyDamageServices.death.voice(owner,command,rank);return true;};
  if(!sim.retireNativeTank(context,actor,cleanup,&removal,&voices,true,true,nullptr,false))return false;
