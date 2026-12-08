@@ -1,3 +1,7 @@
+## Consistent rain runoff streams — combined follow-up 2026-12-08
+
+User asks tank drips to look closer to water streaming off. Replace isolated recent-drop rendering with three stable edge emitters at0.085–0.1275s spacing, retaining up to five overlapping falling drops per emitter and three-pixel streaks. Mesh bounds computed once per emitter; cached immutable birth positions and generation/lifecycle cleanup retained. Rain gate unchanged. PC source implemented; Android source synchronization waits only for superseded private blue-rain compiler to release its header. Blue-rain native137+104 checks passed before this cadence change; fresh continuity/rendered runoff and final optimized host checks required. Current installed remains PCcdca3082/Android3f2f6c36; no intermediate neutral/blue build installed. Neutral darkening/no unrelated sky hues and blue precipitation remain in final batch.
+
 ## Blue precipitation added to neutral storm correction — batching 2026-12-08
 
 User additionally requests blue rain. Streaks use light blue112/176/224; native ground/water impact flecks and tank drips use matching bright/dim blue palette targets. Map brightness remains neutral equal RGB attenuation; no blue tint applied to terrain lighting. Existing timing/frequency retained. Prior b644a691/bbc1fb60 neutral-only packages superseded before installation; fresh native135+104hue/sky/drip checks passed before blue presentation change, final focused blue render checks/builds next.

@@ -941,3 +941,5 @@ Approved cloud treatment and rain-drip cadence (2026-12-08): softer palette-blen
 Neutral storm darkening (2026-12-08): equal RGB brightness attenuation replaces colored map tint; rain-only attenuation increased18/256. Sky transition palette selection constrained to neutral/source hue family to prevent green or unrelated intermediate hues;24global stages retained.
 
 Blue precipitation (2026-12-08): rain streaks and cosmetic surface/tank drips use blue presentation colors; overall environment darkening remains neutral.
+
+Streaming rain runoff (2026-12-08): tank-only cosmetic blue runoff uses three stable emitters, closely spaced overlapping drops and short three-pixel streaks for consistent near-streaming water, exclusively during rain.
