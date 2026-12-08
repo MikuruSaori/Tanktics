@@ -423,7 +423,7 @@ bool prepareMenuEntry(Menu& menu,MenuLevelBackdrop& backdrop,Soundtrack& soundtr
   SDL_Event event{};while(SDL_PollEvent(&event)){tankticsObserveInputDevice(event);if(event.type==SDL_EVENT_QUIT){menu.quit=true;break;}if(GameplayWindow::fullscreenKey(event)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wideFormat);menu.saveSettings(home/"native-settings.ini");}}
   if(menu.quit)return false;
   SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
-  if(backdrop.draw(renderer,0)||backdrop.unavailable)return true;
+  if(backdrop.draw(renderer,0,menu.activeThunderstorms())||backdrop.unavailable)return true;
 #ifdef __ANDROID__
   tankticsRenderPresent(renderer);
 #else
