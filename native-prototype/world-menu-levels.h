@@ -14,7 +14,7 @@ struct MenuLevelBackdrop::State {
  std::unique_ptr<SourceMissionSystems> mission;
  std::vector<int> rowLeft,rowRight,viewLeft,viewRight;
  std::vector<Point> interests;
- std::vector<uint8_t> indices,overscanIndices;std::vector<uint32_t> pixels;
+ WorldThunderstorm weather;std::vector<uint8_t> indices,overscanIndices;std::vector<uint32_t> pixels;
  Point from,to;double distance=0,elapsed=0,simulationTime=0;
  WorldAudioData preparedAudio;int prepareStage=0;bool ready=false;
  uint32_t seed;int era,width=0;Uint64 clock=0;
@@ -165,11 +165,11 @@ struct MenuLevelBackdrop::State {
   for(int y=0;y<480;++y)std::copy_n(overscanIndices.data()+size_t(y+edge)*renderWidth+edge,width,indices.data()+size_t(y)*width);
   expandWorldIndices(level->world,indices,width,480,width,pixels.data(),width*4);
  }
- void draw(SDL_Renderer* target,int canvas,int effectsVolume){
+ void draw(SDL_Renderer* target,int canvas,int effectsVolume,bool thunderstorms=false){
   if(width!=canvas)layout(canvas);
   if(renderer!=target){if(texture)SDL_DestroyTexture(texture);texture=nullptr;renderer=target;}
   const Uint64 now=SDL_GetTicks();const double dt=clock?(now-clock)/1000.:0;clock=now;
-  advance(dt,effectsVolume);paint();
+  advance(dt,effectsVolume);paint();weather.advance(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS));weather.draw(pixels.data(),width*4,{0,0,width,480});
   if(!texture){texture=SDL_CreateTexture(target,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);}
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());
   int w,h;SDL_RendererLogicalPresentation mode;SDL_GetRenderLogicalPresentation(target,&w,&h,&mode);
@@ -202,13 +202,13 @@ void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){
   if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();}else if(!prepared->trafficReady){if(prepared->prepareTraffic())SDL_Log("Menu next campaign ready era=%d level=%d traffic=%zu",prepared->era,prepared->era*6,prepared->traffic.size());}}
  }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu preload unavailable: %s",error.what());}
 }
-bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume){
+bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume,bool thunderstorms){
  int w=0,h=0;if(unavailable||!SDL_GetRenderOutputSize(renderer,&w,&h)||h<=0)return false;
  try{
   const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);prepare(renderer);if(unavailable)return false;
   if((!state||state->finished())&&prepared&&prepared->ready&&prepared->width==canvas&&prepared->trafficReady){state.reset();state=std::move(prepared);nextEra=state->era;state->clock=0;}
   if(!state)return false;
   const int volume=(SDL_GetWindowFlags(SDL_GetRenderWindow(renderer))&SDL_WINDOW_INPUT_FOCUS)?effectsVolume:0;
-  state->draw(renderer,canvas,volume);return true;
+  state->draw(renderer,canvas,volume,thunderstorms);return true;
  }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu campaign unavailable: %s",error.what());return false;}
 }

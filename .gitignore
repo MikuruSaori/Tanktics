@@ -270,6 +270,7 @@
 !/native-prototype/world-water.cjs
 !/native-prototype/world-water.h
 !/native-prototype/world-weapon20.h
+!/native-prototype/world-weather.h
 !/pe-sections.csv
 !/read_tankdata_localization.cjs
 !/scripts/audit-windows-package.cjs
@@ -294,9 +295,11 @@
 !/scripts/test-menu-live-frontend.cpp
 !/scripts/test-menu-live-levels.cpp
 !/scripts/test-menu-live-traffic.cpp
+!/scripts/test-menu-patrol-motion.cpp
 !/scripts/test-mission-briefing.cjs
 !/scripts/test-scene-models.cjs
 !/scripts/test-scene-preview.cjs
+!/scripts/test-thunderstorms.cpp
 !/scripts/test-training-triggers.cjs
 !/scripts/test-world-terrain.cjs
 !/scripts/training-idle-assets.cjs

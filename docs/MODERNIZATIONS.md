@@ -805,3 +805,9 @@ User requests that descending boulders break on genuine top-edge contact with en
 ### Smart Tanks unarmed patrol return (2026-12-07, TKT-333)
 
 When Smart Tanks is enabled, a retaliating enemy patrol that loses its final attached active weapon forgets its attackers and uses the existing return-to-patrol movement. Further hits cannot restart retaliation while it remains unarmed. Uses actual component membership, preserving original cached range fields and temporary reload/cease-fire behavior. No new switch; original behavior with Smart Tanks disabled and friendly longest-weapon attack stopping remain unchanged. Delivery and validation recorded in PROGRESS.md.
+
+## Thunderstorms (2026-12-08, experimental)
+
+Optional, saved PC/Android New Stuff setting, initially off. While enabled for testing, storm conditions are always active in gameplay and live menu backdrops: cool darkened world lighting, sparse animated rain, intermittent lightning flashes and delayed authored thunder. HUD and menu artwork retain their colors. Pause/focus suspension stops storm time/audio; disabling clears queued thunder. No physics, targeting or hazard changes. Later occasional weather scheduling is requested but intentionally not part of this always-active test version. Menu thunder uses the quieter backdrop effects level.
+
+Menu Smooth Motion follow-up: all original patrols already use position interpolation; focused native snapshots verify eligible original patrol translations across all four eras. Frontend pacing now reuses the normal60Hz presentation clock rather than adding a fixed10ms sleep after rendering. Native animation clocks and AI are unchanged.
