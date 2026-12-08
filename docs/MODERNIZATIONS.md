@@ -841,3 +841,5 @@ Moving/stationary runoff clarification (2026-12-08): moving tanks keep roughly h
 Rain/ambience crossfade (2026-12-08): era gameplay ambience tracks fade out with the rain envelope and restore on exit without track restart or changing saved music volume. Gameplay SFX and non-ambience menu/outcome/TimeTrial music retain their separate owners.
 
 Rain lighting refinement(2026-12-08): darker rainy environment; native lava/fire keep their authored brightness through explicit draw-coverage masks, including ordinary foreground occlusion. Interface, dry weather and lightning-normal-brightness behavior preserved.
+
+Weather refinement(2026-12-08): UI overlays/hover glows keep normal brightness and are not rain-tinted; sheep are normally lit across all animation frames, including model726 reused by a boss projectile. Luminous impacts and scoped Future motor/boss eye/lamp details retain brightness. Rain mix restored without SFX ducking; bird crossfade retained. Midpoint darkness, longer lightning pulses, water-blue rain/drips, more pitter-patter.
