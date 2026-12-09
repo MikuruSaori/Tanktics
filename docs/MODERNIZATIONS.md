@@ -870,3 +870,6 @@ Rain impacts (2026-12-08): six pitter spots per64pixel cell versus two; exact fa
 
 
 Rain readability (2026-12-08): peak streak opacity152/256; palette-table ink darkens continuously with background brightness for snow/pale ground, while dark-ground ink stays water-blue. Authored original-palette presentation refinement; no change to terrain, UI or weather timing.
+
+
+Sky/range refinement (2026-12-08): soften all normal sky backgrounds including nights/reference, retain crisp original stars. Rain uses existing night cloud field with a few original stars filtered through gaps; daytime rain uses cloudier dark-blue gaps. Dry nights retained. Weapon-range light blends darken with ground during rain by user choice; cursors/selection highlights remain protected. Rain contrast/translucency values retained.
