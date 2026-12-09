@@ -855,3 +855,6 @@ Rain appearance/audio refinement (2026-12-08): rain streak opacity120/256 (previ
 
 
 Rain streak styling (2026-12-08): fourteen-pixel streaks at native scale (previously nine), saturated water-blue24/120/248 at176/256 peak opacity (previously120). Follows zoom and existing world-anchored fall direction; audio ramp and forecast unchanged.
+
+
+Menu scenery expansion (2026-12-08): each campaign era visit randomly chooses its first or second level. Weighted starting era and sequential era cycling retained; both variants use existing terrain-safe pans, scenery cleanup, first-level weapon limits, traffic/audio/weather, and remain isolated from actual campaign progress.

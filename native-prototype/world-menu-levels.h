@@ -23,9 +23,9 @@ struct MenuLevelBackdrop::State {
  uint32_t roll(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;}
  double unit(){return (roll()>>8)/16777216.;}
  #include "world-menu-traffic.h"
- explicit State(int selectedEra,uint32_t randomSeed):State(selectedEra,randomSeed,std::make_unique<LoadedLevel>("L:"+std::to_string(selectedEra*6)),loadWorldAudio(),false){}
+ explicit State(int selectedEra,uint32_t randomSeed,int levelOffset=0):State(selectedEra,randomSeed,std::make_unique<LoadedLevel>("L:"+std::to_string(selectedEra*6+levelOffset)),loadWorldAudio(),false){}
  State(int selectedEra,uint32_t randomSeed,std::unique_ptr<LoadedLevel> loaded,WorldAudioData cache,bool deferred):level(std::move(loaded)),preparedAudio(std::move(cache)),seed(randomSeed|1u),era(selectedEra){
-  if(era<0||era>3||!level||level->def.index!=era*6)throw std::runtime_error("Invalid menu campaign era");
+  if(era<0||era>3||!level||(level->def.index<era*6||level->def.index>era*6+1))throw std::runtime_error("Invalid menu campaign era");
   if(!deferred)while(!prepareStep()){}
  }
  bool prepareStep(){
@@ -42,7 +42,7 @@ struct MenuLevelBackdrop::State {
    responses->rank=[this](int group,int event){return simulation->tankResponseRank(group,event);};
    if(!sim.bindPlayableTankResponses(*responses,false))throw std::runtime_error("Menu campaign tank audio metadata unavailable");
    sim.drive.response=[this](int group,int event){responses->request(group,event);};
-   mission=std::make_unique<SourceMissionSystems>(sim,sourcePlayableMissionProfile(era*6));
+   mission=std::make_unique<SourceMissionSystems>(sim,sourcePlayableMissionProfile(level->def.index));
    mission->audio.point=[this](){return sourceMissionSoundPoint(*simulation,camera);};
    mission->skipCutscene();sim.physicalInput();
    if(!sim.initializePlayableBodyProjections(camera))throw std::runtime_error("Menu native projections unavailable");
@@ -59,7 +59,7 @@ struct MenuLevelBackdrop::State {
     for(const auto& p:mission->nativeCombat->states[tank.group].patrol.points)
      interests.push_back(project(p[0],sim.physics.world.height(p[0],p[1])/65536.,p[1]));
   }
-  if(interests.empty())throw std::runtime_error("Menu campaign has no live hostile tanks");
+  // Scenes without eligible original patrols still receive recurring menu traffic.
   const auto& world=level->world;
   if(world.skyCoverage.size()!=world.indexed.size())throw std::runtime_error("Menu pan requires authoritative terrain coverage");
   rowLeft.assign(world.h,world.w);rowRight.assign(world.h,-1);
@@ -68,7 +68,7 @@ struct MenuLevelBackdrop::State {
  }
  static bool rankSign(int type){return (type>=82&&type<=87)||(type>=90&&type<=95)||(type>=104&&type<=109)||(type>=117&&type<=122);}
  void clearMenuGameplayObjects(){
-  auto& sim=*simulation;auto& native=*sim.nativeResources;const auto cleanup=sim.nativeSharedTransientCleanupServices(native);
+  prepareTrafficWeapons();auto& sim=*simulation;auto& native=*sim.nativeResources;const auto cleanup=sim.nativeSharedTransientCleanupServices(native);
   // This is an authored spectator scene, not a running campaign objective.
   // Keep original patrol/combat owners but prevent removed receivers triggering an assault.
   sim.missionStep={};
@@ -76,6 +76,8 @@ struct MenuLevelBackdrop::State {
   mission->fieldOwners.flush();mission->fields.sync();sim.flushNativeProtectionReleases();
   // Original enemy patrols are retained; only stationary starting friendly tanks are omitted.
   for(const auto& tank:sim.activation.assemblies)if(tank.owner==sim.playerCarrier.owner&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))&&!retireTraffic(tank.group))throw std::runtime_error("Menu starting tank removal unavailable");
+  // Keep the approved first-level arsenal even on second-level scenery.
+  if(level->def.index%6==1)for(const auto& tank:sim.activation.assemblies)if(tank.owner!=sim.playerCarrier.owner&&sim.actors.valid(sim.actorOwners.wrapper(tank.group))){bool allowed=true;for(int body:level->components.stacks[tank.group]){const auto& part=level->components.pieces[body];if(part.kind==2&&!trafficWeapons.count(part.variant))allowed=false;}if(!allowed&&!retireTraffic(tank.group))throw std::runtime_error("Menu later-weapon patrol removal unavailable");}
   for(int source=0;source<int(level->data.entities.size());source++){
    const auto& e=level->data.entities[source];if(e.role!=1&&e.role!=12)continue;
    const int body=level->entityToPiece[source];const auto actor=body>=0?sim.actorOwners.body(body):sim.actorOwners.originalPowerupActor(e.offset);
@@ -111,17 +113,17 @@ struct MenuLevelBackdrop::State {
    const Point a=boundary(anchor,{-direction.x,-direction.y}),b=boundary(anchor,direction);
    const double length=std::hypot(b.x-a.x,b.y-a.y);if(length<640)continue;
    int visible=0;for(const auto& interest:interests){bool seen=false;for(int sample=0;sample<=48&&!seen;++sample){const double t=sample/48.;const double sx=interest.x-a.x-(b.x-a.x)*t,sy=interest.y-a.y-(b.y-a.y)*t;const double margin=(width-640)/2.;seen=sx>=0&&sx<width&&sy>=8&&sy<472&&(sx<margin+20||sx>width-margin-20);}visible+=seen;}
-   if(!visible)continue;
+   if(!visible&&!interests.empty())continue;
    const double score=(visible*600+length)*(.65+unit()*.7);
    if(score>best){best=score;selectedFrom=a;selectedTo=b;}
   }
-  if(best<0)throw std::runtime_error("No edge-to-edge menu pan exposes an original patrol");
+  if(best<0)throw std::runtime_error("No terrain-covered edge-to-edge menu pan available");
   from=selectedFrom;to=selectedTo;distance=std::hypot(to.x-from.x,to.y-from.y);elapsed=simulationTime=0;clock=0;
   if(trafficCatalogReady)nextTrafficAt=10+unit()*10; // A resized viewport starts a fresh pan clock too.
   camera.left=camera.top=0;camera.right=width;camera.bottom=480;position();
   indices.resize(size_t(width)*480);pixels.resize(indices.size());
   if(texture){SDL_DestroyTexture(texture);texture=nullptr;}
-  SDL_Log("Menu campaign era=%d level=%d pan=%.1f,%.1f -> %.1f,%.1f seconds=%.1f interests=%zu",era,era*6,from.x,from.y,to.x,to.y,distance/speed,interests.size());
+  SDL_Log("Menu campaign era=%d level=%d pan=%.1f,%.1f -> %.1f,%.1f seconds=%.1f interests=%zu",era,level->def.index,from.x,from.y,to.x,to.y,distance/speed,interests.size());
  }
  void position(){const double t=distance>0?std::clamp(elapsed*speed/distance,0.,1.):0;camera.x=from.x+(to.x-from.x)*t;camera.y=from.y+(to.y-from.y)*t;}
  bool finished()const{return distance>0&&elapsed*speed>=distance;}
@@ -186,7 +188,8 @@ struct MenuLevelBackdrop::State {
 struct MenuLevelBackdrop::Preload {
  struct Assets {std::unique_ptr<LoadedLevel> level;WorldAudioData audio;};
  int era;uint32_t seed;std::future<Assets> assets;
- Preload(int e,uint32_t s):era(e),seed(s),assets(std::async(std::launch::async,[e](){return Assets{std::make_unique<LoadedLevel>("L:"+std::to_string(e*6)),loadWorldAudio()};})){}
+ static int levelOffset(uint32_t s){return int(WorldThunderstorm::hash(s^0x8174e2b9u)&1u);}
+ Preload(int e,uint32_t s):era(e),seed(s),assets(std::async(std::launch::async,[e,s](){return Assets{std::make_unique<LoadedLevel>("L:"+std::to_string(e*6+levelOffset(s))),loadWorldAudio()};})){}
 };
 MenuLevelBackdrop::MenuLevelBackdrop():seed(uint32_t(SDL_GetPerformanceCounter())|1u){}
 MenuLevelBackdrop::~MenuLevelBackdrop()=default;
@@ -202,7 +205,7 @@ void MenuLevelBackdrop::prepare(SDL_Renderer* renderer){
   const int canvas=std::clamp(int(std::lround(w*480./h)),640,1600);
   if(!preload&&!prepared&&(!state||state->elapsed>=1)){if(nextEra<0)nextEra=takeEra();seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;preload=std::make_unique<Preload>(state?takeEra():nextEra,seed);}
   if(preload&&preload->assets.wait_for(std::chrono::seconds(0))==std::future_status::ready){auto assets=preload->assets.get();prepared=std::make_unique<State>(preload->era,preload->seed,std::move(assets.level),std::move(assets.audio),true);preload.reset();}
-  if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();}else if(!prepared->trafficReady){if(prepared->prepareTraffic())SDL_Log("Menu next campaign ready era=%d level=%d traffic=%zu",prepared->era,prepared->era*6,prepared->traffic.size());}}
+  if(prepared){if(!prepared->ready)prepared->prepareStep();else if(prepared->width!=canvas){prepared->layout(canvas);prepared->paint();}else if(!prepared->trafficReady){if(prepared->prepareTraffic())SDL_Log("Menu next campaign ready era=%d level=%d traffic=%zu",prepared->era,prepared->level->def.index,prepared->traffic.size());}}
  }catch(const std::exception& error){unavailable=true;suspend();SDL_Log("Optional menu preload unavailable: %s",error.what());}
 }
 bool MenuLevelBackdrop::draw(SDL_Renderer* renderer,int effectsVolume,bool thunderstorms){

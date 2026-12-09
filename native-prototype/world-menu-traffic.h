@@ -100,9 +100,10 @@ bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficU
  }
  return false;
 }
+void prepareTrafficWeapons(){if(!trafficWeapons.empty())return;const auto def=levelDefinition("L:"+std::to_string(era*6));const auto data=decodeLevelData(levelBytes(def.name,"-level.bin"),def);for(const auto& e:data.entities)if((e.role==1||e.role==3)&&e.kind==2)trafficWeapons.insert(e.subtype);}
 void trafficCatalog(){
  if(trafficCatalogReady)return;auto& sim=*simulation;
- for(const auto& e:level->data.entities)if((e.role==1||e.role==3)&&e.kind==2)trafficWeapons.insert(e.subtype);
+ prepareTrafficWeapons();
  if(!sim.templateCatalog)sim.templateCatalog=std::make_unique<TankTemplateCatalog>(decodeTankTemplates(levelBytes(level->def.name,"-tank-templates.bin"),levelBytes(level->def.name,"-tank-template-components.bin"),level->def.index,level->def.dimension));
  // Keep each side in its original player era: friendly map-era versus the
  // next-era enemy. Recombine only prepared parts, never cross-era stacks.
