@@ -964,3 +964,6 @@ Rain presentation follow-up (2026-12-08): button lamp pixels retain brightness w
 
 
 Rain appearance/audio refinement (2026-12-08): rain streak opacity120/256 (previously80), deeper water-blue tint32/112/232. Rainfall audio uses continuous floating-point volume and a smoothstep envelope across the existing six-second rain arrival/departure strength; peak gain remains0.10. Forecast timing, dry darkening/hold, gameplay sound voices and UI/emissive preservation unchanged.
+
+
+Rain streak styling (2026-12-08): fourteen-pixel streaks at native scale (previously nine), saturated water-blue24/120/248 at176/256 peak opacity (previously120). Follows zoom and existing world-anchored fall direction; audio ramp and forecast unchanged.
