@@ -867,3 +867,6 @@ Menu odds clarification (2026-12-08): starting era25percent each, overriding50/2
 
 
 Rain impacts (2026-12-08): six pitter spots per64pixel cell versus two; exact falling-rain palette blue for the bright fleck, same-hue faded palette shade; terrain/water flecks retain native occlusion and no expanding rings.
+
+
+Rain readability (2026-12-08): peak streak opacity152/256; palette-table ink darkens continuously with background brightness for snow/pale ground, while dark-ground ink stays water-blue. Authored original-palette presentation refinement; no change to terrain, UI or weather timing.
