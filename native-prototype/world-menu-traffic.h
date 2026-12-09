@@ -99,6 +99,7 @@ bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficU
   if(level->def.index%6==1){if(!drive.landSegment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.landSegment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;}
   else if(!drive.segment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.segment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;
   const int root=level->components.stacks[group].front();auto at=candidate.start;at.y-=level->components.pieces[root].minY/65536.;const auto before=simulation->physics.position(root);const auto a=project(before.x,before.y,before.z),b=project(at.x,at.y,at.z);auto bounds=trafficBounds(group);bounds.left+=b.x-a.x;bounds.right+=b.x-a.x;bounds.top+=b.y-a.y;bounds.bottom+=b.y-a.y;if(!trafficOutside(bounds))continue;
+  if(level->def.index%6==1){auto end=candidate.exit;end.y=simulation->physics.world.height(end.x,end.z)/65536.-level->components.pieces[root].minY/65536.;const auto p=project(end.x,end.y,end.z);auto exiting=trafficBounds(group);exiting.left+=p.x-a.x;exiting.right+=p.x-a.x;exiting.top+=p.y-a.y;exiting.bottom+=p.y-a.y;const bool pastAhead=exiting.right<ahead.x-96||exiting.left>ahead.x+width+96||exiting.bottom<ahead.y-96||exiting.top>ahead.y+480+96;if(!trafficOutside(exiting,96)||!pastAhead)continue;}
   out=candidate;return true;
  }
  return false;

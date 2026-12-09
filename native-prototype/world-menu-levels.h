@@ -195,7 +195,7 @@ MenuLevelBackdrop::MenuLevelBackdrop():seed(uint32_t(SDL_GetPerformanceCounter()
 MenuLevelBackdrop::~MenuLevelBackdrop()=default;
 int MenuLevelBackdrop::takeEra(){
  const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
- if(sequenceNext<0){const int pick=int(random()%20);sequenceNext=pick<10?0:pick<15?1:pick<18?2:3;}
+ if(sequenceNext<0){sequenceNext=int(random()%4);}
  const int era=sequenceNext;sequenceNext=(era+1)%4;return era;
 }
 void MenuLevelBackdrop::suspend(){preload.reset();prepared.reset();state.reset();nextEra=sequenceNext=-1;}

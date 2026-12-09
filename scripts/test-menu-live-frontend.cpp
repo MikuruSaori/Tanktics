@@ -13,6 +13,7 @@ int main(){try{
  auto* texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,640,480);require(texture,SDL_GetError());SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
  const auto readFull=[&](){SDL_SetRenderLogicalPresentation(renderer,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);auto* capture=SDL_RenderReadPixels(renderer,nullptr);SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX);return capture;};
  int checks=0;
+ {std::array<int,4> counts{};uint32_t seed=0x461cfa9u;for(int sample=0;sample<10000;sample++){MenuLevelBackdrop entry;seed=seed*1664525u+1013904223u;entry.seed=seed|1u;const int first=entry.takeEra();++counts[first];for(int visit=1;visit<5;visit++)require(entry.takeEra()==(first+visit)%4,"Native backdrop keeps chronological era progression");}for(int count:counts)require(std::abs(count/10000.-.25)<.025,"Every starting era has25percent odds");checks+=5;std::cout<<"Equal starting era counts="<<counts[0]<<","<<counts[1]<<","<<counts[2]<<","<<counts[3]<<std::endl;}
  for(int era=0;era<4;++era){
   MenuLevelBackdrop backdrop;backdrop.nextEra=era;backdrop.seed=0x76ed159u+era*389;
   SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);{const auto deadline=SDL_GetTicks()+20000;while(!backdrop.draw(renderer,0)&&SDL_GetTicks()<deadline&&!backdrop.unavailable)SDL_Delay(2);require(bool(backdrop.state),"Actual frontend bridge draws the requested era after nonblocking startup");}++checks;
