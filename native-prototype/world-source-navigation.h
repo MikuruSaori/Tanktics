@@ -337,7 +337,12 @@ struct SourceNativeNavigation {
    if(soft){const int slot=sim.actors.nativeTankIndex(row.handle);if(slot>=0)for(auto& reservation:out->reservations)if(reservation==slot)reservation=-1;continue;}
    if(row.state.nativeClass==22&&std::any_of(offers.begin(),offers.end(),[&](auto actor){return sim.actors.valid(actor)&&NativePhysicalLinks::same(actor,row.handle);}))continue;
    uint32_t mask=row.state.mask();if(!row.alternateKnown)mask&=~0xaa000000u;
-   if(mask&0x05000000u)mask|=0x08000000u;if(mask&0x50000000u)mask|=0x80000000u;
+   // Factory attack coordinates lie inside its physical footprint. Preserve
+   // native D admission for that addressed root: promoting its C footprint
+   // makes every short-range firing destination unreachable. Local C checks
+   // and real collisions still govern the final approach.
+   const bool attackingFactory=row.state.nativeClass==13&&NativePhysicalLinks::same(row.handle,controller.get(group).active.actor);
+   if(!attackingFactory){if(mask&0x05000000u)mask|=0x08000000u;if(mask&0x50000000u)mask|=0x80000000u;}
    const auto bounds=NativeNavigationGrid::actorRectangle(row.x,row.z,row.bounds);out->stampActor(bounds[0],bounds[1],bounds[2],bounds[3],mask);
   }
   return true;

@@ -301,6 +301,7 @@
     "native-prototype/world-weather.h",
     "scripts/test-thunderstorms.cpp",
     "scripts/test-menu-patrol-motion.cpp",
-    "scripts/test-storm-surfaces.cpp"
+    "scripts/test-storm-surfaces.cpp",
+    "scripts/test-smart-factory-reinforcements.cpp"
   ]
 }
