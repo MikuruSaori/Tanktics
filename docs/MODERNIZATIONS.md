@@ -864,3 +864,6 @@ Original renderer compatibility (2026-12-08): rain normal menu/campaign/training
 
 
 Menu odds clarification (2026-12-08): starting era25percent each, overriding50/25/15/10. On every chronological era visit choose level1or2 with equal50percent probability.
+
+
+Rain impacts (2026-12-08): six pitter spots per64pixel cell versus two; exact falling-rain palette blue for the bright fleck, same-hue faded palette shade; terrain/water flecks retain native occlusion and no expanding rings.

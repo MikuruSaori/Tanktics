@@ -1,3 +1,7 @@
+## Denser palette-matched rain impacts in development - 2026-12-08
+
+Candidate: installed PC14ba8ef3/Android6851b367 weather. Ordinary rain on StoneAge2 ground/water and menu uses6impact spots per64pixel cell instead of2. Bright impacts use the exact same quantized blue palette index as falling rain, with a faded shade derived from that same hue. Shared weatherImpactColors also keeps tank runoff in that color family. Native terrain/foreground occlusion, no water rings, storm timing/audio/selection odds unchanged. Focused density and actual4era indexed/RGB color checks, optimized normal build and guarded delivery pending; no new install yet.
+
 ## Queued Android backdrop/palette update installed - 2026-12-08
 
 Reconnected the explicitly identified S24Ultra serialR5CX156ML6D and delivered the existing verified candidate, without rebuilding or changing PC. Android source 6851b367c4d52df2e9521d848c156a001a69e261; APK 3D7C57EE974ACEB6D4FEABD862D6F2C183016A3AD19DA81E64958E9393955F76; native AAA05A85D5CBE5C0746E1E36AECFD87A90E80E2CF0F01C5D98D3E8F417887B51; symbols 45D853FE459E5E4B46FE9E8972EF0F1E390641347700319649337DA2AB37326B; unchanged SDL BA1EECC61AEA3C9207E62DCAA1A55B4639A0C351E2C0B88488D9F7B54461C34E; installed 2026-12-09T02:51:30.335Z. Guarded exact org.tanktics.prototype package/source/runtime/signature/readback verified; all86private files/1save unchanged, rollback retained in android/build-archive/mobile-menu-second-final-6851b367-install-20261208. Left closed, no launch/wake. Pending delivery cleared. No pairing code persisted.
