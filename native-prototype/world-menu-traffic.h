@@ -94,7 +94,10 @@ bool trafficRouteFor(int group,TrafficRoute& out,int preferred=-1,const TrafficU
   if(simulation->physics.world.liquidRegion(candidate.start.x,candidate.start.z)>=0)continue;
   if(!trafficKnownPathOpen(candidate.start,candidate.via)||!trafficKnownPathOpen(candidate.via,candidate.exit))continue;
   if(!drive.freeAt(group,candidate.start.x,candidate.start.z)||!drive.freeAt(group,candidate.via.x,candidate.via.z)||!drive.freeAt(group,candidate.exit.x,candidate.exit.z))continue;
-    if(!drive.segment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.segment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;
+  // Second-map scenery may require the normal route planner to bend around props.
+  // Keep real terrain/end-point admission; do not demand a perfectly straight aisle.
+  if(level->def.index%6==1){if(!drive.landSegment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.landSegment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;}
+  else if(!drive.segment(group,candidate.start.x,candidate.start.z,candidate.via.x,candidate.via.z,true)||!drive.segment(group,candidate.via.x,candidate.via.z,candidate.exit.x,candidate.exit.z,true))continue;
   const int root=level->components.stacks[group].front();auto at=candidate.start;at.y-=level->components.pieces[root].minY/65536.;const auto before=simulation->physics.position(root);const auto a=project(before.x,before.y,before.z),b=project(at.x,at.y,at.z);auto bounds=trafficBounds(group);bounds.left+=b.x-a.x;bounds.right+=b.x-a.x;bounds.top+=b.y-a.y;bounds.bottom+=b.y-a.y;if(!trafficOutside(bounds))continue;
   out=candidate;return true;
  }

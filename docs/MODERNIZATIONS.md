@@ -858,3 +858,6 @@ Rain streak styling (2026-12-08): fourteen-pixel streaks at native scale (previo
 
 
 Menu scenery expansion (2026-12-08): each campaign era visit randomly chooses its first or second level. Weighted starting era and sequential era cycling retained; both variants use existing terrain-safe pans, scenery cleanup, first-level weapon limits, traffic/audio/weather, and remain isolated from actual campaign progress.
+
+
+Original renderer compatibility (2026-12-08): rain normal menu/campaign/training paths now select blue and blend results exclusively from each original256-color level palette using cached byte-index lookup tables. No shader or free RGB alpha for normal rain streaks; fourteen-pixel water-blue styling retained within palette limits. Skyboxes already use prepared indexed textures/two-color ordered dithering and palette transition tables; legacy RGB display bridge now expands that same indexed sky transition instead of free RGB blending; unused RGB transition owner retired. These remain authored modernizations, not recovered original rain/sky content. Original executable EFB9650F instructions46003F/46004B/46004F/460053 confirm byte texel, destination-byte and table-result writes; rendering capability evidenced, period machine frame rate not benchmarked.

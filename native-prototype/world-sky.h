@@ -86,7 +86,6 @@ struct WorldSky {
   if(previous!=palette){previous=palette;for(auto& table:cache)table.clear();lookup.resize(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int best=INT_MAX;for(int slot=0;slot<256;slot++){const auto c=palette[slot];if(!neutralFadeColor(c,r,g,b))continue;const int dr=r-int((c>>16)&255),dg=g-int((c>>8)&255),db=b-int(c&255),d=dr*dr+dg*dg+db*db;if(d<best){best=d;lookup[i]=uint8_t(slot);}}}}
   const int step=int(std::lround(std::clamp(blend,0.,1.)*24));auto& out=cache[step];if(!out.empty())return out;out.resize(65536);for(int a=0;a<256;a++)for(int b=0;b<256;b++){if(step==0){out[a*256+b]=uint8_t(a);continue;}if(step==24){out[a*256+b]=uint8_t(b);continue;}const auto x=palette[a],y=palette[b];const int r=(((x>>16)&255)*(24-step)+((y>>16)&255)*step)/24,g=(((x>>8)&255)*(24-step)+((y>>8)&255)*step)/24,z=((x&255)*(24-step)+(y&255)*step)/24;out[a*256+b]=lookup[(r>>3)*1024+(g>>3)*32+(z>>3)];}return out;
  }
- static uint32_t stormBlendRgb(uint32_t a,uint32_t b,double blend){const int step=int(std::lround(std::clamp(blend,0.,1.)*24));uint32_t out=0xff000000u;for(int shift:{0,8,16})out|=uint32_t((((a>>shift)&255)*(24-step)+((b>>shift)&255)*step)/24)<<shift;return out;}
 
  struct Pan {
   bool valid=false;double lastX=0,lastY=0,x=0,y=0;
