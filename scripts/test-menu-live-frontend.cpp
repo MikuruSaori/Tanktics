@@ -40,7 +40,7 @@ int main(){try{
   const auto* fixture=SDL_getenv("TANKTICS_TEST_MOVIE_HOME");const auto movieHome=fixture?fs::path(fixture):home;Uint64 started=0;int callbacks=0;bool skipQueued=false;
   const auto result=playEnhancedMovie(window,renderer,enhancedMoviePath(movieHome,7),0,{},nullptr,true,[&](){if(!callbacks)started=SDL_GetTicks();++callbacks;opening.prepare(renderer);if(!skipQueued&&SDL_GetTicks()-started>=2500){SDL_Event key{};key.type=SDL_EVENT_KEY_DOWN;key.key.key=SDLK_SPACE;require(SDL_PushEvent(&key),SDL_GetError());skipQueued=true;}});
   require(callbacks>1,"Actual Windows opening movie advances background preparation during playback");++checks;require(result==StartupResult::Skipped||result==StartupResult::Finished,"Original opening movie plays and finishes or skips normally");++checks;
-  require(opening.draw(renderer,0)&&opening.state,"Opening movie preloads a ready background before the first menu draw");++checks;opening.suspend();
+  require(opening.state||opening.preload||opening.prepared,"Opening movie keeps genuine background preparation active even if skipped early");++checks;Menu landing(home/"assets");landing.loadScreen(3);Soundtrack landingMusic;require(prepareMenuEntry(landing,opening,landingMusic,window,renderer,home)&&opening.state,"Early movie skip finishes through the actual loading gate before showing the menu");++checks;opening.suspend();
  }
  SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();std::cout<<checks<<" actual frontend menu/backdrop/teardown checks passed\n";return 0;
  }catch(const std::exception& error){std::cerr<<error.what()<<'\n';SDL_Quit();return 1;}}
