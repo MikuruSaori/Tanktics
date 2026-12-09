@@ -1,3 +1,7 @@
+## Adaptive rain contrast/translucency in development - 2026-12-08
+
+Candidate: installed PC4c50128a/Androidb981f329 weather. User approved darker blue streaks over bright surfaces such as snow and slightly more translucent rain. Peak lookup opacity176→152/256 (about69→59percent); ink varies smoothly from existing24/120/248 water-blue over dark surfaces toward8/56/144 over bright destination palette colors. Cached byte-index blend table retains original256-color output; no shader or terrain-type knowledge. Surface pixels, impact density/colors, UI masks, storm schedule/audio unchanged. Primary normal check: rain over snow in StoneAge1 or Medieval1 plus darker ground/menu; focused palette/contrast/translucency and weather/normal host gates pending, not yet installed.
+
 ## Denser rain-colored pitter-patter installed on PC and Android - 2026-12-08
 
 User-requested rain refinement:6impact sources per64pixel cell instead of2, tripling pitter-patter opportunities without changing the existing fleck lifetime/cadence. Bright ground/water flecks use the exact falling-rain blue palette index (including the same5bit nearest-color quantization); fading shade derives from the same hue. Shared weatherImpactColors keeps tank runoff in the same color family. Native terrain/foreground occlusion and no-water-rings behavior retained; storm schedule/audio, UI/emission logic, backdrops/selection odds, physics and AI unchanged.
