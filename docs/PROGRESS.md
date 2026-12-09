@@ -1,3 +1,7 @@
+## Longer cartoon-blue rain refinement active - 2026-12-08
+
+Primary candidate: installed rainfall refinement baseline f5f0bd6e PC/3b4057de Android; ordinary Thunderstorms menu and StoneAge2 rendering. Shared normal world-weather draw changes streak9→14pixels, opacity120→176/256, color24/120/248 to match stylized blue water. Normal hook retained; no missing dependencies. Focused raster/audio/menu/campaign regression and optimized builds next, followed by guarded PC/Android installation; not yet delivered. TKT303/TKT340 remain independent; latest appearance request handled directly.
+
 ## Stronger blue rain and gradual rainfall sound installed - 2026-12-08
 
 Rain streak opacity increased80→120/256 with deeper32/112/232 blue. Rain audio retains its0.10 peak gain and original sound, now using continuous float volume and eased strength across the six-second rain ramp; very quiet menu audio no longer starts in rounded volume steps. Dry darkening/hold, intermittent forecast, native effects, storm lighting and UI/light preservation unchanged.
