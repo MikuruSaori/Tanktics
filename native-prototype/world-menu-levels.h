@@ -174,7 +174,7 @@ struct MenuLevelBackdrop::State {
   if(width!=canvas)layout(canvas);
   if(renderer!=target){if(texture)SDL_DestroyTexture(texture);texture=nullptr;renderer=target;}
   const Uint64 now=SDL_GetTicks();const double dt=clock?(now-clock)/1000.:0;clock=now;
-  advance(dt,effectsVolume);weather.update(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS),false);paint();weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y,1,weather.active?&emission:nullptr,width,{0,0,width,480});
+  advance(dt,effectsVolume);weather.update(thunderstorms,dt,effectsVolume/10,uint32_t(era+91),!(SDL_GetWindowFlags(SDL_GetRenderWindow(target))&SDL_WINDOW_INPUT_FOCUS),false);paint();weather.draw(pixels.data(),width*4,{0,0,width,480},camera.x,camera.y,1,weather.active?&emission:nullptr,width,{0,0,width,480},&level->world.palette);
   if(!texture){texture=SDL_CreateTexture(target,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,480);if(!texture)throw std::runtime_error(SDL_GetError());SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);}
   if(!SDL_UpdateTexture(texture,nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());
   int w,h;SDL_RendererLogicalPresentation mode;SDL_GetRenderLogicalPresentation(target,&w,&h,&mode);
