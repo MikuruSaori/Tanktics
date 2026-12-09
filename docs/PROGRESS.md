@@ -1,3 +1,7 @@
+## Rain blue/audio ramp refinement - 2026-12-08
+
+Primary delivery candidate: current installed campaign-assault baseline; ordinary Thunderstorms arrival in StoneAge2 and menu. Shared world-weather draw/audio hook strengthens blue streaks and eases audio throughout rain buildup without changing peak gain or forecast. Focused actual SDL stream/raster regressions and normal frontend gate pending; not installed yet.
+
 ## TKT-341 shared mission assault correction installed everywhere applicable - 2026-12-08
 
 PC branch codex/campaign-assault-authority; Android codex/android-core-sync. Original source audit covers all40mission scripts and139one-shot factory attacks:117in20ordinary campaign stages,14Future6 phase-specific orders,6Training5-8 orders,2TimeTrial7 orders. The old L0/L1-only fix was too narrow. Shared accepted VM opcode31 now retains hostile factory-attack authority for the original self-disabling command branch. A data-discovered all-transmitters-gone flag/factory phase replaces level-number enforcement in20ordinary campaigns. Future6, training and trials retain per-script/per-tank triggers; first3era finales have no factory-attack commands to invent. Original predicates/timing, friendly orders, ranges, hazards, optional settings and routing arithmetic unchanged. Restores original mission orders over optional patrol behavior; no new modernization toggle.
