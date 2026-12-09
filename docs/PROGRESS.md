@@ -1,3 +1,7 @@
+## Second-level era backdrops in development - 2026-12-08
+
+Primary delivery candidate: current installed cartoon-rain normal PC d7ea9afb/Android2fd8d14f. Main menu Live Menu Backdrop now selects first or second campaign level per visit while retaining weighted starting era and chronological era cycle. Shared MenuLevelBackdrop Preload/State drives real original levels L0/L1,L6/L7,L12/L13,L18/L19, with existing native startup, terrain-safe pans, cleanup, traffic and weather. First-level weapon limits retained for spawned and original patrols. Minimum dependency: validate second-level scene startup/cleanup/patrol and terrain routes before release builds; no gameplay owner replacement. Tests/build/install pending; no acceptance inferred. Existing TKT303/TKT340 independent.
+
 ## Longer cartoon-blue rain installed - 2026-12-08
 
 User-requested presentation refinement: native-scale streaks9→14pixels, peak opacity120→176/256 (about69percent), saturated water-blue24/120/248. Streaks retain their world-anchored fall direction and zoom scaling. Audio envelope, peak volume, schedule, stage timing, UI/emissive preservation and gameplay unchanged.
