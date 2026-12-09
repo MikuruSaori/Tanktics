@@ -1,3 +1,13 @@
+## Longer cartoon-blue rain installed - 2026-12-08
+
+User-requested presentation refinement: native-scale streaks9→14pixels, peak opacity120→176/256 (about69percent), saturated water-blue24/120/248. Streaks retain their world-anchored fall direction and zoom scaling. Audio envelope, peak volume, schedule, stage timing, UI/emissive preservation and gameplay unchanged.
+
+Fresh347optimized weather checks PASS, including actual longer-tail raster/blue pixel, low-volume SDL audio ramp, UI coverage, forecast and ordinary menu/StoneAge2 host. Fresh optimized combined frontend media exit0. Shared weather header byte-identical; repository policy PC301/Android341 PASS. Existing native lighting/sky regressions historical, not repeated for this isolated styling change. TKT340 original intermittent boulder audibility and TKT303 sticky audit remain independent unfinished work.
+
+Installed PC normal/Boss source d7ea9afb1c17d529b1ed05cf08be6290c2872078; EXE B5F97A9CEBBD967F542B7F61810C33211616C7F3DFEE29A4BC78419466B36A6F; main 26806F4C6AC1FC245A136155F0ADCE7C62018AD23DB1EF966634C301377231EF; world ACCD444290FDFEC85CD36DC72EAFA769EE9CE68DAE99423A27C5CB13C039A9C4; 2026-12-09T01:39:59.8602512Z. Preserved 7 private/40 geometry files, no normal process closed/launched. Rollback before-rain-cartoon-pc-20261208. Android source 2fd8d14ffa501d15f19effeb0d5230f9f8341a78; APK 2D9B9652576B8618C8815A0247ACB66C4064708AE42901349A7D6D42498AABDE; native A6F4006353B72F4FA501F18CEBD718F05719AFAF962997D39205259A2A852098; symbols B1BD0B95747E41DC96B972BDC95CDD8347B65F9503ECDD8F600586307E392ED5; unchanged SDL BA1EECC61AEA3C9207E62DCAA1A55B4639A0C351E2C0B88488D9F7B54461C34E; 2026-12-09T01:40:26.871Z. Preserved 86 private files/1save. Exact package/source/runtime/signature/readback and16KB alignment verified; left closed/no wake. Archive mobile-rain-cartoon-2fd8d14f-install-20261208. No public release/distribution APK replacement/main merge/user acceptance inferred.
+
+Normal-play appearance check: turn Thunderstorms off/on in New Stuff and allow the darkening/dry hold; rain now has longer, bolder cartoon-blue streaks. TKT339 remains the appearance review owner.
+
 ## Longer cartoon-blue rain refinement active - 2026-12-08
 
 Primary candidate: installed rainfall refinement baseline f5f0bd6e PC/3b4057de Android; ordinary Thunderstorms menu and StoneAge2 rendering. Shared normal world-weather draw changes streak9→14pixels, opacity120→176/256, color24/120/248 to match stylized blue water. Normal hook retained; no missing dependencies. Focused raster/audio/menu/campaign regression and optimized builds next, followed by guarded PC/Android installation; not yet delivered. TKT303/TKT340 remain independent; latest appearance request handled directly.
