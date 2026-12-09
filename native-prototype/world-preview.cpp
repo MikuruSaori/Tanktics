@@ -163,7 +163,7 @@ template<class Plot> void weatherSurfacePixels(const World& world,const WorldThu
  if(!weather.active||world.skyCoverage.size()!=size_t(world.w)*world.h)return;
  weather.impactPixels(view,camera.x+view.x,camera.y+view.y,[&](int x,int y,double age){const int wx=int(camera.x)+x,wy=int(camera.y)+y;if(wx>=0&&wy>=0&&wx<world.w&&wy<world.h&&world.skyCoverage[size_t(wy)*world.w+wx])plot(x,y,age);});
 }
-std::array<uint8_t,2> weatherImpactColors(const World& world){std::array<uint8_t,2> colors{};for(int shade=0;shade<2;shade++){const std::array<int,3> target=shade?std::array<int,3>{32,80,184}:std::array<int,3>{48,112,232};int best=INT_MAX;for(int i=0;i<int(world.palette.size());i++){const auto c=world.palette[i];const int dr=int((c>>16)&255)-target[0],dg=int((c>>8)&255)-target[1],db=int(c&255)-target[2],d=dr*dr+dg*dg+db*db;if(d<best){best=d;colors[shade]=uint8_t(i);}}}return colors;}
+std::array<uint8_t,2> weatherImpactColors(const World& world){return WorldThunderstorm::impactColors(world.palette);}
 void weatherImpactsIndexed(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,std::vector<uint8_t>& pixels,int stride){
  if(!weather.active)return;const auto colors=weatherImpactColors(world);
  weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){pixels[size_t(y)*stride+x]=colors[age>.65];});
