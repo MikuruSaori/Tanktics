@@ -5,7 +5,7 @@
 // Optional presentation layer. Coverage comes from terrain writes, never color keys.
 struct WorldSky {
  enum class Mood {Day,Evening,Night,Storm};
- static constexpr int stormLevel=100;
+ static constexpr int stormLevel=100,dayStormLevel=101;
  struct Profile {const char* name;Mood mood;uint32_t seed;std::array<int,3> upper,lower;std::array<int,3> cloudTint{237,246,255};bool night()const{return mood==Mood::Night;}};
  static const std::array<Profile,24>& profiles(){static const std::array<Profile,24> all{{
   {"Clear Morning",Mood::Day,101,{68,148,208},{145,201,228}},
@@ -33,7 +33,7 @@ struct WorldSky {
   {"Electric Dawn",Mood::Day,405,{66,114,181},{151,202,224}},
   {"Final Inferno",Mood::Evening,406,{130,20,12},{248,76,12},{255,112,24}}
  }};return all;}
- static const Profile& profile(int level){static const Profile reference{"Original Cloud Trial",Mood::Day,0,{78,153,207},{123,188,231}},storm{"Thunderstorm",Mood::Storm,9301,{20,27,39},{62,73,88},{92,103,116}};return level==stormLevel?storm:level>=0&&level<24?profiles()[level]:reference;}
+ static const Profile& profile(int level){static const Profile reference{"Original Cloud Trial",Mood::Day,0,{78,153,207},{123,188,231}},storm{"Thunderstorm",Mood::Storm,9301,{20,27,39},{62,73,88},{92,103,116}};static const Profile dayStorm{"Daytime Rain",Mood::Storm,9301,{20,44,82},{46,70,104},{108,127,148}};return level==dayStormLevel?dayStorm:level==stormLevel?storm:level>=0&&level<24?profiles()[level]:reference;}
  static int levelIndex(const std::string& name){if(name=="stoneage1-content")return 0;static const char* eras[]={"stoneage","medieval","industrial","future"};for(int era=0;era<4;era++)for(int mission=0;mission<6;mission++)if(name==std::string(eras[era])+std::to_string(mission+1))return era*6+mission;return -1;}
  static uint32_t fingerprint(const uint8_t* pixels,size_t count){uint32_t hash=2166136261u;for(size_t i=0;i<count;i++)hash=(hash^pixels[i])*16777619u;return hash;}
  static std::vector<uint8_t> coverage(const std::vector<uint8_t>& bytes,int width,int height,uint32_t terrainHash){
@@ -45,13 +45,22 @@ struct WorldSky {
   const auto value=[&](int a,int b){uint32_t n=uint32_t((a%periodX+periodX)%periodX)*374761393u+uint32_t((b%periodY+periodY)%periodY)*668265263u+0x125fe31u+seed*2654435761u;n=(n^(n>>13))*1274126177u;return double(n^(n>>16))/4294967295.0;};
   return (value(ix,iy)*(1-fx)+value(ix+1,iy)*fx)*(1-fy)+(value(ix,iy+1)*(1-fx)+value(ix+1,iy+1)*fx)*fy;
  }
- static const std::vector<uint32_t>& texture(int level=-1){static std::array<std::vector<uint32_t>,26> cache;auto& out=cache[level==stormLevel?25:level>=0&&level<24?level:24];if(!out.empty())return out;const auto& p=profile(level);const bool storm=p.mood==Mood::Storm;out.resize(512*512);for(int y=0;y<512;y++)for(int x=0;x<512;x++){
+ static std::array<std::vector<uint32_t>,27>& cloudBases(){static std::array<std::vector<uint32_t>,27> cache;return cache;}
+ static std::array<std::vector<uint8_t>,27>& starMasks(){static std::array<std::vector<uint8_t>,27> cache;return cache;}
+ static int textureSlot(int level){return level==dayStormLevel?26:level==stormLevel?25:level>=0&&level<24?level:24;}
+ static const std::vector<uint32_t>& texture(int level=-1){static std::array<std::vector<uint32_t>,27> cache;auto& out=cache[textureSlot(level)];if(!out.empty())return out;const auto& p=profile(level);const bool storm=p.mood==Mood::Storm;out.resize(512*512);for(int y=0;y<512;y++)for(int x=0;x<512;x++){
    const double u=x/512.0,v=y/512.0;const double n=.57*noise(u*4,v*12,4,12,p.seed)+.28*noise(u*8,v*24,8,24,p.seed)+.15*noise(u*16,v*48,16,48,p.seed);
-   const double cloud=std::clamp((n-(storm?.28:.47))/(storm?.42:.29),0.0,1.0),a=cloud*cloud*(3-2*cloud)*(storm?.94:.88);
+   const double cloud=std::clamp((n-(level==dayStormLevel?.16:storm?.28:.47))/(level==dayStormLevel?.44:storm?.42:.29),0.0,1.0),a=cloud*cloud*(3-2*cloud)*(storm?.94:.88);
    const double haze=p.night()?.16+.72*std::pow(n,2):.5-.5*std::cos(v*6.283185307179586);std::array<int,3> rgb{};for(int c=0;c<3;c++){const double base=p.upper[c]+(p.lower[c]-p.upper[c])*haze;rgb[c]=int(p.night()?base:base*(1-a)+std::min(255.0,p.cloudTint[c]+(storm?0:c==0?13:c==1?7:0)*cloud)*a);}out[y*512+x]=0xff000000u|(rgb[0]<<16)|(rgb[1]<<8)|rgb[2];
   }
+  if(p.night())cloudBases()[textureSlot(level)]=out;
   if(p.night()){uint32_t seed=p.seed;const auto random=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};const auto glow=[&](int x,int y,double alpha,const std::array<int,3>& color){auto& dst=out[(y&511)*512+(x&511)];std::array<int,3> rgb{};for(int c=0;c<3;c++)rgb[c]=int(((dst>>((2-c)*8))&255)*(1-alpha)+color[c]*alpha);dst=0xff000000u|(rgb[0]<<16)|(rgb[1]<<8)|rgb[2];};for(int i=0;i<340;i++){const int x=int(random()%512),y=int(random()%512);const double light=.35+double(random()%66)/100;const std::array<int,3> color=i%4==0?std::array<int,3>{255,236,202}:std::array<int,3>{215,234,255};glow(x,y,light,color);if(i%13==0)for(int d:{-1,1}){glow(x+d,y,.14,color);glow(x,y+d,.14,color);}if(i%61==0)for(int d:{-2,2}){glow(x+d,y,.08,color);glow(x,y+d,.08,color);}}}
+  if(p.night()){auto& mask=starMasks()[textureSlot(level)];mask.resize(out.size());const auto& base=cloudBases()[textureSlot(level)];for(size_t i=0;i<out.size();i++)mask[i]=out[i]!=base[i];}
   return out;}
+ static const std::vector<uint32_t>& cloudTexture(int level){const auto& full=texture(level);return profile(level).night()?cloudBases()[textureSlot(level)]:full;}
+ static const std::vector<uint8_t>& starMask(int level){(void)texture(level);return starMasks()[textureSlot(level)];}
+ static double nightCloudOpacity(int x,int y){const auto& p=profile(stormLevel);const double u=x/512.,v=y/512.,n=.57*noise(u*4,v*12,4,12,p.seed)+.28*noise(u*8,v*24,8,24,p.seed)+.15*noise(u*16,v*48,16,48,p.seed),cloud=std::clamp((n-.28)/.42,0.,1.);return cloud*cloud*(3-2*cloud)*.94;}
+ static const std::vector<uint32_t>& nightStormTexture(int level){if(!profile(level).night())return texture(stormLevel);static std::array<std::vector<uint32_t>,24> cache;auto& out=cache.at(level);if(!out.empty())return out;out=texture(stormLevel);const auto& original=texture(level);const auto& mask=starMask(level);for(size_t i=0;i<out.size();i++)if(mask[i]){const double visible=std::clamp((.18-nightCloudOpacity(int(i%512),int(i/512)))/.18,0.,1.)*.85;if(visible<=0)continue;uint32_t color=0xff000000u;for(int shift:{0,8,16})color|=uint32_t(((out[i]>>shift)&255)*(1-visible)+std::max((out[i]>>shift)&255,(original[i]>>shift)&255)*visible)<<shift;out[i]=color;}return out;}
  static const std::vector<uint8_t>& indexedTextureIndices(const std::vector<uint32_t>& palette,int level=-1){
   static std::vector<uint32_t> previous;static std::vector<uint8_t> result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;if(palette.size()!=256)throw std::runtime_error("Sky requires original terrain palette");
   std::vector<uint8_t> lookup(32768);for(int i=0;i<32768;i++){const int r=((i>>10)&31)*255/31,g=((i>>5)&31)*255/31,b=(i&31)*255/31;int distance=INT_MAX;uint8_t best=0;for(int slot=0;slot<256;++slot){const auto color=palette[slot];const int dr=r-int((color>>16)&255),dg=g-int((color>>8)&255),db=b-int(color&255),d=dr*dr+dg*dg+db*db;if(d<distance){distance=d;best=uint8_t(slot);}}lookup[i]=best;}
@@ -62,11 +71,11 @@ struct WorldSky {
  // Storm clouds need continuous neutral tones: nearest palette colors otherwise
  // form hard blue/gray contour bands. Dither at display-pixel scale, not4px texels.
  struct StormTone{uint8_t low=0,high=0,blend=0;};
- static const std::vector<StormTone>& stormTones(const std::vector<uint32_t>& palette){
-  static std::vector<uint32_t> previous;static std::vector<StormTone> result;if(previous==palette&&!result.empty())return result;
+ static const std::vector<StormTone>& stormTones(const std::vector<uint32_t>& palette,int level=-1){
+  static std::vector<uint32_t> previous;static std::vector<StormTone> result;static int previousLevel=-2;if(previous==palette&&previousLevel==level&&!result.empty())return result;
   std::vector<std::pair<int,int>> gray;for(int i=0;i<int(palette.size());i++){const auto c=palette[i];const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;if(std::max({r,g,b})-std::min({r,g,b})<=12)gray.push_back({(r+g+b)/3,i});}if(gray.size()<2)for(int i=0;i<int(palette.size());i++){const auto c=palette[i];gray.push_back({int((((c>>16)&255)*54+((c>>8)&255)*183+(c&255)*19)/256),i});}std::sort(gray.begin(),gray.end());if(gray.empty())throw std::runtime_error("Storm sky requires palette colors");
   std::array<StormTone,256> ramp{};for(int value=0;value<256;value++){auto upper=std::lower_bound(gray.begin(),gray.end(),std::pair<int,int>{value,-1});if(upper==gray.end())upper=std::prev(gray.end());auto lower=upper;if(lower!=gray.begin()&&lower->first>value)--lower;const int span=upper->first-lower->first;const double weight=span?std::clamp(double(value-lower->first)/span,0.,1.):0;ramp[value]={uint8_t(lower->second),uint8_t(upper->second),uint8_t(std::lround(weight*255))};}
-  const auto& source=texture(stormLevel);result.resize(source.size());for(size_t i=0;i<source.size();i++){const auto c=source[i];const int luminance=(((c>>16)&255)*54+((c>>8)&255)*183+(c&255)*19)/256;result[i]=ramp[luminance];}previous=palette;return result;
+  const auto& source=nightStormTexture(level);result.resize(source.size());for(size_t i=0;i<source.size();i++){const auto c=source[i];const int luminance=(((c>>16)&255)*54+((c>>8)&255)*183+(c&255)*19)/256;result[i]=ramp[luminance];}previous=palette;previousLevel=level;return result;
  }
  // Soft colored clouds use the same native-palette pixel blending as storm tones.
  static const std::vector<StormTone>& softCloudLookup(const std::vector<uint32_t>& palette){
