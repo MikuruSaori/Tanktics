@@ -1,3 +1,13 @@
+## Future2 exit regression repaired; final batch pending - 2026-12-08
+
+Fresh Future2 full127s native encounter pan PASS3595checks:7visible tanks,6visible events, all7departed, max stationary0.049s, native attacks/damage retained. Whole-stack exit projection rejects an endpoint where a10member stack would remain visible; unsuccessful actorReady bypass removed. Fresh final-source StoneAge2/Medieval2/Industrial2 regression pans running independently to check remaining visibility under the tightened exit admission. Existing3588scene/preload/palette checks and104sky checks passed; latest zero-opacity rain guard and RGB impact-palette bridge will be covered by final optimized weather/host gate. Final selection:25percent starting era each,50/50first/second on each sequential era visit. Native frontend10,000start-count regression included. Prior incomplete candidates and canceled builds were NOT installed.
+
+## Menu selection odds clarified - 2026-12-08
+
+Latest user instruction supersedes weighted entry: all4starting eras now have equal25percent probability. Each era visit independently selects first/second level50/50; chronological next-era order and wrap remain. Native frontend regression now checks10,000actual starting selections plus continued era order. No source/runtime install yet.
+
+Future2 full pan caught a10-member passer arriving at a root exit coordinate while its tall silhouette was still on-screen. Relaxing actorReady did not fix the captured case and was removed. Candidate now rejects second-map routes unless the whole assembled silhouette clears both current and predicted view at the exit, using actual native model bounds/terrain height. Focused Future2 rerun underway before final build. PC/Android headers synchronized after stopping the exact leftover compiler from the canceled stale Android build; a locked-file write initially failed and was retried only after that owned compiler exited. No user game closed by these tests.
+
 ## Backdrop/palette candidate ready for final builds - 2026-12-08
 
 Fresh3588 actual native second-level scene/patrol/randomized-pan/raster/palette/UI/preload tests PASS plus existing sky checks in the same run. All4second maps load, retain terrain-only viewport coverage at81positions, generate source-rendered start/mid/end views, preserve production counters and native interpolation, and7actual preloaded swaps retain sole active/prepared ownership. O0 timing output is diagnostic only (up to698ms preparation/310ms paint swap), not production smoothness proof. Two captures inspected. Resize regression fixture now finishes its initial staged encounter through real simulation before asserting next-event timing, rather than conflating an unfinished multi-tank birth with the next scheduled event.
