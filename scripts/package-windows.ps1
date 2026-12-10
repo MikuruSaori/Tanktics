@@ -40,6 +40,7 @@ foreach($Folder in @($Bin,$Update)){
 if($LASTEXITCODE -ne 0){throw 'Portable launcher compilation failed'}
 [IO.File]::WriteAllText((Join-Path $Full 'START-HERE.txt'),"Tanktics for Windows`r`n`r`nExtract the entire ZIP into a writable folder, then open Tanktics.exe.`r`nIncludes all game data, movies and music. No building or separate download is needed.`r`nRequires 64-bit Windows 10 or 11. Saves and settings stay inside this folder.`r`nKeep the native-prototype and game folders beside Tanktics.exe.`r`n")
 [IO.File]::WriteAllText((Join-Path $Update 'UPDATE.txt'),"Updating Tanktics for Windows`r`n`r`nClose Tanktics and back up your existing installation first.`r`nExtract this ZIP into that installation's native-prototype/bin folder and replace matching files.`r`nKeep your existing game data and launch with your usual shortcut.`r`nThis update does not include or replace your saves or settings.`r`nNew players should download the full Tanktics-Windows.zip instead.`r`n")
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Write-Package([string]$Folder,[string[]]$Names,[string]$File){
  $Zip=[IO.Compression.ZipFile]::Open($File,[IO.Compression.ZipArchiveMode]::Create)
