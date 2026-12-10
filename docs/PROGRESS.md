@@ -1,3 +1,9 @@
+## Snow rain contrast and splash visibility follow-up in development — 2026-12-09
+
+New user screenshot shows snow rain weak; measured background snow pixels are luminance90–106 after storm shading. Current contrast adaptation reads that shaded tone (threshold96–176), so it barely recognizes originally bright snow. Native palette remapping further reduces separation. User also requests slightly more apparent pitter-patter.
+
+Primary delivery candidate: installed PC029083e9 /Android6e45afad baseline; normal StoneAge1 snow (plus actual screenshot) with rain enabled should show dark-blue contrasting streaks and modestly stronger ground/water splashes. Shared WorldThunderstorm.draw infers pre-shade luminance using applied storm lighting; three small native-palette blend tables cover ordinary, unshaded luminous and splash pixels. Ground splash coverage6 receives only25percent relief from storm attenuation, retains partial darkening, and travels through the existing native foreground overwrite/occlusion owner. Native rain palette/opacity, UI/light protection, object collisions, forecast and ordered exit remain. Scope is authored weather presentation, not original behavior. Focused header/actual native palette and splash-occlusion regression next, then normal combined PC/Android delivery. TKT-339 revision41 in_progress; TKT-303/TKT-340 remain separate.
+
 ## Natural storm timing, stronger splashes and ordered exit installed — 2026-12-09
 
 User-approved shared weather modernization: removed the40percent per-level eligibility roll and its obsolete menu bypass. Every enabled scene starts with a random10–60minute dry countdown; storms remain4–10minutes. After rainfall and lighting fully clear, a fresh10–60minute countdown starts. Saved enabled launch remains dry; actual off/on option changes retain the existing immediate staged storm. Menu era handoff preserves forecast/exit state, pause/focus suspend time. No native simulation RNG or physics change.

@@ -991,3 +991,5 @@ Smart Tanks factory approach correction (2026-12-08, TKT-342): preserve original
 Natural storm schedule revision (2026-12-09): every enabled scene uses a10–60minute dry countdown, with no per-level eligibility roll. Storms remain4–10minutes; subsequent dry gaps also use10–60minutes. Saved enabled startup stays dry, manual off/on retains immediate staged storm and menu handoff preserves the forecast. Supersedes the earlier40percent/10–30minute schedule.
 
 Rain presentation follow-up (2026-12-09): ground/water splashes persist .20seconds with a brighter208/256faint-blue palette shade. Storm exit fades rain first for up to6seconds while preserving darkness, then restores sky/map lighting over8seconds. New dry countdown begins after clearing; handoff retains exit phase.
+
+Snow/rain readability (2026-12-09 follow-up): infer pre-storm surface brightness for adaptive rain ink; preserve native-palette blending. Ground/water splashes receive modest25percent relief from storm attenuation through scoped native coverage, still darken and remain occluded by foreground objects. UI/luminous material protection remains separate.
