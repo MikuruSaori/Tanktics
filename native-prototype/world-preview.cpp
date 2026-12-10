@@ -162,9 +162,9 @@ template<class Plot> void weatherSurfacePixels(const World& world,const WorldThu
  weather.impactPixels(view,camera.x+view.x,camera.y+view.y,[&](int x,int y,double age){const int wx=int(camera.x)+x,wy=int(camera.y)+y;if(wx>=0&&wy>=0&&wx<world.w&&wy<world.h&&world.skyCoverage[size_t(wy)*world.w+wx])plot(x,y,age);});
 }
 std::array<uint8_t,2> weatherImpactColors(const World& world){return WorldThunderstorm::impactColors(world.palette);}
-void weatherImpactsIndexed(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,std::vector<uint8_t>& pixels,int stride){
- if(!weather.active)return;const auto colors=weatherImpactColors(world);
- weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){pixels[size_t(y)*stride+x]=colors[age>.65];});
+void weatherImpactsIndexed(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,std::vector<uint8_t>& pixels,int stride,std::vector<uint8_t>* splashCoverage=nullptr){
+ if(!weather.active)return;if(splashCoverage&&splashCoverage->size()!=pixels.size())throw std::runtime_error("Invalid splash coverage surface");const auto colors=weatherImpactColors(world);
+ weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){const size_t at=size_t(y)*stride+x;pixels[at]=colors[age>.65];if(splashCoverage)(*splashCoverage)[at]=6;});
 }
 void weatherImpactsRgb(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,void* pixels,int pitch){const auto colors=weatherImpactColors(world);weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);row[x]=world.palette[colors[age>.65]];});}
 

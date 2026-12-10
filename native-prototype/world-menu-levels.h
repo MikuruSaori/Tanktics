@@ -162,7 +162,7 @@ struct MenuLevelBackdrop::State {
   overscanIndices.resize(size_t(renderWidth)*renderHeight);overscanEmission.clear();if(weather.active)overscanEmission.resize(overscanIndices.size());
   if(!indexedWorldFrame(level->world,overscan,overscanIndices,renderWidth,renderHeight,renderWidth,&sky,false))throw std::runtime_error("Menu campaign terrain unavailable");
   simulation->drawWater(int(overscan.x),int(overscan.y),nullptr,0,overscanIndices.data(),renderWidth,false,nullptr,weather.active?&overscanEmission:nullptr);
-  weatherImpactsIndexed(level->world,weather,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth);
+  weatherImpactsIndexed(level->world,weather,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth,&overscanEmission);
   simulation->drawWeatherTankDrips(weather,motionCamera,overscan,{0,0,renderWidth,renderHeight},overscanIndices,renderWidth,&renderMotion,simulationTime/.049);
   LevelSimulation::NativeGraphicFrameFailure failure;
   if(!simulation->renderNativeWorldObjectPixels(motionCamera,overscan,renderWidth,renderHeight,false,sky,false,overscanIndices,&renderMotion,simulationTime/.049,&failure,nullptr,weather.active?&overscanEmission:nullptr))throw std::runtime_error(std::string("Menu native frame: ")+(failure.stage?failure.stage:"unknown"));
