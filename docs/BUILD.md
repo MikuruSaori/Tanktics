@@ -1,8 +1,8 @@
 # Play, set up, or build Tanktics
 
-**Windows, ready to play:** download [Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-Windows.zip), extract the entire ZIP to a writable folder, then open **Tanktics.exe**. All game data, movies and music are included. Requires 64-bit Windows 10 or 11. Keep the extracted folders together; no compiler, original disc, or separate download is needed for this package.
+**Windows, ready to play:** download [Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.4.0/Tanktics-Windows.zip), extract the entire ZIP to a writable folder, then open **Tanktics.exe**. All game data, movies and music are included. Requires 64-bit Windows 10 or 11. Keep the extracted folders together; no compiler, original disc, or separate download is needed for this package.
 
-**Android:** the [ready-to-install APK](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-To-Go.apk) is self-contained and includes the game data, movies and music. See [Install on Android](#install-on-android).
+**Android:** the [ready-to-install APK](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.4.0/Tanktics-To-Go.apk) is self-contained and includes the game data, movies and music. See [Install on Android](#install-on-android).
 
 **Windows setup and source builds:** you need your own English copy of the original Tanktics. The easiest supported input is an **extracted game RIP or a ZIP containing that RIP**. This is the starting point used to develop the port.
 
@@ -61,7 +61,7 @@ The media pack does not contain `tanktics.exe`, `tankdata.bin`, personal saves o
 Use this route if you prefer a command line or want to edit the port. Install [Git](https://git-scm.com/downloads) and [Node.js LTS](https://nodejs.org/), then open PowerShell:
 
 ```powershell
-git clone --branch release-v0.3.0 https://github.com/MikuruSaori/Tanktics.git
+git clone --branch release-v0.4.0 https://github.com/MikuruSaori/Tanktics.git
 cd Tanktics
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -GamePath "D:\Games\Tanktics"
 ```
@@ -95,7 +95,7 @@ For later Windows rebuilds after setup:
 ## Update an existing Windows installation
 
 1. Close Tanktics and back up the `native-prototype/saves` folder inside your installation
-2. Download [Tanktics-Windows-Update.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-Windows-Update.zip)
+2. Download [Tanktics-Windows-Update.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.4.0/Tanktics-Windows-Update.zip)
 3. Extract its contents directly into your installation’s `native-prototype/bin` folder, replacing matching files
 4. Launch with your existing desktop shortcut
 
@@ -103,7 +103,7 @@ The update ZIP contains the executable and required DLLs, not game data, saves o
 
 ## Install on Android
 
-[Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.3.0/Tanktics-To-Go.apk) to your phone, then open it from Downloads. If Android asks, allow installation from the browser or file manager you used. Install the app and open Tanktics. The full package contains the game data, seven enhanced movies and eleven music tracks. No PC, source build or separate asset preparation is required for this download.
+[Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.4.0/Tanktics-To-Go.apk) to your phone, then open it from Downloads. If Android asks, allow installation from the browser or file manager you used. Install the app and open Tanktics. The full package contains the game data, seven enhanced movies and eleven music tracks. No PC, source build or separate asset preparation is required for this download.
 
 Requires Android 9 or newer on a 64-bit ARM device. Allow additional storage for the unpacked game data on first launch. Gesture help is available from **Controls > Help** in the main and pause menus. Keep your existing app installed when updating so its saves are retained.
 
@@ -114,7 +114,7 @@ The mobile port targets **64-bit ARM devices running Android 9 or newer**. A ful
 First prepare a runtime with the Windows source checkout above, using `-PrepareOnly` if you do not need its Windows executable. Then get the Android source separately:
 
 ```powershell
-git clone --branch codex/android-core-sync https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
+git clone --branch android-release-v0.4.0 https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
 cd Tanktics-Android
 .\scripts\build-android.ps1 -RuntimeRoot "D:\Projects\Tanktics"
 ```
