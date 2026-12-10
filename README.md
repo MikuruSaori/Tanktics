@@ -41,9 +41,7 @@ Open **Options > New Stuff** from the main menu, or **New Stuff** while paused. 
 - **Tanks Push Parts** - Lets tanks push loose parts and powerups aside to reduce navigation blockages
 - **Group Selection** - Selects multiple tanks with a drag box for easier group commands<br>
   **Mouse/keyboard:** Shift + left-drag · **Mobile:** long-press and drag
-
 - **Smart Tanks** - Improves route planning, bottleneck waiting, and enemy patrol retaliation
-
 - **Live Menu Backdrop** - Shows roaming tanks and battles across the first two levels of each era behind the menus; turn it off for the original black background
 - **Thunderstorms** - Adds occasional rain, thunder and lightning, with changing skies and water dripping from tanks
 

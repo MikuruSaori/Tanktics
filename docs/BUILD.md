@@ -114,7 +114,7 @@ The mobile port targets **64-bit ARM devices running Android 9 or newer**. A ful
 First prepare a runtime with the Windows source checkout above, using `-PrepareOnly` if you do not need its Windows executable. Then get the Android source separately:
 
 ```powershell
-git clone --branch codex/android-core-sync https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
+git clone --branch android-release-v0.4.0 https://github.com/MikuruSaori/Tanktics.git Tanktics-Android
 cd Tanktics-Android
 .\scripts\build-android.ps1 -RuntimeRoot "D:\Projects\Tanktics"
 ```
