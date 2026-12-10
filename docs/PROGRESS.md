@@ -1,3 +1,9 @@
+## Natural storm schedule update in development — 2026-12-09
+
+User removes the40percent per-level eligibility roll. Every enabled level/menu forecast now has a10–60minute dry wait, including subsequent dry intervals. Storm duration remains4–10minutes. Actual off/on option changes still intentionally trigger the existing staged immediate storm; persisted enabled startup begins dry. Removed obsolete eligibility state and menu-only scheduling bypass; menu inherits the same forecast through era changes. Pause/focus timing, rain visuals/audio and simulation RNG remain unchanged.
+
+Primary delivery: installed PC53b4950a/Android0b678c17 baseline, normal menu/gameplay weather.update hooks. Enabled scenes should remain dry until the shared forecast reaches its10–60minute deadline, then run a4–10minute storm without an eligibility skip. Fresh1793 forecast start/duration/repeat/pause/handoff/manual-toggle checks PASS across256seeds (observed617–3595seconds). Existing weather/normal-host gates next; then coordinated build/install with protected private state. TKT-339 presentation follow-up; TKT-303/TKT-340 retained defects remain separate. No public release or main merge.
+
 ## TKT-342 Stone Age 3 reinforcement correction installed — 2026-12-08
 
 Confirmed user defect: the flamethrower reinforcement (actual recipe1, weapon19, upper-left spawn3/3) lands and becomes ready but never starts its factory route with Smart Tanks enabled. Baseline normal-host trace remained at spawn through1200frames; Smart OFF departed atframe184. Original script delay is zero. Class-isolated native solves identified the addressed class13 Part-o-Matic footprint as the sole blocker: removing that promotion yields a201-node route, while removing output/tanks/resources/gates does not.
