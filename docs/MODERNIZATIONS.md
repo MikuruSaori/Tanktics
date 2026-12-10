@@ -993,3 +993,5 @@ Natural storm schedule revision (2026-12-09): every enabled scene uses a10–60m
 Rain presentation follow-up (2026-12-09): ground/water splashes persist .20seconds with a brighter208/256faint-blue palette shade. Storm exit fades rain first for up to6seconds while preserving darkness, then restores sky/map lighting over8seconds. New dry countdown begins after clearing; handoff retains exit phase.
 
 Snow/rain readability (2026-12-09 follow-up): infer pre-storm surface brightness for adaptive rain ink; preserve native-palette blending. Ground/water splashes receive modest25percent relief from storm attenuation through scoped native coverage, still darken and remain occluded by foreground objects. UI/luminous material protection remains separate.
+
+Rain impact onset (2026-12-09): delay initial ground/water pitter-patter until integrated rainfall has traversed the source viewport height. Retain per-storm arrival through menu handoff/zoom; reset on fresh rainfall after a full stop. Existing splash colors, shade relief, geometry and occlusion remain.
