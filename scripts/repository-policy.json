@@ -302,6 +302,27 @@
     "scripts/test-thunderstorms.cpp",
     "scripts/test-menu-patrol-motion.cpp",
     "scripts/test-storm-surfaces.cpp",
-    "scripts/test-smart-factory-reinforcements.cpp"
+    "scripts/test-smart-factory-reinforcements.cpp",
+    "scripts/test-smart-patrol-departure.cpp",
+    "native-prototype/world-camera-cadence.h",
+    "scripts/test-camera-cadence.cpp",
+    "native-prototype/world-mesh-workers.h",
+    "scripts/test-mesh-workers.cpp",
+    "scripts/test-fixed-rotation-product.cpp",
+    "native-prototype/world-pixel-reader.h",
+    "scripts/test-pixel-reader.cpp",
+    "scripts/android-background-display/BackgroundDisplay.java",
+    "scripts/android-background-display.cjs",
+    "native-prototype/frame-presentation.h",
+    "scripts/test-frame-presentation.cpp",
+    "scripts/test-sky-sampling.cpp",
+    "scripts/test-native-liquid-frame.cpp",
+    "scripts/test-parallel-water.cpp",
+    "scripts/test-parallel-sky.cpp",
+    "scripts/test-render-stage.cpp",
+    "scripts/test-native-palette-row.cpp",
+    "scripts/test-water-recording.cpp",
+    "native-prototype/world-water-reuse.h",
+    "scripts/test-water-reuse.cpp"
   ]
 }

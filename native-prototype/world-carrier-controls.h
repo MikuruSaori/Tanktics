@@ -1,40 +1,46 @@
+#include "world-camera-cadence.h"
 #pragma once
 // Optional presentation modernization. Never writes to camera/actor simulation
 // state; snapshots retain one fixed update of display latency, not prediction.
 struct CarrierRenderMotion {
  struct BodyPose {double x=0,y=0,z=0;int group=-1,model=-1,type=-1;uint64_t topology=0,birth=0;uint32_t flags=0;bool active=false,overrideMesh=false;};
  struct NativePose {int slot=-1;uint64_t generation=0;std::array<int32_t,3> point{};};
- struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;std::vector<NativePose> native;};
- Pose previous{},current{};bool valid=false;
+ struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;std::vector<NativePose> native;bool attached=false;};
+ Pose previous{},current{};bool valid=false;CameraPresentationCadence panPresentation;
  static BodyPose body(const Components& c,int id,uint32_t flags=0){const auto& p=c.pieces[id];uint64_t topology=1469598103934665603ull;if(p.group>=0&&p.group<int(c.stacks.size()))for(int member:c.stacks[p.group])topology=(topology^uint64_t(member+1))*1099511628211ull;return {p.x+p.offsetX,p.y,p.z+p.offsetZ,p.group,p.model,p.entityType,topology,p.animationBirth,flags,p.active,id<int(c.visualMeshes.size())&&c.visualMeshes[id]>=0};}
- static Pose capture(const Camera& camera,const Crane& crane,const ContactPhysics* physics=nullptr){Pose out{camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible,{}};out.bodies.reserve(crane.c.pieces.size());for(int id=0;id<int(crane.c.pieces.size());id++)out.bodies.push_back(body(crane.c,id,physics&&id<int(physics->world.parts.size())?physics->world.parts[id].flags:0));return out;}
- void reset(){valid=false;}
- void shiftView(double x,double y){if(valid){previous.cameraX+=x;current.cameraX+=x;previous.cameraY+=y;current.cameraY+=y;}}
+ static Pose capture(const Camera& camera,const Crane& crane,const ContactPhysics* physics=nullptr){Pose out{camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible,{}};out.attached=crane.attached;out.bodies.reserve(crane.c.pieces.size());for(int id=0;id<int(crane.c.pieces.size());id++)out.bodies.push_back(body(crane.c,id,physics&&id<int(physics->world.parts.size())?physics->world.parts[id].flags:0));return out;}
+ void reset(){valid=false;panPresentation.reset();}
+ void shiftView(double x,double y){panPresentation.shift(x,y);if(valid){previous.cameraX+=x;current.cameraX+=x;previous.cameraY+=y;current.cameraY+=y;}}
  // Native player-follow updates can legitimately exceed the heuristic cut
  // distances after a mouse flick, especially when zoomed out. Hosts identify
  // that continuous update explicitly; scripted/unclassified snapshots retain
  // the cut guard. Home, focus and view changes reset their snapshot owner.
- void tick(const Pose& before,const Pose& after,bool continuousFollow=false){previous=before;current=after;valid=before.visible==after.visible&&(continuousFollow||(std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256));}
+ void tick(const Pose& before,const Pose& after,bool continuousFollow=false){if(before.visible!=after.visible||std::abs(after.x-before.x)>=16||std::abs(after.y-before.y)>=16||std::abs(after.z-before.z)>=16)panPresentation.reset();previous=before;current=after;valid=before.visible==after.visible&&(continuousFollow||(std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256));}
  static double blend(double a,double b,double alpha){return a+(b-a)*std::clamp(alpha,0.0,1.0);}
- bool matches(const Camera& camera,const Crane& crane)const{return valid&&camera.x==current.cameraX&&camera.y==current.cameraY&&crane.x==current.x&&crane.y==current.y&&crane.z==current.z&&crane.held==current.held&&crane.visible==current.visible;}
+ bool matches(const Camera& camera,const Crane& crane)const{return valid&&camera.x==current.cameraX&&camera.y==current.cameraY&&crane.x==current.x&&crane.y==current.y&&crane.z==current.z&&crane.held==current.held&&crane.visible==current.visible&&crane.attached==current.attached;}
  static bool sameBodyIdentity(const BodyPose& a,const BodyPose& b){return a.active&&b.active&&a.model==b.model&&a.type==b.type&&a.birth==b.birth&&a.flags==b.flags&&a.overrideMesh==b.overrideMesh;}
  static bool sameBody(const BodyPose& a,const BodyPose& b){return sameBodyIdentity(a,b)&&a.group==b.group&&a.topology==b.topology;}
- ContactVector bodyPosition(const Components& c,int id,double alpha)const{
+ ContactVector rawBodyPosition(const Components& c,int id,double alpha)const{
   if(id<0||id>=int(c.pieces.size()))return {};const auto& part=c.pieces[id];const ContactVector point{part.x+part.offsetX,part.y,part.z+part.offsetZ};
   if(!valid||id>=int(previous.bodies.size())||id>=int(current.bodies.size()))return point;const auto& a=previous.bodies[id];const auto& b=current.bodies[id];const auto now=body(c,id,b.flags);
   const bool cargoHandoff=previous.held!=current.held&&(id==previous.held||id==current.held)&&b.group>=0&&b.group<int(c.stacks.size())&&c.stacks[b.group]==std::vector<int>{id}&&sameBodyIdentity(a,b);
   if((!sameBody(a,b)&&!cargoHandoff)||!sameBody(b,now)||now.x!=b.x||now.y!=b.y||now.z!=b.z||std::abs(a.x-b.x)>=16||std::abs(a.y-b.y)>=16||std::abs(a.z-b.z)>=16)return point;
   return {blend(a.x,b.x,alpha),blend(a.y,b.y,alpha),blend(a.z,b.z,alpha)};
  }
+ // Keep the crane and an actually attached load aligned with the displayed map.
+ // Invert the existing isometric projection using the actual integer crop delta.
+ ContactVector panWorldCorrection()const{if(!panPresentation.known||!panPresentation.armed)return {};const double x=int(panPresentation.display.x)-int(panPresentation.source.x),y=int(panPresentation.display.y)-int(panPresentation.source.y);return {(x+2*y)/48,0,(2*y-x)/48};}
+ ContactVector bodyPosition(const Components& c,int id,double alpha)const{auto point=rawBodyPosition(c,id,alpha);if(!valid||!current.attached||current.held<0||current.held>=int(c.pieces.size())||current.held>=int(current.bodies.size())||id<0||id>=int(current.bodies.size())||id>=int(c.pieces.size()))return point;const auto& held=current.bodies[current.held];const auto& part=current.bodies[id];if(!held.active||held.group<0||part.group!=held.group||!sameBody(held,body(c,current.held,held.flags))||!sameBody(part,body(c,id,part.flags)))return point;return point+panWorldCorrection();}
  std::array<int,2> bodyOffset(const Components& c,int id,double alpha)const{
   if(id<0||id>=int(c.pieces.size()))return {};const auto at=bodyPosition(c,id,alpha);const auto& part=c.pieces[id];const double x=at.x-part.x-part.offsetX,y=at.y-part.y,z=at.z-part.z-part.offsetZ;return {int(std::lround((x-z)*24)),int(std::lround((x+z)*12-y*(6*7.9289566e-05*65536)))};
  }
  std::vector<SceneryInstance> selectionInstances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,int id,double alpha,const std::vector<int>* owners=nullptr)const{auto out=scene.instances;if(!matches(camera,bird.crane))return out;for(size_t i=0;i<out.size();i++){const auto offset=bodyOffset(bird.crane.c,owners&&i<owners->size()?(*owners)[i]:id,alpha);out[i].x+=offset[0];out[i].y+=offset[1];}return out;}
- ContactVector position(const Camera& camera,const Crane& crane,double alpha)const{if(!matches(camera,crane))return {crane.x,crane.y,crane.z};return {blend(previous.x,current.x,alpha),blend(previous.y,current.y,alpha),blend(previous.z,current.z,alpha)};}
+ ContactVector position(const Camera& camera,const Crane& crane,double alpha)const{if(!matches(camera,crane))return {crane.x,crane.y,crane.z};return ContactVector{blend(previous.x,current.x,alpha),blend(previous.y,current.y,alpha),blend(previous.z,current.z,alpha)}+panWorldCorrection();}
  Camera view(const Camera& camera,const Crane& crane,double alpha)const{Camera out=camera;if(matches(camera,crane)){out.x=blend(previous.cameraX,current.cameraX,alpha);out.y=blend(previous.cameraY,current.cameraY,alpha);}return out;}
+ Camera mobileView(const Camera& camera,const Crane& crane,double alpha,uint64_t frame,bool eligible,bool manual){auto out=view(camera,crane,alpha);const auto p=panPresentation.sample({out.x,out.y},frame,eligible&&matches(camera,crane),manual,{camera.left,camera.top,camera.right,camera.bottom});out.x=p.x;out.y=p.y;return out;}
  std::vector<SceneryInstance> instances(const Scenery& scene,const Camera& camera,const BirdMagnet& bird,double alpha)const{
   auto out=scene.instances;const auto& crane=bird.crane;if(!matches(camera,crane))return out;
-  const double dx=blend(previous.x,current.x,alpha)-current.x,dy=blend(previous.y,current.y,alpha)-current.y,dz=blend(previous.z,current.z,alpha)-current.z;
+  const auto sampled=position(camera,crane,alpha);const double dx=sampled.x-current.x,dy=sampled.y-current.y,dz=sampled.z-current.z;
   const int px=int(std::lround((dx-dz)*24)),py=int(std::lround((dx+dz)*12-dy*(6*7.9289566e-05*65536)));std::vector<int> sprites;if(bird.enabled)sprites.assign(bird.slots.begin(),bird.slots.end());
   struct Shift {SceneryInstance pose;std::array<int,2> offset;};std::vector<Shift> shifts;const auto& c=crane.c;
   for(int id=0;id<int(c.pieces.size());id++)if(c.pieces[id].active){const auto offset=bodyOffset(c,id,alpha);if(offset[0]||offset[1])shifts.push_back({c.pose(id),offset});}

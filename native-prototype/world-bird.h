@@ -103,7 +103,7 @@ void birdTests(BirdMagnet& bird){
 void birdInputTests(SDL_Window* window,SDL_Renderer* renderer,BirdMagnet& bird,Scenery& scene){
  int checks=0;auto check=[&](bool ok,const char* why){checks++;if(!ok)throw std::runtime_error(why);};auto& c=bird.crane;
  for(auto size:{std::array<int,2>{1280,960},{1400,700},{700,1100}}){
-  check(SDL_SetWindowSize(window,size[0],size[1]),"Resize bird input fixture");SDL_SyncWindow(window);SDL_RenderClear(renderer);SDL_RenderPresent(renderer);c.training.reset();c.reset();bird.reset();c.tutorial=false;
+  check(SDL_SetWindowSize(window,size[0],size[1]),"Resize bird input fixture");SDL_SyncWindow(window);SDL_RenderClear(renderer);tanktics::present60(renderer);c.training.reset();c.reset();bird.reset();c.tutorial=false;
   c.c.updateMeshImages(scene);auto p=cranePixel(c.c,1);double cameraX=p[0]-320,cameraY=p[1]-260;float mx=-1,my=-1;bool present=false;
   auto button=[&](float x,float y){SDL_Event event{};event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;event.button.windowID=SDL_GetWindowID(window);event.button.button=SDL_BUTTON_RIGHT;check(SDL_RenderCoordinatesToWindow(renderer,x,y,&event.button.x,&event.button.y),"Convert bird fixture coordinates");return craneMouseEvent(c,renderer,event,cameraX,cameraY,430,mx,my,present);};
   check(button(320,260)&&c.held==1,"Bird-enabled right-click picks engine");for(int i=0;i<12;i++){c.step();bird.step();}bird.update(scene);check(bird.instances().size()==2&&bird.magnetOn,"Captured load retains bird and active magnet");check(!button(320,20)&&c.held==1,"Bird-enabled HUD excludes release");
