@@ -474,7 +474,7 @@ bool prepareMenuEntry(Menu& menu,MenuLevelBackdrop& backdrop,Soundtrack& soundtr
 #ifdef __ANDROID__
   tankticsRenderPresent(renderer);
 #else
-  SDL_RenderPresent(renderer);
+  tanktics::present60(renderer);
 #endif
   SDL_Delay(4);
  }
@@ -587,7 +587,7 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
  }
 #endif
  if(capture){auto*surface=SDL_RenderReadPixels(renderer,nullptr);require(surface,SDL_GetError());auto name=captures/(verifyMenus?"menu_"+std::to_string(verifyStep)+".bmp":verifySound?"sound_"+std::to_string(verifyStep)+".bmp":verify?"verify_"+std::to_string(verifyStep)+".bmp":"capture_"+std::to_string(now)+".bmp");require(SDL_SaveBMP(surface,name.string().c_str()),SDL_GetError());SDL_DestroySurface(surface);capture=false;}
- tankticsRenderPresent(renderer);if(trialOutcomeTest&&!trialLaunchQueued){menu.requestedLevel=33;trialLaunchQueued=true;SDL_Log("TKT278 exact normal loop: pre-level menu presented");}if(trialOutcomeTest&&menu.screen==10){++trialResultFrames;if(!trialResultAt){trialResultAt=SDL_GetTicks();SDL_Log("TKT278 exact normal loop: first result frame presented");}if(SDL_GetTicks()-trialResultAt>=3000){SDL_Log("TKT278 exact normal loop completed: frames=%d keyboardShown=%d inputActive=%d",trialResultFrames,int(SDL_ScreenKeyboardShown(window)),int(SDL_TextInputActive(window)));menu.quit=true;}}menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?14:verifySound?8:5))menu.quit=true;if(interactive)menuPacing.wait();else SDL_Delay(10);
+ tankticsRenderPresent(renderer);if(trialOutcomeTest&&!trialLaunchQueued){menu.requestedLevel=33;trialLaunchQueued=true;SDL_Log("TKT278 exact normal loop: pre-level menu presented");}if(trialOutcomeTest&&menu.screen==10){++trialResultFrames;if(!trialResultAt){trialResultAt=SDL_GetTicks();SDL_Log("TKT278 exact normal loop: first result frame presented");}if(SDL_GetTicks()-trialResultAt>=3000){SDL_Log("TKT278 exact normal loop completed: frames=%d keyboardShown=%d inputActive=%d",trialResultFrames,int(SDL_ScreenKeyboardShown(window)),int(SDL_TextInputActive(window)));menu.quit=true;}}menuPad.presented();if((verify||verifySound||verifyMenus)&&++verifyStep==(verifyMenus?14:verifySound?8:5))menu.quit=true;if(!interactive)SDL_Delay(10);
  }}
  soundtrack.close();SDL_ShowCursor();SDL_DestroyTexture(cursorTexture);SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);audio.close();SDL_Quit();if(interactive&&!trialOutcomeTest)menu.saveSettings(home/"native-settings.ini");return 0;
  }catch(const std::exception&e){std::cerr<<e.what()<<std::endl;if(interactive){GameplayCrashReport crash((fs::path(SDL_GetBasePath())/"../..").lexically_normal(),"frontend/startup");const auto report=crash.save(e.what());if(!report.empty())std::cerr<<"Crash report saved: "<<report<<std::endl;}if(interactive)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics startup error",e.what(),nullptr);return 1;}}

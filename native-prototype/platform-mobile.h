@@ -1,5 +1,6 @@
 #pragma once
 #include <SDL3/SDL.h>
+#include "frame-presentation.h"
 #include <filesystem>
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,8 @@ bool tankticsMobileTouchInstructions();
 bool tankticsMobileImmediateMovement();
 SDL_Gamepad* tankticsMobileSelectGamepad(SDL_Gamepad*);
 bool tankticsMobileAnchoring();
+bool tankticsMobilePanActive();
+bool tankticsMobileAutoFlight();
 bool tankticsMobileGroupAssignment();
 void tankticsMobileLayoutEditor(bool,bool=false);
 void tankticsMobileControlsSound(const std::function<void(int)>&);
@@ -141,7 +144,7 @@ inline bool tankticsMobileAnchor(double,double,double,double,double,double,doubl
 inline void tankticsMobileSwatch(int,float,float,float,float){}
 inline bool tankticsMobileAdditiveEvent(){return false;}
 inline bool tankticsPollEvent(SDL_Event* e){return SDL_PollEvent(e);}
-inline bool tankticsRenderPresent(SDL_Renderer* r){return SDL_RenderPresent(r);}
+inline bool tankticsRenderPresent(SDL_Renderer* r){return tanktics::present60(r);}
 struct MobileGameplayScope{explicit MobileGameplayScope(SDL_Window*){}};
 #endif
 struct MobileAttackSelectionScope{

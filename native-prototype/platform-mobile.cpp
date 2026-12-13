@@ -66,6 +66,8 @@ MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new Mobile
 MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
 void tankticsMobileMagnetState(bool active){if(auto* c=MobileTouchControls::current)c->magnetActive=active;}
 void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
+bool tankticsMobilePanActive(){auto* c=MobileTouchControls::current;return c&&!c->paused&&((c->gesture.primary!=-1&&c->gesture.dragged)||c->stickX||c->stickY);}
+bool tankticsMobileAutoFlight(){auto* c=MobileTouchControls::current;return c&&c->flying;}
 bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->cameraOwned;}
 bool tankticsMobileControlsActive(){auto* c=MobileTouchControls::current;return c&&c->editing;}
 bool tankticsMobileControlsArranging(){auto* c=MobileTouchControls::current;return c&&c->arranging;}
@@ -90,7 +92,7 @@ bool tankticsPollEvent(SDL_Event* e){
  // Drain queued movement/cancellation before recognizing a stationary hold.
  if(auto* c=MobileTouchControls::current){if(c->advanceHolds(MobileTouchControls::now()))continue;}return false;}
 }
-bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);c->pumpImpact(MobileTouchControls::now());}return SDL_RenderPresent(r);}
+bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);c->pumpImpact(MobileTouchControls::now());}return tanktics::present60(r);}
 
 void tankticsMobileSupplyRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->supplyRect={x,y,w,h};}
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}

@@ -6,7 +6,7 @@
 //float argument spills.4b25d0 load is distinct from capacity/demand/mass.
 struct NativeTankDesiredSpeed {
  static int32_t motorLoad(uint8_t variant){if(variant<12){static constexpr int32_t values[]{0xe000,0x183fa,0x1c000};return values[variant%3];}return variant<14?0x15ba5:0;}
- static bool value(uint8_t selector,int32_t speed,int32_t performance,int32_t surface,int32_t motorWeight,int weapons,uint8_t capacity,int32_t& out){if(selector>5)return false;static constexpr int32_t throttle[]{0,0x4000,0x6666,0x8000,0xc000,0x10000};const auto product=[](int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);};const int32_t base=product(throttle[selector],speed),conditioned=product(performance,base),ground=product(conditioned,surface);const int32_t denominator=int32_t(uint32_t(motorWeight)+(uint32_t(weapons)+2u)*65536u),numerator=int32_t(uint32_t(capacity)<<17);const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(numerator)/denominator*65536.0L);const int32_t scale=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);out=product(scale,ground);return true;}
+ static bool value(uint8_t selector,int32_t speed,int32_t performance,int32_t surface,int32_t motorWeight,int weapons,uint8_t capacity,int32_t& out){if(selector>5)return false;static constexpr int32_t throttle[]{0,0x4000,0x6666,0x8000,0xc000,0x10000};const auto product=[](int32_t a,int32_t b){return nativeFloatFixedProduct(a,b);};const int32_t base=product(throttle[selector],speed),conditioned=product(performance,base),ground=product(conditioned,surface);const int32_t denominator=int32_t(uint32_t(motorWeight)+(uint32_t(weapons)+2u)*65536u),numerator=int32_t(uint32_t(capacity)<<17);const int32_t ratio=nativeFloatCallInteger(static_cast<long double>(numerator)/denominator*65536.0L);const int32_t scale=int32_t(nativeIntegerSquareRoot(uint32_t(ratio))<<8);out=product(scale,ground);return true;}
 };
 // Original part statistics and steering; bounded navigation/contact adapter.
 struct DriveTrack {uint32_t flags;int speed;std::array<int,5> surfaces;};
@@ -31,7 +31,7 @@ struct NativeEngineEmission {std::array<int32_t,3> position{},velocity{};};
 struct NativeEngineEmitterTransform {
  static int32_t add(int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));}
  static int32_t quarter(int32_t value){return value>=0?value/4:-int32_t((-int64_t(value)+3)/4);}
- static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
+ static int32_t product(int32_t a,int32_t b){return nativeFloatFixedProduct(a,b);}
  static NativeEngineEmission apply(const std::array<int32_t,6>& socket,const std::array<int32_t,6>& nominal,const std::array<int32_t,12>& matrix){
   const int32_t depth=nominal[4]<0?int32_t(0u-uint32_t(nominal[4])):nominal[4];NativeEngineEmission result;
   for(int group=0;group<2;group++){int32_t x=product(nominal[1],socket[group*3]),z=product(depth,socket[group*3+2]);(void)product(nominal[3],socket[group*3+1]);if(group){x=quarter(x);z=quarter(z);}const float fx=float(x),fz=float(z);auto& out=group?result.velocity:result.position;for(int row=0;row<3;row++){const int32_t alongZ=nativeFloatCallInteger(static_cast<long double>(matrix[row*4+2])*fz/65536.0L),alongX=nativeFloatCallInteger(static_cast<long double>(matrix[row*4])*fx/65536.0L);out[row]=add(alongZ,alongX);if(!group)out[row]=add(out[row],matrix[row*4+3]);}}

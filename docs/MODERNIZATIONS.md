@@ -1,3 +1,11 @@
+## Smooth Motion: Android pan cadence correction — 2026-12-10
+
+TKT-344 user-authorized correction to the optional Smooth Motion modernization. The normal Android presenter averages at most three recent manual-pan camera samples to remove the native49ms pulse visible in a recorded60FPS pan. This is displayed-camera state only; original49ms simulation, crane input, physics, missions and native palette rendering remain. It adds roughly one rendered frame of display smoothing, settles after two stationary frames, and resets/bypasses for automatic flight, cutscenes, pauses, stale frames, zoom/viewport changes and discontinuities. PC gameplay view is unchanged. Existing Smooth Motion setting owns the behavior; no new menu option. Candidate tested/replayed but not yet installed or user-accepted.
+
+## Smart Tanks: pending departure is not a parked obstacle — 2026-12-10
+
+TKT-343 correction to the optional Smart Tanks modernization: a tank with an active submitted movement route awaiting native path service is treated as intending to depart, even while its motors are still braked. This prevents opposite-end patrols from blocking each other's destinations before either can start. Actually parked, cancelled, failed and completed orders keep their existing obstacle behavior. Native routes, physical collisions, baseline AI, acid/undiscovered-quicksand rules and explicit weapon-range stopping remain unchanged. Installed and focused-validated on PC3d781b49 and Androidfb260cf7; user review remains pending under TKT-343.
+
 ## Combined menu update — PC installed / Android prepared 2026-12-08
 
 PC10da2073 now uses bounded optional placement searches to avoid backdrop hitches, permits normal native return fire in every movement role, and restores all4central Medieval patrols/all10original enemies. Android7c088eea matching signed package is prepared, not installed because debugging is disconnected. Native collision/range/status/weapon rules and campaign/Smart Tanks AI remain unchanged; generated extras may skip failed placement rather than spend a long frame searching. Fresh timing/native/frontend evidence in PROGRESS.md; user acceptance pending.
@@ -995,3 +1003,5 @@ Rain presentation follow-up (2026-12-09): ground/water splashes persist .20secon
 Snow/rain readability (2026-12-09 follow-up): infer pre-storm surface brightness for adaptive rain ink; preserve native-palette blending. Ground/water splashes receive modest25percent relief from storm attenuation through scoped native coverage, still darken and remain occluded by foreground objects. UI/luminous material protection remains separate.
 
 Rain impact onset (2026-12-09): delay initial ground/water pitter-patter until integrated rainfall has traversed the source viewport height. Retain per-storm arrival through menu handoff/zoom; reset on fresh rainfall after a full stop. Existing splash colors, shade relief, geometry and occlusion remain.
+
+Mobile Smooth Motion pan cadence (TKT-344,2026-12-10): three displayed camera samples suppress native-step pulsing at60Hz; approximately one frame of display latency. Same rendered crop correction preserves crane/attached-load alignment. Manual pan only; Home/automatic flight, pause, cuts, zoom changes and disabled Smooth Motion retain existing behavior. No physical position, input, update clock or game speed changes.

@@ -3,12 +3,38 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cfenv>
 // Original 4227b0: float call spill, then x87 FISTP under nearest-even mode.
 // Invalid conversions return the x87 indefinite integer rather than a C++ cast.
-inline int nativeFloatCallInteger(long double value){
- const float spilled=float(value);if(!std::isfinite(spilled))return INT32_MIN;
- const long double rounded=std::nearbyint(static_cast<long double>(spilled));
- return rounded<INT32_MIN||rounded>INT32_MAX?INT32_MIN:int32_t(rounded);
+inline int nativeRoundedFloatInteger(float spilled){if(!std::isfinite(spilled))return INT32_MIN;
+ // The spilled value is already float: rounding it to an integer cannot
+ // require more precision. Keep the positive limit exclusive because
+ // INT32_MAX itself is not representable as float.
+ const float rounded=std::nearbyint(spilled);
+ return rounded< -2147483648.0f||rounded>=2147483648.0f?INT32_MIN:int32_t(rounded);
+}
+
+inline int nativeFloatCallInteger(long double value){return nativeRoundedFloatInteger(float(value));}
+
+// A zero term is exact; multiplying by the fixed-point identity preserves
+// integers in float's exact range under every rounding mode. Keep the native
+// float spill/conversion for all remaining operands, including large values.
+inline int nativeFloatFixedProduct(int32_t a,int32_t b){
+ if(!a||!b)return 0;
+ constexpr int32_t exact=16777216;
+ if(a==65536&&b>=-exact&&b<=exact)return b;
+ if(b==65536&&a>=-exact&&a<=exact)return a;
+ // ARM software extended-to-float conversion retains its own rounding
+ // behavior outside nearest mode. Preserve that path exactly.
+#if defined(__aarch64__)
+ if(std::fegetround()!=FE_TONEAREST)return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);
+ // Signed int32 products fit int64 exactly. Power-of-two scaling cannot
+ // double-round here: all nonzero products remain normal finite floats.
+ return nativeRoundedFloatInteger(float(int64_t(a)*b)*0x1p-16f);
+#else
+ // The desktop benchmark did not justify replacing its hardware expression.
+ return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);
+#endif
 }
 
 //41fc70: FILD vector words, a float divisor, then the4227b0 call spill.

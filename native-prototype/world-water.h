@@ -46,7 +46,26 @@ std::array<WaterVertex,4> waterVertices(const Water& w,const WaterPolygon& p,int
 }
 double waterEdge(const WaterVertex& a,const WaterVertex& b,double x,double y){return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);}
 bool waterTopLeft(const WaterVertex& a,const WaterVertex& b){return b.y<a.y||(b.y==a.y&&b.x>a.x);}
-bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr,std::vector<uint8_t>* emission=nullptr){
+using WaterRasterExecutor=std::function<void(size_t,const std::function<void(size_t)>&)>;
+// Optional presentation-only recording. Each band owns its append buffer; no
+// actor, clock, callback or background value is retained in these pixel jobs.
+// Per-band append cursors must not share cache lines while workers record.
+struct alignas(64) WaterRasterBand {
+ std::vector<uint32_t> jobs;size_t limit=0,used=0;bool usable=true;
+ void begin(size_t count){used=0;limit=count;usable=count>0;if(jobs.capacity()>limit)std::vector<uint32_t>().swap(jobs);}
+ bool grow(){if(used>=limit){usable=false;used=0;return false;}try{const auto next=std::min(limit,std::max(size_t(256),jobs.size()*2));jobs.reserve(next);jobs.resize(next);return true;}catch(const std::bad_alloc&){usable=false;used=0;return false;}}
+ void append(size_t destination,uint8_t color){if(!usable)return;if(used==jobs.size()&&!grow())return;jobs[used++]=(uint32_t(destination)<<8)|color;}
+};
+struct WaterRasterPlan {
+ std::array<WaterRasterBand,4> bands;std::vector<int> observations;size_t observationLimit=0;bool observationUsable=true;
+ void begin(size_t bytes,size_t polygons){for(auto& band:bands)band.begin(bytes/(4*sizeof(uint32_t)));observations.clear();observationLimit=polygons;observationUsable=true;if(observations.capacity()>polygons)std::vector<int>().swap(observations);}
+ void remember(int group){if(!observationUsable)return;if(observations.size()>=observationLimit){observationUsable=false;observations.clear();return;}try{observations.push_back(group);}catch(const std::bad_alloc&){observationUsable=false;observations.clear();}}
+ bool ready()const{return observationUsable&&std::all_of(bands.begin(),bands.end(),[](const auto& band){return band.usable;});}
+ size_t bytes()const{size_t total=observations.capacity()*sizeof(int);for(const auto& band:bands)total+=band.jobs.capacity()*sizeof(uint32_t);return total;}
+ void apply(const Water& water,uint8_t* indexed,std::vector<uint8_t>* emission,const std::function<void(int)>* observe,const WaterRasterExecutor* execute=nullptr)const{const auto draw=[&](size_t index){const auto& band=bands[index];for(size_t i=0;i<band.used;++i){const uint32_t job=band.jobs[i];const size_t at=job>>8;const uint8_t source=uint8_t(job);indexed[at]=water.blend.empty()?source:water.blend[(size_t(source)<<8)|indexed[at]];if(emission)(*emission)[at]=uint8_t(water.type==0);}};size_t used=0,nonempty=0;for(const auto& band:bands){used+=band.used;nonempty+=band.used!=0;}if(execute&&nonempty>1&&used>=65536)(*execute)(bands.size(),draw);else for(size_t band=0;band<bands.size();++band)draw(band);if(observe)for(int group:observations)(*observe)(group);}
+};
+template<bool Record=false>
+bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVertex a,WaterVertex b,WaterVertex c,int cameraX,int cameraY,void* pixels,int pitch,const std::unordered_map<uint32_t,uint8_t>* indices=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr,std::vector<uint8_t>* emission=nullptr,WaterRasterBand* recording=nullptr){
  a.x-=cameraX;a.y-=cameraY;b.x-=cameraX;b.y-=cameraY;c.x-=cameraX;c.y-=cameraY;
  double area=waterEdge(a,b,c.x,c.y);if(area==0)return false;if(area<0){std::swap(b,c);area=-area;}
  const int xmin=std::max(clip?std::max(0,(*clip)[0]):0,int(std::floor(std::min({a.x,b.x,c.x})))),xmax=std::min(clip?std::min(W,(*clip)[2])-1:W-1,int(std::ceil(std::max({a.x,b.x,c.x}))));
@@ -55,11 +74,13 @@ bool waterTriangle(const Water& w,const std::vector<uint32_t>& palette,WaterVert
   const double e0=waterEdge(b,c,x+0.5,y+0.5),e1=waterEdge(c,a,x+0.5,y+0.5),e2=waterEdge(a,b,x+0.5,y+0.5);
   if((e0<0||(e0==0&&!waterTopLeft(b,c)))||(e1<0||(e1==0&&!waterTopLeft(c,a)))||(e2<0||(e2==0&&!waterTopLeft(a,b))))continue;
   if(x>=168&&x<W-8&&y>=8&&y<H-8)visible=true; // Current STON gameplay interior, excluding opaque sidebar/borders.
-  if(emission)(*emission)[size_t(y)*indexedPitch+x]=uint8_t(w.type==0);const int u=int(std::floor((e0*a.u+e1*b.u+e2*c.u)/area)),v=int(std::floor((e0*a.v+e1*b.v+e2*c.v)/area));const uint8_t source=w.texture[(v&63)*256+(u&255)];if(indexRow){indexRow[x]=w.blend.empty()?source:w.blend[(size_t(source)<<8)|indexRow[x]];}else if(indices){const auto background=indices->find(row[x]);if(background==indices->end())throw std::runtime_error("Non-indexed water blend background");row[x]=palette[w.blend[(size_t(source)<<8)|background->second]];}else row[x]=palette[source];
+  if(emission)(*emission)[size_t(y)*indexedPitch+x]=uint8_t(w.type==0);const int u=int(std::floor((e0*a.u+e1*b.u+e2*c.u)/area)),v=int(std::floor((e0*a.v+e1*b.v+e2*c.v)/area));const uint8_t source=w.texture[(v&63)*256+(u&255)];if constexpr(Record)recording->append(size_t(y)*indexedPitch+x,source);if(indexRow){indexRow[x]=w.blend.empty()?source:w.blend[(size_t(source)<<8)|indexRow[x]];}else if(indices){const auto background=indices->find(row[x]);if(background==indices->end())throw std::runtime_error("Non-indexed water blend background");row[x]=palette[w.blend[(size_t(source)<<8)|background->second]];}else row[x]=palette[source];
  }}
  return visible;
 }
-void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr,const std::function<void(int)>* observe=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr,std::vector<uint8_t>* emission=nullptr){
+
+template<bool Record>
+void waterFrameImpl(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* poolStyle=nullptr,const std::function<void(int)>* observe=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr,std::vector<uint8_t>* emission=nullptr,const WaterRasterExecutor* execute=nullptr,WaterRasterPlan* recording=nullptr){
  if(emission&&(!indexed||emission->size()!=size_t(indexedPitch)*H))throw std::runtime_error("Invalid weather liquid emission surface");
  if((indexed&&indexedPitch<W)||(!indexed&&!pixels)||palette.size()!=256||(!w.blend.empty()&&w.blend.size()!=65536))throw std::runtime_error("Invalid water raster destination");
  const int shapes[][4]={{0,0,0,0},{3,0,2,0},{1,2,0,0},{0,1,3,0},{2,3,1,0},{0,1,2,3}};
@@ -69,5 +90,23 @@ void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,
  // negative arithmetic shift in waterWave. Visible pixels and pool observation
  // retain the same triangle path; offscreen waves need no trigonometry.
  int waveBound=0;for(const auto& profile:w.profiles)waveBound=std::max(waveBound,int(std::ceil((std::abs(profile[6])+std::abs(profile[7]))*.5))+1);
- for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;if(cx+24<cameraX||cx-24>cameraX+W||cy+12+waveBound<cameraY||cy-12-waveBound>cameraY+H)continue;if(clip&&(cx+24<cameraX+(*clip)[0]||cx-24>cameraX+(*clip)[2]||cy+12+waveBound<cameraY+(*clip)[1]||cy-12-waveBound>cameraY+(*clip)[3]))continue;const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];bool visible=waterTriangle(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip,emission);if(p.shape==5)visible=waterTriangle(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip,emission)||visible;if(visible&&observe)(*observe)(p.group);}
+  // Normal host may supply a bounded executor. Plan immutable geometry on the
+ // caller; preserve polygon order within each disjoint band, then publish pool
+ // observations on the caller in original polygon order. Style is readonly.
+ const int rasterWidth=clip?std::max(0,std::min(W,(*clip)[2])-std::max(0,(*clip)[0])):W,rasterHeight=clip?std::max(0,std::min(H,(*clip)[3])-std::max(0,(*clip)[1])):H;
+ if(execute&&indexed&&int64_t(rasterWidth)*rasterHeight>=262144&&w.polygons.size()>=64){
+  struct Prepared{std::array<WaterVertex,4> vertices;int shape,group;};std::vector<Prepared> prepared;prepared.reserve(std::min(size_t(512),w.polygons.size()));
+  for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;if(cx+24<cameraX||cx-24>cameraX+W||cy+12+waveBound<cameraY||cy-12-waveBound>cameraY+H)continue;if(clip&&(cx+24<cameraX+(*clip)[0]||cx-24>cameraX+(*clip)[2]||cy+12+waveBound<cameraY+(*clip)[1]||cy-12-waveBound>cameraY+(*clip)[3]))continue;prepared.push_back({waterVertices(w,p,tick,style[0],style[1]),p.shape,p.group});}
+  const auto draw=[&](const Prepared& p,const std::array<int,4>* bounds,size_t band){const auto& v=p.vertices;const auto* s=shapes[p.shape];bool visible=waterTriangle<Record>(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,nullptr,indexed,indexedPitch,bounds,emission,recording?&recording->bands[band]:nullptr);if(p.shape==5)visible=waterTriangle<Record>(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,nullptr,indexed,indexedPitch,bounds,emission,recording?&recording->bands[band]:nullptr)||visible;return visible;};
+  if(prepared.size()<64){for(const auto& p:prepared)if(draw(p,clip,0)&&observe)(*observe)(p.group);return;}
+  const int bands=4,top=clip?std::max(0,(*clip)[1]):0,bottom=clip?std::min(H,(*clip)[3]):H;std::vector<uint8_t> visible(observe?size_t(bands)*prepared.size():0);
+  (*execute)(bands,[&](size_t band){const std::array<int,4> bounds{clip?(*clip)[0]:0,top+(bottom-top)*int(band)/bands,clip?(*clip)[2]:W,top+(bottom-top)*int(band+1)/bands};for(size_t i=0;i<prepared.size();i++)if(draw(prepared[i],&bounds,band)&&observe)visible[band*prepared.size()+i]=1;});
+  if(observe)for(size_t i=0;i<prepared.size();i++){bool seen=false;for(int band=0;band<bands;band++)seen=seen||visible[size_t(band)*prepared.size()+i];if(seen)(*observe)(prepared[i].group);}
+  return;
+ }
+ for(const auto& p:w.polygons){const auto style=poolStyle?(*poolStyle)(p.group):std::array<int,2>{-1,-1};const int cx=(p.x-p.y)*24+(w.dimension-1)*24+48,cy=(p.x+p.y+1)*12+(31-p.height)*6+48;if(cx+24<cameraX||cx-24>cameraX+W||cy+12+waveBound<cameraY||cy-12-waveBound>cameraY+H)continue;if(clip&&(cx+24<cameraX+(*clip)[0]||cx-24>cameraX+(*clip)[2]||cy+12+waveBound<cameraY+(*clip)[1]||cy-12-waveBound>cameraY+(*clip)[3]))continue;const auto v=waterVertices(w,p,tick,style[0],style[1]);const int* s=shapes[p.shape];bool visible=waterTriangle<Record>(w,palette,v[s[0]],v[s[1]],v[s[2]],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip,emission,recording?&recording->bands[0]:nullptr);if(p.shape==5)visible=waterTriangle<Record>(w,palette,v[0],v[2],v[3],cameraX,cameraY,pixels,pitch,w.blend.empty()||indexed?nullptr:&indices,indexed,indexedPitch,clip,emission,recording?&recording->bands[0]:nullptr)||visible;if(visible&&observe)(*observe)(p.group);}
 }
+
+// Default callers retain the original callback count/order and scalar/ARGB path.
+void waterFrame(const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,void* pixels,int pitch,const std::function<std::array<int,2>(int)>* style=nullptr,const std::function<void(int)>* observe=nullptr,uint8_t* indexed=nullptr,int indexedPitch=0,const std::array<int,4>* clip=nullptr,std::vector<uint8_t>* emission=nullptr,const WaterRasterExecutor* execute=nullptr){waterFrameImpl<false>(w,palette,cameraX,cameraY,tick,pixels,pitch,style,observe,indexed,indexedPitch,clip,emission,execute);}
+void recordWaterFrame(WaterRasterPlan& plan,size_t byteBudget,const Water& w,const std::vector<uint32_t>& palette,int cameraX,int cameraY,int tick,const std::function<std::array<int,2>(int)>* style,const std::function<void(int)>* observe,uint8_t* indexed,int indexedPitch,const std::array<int,4>* clip,std::vector<uint8_t>* emission,const WaterRasterExecutor* execute){plan.begin(byteBudget,w.polygons.size());if(indexedPitch<=0||H<=0||uint64_t(indexedPitch)*unsigned(H)>0x1000000ull)for(auto& band:plan.bands)band.usable=false;const std::function<void(int)> remember=[&](int group){plan.remember(group);if(observe)(*observe)(group);};waterFrameImpl<true>(w,palette,cameraX,cameraY,tick,nullptr,0,style,&remember,indexed,indexedPitch,clip,emission,execute,&plan);}

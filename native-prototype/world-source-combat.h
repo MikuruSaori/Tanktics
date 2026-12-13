@@ -651,7 +651,7 @@ struct NativeContactVectorArithmetic {
 struct NativePreciseProjectileLaunch {
  using Vec=std::array<int32_t,3>;using Matrix=NativeActorCachedPose::Matrix;
  struct Plan {Vec position{},velocity{},muzzlePosition{},muzzleVelocity{};int16_t life=1;};
- static int32_t product(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)*b/65536.0L);}
+ static int32_t product(int32_t a,int32_t b){return nativeFloatFixedProduct(a,b);}
  static int32_t ratio(int32_t a,int32_t b){return nativeFloatCallInteger(static_cast<long double>(a)/b*65536.0L);}
  static Vec localPosition(const Matrix& applied,const Vec& local){Vec out{};for(int row=0;row<3;row++){out[row]=applied[row*4+3];for(int axis=0;axis<3;axis++)out[row]=NativeActorCachedPose::add(out[row],product(local[axis],applied[row*4+axis]));}return out;}
  //4a62e0 writes these fields independently of target/flight planning.

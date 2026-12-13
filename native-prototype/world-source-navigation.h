@@ -332,6 +332,10 @@ struct SourceNativeNavigation {
    if(peer>=0&&sim.actorReady(peer)){
     const auto& mode=sim.tanks[peer].modes;
     soft|=(mode.flags&0x400u)&&!(mode.flags&0x10u)&&mode.desiredSpeed>0;
+    // A submitted route is a departure intent even while its motors are braked.
+    // Treating pending peers as parked can deadlock patrols exchanging endpoints.
+    // Completed, failed, cancelled and genuinely idle orders remain obstacles.
+    soft|=(mode.flags&0x400u)&&peer<int(controller.states.size())&&controller.states[peer].path&&controller.states[peer].goal.valid&&sim.drive.orders[peer].result==DrivePathResult::Pending;
     if(controller.groupArrivalEnabled&&cohort&&peer<int(controller.states.size())){const auto& member=controller.states[peer];soft|=member.cohort==cohort&&(member.path||(member.cohortSatisfied&&groupArrivalMember(peer,member)));}
    }
    if(soft){const int slot=sim.actors.nativeTankIndex(row.handle);if(slot>=0)for(auto& reservation:out->reservations)if(reservation==slot)reservation=-1;continue;}
