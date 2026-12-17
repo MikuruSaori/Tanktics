@@ -1320,7 +1320,8 @@ public:
     }
 
     bool paint(int width,int height,bool skyEnabled,std::vector<uint32_t>& pixels,int volume=-1,
-               bool smooth=false,bool pickupHighlight=true,bool boostedFlight=false,bool splitScreen=false) {
+               bool smooth=false,bool pickupHighlight=true,bool boostedFlight=false,bool splitScreen=false,
+               const char* mousePrompt="") {
         const auto* current=frame();
         if(!current||!(current->cranes[1].flags&1u))return false;
         if(width<640||width>1440||height!=480)throw std::runtime_error("Invalid guest canvas");
@@ -1669,7 +1670,7 @@ public:
                             simulation_->playerCarrier.owner,layout.sourceWidth,layout.sourceHeight,partner);
             sidebar.minimapTrim(level_->world.palette,pixels.data(),width*4);
         }
-        paintMission(*current,pixels,width,height,volume,{layout.left,layout.top,layout.width,layout.height},splitScreen);
+        paintMission(*current,pixels,width,height,volume,{layout.left,layout.top,layout.width,layout.height},splitScreen,mousePrompt);
         shownSequence_=current->sequence;
         shownCursor_=current->cursor;
         shownHoverSelected_=std::any_of(current->graphics.begin(),current->graphics.end(),[&](const auto& row){
@@ -2303,14 +2304,20 @@ private:
     }
 
     void paintMission(const CoopWorldFrame& frame,std::vector<uint32_t>& pixels,int width,int height,
-                      int volume,SDL_Rect world,bool splitScreen=false){
+                      int volume,SDL_Rect world,bool splitScreen,const char* mousePrompt){
         static const auto hud=loadGameplayHud();
         const auto& mission=frame.mission;
         const auto& palette=level_->world.palette;
         const int pitch=width*4;
         int hudInset=0;
-#ifndef __ANDROID__
-        if(splitScreen)hudInset=SplitScreenLayout(width).rightSource-SplitScreenLayout::sidebarWidth;
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+        if(splitScreen){
+            const SplitScreenLayout split(width);
+            hudInset=split.rightSource-SplitScreenLayout::sidebarWidth;
+            if(mission.phase==CoopWorldFrame::Mission::Phase::Playing)
+                hud.mouseConnectionPrompt(mousePrompt,split.rightSource+10,palette,pixels.data(),pitch,
+                                          split.rightSource+split.rightWidth-SplitScreenLayout::trim,height);
+        }
 #endif
         if(splitScreen)hud.text(std::to_string(mission.score),GameplayHud::left(sidebarVisible_)+hudInset,440,palette,pixels.data(),pitch,width,height);
         else hud.draw(mission.clock,mission.score,palette,pixels.data(),pitch,width,height,sidebarVisible_);
@@ -2871,10 +2878,9 @@ public:
         return player;
     }
     bool secondAssigned()const{return mice_[1]!=0;}
-    const char* prompt()const{
-        if(!mice_[0])return "PLAYER 1 CLICK YOUR MOUSE";
-        if(!mice_[1])return "PLAYER 2 CLICK YOUR MOUSE";
-        return "";
+    const char* prompt(int player)const{
+        if(player==0)return mice_[0]?"":"PLAYER 1";
+        return mice_[0]&&!mice_[1]?"PLAYER 2":"";
     }
 };
 
@@ -3094,7 +3100,7 @@ public:
         guest_.flushInput();
     }
 
-    const char* mousePrompt()const override{return dualMouse_?mice_.prompt():"";}
+    const char* mousePrompt()const override{return dualMouse_?mice_.prompt(0):"";}
 
     std::string hoverName()const override{
         const auto* frame=guest_.frame();
@@ -3103,7 +3109,7 @@ public:
 
     bool draw(TrainingSceneHost& host,int width,int height,SDL_Texture* primary,bool split)override{
         if(!guest_.paint(width,height,host.modernizations.activeSkyboxes(),pixels_,0,host.smoothMotion,
-                         host.modernizations.activeHighlight(),boosted_,split)||!split||!primary)return false;
+                         host.modernizations.activeHighlight(),boosted_,split,dualMouse_?mice_.prompt(1):"")||!split||!primary)return false;
         if(!texture_||textureWidth_!=width){
             texture_.reset(SDL_CreateTexture(host.renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,height));
             if(!texture_||!SDL_SetTextureScaleMode(texture_.get(),SDL_SCALEMODE_NEAREST))throw std::runtime_error(SDL_GetError());

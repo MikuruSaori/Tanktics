@@ -19,6 +19,13 @@ struct GameplayHud {
  }
  //Requested modernization: preserve the12-pixel inset from the world aperture.
  static int left(bool sidebarVisible){return sidebarVisible?180:20;}
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+ void mouseConnectionPrompt(const char* player,int left,const std::vector<uint32_t>& palette,void* target,int pitch,int right,int height)const{
+  if(!*player)return;
+  text(player,left,350,palette,target,pitch,right,height);
+  text("CLICK MOUSE",left,376,palette,target,pitch,right,height);
+ }
+#endif
  void draw(uint32_t ticks,uint32_t score,const std::vector<uint32_t>& palette,void* target,int pitch,int width,int height,bool sidebarVisible=true)const{const int x=left(sidebarVisible);text(clockText(ticks),x,440,palette,target,pitch,width,height);text(std::to_string(score),x+220,440,palette,target,pitch,width,height);}
 };
 GameplayHud decodeGameplayHud(const std::vector<uint8_t>& bytes){

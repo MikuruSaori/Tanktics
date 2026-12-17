@@ -18791,8 +18791,8 @@ int levelPreview(TrainingSceneHost& host,const std::string& selector,bool test){
    if(!simulation.hoverIdentityText.empty())gameplayHud.text(simulation.hoverIdentityText,hoverLeft,420,level.world.palette,pixels,pitch,textRight,H);
 #if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
    if(splitHud){
-    if(systems.control&&*localCoop->mousePrompt())
-     gameplayHud.text(localCoop->mousePrompt(),textLeft,380,level.world.palette,pixels,pitch,textRight,H);
+    if(systems.control)
+     gameplayHud.mouseConnectionPrompt(localCoop->mousePrompt(),textLeft,level.world.palette,pixels,pitch,textRight,H);
     const auto hover=localCoop->hoverName();
     if(!hover.empty()&&hover!=simulation.hoverIdentityText){
      gameplayHud.text(hover,hoverLeft,simulation.hoverIdentityText.empty()?420:400,level.world.palette,pixels,pitch,textRight,H);
