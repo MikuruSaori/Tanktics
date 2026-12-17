@@ -8,13 +8,15 @@ Tanktics is fully playable from start to finish on Windows and Android. Ongoing 
 
 ## Download
 
-**Windows:** [Download Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.5.0/Tanktics-Windows.zip), extract the entire ZIP into a writable folder, and open **Tanktics.exe**. Includes the game data, movies and music; no building or separate download is needed. Requires 64-bit Windows 10 or 11.
+**Windows:** [Download Tanktics-Windows.zip](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.6.0/Tanktics-Windows.zip), extract the entire ZIP into a writable folder, and open **Tanktics.exe**. Includes the game data, movies and music; no building or separate download is needed. Requires 64-bit Windows 10 or 11.
 
-**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.5.0/Tanktics-To-Go.apk) on your phone, open it and follow Android’s installation prompts. The APK includes all game data, movies and music. Requires Android 9 or newer and a 64-bit ARM device.
+**Android:** [Download Tanktics-To-Go.apk](https://github.com/MikuruSaori/Tanktics/releases/download/release-v0.6.0/Tanktics-To-Go.apk) on your phone, open it and follow Android’s installation prompts. The APK includes all game data, movies and music. Requires Android 9 or newer and a 64-bit ARM device.
 
-**Already playing?** [Download the update](https://github.com/MikuruSaori/Tanktics/releases/tag/release-v0.5.0). Windows users should extract the small **Tanktics-Windows-Update.zip** into their installation’s **native-prototype/bin** folder after closing the game. Android users can install the new APK over the existing app; do not uninstall first. Your saves and settings are retained.
+**Already playing?** [Download the update](https://github.com/MikuruSaori/Tanktics/releases/tag/release-v0.6.0). Windows users should extract the small **Tanktics-Windows-Update.zip** into their installation’s **native-prototype/bin** folder after closing the game. Android users can install the new APK over the existing app; do not uninstall first. Your saves and settings are retained.
 
 Want to build from source? See the **[build guide](docs/BUILD.md)** for original game data, CD/ISO instructions and developer builds.
+
+**Experimental co-op** supports campaign play on Windows and Android, with split-screen on Windows. See the [release notes](https://github.com/MikuruSaori/Tanktics/releases/tag/release-v0.6.0) for controls and setup.
 
 On mobile, **Controls > Help** is available from the main and pause menus.
 
@@ -24,8 +26,8 @@ Source for this release:
 
 | Platform | Source |
 | --- | --- |
-| Windows | [Windows 0.5 source](https://github.com/MikuruSaori/Tanktics/tree/release-v0.5.0) |
-| Android | [Android 0.5 source](https://github.com/MikuruSaori/Tanktics/tree/android-release-v0.5.0) |
+| Windows | [Windows 0.6 source](https://github.com/MikuruSaori/Tanktics/tree/release-v0.6.0) |
+| Android | [Android 0.6 source](https://github.com/MikuruSaori/Tanktics/tree/android-release-v0.6.0) |
 
 For the source layout and developer references, see the [project map](docs/PROJECT-MAP.md).
 
