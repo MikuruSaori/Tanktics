@@ -26,7 +26,7 @@ Source for this release:
 
 | Platform | Source |
 | --- | --- |
-| Windows | [Windows 0.6 source](https://github.com/MikuruSaori/Tanktics/tree/release-v0.6.0) |
+| Windows | [Windows 0.6 source](https://github.com/MikuruSaori/Tanktics/tree/windows-release-v0.6.0-mouse-fix) |
 | Android | [Android 0.6 source](https://github.com/MikuruSaori/Tanktics/tree/android-release-v0.6.0) |
 
 For the source layout and developer references, see the [project map](docs/PROJECT-MAP.md).
