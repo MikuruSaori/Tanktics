@@ -13,28 +13,29 @@ struct DeviceAmbientSource {int slot=-1;uint64_t generation=0;int nativeClass=0,
  //407070 class11 reads the active rig's previous applied X/Z for pitch.
  ContactVector referencePosition{};bool referenceKnown=false,parented=true,acid=false;
 };
-struct TankResponse {int unit,event,rank=0;};
+struct CoopRadarResponse {int player=-1;ContactVector position{};};
+struct TankResponse {int unit,event,rank=0;CoopRadarResponse radar{};};
 //408550/4086b0 share the existing response storage and SDL channel.
 //unit is a normalized original actor-table address in native mode, not a
 //generation-filtered live query: the drain does not dereference queued actors.
 struct NativeTankResponsePolicy {
- struct Playback {int unit,event,parameter,rate;uint8_t volume;int sample()const{return event+0x43;}};
+ struct Playback {int unit,event,parameter,rate;uint8_t volume;CoopRadarResponse radar{};int sample()const{return event+0x43;}};
  enum Result {Filtered,Suppressed,Dropped,Queued,Immediate};
  std::vector<TankResponse>& queue;uint8_t& groupCooldown;int32_t& damageCountdown;int baseRate=0;
  NativeTankResponsePolicy(std::vector<TankResponse>& q,uint8_t& cooldown,int32_t& damage):queue(q),groupCooldown(cooldown),damageCountdown(damage){}
  void initialize(int rate){baseRate=rate;damageCountdown=4;queue.clear();} //4065a0 does not reset62bc3c.
  static int rate(int base,int parameter){return int32_t(uint32_t(base)-uint32_t(parameter)*uint32_t(base/24));}
  static uint8_t volume(int parameter){return uint8_t((uint32_t(parameter)+20u)*4u);}
- Playback packet(const TankResponse& request,int pitchParameter)const{return {request.unit,request.event,request.rank,rate(baseRate,pitchParameter),volume(request.rank)};}
+ Playback packet(const TankResponse& request,int pitchParameter)const{return {request.unit,request.event,request.rank,rate(baseRate,pitchParameter),volume(request.rank),request.radar};}
  //Both pruning helpers scan only slots0..3 and advance after shifting, so
  //adjacent matching entries can be skipped. Preserve that source order.
  void prune(int unit,bool includeSix){for(size_t i=0;i<4;i++)if(i<queue.size()&&queue[i].unit==unit&&(queue[i].event==7||(includeSix&&queue[i].event==6)))queue.erase(queue.begin()+int(i));}
  bool damageAdmitted(){damageCountdown=int32_t(uint32_t(damageCountdown)-1u);if(damageCountdown)return false;damageCountdown=10;return true;}
- template<class Play,class Started> Result request(int unit,int event,int parameter,int owner,int localOwner,bool busy,Play play,Started started){
+ template<class Play,class Started> Result request(int unit,int event,int parameter,int owner,int localOwner,bool busy,Play play,Started started,CoopRadarResponse radar={}){
   const int pitchParameter=parameter;if(owner!=localOwner&&event!=5&&event!=8)return Filtered;
   if(event==4){if(groupCooldown)return Suppressed;groupCooldown=15;}
   if(event==5)prune(unit,true);else if(event==7){if(!damageAdmitted())return Suppressed;prune(unit,false);}else if(event==6)prune(unit,false);else if(event==10)parameter=0;
-  TankResponse incoming{unit,event,parameter};
+  TankResponse incoming{unit,event,parameter,radar};
   if(!busy){play(packet(incoming,pitchParameter));if(event==1)started(unit);return Immediate;}
   bool inserted=false;for(size_t i=0;i<5;i++){
    if(i>=queue.size()){if(incoming.event<11){queue.push_back(incoming);inserted=true;}return inserted?Queued:Dropped;}
@@ -47,13 +48,14 @@ struct NativeTankResponsePolicy {
   if(queue.front().event==5){prune(queue.front().unit,true);if(!queue.empty())prune(queue.front().unit,false);}else if(queue.front().event==6||queue.front().event==7)prune(queue.front().unit,false);
   //4086b0 shifts only command/parameter words, not the actor word. A head7
   //removed by pruning can therefore consume the following command as well.
-  if(!queue.empty()){for(size_t i=0;i+1<queue.size();i++){queue[i].event=queue[i+1].event;queue[i].rank=queue[i+1].rank;}queue.pop_back();}return true;
+  if(!queue.empty()){for(size_t i=0;i+1<queue.size();i++){queue[i].event=queue[i+1].event;queue[i].rank=queue[i+1].rank;queue[i].radar=queue[i+1].radar;}queue.pop_back();}return true;
  }
 };
 struct TankAudio {
- TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;TankEngineSound magnet;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
+ TankDrive& drive;WorldAudio& audio;std::vector<TankEngineSound> engines;TankEngineSound magnet,partnerMagnet;std::array<int,8> channels{{-1,-1,-1,-1,-1,-1,-1,-1}};std::vector<TankResponse> responses;
  //407070 appends transient slot IDs at512 after the native actor table.
- static constexpr int PersistentSources=512+912;
+ static constexpr int PersistentSources=512+912,PartnerMagnetSource=-3-PersistentSources;
+ std::vector<DeviceAmbientSource> ambientSources;
  std::function<std::vector<DeviceAmbientSource>()> deviceSources;std::vector<TankEngineSound> devices=std::vector<TankEngineSound>(PersistentSources);std::vector<uint64_t> deviceGenerations=std::vector<uint64_t>(PersistentSources);
  std::array<bool,512> acidActors{};std::array<bool,PersistentSources> acidFallback{};std::array<int,PersistentSources> deviceClasses{};bool acidMagnet=false;
  uint8_t groupResponseCooldown=0;int32_t damageResponseCountdown=4;std::function<int(int,int)> rank;
@@ -61,6 +63,8 @@ struct TankAudio {
  bool nativeResponseMode=false;std::function<int(int)> responseIdentity,responseOwner;std::function<void(int)> immediateAttackResponse;
  NativeTankResponsePolicy nativeResponses{responses,groupResponseCooldown,damageResponseCountdown};
  std::function<bool(int,int)> responseAudible; // Optional spectator gate, keyed by native actor UID and response event.
+ std::function<void(const NativeTankResponsePolicy::Playback&)> responsePlayed;
+ std::function<CoopRadarResponse(int)> radarResponse;
  //4065a0 initializes pitch step from response67 sample rate /24.
  static int responseRate(int base,int rank){return base-(base/24)*std::clamp(rank,0,5);}
  static float responseGain(int rank){return (std::clamp(rank,0,5)+20)*4/127.0f;}
@@ -70,13 +74,18 @@ struct TankAudio {
  WorldSoundPitch* presentationRandom=nullptr;uint32_t rocketPhase=2;
  TankAudio(TankDrive& d,WorldAudio& a,WorldSoundPitch* random=nullptr):drive(d),audio(a),engines(d.c.stacks.size()),presentationRandom(random){}
  TankAudio(const TankAudio&)=delete;TankAudio& operator=(const TankAudio&)=delete;
- void reset(){acidActors.fill(false);acidFallback.fill(false);deviceClasses.fill(0);acidMagnet=false;rocketPhase=2;if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
+ void reset(){acidActors.fill(false);acidFallback.fill(false);deviceClasses.fill(0);acidMagnet=false;rocketPhase=2;if(nativeResponseMode)nativeResponses.initialize(nativeResponses.baseRate);else{groupResponseCooldown=0;damageResponseCountdown=4;}engines.assign(drive.c.stacks.size(),{});magnet={};partnerMagnet={};devices.assign(PersistentSources,{});deviceGenerations.assign(PersistentSources,0);channels.fill(-1);responses.clear();audio.reset();}
  void stop(int group){for(size_t key=0;key<channels.size();key++)if(channels[key]==group){audio.stopLoop(int(key));channels[key]=-1;}}
  //Explicit source profile; legacy Training/inspection keeps its accepted
  //event adapter until the native frame owns response production and ticking.
  bool enableNativeResponses(){if(!audio.prepareCache())return false;const auto* base=audio.clip(4,67);if(!base||!responseIdentity||!responseOwner||!immediateAttackResponse)return false;nativeResponses.initialize(base->rate);nativeResponseMode=true;return true;}
- void playNativeResponse(const NativeTankResponsePolicy::Playback& event){if(!responseAudible||responseAudible(event.unit,event.event))audio.playResponse(4,event.sample(),std::min(127,int(event.volume))/127.0f,event.rate);}
- bool requestNative(int group,int event,int parameter){if(!nativeResponseMode||group<0||group>=int(drive.c.stacks.size())||event<0||event>10||parameter<0||parameter>5)return false;const int unit=responseIdentity(group),owner=responseOwner(group);if(unit<0||unit>=512||owner<0||owner>255)return false;nativeResponses.request(unit,event,parameter,owner,drive.controlGroups.localOwner,audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);},immediateAttackResponse);return true;}
+ void playNativeResponse(const NativeTankResponsePolicy::Playback& event){
+  if(responseAudible&&!responseAudible(event.unit,event.event))return;
+  if(responsePlayed)responsePlayed(event);
+  if(event.radar.player==1)return; // Guest crane edits use the positional voice on the host.
+  audio.playResponse(4,event.sample(),std::min(127,int(event.volume))/127.0f,event.rate);
+ }
+ bool requestNative(int group,int event,int parameter){if(!nativeResponseMode||group<0||group>=int(drive.c.stacks.size())||event<0||event>10||parameter<0||parameter>5)return false;const int unit=responseIdentity(group),owner=responseOwner(group);if(unit<0||unit>=512||owner<0||owner>255)return false;nativeResponses.request(unit,event,parameter,owner,drive.controlGroups.localOwner,audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);},immediateAttackResponse,radarResponse?radarResponse(event):CoopRadarResponse{});return true;}
  void stepNativeResponses(){if(nativeResponseMode)nativeResponses.step(audio.responsePlaying(),[&](const auto& packet){playNativeResponse(packet);});}
  bool request(int group,int event,int level=-1){
   if(nativeResponseMode)return requestNative(group,event,level>=0?level:rank?rank(group,event):0);
@@ -90,10 +99,16 @@ struct TankAudio {
  //407070 class3/subtype1: active electromagnet, independent of whether a
  // load has latched. Shares the original eight persistent sources with tanks.
  void stepMagnet(double listenerX,double listenerZ){
-  const auto& crane=drive.crane;if(!crane.magnetControl||!crane.magnetArmed){stop(-2);magnet={};return;}
-  const auto spatial=worldSoundSpatial({4,54,crane.x,crane.y,crane.z},listenerX,listenerZ);int volume=(acidMagnet?spatial.volume>>4:spatial.volume)>>1;if(volume>=16)volume-=15;
-  const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=magnet.audible&&volume>0;const int difference=magnet.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
-  magnet.bank=4;magnet.sample=54;magnet.position={crane.x,crane.y,crane.z};magnet.rate=continuing?magnet.rate+std::clamp(target-magnet.rate,-200,200):target;magnet.volume=continuing?magnet.volume+std::clamp(volume-magnet.volume,-5,5):volume;magnet.pan=continuing?magnet.pan+std::clamp(spatial.pan-magnet.pan,-5,5):spatial.pan;magnet.distance=spatial.distance;magnet.audible=volume>0;if(!magnet.audible)stop(-2);
+  const auto& crane=drive.crane;
+  mixMagnet(crane.magnetControl&&crane.magnetArmed,{crane.x,crane.y,crane.z},listenerX,listenerZ);
+ }
+ void mixMagnet(bool armed,ContactVector position,double listenerX,double listenerZ,bool partner=false){
+  const int id=partner?PartnerMagnetSource:-2;
+  auto& voice=partner?partnerMagnet:magnet;
+  if(!armed){stop(id);voice={};return;}
+  const auto spatial=worldSoundSpatial({4,54,position.x,position.y,position.z},listenerX,listenerZ);int volume=((!partner&&acidMagnet)?spatial.volume>>4:spatial.volume)>>1;if(volume>=16)volume-=15;
+  const auto* clip=audio.clip(4,54);const int base=clip?clip->rate:11025;const bool continuing=voice.audible&&volume>0;const int difference=voice.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(base+doppler,1000,48000);
+  voice.bank=4;voice.sample=54;voice.position=position;voice.rate=continuing?voice.rate+std::clamp(target-voice.rate,-200,200):target;voice.volume=continuing?voice.volume+std::clamp(volume-voice.volume,-5,5):volume;voice.pan=continuing?voice.pan+std::clamp(spatial.pan-voice.pan,-5,5):spatial.pan;voice.distance=spatial.distance;voice.audible=volume>0;if(!voice.audible)stop(id);
  }
  //407070 persistent devices; class37 is the sustained boss rocket, not a one-shot.
  static std::pair<int,int> deviceSample(const DeviceAmbientSource& d){
@@ -111,8 +126,9 @@ struct TankAudio {
  }
  void stepDevices(double listenerX,double listenerZ){
   std::array<bool,PersistentSources> seen{};acidActors.fill(false);acidFallback.fill(false);deviceClasses.fill(0);acidMagnet=false;
-  auto sources=deviceSources?deviceSources():std::vector<DeviceAmbientSource>{};std::stable_sort(sources.begin(),sources.end(),[](const auto& a,const auto& b){return a.slot<b.slot;});
-  for(const auto& d:sources){
+  ambientSources=deviceSources?deviceSources():std::vector<DeviceAmbientSource>{};
+  std::stable_sort(ambientSources.begin(),ambientSources.end(),[](const auto& a,const auto& b){return a.slot<b.slot;});
+  for(const auto& d:ambientSources){
    if(d.slot<0||d.slot>=PersistentSources||!d.generation||seen[d.slot]||((d.slot<512)!=(d.effectKind<0)))continue;seen[d.slot]=true;if(d.slot<512)acidActors[d.slot]=d.acid;if(d.nativeClass==3&&d.acid)acidMagnet=true;deviceClasses[d.slot]=d.nativeClass;auto& e=devices[d.slot];const auto sample=deviceSample(d);const int id=-3-d.slot;
    if(deviceGenerations[d.slot]!=d.generation||e.bank!=sample.first||e.sample!=sample.second){stop(id);e={};deviceGenerations[d.slot]=d.generation;}
    if(sample.first<0){stop(id);e={};continue;}
@@ -133,8 +149,9 @@ struct TankAudio {
   }
   for(int slot=0;slot<PersistentSources;slot++)if(!seen[slot]){if(devices[slot].audible)stop(-3-slot);devices[slot]={};deviceGenerations[slot]=0;}
  }
- void step(double listenerX,double listenerZ){
+ void step(double listenerX,double listenerZ,const Crane* partner=nullptr){
   if(nativeResponseMode)stepNativeResponses();else if(groupResponseCooldown)--groupResponseCooldown;stepDevices(listenerX,listenerZ);stepMagnet(listenerX,listenerZ);
+  mixMagnet(partner&&partner->magnetEnabled(),partner?ContactVector{partner->x,partner->y,partner->z}:ContactVector{},listenerX,listenerZ,true);
   engines.resize(drive.c.stacks.size());if(!drive.enabled){for(size_t group=0;group<engines.size();group++){stop(int(group));engines[group]={};}if(!nativeResponseMode){responses.clear();audio.stopResponse();}return;}
   for(int group=0;group<int(engines.size());group++){
    auto& e=engines[group];const auto stats=drive.actorEligible?drive.actorStats(group):drive.stats(group);int radar=-1;
@@ -158,18 +175,30 @@ struct TankAudio {
     e.tail=15;e.pitch=tankEngineRate(force,e.pitch);
    }
    if(e.sample<0||(!running&&!e.tail)||e.pitch<=1500){stop(group);e.audible=false;e.rate=e.volume=0;continue;}
-   auto spatial=worldSoundSpatial({e.bank,e.sample,e.position.x,e.position.y,e.position.z},listenerX,listenerZ);
-   const int actor=responseIdentity?responseIdentity(group):-1;const int gain=actor>=0&&actor<512&&acidActors[actor]?spatial.volume>>4:spatial.volume;int volume=gain-(gain>>3);if(volume>30)volume-=(volume-20)>>1;
-   const bool continuing=e.audible&&volume>0;const int difference=e.distance-spatial.distance,doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0,target=std::clamp(e.pitch+doppler,1000,48000);
-   e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;e.distance=spatial.distance;e.audible=volume>0;
-   if(!e.audible){e.rate=e.volume=0;stop(group);}
+   mixEngine(group,responseIdentity?responseIdentity(group):-1,listenerX,listenerZ);
   }
+ }
+ void mixEngine(int group,int actor,double listenerX,double listenerZ){
+  auto& e=engines[group];
+  const auto spatial=worldSoundSpatial({e.bank,e.sample,e.position.x,e.position.y,e.position.z},listenerX,listenerZ);
+  const int gain=actor>=0&&actor<512&&acidActors[actor]?spatial.volume>>4:spatial.volume;
+  int volume=gain-(gain>>3);
+  if(volume>30)volume-=(volume-20)>>1;
+  const bool continuing=e.audible&&volume>0;
+  const int difference=e.distance-spatial.distance;
+  const int doppler=continuing?(difference<0?-((-difference)>>9):difference>>9):0;
+  const int target=std::clamp(e.pitch+doppler,1000,48000);
+  e.rate=continuing?e.rate+std::clamp(target-e.rate,-200,200):target;
+  e.volume=continuing?e.volume+std::clamp(volume-e.volume,-5,5):volume;
+  e.pan=continuing?e.pan+std::clamp(spatial.pan-e.pan,-5,5):spatial.pan;
+  e.distance=spatial.distance;e.audible=volume>0;
+  if(!e.audible){e.rate=e.volume=0;stop(group);}
  }
  void pump(bool paused=false){
   if(paused){for(size_t key=0;key<channels.size();key++)audio.stopLoop(int(key));channels.fill(-1);return;}
   if(!audio.ready()){if(!nativeResponseMode)responses.clear();return;}
-  std::vector<int> requests;for(int group=0;group<int(engines.size());group++)if(engines[group].audible)requests.push_back(group);if(magnet.audible)requests.push_back(-2);for(int slot=0;slot<PersistentSources;slot++)if(devices[slot].audible){bool overridden=false;if(acidFallback[slot]){if(deviceClasses[slot]==3)overridden=magnet.audible;else if(deviceClasses[slot]==2&&responseIdentity)for(int group=0;group<int(engines.size());group++)if(engines[group].audible&&responseIdentity(group)==slot){overridden=true;break;}}if(!overridden)requests.push_back(-3-slot);}
-  auto source=[&](int id)->const TankEngineSound&{return id==-2?magnet:id<=-3?devices[-3-id]:engines[id];};std::stable_sort(requests.begin(),requests.end(),[&](int a,int b){return source(a).distance<source(b).distance;});if(requests.size()>channels.size())requests.resize(channels.size());
+  std::vector<int> requests;for(int group=0;group<int(engines.size());group++)if(engines[group].audible)requests.push_back(group);if(magnet.audible)requests.push_back(-2);if(partnerMagnet.audible)requests.push_back(PartnerMagnetSource);for(int slot=0;slot<PersistentSources;slot++)if(devices[slot].audible){bool overridden=false;if(acidFallback[slot]){if(deviceClasses[slot]==3)overridden=magnet.audible;else if(deviceClasses[slot]==2&&responseIdentity)for(int group=0;group<int(engines.size());group++)if(engines[group].audible&&responseIdentity(group)==slot){overridden=true;break;}}if(!overridden)requests.push_back(-3-slot);}
+  auto source=[&](int id)->const TankEngineSound&{return id==PartnerMagnetSource?partnerMagnet:id==-2?magnet:id<=-3?devices[-3-id]:engines[id];};std::stable_sort(requests.begin(),requests.end(),[&](int a,int b){return source(a).distance<source(b).distance;});if(requests.size()>channels.size())requests.resize(channels.size());
   for(size_t key=0;key<channels.size();key++)if(channels[key]!=-1&&std::find(requests.begin(),requests.end(),channels[key])==requests.end()){audio.stopLoop(int(key));channels[key]=-1;}
   for(int id:requests){const auto& e=source(id);auto key=std::find(channels.begin(),channels.end(),id);if(key==channels.end())key=std::find(channels.begin(),channels.end(),-1);if(key==channels.end())continue;*key=id;audio.setLoop(int(key-channels.begin()),e.bank,e.sample,e.volume/127.0f,e.pan,e.rate,e.distance);}
   audio.pumpLoops();

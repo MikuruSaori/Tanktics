@@ -29,6 +29,12 @@ struct GameplayOutcome {
  //447080 waits100 native visits before replacing a loss with4472e0's prompt.
  void advance(Uint64 now,int localOwner=0){if(winner>=0&&winner!=localOwner&&now>=begunAt&&now-begunAt>=100*49)retryPrompt=true;}
  static const char* retryText(bool controller){return controller?"Play Again? X/O":"Play Again? Y/N";}
+ bool dismissShared(const SDL_Event& event,SDL_Renderer* renderer){
+  if(winner<0||!music.finished())return false;
+  if(touch.handle(event,true,false,true,renderer)==MobileOutcomeTouch::Leave)return true;
+  const bool pause=event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.key==SDLK_P;
+  return pause||outcomeDismissInput(event);
+ }
  Action handle(const SDL_Event& event,bool audioFinished,int localOwner=0,SDL_Renderer* renderer=nullptr){
   if(winner<0)return None;
 #ifdef __ANDROID__

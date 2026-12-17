@@ -704,6 +704,7 @@ struct NativeBallisticProjectileLaunch {
 //the collision lowerY used for its origin. Preserve wrapped abs/add and the
 //41fc20 float-spill/unsigned-root length; scales outside1..10 do not animate.
 struct NativeProtectionConstruction {
+ static constexpr unsigned ShellYawStep=193;
  static int32_t magnitude(int32_t n){return n<0?int32_t(0u-uint32_t(n)):n;}
  static int32_t radius(const std::array<int32_t,6>& bounds){
   const auto add=[](int32_t a,int32_t b){return int32_t(uint32_t(a)+uint32_t(b));};
@@ -885,7 +886,7 @@ struct NativeBoundaryContactResponse {
 //then test each ordered child before descending after a miss.
 struct NativeActorContactSelection {
  using Handle=WorldActorLedger::Handle;
- struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1;bool compoundOwnerAbsent=false,ignoreHomingDroplets=false;};
+ struct Node {Handle actor;uint32_t flags=0;int nativeClass=-1,liquidSubtype=-1;uint16_t parent=0xffff,emitterParent=0xffff;bool geometryKnown=true;NativeRadialContact::Shape shape;std::array<int32_t,6> worldBounds{};std::vector<Handle> children;int projectileOwner=-1,compoundOwner=-1,localPlayer=-1,projectileControl=-1,coopRig=-1;bool compoundOwnerAbsent=false,ignoreHomingDroplets=false;};
  enum Status {Unresolved,Miss,Hit};
  struct Result {Status status=Unresolved;Handle leaf;};
  using Reader=std::function<bool(Handle,Node&)>;
@@ -965,6 +966,7 @@ struct NativeActorContactSelection {
  struct PairResult {Status status=Unresolved;Handle first,second;};
  using PairAdmission=std::function<Status(const Node&,const Node&)>;
  static PairResult selectPair(const Node& first,const Node& second,const Reader& read,const PairAdmission& rootAdmission,const PairAdmission& leafAdmission,const PartMeshes& meshes,const std::array<int,5120>& sine){
+  if(first.coopRig>=0&&second.coopRig>=0&&first.coopRig!=second.coopRig)return {Miss,{},{}};
   if(first.actor.slot<0||first.actor.slot>=512||second.actor.slot<0||second.actor.slot>=512)return {};if(!(first.flags&4u)||!(second.flags&4u))return {Miss,{},{}};
   const auto leaf=[&](const Node& a,const Node& b)->PairResult{if(!(a.flags&4u)||!(b.flags&4u))return {Miss,{},{}};if(!leafAdmission)return {};const auto admitted=leafAdmission(a,b);if(admitted!=Hit)return {admitted,{},{}};if(!a.geometryKnown||!b.geometryKnown)return {};return NativeRadialContact::overlaps(a.shape,b.shape,meshes,sine)?PairResult{Hit,a.actor,b.actor}:PairResult{Miss,{},{}};};
   const auto get=[&](Handle actor,Node& node){return read&&actor.slot>=0&&actor.slot<512&&read(actor,node)&&same(actor,node.actor);};
@@ -1018,7 +1020,7 @@ struct NativeActorCommonFields {NativeActorPickupClock pickupRestore{0,0,true,tr
 struct NativeActorCommonFeedback : NativeActorHealthFeedback, NativeActorCommonFields {};
 struct NativeActorTemplateFeedback : NativeActorCommonFeedback {int actorPickupCategory=4;};
 struct NativeProjectileBody {
- bool known=false,commonKnown=false;IgnitionStatus nativeBurn;NativeActorLiquidState liquidState;NativeActorPickupClock pickupRestore;ActorRecovery recovery;ActorGraphicFeedback feedback;uint8_t projectionFlags=0,interactionMarker=255,pulseTicks=0;bool nativeGraphicFeedbackOwned=false;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
+ bool known=false,commonKnown=false,homingTargetLost=false,homingOriginalTargetKnown=false;WorldActorLedger::Handle homingOriginalTarget;IgnitionStatus nativeBurn;NativeActorLiquidState liquidState;NativeActorPickupClock pickupRestore;ActorRecovery recovery;ActorGraphicFeedback feedback;uint8_t projectionFlags=0,interactionMarker=255,pulseTicks=0;bool nativeGraphicFeedbackOwned=false;std::array<uint8_t,39> privateData{};uint32_t flags=0;uint16_t physics=0;uint8_t category=0;int model=-1,rotationMode=2;int32_t mass=0,radius=0;std::array<int32_t,6> bounds{},nominal{};NativeActorCachedPose pose;std::array<int32_t,3> velocity{};std::weak_ptr<void> graphicOwner;
 };
 struct NativeProjectileConstruction {
  enum Route {Graphic,HalfCube,Wide};
@@ -1056,7 +1058,7 @@ struct NativeGuidedProjectileLaunch {
 };
 struct SourceCombat {
  struct Attack {int target=-1,wrapper=-1;SourceWeaponClock clock;bool actor=false,automatic=false;};
- struct Shot {WorldActorLedger::Handle actor,emitter;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;int launchCollisionOwner=-1;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
+ struct Shot {WorldActorLedger::Handle actor,emitter,launchTank;NativeActorTransformClock transform;NativeProjectileBody nativeBody;bool active=false,ballistic=false,destroying=false,healthDeathPending=false;PartHealth health{0,0,0,0,0,true};ProjectilePayload payload;int launchCollisionOwner=-1;ContactVector position,velocity;int life=0,pitch=0,yaw=0,roll=0,sprite=-1;SceneryInstance drawnPose{};bool drawnPoseKnown=false;SpriteEffectClock animation;};
  ContactPhysics& physics;TankDrive& drive;Components& components;PartMeshes& meshes;SourceCombatData data;
  const ProjectileCatalog& catalog;const std::array<int,5120>& sine;std::vector<Attack> attacks;std::array<Shot,256> shots;
  std::function<bool(const std::pair<std::array<int32_t,3>,PartRotation>&,const std::array<int32_t,3>&)> nativeSheepFire;

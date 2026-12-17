@@ -5,6 +5,9 @@
 #include "world-weather.h"
 #include "controller-feedback.h"
 #include "mission-results.h"
+#include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <functional>
 #include <algorithm>
@@ -75,6 +78,26 @@ struct GameplayWindow {
  }
 };
 
+class CoopLanSession;
+
+struct CoopCampaignHostRequest {
+ uint16_t port=0;
+ uint64_t epoch=0;
+ std::array<uint8_t,32> content{};
+ uint32_t bindAddress=0; // ENet host order, zero listens on the local interfaces.
+ std::shared_ptr<CoopLanSession> established;
+ std::string lobbyName;
+ std::function<void()> loadingFrame;
+};
+
+struct CoopCampaignGuestRequest {
+ std::string address;
+ uint16_t port=0;
+ std::array<uint8_t,32> content{};
+ std::shared_ptr<CoopLanSession> established;
+ std::function<void()> loadingFrame;
+};
+
 // The frontend owns SDL/window/renderer; each visit owns fresh Training state.
 struct TrainingSceneHost {
  SDL_Window* window=nullptr;
@@ -107,10 +130,13 @@ struct TrainingSceneHost {
  bool toolboxCheck=false,iceBlasterCheck=false;
  bool tough=false; // Original campaign profile664040, captured at scene entry.
  NativeMissionResults results{};bool resultsReady=false;
+ std::optional<CoopCampaignHostRequest> coopHost;
+ bool coopConnectionLost=false;
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wide1610);if(fullscreenChanged)fullscreenChanged(fullscreen);}
  bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
 };
+int playCoopGuest(TrainingSceneHost& host,const CoopCampaignGuestRequest& request);
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
 int trainingSceneSelfTest(bool seekingOnly=false);

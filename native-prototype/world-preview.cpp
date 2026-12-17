@@ -29,6 +29,12 @@
 #include "crash-report.h"
 #include "group-selection.h"
 
+#ifdef TANKTICS_COOP_LAN
+#include "coop-lan-session.h"
+#undef near
+#undef far
+#endif
+
 namespace {
 #include "world-viewport.h"
 struct World {int w=0,h=0,startX=0,startY=0;std::vector<uint32_t> rgb,palette;std::vector<uint8_t> indexed,skyCoverage;uint32_t terrainHash=0;int skyLevel=-1;};
@@ -173,7 +179,7 @@ bool indexedWorldFrame(const World& world,const Camera& camera,std::vector<uint8
 void expandWorldIndices(const World& world,const std::vector<uint8_t>& indices,int width,int height,int stride,void* pixels,int pitch){if(width<=0||height<=0||stride<width||indices.size()!=size_t(stride)*height||world.palette.size()!=256||!pixels||pitch<width*4)throw std::runtime_error("Invalid indexed world expansion");for(int row=0;row<height;++row){auto* target=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(row)*pitch);for(int col=0;col<width;++col)target[col]=world.palette[indices[size_t(row)*stride+col]];}}
 
 // Shared terrain-only precipitation layer, after liquid animation and before objects.
-// Coverage distinguishes real ground/water from the exposed sky without color keys.
+// Ground coverage excludes sky. The liquid pass marks visible lava with emission value 1.
 template<class Plot> void weatherSurfacePixels(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,Plot plot){
  if(!weather.active||world.skyCoverage.size()!=size_t(world.w)*world.h)return;
  weather.impactPixels(view,camera.x+view.x,camera.y+view.y,[&](int x,int y,double age){const int wx=int(camera.x)+x,wy=int(camera.y)+y;if(wx>=0&&wy>=0&&wx<world.w&&wy<world.h&&world.skyCoverage[size_t(wy)*world.w+wx])plot(x,y,age);});
@@ -181,7 +187,7 @@ template<class Plot> void weatherSurfacePixels(const World& world,const WorldThu
 std::array<uint8_t,2> weatherImpactColors(const World& world){return WorldThunderstorm::impactColors(world.palette);}
 void weatherImpactsIndexed(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,std::vector<uint8_t>& pixels,int stride,std::vector<uint8_t>* splashCoverage=nullptr){
  if(!weather.active)return;if(splashCoverage&&splashCoverage->size()!=pixels.size())throw std::runtime_error("Invalid splash coverage surface");const auto colors=weatherImpactColors(world);
- weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){const size_t at=size_t(y)*stride+x;pixels[at]=colors[age>.65];if(splashCoverage)(*splashCoverage)[at]=6;});
+ weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){const size_t at=size_t(y)*stride+x;if(splashCoverage&&(*splashCoverage)[at]==1)return;pixels[at]=colors[age>.65];if(splashCoverage)(*splashCoverage)[at]=6;});
 }
 void weatherImpactsRgb(const World& world,const WorldThunderstorm& weather,const Camera& camera,SDL_Rect view,void* pixels,int pitch){const auto colors=weatherImpactColors(world);weatherSurfacePixels(world,weather,camera,view,[&](int x,int y,double age){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);row[x]=world.palette[colors[age>.65]];});}
 
@@ -258,6 +264,9 @@ void viewportTests(){worldSkyTests();gameplayZoomTests();int checks=0;auto check
 #include "world-receiver-effects.h"
 #include "world-switches.h"
 #include "world-level.h"
+#ifdef TANKTICS_COOP_LAN
+#include "world-coop-guest.h"
+#endif
 #include "world-training-carrier.h"
 void require(bool value,const char* text,const char*file=__builtin_FILE(),int line=__builtin_LINE(),int column=__builtin_COLUMN(),const char*function=__builtin_FUNCTION()){gameplayRequire(value,text,file,line,column,function);}
 void tests(const World& world){
@@ -572,8 +581,30 @@ static int worldMain(int argc,char** argv,TrainingSceneHost* host=nullptr){
  }catch(const std::exception& e){audio.close();std::cerr<<e.what()<<'\n';if(host)host->error=e.what();else if(!automated)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Tanktics terrain preview",e.what(),window);SDL_DestroyTexture(texture);if(!host){SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();}return 1;}
 }
 
+SDL_Texture* tankticsCreateCoopPingIcon(SDL_Renderer* renderer){
+ const auto image=coopGroundPingImage(147);
+ const int width=image.sprite.width+2,height=image.sprite.height+2;
+ std::vector<uint32_t> pixels(size_t(width)*height);
+ paintCoopPingShape(image.sprite,1,1,1,1,0,0,width,height,[&](int x,int y,uint32_t color){
+  if(x>=0&&x<width&&y>=0&&y<height)pixels[size_t(y)*width+x]=color;
+ });
+ const std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> surface(
+    SDL_CreateSurfaceFrom(width,height,SDL_PIXELFORMAT_ARGB8888,pixels.data(),width*4),SDL_DestroySurface);
+ if(!surface)return nullptr;
+ auto* texture=SDL_CreateTextureFromSurface(renderer,surface.get());
+ if(texture){SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_NEAREST);}
+ return texture;
+}
+
 int playTrainingScene(TrainingSceneHost& host){
  host.quitRequested=false;host.error.clear();char name[]="tanktics";char* args[]={name,nullptr};return worldMain(1,args,&host);
+}
+int playCoopGuest(TrainingSceneHost& host,const CoopCampaignGuestRequest& request){
+#ifdef TANKTICS_COOP_LAN
+ try{return runCoopGuest(host,request);}catch(const std::exception& error){host.error=error.what();return 1;}
+#else
+ (void)request;host.error="This build does not include LAN co-op";return 1;
+#endif
 }
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test){return levelPreview(host,level,test);}
 int trainingSceneSelfTest(bool seekingOnly){char name[]="tanktics",all[]="--self-test",seeking[]="--seeking-self-test";char* args[]={name,seekingOnly?seeking:all,nullptr};return worldMain(2,args);}

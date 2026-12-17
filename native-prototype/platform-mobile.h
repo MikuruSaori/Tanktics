@@ -6,6 +6,33 @@
 #include <cmath>
 #include <functional>
 #include <array>
+#include <map>
+#include <stdexcept>
+// Hidden pause-margin diagnostic chord. A tap completes only after all contacts lift.
+struct MobileFpsTap {
+ std::map<SDL_FingerID,SDL_FPoint> contacts;int total=0;double started=0;bool invalid=false,chord=false;
+ void reset(){contacts.clear();total=0;started=0;invalid=chord=false;}
+ bool input(Uint32 type,SDL_FingerID id,float x,float y,double time,bool side){
+  if(type==SDL_EVENT_FINGER_DOWN){if(contacts.empty()){reset();started=time;}
+   if(contacts.count(id)){invalid=true;return false;}
+   ++total;if(total>3||!side||!std::isfinite(x)||!std::isfinite(y))invalid=true;
+   contacts.emplace(id,SDL_FPoint{x,y});if(contacts.size()==3)chord=true;return false;}
+  const auto found=contacts.find(id);if(found==contacts.end())return false;
+  if(!side||!std::isfinite(x)||!std::isfinite(y)||std::hypot(x-found->second.x,y-found->second.y)>12||time<started||time-started>.45||type==SDL_EVENT_FINGER_CANCELED)invalid=true;
+  if(type!=SDL_EVENT_FINGER_UP&&type!=SDL_EVENT_FINGER_CANCELED)return false;
+  contacts.erase(found);const bool toggle=contacts.empty()&&total==3&&chord&&!invalid;if(contacts.empty())reset();return toggle;
+ }
+ bool event(SDL_Renderer* renderer,const SDL_Event& event,int width,int height,bool eligible){
+  if(!eligible||event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND){reset();return false;}
+  if(!renderer||event.type<SDL_EVENT_FINGER_DOWN||event.type>SDL_EVENT_FINGER_CANCELED)return false;
+  auto* window=SDL_GetRenderWindow(renderer);if(!window||event.tfinger.windowID!=SDL_GetWindowID(window))return false;
+  auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical)){reset();return false;}
+  const auto& t=logical.tfinger;const float left=(width-640)/2.f+32,right=(width-640)/2.f+608;
+  const bool side=t.x>=0&&t.x<width&&t.y>=0&&t.y<height&&(t.x<left||t.x>=right);
+  return input(event.type,t.fingerID,t.x,t.y,event.common.timestamp?event.common.timestamp/1e9:SDL_GetTicksNS()/1e9,side);
+ }
+};
+inline bool tankticsMobileFpsVisible=false; // Session-only; always hidden on a fresh launch.
 struct MobileGestureGuide {
  static constexpr int top=203,bottom=375,row=26;
  static constexpr bool bullet(size_t i){return i!=5&&i!=7&&i!=9&&i!=14;}
@@ -58,6 +85,34 @@ inline SDL_AudioStream* tankticsOpenAudioDeviceStream(SDL_AudioDeviceID id,const
 }
 #if defined(__ANDROID__) || defined(TANKTICS_MOBILE_INPUT_TEST)
 void tankticsMobileInitialize();
+#ifdef __ANDROID__
+void tankticsMobileCoopSession(bool active);
+class AndroidCoopLifecycle {
+public:
+ explicit AndroidCoopLifecycle(std::function<void(bool)> suspend):suspend_(std::move(suspend)){
+  if(!suspend_)return;
+  if(!SDL_AddEventWatch(watch,this))throw std::runtime_error(SDL_GetError());
+  tankticsMobileCoopSession(true);
+ }
+ ~AndroidCoopLifecycle(){
+  if(!suspend_)return;
+  SDL_RemoveEventWatch(watch,this);
+  tankticsMobileCoopSession(false);
+ }
+ AndroidCoopLifecycle(const AndroidCoopLifecycle&)=delete;
+ AndroidCoopLifecycle& operator=(const AndroidCoopLifecycle&)=delete;
+private:
+ static bool watch(void* context,SDL_Event* event){
+  auto& self=*static_cast<AndroidCoopLifecycle*>(context);
+  try{
+   if(event->type==SDL_EVENT_WILL_ENTER_BACKGROUND)self.suspend_(true);
+   else if(event->type==SDL_EVENT_DID_ENTER_FOREGROUND)self.suspend_(false);
+  }catch(const std::exception& error){SDL_Log("Co-op lifecycle: %s",error.what());}
+  return true;
+ }
+ std::function<void(bool)> suspend_;
+};
+#endif
 void tankticsMobileHaptic();
 void tankticsMobileImpactHaptic(int);
 void tankticsMobileProjectileDamageAt(int,double,double,double);
@@ -68,6 +123,8 @@ void tankticsMobileSwatchPalette(const uint32_t*);
 std::filesystem::path tankticsHome(const char*);
 int tankticsMobileViewportWidth();
 void tankticsMobilePaused(bool);
+void tankticsMobileCoopPing(bool);
+bool tankticsMobileAttackPreview();
 void tankticsMobileZoomEnabled(bool);
 void tankticsMobileMagnetState(bool);
 bool tankticsMobileControllerMode();
@@ -98,10 +155,11 @@ void tankticsMobileFlyTo(double,double,bool=false);
 bool tankticsMobileGroundTouch(double&,double&);
 void tankticsMobileDragTarget(double,double);
 bool tankticsMobileSteer(double,double,double&,double&,bool&,bool otherMovementQueued=false);
+std::array<double,2> tankticsMobileFlightStick();
 bool tankticsMobileAnchor(double craneX,double craneY,double left,double top,double right,double bottom,double& dx,double& dy);
 void tankticsMobileSwatch(int,float,float,float,float);
 bool tankticsMobileAdditiveEvent();
-bool tankticsPollEvent(SDL_Event*);
+bool tankticsPollEvent(SDL_Event*,bool finishCoopSwipe=false);
 bool tankticsRenderPresent(SDL_Renderer*);
 struct MobileGameplayScope{void* controls=nullptr;explicit MobileGameplayScope(SDL_Window*);~MobileGameplayScope();MobileGameplayScope(const MobileGameplayScope&)=delete;};
 #else

@@ -63,7 +63,13 @@ public:
  bool setVolume(int percent){fxVolume=std::clamp(percent,0,100);bool ok=true;for(auto& voice:voices)if(voice.stream&&!SDL_SetAudioStreamGain(voice.stream,gainFor(fxVolume)*voice.gain))ok=false;for(auto& loop:loops)if(loop.stream){StreamLock lock(loop.stream);loop.enabled=fxVolume>0;if(!SDL_SetAudioStreamGain(loop.stream,gainFor(fxVolume)*loop.gain))ok=false;if(!fxVolume&&!SDL_ClearAudioStream(loop.stream))ok=false;}if(response.stream&&!SDL_SetAudioStreamGain(response.stream,gainFor(fxVolume)*response.gain))ok=false;return ok;}
  int queued()const{int total=0;for(const auto& v:voices)if(v.stream)total+=std::max(0,SDL_GetAudioStreamQueued(v.stream));return total;}
  int available()const{int total=0;for(const auto& v:voices)if(v.stream)total+=std::max(0,SDL_GetAudioStreamAvailable(v.stream));return total;}
- int playing()const{int n=0;for(const auto& v:voices)if(v.stream&&(SDL_GetTicks()<v.ends||SDL_GetAudioStreamQueued(v.stream)>0||SDL_GetAudioStreamAvailable(v.stream)>0))n++;return n;}
+ int playing(int bank=-1,int sample=-1)const{
+  int count=0;const auto now=SDL_GetTicks();
+  for(const auto& voice:voices)
+   if(voice.stream&&(bank<0||voice.bank==bank)&&(sample<0||voice.sample==sample)&&
+      (now<voice.ends||SDL_GetAudioStreamQueued(voice.stream)>0||SDL_GetAudioStreamAvailable(voice.stream)>0))++count;
+  return count;
+ }
  int activeVoices()const{return playing();}int pendingBytes()const{return queued();}
  // 43e000/43e280 use a dedicated fixed-center response channel. Its bounded
  // priority queue belongs to the simulation policy, not this playback backend.

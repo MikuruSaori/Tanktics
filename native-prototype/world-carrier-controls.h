@@ -4,12 +4,89 @@
 // state; snapshots retain one fixed update of display latency, not prediction.
 struct CarrierRenderMotion {
  struct BodyPose {double x=0,y=0,z=0;int group=-1,model=-1,type=-1;uint64_t topology=0,birth=0;uint32_t flags=0;bool active=false,overrideMesh=false;};
- struct NativePose {int slot=-1;uint64_t generation=0;std::array<int32_t,3> point{};};
- struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;std::vector<NativePose> native;bool attached=false;};
+ struct NativePose {int slot=-1;uint64_t generation=0;std::array<int32_t,3> point{};uint64_t continuity=0;bool peer=false;};
+ struct Pose {double cameraX,cameraY,x,y,z;int held;bool visible;std::vector<BodyPose> bodies;std::vector<NativePose> native;bool attached=false;NativePose peerRig{},peerLoad{};};
+ // A packet burst can move the remote crane several authored positions in a
+ // native tick. Keep its observed waypoints for a short draw-only catch-up.
+ struct PeerPresentation {
+  static constexpr double BurstDistance=1.6, WorldUnitsPerSecond=24;
+  static constexpr uint64_t MaxTailNs=98000000;
+  struct Waypoint {ContactVector point;uint64_t at;};
+  std::array<Waypoint,4> waypoints{};
+  size_t count=0;
+  Waypoint start{};
+  std::optional<ContactVector> authority;
+  ContactVector bias{};
+  static double distance(ContactVector a,ContactVector b){
+   const auto delta=a-b;
+   return std::hypot(delta.x-delta.z,(delta.x+delta.z)*.5);
+  }
+  void reset(){*this={};}
+  ContactVector sample(uint64_t now){
+   while(count&&waypoints[0].at<=now){
+    start=waypoints[0];
+    for(size_t i=1;i<count;++i)waypoints[i-1]=waypoints[i];
+    --count;
+   }
+   if(!count)return start.point;
+   const double phase=double(now-start.at)/double(waypoints[0].at-start.at);
+   return start.point+(waypoints[0].point-start.point)*phase;
+  }
+  void retime(ContactVector visible,uint64_t now){
+   start={visible,now};
+   std::array<double,4> lengths{};
+   double total=0;
+   auto from=visible;
+   for(size_t i=0;i<count;++i){
+    lengths[i]=distance(from,waypoints[i].point);
+    total+=lengths[i];
+    from=waypoints[i].point;
+   }
+   if(total==0){count=0;return;}
+   const double duration=std::min(double(MaxTailNs),total*1e9/WorldUnitsPerSecond);
+   double along=0;
+   for(size_t i=0;i<count;++i){
+    along+=lengths[i];
+    waypoints[i].at=now+uint64_t(std::llround(duration*along/total));
+   }
+  }
+  void observe(ContactVector before,ContactVector exact,ContactVector normal,uint64_t now){
+   bias={};
+   const bool wasActive=count>0;
+   const auto visible=wasActive?sample(now):normal;
+   if(!authority||distance(*authority,exact)>0){
+    authority=exact;
+    if(count==waypoints.size()){count=0;return;}
+    if(wasActive||distance(before,exact)>BurstDistance){
+     waypoints[count++]={exact,now};
+     retime(visible,now);
+    }
+   }
+   if(count||wasActive){
+    const auto point=sample(now);
+    bias={point.x-normal.x,0,point.z-normal.z};
+   }
+  }
+ };
  Pose previous{},current{};bool valid=false;CameraPresentationCadence panPresentation;
+ PeerPresentation peerPresentation;
+ static bool sameNative(const NativePose& a,const NativePose& b){
+  return a.slot==b.slot&&a.generation==b.generation&&a.continuity==b.continuity;
+ }
+ void observePeerPresentation(uint64_t now,double alpha,bool smooth){
+  const auto& before=previous.peerRig;
+  const auto& after=current.peerRig;
+  if(!smooth||!valid||after.slot<0||!sameNative(before,after)||!sameNative(previous.peerLoad,current.peerLoad)){
+   peerPresentation.reset();
+   return;
+  }
+  const ContactVector first{before.point[0]/65536.,0,before.point[2]/65536.};
+  const ContactVector last{after.point[0]/65536.,0,after.point[2]/65536.};
+  peerPresentation.observe(first,last,first+(last-first)*std::clamp(alpha,0.,1.),now);
+ }
  static BodyPose body(const Components& c,int id,uint32_t flags=0){const auto& p=c.pieces[id];uint64_t topology=1469598103934665603ull;if(p.group>=0&&p.group<int(c.stacks.size()))for(int member:c.stacks[p.group])topology=(topology^uint64_t(member+1))*1099511628211ull;return {p.x+p.offsetX,p.y,p.z+p.offsetZ,p.group,p.model,p.entityType,topology,p.animationBirth,flags,p.active,id<int(c.visualMeshes.size())&&c.visualMeshes[id]>=0};}
  static Pose capture(const Camera& camera,const Crane& crane,const ContactPhysics* physics=nullptr){Pose out{camera.x,camera.y,crane.x,crane.y,crane.z,crane.held,crane.visible,{}};out.attached=crane.attached;out.bodies.reserve(crane.c.pieces.size());for(int id=0;id<int(crane.c.pieces.size());id++)out.bodies.push_back(body(crane.c,id,physics&&id<int(physics->world.parts.size())?physics->world.parts[id].flags:0));return out;}
- void reset(){valid=false;panPresentation.reset();}
+ void reset(){valid=false;panPresentation.reset();peerPresentation.reset();}
  void shiftView(double x,double y){panPresentation.shift(x,y);if(valid){previous.cameraX+=x;current.cameraX+=x;previous.cameraY+=y;current.cameraY+=y;}}
  void tick(const Pose& before,const Pose& after,bool continuousFollow=false){if(before.visible!=after.visible||std::abs(after.x-before.x)>=16||std::abs(after.y-before.y)>=16||std::abs(after.z-before.z)>=16)panPresentation.reset();previous=before;current=after;valid=before.visible==after.visible&&(continuousFollow||(std::abs(after.x-before.x)<16&&std::abs(after.y-before.y)<16&&std::abs(after.z-before.z)<16&&std::abs(after.cameraX-before.cameraX)<256&&std::abs(after.cameraY-before.cameraY)<256));}
  static double movementAlpha(double alpha){return alpha;}
@@ -140,9 +217,12 @@ struct CarrierControls {
   const auto at=craneViewPoint(crane,bird,{crane.x,crane.y,crane.z});const double mx=(camera.right-camera.left)/8.0,my=(camera.bottom-camera.top)/8.0;const double dx=at[0]-std::clamp(at[0],camera.x+camera.left+mx,camera.x+camera.right-mx),dy=at[1]-std::clamp(at[1],camera.y+camera.top+my,camera.y+camera.bottom-my);const double x=camera.x,y=camera.y;camera.move(world,dx,dy);return camera.x!=x||camera.y!=y;
  }
  static std::vector<BodyTargetCandidate> componentTargets(const Crane& crane,const ContactPhysics& physics){std::vector<BodyTargetCandidate> out;const auto& c=crane.c;for(size_t group=0;group<c.stacks.size();group++){const auto& members=c.stacks[group];if(members.empty())continue;const int root=members.front(),top=members.back();const auto& p=c.pieces[root];if(!p.active)continue;const bool assembly=members.size()>1;int radius=0;for(int id:members)radius=std::max(radius,BodyTargetQuery::radius(physics.world.parts[id].bounds));auto point=physics.position(top);point.y+=physics.world.parts[top].bounds[3]/65536.0+(assembly?0:.5);const bool carried=crane.held==root&&crane.attached;const bool enabled=assembly?true:BodyTargetQuery::entityEligible(physics.world.parts[root].flags,p.entityType,carried?11:-1);out.push_back({1,int(group),physics.position(root),point,radius,enabled});}return out;}
- static BodyTarget targetAt(ContactVector at,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
+ static std::array<int,6> targetBounds(const BirdMagnet& bird){
   std::array<int,6> bounds{INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN,INT32_MAX,INT32_MIN};for(const auto& v:bird.meshes.parts[bird.nominalMesh()].vertices){const double values[]={v.x,v.y,v.z};for(int a=0;a<3;a++){const int n=int(std::lround(values[a]*65536));bounds[a*2]=std::min(bounds[a*2],n);bounds[a*2+1]=std::max(bounds[a*2+1],n);}}
-  return BodyTargetQuery::find(at,bounds,candidates,terrain);
+  return bounds;
+ }
+ static BodyTarget targetAt(ContactVector at,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){
+  return BodyTargetQuery::find(at,targetBounds(bird),candidates,terrain);
  }
  static BodyTarget target(const Crane& crane,const BirdMagnet& bird,const std::vector<BodyTargetCandidate>& candidates,const ContactWorld& terrain){return targetAt({crane.x,bird.bodyY(),crane.z},bird,candidates,terrain);}
  static ContactVector smoothPoint(ContactVector old,ContactVector target,bool known){auto half=[](double a,double b){return ((int64_t(std::trunc(a*65536))+int64_t(std::trunc(b*65536)))/2)/65536.0;};return known?ContactVector{half(old.x,target.x),half(old.y,target.y),half(old.z,target.z)}:target;}
@@ -198,6 +278,10 @@ if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullp
 #endif
  }
  bool connected()const{return pad&&SDL_GamepadConnected(pad);}
+ bool pingPressed(const SDL_Event& event,SDL_Window* window)const{
+  return event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN&&event.gbutton.button==SDL_GAMEPAD_BUTTON_RIGHT_STICK&&
+         connected()&&event.gbutton.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS);
+ }
  bool shift()const{return connected()&&leftTriggerDown;}
  bool control()const{return connected()&&SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);}
  bool fast()const{return connected()&&(SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));}
@@ -213,12 +297,28 @@ if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullp
  static bool triggerPressed(int value,bool wasPressed){return value>(wasPressed?4915:8192);}
  // R1 flight keeps its speed and last direction through a centered stick.
  // A small new tilt changes heading while preserving the flight-speed ramp.
- static std::array<double,2> flightVector(double x,double y,bool fastHeld,double& ramp,double& directionX,double& directionY){const double magnitude=std::hypot(x,y);constexpr double flightDeadzone=2000.0/32767.0,normalDeadzone=1966.0/32767.0;if(magnitude>(fastHeld?flightDeadzone:normalDeadzone)){directionX=x/magnitude;directionY=y/magnitude;}if(!fastHeld){ramp=0;if(magnitude<=normalDeadzone){directionX=directionY=0;return {};}const double speed=movementGain*stickSpeed(magnitude)/8;return {speed*directionX,speed*directionY};}if(directionX==0&&directionY==0)return {};ramp=std::min(CarrierInputFilter::fastMaximum/65536.0,ramp+2);const double speed=movementGain*std::max(stickSpeed(magnitude)/8,ramp);return {speed*directionX,speed*directionY};}
+ static std::array<double,2> flightVector(double x,double y,bool fastHeld,double& ramp,double& directionX,double& directionY,double step=1.0){const double magnitude=std::hypot(x,y);constexpr double flightDeadzone=2000.0/32767.0,normalDeadzone=1966.0/32767.0;if(magnitude>(fastHeld?flightDeadzone:normalDeadzone)){directionX=x/magnitude;directionY=y/magnitude;}if(!fastHeld){ramp=0;if(magnitude<=normalDeadzone){directionX=directionY=0;return {};}const double speed=movementGain*stickSpeed(magnitude)/8;return {speed*directionX,speed*directionY};}if(directionX==0&&directionY==0)return {};ramp=std::min(CarrierInputFilter::fastMaximum/65536.0,ramp+2*step);const double speed=movementGain*std::max(stickSpeed(magnitude)/8,ramp);return {speed*directionX,speed*directionY};}
  static void curveTests(){constexpr double deadzone=1966.0/32767.0;const double middle=(1+deadzone)/2;const auto right=chooseStick(0.2,0,0.8,-0.3),left=chooseStick(-0.9,0,0.1,0);if(stickSpeed(0)!=0||stickSpeed(deadzone)!=0||stickSpeed(middle)<12||stickSpeed(middle)>16||std::abs(stickSpeed(1)-96)>0.001||stickSpeed(1.4)!=96||right[0]!=0.2||right[1]!=0||left[0]!=-0.9||left[1]!=0)throw std::runtime_error("DualSense flight curve and left-only movement must match the requested settings");double ramp=0,dx=0,dy=0;const auto regular=flightVector(1,0,false,ramp,dx,dy);for(int tick=0;tick<12;tick++)flightVector(1,0,true,ramp,dx,dy);const auto held=flightVector(0,0,true,ramp,dx,dy),turned=flightVector(0,0.08,true,ramp,dx,dy),stopped=flightVector(0,0,false,ramp,dx,dy);if(std::abs(regular[0]-14.4)>0.001||std::abs(regular[1])>0.001||std::abs(held[0]-28.8)>0.001||std::abs(held[1])>0.001||std::abs(turned[0])>0.001||std::abs(turned[1]-28.8)>0.001||stopped[0]!=0||stopped[1]!=0||ramp!=0||dx!=0||dy!=0)throw std::runtime_error("Controller regular and V flight use twenty-percent gain, retain boosted heading through neutral and reset on release");if(triggerPressed(8192,false)||!triggerPressed(8193,false)||!triggerPressed(6000,true)||triggerPressed(4915,true))throw std::runtime_error("DualSense trigger press/release thresholds must remain shallow and stable");if(stickSpeed(.04)!=0||stickSpeed(.08)<=0||stickSpeed(.08)>=stickSpeed(.10)||stickSpeed(.10)>=stickSpeed(.15)||std::abs(stickSpeed(.20)-4)>1e-9||std::abs(stickSpeed(.200001)-stickSpeed(.20))>.001)throw std::runtime_error("Controller fine movement must respond above six percent with a continuous gentle first20 percent range");std::cout<<"25 optional DualSense fine flight, left-only movement and trigger checks passed\n";}
  static double zoomStickAmount(int value,double dt){if(!std::isfinite(dt)||dt<=0)return 0;constexpr int deadzone=1966;const double magnitude=std::clamp((std::abs(value)-deadzone)/double(32767-deadzone),0.0,1.0);return (value>0?-1:1)*magnitude*10*std::min(dt,.1);}
  double zoomStick(double dt)const{return connected()?zoomStickAmount(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY),dt):0;}
  void resetFlight(){fastRamp=flightX=flightY=0;}
- void steer(CarrierControls& controls){controls.analogActive=false;if(!connected()){resetFlight();return;}const auto axes=chooseStick(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTX)/32767.0,SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_RIGHTY)/32767.0);const auto movement=flightVector(axes[0],axes[1],fast(),fastRamp,flightX,flightY);if(movement[0]==0&&movement[1]==0)return;controls.analogHorizontal=int32_t(std::lround(movement[0]*65536));controls.analogVertical=int32_t(std::lround(movement[1]*65536));controls.analogActive=true;tankticsControllerLastInput=true;}
+ std::array<int32_t,2> flight(double step=1.0){
+  if(!connected()){resetFlight();return {};}
+  const auto axes=chooseStick(SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32767.0,
+      SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32767.0,0,0);
+  const auto movement=sampleFlight(axes[0],axes[1],fast(),step);
+  if(movement[0]||movement[1])tankticsControllerLastInput=true;
+  return movement;
+ }
+ std::array<int32_t,2> sampleFlight(double x,double y,bool boosted,double step){
+  const auto movement=flightVector(x,y,boosted,fastRamp,flightX,flightY,step);
+  return {int32_t(std::lround(movement[0]*65536)),int32_t(std::lround(movement[1]*65536))};
+ }
+ void steer(CarrierControls& controls){
+  const auto vector=flight();
+  controls.analogActive=vector[0]||vector[1];
+  if(controls.analogActive){controls.analogHorizontal=vector[0];controls.analogVertical=vector[1];}
+ }
  // A controller's initial swatch choice must not run again after a manual
  // tank selection. Explicit selection also takes precedence over first recall.
  static void initializeSwatch(TankDrive& drive,bool& initialized,int& current){if(initialized)return;initialized=true;if(drive.controlGroups.recalled<0){current=0;if(drive.selectedGroups().empty())drive.groupAction({TankGroupInput::Recall,0});}}
@@ -230,21 +330,21 @@ if(pad&&SDL_GamepadConnected(pad))return;if(pad){SDL_CloseGamepad(pad);pad=nullp
  }
  static void swatchTests(){int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};int current=0;auto r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_RIGHT,false,-1,current);check(r.action==TankGroupInput::Recall&&r.group==0&&current==0,"First controller swatch input selects swatch one before cycling");r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_RIGHT,false,0,current);check(r.action==TankGroupInput::Recall&&r.group==1&&current==1,"Next D-pad right recalls the next swatch");r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_LEFT,false,0,current);check(r.action==TankGroupInput::Recall&&r.group==5,"D-pad left wraps from the actually recalled keyboard/mouse swatch");r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_RIGHT,true,5,current);check(r.action==TankGroupInput::Recall&&r.group==0,"D-pad cycling always recalls even with Shift held");r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_UP,true,3,current);check(r.action==TankGroupInput::Assign&&r.group==3,"Shift plus Up assigns the currently selected swatch");r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_UP,false,3,current);check(r.action==TankGroupInput::Assign&&r.group==3,"Unmodified Up assigns selected tanks to the current swatch");for(int group=0;group<6;group++){r=swatchInput(SDL_GAMEPAD_BUTTON_DPAD_RIGHT,false,group,current);check(r.action==TankGroupInput::Recall&&r.group==(group+1)%6,"All six controller swatches cycle through original recall input");}std::cout<<checks<<" immediate controller swatch selection and assignment checks passed\n";}
  static SDL_Keycode pauseKey(int button,bool confirm){if(confirm)return button==SDL_GAMEPAD_BUTTON_SOUTH?SDLK_Y:button==SDL_GAMEPAD_BUTTON_EAST?SDLK_N:SDLK_UNKNOWN;return button==SDL_GAMEPAD_BUTTON_DPAD_UP?SDLK_UP:button==SDL_GAMEPAD_BUTTON_DPAD_DOWN?SDLK_DOWN:button==SDL_GAMEPAD_BUTTON_DPAD_LEFT?SDLK_LEFT:button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT?SDLK_RIGHT:button==SDL_GAMEPAD_BUTTON_SOUTH?SDLK_RETURN:button==SDL_GAMEPAD_BUTTON_EAST?SDLK_ESCAPE:SDLK_UNKNOWN;}
- bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive,bool confirm=false){
+ bool remap(SDL_Event& event,SDL_Window* window,bool paused,bool controls,bool dialogue,TankDrive& drive,bool confirm=false,bool localSwatches=true){
   if(event.type==SDL_EVENT_GAMEPAD_ADDED||event.type==SDL_EVENT_GAMEPAD_REMOVED){scan();return true;}
-  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTX||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTY)return true;if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER){if(!connected()||event.gaxis.which!=SDL_GetGamepadID(pad))return true;const bool allowed=controls&&!paused&&!dialogue&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS);if(!sidebarTrigger(event.gaxis.value,rightTriggerDown,allowed))return true;SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_TAB;event=mapped;return false;}if(controls&&!paused&&connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&std::abs(int(event.gaxis.value))>1966){initializeSwatch(drive,swatchInitialized,highlighted);}if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER)leftTriggerDown=triggerPressed(event.gaxis.value,leftTriggerDown);return true;}
+  if(event.type==SDL_EVENT_GAMEPAD_AXIS_MOTION){if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTX||event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHTY)return true;if(event.gaxis.axis==SDL_GAMEPAD_AXIS_RIGHT_TRIGGER){if(!connected()||event.gaxis.which!=SDL_GetGamepadID(pad))return true;const bool allowed=controls&&!paused&&!dialogue&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS);if(!sidebarTrigger(event.gaxis.value,rightTriggerDown,allowed))return true;SDL_Event mapped{};mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.windowID=SDL_GetWindowID(window);mapped.key.key=SDLK_TAB;event=mapped;return false;}if(localSwatches&&controls&&!paused&&connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)&&std::abs(int(event.gaxis.value))>1966){initializeSwatch(drive,swatchInitialized,highlighted);}if(connected()&&event.gaxis.which==SDL_GetGamepadID(pad)&&event.gaxis.axis==SDL_GAMEPAD_AXIS_LEFT_TRIGGER)leftTriggerDown=triggerPressed(event.gaxis.value,leftTriggerDown);return true;}
   if(event.type==SDL_EVENT_GAMEPAD_BUTTON_UP){if(paused&&connected()&&event.gbutton.which==SDL_GetGamepadID(pad)&&(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)){const auto key=pauseKey(event.gbutton.button,confirm);if(key==SDLK_RETURN||key==SDLK_Y||key==SDLK_N){SDL_Event released{};released.type=SDL_EVENT_KEY_UP;released.key.windowID=SDL_GetWindowID(window);released.key.key=key;event=released;return false;}}return true;}
   if(event.type!=SDL_EVENT_GAMEPAD_BUTTON_DOWN)return false;
   if(!connected()||event.gbutton.which!=SDL_GetGamepadID(pad))return true;
   if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return true;
   const auto button=event.gbutton.button;
-  if(controls&&!paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT)swatchInitialized=true;else initializeSwatch(drive,swatchInitialized,highlighted);}
+  if(localSwatches&&controls&&!paused){if(button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT)swatchInitialized=true;else initializeSwatch(drive,swatchInitialized,highlighted);}
   SDL_Event mapped{};mapped.key.windowID=SDL_GetWindowID(window);
   if(dialogue&&!paused){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_START?SDLK_RETURN:SDLK_SPACE;}
   else if(button==SDL_GAMEPAD_BUTTON_START){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_P;}
   else if(paused){mapped.key.key=pauseKey(button,confirm);if(mapped.key.key==SDLK_UNKNOWN)return true;mapped.type=SDL_EVENT_KEY_DOWN;}
   else if(!controls)return true;
-  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT){const auto action=swatchInput(button,shift(),drive.controlGroups.recalled,highlighted);if(action.action!=TankGroupInput::None)drive.groupAction(action);return true;}
+  else if(button==SDL_GAMEPAD_BUTTON_DPAD_UP||button==SDL_GAMEPAD_BUTTON_DPAD_LEFT||button==SDL_GAMEPAD_BUTTON_DPAD_RIGHT){if(!localSwatches)return true;const auto action=swatchInput(button,shift(),drive.controlGroups.recalled,highlighted);if(action.action!=TankGroupInput::None)drive.groupAction(action);return true;}
   else if(button==SDL_GAMEPAD_BUTTON_DPAD_DOWN){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=SDLK_T;}
   else if(button==SDL_GAMEPAD_BUTTON_SOUTH||button==SDL_GAMEPAD_BUTTON_WEST){mapped.type=SDL_EVENT_MOUSE_BUTTON_DOWN;mapped.button.windowID=SDL_GetWindowID(window);mapped.button.button=button==SDL_GAMEPAD_BUTTON_SOUTH?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT;mapped.button.x=-1;mapped.button.y=-1;}
   else if(button==SDL_GAMEPAD_BUTTON_NORTH||button==SDL_GAMEPAD_BUTTON_EAST){mapped.type=SDL_EVENT_KEY_DOWN;mapped.key.key=button==SDL_GAMEPAD_BUTTON_NORTH?SDLK_Q:SDLK_BACKSPACE;}

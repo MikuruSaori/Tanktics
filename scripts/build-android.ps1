@@ -1,4 +1,4 @@
-param([string]$RuntimeRoot = '', [switch]$SkipAssets, [switch]$UpdateOnly)
+param([string]$RuntimeRoot = '', [switch]$SkipAssets, [switch]$UpdateOnly, [switch]$CoopLan, [string]$CoopInviteOrigin = '', [string]$CoopMediaBuild = '')
 $ErrorActionPreference='Stop'
 $SourceRoot=Split-Path -Parent $PSScriptRoot
 if(!$RuntimeRoot){$RuntimeRoot=[IO.Path]::GetFullPath((Join-Path $SourceRoot '../..'))}
@@ -6,6 +6,35 @@ $RuntimeRoot=[IO.Path]::GetFullPath($RuntimeRoot)
 $ToolsRoot=Join-Path $RuntimeRoot 'native-prototype/deps/android'
 $SdkRoot=Join-Path $ToolsRoot 'sdk'
 $SDLSource=Join-Path $ToolsRoot 'SDL3-3.4.18'
+$CoopProperties=@()
+if($CoopInviteOrigin){
+    if($CoopInviteOrigin -cnotmatch '^https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?$'){
+        throw 'The invite origin must be an HTTPS address without a path'
+    }
+    $CoopLan=$true
+}
+if($CoopLan){
+    $EnetRoot=Join-Path $RuntimeRoot 'native-prototype/deps/enet-1.3.18'
+    $EnetLibrary=Join-Path $RuntimeRoot 'native-prototype/deps/enet-build/android/libenet.a'
+    if(!(Test-Path -LiteralPath (Join-Path $EnetRoot 'include/enet/enet.h')) -or
+       !(Test-Path -LiteralPath $EnetLibrary)){throw 'The pinned ARM64 ENet dependency is missing'}
+    $CoopProperties=@('-PtankticsCoopLan=true',
+        "-PtankticsEnetRoot=$($EnetRoot.Replace('\','/'))",
+        "-PtankticsEnetLibrary=$($EnetLibrary.Replace('\','/'))")
+}
+if($CoopInviteOrigin){
+    $CoopDeps=Join-Path $RuntimeRoot 'native-prototype/deps'
+    $CoopProperties+=@("-PtankticsCoopInviteOrigin=$CoopInviteOrigin",
+        "-PtankticsCoopDeps=$($CoopDeps.Replace('\','/'))")
+}
+if($CoopMediaBuild){
+    if(!$CoopInviteOrigin){throw 'The optional media transport requires an invite origin'}
+    $CoopMediaBuild=(Resolve-Path -LiteralPath $CoopMediaBuild).Path
+    if(!(Test-Path -LiteralPath (Join-Path $CoopMediaBuild 'deps/libsrtp/libsrtp2.a'))){
+        throw 'The media-enabled ARM64 WebRTC build is missing its SRTP library'
+    }
+    $CoopProperties+="-PtankticsCoopMediaBuild=$($CoopMediaBuild.Replace('\','/'))"
+}
 & node (Join-Path $PSScriptRoot 'prepare-android-audio.cjs') $SDLSource
 if($LASTEXITCODE -ne 0){throw 'Android audio resume preparation failed'}
 $JdkRoot=(Get-ChildItem -LiteralPath (Join-Path $ToolsRoot 'jdk17') -Directory | Select-Object -First 1).FullName
@@ -52,7 +81,7 @@ if($PreviousMode -ne $PackageMode){
     }
 }
 $Wrapper=Join-Path $SDLSource 'android-project/gradle/wrapper/gradle-wrapper.jar'
-& (Join-Path $JdkRoot 'bin/java.exe') '-classpath' $Wrapper 'org.gradle.wrapper.GradleWrapperMain' '-p' (Join-Path $SourceRoot 'android') "-PsdlSource=$($SDLSource.Replace('\','/'))" $UpdateProperty '--console=plain' '--max-workers=2' ':app:assembleDebug'
+& (Join-Path $JdkRoot 'bin/java.exe') '-classpath' $Wrapper 'org.gradle.wrapper.GradleWrapperMain' '-p' (Join-Path $SourceRoot 'android') "-PsdlSource=$($SDLSource.Replace('\','/'))" $UpdateProperty @CoopProperties '--console=plain' '--max-workers=2' ':app:assembleDebug'
 if($LASTEXITCODE -ne 0){throw 'Android prototype build failed; see Gradle output'}
 [IO.File]::WriteAllText($ModeFile,$PackageMode)
 Get-Item -LiteralPath (Join-Path $SourceRoot 'android/app/build/outputs/apk/debug/app-debug.apk') | Select-Object FullName,Length

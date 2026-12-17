@@ -10,6 +10,9 @@ struct WorldSoundEvent {
  //strength-dependent volume/pitch, not a different playback channel.
  uint8_t sheepMix=0;
  float gain=1; //Presentation-only event gain; native requests retain1 by default.
+ uint8_t coopController=255; // The initiating player hears the normal non-positional response.
+ uint64_t coopInputSequence=0;
+ int coopResponseRate=0;
 };
 using WorldSoundSink=std::function<void(const WorldSoundEvent&)>;
 inline void worldSound(const WorldSoundSink& sink,int bank,int sample,double x,double y,double z,int level=127){

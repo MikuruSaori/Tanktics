@@ -120,14 +120,27 @@ struct CommandMarkers {
   // 489f10/48a8c0: only weapon members (kind2); range fields are Q8 shorts.
   for(int id:group){const auto& p=c.pieces[id];if(!p.active||p.kind!=2)continue;const auto& r=data.ranges.at(p.variant);inner=std::min(inner,(r[0]/256)*256);outer=std::max(outer,(r[1]/256)*256);}return {inner==INT32_MAX?0:inner,outer};
  }
+ ContactVector rangePoint(ContactVector origin,int radial,int angle)const{
+  const auto ordinate=[&](int index){
+   return double(int(std::nearbyint(float(data.sine[index&4095])*float(radial)/65536.0f)))/65536.0;
+  };
+  const double edge=physics.world.dimension-1-1.0/65536;
+  const double x=origin.x+ordinate(angle),z=origin.z+ordinate(angle+1024);
+  return {x,physics.world.height(std::clamp(x,0.0,edge),std::clamp(z,0.0,edge))/65536.0+.5,z};
+ }
+ int rangeRadius(int inner,int outer,int phase)const{
+  if(!inner)inner=outer;
+  const int center=(outer+inner)/2,amplitude=(outer-inner)/2;
+  return center+int(std::nearbyint(float(data.sine[phase&4095])*float(amplitude)/65536.0f));
+ }
  void step(bool nativeCursor=false){
   if(!enabled){reset();return;}
   if(!nativeCursor)cursorMotion.step(mode<0?0:mode-0x400e,data.sine);
   if(!nativeCursor&&mode>=0){const auto& seq=data.sequences.at(mode-0x400e);if(dwell>1)dwell--;else{frame=(frame+1)%int(seq.frames.size());dwell=seq.frames[frame][1]&63;}}
   if(hover>=0&&!physics.c.pieces[hover].active)hover=-1;
   if(hover>=0){previousHover=hover;ringShade=8;}else if(ringShade> -16)ringShade--;else previousHover=-1;
-  ringCount=0;if(previousHover>=0){const auto ranges=weaponRange(previousHover);if(ranges[1]){ringOrigin=physics.position(previousHover);const int inner=ranges[0]?ranges[0]:ranges[1];const int center=(ranges[1]+inner)/2,amplitude=(ranges[1]-inner)/2;const int radial=center+int(std::nearbyint(float(data.sine[pulse&4095])*float(amplitude)/65536.0f));
-    for(int i=0;i<40;i++){const int angle=(orbit+i*102)&4095;auto& p=ringPoints[i];p.x=ringOrigin.x+double(int(std::nearbyint(float(data.sine[angle])*float(radial)/65536.0f)))/65536.0;p.z=ringOrigin.z+double(int(std::nearbyint(float(data.sine[(angle+1024)&4095])*float(radial)/65536.0f)))/65536.0;const double edge=physics.world.dimension-1-1.0/65536;p.y=physics.world.height(std::clamp(p.x,0.0,edge),std::clamp(p.z,0.0,edge))/65536.0+.5;}ringCount=ringShade> -16?40:0;
+  ringCount=0;if(previousHover>=0){const auto ranges=weaponRange(previousHover);if(ranges[1]){ringOrigin=physics.position(previousHover);const int radial=rangeRadius(ranges[0],ranges[1],pulse);
+    for(int i=0;i<40;i++)ringPoints[i]=rangePoint(ringOrigin,radial,orbit+i*102);ringCount=ringShade> -16?40:0;
     orbit=(orbit+40*102)&4095;
    }else ringShade=-16;
    //4408c0 advances only while a current/fading friendly wrapper exists.

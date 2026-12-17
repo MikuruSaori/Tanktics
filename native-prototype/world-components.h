@@ -25,6 +25,7 @@ struct TankPiece {
  int instanceColor=-1,instanceColorFaces=0,renderedInstanceColor=-2;
  int hoverShade=0,renderedHoverShade=-1,renderedGraphicMode=-1,renderedGraphicShade=-1; // Hover input; graphic.shade retains the ordered display value.
  std::array<int,6> shadowBounds{};bool hasShadowBounds=false; // Original graphic extents, independent of conservative collision envelopes.
+ int lastTankCollisionOwner=-1; // Modern roller contact remembers the last assembled faction after detachment.
  int era=0,state=0,entityType=0;uint8_t assemblyLockTicks=0;
  int sourceX,sourceY,sourceZ,yaw,kind,variant,model,minY,maxY,collisionMinY;
  bool active=true,airborne=false,localFrames=false;double offsetX=0,offsetZ=0;int x=0,z=0,turn=0,group=0,pitch=0,roll=0,spinYaw=0,localYaw=0;double y=0,stackOffsetY=0;std::vector<PartPose> frames;

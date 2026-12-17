@@ -4,6 +4,7 @@
 // User-requested native pause navigation. P retains the recovered pause key;
 // Esc and this panel are an intentional modernization, shared by both loops.
 struct GameplayPausePanel {
+ MobileFpsTap fpsTap;
  std::function<void(int)> sound{};bool pressed=false,confirmMainMenu=false,leavingLevel=false,highlight=true;SDL_Keycode controllerPressedKey=SDLK_UNKNOWN;int controllerPressedSelection=0,pointerPressedSelection=-1;
  void feedback(int event){if(sound)sound(event);}
  enum Action {None,Toggle,MainMenu,ToggleSmoothMotion,ToggleWidescreen,Toggle1610,ToggleFullscreen,ToggleHighlight,ToggleSkyboxes,ToggleZoom,ToggleTankPartPushing,ToggleGroupSelection,ToggleSmartTanks,ToggleMenuBackdrop,ToggleThunderstorms};int page=0,selected=0;MenuListScroll optionsScroll{GameplayPauseArt::modernTop,GameplayPauseArt::modernBottom,35,3};mutable std::unique_ptr<GameplayPauseArt> art;Uint64 animationStarted=0;bool resetClock=false;double activeSeconds=0;
@@ -27,7 +28,7 @@ struct GameplayPausePanel {
  static bool contains(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
  void reveal(){if(page==1&&selected<9)optionsScroll.reveal(GameplayPauseArt::modernRowTop+selected*35,32,9);}
  SDL_FRect visibleButton(int index)const{return button(index,page,optionsScroll.offset);}
- void opened(){optionsScroll.offset=0;optionsScroll.cancel();highlight=true;page=0;confirmMainMenu=false;leavingLevel=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
+ void opened(){fpsTap.reset();optionsScroll.offset=0;optionsScroll.cancel();highlight=true;page=0;confirmMainMenu=false;leavingLevel=false;pressed=false;controllerPressedKey=SDLK_UNKNOWN;selected=0;animationStarted=SDL_GetTicks();}
  Action answerConfirmation(bool accepted){if(accepted){leavingLevel=true;return MainMenu;}confirmMainMenu=false;selected=3;return None;}
  Action keyAction(SDL_Keycode k,bool paused){
   if(leavingLevel)return None;
@@ -48,6 +49,10 @@ struct GameplayPausePanel {
  }
  bool controllerActivationKey(SDL_Keycode key)const{return confirmMainMenu?(key==SDLK_Y||key==SDLK_N):(key==SDLK_RETURN||key==SDLK_KP_ENTER||key==SDLK_SPACE);}
  Action handle(SDL_Renderer* renderer,const SDL_Event& event,bool paused){
+  // Only the exposed left/right gameplay margins of the root pause panel qualify.
+#ifdef __ANDROID__
+  if(fpsTap.event(renderer,event,W,H,paused&&!page&&!confirmMainMenu&&!leavingLevel))tankticsMobileFpsVisible=!tankticsMobileFpsVisible;
+#endif
   if(leavingLevel)return None;
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){optionsScroll.cancel();pressed=false;highlight=false;pointerPressedSelection=-1;controllerPressedKey=SDLK_UNKNOWN;return None;}
 

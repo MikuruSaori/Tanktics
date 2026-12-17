@@ -25,6 +25,11 @@
 #include "menu-audio.h"
 #include "audio-tests.h"
 #include "training-scene.h"
+#ifdef TANKTICS_COOP_LAN
+#include "coop-menu-overlay.h"
+#undef near
+#undef far
+#endif
 #include "menu-button-art.h"
 #include "menu-frame-mask.h"
 #include "loading-frame-mask.h"
@@ -36,6 +41,11 @@ namespace fs=std::filesystem;
 struct MenuGlyph {int width=0,height=0;uint32_t offset=0;};
 struct Widget { Def d; std::vector<std::vector<unsigned char>> frames; int frame=0,normalFrame=0; bool opaque=false,enabled=true; };
 struct Menu : ModernizationSettings {
+#ifdef TANKTICS_COOP_LAN
+ std::function<void()> openCoop;
+ void coopButtonFeedback(){tankticsMobileHaptic();ControllerFeedback::ui();}
+ void addCoopEntry(){widgets.push_back(CoopMenuOverlay::buttonArt(*this,CoopMenuOverlay::EntryId,CoopMenuOverlay::entry()));}
+#endif
 #ifdef __ANDROID__
  bool requestedControls=false;MobileMenuConfirmation mobileConfirm;std::array<Widget,2> mobileConfirmArt;bool mobileConfirmLoaded=false;
 #endif
@@ -81,6 +91,7 @@ struct Menu : ModernizationSettings {
  struct CreditText {std::string_view text;int font;};
  static CreditText creditText(std::string_view text){int font=0;if(!text.empty()&&text.front()=='*'){text.remove_prefix(1);font=1;if(!text.empty()&&text.front()=='0'){text.remove_prefix(1);font=0;}}return {text,font};}
  int creditWidth(CreditText row)const{int width=0;for(unsigned char c:row.text)width+=creditGlyphs[row.font][c].width;return width;}
+ void drawSaveLabel(std::vector<unsigned char>& target,const std::u16string& text,int font,SDL_Rect box)const;
  void drawCredits(std::vector<unsigned char>& target)const{for(const auto& row:creditRows){if(row.id<0)continue;const auto label=creditText(campaignCreditsText(row.id));int left=55+(284>>1)-(creditWidth(label)>>1);for(unsigned char c:label.text){const auto& g=creditGlyphs[label.font][c];for(int y=0;y<g.height;y++)for(int x=0;x<g.width;x++){const int dx=left+x,dy=row.y+y;const auto index=creditPixels[label.font][g.offset+size_t(y)*g.width+x];if(index&&dx>=55&&dx<339&&dy>=191&&dy<350)target[size_t(dy)*640+dx]=index;}left+=g.width;}}}
  void loadCreditFonts(){for(size_t f=0;f<2;f++){const auto stem="credits-font-"+std::to_string(f);const auto metadata=read(assetRoot/(stem+"-glyphs.bin"),2056);creditPixels[f]=read(assetRoot/(stem+"-pixels.idx"),45954);int height=0;for(size_t c=0;c<257;c++){const auto* b=metadata.data()+c*8;auto& g=creditGlyphs[f][c];g={int(b[0])|(int(b[1])<<8),int(b[2])|(int(b[3])<<8),uint32_t(b[4])|(uint32_t(b[5])<<8)|(uint32_t(b[6])<<16)|(uint32_t(b[7])<<24)};if(g.width<1||g.width>64||g.height<1||g.height>64||g.offset>creditPixels[f].size()||size_t(g.width)*g.height>creditPixels[f].size()-g.offset)throw std::runtime_error("Invalid original credits glyph");height=std::max(height,g.height);}if(height+1!=creditPitch)throw std::runtime_error("Original credits line height changed");}}
  std::array<MenuGlyph,256> helpGlyphs{};std::vector<unsigned char> helpPixels;int helpLineHeight=0;
@@ -91,15 +102,24 @@ struct Menu : ModernizationSettings {
  Widget& widget(int id){for(auto&w:widgets)if(w.d.id==id)return w;throw std::runtime_error("Missing widget");}
  int keyboardSelect=-1;
  void cancelDrag(){keyboardSelect=-1;left=false;dragKnob=-1;editControllerHeld=false;}
- void loadScreen(int next){rememberControllerChoice();if(next==11||(next>=30&&next<=33)){loadOptionsScreen(next);return;}requestedLevel=-1;cancelDrag();editingSaveSlot=overwriteSaveSlot=-1;confirm=false;screen=next;auto p=screen==11?assetRoot/"sound-options":screen==0?assetRoot:assetRoot/("screen-"+std::to_string(screen));base=read(p/"base.idx",640*480);widgets.clear();auto add=[&](Def d){Widget w;w.d=d;for(int i=0;i<d.count;i++)w.frames.push_back(read(p/("widget_"+std::to_string(d.id)+"_"+std::to_string(i)+".idx"),d.w*d.h));widgets.push_back(std::move(w));};if(screen==11){for(auto d:soundDefs)add(d);widget(101).d.x=186+int(208*musicVolume/100.0);widget(105).d.x=186+int(208*fxVolume/100.0);}else if(screen==0){for(auto d:defs)add(d);if(tough)widget(3).frame=2;}else{switch(screen){
- case 1:for(auto d:screen1Defs)add(d);break;case 2:for(auto d:screen2Defs)add(d);break;case 3:for(auto d:screen3Defs)add(d);break;case 4:for(auto d:screen4Defs)add(d);break;case 5:for(auto d:screen5Defs)add(d);break;case 6:for(auto d:screen6Defs)add(d);break;case 8:for(auto d:screen8Defs)add(d);break;case 9:for(auto d:screen9Defs)add(d);break;case 10:for(auto d:screen10Defs)add(d);break;case 20:for(auto d:screen20Defs)add(d);break;case 21:for(auto d:screen21Defs)add(d);break;case 24:for(auto d:screen24Defs)add(d);break;default:throw std::runtime_error("Unsupported menu screen");}setupProgression();if(screen==21)resetCredits();if(screen==8||screen==9)refreshSaveSlots();}hover=-1;left=false;hoverOverlay=true;emblem=0;help.clear();notice.clear();if(screenChanged)screenChanged(screen);focusFirstControllerOption();}
+ void loadScreen(int next){rememberControllerChoice();if(next==11||(next>=30&&next<=33)){loadOptionsScreen(next);return;}requestedLevel=-1;cancelDrag();editingSaveSlot=overwriteSaveSlot=-1;confirm=false;screen=next;auto p=screen==11?assetRoot/"sound-options":screen==0?assetRoot:assetRoot/("screen-"+std::to_string(screen));base=read(p/"base.idx",640*480);widgets.clear();auto add=[&](Def d){Widget w;w.d=d;for(int i=0;i<d.count;i++)w.frames.push_back(read(p/("widget_"+std::to_string(d.id)+"_"+std::to_string(i)+".idx"),d.w*d.h));widgets.push_back(std::move(w));};if(screen==11){for(auto d:soundDefs)add(d);widget(101).d.x=186+int(208*musicVolume/100.0);widget(105).d.x=186+int(208*fxVolume/100.0);}else if(screen==0){for(auto d:defs)add(d);if(tough)widget(3).frame=2;
+ }else{switch(screen){
+ case 1:for(auto d:screen1Defs)add(d);
+#ifdef TANKTICS_COOP_LAN
+ if(openCoop)addCoopEntry();
+#endif
+ break;case 2:for(auto d:screen2Defs)add(d);break;case 3:for(auto d:screen3Defs)add(d);break;case 4:for(auto d:screen4Defs)add(d);break;case 5:for(auto d:screen5Defs)add(d);break;case 6:for(auto d:screen6Defs)add(d);break;case 8:for(auto d:screen8Defs)add(d);break;case 9:for(auto d:screen9Defs)add(d);break;case 10:for(auto d:screen10Defs)add(d);break;case 20:for(auto d:screen20Defs)add(d);break;case 21:for(auto d:screen21Defs)add(d);break;case 24:for(auto d:screen24Defs)add(d);break;default:throw std::runtime_error("Unsupported menu screen");}setupProgression();if(screen==21)resetCredits();if(screen==8||screen==9)refreshSaveSlots();}hover=-1;left=false;hoverOverlay=true;emblem=0;help.clear();notice.clear();if(screenChanged)screenChanged(screen);focusFirstControllerOption();}
  //4122c0 wraps at the current type16 widget frame count (10 or20).
  void advanceEmblem(){if(screen==20){for(auto& w:widgets)if(w.d.type==16)w.frame=(w.frame+1)%int(w.frames.size());return;}for(const auto& w:widgets)if(w.d.type==16){emblem=(emblem+1)%int(w.frames.size());return;}}
  int hit(float x,float y)const{auto contains=[&](size_t i){auto d=widgets[i].d;if(screen==32&&modernizationRow(d.id)&&!optionsScroll.contains(y))return false;return x>=d.x&&x<=d.x+d.w&&y>=d.y&&y<=d.y+d.h;};if(screen==11){for(size_t i=0;i<widgets.size();i++)if(widgets[i].d.type!=7&&contains(i))return int(i);for(size_t i=0;i<widgets.size();i++)if(widgets[i].d.type==7&&contains(i))return int(i);}else for(size_t i=0;i<widgets.size();i++)if(contains(i))return int(i);return -1;}
  bool clickable(int i)const{return editingHighScore<0&&!(screen==20&&resultTally&&!resultTally->complete())&&i>=0&&widgets[i].enabled&&widgets[i].d.id!=332&&widgets[i].d.type!=16&&widgets[i].d.type!=8;}
  //Locked era icons retain pointer/controller focus; progression still gates activation.
  bool highlightable(int i)const{return clickable(i)||(screen==1&&editingHighScore<0&&i>=0&&i<int(widgets.size())&&widgets[i].d.type==13);}
- void updateHelp(){if(editingHighScore>=0){help=campaignCreditsText(349);return;}if(confirm)return;if(hover<0)return;auto&w=widgets[hover];int id=w.d.id;if(optionsScreen()){help=optionHelp(id);return;}if(id==332&&(screen==8||screen==9))return;if(id==332)id=screen==0?323:screen==1?324:screen==2?325:screen==3?326:screen==4?327:screen==5?328:screen==6?329:screen==21?334:screen==20?281:screen==10?181:311;help=id==2&&screen==0?"OPTIONS":screen==11?soundText(id):screen==0?originalText(id==3&&tough?350:id):campaignCreditsText(id);}
+ void updateHelp(){if(editingHighScore>=0){help=campaignCreditsText(349);return;}if(confirm)return;if(hover<0)return;auto&w=widgets[hover];int id=w.d.id;
+#ifdef TANKTICS_COOP_LAN
+ if(screen==1&&id==CoopMenuOverlay::EntryId){help="CO-OP";return;}
+#endif
+ if(optionsScreen()){help=optionHelp(id);return;}if(id==332&&(screen==8||screen==9))return;if(id==332)id=screen==0?323:screen==1?324:screen==2?325:screen==3?326:screen==4?327:screen==5?328:screen==6?329:screen==21?334:screen==20?281:screen==10?181:311;help=id==2&&screen==0?"OPTIONS":screen==11?soundText(id):screen==0?originalText(id==3&&tough?350:id):campaignCreditsText(id);}
  void motion(float x,float y){mx=int(x);my=int(y);
 #ifdef __ANDROID__
 if(confirm){mobileConfirm.motion(x,y);return;}
@@ -133,7 +153,11 @@ focusMenuId(target);
  void commitControllerAction(){int id=pendingControllerAction;pendingControllerAction=-1;if(id>=0)action(id,true);}
  void controllerBack(){if(editingHighScore>=0){finishHighScore(false);return;}if(screen==20||screen==10){leaveResults();return;}if(optionsScreen()){optionsAction(109);return;}if(editingSaveSlot>=0){finishSaveName(false);return;}if(screen==8||screen==9){if(confirm)answer(false);else leaveSaveSlots();return;}if(confirm){answer(false);return;}if(screen==0)return;if(screen==1||screen==11||screen==21)loadScreen(0);else if(campaignForScreen(screen)>=0)loadScreen(1);}
  void bindSoundtrack(Soundtrack& music,const std::function<bool()>& ready={}){screenChanged=[this,&music,ready](int next){if(ready&&!ready()){music.stop();return;}if(next==31){restoreGalleryTrack=music.track;restoreGalleryHalf=music.half;}else{if(restoreGalleryTrack>=0){music.play(restoreGalleryTrack,restoreGalleryHalf);restoreGalleryTrack=-1;galleryPlaying=0;}music.menuScreen(next);}};}
- void action(int id,bool fromController=false){tankticsMobileHaptic();ControllerFeedback::ui();notice.clear();if((screen==20&&id==292)||(screen==10&&id==182)){leaveResults();return;}if(optionsAction(id))return;if(screen==8||screen==9){if(id==(screen==8?121:141)){leaveSaveSlots();return;}const int slot=id-(screen==8?111:131);if(slot<0||slot>=10)return;if(screen==8){loadCampaignSlot(slot);return;}if(slotPresent[slot]&&!saveSlots[slot].label().empty()){overwriteSaveSlot=slot;confirm=true;help=fromController?"ARE YOU SURE? X/O":originalText(346);}else beginSaveName(slot);return;}if(screen==11){if(id==109)loadScreen(0);return;}
+ void action(int id,bool fromController=false){tankticsMobileHaptic();ControllerFeedback::ui();notice.clear();
+#ifdef TANKTICS_COOP_LAN
+ if(screen==1&&id==CoopMenuOverlay::EntryId&&openCoop){openCoop();return;}
+#endif
+ if((screen==20&&id==292)||(screen==10&&id==182)){leaveResults();return;}if(optionsAction(id))return;if(screen==8||screen==9){if(id==(screen==8?121:141)){leaveSaveSlots();return;}const int slot=id-(screen==8?111:131);if(slot<0||slot>=10)return;if(screen==8){loadCampaignSlot(slot);return;}if(slotPresent[slot]&&!saveSlots[slot].label().empty()){overwriteSaveSlot=slot;confirm=true;help=fromController?"ARE YOU SURE? X/O":originalText(346);}else beginSaveName(slot);return;}if(screen==11){if(id==109)loadScreen(0);return;}
   if(screen==21){if(id==302)loadScreen(0);return;}
   if(screen==1){if(id==18){loadScreen(0);return;}if(id>=10&&id<=15){int era=id==10?5:id==15?4:id-11;if(!campaignEnabled(era))return;selectedCampaign=era;loadScreen(era==4?2:era==5?24:era+3);return;}if(id==16||id==17)openSaveSlots(id==16?8:9);return;}
   if(campaignForScreen(screen)>=0){int back=screen==2?29:screen==24?312:47+(screen-3)*10;if(id==back){loadScreen(1);return;}auto&w=widget(id);if(w.d.type==12){if(!w.enabled)return;selectedLevel=id-(screen==2?21:screen==24?315:41+(screen-3)*10);requestedLevel=implementedLevel(selectedCampaign,selectedLevel);if(requestedLevel<0)notice="This mission is not reconstructed yet.";}else {const int load=screen==2?31:screen==24?313:49+(screen-3)*10;const int save=screen==2?30:screen==24?314:48+(screen-3)*10;if(id==load||id==save)openSaveSlots(id==load?8:9);}if(!notice.empty())std::cout<<notice<<std::endl;return;}
@@ -335,13 +359,13 @@ int soundOptionsTests(const fs::path&home){Menu m(home/"assets");int checks=0;au
  }
  std::cout<<checks<<" Sound Options checks passed\n";return 0;}
 #include "campaign-credits-tests.h"
-bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false,const std::string& preview="",int smoothMotion=-1,Soundtrack* soundtrack=nullptr,bool toolboxCheck=false,bool iceBlasterCheck=false){
+bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* window,SDL_Renderer* renderer,bool verifyOpening=false,bool flamethrowerDemo=false,const std::string& preview="",int smoothMotion=-1,Soundtrack* soundtrack=nullptr,bool toolboxCheck=false,bool iceBlasterCheck=false,const CoopCampaignHostRequest* coop=nullptr){
  const bool traceOutcome=verifyOpening&&SDL_getenv("TANKTICS_TRIAL_OUTCOME_TEST");for(;;){
  const bool trial=preview.empty()&&menu.requestedLevel>=32&&menu.requestedLevel<=39;const bool training=preview.empty()&&menu.requestedLevel==24;const bool training2=preview.empty()&&menu.requestedLevel==25;const bool training3=preview.empty()&&menu.requestedLevel==26;const bool training4=preview.empty()&&menu.requestedLevel==27;const bool training5=preview.empty()&&menu.requestedLevel==28;const bool training6=preview.empty()&&menu.requestedLevel==29;const bool training7=preview.empty()&&menu.requestedLevel==30;const bool training8=preview.empty()&&menu.requestedLevel==31;
  const std::string source=preview.empty()?(menu.requestedLevel>=0&&menu.requestedLevel<24&&Menu::implementedLevel(menu.requestedLevel/6,menu.requestedLevel%6)==menu.requestedLevel?"L:"+std::to_string(menu.requestedLevel):training?"L:24":training2?"L:25":training3?"L:26":training4?"L:27":training5?"L:28":training6?"L:29":training7?"L:30":training8?"L:31":trial?"L:"+std::to_string(menu.requestedLevel):""):preview;
  if(!training&&source.empty()){menu.requestedLevel=-1;menu.notice="This mission is not reconstructed yet.";return false;}
  const int mediaLevel=menu.requestedLevel;menu.requestedLevel=-1;menu.cancelDrag();audio.stop();if(soundtrack)soundtrack->gameplay(mediaLevel>=0&&mediaLevel<24?mediaLevel/6:0,trial);
- TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,-1,{}};host.toolboxCheck=toolboxCheck;host.iceBlasterCheck=iceBlasterCheck;host.tough=menu.sceneTough();host.mediaTick=[soundtrack,&audio](){audio.pump();if(soundtrack)soundtrack->pump();};host.weatherAmbienceGain=[soundtrack](float gain){if(soundtrack&&!soundtrack->setWeatherAmbience(gain))SDL_Log("Optional weather ambience gain unavailable: %s",SDL_GetError());};host.outcomeStarted=[soundtrack](){if(soundtrack)soundtrack->outcome();};host.pauseSound=[&audio](int event){audio.event(event);};host.fullscreen=menu.fullscreen;host.fullscreenChanged=[&](bool enabled){menu.fullscreen=enabled;if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};host.wide1610=menu.wide1610;host.widescreen=menu.widescreen;host.widescreenChanged=[&](bool enabled,bool ten){menu.widescreen=enabled;menu.wide1610=ten;GameplayWindow::fit(window,enabled,ten);if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};host.modernizations=menu;if(smoothMotion>=0)host.modernizations.smoothMotion=bool(smoothMotion);host.smoothMotion=host.modernizations.activeSmoothMotion();host.modernizationsChanged=[&](const ModernizationSettings& choices){static_cast<ModernizationSettings&>(menu)=choices;if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};
+ TrainingSceneHost host{window,renderer,menu.fxVolume,verifyOpening,false,flamethrowerDemo,-1,{}};if(coop)host.coopHost=*coop;host.toolboxCheck=toolboxCheck;host.iceBlasterCheck=iceBlasterCheck;host.tough=menu.sceneTough();host.mediaTick=[soundtrack,&audio](){audio.pump();if(soundtrack)soundtrack->pump();};host.weatherAmbienceGain=[soundtrack](float gain){if(soundtrack&&!soundtrack->setWeatherAmbience(gain))SDL_Log("Optional weather ambience gain unavailable: %s",SDL_GetError());};host.outcomeStarted=[soundtrack](){if(soundtrack)soundtrack->outcome();};host.pauseSound=[&audio](int event){audio.event(event);};host.fullscreen=menu.fullscreen;host.fullscreenChanged=[&](bool enabled){menu.fullscreen=enabled;if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};host.wide1610=menu.wide1610;host.widescreen=menu.widescreen;host.widescreenChanged=[&](bool enabled,bool ten){menu.widescreen=enabled;menu.wide1610=ten;GameplayWindow::fit(window,enabled,ten);if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};host.modernizations=menu;if(smoothMotion>=0)host.modernizations.smoothMotion=bool(smoothMotion);host.smoothMotion=host.modernizations.activeSmoothMotion();host.modernizationsChanged=[&](const ModernizationSettings& choices){static_cast<ModernizationSettings&>(menu)=choices;if(!verifyOpening)menu.saveSettings(home/"native-settings.ini");};
  const char* campaignNames[]={"Stone Age","Medieval","Industrial","Future"};const std::string campaignTitle=trial?"Tanktics - Time Trial "+std::to_string(mediaLevel-31):mediaLevel>=0&&mediaLevel<24?"Tanktics - "+std::string(campaignNames[mediaLevel/6])+" "+std::to_string(mediaLevel%6+1):"";
  SDL_SetWindowTitle(window,iceBlasterCheck?"Tanktics - Ice Blaster check":toolboxCheck?"Tanktics - Toolbox check":training?"Tanktics - Training 1":training8?"Tanktics - Training 8":training7?"Tanktics - Training 7":training6?"Tanktics - Training 6":training5?"Tanktics - Training 5":training4?"Tanktics - Training 4":training3?"Tanktics - Training 3":training2?"Tanktics - Training 2":!campaignTitle.empty()?campaignTitle.c_str():source=="L:5"?"Tanktics - Stone Age 6":source=="L:4"?"Tanktics - Stone Age 5":source=="L:3"?"Tanktics - Stone Age 4":source=="L:2"?"Tanktics - Stone Age 3":source=="L:1"?"Tanktics - Stone Age 2":!source.empty()?"Tanktics - Stone Age 1":flamethrowerDemo?"Tanktics - Flamethrower demo":"Tanktics - Training 1");
  // Temporary pointer until the original crane ground-shadow targeting is ported.
@@ -353,12 +377,12 @@ bool enterScene(Menu& menu,MenuAudio& audio,const fs::path& home,SDL_Window* win
  SDL_SetWindowTitle(window,"Tanktics");SDL_HideCursor();if(traceOutcome)SDL_Log("TKT278 handoff: frontend renderer restored");
  SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
  const bool showTrialResults=result==0&&host.winner==0&&host.resultsReady&&preview.empty()&&trial;
- const bool showResults=result==0&&host.winner==0&&host.resultsReady&&preview.empty()&&menu.selectedCampaign>=0&&menu.selectedCampaign<4&&!flamethrowerDemo&&!toolboxCheck&&!iceBlasterCheck;
- if(result==0&&(training||training2||training3||training4||training5||training6||training7||training8))menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo||toolboxCheck||iceBlasterCheck);else if(result==0&&preview.empty()&&!showResults)menu.recordCampaignResult(menu.selectedCampaign,menu.selectedLevel,host.winner,flamethrowerDemo||toolboxCheck||iceBlasterCheck);
- if(result==0&&!host.quitRequested&&host.winner==0&&host.movie>=1){if(soundtrack)soundtrack->stop();const auto movieResult=playMediaMovie(window,renderer,home,host.movie,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);return host.displayEvent(event);});if(movieResult==StartupResult::Quit)host.quitRequested=true;}
- if(Menu::sceneReplay(result,host.winner,host.retryRequested,host.quitRequested,mediaLevel)){menu.requestedLevel=mediaLevel;audio.setVolume(menu.fxVolume);continue;}
+ const bool showResults=!coop&&result==0&&host.winner==0&&host.resultsReady&&preview.empty()&&menu.selectedCampaign>=0&&menu.selectedCampaign<4&&!flamethrowerDemo&&!toolboxCheck&&!iceBlasterCheck;
+ if(result==0&&(training||training2||training3||training4||training5||training6||training7||training8))menu.recordTrainingResult(menu.selectedLevel,host.winner,flamethrowerDemo||toolboxCheck||iceBlasterCheck);else if(!coop&&result==0&&preview.empty()&&!showResults)menu.recordCampaignResult(menu.selectedCampaign,menu.selectedLevel,host.winner,flamethrowerDemo||toolboxCheck||iceBlasterCheck);
+ if(!coop&&result==0&&!host.quitRequested&&host.winner==0&&host.movie>=1){if(soundtrack)soundtrack->stop();const auto movieResult=playMediaMovie(window,renderer,home,host.movie,menu.fxVolume,[&](const SDL_Event& event){tankticsObserveInputDevice(event);return host.displayEvent(event);});if(movieResult==StartupResult::Quit)host.quitRequested=true;}
+ if(!coop&&Menu::sceneReplay(result,host.winner,host.retryRequested,host.quitRequested,mediaLevel)){menu.requestedLevel=mediaLevel;audio.setVolume(menu.fxVolume);continue;}
  if(traceOutcome)SDL_Log("TKT278 handoff: starting frontend audio");if(soundtrack&&!host.quitRequested)soundtrack->stop();if(traceOutcome)SDL_Log("TKT278 handoff: frontend audio ready");
- const int returnScreen=preview.empty()?menu.sceneReturnScreen(result,host.winner):0;
+ const int returnScreen=!coop&&preview.empty()?menu.sceneReturnScreen(result,host.winner):0;
  if(traceOutcome)SDL_Log("TKT278 handoff: starting result menu");if(showTrialResults&&!host.quitRequested)menu.beginTrialResults(host.results);else if(showResults&&!host.quitRequested)menu.beginResults(host.results);else menu.loadScreen(returnScreen);menu.motion(-1,-1);menu.quit=host.quitRequested;if(traceOutcome)SDL_Log("TKT278 handoff: result menu ready screen=%d edit=%d",menu.screen,menu.editingHighScore);
  audio.setVolume(menu.fxVolume);
  if(result)menu.notice="World could not start: "+host.error;
@@ -532,7 +556,19 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
  pasture.suspend();
 #endif
  menuPad.cancel(menu);startupHandoff=MenuStartupHandoff(true,SDL_GetTicks());};
- GameplayFramePacing menuPacing(interactive,renderer);while(!menu.quit){if(!ensureMenuEntry())break;if(trialOutcomeTest&&SDL_GetTicks()-trialTestStarted>30000){SDL_Log("TKT278 controlled normal-loop timeout screen=%d",menu.screen);menu.quit=true;}SDL_Event e;while(tankticsPollEvent(&e)){tankticsObserveInputDevice(e);if(menu.confirm)menu.help=tankticsControllerLastInput?"ARE YOU SURE? X/O":originalText(346);if(startupHandoff.consume(e))continue;if(menuPad.event(e,menu,window))continue;if(nameInput.event(menu,window,e))continue;if(menu.activateKey(e)||menu.navigateKey(e))continue;if(GameplayWindow::fullscreenKey(e)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");continue;}require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(nameInput.tap(menu,window,e))continue;if(menu.optionsScrollEvent(e))continue;if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN)menu.cursorClicked();menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menuPad.cancel(menu);
+#ifdef TANKTICS_COOP_LAN
+ CoopMenuOverlay coopMenu;
+ menu.openCoop=[&]{coopMenu.open(tankticsControllerLastInput);};
+ if(menu.screen==1)menu.addCoopEntry();
+#endif
+ GameplayFramePacing menuPacing(interactive,renderer);while(!menu.quit){if(!ensureMenuEntry())break;if(trialOutcomeTest&&SDL_GetTicks()-trialTestStarted>30000){SDL_Log("TKT278 controlled normal-loop timeout screen=%d",menu.screen);menu.quit=true;}SDL_Event e;while(tankticsPollEvent(&e)){tankticsObserveInputDevice(e);if(menu.confirm)menu.help=tankticsControllerLastInput?"ARE YOU SURE? X/O":originalText(346);if(startupHandoff.consume(e))continue;
+#ifdef TANKTICS_COOP_LAN
+ if(coopMenu.event(e,window,renderer,menu,interactive&&menu.screen==1&&!menu.confirm)){
+  if(e.type==SDL_EVENT_MOUSE_MOTION){float x=0,y=0;if(SDL_RenderCoordinatesFromWindow(renderer,e.motion.x,e.motion.y,&x,&y))menu.motion(x,y);}
+  continue;
+ }
+#endif
+ if(menuPad.event(e,menu,window))continue;if(nameInput.event(menu,window,e))continue;if(menu.activateKey(e)||menu.navigateKey(e))continue;if(GameplayWindow::fullscreenKey(e)){menu.fullscreen=!menu.fullscreen;GameplayWindow::apply(window,menu.fullscreen,menu.widescreen,menu.wide1610);if(interactive)menu.saveSettings(home/"native-settings.ini");continue;}require(SDL_ConvertEventToRenderCoordinates(renderer,&e),SDL_GetError());if(nameInput.tap(menu,window,e))continue;if(menu.optionsScrollEvent(e))continue;if(e.type==SDL_EVENT_QUIT)menu.quit=true;else if(e.type==SDL_EVENT_MOUSE_MOTION)menu.motion(e.motion.x,e.motion.y);else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN)menu.cursorClicked();menu.motion(e.button.x,e.button.y);if(e.button.button==SDL_BUTTON_LEFT)menu.button(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN);}else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST){menuPad.cancel(menu);
 #ifdef __ANDROID__
  pasture.suspend();
 #endif
@@ -552,6 +588,59 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
  pasture.suspend();
 #endif
  frontendMusicPending=true;pendingMenuTrack=-1;enterScene(menu,audio,home,window,renderer,false,false,previewLevel,menu.smoothMotion,interactive?&soundtrack:nullptr);previewRequested=false;lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();}
+#ifdef TANKTICS_COOP_LAN
+  coopMenu.scan();
+  if(const auto action=coopMenu.takeAction();action!=CoopMenuOverlay::Action::None){
+#ifdef __ANDROID__
+   pasture.suspend();
+#endif
+   frontendMusicPending=true;pendingMenuTrack=-1;
+   menuPad.cancel(menu);
+   const auto session=coopMenu.takeSession();
+   const auto drawLaunch=[&]{coopMenu.drawLaunch(menu,renderer,texture,rgba);};
+   drawLaunch();
+   if(action==CoopMenuOverlay::Action::Host){
+    CoopCampaignHostRequest request;request.established=session;
+    request.loadingFrame=drawLaunch;
+    request.port=coopMenu.online()?0:CoopMenuOverlay::Port;request.content=coopMenu.content();request.lobbyName=coopMenu.lobbyName();
+    menu.requestedLevel=coopMenu.level();
+    enterScene(menu,audio,home,window,renderer,false,false,"",menu.smoothMotion,&soundtrack,false,false,&request);
+   }else{
+    audio.stop();soundtrack.stop();
+    TrainingSceneHost host;
+    host.window=window;host.renderer=renderer;host.fxVolume=menu.fxVolume;
+    host.modernizations=static_cast<const ModernizationSettings&>(menu);
+    host.widescreen=menu.widescreen;host.wide1610=menu.wide1610;
+    host.smoothMotion=menu.smoothMotion;
+    host.pauseSound=[&audio](int event){audio.event(event);};
+    host.fullscreen=menu.fullscreen;
+    const auto saveOptions=[&]{menu.saveSettings(home/"native-settings.ini");};
+    host.fullscreenChanged=[&](bool enabled){menu.fullscreen=enabled;saveOptions();};
+    host.modernizationsChanged=[&](const ModernizationSettings& choices){
+        static_cast<ModernizationSettings&>(menu)=choices;
+        saveOptions();
+    };
+    host.mediaTick=[&audio]{audio.pump();};
+    host.widescreenChanged=[&](bool enabled,bool ten){
+        menu.widescreen=enabled;menu.wide1610=ten;
+        GameplayWindow::fit(window,enabled,ten);saveOptions();
+    };
+    CoopCampaignGuestRequest request;request.established=session;
+    request.loadingFrame=drawLaunch;
+    if(playCoopGuest(host,request)!=0)menu.notice=host.error;
+    if(host.coopConnectionLost)coopMenu.connectionLost();
+    menu.quit=host.quitRequested;
+    require(SDL_SetRenderTarget(renderer,nullptr),SDL_GetError());
+    require(SDL_SetRenderViewport(renderer,nullptr),SDL_GetError());
+    require(SDL_SetRenderClipRect(renderer,nullptr),SDL_GetError());
+    require(SDL_SetRenderLogicalPresentation(renderer,640,480,SDL_LOGICAL_PRESENTATION_LETTERBOX),SDL_GetError());
+    audio.setVolume(menu.fxVolume);
+   }
+   if(coopMenu.sessionEnded(session,action==CoopMenuOverlay::Action::Host))menu.loadScreen(1);
+   SDL_FlushEvents(SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP);
+   lastTitle=lastCursor=lastHeld=lastCredits=SDL_GetTicks();
+  }
+#endif
   if(menu.requestedLevel>=0){
 #ifdef __ANDROID__
  pasture.suspend();
@@ -565,7 +654,11 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
 
 
  if(!ensureMenuEntry())break;SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);const bool liveBackdrop=interactive&&drawMenuBackdrop();
- if(trialOutcomeTest&&menu.screen==10&&(trialResultFrames==0||(trialResultAt&&SDL_GetTicks()-trialResultAt>=3000)))capture=true;auto indexed=menu.compose();for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];
+ if(trialOutcomeTest&&menu.screen==10&&(trialResultFrames==0||(trialResultAt&&SDL_GetTicks()-trialResultAt>=3000)))capture=true;auto indexed=menu.compose();
+#ifdef TANKTICS_COOP_LAN
+ if(interactive&&menu.screen==1&&!menu.confirm)coopMenu.compose(menu,indexed);
+#endif
+ for(size_t i=0;i<indexed.size();i++){for(int c=0;c<3;c++)rgba[i*4+c]=menu.palette[indexed[i]*3+c];
 #ifdef __ANDROID__
  rgba[i*4+3]=(!interactive||menuFrameCoverage[i])?255:0;
 #else
@@ -577,6 +670,9 @@ int main(int argc,char**argv){RuntimeLog log;bool interactive=true,trialOutcomeT
  drawMenuBackdrop();
 #endif
  SDL_RenderTexture(renderer,texture,nullptr,nullptr);
+#ifdef TANKTICS_COOP_LAN
+
+#endif
  if(!menu.notice.empty()){SDL_SetRenderDrawColor(renderer,0,0,0,240);SDL_FRect strip{0,464,640,16};SDL_RenderFillRect(renderer,&strip);SDL_SetRenderDrawColor(renderer,252,252,252,255);SDL_RenderDebugText(renderer,8,468,menu.notice.c_str());}
 
 #ifdef __ANDROID__

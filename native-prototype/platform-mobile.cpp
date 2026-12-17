@@ -2,6 +2,17 @@
 #ifdef __ANDROID__
 #include <unistd.h>
 #include <jni.h>
+void tankticsMobileCoopSession(bool active){
+ auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+ if(!env)return;
+ if(env->PushLocalFrame(4)<0){if(env->ExceptionCheck())env->ExceptionClear();return;}
+ auto activity=static_cast<jobject>(SDL_GetAndroidActivity());
+ auto type=activity?env->GetObjectClass(activity):nullptr;
+ auto method=type?env->GetMethodID(type,"tankticsCoopSession","(Z)V"):nullptr;
+ if(method)env->CallVoidMethod(activity,method,jboolean(active));
+ if(env->ExceptionCheck())env->ExceptionClear();
+ env->PopLocalFrame(nullptr);
+}
 #endif
 void tankticsMobileHaptic(){
  if(auto* c=MobileTouchControls::current)c->impactLast=MobileTouchControls::now();
@@ -66,6 +77,8 @@ MobileGameplayScope::MobileGameplayScope(SDL_Window* window):controls(new Mobile
 MobileGameplayScope::~MobileGameplayScope(){delete static_cast<MobileTouchControls*>(controls);}
 void tankticsMobileMagnetState(bool active){if(auto* c=MobileTouchControls::current)c->magnetActive=active;}
 void tankticsMobilePaused(bool value){if(auto* c=MobileTouchControls::current)c->pause(value);}
+void tankticsMobileCoopPing(bool value){if(auto* c=MobileTouchControls::current)c->coopPing=value;}
+bool tankticsMobileAttackPreview(){const auto* c=MobileTouchControls::current;return c&&c->attackHeld;}
 bool tankticsMobilePanActive(){auto* c=MobileTouchControls::current;return c&&!c->paused&&((c->gesture.primary!=-1&&c->gesture.dragged)||c->stickX||c->stickY);}
 bool tankticsMobileAutoFlight(){auto* c=MobileTouchControls::current;return c&&c->flying;}
 bool tankticsMobileAnchoring(){auto* c=MobileTouchControls::current;return c&&!c->paused&&c->cameraOwned;}
@@ -84,15 +97,41 @@ bool tankticsMobileGroupAssignment(){auto* c=MobileTouchControls::current;if(!c|
 bool tankticsMobileAnchor(double x,double y,double left,double top,double right,double bottom,double& dx,double& dy){auto* c=MobileTouchControls::current;return c&&c->anchor(x,y,left,top,right,bottom,dx,dy);}
 void tankticsMobileSwatch(int i,float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)if(i>=0&&i<6){c->swatches[i]={x,y,w,h};if(i==5&&c->swatchStrip().w<=0)c->closePalette();}}
 bool tankticsMobileAdditiveEvent(){const auto* c=MobileTouchControls::current;return c&&c->scopedShift;}
-bool tankticsPollEvent(SDL_Event* e){
- if(auto* c=MobileTouchControls::current){c->finishEvent();c->refreshAttackSelection();}refreshControllerMode();
+bool tankticsPollEvent(SDL_Event* e,bool finishCoopSwipe){
+ if(auto* c=MobileTouchControls::current){
+  c->finishEvent();
+  c->refreshAttackSelection();
+  if(c->takeTranslatedClickRelease(*e)&&finishCoopSwipe){c->eventModifiers(*e);return true;}
+ }
+ refreshControllerMode();
  for(;;){while(SDL_PollEvent(e)){if(e->type==SDL_EVENT_GAMEPAD_ADDED||e->type==SDL_EVENT_GAMEPAD_REMOVED)refreshControllerMode();if((e->type==SDL_EVENT_KEY_DOWN||e->type==SDL_EVENT_KEY_UP)&&e->key.key==SDLK_AC_BACK)e->key.key=SDLK_ESCAPE;
-  if(auto* c=MobileTouchControls::current){SDL_Event translated{};if(c->consumeAndTranslate(*e,translated)){if(translated.type==SDL_EVENT_MOUSE_MOTION||translated.type==SDL_EVENT_MOUSE_WHEEL){*e=translated;return true;}continue;}c->eventModifiers(*e);}return true;
+  if(auto* c=MobileTouchControls::current){SDL_Event translated{};if(c->consumeAndTranslate(*e,translated,finishCoopSwipe)){if(translated.type){*e=translated;c->eventModifiers(*e);return true;}continue;}c->eventModifiers(*e);}return true;
  }
  // Drain queued movement/cancellation before recognizing a stationary hold.
  if(auto* c=MobileTouchControls::current){if(c->advanceHolds(MobileTouchControls::now()))continue;}return false;}
 }
-bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);c->pumpImpact(MobileTouchControls::now());}return tanktics::present60(r);}
+// Hidden user-requested FPS diagnostic, toggled from the pause-menu margins.
+namespace {
+struct MobileLiveFps {
+ std::array<Uint64,240> frames{};int count=0;Uint64 refreshed=0;double fps=0;SDL_Renderer* owner=nullptr;
+ void presented(SDL_Renderer* renderer,Uint64 now){
+  if(owner!=renderer||(count&&(now<=frames[count-1]||now-frames[count-1]>=2000000000ull))){count=0;refreshed=0;fps=0;owner=renderer;}
+  int keep=0;for(int i=0;i<count;i++)if(now-frames[i]<=1000000000ull)frames[keep++]=frames[i];count=keep;
+  if(count==int(frames.size())){std::move(frames.begin()+1,frames.end(),frames.begin());--count;}frames[count++]=now;
+  if(count>1&&(!refreshed||now-refreshed>=250000000ull)){fps=(count-1)*1000000000.0/double(now-frames[0]);refreshed=now;}
+ }
+ void draw(SDL_Renderer* r)const{
+  int lw=0,lh=0;SDL_RendererLogicalPresentation mode;float sx=1,sy=1;SDL_Rect viewport{},clip{};SDL_BlendMode blend;Uint8 red,green,blue,alpha;
+  SDL_GetRenderLogicalPresentation(r,&lw,&lh,&mode);SDL_GetRenderScale(r,&sx,&sy);SDL_GetRenderViewport(r,&viewport);SDL_GetRenderClipRect(r,&clip);const bool custom=SDL_RenderViewportSet(r),clipped=SDL_RenderClipEnabled(r);SDL_GetRenderDrawBlendMode(r,&blend);SDL_GetRenderDrawColor(r,&red,&green,&blue,&alpha);
+  SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);SDL_SetRenderViewport(r,nullptr);SDL_SetRenderClipRect(r,nullptr);SDL_SetRenderScale(r,1,1);int width=0,height=0;SDL_GetRenderOutputSize(r,&width,&height);
+  const float scale=std::max(1.f,height/480.f*1.5f),margin=8*scale;char label[32];if(count>1)SDL_snprintf(label,sizeof(label),"%.1f FPS",fps);else SDL_strlcpy(label,"-- FPS",sizeof(label));const float tw=SDL_strlen(label)*8*scale;
+  SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);SDL_SetRenderDrawColor(r,0,0,0,190);const SDL_FRect panel{width-margin-tw-8*scale,margin,tw+8*scale,16*scale};SDL_RenderFillRect(r,&panel);SDL_SetRenderScale(r,scale,scale);SDL_SetRenderDrawColor(r,252,240,0,255);SDL_RenderDebugText(r,(panel.x+4*scale)/scale,(panel.y+4*scale)/scale,label);
+  SDL_SetRenderLogicalPresentation(r,lw,lh,mode);SDL_SetRenderViewport(r,custom?&viewport:nullptr);SDL_SetRenderClipRect(r,clipped?&clip:nullptr);SDL_SetRenderScale(r,sx,sy);SDL_SetRenderDrawBlendMode(r,blend);SDL_SetRenderDrawColor(r,red,green,blue,alpha);
+ }
+};
+MobileLiveFps mobileLiveFps;
+}
+bool tankticsRenderPresent(SDL_Renderer* r){if(auto* c=MobileTouchControls::current){c->refreshAttackSelection();c->draw(r);c->pumpImpact(MobileTouchControls::now());}if(tankticsMobileFpsVisible)mobileLiveFps.draw(r);const bool ok=tanktics::present60(r);if(ok&&tankticsMobileFpsVisible)mobileLiveFps.presented(r,SDL_GetTicksNS());else if(!tankticsMobileFpsVisible){mobileLiveFps.count=0;mobileLiveFps.refreshed=0;}return ok;}
 
 void tankticsMobileSupplyRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->supplyRect={x,y,w,h};}
 void tankticsMobileMapRect(float x,float y,float w,float h){if(auto* c=MobileTouchControls::current)c->mapRect={x,y,w,h};}
@@ -101,4 +140,9 @@ bool tankticsMobileMapTap(double& x,double& y){auto* c=MobileTouchControls::curr
 void tankticsMobileFlyTo(double x,double z,bool magnet){if(auto* c=MobileTouchControls::current)c->flyTo(x,z,magnet);}
 bool tankticsMobileGroundTouch(double& x,double& y){auto* c=MobileTouchControls::current;return c&&c->groundTouch(x,y);}
 void tankticsMobileDragTarget(double x,double z){if(auto* c=MobileTouchControls::current)c->dragTarget(x,z);}
+std::array<double,2> tankticsMobileFlightStick(){
+ const auto* controls=MobileTouchControls::current;
+ if(!controls||controls->paused||controls->controllerMode)return {};
+ return {controls->stickX,controls->stickY};
+}
 bool tankticsMobileSteer(double x,double z,double& h,double& v,bool& magnet,bool otherMovementQueued){auto* c=MobileTouchControls::current;return c&&c->steer(x,z,h,v,magnet,otherMovementQueued);}

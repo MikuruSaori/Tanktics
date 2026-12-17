@@ -1,4 +1,6 @@
 #pragma once
+inline constexpr uint32_t CoopPingColor=0xffed8cff, CoopPingOutline=0xff410d5e;
+
 struct MinimapIcon {int width=0,height=0,x=0,y=0;};
 struct MinimapPage {int width=0,height=0;std::array<MinimapIcon,38> icons;std::vector<uint8_t> pixels;};
 struct MinimapArtwork {std::array<MinimapPage,5> pages;};
@@ -7,8 +9,76 @@ MinimapArtwork decodeMinimapArtwork(const std::vector<uint8_t>& b){
  for(int i=0;i<5;i++){auto& page=out.pages[i];page.width=int(le32(b.data()+at));page.height=int(le32(b.data()+at+4));const auto length=le32(b.data()+at+8);at+=12;if(page.width!=widths[i]||page.height!=heights[i]||length!=uint32_t(page.width*page.height))throw std::runtime_error("Mixed original minimap sprite page");for(auto& icon:page.icons){auto word=[&](){const int value=b[at]|(b[at+1]<<8);at+=2;return value;};icon={word(),word(),word(),word()};if(icon.width<1||icon.height<1||icon.x+icon.width>page.width||icon.y+icon.height>page.height)throw std::runtime_error("Invalid original minimap sprite rectangle");}if(length>b.size()-at)throw std::runtime_error("Truncated original minimap sprite page");page.pixels.assign(b.begin()+at,b.begin()+at+length);at+=length;}if(at!=b.size())throw std::runtime_error("Trailing minimap artwork bytes");return out;
 }
 const MinimapArtwork& minimapArtwork(){static const auto art=[](){std::ifstream f(std::string(SDL_GetBasePath())+"world-assets/shared-minimap-art.bin",std::ios::binary);if(!f)throw std::runtime_error("Missing original minimap art; run prepare-minimap.cjs");return decodeMinimapArtwork(std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),{}));}();return art;}
-struct MinimapMarker {int icon=0;double x=0,z=0;};
+struct MinimapMarker {int icon=0;double x=0,z=0;bool coopPing=false;int carrier=-1;};
+template<class Ping>
+void appendCoopPingRing(std::vector<MinimapMarker>& markers,const Ping& ping){
+ if(ping.serial&&ping.age<Ping::RingMs)markers.push_back({22+(ping.age/65)%10,ping.x/65536.0,ping.z/65536.0,true});
+}
+
+inline PartMeshImage coopGroundPingImage(int age){
+ // Sample the ordinary green movement cursor on its native 49 ms clock.
+ static const auto data=loadCommandMarkers();
+ constexpr int kind=0x4011-0x400e,tickMs=49;
+ const auto& frames=data.sequences.at(kind).frames;
+ CommandCursorMotion motion;
+ size_t frame=0;
+ int dwell=frames.front()[1]&63;
+ for(int tick=0;tick<age/tickMs;++tick){
+  motion.step(kind,data.sine);
+  if(dwell>1)--dwell;
+  else{frame=(frame+1)%frames.size();dwell=frames[frame][1]&63;}
+ }
+ auto next=motion;
+ next.step(kind,data.sine);
+ const double fraction=double(age%tickMs)/tickMs;
+ motion.yaw=(motion.yaw+int(std::lround(partAngularSigned(next.yaw-motion.yaw)*fraction)))&4095;
+ motion.scale=int(std::lround(motion.scale+(next.scale-motion.scale)*fraction));
+ const auto rotation=motion.matrix(data.sine);
+ return rasterPartMesh(data.meshes,frames[frame][0]-663,0,0,0,{1,1,1},false,256,&rotation);
+}
+
+template<class Plot>
+void paintCoopPingShape(const ScenerySprite& sprite,double originX,double originY,double sx,double sy,
+                       int left,int top,int right,int bottom,const Plot& plot){
+ // Keep the native silhouette and replace its green with the outlined co-op ping.
+ const int x0=std::max(left-1,int(std::floor(originX))),y0=std::max(top-1,int(std::floor(originY)));
+ const int x1=std::min(right+1,int(std::ceil(originX+sprite.width*sx)));
+ const int y1=std::min(bottom+1,int(std::ceil(originY+sprite.height*sy)));
+ for(int pass=0;pass<2;++pass)for(int row=y0;row<y1;++row)for(int col=x0;col<x1;++col){
+  const int u=int(std::floor((col+.5-originX)/sx)),v=int(std::floor((row+.5-originY)/sy));
+  if(u<0||v<0||u>=sprite.width||v>=sprite.height)continue;
+  const auto index=size_t(v)*sprite.width+u;
+  if(!(sprite.coverage.empty()?sprite.pixels[index]:sprite.coverage[index]))continue;
+  if(pass)plot(col,row,CoopPingColor);
+  else{
+   plot(col-1,row,0xff000000);plot(col+1,row,0xff000000);
+   plot(col,row-1,0xff000000);plot(col,row+1,0xff000000);
+  }
+ }
+}
+
+template<class Ping,class Layout>
+void drawCoopWorldPing(const Ping& ping,const ContactWorld& world,const Camera& camera,
+                       const Layout& layout,void* pixels,int pitch){
+ if(!ping.serial||ping.age>=Ping::WorldMs)return;
+ const double x=ping.x/65536.0,z=ping.z/65536.0;
+ if(x<0||z<0||x>=world.dimension-1||z>=world.dimension-1)return;
+ const double projectedX=(x-z)*24+(world.dimension-1)*24+48;
+ const double projectedY=(x+z)*12+234-world.height(x,z)*(6*7.9289566e-05);
+ const double sx=double(layout.width)/layout.sourceWidth,sy=double(layout.height)/layout.sourceHeight;
+ const auto screenX=[&](double x){return layout.left+(x-camera.x-layout.left)*sx;};
+ const auto screenY=[&](double y){return layout.top+(y-camera.y-layout.top)*sy;};
+ const int left=layout.left,top=layout.top,right=left+layout.width,bottom=top+layout.height;
+ const auto image=coopGroundPingImage(ping.age);
+ const double originX=screenX(projectedX+image.x),originY=screenY(projectedY+image.y);
+ const auto plot=[&](int col,int row,uint32_t color){
+  if(col>=left&&col<right&&row>=top&&row<bottom)
+   reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+row*pitch)[col]=color;
+ };
+ paintCoopPingShape(image.sprite,originX,originY,sx,sy,left,top,right,bottom,plot);
+}
 struct Minimap {
+ static constexpr uint32_t PartnerDot=0xff68f5ed, PartnerEdge=0xff163844, CoopOutline=0xffff302c;
  const ContactWorld& world;std::vector<uint8_t> terrain;int zoom=65536;bool prepared=false;
  explicit Minimap(const ContactWorld& w):world(w){}
  static int nearest(const std::vector<uint32_t>& palette,int r,int g,int b){int best=0,distance=0x7fffffff;for(int i=0;i<256;i++){const int dr=r-int((palette[i]>>16)&255),dg=g-int((palette[i]>>8)&255),db=b-int(palette[i]&255),d=dr*dr+dg*dg+db*db;if(d<distance){distance=d;best=i;}}return best;}
@@ -33,16 +103,38 @@ struct Minimap {
  static bool unproject(double px,double py,const std::array<double,4>& bounds,double& x,double& z){if(!std::isfinite(px)||!std::isfinite(py)||bounds[2]<=0||bounds[3]<=0)return false;const double a=(px-80)/72,b=(py-8)/72,u=(b+a)/2,v=(b-a)/2;if(u<0||v<0||u>1||v>1)return false;x=bounds[0]+u*bounds[2];z=bounds[1]+v*bounds[3];return true;}
  std::array<int,2> project(double x,double z,const std::array<double,4>& bounds)const{const double px=(std::clamp(std::trunc(x),0.0,double(world.dimension-1))-bounds[0])/bounds[2],pz=(std::clamp(std::trunc(z),0.0,double(world.dimension-1))-bounds[1])/bounds[3];return {80+int(std::floor((px-pz)*72+.5)),8+int(std::floor((px+pz)*72+.5))};}
  void icon(const MinimapMarker& marker,const std::array<double,4>& bounds,const std::vector<uint32_t>& palette,void* pixels,int pitch)const{
-  if(marker.icon<0||marker.icon>=38)throw std::runtime_error("Invalid minimap icon");if(marker.x<bounds[0]||marker.z<bounds[1]||marker.x>bounds[0]+bounds[2]+1||marker.z>bounds[1]+bounds[3]+1)return;const auto& page=minimapArtwork().pages[std::min(4,int((zoom-65536)/39321.6015625))];const auto& sprite=page.icons[marker.icon];const auto point=project(marker.x,marker.z,bounds);for(int y=0;y<sprite.height;y++){const int py=point[1]-sprite.height/2+y;if(py<8||py>=152)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+py*pitch);for(int x=0;x<sprite.width;x++){const int px=point[0]-sprite.width/2+x;if(px<8||px>=152)continue;const auto color=page.pixels[(sprite.y+y)*page.width+sprite.x+x];if(color)row[px]=palette[color];}}
+  if(marker.icon<0||marker.icon>=38)throw std::runtime_error("Invalid minimap icon");
+  const ContactVector location{marker.x,0,marker.z};
+  if(location.x<bounds[0]||location.z<bounds[1]||location.x>bounds[0]+bounds[2]+1||location.z>bounds[1]+bounds[3]+1)return;const auto& page=minimapArtwork().pages[std::min(4,int((zoom-65536)/39321.6015625))];const auto& sprite=page.icons[marker.icon];const auto point=project(location.x,location.z,bounds);for(int y=0;y<sprite.height;y++){const int py=point[1]-sprite.height/2+y;if(py<8||py>=152)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+py*pitch);for(int x=0;x<sprite.width;x++){const int px=point[0]-sprite.width/2+x;if(px<8||px>=152)continue;const auto color=page.pixels[(sprite.y+y)*page.width+sprite.x+x];if(color)row[px]=marker.coopPing?CoopPingColor:palette[color];}}
  }
  // Stretch the recovered footprint's empty interior, retaining its one-pixel outline.
- void cameraFootprint(double viewX,double viewZ,const std::array<double,4>& bounds,const std::vector<uint32_t>& palette,void* pixels,int pitch,int owner,int viewWidth,int viewHeight)const{
+ void cameraFootprint(double viewX,double viewZ,const std::array<double,4>& bounds,const std::vector<uint32_t>& palette,void* pixels,int pitch,int owner,int viewWidth,int viewHeight,bool coop=false)const{
   const auto& page=minimapArtwork().pages[0];const auto& sprite=page.icons[8+owner];const auto center=project(viewX,viewZ,bounds);
-  const int width=std::max(2,int(std::lround(sprite.width*viewWidth/464.0))),height=std::max(2,int(std::lround(sprite.height*viewHeight/464.0)));
-  for(int y=0;y<height;y++){const int py=center[1]-height/2+y;if(py<8||py>=152)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+py*pitch);for(int x=0;x<width;x++){if(x&&x!=width-1&&y&&y!=height-1)continue;const int px=center[0]-width/2+x;if(px<8||px>=152)continue;const int sx=x==width-1?sprite.width-1:x==0?0:1,sy=y==height-1?sprite.height-1:y==0?0:1;const auto color=page.pixels[(sprite.y+sy)*page.width+sprite.x+sx];if(color)row[px]=palette[color];}}
+  const double scale=coop?zoom/65536.0:1;
+  const int width=std::max(2,int(std::lround(sprite.width*viewWidth*scale/464.0))),height=std::max(2,int(std::lround(sprite.height*viewHeight*scale/464.0)));
+  for(int y=0;y<height;y++){const int py=center[1]-height/2+y;if(py<8||py>=152)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+py*pitch);for(int x=0;x<width;x++){if(x&&x!=width-1&&y&&y!=height-1)continue;const int px=center[0]-width/2+x;if(px<8||px>=152)continue;const int sx=x==width-1?sprite.width-1:x==0?0:1,sy=y==height-1?sprite.height-1:y==0?0:1;const auto color=page.pixels[(sprite.y+sy)*page.width+sprite.x+sx];if(color)row[px]=coop?CoopOutline:palette[color];}}
  }
- void draw(const std::vector<uint32_t>& palette,double viewX,double viewZ,const std::vector<MinimapMarker>& markers,void* pixels,int pitch,int owner=0,int viewWidth=464,int viewHeight=464){
-  prepare(palette);const auto bounds=crop(viewX,viewZ);for(int y=8;y<152;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+y*pitch);for(int x=8;x<152;x++){const double nx=(x+.5-80)/72,ny=(y+.5-8)/72,wx=(ny+nx)/2,wz=(ny-nx)/2;row[x]=palette[wx>=0&&wz>=0&&wx<1&&wz<1?terrain[std::clamp(int(bounds[1]+wz*bounds[3]),0,127)*128+std::clamp(int(bounds[0]+wx*bounds[2]),0,127)]:0];}}for(const auto& marker:markers)icon(marker,bounds,palette,pixels,pitch);if(zoom==65536&&owner>=0&&owner<4)cameraFootprint(viewX,viewZ,bounds,palette,pixels,pitch,owner,viewWidth,viewHeight);
+ void drawPartnerDot(ContactVector partner,const std::array<double,4>& bounds,void* pixels,int pitch)const{
+  if(partner.x<bounds[0]||partner.z<bounds[1]||partner.x>bounds[0]+bounds[2]||partner.z>bounds[1]+bounds[3])return;
+  const auto point=project(partner.x,partner.z,bounds);
+  for(int y=-3;y<=3;++y){
+   const int py=point[1]+y;
+   if(py<8||py>=152)continue;
+   auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+py*pitch);
+   for(int x=-3;x<=3;++x){
+    const int px=point[0]+x,distance=x*x+y*y;
+    if(px<8||px>=152||distance>10)continue;
+    row[px]=distance<=4?PartnerDot:PartnerEdge;
+   }
+  }
+ }
+ void draw(const std::vector<uint32_t>& palette,double viewX,double viewZ,const std::vector<MinimapMarker>& markers,void* pixels,int pitch,int owner=0,int viewWidth=464,int viewHeight=464,const std::optional<ContactVector>& partner={}){
+  prepare(palette);const auto bounds=crop(viewX,viewZ);for(int y=8;y<152;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+y*pitch);for(int x=8;x<152;x++){const double nx=(x+.5-80)/72,ny=(y+.5-8)/72,wx=(ny+nx)/2,wz=(ny-nx)/2;row[x]=palette[wx>=0&&wz>=0&&wx<1&&wz<1?terrain[std::clamp(int(bounds[1]+wz*bounds[3]),0,127)*128+std::clamp(int(bounds[0]+wx*bounds[2]),0,127)]:0];}}
+  for(const auto& marker:markers)if(marker.carrier<0)icon(marker,bounds,palette,pixels,pitch);
+  if((zoom==65536||partner)&&owner>=0&&owner<4)
+   cameraFootprint(viewX,viewZ,bounds,palette,pixels,pitch,owner,viewWidth,viewHeight,bool(partner));
+  if(partner)drawPartnerDot(*partner,bounds,pixels,pitch);
+  for(const auto& marker:markers)if(marker.carrier>=0)icon(marker,bounds,palette,pixels,pitch);
  }
 };
 std::array<double,2> minimapViewPoint(const TankDrive& drive,const Camera& camera){double x=0,z=0;if(drive.terrain(camera.x+(camera.left+camera.right)/2,camera.y+(camera.top+camera.bottom)/2,x,z))return {x,z};const double difference=(camera.x+(camera.left+camera.right)/2-((drive.c.dimension-1)*24+48))/24,sum=(camera.y+(camera.top+camera.bottom)/2-234)/12;return {std::clamp((sum+difference)/2,0.0,double(drive.c.dimension-1)),std::clamp((sum-difference)/2,0.0,double(drive.c.dimension-1))};}
@@ -60,6 +152,14 @@ void minimapTests(const ContactWorld& world,const std::vector<uint32_t>& palette
  std::fill(pixels.begin(),pixels.end(),sentinel);map.icon({8,edge/2,edge/2},bounds,palette,pixels.data(),pitch);const auto& sprite=art.pages[0].icons[8];bool matches=true;const auto center=map.project(edge/2,edge/2,bounds);int opaque=0;for(int y=0;y<sprite.height;y++)for(int x=0;x<sprite.width;x++){const auto source=art.pages[0].pixels[(sprite.y+y)*art.pages[0].width+sprite.x+x];matches&=pixels[(center[1]-sprite.height/2+y)*(pitch/4)+center[0]-sprite.width/2+x]==(source?palette[source]:sentinel);opaque+=source!=0;}check(matches&&opaque>0,"Camera footprint uses original zero-key sprite pixels");
  for(int owner=0;owner<4;owner++)for(int aperture:{464,592,678})for(double scale:{1.0,.85,.5}){const int vw=int(std::ceil(aperture/scale)),vh=int(std::ceil(464/scale)),fw=int(std::lround(20*vw/464.0)),fh=int(std::lround(20*vh/464.0));std::fill(pixels.begin(),pixels.end(),sentinel);map.cameraFootprint(edge/2,edge/2,bounds,palette,pixels.data(),pitch,owner,vw,vh);const auto& r=art.pages[0].icons[8+owner];const auto color=palette[art.pages[0].pixels[r.y*art.pages[0].width+r.x]];bool exact=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++){const int dx=x-(center[0]-fw/2),dy=y-(center[1]-fh/2);const bool border=dx>=0&&dx<fw&&dy>=0&&dy<fh&&(dx==0||dx==fw-1||dy==0||dy==fh-1);exact&=pixels[y*(pitch/4)+x]==(border?color:sentinel);}check(exact,"Live camera footprint scales both axes with zoom/aspect, keeps original color and one-pixel outline, and preserves HUD/padding");}
  std::fill(pixels.begin(),pixels.end(),sentinel);map.cameraFootprint(0,0,bounds,palette,pixels.data(),pitch,0,1356,928);bool clipped=true;for(int y=0;y<480;y++)for(int x=0;x<pitch/4;x++)if(x<8||x>=152||y<8||y>=152)clipped&=pixels[y*(pitch/4)+x]==sentinel;check(clipped,"Enlarged footprint clips at minimap edges without touching frame or scene");
+ const ContactVector crane{edge/2,world.height(edge/2,edge/2)/65536.0+32,edge/2};
+ std::fill(pixels.begin(),pixels.end(),sentinel);map.drawPartnerDot(crane,bounds,pixels.data(),pitch);
+ check(pixels[center[1]*(pitch/4)+center[0]]==Minimap::PartnerDot,"Partner crane marker uses planar coordinates even at altitude");
+ const std::vector<MinimapMarker> carriedSheep{{37,crane.x,crane.z,false,1}};
+ map.draw(palette,edge/2,edge/2,carriedSheep,pixels.data(),pitch,0,464,464,crane);
+ const auto& sheep=art.pages[0].icons[37];
+ const auto sheepColor=art.pages[0].pixels[sheep.y*art.pages[0].width+sheep.x];
+ check(sheepColor&&pixels[center[1]*(pitch/4)+center[0]]==palette[sheepColor],"Carried sheep stays visible over the crane marker at its planar position");
  Camera camera;camera.x=(edge*24+48)-320;camera.y=edge*12+234-240;const auto view=minimapViewPoint(drive,camera);check(view[0]>=0&&view[0]<=edge&&view[1]>=0&&view[1]<=edge,"Camera footprint derives a bounded actual view position");camera.x+=96;const auto moved=minimapViewPoint(drive,camera);check(std::abs(moved[0]-view[0])+std::abs(moved[1]-view[1])>.1,"Camera square follows view movement");
  std::ifstream file(std::string(SDL_GetBasePath())+"world-assets/shared-minimap-art.bin",std::ios::binary);const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});for(int mode=0;mode<5;mode++){auto broken=bytes;if(mode==0)broken.pop_back();if(mode==1)broken[4]=2;if(mode==2)broken[16]=0;if(mode==3)broken[28]=0;if(mode==4)broken.push_back(0);bool refused=false;try{decodeMinimapArtwork(broken);}catch(const std::exception&){refused=true;}check(refused,"Malformed or mixed minimap caches are refused");}
  std::cout<<checks<<" shared original minimap checks passed\n";
