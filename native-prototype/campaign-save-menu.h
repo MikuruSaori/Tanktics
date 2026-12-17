@@ -21,8 +21,24 @@ inline void Menu::saveEditText(const char* text){
  size_t remaining=SDL_strlen(text);while(remaining&&saveEdit.size()<19){const Uint32 code=SDL_StepUTF8(&text,&remaining);if(!code)break;if(code==SDL_INVALID_UNICODE_CODEPOINT)continue;if(code<=0xffff)append(char16_t(code));else{append(char16_t(0xd800+((code-0x10000)>>10)));append(char16_t(0xdc00+((code-0x10000)&0x3ff)));}}
 }
 inline void Menu::loadCampaignSlot(int slot){NativeCampaignSave record;if(!NativeCampaignSaveStore(saveDirectory).read(slot,record))return;if(!restoreCampaignSave(record)){notice="This save could not be loaded.";return;}loadScreen(selectedCampaign==4?2:selectedCampaign==5?24:selectedCampaign+3);}
+inline void Menu::drawSaveLabel(std::vector<unsigned char>& target,const std::u16string& text,int font,SDL_Rect box)const{
+ int left=box.x+box.w/2-saveTextWidth(text,font)/2;
+ const int top=box.y+box.h/2-(creditPitch-1)/2;
+ for(char16_t c:text){
+  const int code=nativeSaveGlyph(c);
+  if(code<0)continue;
+  const auto& glyph=creditGlyphs[font][code];
+  for(int y=0;y<glyph.height;y++)for(int x=0;x<glyph.width;x++){
+   const int dx=left+x,dy=top+y;
+   const auto color=creditPixels[font][glyph.offset+size_t(y)*glyph.width+x];
+   if(color&&dx>=box.x&&dx<box.x+box.w&&dy>=box.y&&dy<box.y+box.h)
+    target[size_t(dy)*640+dx]=color;
+  }
+  left+=glyph.width;
+ }
+}
 inline void Menu::drawSaveSlots(std::vector<unsigned char>& target)const{
- for(size_t index=0;index<widgets.size();index++){const auto& w=widgets[index];if(w.d.type!=14&&w.d.type!=15)continue;const int slot=w.d.id-(w.d.type==14?111:131);if(slot<0||slot>=10)continue;const bool editing=slot==editingSaveSlot;auto text=editing?saveEdit:(slotPresent[slot]?saveSlots[slot].label():std::u16string{});if(editing)text+=u"*";const int font=editing||hover==int(index)?1:0;int left=w.d.x+w.d.w/2-saveTextWidth(text,font)/2;const int top=w.d.y+w.d.h/2-(creditPitch-1)/2;
-  for(char16_t c:text){const int code=nativeSaveGlyph(c);if(code<0)continue;const auto& glyph=creditGlyphs[font][code];for(int y=0;y<glyph.height;y++)for(int x=0;x<glyph.width;x++){const int dx=left+x,dy=top+y;const auto color=creditPixels[font][glyph.offset+size_t(y)*glyph.width+x];if(color&&dx>=w.d.x&&dx<w.d.x+w.d.w&&dy>=w.d.y&&dy<w.d.y+w.d.h)target[size_t(dy)*640+dx]=color;}left+=glyph.width;}
+ for(size_t index=0;index<widgets.size();index++){const auto& w=widgets[index];if(w.d.type!=14&&w.d.type!=15)continue;const int slot=w.d.id-(w.d.type==14?111:131);if(slot<0||slot>=10)continue;const bool editing=slot==editingSaveSlot;auto text=editing?saveEdit:(slotPresent[slot]?saveSlots[slot].label():std::u16string{});if(editing)text+=u"*";const int font=editing||hover==int(index)?1:0;
+  drawSaveLabel(target,text,font,{w.d.x,w.d.y,w.d.w,w.d.h});
  }
 }

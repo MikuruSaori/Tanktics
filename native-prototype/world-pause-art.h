@@ -6,7 +6,7 @@
 struct GameplayPauseArt {
  static constexpr int modernTop=190,modernBottom=354,modernRowTop=196,modernBackTop=362;
  struct Glyph{int width=0,height=0;uint32_t offset=0;};
- std::vector<std::vector<uint8_t>> buttonFrames;std::unique_ptr<MouseSensitivityArt> sensitivityArt;int previousSensitivity=-1;
+ std::vector<std::vector<uint8_t>> buttonFrames;std::vector<uint8_t> controlsCloseHover;std::unique_ptr<MouseSensitivityArt> sensitivityArt;int previousSensitivity=-1;
  std::array<Glyph,256> glyphs{};std::vector<uint8_t> letters,palette,background;std::array<std::vector<uint8_t>,10> tanks,cursors;std::array<std::vector<uint32_t>,10> surroundArt;
  // One geometry definition for rendering and pointer admission, in the640px panel canvas.
  static int optionCount(int page){return page==1?10:page==3?3:page==0?5:6;}
@@ -28,6 +28,8 @@ struct GameplayPauseArt {
   sensitivityArt=std::make_unique<MouseSensitivityArt>([](const char* file,size_t count){return read(file,count);},palette);
   for(int i=0;i<256;i++){auto& glyph=glyphs[i];const auto* p=metadata.data()+i*8;glyph={int(p[0])|(int(p[1])<<8),int(p[2])|(int(p[3])<<8),le32(p+4)};if(glyph.width<1||glyph.width>64||glyph.height<1||glyph.height>64||glyph.offset+size_t(glyph.width)*glyph.height>letters.size())throw std::runtime_error("Invalid original pause font");}
   for(int frame=0;frame<3;frame++){const auto name="screen-21/widget_302_"+std::to_string(frame)+".idx";buttonFrames.push_back(read(name.c_str(),40*40));}MenuButtonArt::normalizeX(buttonFrames,palette,background[200*640+40]);
+  controlsCloseHover=buttonFrames[1];
+  for(size_t i=0;i<controlsCloseHover.size();++i)if(!controlsCloseHover[i])controlsCloseHover[i]=buttonFrames[0][i];
   for(int i=0;i<10;i++){const auto name="widget_6_"+std::to_string(i)+".idx",cursor="cursor_"+std::to_string(i)+".idx";tanks[i]=read(name.c_str(),111*127);cursors[i]=read(cursor.c_str(),36*36);}
   // Use the complete original main-menu canvas, including its footer/help
   // background. Only the central content is cleared for pause controls.
@@ -90,7 +92,11 @@ struct GameplayPauseArt {
   ModernizationSettings choices;if(settings)choices=*settings;else choices.smoothMotion=smooth;
 
   if(confirm){text("LEAVE LEVEL",320,220);text("ARE YOU SURE?",320,280);text(controller?"X / O":"Y / N",320,334);text(page==1?"NEW STUFF":page==2?"DISPLAY":"PAUSED",footerCenter,footerTop);return pixels;}
-  if(page==3){const auto blit=[&](const auto& image,int left,int top,int width,int height){for(int yy=0;yy<height;yy++)for(int xx=0;xx<width;xx++)if(image[size_t(yy)*width+xx])pixel(left+xx,top+yy,color(image[size_t(yy)*width+xx]));};blit(sensitivityArt->track,MouseSensitivityArt::barX,MouseSensitivityArt::barY,266,41);blit(sensitivityArt->knob,MouseSensitivityArt::knobX(tankticsMouseSensitivityPercent),MouseSensitivityArt::barY,58,41);for(int side=0;side<2;side++)blit(sensitivityArt->arrows[side][selected==side?(pressed?2:1):0],side?430:102,289,34,34);blit(buttonFrames[selected==2?(pressed?2:1):0],520,204,40,40);text("MOUSE SENSITIVITY",MouseSensitivityArt::center,MouseSensitivityArt::labelY,true,400,26,.92);text(std::to_string(tankticsMouseSensitivityPercent)+"%",MouseSensitivityArt::center,MouseSensitivityArt::valueY,true,100,24,.8);text("CONTROLS",footerCenter,footerTop);return pixels;}
+  if(page==3){const auto blit=[&](const auto& image,int left,int top,int width,int height){for(int yy=0;yy<height;yy++)for(int xx=0;xx<width;xx++)if(image[size_t(yy)*width+xx])pixel(left+xx,top+yy,color(image[size_t(yy)*width+xx]));};blit(sensitivityArt->track,MouseSensitivityArt::barX,MouseSensitivityArt::barY,266,41);blit(sensitivityArt->knob,MouseSensitivityArt::knobX(tankticsMouseSensitivityPercent),MouseSensitivityArt::barY,58,41);for(int side=0;side<2;side++)blit(sensitivityArt->arrows[side][selected==side?(pressed?2:1):0],side?430:102,289,34,34);
+   const auto& close=selected==2?(pressed?buttonFrames[2]:controlsCloseHover):buttonFrames[0];
+   const auto closeBox=option(2,page);
+   blit(close,int(closeBox.x),int(closeBox.y),int(closeBox.w),int(closeBox.h));
+   text("MOUSE SENSITIVITY",MouseSensitivityArt::center,MouseSensitivityArt::labelY,true,400,26,.92);text(std::to_string(tankticsMouseSensitivityPercent)+"%",MouseSensitivityArt::center,MouseSensitivityArt::valueY,true,100,24,.8);text("CONTROLS",footerCenter,footerTop);return pixels;}
   const std::array<std::string,5> rootLabels{{"RESUME","NEW STUFF","DISPLAY","MAIN MENU","CONTROLS"}};
   const std::array<std::string,10> modernLabels{{"HOVERED PART HIGHLIGHT","SMOOTH MOTION","SKYBOXES","CAMERA ZOOM","TANKS PUSH PARTS","GROUP SELECTION","SMART TANKS","LIVE MENU BACKDROP","THUNDERSTORMS","BACK"}};
   const std::array<std::string,6> displayLabels{{"16:9","16:10","4:3","21:9","BORDERLESS FULLSCREEN","BACK"}};

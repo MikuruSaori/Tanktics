@@ -25,6 +25,24 @@ struct GameplayViewportScope {
  ~GameplayViewportScope(){W=previous;}
 };
 
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+struct SplitScreenLayout {
+ static constexpr int sidebarWidth=168,trim=6;
+ int leftWidth,rightWidth,leftSource,rightSource;
+ explicit SplitScreenLayout(int width)
+     :leftWidth((width-sidebarWidth)/2),rightWidth(width-sidebarWidth-leftWidth),
+      leftSource((width+sidebarWidth-leftWidth)/2),rightSource((width+sidebarWidth-rightWidth)/2){}
+ int rightView()const{return leftWidth+sidebarWidth;}
+ // Match the exact source columns sampled by zoom compositing under each pane.
+ std::array<int,2> worldInsets(int worldLeft,int displayWidth,int sourceWidth,bool second)const{
+  const int first=second?rightSource:leftSource+trim;
+  const int last=second?rightSource+rightWidth-trim-1:leftSource+leftWidth-1;
+  return {(first-worldLeft)*sourceWidth/displayWidth,
+          sourceWidth-1-(last-worldLeft)*sourceWidth/displayWidth};
+ }
+};
+#endif
+
 // Optional world-only zoom. HUD/window dimensions stay640/768/854/1120 x480.
 struct GameplayWorldRasterScope {
  int width=W,height=H;

@@ -21,6 +21,9 @@ struct MouseSensitivityArt {
   for(int side=0;side<2;side++){const auto normal=read(side?"sound-options/widget_102_0.idx":"sound-options/widget_103_0.idx",34*34);for(int frame=0;frame<3;frame++){
    const std::string name="sound-options/widget_"+std::to_string(side?102:103)+"_"+std::to_string(frame)+".idx";auto& image=arrows[side][frame];image=read(name.c_str(),34*34);
    for(int y=0;y<34;y++){int first=34,last=-1;for(int x=0;x<34;x++){const int k=normal[size_t(y)*34+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=x;}}for(int x=0;x<34;x++)if(x<first||x>last)image[size_t(y)*34+x]=0;}
-  }}
+  }
+   // The source hover cel contains only the highlight pixels. Keep the cutout and the button beneath it.
+   for(size_t pixel=0;pixel<arrows[side][1].size();++pixel)if(!arrows[side][1][pixel])arrows[side][1][pixel]=arrows[side][0][pixel];
+  }
  }
 };

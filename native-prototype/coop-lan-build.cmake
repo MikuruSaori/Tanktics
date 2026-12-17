@@ -1,0 +1,16 @@
+# LAN builds link the pinned ENet 1.3.18 archive for the target platform.
+function(tanktics_enable_coop target)
+  if(NOT TANKTICS_COOP_LAN)
+    return()
+  endif()
+  if(NOT EXISTS "${TANKTICS_ENET_ROOT}/include/enet/enet.h"
+     OR NOT EXISTS "${TANKTICS_ENET_LIBRARY}")
+    message(FATAL_ERROR "Set TANKTICS_ENET_ROOT and TANKTICS_ENET_LIBRARY for this target")
+  endif()
+  target_compile_definitions(${target} PRIVATE TANKTICS_COOP_LAN)
+  target_include_directories(${target} PRIVATE "${TANKTICS_ENET_ROOT}/include")
+  target_link_libraries(${target} PRIVATE "${TANKTICS_ENET_LIBRARY}")
+  if(WIN32)
+    target_link_libraries(${target} PRIVATE ws2_32 winmm)
+  endif()
+endfunction()

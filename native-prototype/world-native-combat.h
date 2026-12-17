@@ -1,17 +1,33 @@
 #pragma once
+#include "world-coop-commands.h"
 //4b1760: modes, one acquisition update, assignment, then path stages.
 // The portable route planner supplies geometry; native flags own arbitration.
 struct SourceNativeCombat {
  struct Goal {bool valid=false;double x=0,z=0,radius=0;DriveGoalRegion region;int target=-1;};
- struct Command {NativeCommandPacket packet;WorldActorLedger::Handle actor;SourceAttackTarget target;bool player=false;std::shared_ptr<TankDrive::OrderAcknowledgement> cohort;};
+ struct Command {NativeCommandPacket packet;WorldActorLedger::Handle actor;SourceAttackTarget target;bool player=false;std::shared_ptr<TankDrive::OrderAcknowledgement> cohort;CoopCommandSession::Peer peer;uint64_t coopEpoch=0;};
  NativeCommandQueue<Command> commands;
+ CoopCommandSession coop;
+ // Authoritative co-op admission is independent of host selection and camera.
+ // Transport, guest presentation and second-carrier lifecycle are separate.
+ CoopCommandSession::Result submitCoopCommand(CoopCommandSession::Peer peer,const CoopCommandSession::Input& input){
+  using Result=CoopCommandSession::Result;const auto admission=coop.inspect(peer,input);if(admission!=Result::Accepted)return admission;
+  if(sim.paused||!sim.drive.controls()||coop.faction!=sim.playerCarrier.owner)return Result::NotReady;
+  if(!sim.actors.valid(input.actor))return Result::InvalidActor;const int group=sim.actorOwners.wrapperForActor(input.actor);if(!valid(group)||sim.actors.nativeTankIndex(input.actor)<0)return Result::InvalidActor;
+  if(sim.tanks[group].attachment.owner!=coop.faction)return Result::WrongFaction;
+  if(input.kind==CoopCommandSession::Kind::Move&&!tankComposition(sim.level.components,sim.drive.data,group).active)return Result::NotReady;
+  const double x=input.x/256.0,z=input.z/256.0;
+  if(input.kind==CoopCommandSession::Kind::Move&&sim.playerDestinationAdmission&&!sim.playerDestinationAdmission(group,x,z))return Result::BlockedDestination;
+  Command command;command.actor=input.actor;command.player=true;command.peer=peer;command.coopEpoch=coop.epoch;
+  command.packet=input.kind==CoopCommandSession::Kind::Move?NativeCommandPacket::move(input.actor.slot,coop.faction,input.x*256,input.z*256,0):NativeCommandPacket::base(7,input.actor.slot,coop.faction);
+  if(!commands.push(command))return Result::QueueFull;coop.accepted(peer,input);return Result::Accepted;
+ }
  struct SmartPatrol {enum Phase {Patrolling,Pursuing,Returning};std::vector<std::array<double,2>> points;std::vector<WorldActorLedger::Handle> attackers;WorldActorLedger::Handle attacker;Goal resume;Phase phase=Patrolling;bool pendingRetarget=false;};
  struct State {
   WorldActorLedger::Handle actor;TankExplicitAttack attack;SmartPatrol patrol;
   SourceAttackTarget pending,active,current;AcquisitionTarget identity;
   // Requested group-arrival modernization; membership belongs to one admitted input gesture.
   std::shared_ptr<TankDrive::OrderAcknowledgement> cohort;Goal cohortGoal;bool cohortSatisfied=false;
-  Goal pendingMove,move,goal;uint64_t propulsionRoute=0;bool automatic=false,path=false,scriptedMove=false,missionAssault=false;
+  Goal pendingMove,move,goal;uint64_t propulsionRoute=0;bool automatic=false,path=false,scriptedMove=false,missionAssault=false,disarmedFactoryApproach=false;
  };
  LevelSimulation& sim;SourceAttackTargets targets;std::vector<State> states;
  // Normal host enables the approved Group Arrival policy; source-fidelity fixtures may retain native stopping.
@@ -96,7 +112,16 @@ struct SourceNativeCombat {
  //4920f0 receipt precedes global actor callbacks. Keep the port's existing
  // generation guard so queued commands cannot commandeer a reused wrapper.
  void consumePackets(){if(sim.paused)return;Command command;while(commands.pop(command)){
-  if(!sim.actors.valid(command.actor))continue;const int group=sim.actorOwners.wrapperForActor(command.actor);if(!valid(group))continue;auto& state=get(group);const auto& packet=command.packet;
+   if(!sim.actors.valid(command.actor))continue;const int group=sim.actorOwners.wrapperForActor(command.actor);if(!valid(group))continue;
+   if(command.coopEpoch){
+    if(command.coopEpoch!=coop.epoch||!coop.valid(command.peer)||sim.tanks[group].attachment.owner!=coop.faction)continue;
+    // Selection is private to each client and grants no control reservation.
+    // The last still-authorized command for this tank in the published frame
+    // wins equally for either player. Pending next-frame input stays pending.
+    bool superseded=false;for(size_t i=commands.cursor;i<commands.committedCount;i++){const auto& later=commands.committed[i];if(later.coopEpoch==command.coopEpoch&&NativePhysicalLinks::same(later.actor,command.actor)&&coop.valid(later.peer)){superseded=true;break;}}
+    if(superseded)continue;
+   }
+   auto& state=get(group);const auto& packet=command.packet;
   state.cohort.reset();state.cohortGoal={};state.cohortSatisfied=false;
   if(packet.operation()==6){if(packet.signedWord(3)==0){const double radius=packet.word(9)/256.0;DriveGoalRegion region;state.pendingMove={true,packet.signedWord(5)/256.0,packet.signedWord(7)/256.0,radius,region};}else if(packet.signedWord(3)==1)state.pendingMove={true,0,0,0,{true,0x40000,0x40000},packet.word(5)};else throw std::runtime_error("Unbound native movement descriptor mode");state.scriptedMove=!command.player;if(command.player&&packet.signedWord(3)==0&&state.pendingMove.radius>0&&command.cohort){state.cohort=command.cohort;state.cohortGoal=state.pendingMove;}sim.tanks[group].modes.requestMove();}
   else if(packet.operation()==8){state.pending=command.target;state.attack.pending=targets.packet(command.target,packet.bytes[5]!=0,state.attack.pending);if(sim.combat->orderAccepted)sim.combat->orderAccepted(group,body(command.target));}
@@ -186,10 +211,21 @@ struct SourceNativeCombat {
   auto& modes=sim.tanks[group].modes;if(modes.flags&0x03000000u)return;
   if(!sim.bindAcquisition(group))return;auto& state=get(group);stepSmartPatrol(group,state);auto& controller=sim.acquisition[group];
   const int slot=sim.tankTargets.find(group);if(slot<0)return;const auto& entry=sim.tankTargets.slots[slot];
-  const TankAttackRange range(entry.minimum/256,entry.maximum/256);
   TankOrderPhases::visit(modes.flags,[&](auto phase){if(phase==TankOrderPhases::Special4||phase==TankOrderPhases::Special8){sim.stepCargoPhase(group,phase);return;}
    if(phase==TankOrderPhases::AttackInitialize){const auto event=state.attack.initialize(modes.flags);if(event.snapshot)state.active=state.pending;if(event.cancelMovement)cancelMovement(group,state);if(event.resetTarget)resetTarget(group,state);return;}
-   if(phase==TankOrderPhases::AttackActive){TankExplicitAttack::Target facts;ContactVector at;targets.observe(state.active,facts,at);const auto origin=sim.physics.position(sim.level.components.stacks[group].front());const int distance=TankAttackRange::distanceSquared(int32_t(std::trunc((at.x-origin.x)*65536)),int32_t(std::trunc((at.z-origin.z)*65536)));const auto event=state.attack.advance(modes.flags,range,distance,facts);
+   if(phase==TankOrderPhases::AttackActive){
+    const auto& tank=sim.tanks[group];
+    const bool approach=smartTanksEnabled&&tank.deploymentFactory>=0&&state.active.source==tank.deploymentFactory
+        &&NativePhysicalLinks::same(state.active.actor,tank.deploymentTargetActor)&&!smartPatrolHasWeapon(group);
+    if(approach!=state.disarmedFactoryApproach){
+     state.disarmedFactoryApproach=approach;
+     TankExplicitAttack::cancelRoute(modes.flags,false);
+     cancelMovement(group,state);
+    }
+    // A reinforcement with no guns can still approach the factory.
+    constexpr int factoryApproach=7*256;
+    const TankAttackRange range=approach?TankAttackRange(0,factoryApproach):TankAttackRange(entry.minimum/256,entry.maximum/256);
+    TankExplicitAttack::Target facts;ContactVector at;targets.observe(state.active,facts,at);const auto origin=sim.physics.position(sim.level.components.stacks[group].front());const int distance=TankAttackRange::distanceSquared(int32_t(std::trunc((at.x-origin.x)*65536)),int32_t(std::trunc((at.z-origin.z)*65536)));const auto event=state.attack.advance(modes.flags,range,distance,facts);
     if(event.cancelMovement)cancelMovement(group,state);if(event.resetTarget)resetTarget(group,state);
     if(event.requestRoute){state.cohort.reset();state.cohortGoal={};state.cohortSatisfied=false;if(event.movingTarget&&nativeAttackDestination&&!nativeAttackDestination(group,at))throw std::runtime_error("Moving-target approach lost its original source descriptor");const TankAttackRouteBounds bounds(range);state.goal={true,std::trunc(at.x),std::trunc(at.z),0,{true,bounds.minimumSquared,bounds.maximumSquared}};}return;}
    if(stepFollow(group,state,phase))return;const auto event=modes.stepPhase(phase,(modes.flags&0x1000u)!=0);
@@ -439,6 +475,23 @@ void sourceTankDeploymentTests(){
  const auto activeYaw=c.pieces[root].spinYaw;sim.stepTankDeployment(group);check(c.pieces[root].spinYaw==activeYaw,"Completed landing cannot keep spinning or applying lift");
  sim.stepTankDelay(group);sim.stepTankDelay(group);check(state.deployment.remainingDelay==0&&(state.modes.flags&2u),"Native landing countdown retains its zero-reaching wrapper update");sim.stepTankDelay(group);check(!(state.modes.flags&2u)&&sim.actorReady(group),"Following zero-count wrapper pass restores readiness");
  native.step(group);check(native.states[group].attack.active.actor()==state.deploymentTarget.actor()&&native.states[group].active.source==state.deploymentFactory&&(state.modes.flags&0x20000u),"First ready combat visit copies original deployment factory order into shared attack runtime");
+ const auto armedGoal=native.get(group).goal;
+ std::vector<int> weapons;
+ for(int id:members)if(c.pieces[id].kind==2)weapons.push_back(id);
+ check(!weapons.empty()&&armedGoal.valid,"Landed reinforcement begins with an armed factory approach");
+ for(int id:weapons)check(p.retireDamagedMember(id),"Reinforcement loses an actual mounted gun");
+ p.flushRemovals();sim.refresh();
+ check(sim.actorReady(group)&&!native.smartPatrolHasWeapon(group),"Disarmed reinforcement retains functional propulsion and radar");
+ native.step(group);check(!native.get(group).disarmedFactoryApproach,"Original approach is retained with Smart Tanks off");
+ native.smartTanksEnabled=true;
+ native.step(group);
+ const auto unarmedGoal=native.get(group).goal;
+ check(native.get(group).disarmedFactoryApproach&&unarmedGoal.valid&&unarmedGoal.region.enabled&&unarmedGoal.region.maximumSquared==24*65536,"Smart Tanks replaces the firing stand-off with a close approach to the same factory");
+ check(unarmedGoal.x==armedGoal.x&&unarmedGoal.z==armedGoal.z,"Weapon loss preserves the original deployment target");
+ const auto beforeDrive=p.position(root);
+ const auto distanceToFactory=[&](const ContactVector& at){return std::hypot(at.x-unarmedGoal.x,at.z-unarmedGoal.z);};
+ for(int i=0;i<240;++i){sim.drive.advancePlanning(2048,0);sim.drive.step();p.step();sim.refresh();native.step(group);}
+ check(distanceToFactory(p.position(root))<distanceToFactory(beforeDrive)-2,"Disarmed reinforcement continues moving toward the Part-o-Matic");
  damage={{100,0,0,0,0,0,0}};sim.damagePart(root,damage);check(c.pieces[root].health.value<health,"Landed component resumes normal native damage admission");
  const int count=sim.actors.count;check(sim.deployTankTemplate(0,1,-1,20,0)<0&&sim.deployTankTemplate(0,9,20,20,0)<0&&sim.actors.count==count,"Invalid deployment requests cannot allocate partial templates");
  std::cout<<checks<<" source native tank deployment descent, protection and landing checks passed\n";

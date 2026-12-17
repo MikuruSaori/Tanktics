@@ -6,6 +6,9 @@
 #include "mouse-sensitivity-art.h"
 #include "controller-feedback.h"
 #include "mission-results.h"
+#include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <functional>
 #include <algorithm>
@@ -66,6 +69,43 @@ struct GameplayWindow {
  }
 };
 
+class CoopLanSession;
+
+struct TrainingSceneHost;
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+struct LocalCoopView {
+ virtual ~LocalCoopView()=default;
+ virtual bool event(SDL_Event& input,TrainingSceneHost& host,bool paused,bool allowed,bool confirm)=0;
+ virtual void update(TrainingSceneHost& host,double dt,bool allowed)=0;
+ virtual bool draw(TrainingSceneHost& host,int width,int height,SDL_Texture* primary,bool split)=0;
+ virtual std::string hoverName()const=0;
+ virtual const char* mousePrompt()const=0;
+};
+#endif
+
+struct CoopCampaignHostRequest {
+ uint16_t port=0;
+ uint64_t epoch=0;
+ std::array<uint8_t,32> content{};
+ uint32_t bindAddress=0; // ENet host order, zero listens on the local interfaces.
+ std::shared_ptr<CoopLanSession> established;
+ std::string lobbyName;
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+ std::shared_ptr<CoopLanSession> localGuest;
+ SDL_JoystickID primaryPad=0,secondaryPad=0;
+#endif
+ bool dualMouse=false;
+ std::function<void()> loadingFrame;
+};
+
+struct CoopCampaignGuestRequest {
+ std::string address;
+ uint16_t port=0;
+ std::array<uint8_t,32> content{};
+ std::shared_ptr<CoopLanSession> established;
+ std::function<void()> loadingFrame;
+};
+
 // The frontend owns SDL/window/renderer; each visit owns fresh Training state.
 struct TrainingSceneHost {
  SDL_Window* window=nullptr;
@@ -101,10 +141,16 @@ struct TrainingSceneHost {
  bool toolboxCheck=false,iceBlasterCheck=false,bossFightSetup=false;
  bool tough=false; // Original campaign profile664040, captured at scene entry.
  NativeMissionResults results{};bool resultsReady=false;
+ std::optional<CoopCampaignHostRequest> coopHost;
+ bool coopConnectionLost=false;
  std::function<void(bool)> fullscreenChanged{};
  void toggleFullscreen(){fullscreen=!fullscreen;GameplayWindow::apply(window,fullscreen,widescreen,wideFormat);if(fullscreenChanged)fullscreenChanged(fullscreen);}
- bool displayEvent(const SDL_Event& event){if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
+ bool displayEvent(const SDL_Event& event){tanktics::desktopFpsKey(event,window);if(!GameplayWindow::fullscreenKey(event))return false;toggleFullscreen();return true;}
 };
+#if defined(TANKTICS_COOP_LAN) && !defined(__ANDROID__)
+bool prepareLocalCoop(CoopCampaignHostRequest& request,int level,std::string& error,bool preferMouse=false);
+#endif
+int playCoopGuest(TrainingSceneHost& host,const CoopCampaignGuestRequest& request);
 int playTrainingScene(TrainingSceneHost& host);
 int playLevelPreview(TrainingSceneHost& host,const std::string& level,bool test=false);
 int trainingSceneSelfTest(bool seekingOnly=false);

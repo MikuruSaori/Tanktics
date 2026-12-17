@@ -12,6 +12,13 @@ Scenery loadHighlights(const World& world){
  return scene;
 }
 struct MissionHighlightTarget {SceneryInstance pose{};int centerX=0,width=0,height=0;};
+inline void appendMissionArrow(std::vector<SceneryInstance>& instances,const MissionHighlightTarget& target,
+                               int image,int cameraX,int cameraY){
+ const auto& pose=target.pose;
+ if(pose.x+target.width<=cameraX||pose.x>=cameraX+W||pose.y+target.height<=cameraY||pose.y>=cameraY+H)return;
+ // Original screen bounds are clipped before the marker is appended.
+ instances.push_back({target.centerX-16,std::max(pose.y,cameraY)-32,image});
+}
 struct MissionHighlights {
  Scenery artwork;bool enabled=false;std::vector<uint8_t> active;std::vector<uint32_t> revisions;std::vector<int> frames;
  std::function<bool(int)> requested;std::function<int(int)> sequence;std::function<uint32_t(int)> revision;
@@ -33,10 +40,8 @@ struct MissionHighlights {
   artwork.instances.clear();if(!enabled)return;
   for(size_t ref=0;ref<active.size();ref++){
    if(!active[ref]||!requested(int(ref)))continue;MissionHighlightTarget target;if(!resolve(int(ref),target))continue;
-   const auto& pose=target.pose;if(target.width<=0||target.height<=0)throw std::runtime_error("Invalid mission marker target bounds");
-   if(pose.x+target.width<=cameraX||pose.x>=cameraX+W||pose.y+target.height<=cameraY||pose.y>=cameraY+H)continue;
-   // Original screen bounds are clipped before the marker is appended.
-   artwork.instances.push_back({target.centerX-16,std::max(pose.y,cameraY)-32,frames[ref]});
+   if(target.width<=0||target.height<=0)throw std::runtime_error("Invalid mission marker target bounds");
+   appendMissionArrow(artwork.instances,target,frames[ref],cameraX,cameraY);
   }
  }
 };

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <utility>
 // Original bank/sample requests, independent of playback and simulation RNG.
 struct WorldSoundEvent {
  int bank,sample;double x,y,z;int level=127;
@@ -10,6 +12,9 @@ struct WorldSoundEvent {
  //strength-dependent volume/pitch, not a different playback channel.
  uint8_t sheepMix=0;
  float gain=1; //Presentation-only event gain; native requests retain1 by default.
+ uint8_t coopController=255; // The initiating player hears the normal non-positional response.
+ uint64_t coopInputSequence=0;
+ int coopResponseRate=0;
 };
 using WorldSoundSink=std::function<void(const WorldSoundEvent&)>;
 inline void worldSound(const WorldSoundSink& sink,int bank,int sample,double x,double y,double z,int level=127){
@@ -49,6 +54,13 @@ inline WorldSoundSpatial worldSoundSpatial(const WorldSoundEvent& event,double l
   else if(event.sample==19||(event.sample>=22&&event.sample<=26))volume=std::clamp(volume+std::clamp(event.level,0,128)-127,0,127);
   else if(event.sample==37||event.sample==38||event.sample==40||event.sample==41){if(event.sheepMix==1){if(event.level<30)return {0,64,distance};volume=std::clamp(volume+std::clamp(event.level,0,255)-127,30,127);}else if(event.sheepMix==2)volume=std::clamp(volume+std::clamp(event.level,0,255)-127,35,120);else volume=std::min(volume,110);}}
  return {volume,pan,distance};
+}
+using WorldSoundListener=std::pair<double,double>;
+inline WorldSoundListener worldSoundListener(const WorldSoundEvent& event,WorldSoundListener primary,
+                                             const std::optional<WorldSoundListener>& secondary){
+ if(secondary&&worldSoundSpatial(event,secondary->first,secondary->second).volume>
+               worldSoundSpatial(event,primary.first,primary.second).volume)return *secondary;
+ return primary;
 }
 struct WorldSoundPitch {
  uint32_t seed=1;bool positive=false;

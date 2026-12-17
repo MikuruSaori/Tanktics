@@ -39,7 +39,7 @@ void loadOptionButtonArt(){
   optionButtonArt[frame]=std::move(pixels);
  }
 }
-void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){
+Widget makeOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){
  Widget widget;widget.d={id,0,x,y,width,height,3};const auto blue=base[200*640+40],yellow=optionColor(252,252,0),cyan=optionColor(0,164,212),black=optionColor(0,16,32);if(!checkbox)loadOptionButtonArt();
  for(int frame=0;frame<3;frame++){std::vector<unsigned char> pixels(size_t(width)*height,blue);auto put=[&](int xx,int yy,unsigned char c){if(xx>=0&&xx<width&&yy>=0&&yy<height)pixels[size_t(yy)*width+xx]=c;};
   if(checkbox){const auto inner=frame==1?yellow:optionColor(0,124,172),outer=frame==1?yellow:cyan;for(int yy=7;yy<28;yy++)for(int xx=3;xx<24;xx++)put(xx,yy,black);for(int yy=5;yy<26;yy++)for(int xx=1;xx<22;xx++)if(xx==1||xx==21||yy==5||yy==25)put(xx,yy,outer);for(int yy=6;yy<25;yy++)for(int xx=2;xx<21;xx++)if(xx==2||xx==20||yy==6||yy==24)put(xx,yy,inner);}
@@ -50,7 +50,10 @@ void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false
    border(optionButtonArt[frame==2?2:0]);if(frame==1)border(optionButtonArt[1]);
   }
   widget.frames.push_back(std::move(pixels));
- }widgets.push_back(std::move(widget));
+ }return widget;
+}
+void addOptionButton(int id,int x,int y,int width,int height,bool checkbox=false){
+ widgets.push_back(makeOptionButton(id,x,y,width,height,checkbox));
 }
 void maskArrowCorners(std::vector<unsigned char>& pixels,const std::vector<unsigned char>& normal,int width,int height)const{for(int y=0;y<height;y++){int first=width,last=-1;for(int x=0;x<width;x++){const int k=normal[size_t(y)*width+x]*3;if(palette[k]>16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){first=std::min(first,x);last=std::max(last,x);}}for(int x=0;x<width;x++){const int k=pixels[size_t(y)*width+x]*3;if(x<first-1||x>last+1||((x<first||x>last)&&palette[k+2]>palette[k]&&palette[k+1]>palette[k]+16))pixels[size_t(y)*width+x]=0;}}}
 bool optionButtonCutout(int id)const{return id==302||(screen==11&&(id==102||id==103||id==106||id==107||(id>=410&&id<=413)))||(screen==30&&id>=500&&id<507)||(screen==31&&(id==801||id==802));}
@@ -71,14 +74,18 @@ void useOptionXSurround(int id,bool keepIcon){
 void loadGalleryThumbnails(){
  for(int i=0;i<7;i++){if(!galleryThumbs[i].empty())continue;const auto path=enhancedMoviePath(assetRoot.parent_path(),galleryMovies[i]);if(!fs::is_regular_file(path))continue;try{EnhancedMovie movie(path);for(int n=0;n<90&&movie.next();n++)if(movie.timestamp>=10000000)break;if(movie.pixels.empty())continue;auto& pixels=galleryThumbs[i];pixels.assign(128*44,base[200*640+40]);const double ratio=std::min(128.0/movie.width,44.0/movie.height);const int w=std::max(1,int(movie.width*ratio)),h=std::max(1,int(movie.height*ratio));for(int y=0;y<h;y++)for(int x=0;x<w;x++){const size_t source=(size_t(std::min(int(movie.height)-1,int(y/ratio)))*movie.width+std::min(int(movie.width)-1,int(x/ratio)))*4;pixels[size_t((44-h)/2+y)*128+(128-w)/2+x]=optionColor(movie.pixels[source+2],movie.pixels[source+1],movie.pixels[source]);}}catch(const std::exception&){galleryThumbs[i].clear();}}
 }
-void loadOptionsScreen(int next){
- if(next==30&&galleryLoadingFrame)galleryLoadingFrame();
- requestedLevel=-1;cancelDrag();screen=next;base=read(assetRoot/"base.idx",640*480);const auto blue=base[200*640+40];const auto originalTank=read(assetRoot/"widget_6_0.idx",111*127);blit(base,originalTank,265,16,111,127,false);const auto originalHeader=base;for(int y=160;y<417;y++)for(int x=37;x<603;x++)base[size_t(y)*640+x]=blue;
+std::vector<uint8_t> makeOptionsBackdrop(){
+ auto base=read(assetRoot/"base.idx",640*480);const auto blue=base[200*640+40];const auto originalTank=read(assetRoot/"widget_6_0.idx",111*127);blit(base,originalTank,265,16,111,127,false);const auto originalHeader=base;for(int y=160;y<417;y++)for(int x=37;x<603;x++)base[size_t(y)*640+x]=blue;
  // Same accepted banner/shadow contours used by the pause artwork; clear only old button placeholders.
  std::array<int,640> bannerBottom{};bannerBottom.fill(-1);for(int x=36;x<609;x++)for(int y=40;y<160;y++){const int k=base[size_t(y)*640+x]*3;if(palette[k]>=16&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2)bannerBottom[x]=y;}
  for(int x=36;x<609;x++){const int bottom=bannerBottom[x],shadowBottom=(x>=240&&x<=400)?std::max(bottom,bannerBottom[640-x]):bottom;const int shadowEnd=((x>=48&&x<=250)||(x>=390&&x<=590))?125:shadowBottom+2;for(int y=120;y<160;y++)if(y>shadowEnd)base[size_t(y)*640+x]=blue;else if(y>bottom)base[size_t(y)*640+x]=0;}
  constexpr std::array<int,17> leftCleanup{{122,123,123,123,123,123,124,124,124,124,124,124,124,124,124,124,124}};constexpr std::array<int,21> rightCleanup{{124,124,124,124,124,124,124,124,124,124,124,123,123,123,122,122,122,121,121,120,120}};auto cleanEdge=[&](int first,const auto& contour){for(size_t i=0;i<contour.size();i++){const int x=first+int(i);for(int y=120;y<=126;y++)if(y>bannerBottom[x])base[size_t(y)*640+x]=y<=contour[i]?0:blue;}};cleanEdge(40,leftCleanup);cleanEdge(584,rightCleanup);
- for(int y=126;y<160;y++)for(int x=253;x<386;x++)base[size_t(y)*640+x]=blue;for(int y=120;y<160;y++){int left=640,right=-1;for(int x=250;x<=390;x++){const int k=originalHeader[size_t(y)*640+x]*3;if(palette[k]>0&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){left=std::min(left,x);right=std::max(right,x);}}if(right>=left){for(int x=std::max(253,left-1);x<=std::min(385,right+1);x++)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}else for(int x=300;x<=340;x++)if(originalHeader[size_t(y)*640+x]!=blue)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}widgets.clear();
+ for(int y=126;y<160;y++)for(int x=253;x<386;x++)base[size_t(y)*640+x]=blue;for(int y=120;y<160;y++){int left=640,right=-1;for(int x=250;x<=390;x++){const int k=originalHeader[size_t(y)*640+x]*3;if(palette[k]>0&&palette[k]>palette[k+1]*2&&palette[k]>palette[k+2]*2){left=std::min(left,x);right=std::max(right,x);}}if(right>=left){for(int x=std::max(253,left-1);x<=std::min(385,right+1);x++)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}else for(int x=300;x<=340;x++)if(originalHeader[size_t(y)*640+x]!=blue)base[size_t(y)*640+x]=originalHeader[size_t(y)*640+x];}
+ return base;
+}
+void loadOptionsScreen(int next){
+ if(next==30&&galleryLoadingFrame)galleryLoadingFrame();
+ requestedLevel=-1;cancelDrag();screen=next;base=makeOptionsBackdrop();widgets.clear();
  Widget emblemWidget;emblemWidget.d=defs[0];for(int i=0;i<10;i++)emblemWidget.frames.push_back(read(assetRoot/("widget_6_"+std::to_string(i)+".idx"),111*127));widgets.push_back(std::move(emblemWidget));
  if(screen==11){for(auto d:soundDefs){if(d.id==110||d.id==332||d.id==109)continue;const bool music=d.id>=101&&d.id<=104;const int oldWidth=d.w,oldHeight=d.h;d.x=115+int(std::lround((d.x-186)*.7));d.y=(music?186:228)+int(std::lround((d.y-(music?178:262))*.7));d.w=int(std::lround(d.w*.7));d.h=int(std::lround(d.h*.7));if(d.type==6)d.x+=5;if(d.type==5)d.x-=5;Widget w;w.d=d;for(int frame=0;frame<d.count;frame++){auto source=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_"+std::to_string(frame)+".idx"),size_t(oldWidth)*oldHeight);if(d.type==5||d.type==6){const auto normal=read(assetRoot/"sound-options"/("widget_"+std::to_string(d.id)+"_0.idx"),size_t(oldWidth)*oldHeight);maskArrowCorners(source,normal,oldWidth,oldHeight);}std::vector<unsigned char> scaled(size_t(d.w)*d.h);for(int y=0;y<d.h;y++)for(int x=0;x<d.w;x++)scaled[size_t(y)*d.w+x]=source[size_t(y*oldHeight/d.h)*oldWidth+x*oldWidth/d.w];w.frames.push_back(std::move(scaled));}widgets.push_back(std::move(w));}setOptionSliderX(101,186+int(208*musicVolume/100.0));setOptionSliderX(105,186+int(208*fxVolume/100.0));addOptionButton(412,80,276,230,52);addOptionButton(413,80,340,230,52);addOptionButton(410,330,276,230,52);addOptionButton(411,330,340,230,52);}
  else if(screen==30){for(int i=0;i<7;i++)addOptionButton(500+i,64+(i%3)*176,184+(i/3)*70,160,68);loadGalleryThumbnails();}

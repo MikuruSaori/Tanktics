@@ -11,6 +11,7 @@
 struct WorldThunderstorm {
  double time=0,nextFlash=4,flashAt=-100,thunderAt=-1,intensity=0,rainTravel=0,rainPhase=0,exitWet=0,impactTravelOrigin=0;uint32_t rainSeed=1,randomState=0x71c39e25u;bool active=false,departing=false;mutable bool impactsArrived=false;SDL_AudioStream* stream=nullptr;SDL_AudioStream* rainStream=nullptr;
  bool forecastReady=false,forecastOption=false;double forecastClock=0,nextStorm=0,stormUntil=0;uint32_t forecastRandom=1;
+ uint32_t thunderSerial=0;
  struct TankDrip{int slot,emitter;uint64_t generation;int64_t cycle;double born,x,y,ground;};std::vector<TankDrip> tankDrips;
  std::array<double,3> tankDripPoint(int slot,uint64_t generation,int emitter,int64_t cycle,double age,double x,double y,double ground){auto found=std::find_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return p.slot==slot&&p.generation==generation&&p.emitter==emitter&&p.cycle==cycle;});if(found==tankDrips.end()){tankDrips.push_back({slot,emitter,generation,cycle,time-age,x,y,ground});return {x,y,ground};}return {found->x,found->y,found->ground};}
  const TankDrip* existingTankDrip(int slot,uint64_t generation,int emitter,int64_t cycle)const{auto found=std::find_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return p.slot==slot&&p.generation==generation&&p.emitter==emitter&&p.cycle==cycle;});return found==tankDrips.end()?nullptr:&*found;}
@@ -36,6 +37,7 @@ struct WorldThunderstorm {
  void inherit(WorldThunderstorm& other){if(stream)SDL_DestroyAudioStream(stream);if(rainStream)SDL_DestroyAudioStream(rainStream);time=other.time;nextFlash=other.nextFlash;flashAt=other.flashAt;thunderAt=other.thunderAt;intensity=other.intensity;rainTravel=other.rainTravel;rainPhase=other.rainPhase;exitWet=other.exitWet;departing=other.departing;impactTravelOrigin=other.impactTravelOrigin;impactsArrived=other.impactsArrived;rainSeed=other.rainSeed;randomState=other.randomState;active=other.active;forecastReady=other.forecastReady;forecastOption=other.forecastOption;forecastClock=other.forecastClock;nextStorm=other.nextStorm;stormUntil=other.stormUntil;forecastRandom=other.forecastRandom;stream=std::exchange(other.stream,nullptr);rainStream=std::exchange(other.rainStream,nullptr);tankDrips.clear();other.active=false;}
  // Finish the six-second darkening, hold three seconds, then fade rain in.
  double rainIntensity()const{return rainPhase<=9.+1e-8?0:std::min(intensity,std::clamp((rainPhase-9.)/6.,0.,1.));}
+ double rainTravelRate()const{const double wet=rainIntensity();return wet>0?.3+.7*wet:0;}
  // Hold all storm shading while rain stops, then fade lighting back to clear.
  double wetLightingIntensity()const{return departing?exitWet*intensity:rainIntensity();}
  // Ease rainfall without quantizing quiet menu volumes.
@@ -45,14 +47,33 @@ struct WorldThunderstorm {
   const double step=paused?0:std::clamp(dt,0.,.1);if(enabled){if(departing&&rainIntensity()<=0){rainPhase=6*intensity;impactsArrived=false;impactTravelOrigin=rainTravel;}departing=false;intensity=std::min(1.,intensity+step/6);}else{if(!departing){exitWet=intensity>0?rainIntensity()/intensity:0;departing=true;}if(rainIntensity()>0)rainPhase=std::max(9.,std::min(15.,rainPhase)-step);else intensity=std::max(0.,intensity-step/8);}if(intensity<1e-9)intensity=0;if(intensity>1-1e-9)intensity=1;
   if(!enabled&&intensity<=0){active=false;tankDrips.clear();time=rainTravel=rainPhase=exitWet=impactTravelOrigin=0;departing=false;impactsArrived=false;nextFlash=4;flashAt=-100;thunderAt=-1;if(stream)SDL_ClearAudioStream(stream);rainAudio(0,true);return;}
   const int effective=int(std::lround(volume*intensity));if(stream){SDL_SetAudioStreamGain(stream,std::clamp(effective/128.f,0.f,1.f)*.45f);if(paused)SDL_PauseAudioStreamDevice(stream);else SDL_ResumeAudioStreamDevice(stream);}rainAudio(float(volume*rainAudioEnvelope()),paused);if(paused)return;
-  time+=step;if(enabled)rainPhase+=step;rainTravel+=rainIntensity()>0?step*(.3+.7*rainIntensity()):0;tankDrips.erase(std::remove_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return time-p.born>.5;}),tankDrips.end());
+  time+=step;if(enabled)rainPhase+=step;rainTravel+=step*rainTravelRate();tankDrips.erase(std::remove_if(tankDrips.begin(),tankDrips.end(),[&](const auto& p){return time-p.born>.5;}),tankDrips.end());
   if(enabled&&rainIntensity()>0&&time>=nextFlash){flashAt=time;thunderAt=time+.45+random()%110/100.;nextFlash=time+7+random()%900/100.;}
-  if(thunderAt>=0&&time>=thunderAt){thunderAt=-1;if(effective>0){if(!stream&&(SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)){SDL_AudioSpec spec{SDL_AUDIO_F32,1,22050};stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);}if(stream){SDL_ClearAudioStream(stream);SDL_SetAudioStreamGain(stream,std::clamp(effective/128.f,0.f,1.f)*.45f);const auto& clip=thunder();SDL_PutAudioStreamData(stream,clip.data(),int(clip.size()*sizeof(float)));SDL_ResumeAudioStreamDevice(stream);}}}
+  if(thunderAt>=0&&time>=thunderAt){thunderAt=-1;++thunderSerial;playThunder(effective);}
+ }
+ void playThunder(int effective){
+  if(effective<=0)return;
+  if(!stream&&(SDL_WasInit(SDL_INIT_AUDIO)&SDL_INIT_AUDIO)){
+   SDL_AudioSpec spec{SDL_AUDIO_F32,1,22050};
+   stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);
+  }
+  if(!stream)return;
+  SDL_ClearAudioStream(stream);
+  SDL_SetAudioStreamGain(stream,std::clamp(effective/128.f,0.f,1.f)*.45f);
+  const auto& clip=thunder();
+  SDL_PutAudioStreamData(stream,clip.data(),int(clip.size()*sizeof(float)));
+  SDL_ResumeAudioStreamDevice(stream);
  }
  double flash()const{const double age=(time-flashAt)*.75;return age>=0&&age<.09?1-age/.09:age>=.14&&age<.27?.65*(1-(age-.14)/.13):0;}
  // Authored storm material treatment, scoped to Future motors and boss body graphics.
  static bool bossLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;return detailLightPixel(c)||(std::min({r,g,b})>=128&&std::max({r,g,b})>=176)||(r>=24&&r>=g&&r>=b+16)||(std::min({r,g,b})>=64&&std::max({r,g,b})-std::min({r,g,b})<=64&&r+8>=g);}
  static bool buttonLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255,high=std::max({r,g,b}),low=std::min({r,g,b});return (high>=80&&high-low>=48)||low>=208;}
+ static constexpr uint8_t flameMaterial=7;
+ static bool flameLightPixel(uint32_t color){
+  const int r=(color>>16)&255,g=(color>>8)&255,b=color&255;
+  return (r>=176&&g>=110&&r+24>=g&&g>=b+24)||
+         (r>=208&&g>=190&&b>=160&&r+16>=b);
+ }
  static bool detailLightPixel(uint32_t c){const int r=(c>>16)&255,g=(c>>8)&255,b=c&255,high=std::max({r,g,b}),low=std::min({r,g,b});return (high>=192&&high-low>=80)||low>=240;}
  static uint32_t hash(uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;return n^(n>>16);}
  // A deterministic field in projected map coordinates. Moving the view only
@@ -89,10 +110,53 @@ struct WorldThunderstorm {
   if(!active||!pixels||view.w<=0||view.h<=0)return;const int flashValue=int(flash()*256);const double darkness=intensity*(1-flashValue/256.);
   // Lightning lifts the storm tint back to the unmodified scene, never white.
   const double wetDarkness=30*wetLightingIntensity()*(1-flashValue/256.);const int shade=256-int(std::lround(88*darkness+wetDarkness));const int opacity=int(std::lround(152*rainIntensity()));if(palette&&palette->size()==256)prepareRainPalette(*palette,opacity,shade);else palette=nullptr;
-  const auto coverage=[&](int x,int y)->uint8_t{if(!emission||emissionWidth<=0||emissionSource.w<=0||emissionSource.h<=0)return 0;const int sx=emissionSource.x+(x-view.x)*emissionSource.w/view.w,sy=emissionSource.y+(y-view.y)*emissionSource.h/view.h;const size_t at=size_t(sy)*emissionWidth+sx;return sx>=0&&sx<emissionWidth&&sy>=0&&at<emission->size()?(*emission)[at]:0;};
-  // Coverage6 is a ground splash with modest shade relief, not an emissive object.
-  for(int y=view.y;y<view.y+view.h;++y){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(y)*pitch);for(int x=view.x;x<view.x+view.w;++x){const auto kind=coverage(x,y);if(kind&&kind!=6)continue;const int lighting=kind==6?256-(256-shade)*3/4:shade;const auto c=row[x];row[x]=(c&0xff000000u)|((((c>>16)&255)*lighting/256)<<16)|((((c>>8)&255)*lighting/256)<<8)|((c&255)*lighting/256);}}
+  const bool masked=emission&&emissionWidth>0&&emissionSource.w>0&&emissionSource.h>0;
+  const int maskHeight=masked?int(emission->size()/emissionWidth):0;
+  const bool maskInside=masked&&emissionSource.x>=0&&emissionSource.y>=0&&
+     emissionSource.x+emissionSource.w<=emissionWidth&&emissionSource.y+emissionSource.h<=maskHeight;
+  const bool sameSize=maskInside&&emissionSource.w==view.w&&emissionSource.h==view.h;
+  std::vector<int> scaledColumns;
+  if(masked&&!sameSize){
+   scaledColumns.resize(view.w);
+   for(int column=0;column<view.w;++column){
+    const int x=emissionSource.x+column*emissionSource.w/view.w;
+    scaledColumns[column]=x>=0&&x<emissionWidth?x:-1;
+   }
+  }
+  const auto maskRow=[&](int row)->const uint8_t*{
+   if(!masked)return nullptr;
+   const int y=emissionSource.y+(sameSize?row:row*emissionSource.h/view.h);
+   if(y<0||y>=maskHeight)return nullptr;
+   return emission->data()+size_t(y)*emissionWidth+(sameSize?emissionSource.x:0);
+  };
+  const auto coverage=[&](int x,int y)->uint8_t{
+   const auto* row=maskRow(y-view.y);
+   if(!row)return 0;
+   const int column=sameSize?x-view.x:scaledColumns[x-view.x];
+   return column>=0?row[column]:0;
+  };
+  // Red and blue can share a multiply because their eight-bit products fit
+  // separately in the two 16-bit lanes. Coverage 6 is a partly lit splash.
+  const int splashShade=256-(256-shade)*3/4;
+  const auto dim=[](uint32_t color,unsigned light){
+   return (color&0xff000000u)|(((color&0x00ff00ffu)*light>>8)&0x00ff00ffu)|
+          (((color&0x0000ff00u)*light>>8)&0x0000ff00u);
+  };
+  if(shade!=256)for(int y=0;y<view.h;++y){
+   auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(view.y+y)*pitch)+view.x;
+   const auto* mask=maskRow(y);
+   if(!mask){for(int x=0;x<view.w;++x)row[x]=dim(row[x],shade);continue;}
+   if(sameSize){
+    for(int x=0;x<view.w;++x)if(!mask[x]||mask[x]==6)row[x]=dim(row[x],mask[x]==6?splashShade:shade);
+   }else{
+    for(int x=0;x<view.w;++x){
+     const int column=scaledColumns[x];
+     const auto kind=column>=0?mask[column]:0;
+     if(!kind||kind==6)row[x]=dim(row[x],kind==6?splashShade:shade);
+    }
+   }
+  }
   if(opacity<=0)return;
-  rainDrops(view,worldX,worldY,scale,[&](int,int,int,double,double,double x,double y){const int length=std::max(2,int(std::lround(14*scale)));for(int k=0;k<length;++k){const double tail=(length-1-k);const int xx=int(std::lround(x-tail*rainXSpeed/rainYSpeed)),yy=int(std::lround(y-tail));if(xx<view.x||xx>=view.x+view.w||yy<view.y||yy>=view.y+view.h||coverage(xx,yy)==2)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(yy)*pitch);const auto c=row[xx];const auto kind=coverage(xx,yy);if(palette){const auto& table=kind==6?rainBlendSplash:kind?rainBlendRaw:rainBlend;row[xx]=(*palette)[table[rainNearest[colorKey(c)]]];continue;}const auto ink=rainTintFor(c,kind==6?256-(256-shade)*3/4:kind?256:shade);row[xx]=(c&0xff000000u)|((((c>>16)&255)*(256-opacity)+((ink>>16)&255)*opacity)/256<<16)|((((c>>8)&255)*(256-opacity)+((ink>>8)&255)*opacity)/256<<8)|(((c&255)*(256-opacity)+(ink&255)*opacity)/256);}});
+  rainDrops(view,worldX,worldY,scale,[&](int,int,int,double,double,double x,double y){const int length=std::max(2,int(std::lround(14*scale)));for(int k=0;k<length;++k){const double tail=(length-1-k);const int xx=int(std::lround(x-tail*rainXSpeed/rainYSpeed)),yy=int(std::lround(y-tail));if(xx<view.x||xx>=view.x+view.w||yy<view.y||yy>=view.y+view.h)continue;const auto kind=coverage(xx,yy);if(kind==2)continue;auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+size_t(yy)*pitch);const auto c=row[xx];if(palette){const auto& table=kind==6?rainBlendSplash:kind?rainBlendRaw:rainBlend;row[xx]=(*palette)[table[rainNearest[colorKey(c)]]];continue;}const auto ink=rainTintFor(c,kind==6?256-(256-shade)*3/4:kind?256:shade);row[xx]=(c&0xff000000u)|((((c>>16)&255)*(256-opacity)+((ink>>16)&255)*opacity)/256<<16)|((((c>>8)&255)*(256-opacity)+((ink>>8)&255)*opacity)/256<<8)|(((c&255)*(256-opacity)+(ink&255)*opacity)/256);}});
  }
 };

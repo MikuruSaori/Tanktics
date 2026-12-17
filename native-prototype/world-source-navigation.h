@@ -159,8 +159,17 @@ inline bool sourcePlayerDestinationQuery(const LevelSimulation& sim,const Native
 inline bool sourcePlayerDestinationAdmitted(LevelSimulation& sim,const SourceMissionSystems* systems,int group,double x,double z){
  SourcePlayerDestinationProfile profile;if(!sourcePlayerDestinationPoint(sim,x,z)||!sourcePlayerDestinationProfile(sim,group,profile))return false;auto snapshot=sourceNavigationSnapshot(sim,systems);if(!snapshot.completeCurrent())return false;sim.navigationReservations.replaceMasks(snapshot.grid);std::optional<NativeNavigationGrid> storage;return profile.admits(sourceNavigationForTank(sim,snapshot,group,sim.navigationReservations.grid,storage),x,z);
 }
-inline bool sourceSelectedDestinationAdmitted(const LevelSimulation& sim,const SourceMissionSystems* systems,double x,double z){
- if(!sourcePlayerDestinationPoint(sim,x,z))return false;const auto groups=sim.drive.selectedGroups();if(groups.empty())return false;auto snapshot=sourceNavigationSnapshot(sim,systems);if(!snapshot.completeCurrent())return false;snapshot.grid.reservations=sim.navigationReservations.grid.reservations;for(int group:groups){std::optional<NativeNavigationGrid> storage;if(sourcePlayerDestinationQuery(sim,sourceNavigationForTank(sim,snapshot,group,snapshot.grid,storage),group,x,z))return true;}return false;
+inline bool sourceSelectedDestinationAdmitted(const LevelSimulation& sim,const SourceMissionSystems* systems,
+ const std::vector<int>& groups,double x,double z){
+ if(!sourcePlayerDestinationPoint(sim,x,z)||groups.empty())return false;
+ auto snapshot=sourceNavigationSnapshot(sim,systems);
+ if(!snapshot.completeCurrent())return false;
+ snapshot.grid.reservations=sim.navigationReservations.grid.reservations;
+ for(int group:groups){
+  std::optional<NativeNavigationGrid> storage;
+  if(sourcePlayerDestinationQuery(sim,sourceNavigationForTank(sim,snapshot,group,snapshot.grid,storage),group,x,z))return true;
+ }
+ return false;
 }
 inline void sourceSceneryMoveAdmissionTests(){
  int checks=0;const auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
@@ -195,7 +204,7 @@ inline void sourceSceneryMoveAdmissionTests(){
  throw std::runtime_error("TKT-114 fixture found no scenery/green admission witness");
 }
 inline void sourceSelectedTerrainCursorTests(){
- int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:0");auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(0));systems.audio.point=[](){return ContactVector{};};check(systems.skipCutscene()>0&&systems.control,"Terrain cursor uses actual StoneAge1 normal source startup");sim.physicalInput();sim.step();auto& c=level->components;auto& drive=sim.drive;std::vector<int> owned;for(const auto& a:sim.activation.assemblies)if(a.owner==sim.playerCarrier.owner&&drive.stats(a.group).active)owned.push_back(a.group);check(owned.size()>=2&&bool(sim.playerCursorDestinationAdmission),"Actual original local pair owns cursor destination admission");const int a=owned[0],b=owned[1];const auto ta=tankComposition(c,drive.data,a),tb=tankComposition(c,drive.data,b);check(ta.tracks>=0&&tb.tracks>=0,"Selected source pair provides genuine track actors");const int va=c.pieces[ta.tracks].variant,vb=c.pieces[tb.tracks].variant;c.pieces[ta.tracks].variant=0;c.pieces[tb.tracks].variant=3;auto snapshot=sourceNavigationSnapshot(sim,&systems);snapshot.grid.reservations=sim.navigationReservations.grid.reservations;check(snapshot.completeCurrent(),"Current authored scene supplies complete original destination masks");std::array<int,2> land{-1,-1},water{-1,-1};for(int x=1;x<127;x++)for(int z=1;z<127;z++){const auto mask=snapshot.grid.mask(x,z);if(mask&0xf0000u)continue;const bool aa=sourcePlayerDestinationQuery(sim,snapshot.grid,a,x+.25,z+.25),bb=sourcePlayerDestinationQuery(sim,snapshot.grid,b,x+.25,z+.25);if(land[0]<0&&aa&&bb)land={x,z};if(water[0]<0&&!aa&&bb&&(mask&0x40u)&&!(mask&0x4000u))water={x,z};}check(land[0]>=0&&water[0]>=0,"Actual level has supported land and a basic-track-blocked amphibious destination");check(drive.select(c.stacks[a].back()),"Normal source selection chooses the basic tread tank");auto hover=[&](const auto& cell){sim.carrier.x=cell[0]+.25;sim.carrier.z=cell[1]+.25;sim.commitNativeCarrierBasePoses();sim.context={0,-1,{sim.carrier.x,0,sim.carrier.z}};return sim.contextCursorSelector();};const auto masks=sim.navigationReservations.grid.masks;const auto claims=sim.navigationReservations.grid.reservations;const auto seed=sim.physics.randomState;const auto pending=systems.nativeCombat->commands.pendingCount;check(hover(land)==0x4011&&hover(water)<0,"Original local admission shows green on safe land and hides it for basic treads at water");check(sim.navigationReservations.grid.masks==masks&&sim.navigationReservations.grid.reservations==claims&&sim.physics.randomState==seed&&systems.nativeCombat->commands.pendingCount==pending,"Repeated cursor queries change no navigation masks reservations commands or RNG");check(drive.selectClick(c.stacks[b].back(),true)&&drive.selectedGroups().size()==2&&hover(water)==0x4011,"Original4403a0 ANY-selected rule accepts the capable amphibious member");check(drive.select(c.stacks[a].back())&&hover(water)<0,"Returning to basic-only selection removes unsupported green cursor");sim.attackHeld=true;check(sim.canAttackContext()&&sim.contextCursorSelector()==0x4013,"Forced point-attack cursor remains independent of movement eligibility");sim.attackHeld=false;const auto started=SDL_GetPerformanceCounter();int admitted=0;for(int repeat=0;repeat<64;repeat++)admitted+=sourceSelectedDestinationAdmitted(sim,&systems,land[0]+.25,land[1]+.25);const double micros=double(SDL_GetPerformanceCounter()-started)*1000000.0/double(SDL_GetPerformanceFrequency())/64;check(admitted==64,"Repeated timed cursor reads preserve actual local admission");std::cout<<"Selected terrain cursor query average_us="<<micros<<" samples=64\n";c.pieces[ta.tracks].variant=va;c.pieces[tb.tracks].variant=vb;std::cout<<checks<<" actual StoneAge1 selected terrain cursor capability/multiple-selection/nonmutation checks passed; land="<<land[0]<<","<<land[1]<<" water="<<water[0]<<","<<water[1]<<"\n";
+ int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};auto level=std::make_unique<LoadedLevel>("L:0");auto owner=std::make_unique<LevelSimulation>(*level,true);auto& sim=*owner;sim.initializePlayableLevelEffects();SourceMissionSystems systems(sim,sourcePlayableMissionProfile(0));systems.audio.point=[](){return ContactVector{};};check(systems.skipCutscene()>0&&systems.control,"Terrain cursor uses actual StoneAge1 normal source startup");sim.physicalInput();sim.step();auto& c=level->components;auto& drive=sim.drive;std::vector<int> owned;for(const auto& a:sim.activation.assemblies)if(a.owner==sim.playerCarrier.owner&&drive.stats(a.group).active)owned.push_back(a.group);check(owned.size()>=2&&bool(sim.playerCursorDestinationAdmission),"Actual original local pair owns cursor destination admission");const int a=owned[0],b=owned[1];const auto ta=tankComposition(c,drive.data,a),tb=tankComposition(c,drive.data,b);check(ta.tracks>=0&&tb.tracks>=0,"Selected source pair provides genuine track actors");const int va=c.pieces[ta.tracks].variant,vb=c.pieces[tb.tracks].variant;c.pieces[ta.tracks].variant=0;c.pieces[tb.tracks].variant=3;auto snapshot=sourceNavigationSnapshot(sim,&systems);snapshot.grid.reservations=sim.navigationReservations.grid.reservations;check(snapshot.completeCurrent(),"Current authored scene supplies complete original destination masks");std::array<int,2> land{-1,-1},water{-1,-1};for(int x=1;x<127;x++)for(int z=1;z<127;z++){const auto mask=snapshot.grid.mask(x,z);if(mask&0xf0000u)continue;const bool aa=sourcePlayerDestinationQuery(sim,snapshot.grid,a,x+.25,z+.25),bb=sourcePlayerDestinationQuery(sim,snapshot.grid,b,x+.25,z+.25);if(land[0]<0&&aa&&bb)land={x,z};if(water[0]<0&&!aa&&bb&&(mask&0x40u)&&!(mask&0x4000u))water={x,z};}check(land[0]>=0&&water[0]>=0,"Actual level has supported land and a basic-track-blocked amphibious destination");check(drive.select(c.stacks[a].back()),"Normal source selection chooses the basic tread tank");auto hover=[&](const auto& cell){sim.carrier.x=cell[0]+.25;sim.carrier.z=cell[1]+.25;sim.commitNativeCarrierBasePoses();sim.context={0,-1,{sim.carrier.x,0,sim.carrier.z}};return sim.contextCursorSelector();};const auto masks=sim.navigationReservations.grid.masks;const auto claims=sim.navigationReservations.grid.reservations;const auto seed=sim.physics.randomState;const auto pending=systems.nativeCombat->commands.pendingCount;check(hover(land)==0x4011&&hover(water)<0,"Original local admission shows green on safe land and hides it for basic treads at water");check(sim.navigationReservations.grid.masks==masks&&sim.navigationReservations.grid.reservations==claims&&sim.physics.randomState==seed&&systems.nativeCombat->commands.pendingCount==pending,"Repeated cursor queries change no navigation masks reservations commands or RNG");check(drive.selectClick(c.stacks[b].back(),true)&&drive.selectedGroups().size()==2&&hover(water)==0x4011,"Original4403a0 ANY-selected rule accepts the capable amphibious member");check(drive.select(c.stacks[a].back())&&hover(water)<0,"Returning to basic-only selection removes unsupported green cursor");sim.attackHeld=true;check(sim.canAttackContext()&&sim.contextCursorSelector()==0x4013,"Forced point-attack cursor remains independent of movement eligibility");sim.attackHeld=false;const auto started=SDL_GetPerformanceCounter();int admitted=0;for(int repeat=0;repeat<64;repeat++)admitted+=sourceSelectedDestinationAdmitted(sim,&systems,drive.selectedGroups(),land[0]+.25,land[1]+.25);const double micros=double(SDL_GetPerformanceCounter()-started)*1000000.0/double(SDL_GetPerformanceFrequency())/64;check(admitted==64,"Repeated timed cursor reads preserve actual local admission");std::cout<<"Selected terrain cursor query average_us="<<micros<<" samples=64\n";c.pieces[ta.tracks].variant=va;c.pieces[tb.tracks].variant=vb;std::cout<<checks<<" actual StoneAge1 selected terrain cursor capability/multiple-selection/nonmutation checks passed; land="<<land[0]<<","<<land[1]<<" water="<<water[0]<<","<<water[1]<<"\n";
 }
 inline void sourcePointApproachTests(){
  int checks=0;auto check=[&](bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);};
@@ -299,10 +308,22 @@ struct SourceNativePathDescriptors {
 //normal mission integration; horizontal forces remain the existing actuator.
 struct SourceNativeNavigation {
  SourceNativeCombat& controller;SourceMissionSystems& systems;LevelSimulation& sim;SourceNativePathDescriptors paths;
+ // Smart routing must not hold a functional tank at an unreachable waypoint.
+ // Count native updates with no approach only after steering has aligned.
+ struct MotionProgress {
+  uint64_t route=0,tick=0;int32_t best=0;unsigned stalled=0;bool known=false;
+  bool sample(uint64_t now,uint64_t version,int32_t distance,bool eligible){
+   if(!eligible){*this={};return false;}
+   if(known&&route==version&&tick==now)return false;
+   if(!known||route!=version||now!=tick+1){route=version;tick=now;best=distance;stalled=0;known=true;return false;}
+   tick=now;if(distance+0x1000<best){best=distance;stalled=0;}else ++stalled;
+   return stalled>=40;
+  }
+ };
  // Always-on receiver docking uses the existing route and steering owners.
  struct ReceiverDock {int slot=-1;WorldActorLedger::Handle cargo;double intentX=0,intentZ=0,x=0,z=0;unsigned attempts=0,ticks=0;uint16_t yaw=0;bool precision=false,finalLeg=false,orienting=false;};
  std::vector<ReceiverDock> receiverDocks;std::vector<std::array<double,2>> receiverSlots;
- struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;};std::vector<Cursor> cursors;
+ struct Cursor {WorldActorLedger::Handle actor;uint16_t node=0xffff;bool fresh=true;unsigned congestionWait=0,congestionWaits=0,gateWait=0,gateWaits=0;std::vector<WorldActorLedger::Handle> gateOffers,gateSuppressed;NativeWaypointArrival arrival;MotionProgress progress;bool nativeRecovery=false;unsigned recoveries=0;};std::vector<Cursor> cursors;
  SourceNativeNavigation(SourceNativeCombat& c,SourceMissionSystems& m):controller(c),systems(m),sim(c.sim),paths(sim){if(sim.level.def.index==23)for(const auto& record:systems.actors.data.program.records)for(const auto& condition:record.conditions)if(condition.opcode==90&&condition.args.size()==4&&condition.args[0]==43){const std::array<double,2> point{{double(condition.args[1]),double(condition.args[2])}};if(std::find(receiverSlots.begin(),receiverSlots.end(),point)==receiverSlots.end())receiverSlots.push_back(point);}if(!receiverSlots.empty()){if(sim.playerReceiverSocketDestination)throw std::runtime_error("Receiver socket input already owned");sim.playerReceiverSocketDestination=[this](int group,double x,double z){if(receiverSlotAt(x,z)<0)return false;const auto eligible=[&](int candidate){return candidate>=0&&candidate<int(sim.tanks.size())&&sim.tanks[candidate].attachment.owner==sim.playerCarrier.owner&&sim.actors.valid(receiverCargo(candidate));};if(group>=0)return eligible(group);for(int selected:sim.drive.selectedGroups())if(eligible(selected))return true;return false;};}paths.smartPlanningGrid=[this](int group,const auto& snapshot,const auto& grid,auto& out){return prepareSmartPlanningGrid(group,snapshot,grid,out);};}
  ~SourceNativeNavigation(){if(!receiverSlots.empty())sim.playerReceiverSocketDestination={};}
  WorldActorLedger::Handle receiverCargo(int group)const{
@@ -317,12 +338,12 @@ struct SourceNativeNavigation {
  }
  static int receiverHeadingError(uint16_t a,uint16_t b){return std::abs(((int(a)-int(b)+2048)&4095)-2048);}
  Cursor& cursor(int group){if(group>=int(cursors.size()))cursors.resize(group+1);auto& row=cursors[group];const auto actor=sim.actorOwners.wrapper(group);if(row.actor.slot!=actor.slot||row.actor.generation!=actor.generation){row={};row.actor=actor;}return row;}
- void cancel(int group){if(group<int(receiverDocks.size()))receiverDocks[group]={};paths.cancel(sim.actorOwners.wrapper(group));cursor(group).node=0xffff;cursor(group).fresh=true;}
+ void cancel(int group){if(group<int(receiverDocks.size()))receiverDocks[group]={};paths.cancel(sim.actorOwners.wrapper(group));auto& current=cursor(group);current.node=0xffff;current.fresh=true;current.progress={};current.nativeRecovery=false;}
  // Smart Tanks uses the same occupancy rules with known physical blockers up front.
  // Native D planning deliberately omits some objects that the later C scan rejects.
  // Promote those actor bits only in this planning copy; never change terrain or physics.
  bool prepareSmartPlanningGrid(int group,const SourceNavigationSnapshot& snapshot,const NativeNavigationGrid& original,std::optional<NativeNavigationGrid>& out){
-  if(!controller.smartTanksEnabled||controller.get(group).missionAssault||!sim.actorReady(group)||!snapshot.completeCurrent())return false;
+  if(!controller.smartTanksEnabled||controller.get(group).missionAssault||!sim.actorReady(group)||cursor(group).nativeRecovery||!snapshot.completeCurrent())return false;
   observeSmartGates(group);const auto& offers=cursor(group).gateOffers;out=original;out->clearActors();
   SourcePlayerDestinationProfile profile;const bool pushParts=sim.tankPartPushing&&sourcePlayerDestinationProfile(sim,group,profile);
   const auto cohort=group<int(controller.states.size())?controller.states[group].cohort:nullptr;
@@ -427,11 +448,22 @@ struct SourceNativeNavigation {
   state.goal={true,dock.x,dock.z,0,{}};state.cohort.reset();state.cohortGoal={};state.cohortSatisfied=false;
   flags=(flags&~0x1c00u)|0x210u;cursor(group).fresh=true;
  }
+ // Retry the unchanged order with the native planner for this route only.
+ // This automates the successful Smart-off escape without changing the option,
+ // target, arrival region, native steering, collisions, or another tank's AI.
+ bool recoverStalledWaypoint(int group,SourceNativeCombat::State& state,int32_t distance){
+  auto& current=cursor(group);auto& modes=sim.tanks[group].modes;auto& order=sim.drive.orders[group];const auto* root=sim.nativeTankContactPose(group);
+  const bool eligible=controller.smartTanksEnabled&&!sim.paused&&!state.missionAssault&&!current.nativeRecovery&&state.path&&root&&(modes.flags&0x40u)&&!(modes.flags&0x03000010u)&&modes.desiredSpeed>0&&order.nativePath&&order.result==DrivePathResult::Moving&&receiverHeadingError(uint16_t(root->pose.angles[1]),modes.desiredHeading)<=64;
+  if(!current.progress.sample(sim.level.powerupTicks,order.routeVersion,distance,eligible))return false;
+  current.progress={};current.nativeRecovery=true;++current.recoveries;paths.cancel(state.actor);controller.clearWaypoint(group);
+  if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Smart route recovery lost native motor owners");
+  modes.flags=(modes.flags&~0x1c00u)|0x210u;current.fresh=false;state.path=false;state.propulsionRoute=0;order.route.clear();order.speed=0;order.commanded=false;order.result=DrivePathResult::Pending;return true;
+ }
  void step(int group,SourceNativeCombat::State& state){
   alignReceiver(group,state);
   auto& flags=sim.tanks[group].modes.flags;auto& current=cursor(group);auto* row=paths.forActor(state.actor);if(!row)throw std::runtime_error("Missing live native path descriptor");auto& order=sim.drive.orders[group];
   if(flags&0x200u){
-   controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path initialization lost motor owners");row->path.cancel();flags=(flags&~0x1a00u)|0x410u;state.path=false;state.propulsionRoute=0;current.node=0xffff;current.congestionWait=0;current.gateWait=0;if(current.fresh){current.gateOffers.clear();current.gateSuppressed.clear();}observeSmartGates(group);const auto goal=state.goal;
+   controller.clearWaypoint(group);if(!sim.stopPlayableMovementMotors(group))throw std::runtime_error("Native path initialization lost motor owners");row->path.cancel();flags=(flags&~0x1a00u)|0x410u;state.path=false;state.propulsionRoute=0;current.node=0xffff;current.congestionWait=0;current.gateWait=0;if(current.fresh){current.gateOffers.clear();current.gateSuppressed.clear();current.nativeRecovery=false;current.progress={};}observeSmartGates(group);const auto goal=state.goal;
    if(!goal.valid||!goal.region.valid()){finish(group,state,false);return;}
    //4b4880 resets the two private arrival words on a fresh point order;
    //4b2160 retries retain the accumulated blocked-waypoint tolerance.
@@ -465,7 +497,7 @@ struct SourceNativeNavigation {
     return;
    }
    if(!precision&&distance<=0x8000){controller.clearWaypoint(group);flags|=0x100u;/*4b2320 retains desired motion until the next node visit.*/}
-   else{int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
+   else{if(recoverStalledWaypoint(group,state,distance))return;int16_t heading;if(!NativeTankSteering::heading(target,own,distance,sim.level.meshes,heading))throw std::runtime_error("Native waypoint desired heading unavailable");if(heading!=0x1000){auto& modes=sim.tanks[group].modes;modes.desiredHeading=uint16_t(heading);const int32_t full=int32_t(std::trunc(sim.drive.maxSpeed(group,at.x,at.z)*65536));modes.desiredSpeed=std::min(distance,full);}}return;
   }
   controller.clearWaypoint(group);
   if(current.node==0xffff){current.node=0;if(!sim.startPlayableTankMotors(group))throw std::runtime_error("Native path cursor lost motor start owners");flags&=~0x10u;}
@@ -494,7 +526,7 @@ struct SourceNativeNavigation {
  // native one-solve update budget; unused budget checks one active route.
  struct Shortcut {WorldActorLedger::Handle actor;uint64_t allocation=0;};
  std::array<Shortcut,96> shortcuts{};std::vector<uint32_t> topology;unsigned topologyClock=0,shortcutCursor=0,shortcutChecks=0,shortcutChanges=0;
- bool activeRoute(int index){auto* row=paths.lookup(index);if(!row||(row->path.flags&15u)!=6u)return false;const int group=sim.actorOwners.wrapperForActor(row->actor);return group>=0&&group<int(controller.states.size())&&!controller.states[group].missionAssault&&controller.states[group].path&&(sim.tanks[group].modes.flags&0x400u)&&!(sim.tanks[group].modes.flags&0x200u);}
+ bool activeRoute(int index){auto* row=paths.lookup(index);if(!row||(row->path.flags&15u)!=6u)return false;const int group=sim.actorOwners.wrapperForActor(row->actor);return group>=0&&group<int(controller.states.size())&&!controller.states[group].missionAssault&&!cursor(group).nativeRecovery&&controller.states[group].path&&(sim.tanks[group].modes.flags&0x400u)&&!(sim.tanks[group].modes.flags&0x200u);}
  void observeShortcuts(const SourceNavigationSnapshot& snapshot){
   auto grid=snapshot.grid;grid.clearActors();
   for(const auto& row:snapshot.actors){

@@ -11,6 +11,24 @@ void trainingTextTests(const TrainingFont& font,const std::vector<std::string>& 
  std::vector<uint32_t> palette(256);for(int i=0;i<256;i++)palette[i]=0xff000000u|uint32_t(i);constexpr int stride=644;const uint32_t background=0xff804020u;
  std::vector<uint32_t> pixels(stride*480,background);font.draw("A",palette,pixels.data(),stride*4);const auto line=font.layout("A").front();const auto& glyph=font.glyphs['A'];
  for(int y=0;y<480;y++)for(int x=0;x<stride;x++){uint32_t expected=background;if(x>=line.x&&x<line.x+glyph.width&&y>=line.y&&y<line.y+glyph.height){const auto index=font.pixels[glyph.offset+size_t(y-line.y)*glyph.width+x-line.x];if(index)expected=palette[index];}check(pixels[size_t(y)*stride+x]==expected,"Original font texel coverage, colors and pitch");}
+ std::fill(pixels.begin(),pixels.end(),background);
+ constexpr int paneLeft=200,paneRight=436;
+ const auto narrow=font.layout("A\nM",paneRight,480,paneLeft);
+ font.draw("A\nM",palette,pixels.data(),stride*4,paneRight,480,std::string::npos,paneLeft);
+ bool leftAlignedAndClipped=true;
+ for(int y=0;y<480;++y)for(int x=0;x<stride;++x){
+  uint32_t expected=background;
+  for(const auto& line:narrow){
+   const auto& g=font.glyphs[uint8_t(line.text.front())];
+   const int left=paneLeft;
+   if(x>=left&&x<left+g.width&&y>=line.y&&y<line.y+g.height){
+    const auto index=font.pixels[g.offset+size_t(y-line.y)*g.width+x-left];
+    if(index)expected=palette[index];
+   }
+  }
+  leftAlignedAndClipped&=pixels[size_t(y)*stride+x]==expected;
+ }
+ check(leftAlignedAndClipped,"Split-screen text uses normal left alignment within the visible pane");
  TrainingNarration narration;int sounds=0;narration.typing=[&](){sounds++;};check(!narration.step()&&sounds==0,"No message has no typing sound");
  check(narration.sync(0,1,"ABCDE")&&narration.visible()==0,"New narration starts unrevealed");
  check(narration.step()&&narration.visible()==2&&sounds==1,"Original two-character reveal event");

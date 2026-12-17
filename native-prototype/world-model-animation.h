@@ -251,6 +251,16 @@ struct NativeDrawQueues {
  const Packet* next(int queue)const{if(!valid(queue))return nullptr;const auto& q=queues[queue];return q.count<q.packets.size()?&q.packets[q.count]:nullptr;}
  bool append(int queue,const Packet& packet,int32_t depth){if(!valid(queue))return false;auto& q=queues[queue];if(q.count>=q.packets.size())return false;q.packets[q.count]=packet;q.records[q.count]={uint16_t(q.count),depth};++q.count;return true;}
  void reset(){for(auto& q:queues)q.count=0;}
+ bool samplesOutsideClip()const{
+  for(int index=1;index<=4;++index){
+   const auto& queue=queues[index];
+   for(size_t slot=0;slot<queue.count;++slot){
+    int16_t flags;
+    if(!queue.packets[slot].getWord(3,flags)||(uint16_t(flags)&0x1018u)==0x1010u)return true;
+   }
+  }
+  return false;
+ }
  //4050c0 shares its scan registers across recursive calls. In particular,
  //the caller resumes from the LEFT register returned by the left recursion.
  //Stable sort or a locally saved partition boundary changes equal-depth order.

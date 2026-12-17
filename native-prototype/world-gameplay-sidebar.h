@@ -54,7 +54,7 @@ struct GameplaySidebar {
   for(int y=0;y<count;y++){auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels)+(dy+y)*pitch);for(int x=0;x<i.width;x++){const uint8_t index=i.states[state][(y+skip)*i.width+x];if(i.id<0||index)row[i.x+x]=palette[index];}}
  }
  int swatchAt(int x,int y)const{for(int group=0;group<6;group++){const auto& swatch=image(group);if(x>=swatch.x&&x<swatch.x+swatch.width&&y>=swatch.y&&y<swatch.y+swatch.height)return group;}return -1;}
- int swatchEvent(SDL_Renderer* renderer,const SDL_Event& event)const{if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_LEFT)return -1;auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))throw std::runtime_error(SDL_GetError());return swatchAt(int(logical.button.x),int(logical.button.y));}
+ int swatchEvent(SDL_Renderer* renderer,const SDL_Event& event,int xOffset=0)const{if(event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN||event.button.button!=SDL_BUTTON_LEFT)return -1;auto logical=event;if(!SDL_ConvertEventToRenderCoordinates(renderer,&logical))throw std::runtime_error(SDL_GetError());return swatchAt(int(logical.button.x)-xOffset,int(logical.button.y));}
  void swatches(const std::vector<uint32_t>& palette,void* pixels,int pitch,int selected=-1)const{for(int group=0;group<6;group++)blit(image(group),palette,pixels,pitch,group==selected?2:0);}
  void drawFrame(const std::vector<uint32_t>& palette,void* pixels,int pitch,bool sidebarVisible=true)const{
   if(!sidebarVisible){

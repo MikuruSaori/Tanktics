@@ -10,3 +10,7 @@ endif()
 target_compile_features(tanktics-menu PRIVATE cxx_std_17)
 target_link_libraries(tanktics-menu PRIVATE SDL3::SDL3)
 set_target_properties(tanktics-menu PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+
+option(TANKTICS_COOP_LAN "Compile LAN campaign co-op" OFF)
+include("${CMAKE_CURRENT_SOURCE_DIR}/coop-lan-build.cmake")
+tanktics_enable_coop(tanktics-menu)
